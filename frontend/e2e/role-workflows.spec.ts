@@ -20,7 +20,15 @@ const API = "http://127.0.0.1:8000/api";
 
 type Expectation = "allow" | string; // "allow" = stay on the route; a path = redirected there
 
-const APP = ["/dashboard", "/overtime", "/standby", "/leave-management", "/calendar", "/team", "/settings"];
+const APP = [
+  "/dashboard",
+  "/overtime",
+  "/standby",
+  "/leave-management",
+  "/calendar",
+  "/team",
+  "/settings",
+];
 const TL_ONLY = ["/team/approvals"];
 const HR_ONLY = ["/hr/reports", "/hr/team-leaders", "/hr/calendars"];
 const ADMIN = ["/admin", "/admin/users", "/admin/teams", "/admin/leave-requests", "/admin/plugins"];
@@ -28,14 +36,16 @@ const ADMIN = ["/admin", "/admin/users", "/admin/teams", "/admin/leave-requests"
 function expectations(role: E2ERole | "superuser" | "controlRoom"): Record<string, Expectation> {
   const out: Record<string, Expectation> = {};
   const cr = role === "controlRoom";
-  const tl = role === "teamLeader" || role === "teamLeaderHr" || role === "admin" || role === "superuser";
+  const tl =
+    role === "teamLeader" || role === "teamLeaderHr" || role === "admin" || role === "superuser";
   const hr = role === "hr" || role === "teamLeaderHr" || role === "admin" || role === "superuser";
   const admin = role === "admin" || role === "superuser";
   for (const p of APP) out[p] = cr && p !== "/settings" ? "/control-room/dashboard" : "allow";
   // Pure HR has no personal hours, team calendar or personal leave page (HoursRoute / HrRestrictedRoute):
   // it works the employee-wide list under /admin-style "Leave Requests" instead.
   if (role === "hr") {
-    for (const p of ["/overtime", "/standby", "/calendar", "/leave-management"]) out[p] = "/dashboard";
+    for (const p of ["/overtime", "/standby", "/calendar", "/leave-management"])
+      out[p] = "/dashboard";
   }
   // DashboardPage sends an admin's selected dashboard to the AdminShell at /admin (intentional).
   if (admin) out["/dashboard"] = "/admin";
@@ -68,7 +78,9 @@ test.describe("A: UI access matrix", () => {
   test.describe.configure({ timeout: 180_000 });
 
   for (const { key, creds } of ACCESS_ROLES) {
-    test(`${key}: routes render or redirect per the guards, without page errors`, async ({ page }) => {
+    test(`${key}: routes render or redirect per the guards, without page errors`, async ({
+      page,
+    }) => {
       const pageErrors: string[] = [];
       page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -83,7 +95,10 @@ test.describe("A: UI access matrix", () => {
         expect.soft(finalPath, `${key} -> ${route}`).toBe(wantPath);
         if (want === "allow") {
           await expect
-            .soft(page.getByText(/something went wrong|unexpected error/i), `${key} ${route} error boundary`)
+            .soft(
+              page.getByText(/something went wrong|unexpected error/i),
+              `${key} ${route} error boundary`
+            )
             .toHaveCount(0);
         }
       }
@@ -143,7 +158,9 @@ function weekendPair(): { start_date: string; end_date: string } {
 }
 
 const results = (body: unknown): Array<Record<string, unknown>> =>
-  Array.isArray(body) ? body : ((body as { results?: Array<Record<string, unknown>> }).results ?? []);
+  Array.isArray(body)
+    ? body
+    : ((body as { results?: Array<Record<string, unknown>> }).results ?? []);
 
 test.describe.serial("B: leave workflow and cross-team isolation", () => {
   test.describe.configure({ timeout: 120_000 });
@@ -291,9 +308,9 @@ test.describe.serial("B: leave workflow and cross-team isolation", () => {
   });
 
   test("admin sees both teams' leave", async () => {
-    const adminIds = results(await (await admin.get("leave-management/requests/?page_size=500")).json()).map(
-      (row) => row.id
-    );
+    const adminIds = results(
+      await (await admin.get("leave-management/requests/?page_size=500")).json()
+    ).map((row) => row.id);
     expect(adminIds).toEqual(expect.arrayContaining([leaveA, leaveC, leaveC2]));
   });
 
@@ -331,30 +348,46 @@ test.describe("C: DataTable (react-table 9) on real pages", () => {
   // Server-paginated tables intentionally render no sort controls
   // (DataTable: enableSorting && !server — sorting one page of server data
   // would be misleading). Sorting itself is covered by DataTable unit tests.
-  test("admin users table: search filters, select-all selects the page", async ({ page }) => {
+  test("admin users table: search filters, select-all selects the page", async ({
+    page,
+    isMobile,
+  }) => {
     await loginAsUser(page, E2E_CREDENTIALS.admin);
     await page.goto("/admin/users");
     await settle(page);
 
-    const table = page.locator("table").first();
-    await expect(table).toBeVisible();
-    const rowsBefore = await table.locator("tbody tr").count();
+    // A table on desktop, cards on a phone (mobile redesign #278). Both carry one
+    // selection checkbox per record, so count records by those.
+    const body = page.getByRole("main");
+    const rowBoxes = isMobile
+      ? body.getByRole("checkbox", { name: /^Select (?!all rows)/ })
+      : page.getByRole("checkbox", { name: "Select row" });
+    await expect(rowBoxes.first()).toBeVisible();
+    const rowsBefore = await rowBoxes.count();
     expect(rowsBefore).toBeGreaterThan(3);
 
-    await page.getByPlaceholder(/search/i).first().fill("e2e_employee_c");
-    await expect.poll(async () => table.locator("tbody tr").count()).toBeLessThan(rowsBefore);
-    await expect(table.locator("tbody")).toContainText("e2e_employee_c");
-    await page.getByPlaceholder(/search/i).first().fill("");
-    await expect.poll(async () => table.locator("tbody tr").count()).toBe(rowsBefore);
+    await page
+      .getByPlaceholder(/search/i)
+      .first()
+      .fill("e2e_employee_c");
+    await expect.poll(async () => rowBoxes.count()).toBeLessThan(rowsBefore);
+    await expect(body).toContainText("e2e_employee_c");
+    await page
+      .getByPlaceholder(/search/i)
+      .first()
+      .fill("");
+    await expect.poll(async () => rowBoxes.count()).toBe(rowsBefore);
 
     await page.getByLabel("Select all rows on this page").click();
-    const boxes = page.getByRole("checkbox", { name: "Select row" });
+    const boxes = rowBoxes;
     const total = await boxes.count();
     expect(total).toBeGreaterThan(0);
     for (let i = 0; i < total; i += 1) await expect(boxes.nth(i)).toBeChecked();
   });
 
-  test("team leader approvals page renders its table for the TL's own team only", async ({ page }) => {
+  test("team leader approvals page renders its table for the TL's own team only", async ({
+    page,
+  }) => {
     await loginAsUser(page, E2E_CREDENTIALS.teamLeader);
     await page.goto("/team/approvals");
     await settle(page);
@@ -368,21 +401,38 @@ test.describe("C: DataTable (react-table 9) on real pages", () => {
 
 // From each plugin's get_frontend_metadata() routes (parameterised routes excluded).
 const PLUGIN_ROUTES = [
-  "/analytics", "/admin/analytics",
+  "/analytics",
+  "/admin/analytics",
   "/admin/audit-logs",
-  "/control-room/dashboard", "/control-room/access", "/admin/control-room/access",
+  "/control-room/dashboard",
+  "/control-room/access",
+  "/admin/control-room/access",
   "/admin/data-import",
-  "/engagement/metrics", "/engagement/visualize",
+  "/engagement/metrics",
+  "/engagement/visualize",
   "/notifications",
   "/onboarding",
-  "/organigrama", "/admin/organigrama",
-  "/admin/payroll/wages", "/admin/payroll/runs", "/admin/payroll/calendar", "/admin/payroll/settings",
-  "/hr/payroll/runs", "/hr/payroll/wages",
+  "/organigrama",
+  "/admin/organigrama",
+  "/admin/payroll/wages",
+  "/admin/payroll/runs",
+  "/admin/payroll/calendar",
+  "/admin/payroll/settings",
+  "/hr/payroll/runs",
+  "/hr/payroll/wages",
   "/admin/backup-restore",
-  "/skills", "/skills/team", "/skills/history", "/admin/skills/catalog", "/admin/skills/settings",
-  "/ticket-kpi/upload", "/ticket-kpi/dashboard", "/ticket-kpi/team", "/ticket-kpi/team-management",
+  "/skills",
+  "/skills/team",
+  "/skills/history",
+  "/admin/skills/catalog",
+  "/admin/skills/settings",
+  "/ticket-kpi/upload",
+  "/ticket-kpi/dashboard",
+  "/ticket-kpi/team",
+  "/ticket-kpi/team-management",
   "/admin/ticket-kpi/mappings",
-  "/tl-scorecard", "/tl-scorecard/visualize",
+  "/tl-scorecard",
+  "/tl-scorecard/visualize",
 ];
 
 test.describe("D: plugin routes x roles (smoke + observed access table)", () => {
@@ -402,7 +452,10 @@ test.describe("D: plugin routes x roles (smoke + observed access table)", () => 
         observed[route] = finalPath === route ? "allow" : `-> ${finalPath}`;
         if (finalPath === route) {
           await expect
-            .soft(page.getByText(/something went wrong|unexpected error/i), `${key} ${route} error boundary`)
+            .soft(
+              page.getByText(/something went wrong|unexpected error/i),
+              `${key} ${route} error boundary`
+            )
             .toHaveCount(0);
         }
       }
@@ -420,7 +473,9 @@ test.describe("D: plugin routes x roles (smoke + observed access table)", () => 
       const stayed = (prefix: string) =>
         Object.entries(observed).filter(([route, v]) => route.startsWith(prefix) && v === "allow");
       if (key === "admin" || key === "superuser") {
-        const blocked = PLUGIN_ROUTES.filter((r) => r.startsWith("/admin/") && observed[r] !== "allow");
+        const blocked = PLUGIN_ROUTES.filter(
+          (r) => r.startsWith("/admin/") && observed[r] !== "allow"
+        );
         expect(blocked, `${key} must reach every /admin plugin page`).toEqual([]);
       }
       if (key === "employeeA" || key === "teamLeader") {
@@ -453,7 +508,12 @@ test.describe.serial("E: overtime lifecycle, cross-team isolation and the monthl
   let lockedA = 0;
 
   const today = () => iso(new Date());
-  const log = (date: string, description: string) => ({ date, hours: 2, description, client: clientId });
+  const log = (date: string, description: string) => ({
+    date,
+    hours: 2,
+    description,
+    client: clientId,
+  });
 
   test.beforeAll(async () => {
     employeeA = await apiAs(E2E_CREDENTIALS.employeeA);
@@ -497,7 +557,9 @@ test.describe.serial("E: overtime lifecycle, cross-team isolation and the monthl
     expect(b, "TL B must not see Team A overtime").not.toContain(otA);
     expect((await employeeA.get("overtime/logs/team_logs/")).status()).toBe(403);
     // An employee's own list never includes a colleague's log.
-    const own = results(await (await employeeA.get("overtime/logs/?page_size=500")).json()).map((r) => r.id);
+    const own = results(await (await employeeA.get("overtime/logs/?page_size=500")).json()).map(
+      (r) => r.id
+    );
     expect(own).toContain(otA);
     expect(own).not.toContain(otC);
   });
@@ -514,18 +576,29 @@ test.describe.serial("E: overtime lifecycle, cross-team isolation and the monthl
     const q = "?ignore_date_filter=true";
     // Entries for a closed month cannot be created through the API (they close on the 2nd), so
     // the past-month pending records are seeded by `seed_e2e_data`; take two that are still unused.
-    const seeded = results(await (await employeeA.get(`overtime/logs/${q}&page_size=100`)).json())
-      .filter((l) => String(l.description).startsWith("e2e seed past-month") && l.status === "pending");
-    expect(seeded.length, "run prepare_e2e_db to seed past-month overtime").toBeGreaterThanOrEqual(2);
+    const seeded = results(
+      await (await employeeA.get(`overtime/logs/${q}&page_size=100`)).json()
+    ).filter(
+      (l) => String(l.description).startsWith("e2e seed past-month") && l.status === "pending"
+    );
+    expect(seeded.length, "run prepare_e2e_db to seed past-month overtime").toBeGreaterThanOrEqual(
+      2
+    );
     lockedA = seeded[0].id as number;
     created.push(lockedA);
     const scratchId = seeded[1].id as number;
 
     // Updates: locked for the owner in a past month even while pending. A plain admin cannot
     // reach another employee's record through this personal endpoint at all (scoped queryset).
-    expect((await employeeA.patch(`overtime/logs/${lockedA}/${q}`, { data: { description: "x" } })).status()).toBe(403);
+    expect(
+      (
+        await employeeA.patch(`overtime/logs/${lockedA}/${q}`, { data: { description: "x" } })
+      ).status()
+    ).toBe(403);
     expect([403, 404]).toContain(
-      (await admin.patch(`overtime/logs/${lockedA}/${q}`, { data: { description: "staff edit" } })).status()
+      (
+        await admin.patch(`overtime/logs/${lockedA}/${q}`, { data: { description: "staff edit" } })
+      ).status()
     );
 
     // Deletes: a pending record can always be removed by its owner (un-approved carry-over cleanup).
@@ -571,7 +644,9 @@ test.describe.serial("F: payroll run, real PDF/Excel downloads, and who may reac
   });
 
   test("admin provisions wages and generates a draft run for two employees", async () => {
-    const users = results(await (await admin.get("users/users/?search=e2e_employee&page_size=50")).json());
+    const users = results(
+      await (await admin.get("users/users/?search=e2e_employee&page_size=50")).json()
+    );
     userIds = users
       .filter((u) => ["e2e_employee_a", "e2e_employee_c"].includes(String(u.username)))
       .map((u) => u.id as number);
@@ -632,8 +707,12 @@ test.describe.serial("F: payroll run, real PDF/Excel downloads, and who may reac
 
     expect([403, 404]).toContain((await employeeA.get(`plugins/payroll/runs/${runId}/`)).status());
     expect([403, 404]).toContain((await employeeA.get("plugins/payroll/runs/")).status());
-    expect([403, 404]).toContain((await tlA.get(`plugins/payroll/runs/${runId}/export_pdf/`)).status());
-    expect([403, 404]).toContain((await tlA.get(`plugins/payroll/runs/${runId}/export_excel/`)).status());
+    expect([403, 404]).toContain(
+      (await tlA.get(`plugins/payroll/runs/${runId}/export_pdf/`)).status()
+    );
+    expect([403, 404]).toContain(
+      (await tlA.get(`plugins/payroll/runs/${runId}/export_excel/`)).status()
+    );
   });
 
   test("site backup is superuser-only: admin is refused, superuser is served", async () => {
@@ -649,14 +728,20 @@ test.describe.serial("F: payroll run, real PDF/Excel downloads, and who may reac
 test.describe("G: theme sanity on key pages", () => {
   test.describe.configure({ timeout: 120_000 });
 
-  const PAGES: Array<{ name: string; creds: { username: string; password: string }; route: string }> = [
+  const PAGES: Array<{
+    name: string;
+    creds: { username: string; password: string };
+    route: string;
+  }> = [
     { name: "employee-dashboard", creds: E2E_CREDENTIALS.employeeA, route: "/dashboard" },
     { name: "admin-users-table", creds: E2E_CREDENTIALS.admin, route: "/admin/users" },
     { name: "tl-approvals", creds: E2E_CREDENTIALS.teamLeader, route: "/team/approvals" },
   ];
 
   for (const { name, creds, route } of PAGES) {
-    test(`${name}: light and dark both apply, differ, and do not overflow`, async ({ page }, testInfo) => {
+    test(`${name}: light and dark both apply, differ, and do not overflow`, async ({
+      page,
+    }, testInfo) => {
       const seen: Record<string, string> = {};
       mkdirSync("e2e-observed/screens", { recursive: true });
 

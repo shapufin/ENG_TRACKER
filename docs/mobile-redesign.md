@@ -98,7 +98,7 @@ So: the layout problems (tables, navigation, notices, forms, Calendar, Dashboard
 ## 8. Known issues found along the way
 
 - CI E2E fails on `main` on `e2e/preferences.spec.ts:49` and `e2e/skills.spec.ts:154` (Team Skills 320px heading times out in CI; locally there is no overflow), both before this refactor started. Older note: CI E2E failed after 45 minutes on the Admin dashboard specs and never reaches the `mobile-chromium` project, so it is not a merge signal; merge rule used: Frontend and Backend (and PostgreSQL 16) pass, and layout PRs are run locally in `mobile-chromium` first.
-- `e2e/hr-isolation.spec.ts` fails on `main` in `mobile-chromium` (sidebar is off-canvas on phones); `role-workflows.spec.ts` "admin users table: search filters" fails on `main` there; the "employeeA routes" test is flaky.
+- Fixed 2026-11-25 (branch `fix/e2e-phone-specs`): five `mobile-chromium` failures were specs written for the desktop table or sidebar before the phone cards shipped: `hbpr-governance` admin assignments, `hr-isolation` `/hr/team-leaders`, `role-workflows` admin users table, `row-actions-pill` coarse pointer, and `organigrama` sidebar item. They now check the `main` region or the per-record checkboxes, keep header sorting desktop-only, and open the phone menu first. Two `row-actions-pill` checks were also flaky (focus lost to the users list refetching after load) and now poll. The "employeeA routes" test is still flaky.
 - Force-push is denied in agent sessions; stacked branches are refreshed by merging `main`.
 - CI runs `prettier --check` on changed files only: run Prettier on the files you touched, never a whole directory.
 
@@ -107,5 +107,5 @@ So: the layout problems (tables, navigation, notices, forms, Calendar, Dashboard
 1. `cd frontend`: `npx tsc --noEmit`, `npx eslint <files>`, `npx prettier --check <files>`, `npx vitest run <paths>`, `node scripts/table-header-audit.mjs`, `node scripts/control-audit.mjs --strict --exclude=src/plugins/engagement`, `node scripts/surface-audit.mjs --strict --exclude=src/plugins/engagement`, `node scripts/modal-audit.mjs`.
 2. Local e2e DB and servers (never `db.sqlite3`): `DJANGO_SETTINGS_MODULE=config.settings_e2e py -3.14 manage.py prepare_e2e_db`, then `seed_e2e_data`, then `runserver 127.0.0.1:8000` and `npm run dev -- --host 127.0.0.1`. Accounts and password: see `frontend/e2e/helpers.ts`.
 3. Browser at 393x852 and 820x1180, light and dark: `documentElement.scrollWidth` must not exceed the viewport, touch targets 44px, dismiss the two-factor prompt with "Remind me later".
-4. `npx playwright test --project=mobile-chromium e2e/<spec>` for specs touching the page.
+4. `npx playwright test --project=mobile-chromium e2e/<spec>` for specs touching the page. A spec that runs on both projects must not wait for `table`, `cell` or `tbody tr` on a page with `mobileCard`: check the `main` region or the selection checkboxes ("Select row" on desktop, "Select <title>" on a card), and on a phone tap "Open menu" before a sidebar item.
 5. Status of PRs: `gh pr list --repo shapufin/ENG_TRACKER --search "mobile OR phone in:title"`.

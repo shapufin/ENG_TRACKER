@@ -216,11 +216,13 @@ test.describe("Organigrama plugin", () => {
     await expect(page.getByText(/scope:\s*chain/)).toBeVisible();
   });
 
-  test("sidebar item navigates to /organigrama", async ({ page }) => {
+  test("sidebar item navigates to /organigrama", async ({ page, isMobile }) => {
     // An admin's /dashboard redirects into the AdminShell, whose sidebar has no Organigrama
     // entry; the app-shell sidebar (employees, TLs, HR) does.
     await loginAsUser(page, E2E_CREDENTIALS.employeeA);
     await page.goto("/dashboard");
+    // Phones keep the sidebar in a drawer behind the header's menu button.
+    if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
 
     // The sidebar item renders as a menuitem (SidebarNavLink pattern).
     const sidebarItem = page.getByRole("menuitem", { name: "Organigrama" });

@@ -158,6 +158,7 @@ migration or backfill is needed when the rate changes. Pinned by
 - Seed with `migrate`, `seed_e2e_data` and `seed_payroll_rules`, then give each paid employee a `WageAssignment` (payroll skips users without one).
 - Password for all seeded accounts: `e2e_pass_2026`.
 - Accounts (11, from `seed_e2e_data`): `e2e_employee_a`, `e2e_employee_b`, `e2e_employee_c` (Line Manager only, a seed gap), `e2e_tl` (Manager), `e2e_tl_b` (Line Manager), `e2e_tl_hr`, `e2e_hr`, `e2e_admin`, `e2e_super`, `e2e_cr` (Control Room), `e2e_hbpr`.
+- **Specs run on desktop AND a phone (`mobile-chromium`, Pixel 5).** Pages with `mobileCard` render cards there, not a table, and the sidebar sits behind "Open menu": never wait for `table`/`cell`/`tbody tr` in a test both projects run (see `docs/mobile-redesign.md` §9). A list that refetches after load can replace the element under a one-shot read or a focus, so poll (`expect.poll`) instead of reading once.
 - TL close: `/team/approvals`, button "Finalize <Month YYYY>". Run page: `/admin/payroll/runs/<id>`. Finalize stays disabled until the status reads "All TL scopes closed".
 - Before writing scratch data, confirm the database: `netstat -ano` for port 8000, and `settings.DATABASES['default']['NAME']`. A server started without `settings_e2e` writes to `db.sqlite3`.
 - Clean up only rows you created, matched by id and description.
