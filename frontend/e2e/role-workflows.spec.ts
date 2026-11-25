@@ -68,6 +68,14 @@ const ACCESS_ROLES: Array<{
   { key: "controlRoom", creds: { username: "e2e_cr", password: "e2e_pass_2026" } },
 ];
 
+/** Client-side navigation through the app's router (it follows history popstate). */
+async function navigateInApp(page: Page, path: string) {
+  await page.evaluate((to) => {
+    window.history.pushState({}, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+  }, path);
+}
+
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle").catch(() => undefined);
   // Route guards redirect client-side after auth state resolves.
@@ -88,11 +96,19 @@ test.describe("A: UI access matrix", () => {
       const expected = expectations(key);
 
       for (const [route, want] of Object.entries(expected)) {
-        await page.goto(route);
-        await settle(page);
-        const finalPath = new URL(page.url()).pathname;
+        // In-app navigation, the way a user moves between pages: a full reload per route
+        // restarts the app and its token refresh every time, and with rotated refresh
+        // tokens a reload that cancels a refresh signs the user out (the known open auth
+        // decision), which aborted the next goto on slow runners (flake fixed 2026-11-25).
+        await navigateInApp(page, route);
         const wantPath = want === "allow" ? route : want;
-        expect.soft(finalPath, `${key} -> ${route}`).toBe(wantPath);
+        // Wait for the guard's redirect instead of a fixed pause, then make sure the page
+        // stays there once its data has loaded.
+        await expect
+          .soft(page, `${key} -> ${route}`)
+          .toHaveURL((url) => url.pathname === wantPath, { timeout: 15_000 });
+        await settle(page);
+        expect.soft(new URL(page.url()).pathname, `${key} -> ${route} (settled)`).toBe(wantPath);
         if (want === "allow") {
           await expect
             .soft(
