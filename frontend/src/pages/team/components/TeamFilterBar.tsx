@@ -1,6 +1,5 @@
 import React from "react";
 import { FilterToolbar } from "@/components/ui/FilterToolbar";
-import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { SearchField } from "@/components/ui/SearchField";
 import {
   Select,
@@ -13,6 +12,12 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
 import { Button } from "@/components/ui/button";
 import { Filter, Users, RotateCcw } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { TeamGroupControl } from "./TeamGroupControl";
+
+/** Mockup dropdown surface (team-overview-design WorkspaceToolbar): solid border, xl radius, pop shadow. */
+const TEAM_SELECT_CONTENT_CLASS =
+  "rounded-xl border-border bg-popover text-popover-foreground shadow-pop";
 
 export type TeamGroupingMode = "range" | "none" | "team" | "italian_tl";
 
@@ -35,6 +40,8 @@ interface TeamFilterBarProps {
   tier1Left?: React.ReactNode;
   resultCount?: number;
   onResetFilters?: () => void;
+  /** Page-level view control (the shared Columns menu) rendered beside the grouping chips. */
+  columnsMenu?: React.ReactNode;
 }
 
 export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
@@ -56,6 +63,7 @@ export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
   tier1Left,
   resultCount,
   onResetFilters,
+  columnsMenu,
 }) => {
   const groupOptions: { label: string; value: TeamGroupingMode }[] = [
     ...(rangeGroupLabel ? [{ label: rangeGroupLabel, value: "range" as const }] : []),
@@ -75,18 +83,21 @@ export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
     <GlassCard className="space-y-4 p-4">
       <div className="border-line-subtle flex flex-col gap-3 border-b pb-3 md:flex-row md:items-center md:justify-between">
         {tier1Left && <div className="min-w-0 flex-1">{tier1Left}</div>}
-        <FilterChipRow<TeamGroupingMode>
-          label="Grouping"
-          options={groupOptions}
-          selected={[memberGroupMode]}
-          onToggle={onMemberGroupModeChange}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <TeamGroupControl
+            options={groupOptions}
+            selected={memberGroupMode}
+            onChange={onMemberGroupModeChange}
+          />
+          {columnsMenu}
+        </div>
       </div>
 
       <FilterToolbar className="gap-4">
         <FilterToolbar.Search>
           <SearchField
-            controlSize="lg"
+            controlSize="sm"
+            slashFocus
             placeholder="Search employee or description..."
             aria-label="Search employee or description"
             value={searchQuery}
@@ -99,13 +110,19 @@ export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
             onFilterStatusChange(v as "all" | "pending" | "approved" | "rejected")
           }
         >
-          <SelectTrigger controlSize="lg" className="w-full sm:w-[155px]">
-            <div className="flex items-center gap-2">
-              <Filter className="text-muted-foreground h-4 w-4" />
+          <SelectTrigger
+            controlSize="sm"
+            className={cn(
+              "w-full border-line-subtle bg-card font-medium sm:w-[144px] sm:shrink-0",
+              filterStatus !== "all" && "border-primary/40 bg-primary/10 text-primary"
+            )}
+          >
+            <div className="flex items-center gap-1.5">
+              <Filter className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
               <SelectValue placeholder="Status" />
             </div>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className={TEAM_SELECT_CONTENT_CLASS}>
             <SelectItem value="all">
               All Status{statusCounts ? ` (${statusCounts.all})` : ""}
             </SelectItem>
@@ -122,13 +139,19 @@ export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
         </Select>
         {availableTeams.length > 0 && (
           <Select value={filterTeam} onValueChange={onFilterTeamChange}>
-            <SelectTrigger controlSize="lg" className="w-full sm:w-[160px]">
-              <div className="flex items-center gap-2 text-left">
-                <Users className="text-muted-foreground h-4 w-4" />
+            <SelectTrigger
+              controlSize="sm"
+              className={cn(
+                "w-full border-line-subtle bg-card font-medium sm:w-[154px] sm:shrink-0",
+                filterTeam !== "all" && "border-primary/40 bg-primary/10 text-primary"
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-1.5 text-left">
+                <Users className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
                 <SelectValue placeholder="All Teams" />
               </div>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className={TEAM_SELECT_CONTENT_CLASS}>
               <SelectItem value="all">All Teams</SelectItem>
               {availableTeams.map((team) => (
                 <SelectItem key={team.id} value={team.id.toString()}>
@@ -140,15 +163,18 @@ export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
         )}
         <DateRangePicker
           id="team-date-range"
-          controlSize="lg"
+          controlSize="sm"
           from={dateFrom}
           to={dateTo}
           onChange={({ from, to }) => {
             onDateFromChange(from);
             onDateToChange(to);
           }}
-          placeholder="Filter by date"
-          className="w-full min-w-[220px] sm:w-auto"
+          placeholder="Date"
+          className={cn(
+            "w-full border-line-subtle bg-card font-medium sm:w-auto",
+            (dateFrom || dateTo) && "border-primary/40 bg-primary/10 text-primary"
+          )}
         />
       </FilterToolbar>
 

@@ -6,15 +6,13 @@
  *   useLeaveBalanceColumns)
  * - createCrudActionsColumn: approve/reject (conditional) + edit + delete
  *   (useOvertimeColumns, useStandbyColumns)
- * - createViewApproveRejectActionsColumn: view + approve/reject with
- *   stopPropagation + disabled state (useTeamColumns x3)
  *
- * Each helper returns a single AppColumnDef<T> — the caller spreads it into
+ * Each helper returns a single AppColumnDef<T>; the caller spreads it into
  * their column array. The row type T must extend { id: number } (and
  * { status: string } for helpers that check pending status).
  */
 import React from "react";
-import { Check, X, Pencil, Trash2, Eye, CheckCircle, XCircle } from "lucide-react";
+import { Check, X, Pencil, Trash2 } from "lucide-react";
 import { RowActions, type RowAction } from "@/components/ui/RowActions";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 
@@ -82,9 +80,18 @@ export const createCrudActionsColumn = <T extends WithIdAndStatus>(config: {
           label: `Approve ${id}`,
           icon: Check,
           tone: "success",
+          // Owner ruling 2026-11-29: Approve/Reject stay visible on
+          // user-facing pages; only view/edit/delete keep the hover reveal.
+          alwaysVisible: true,
           onClick: () => config.onApprove(id),
         },
-        { label: `Reject ${id}`, icon: X, tone: "danger", onClick: () => config.onReject(id) }
+        {
+          label: `Reject ${id}`,
+          icon: X,
+          tone: "danger",
+          alwaysVisible: true,
+          onClick: () => config.onReject(id),
+        }
       );
     }
     actions.push(
@@ -109,53 +116,10 @@ export const createCrudActionsColumn = <T extends WithIdAndStatus>(config: {
 });
 
 /**
- * Actions column with view + approve/reject buttons.
- * Approve/reject are conditional on pending status and respect disabled
- * state from pending mutations (RowActions stops click propagation).
- * Used by useTeamColumns (overtime, standby, leave variations).
- */
-export const createViewApproveRejectActionsColumn = <T extends WithIdAndStatus>(config: {
-  onView: (row: T) => void;
-  approveMutate: (id: number) => void;
-  approvePending: boolean;
-  onReject: (id: number) => void;
-  rejectPending: boolean;
-}): AppColumnDef<T> => ({
-  id: "actions",
-  header: "Actions",
-  meta: { actionsDisplay: "column" },
-  cell: ({ row }) => {
-    const { id, status } = row.original;
-    const actions: RowAction[] = [
-      { label: `View ${id}`, icon: Eye, onClick: () => config.onView(row.original) },
-    ];
-    if (status === "pending") {
-      actions.push(
-        {
-          label: `Approve ${id}`,
-          icon: CheckCircle,
-          tone: "success",
-          disabled: config.approvePending,
-          onClick: () => config.approveMutate(id),
-        },
-        {
-          label: `Reject ${id}`,
-          icon: XCircle,
-          tone: "danger",
-          disabled: config.rejectPending,
-          onClick: () => config.onReject(id),
-        }
-      );
-    }
-    return <RowActions actions={actions} />;
-  },
-});
-
-/**
  * Row-relative `--row-pill-offset` that centers the floating row-actions pill
  * on the cursor's x while keeping the whole pill inside the clip bounds.
  * Two clamps apply (innermost wins): the viewport AND the table's scroll
- * container — the pill renders inside `overflow-x-auto` content, so a
+ * container, the pill renders inside `overflow-x-auto` content, so a
  * viewport-only clamp still lets the card edge cut the last action (the
  * container's right edge is ~50px inside the viewport in the admin shell).
  * The clamp must be clip-relative, not row-relative: on a horizontally

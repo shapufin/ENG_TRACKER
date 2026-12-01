@@ -1,4 +1,6 @@
 import React from "react";
+import { motion } from "framer-motion";
+import { DURATION, EASE, useMotionTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 interface PageShellProps {
@@ -22,15 +24,17 @@ const PageShellComponent: React.FC<PageShellProps> = ({
   children,
   className,
 }) => {
+  const contentTransition = useMotionTransition({ duration: DURATION.fast, ease: EASE.out });
+
   return (
     <div className={cn("space-y-6", className)}>
-      <div className="border-line-subtle flex flex-col gap-4 border-b pb-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           {category && (
             <p className="text-muted-foreground text-xs tracking-[0.25em] uppercase">{category}</p>
           )}
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-balance">{title}</h1>
             {titleBadge}
           </div>
           {subtitle && (
@@ -39,7 +43,14 @@ const PageShellComponent: React.FC<PageShellProps> = ({
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {children}
+      <motion.div
+        className="space-y-6"
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={contentTransition}
+      >
+        {children}
+      </motion.div>
     </div>
   );
 };

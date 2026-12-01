@@ -15,6 +15,12 @@ export const EASE = { standard: [0.4, 0, 0.2, 1], out: "easeOut", inOut: "easeIn
 export const LAYOUT_ID = {
   sidebarActive: "sidebar-active",
   adminPluginSidebarActive: "admin-plugin-sidebar-active",
+  teamOverviewKpiBar: "team-overview-kpi-bar",
+  teamOverviewCategoryTab: "team-overview-category-tab",
+  tlScorecardTabs: "tl-scorecard-tabs",
+  ticketKpiTeamTabs: "ticket-kpi-team-tabs",
+  tlApprovalTabs: "tl-approval-tabs",
+  hbprWorkspaceTabs: "hbpr-workspace-tabs",
 } as const;
 
 /** GlassCard-style mount fade/slide-up. */

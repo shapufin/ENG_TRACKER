@@ -133,9 +133,10 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
-        // Tokenized surface scale. Values equal Tailwind's own xl/2xl/3xl
-        // defaults (0.75/1/1.5rem), so this remap is zero-visual-change.
-        xl: "var(--radius-control)",
+        // xl stays at Tailwind's default 0.75rem: --radius-control was
+        // tightened to 0.375rem for form controls (--control-radius), and
+        // mapping xl to it shrank every card/panel that uses rounded-xl.
+        xl: "0.75rem",
         "2xl": "var(--radius-surface)",
         "3xl": "var(--radius-dialog)",
       },

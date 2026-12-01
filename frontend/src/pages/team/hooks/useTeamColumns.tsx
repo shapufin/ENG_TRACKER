@@ -3,16 +3,54 @@ import { useMemo } from "react";
 import { leaveDaysLabel } from "@/components/leave/leaveDuration";
 import { Badge } from "@/components/ui/badge";
 import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
-import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
 import { UserCell } from "@/components/admin/UserCell";
+import { DescriptionColumn } from "@/components/admin/DescriptionColumn";
 import { TicketIdBadges } from "@/components/ui/TicketIdBadges";
-import { createViewApproveRejectActionsColumn } from "@/components/ui/tableColumnHelpers";
-import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
-import { OvertimeHoursBadge } from "@/pages/overtime/components/OvertimeHoursBadge";
-import type { DayGroupedOvertimeLog } from "@/lib/overtimeDayGroups";
+import { RowActions, type RowAction } from "@/components/ui/RowActions";
+import { TeamStatusLabel } from "@/pages/team/components/TeamStatusLabel";
+import { TeamOvertimeHoursCell } from "@/pages/team/components/TeamOvertimeHoursCell";
+import { formatDateDDMMYYYY, parseLocalDate } from "@/lib/date-format-utils";
+import { hasOverlappingBlocks, type DayGroupedOvertimeLog } from "@/lib/overtimeDayGroups";
 import type { StandbyRotationLog } from "@/lib/standbyDayGroups";
 import type { OvertimeLog, StandbyLog, LeaveRequest } from "@/types";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
+import { AlertTriangle, Check, Eye, X } from "lucide-react";
+
+type UserMeta = { teamNames: string[]; italianTlName?: string | null };
+
+/** "team · manager" subtitle for the employee cell; falls back to the employee code. */
+const employeeSubtitle = (
+  row: { user: number; team_name?: string | null; user_code?: string | null },
+  userMetaMap?: Map<number, UserMeta>
+) => {
+  const meta = userMetaMap?.get(row.user);
+  const parts = [row.team_name?.trim() || meta?.teamNames?.[0], meta?.italianTlName?.trim()].filter(
+    (p): p is string => Boolean(p)
+  );
+  return parts.length > 0 ? parts.join(" · ") : (row.user_code ?? null);
+};
+
+const MONTH_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** Mockup "25 Nov" day label for the overtime Date column. */
+const formatOvertimeDayShort = (iso: string) => {
+  const d = parseLocalDate(iso);
+  if (isNaN(d.getTime())) return "";
+  return `${String(d.getDate()).padStart(2, "0")} ${MONTH_SHORT[d.getMonth()]}`;
+};
 
 function renderGroupStatus<
   T extends {
@@ -25,11 +63,66 @@ function renderGroupStatus<
   if (children && children.length > 1) {
     const pendingCount = children.filter((c) => c.status === "pending").length;
     if (pendingCount > 0 && pendingCount < children.length) {
-      return <StatusBadge variant="pending" label={`${pendingCount}/${children.length} pending`} />;
+      return (
+        <TeamStatusLabel
+          status="pending"
+          pendingCount={pendingCount}
+          totalCount={children.length}
+        />
+      );
     }
   }
-  return <StatusBadge variant={row.status as StatusVariant} />;
+  return <TeamStatusLabel status={row.status} />;
 }
+
+interface TeamActionsConfig<T extends { id: number; status: string }> {
+  onView: (row: T) => void;
+  approveMutate: (id: number) => void;
+  approvePending: boolean;
+  onReject: (id: number) => void;
+  rejectPending: boolean;
+}
+
+/** Boxed h-7 w-7 approve/reject (pending rows) + always-visible view, per the mockup. */
+const createTeamActionsColumn = <T extends { id: number; status: string }>(
+  config: TeamActionsConfig<T>
+): AppColumnDef<T> => ({
+  id: "actions",
+  header: "Actions",
+  meta: { actionsDisplay: "column" },
+  cell: ({ row }) => {
+    const { id, status } = row.original;
+    const actions: RowAction[] = [
+      ...(status === "pending"
+        ? [
+            {
+              label: `Approve ${id}`,
+              tooltip: "Approve",
+              icon: Check,
+              tone: "success" as const,
+              disabled: config.approvePending,
+              onClick: () => config.approveMutate(id),
+            },
+            {
+              label: `Reject ${id}`,
+              tooltip: "Reject",
+              icon: X,
+              tone: "danger" as const,
+              disabled: config.rejectPending,
+              onClick: () => config.onReject(id),
+            },
+          ]
+        : []),
+      {
+        label: `View ${id}`,
+        tooltip: "View",
+        icon: Eye,
+        onClick: () => config.onView(row.original),
+      },
+    ];
+    return <RowActions reveal="always" appearance="boxed" actions={actions} />;
+  },
+});
 
 export const useTeamColumns = (
   onView: (record: OvertimeLog | StandbyLog | LeaveRequest) => void,
@@ -40,7 +133,8 @@ export const useTeamColumns = (
   sbReject: { mutate: (payload: { id: number; reason: string }) => void; isPending: boolean },
   leaveApprove: { mutate: (id: number) => void; isPending: boolean },
   leaveReject: { mutate: (payload: { id: number; reason: string }) => void; isPending: boolean },
-  isRangeMode: boolean = false
+  isRangeMode: boolean = false,
+  userMetaMap?: Map<number, UserMeta>
 ) => {
   const getOvertimeColumns = useMemo<AppColumnDef<OvertimeLog>[]>(
     () => [
@@ -48,12 +142,12 @@ export const useTeamColumns = (
         id: "user_name",
         accessorKey: "user_name",
         header: "Employee",
-        size: 170,
+        size: 240,
         meta: { priority: 1, flex: true },
         cell: ({ row }) => (
           <UserCell
             name={row.original.user_full_name || row.original.user_name}
-            subtitle={row.original.user_code}
+            subtitle={employeeSubtitle(row.original, userMetaMap)}
           />
         ),
       },
@@ -63,15 +157,19 @@ export const useTeamColumns = (
         header: "Date",
         size: 110,
         meta: { priority: 1, flex: true },
-        cell: ({ row }) => formatDateDDMMYYYY(row.original.date),
+        cell: ({ row }) => (
+          <span className="font-mono font-medium whitespace-nowrap tabular-nums">
+            {formatOvertimeDayShort(row.original.date)}
+          </span>
+        ),
       },
       {
         id: "hours",
         accessorKey: "hours",
-        header: "Hours",
+        header: "Hours & blocks",
         size: 150,
         meta: { priority: 1, flex: true },
-        cell: ({ row }) => <OvertimeHoursBadge log={row.original} />,
+        cell: ({ row }) => <TeamOvertimeHoursCell log={row.original} />,
       },
       ...(isRangeMode
         ? [
@@ -85,8 +183,18 @@ export const useTeamColumns = (
                 if (!blocks || blocks.length <= 1) {
                   return <span className="text-muted-foreground text-xs">1 block</span>;
                 }
+                const overlap = hasOverlappingBlocks(blocks);
                 return (
                   <div className="flex flex-wrap items-center gap-1">
+                    {overlap && (
+                      <span
+                        role="img"
+                        aria-label="Overlapping block times"
+                        className="text-tone-warning-text inline-flex shrink-0"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    )}
                     {blocks.map((b) => (
                       <Badge
                         key={b.id}
@@ -103,22 +211,28 @@ export const useTeamColumns = (
           ]
         : []),
       {
-        id: "payroll_period",
-        header: "Payroll",
-        size: 150,
+        id: "payroll_ticket",
+        header: "Payroll & ticket",
+        size: 170,
         meta: { priority: 3, flex: true },
-        cell: ({ row }) =>
-          row.original.is_carried_over ? (
-            <Badge
-              variant="outline"
-              className="whitespace-nowrap"
-              title={`Submitted: ${row.original.submitted_at ?? "server timestamp"}`}
-            >
-              Next month
-            </Badge>
-          ) : (
-            <span className="text-muted-foreground whitespace-nowrap">Same month</span>
-          ),
+        accessorFn: (row) =>
+          `${row.is_carried_over ? "next month" : "same month"} ${(row.ticket_references ?? []).join(" ")}`,
+        cell: ({ row }) => (
+          <div className="flex flex-col gap-1">
+            {row.original.is_carried_over ? (
+              <Badge
+                variant="outline"
+                className="w-fit whitespace-nowrap"
+                title={`Submitted: ${row.original.submitted_at ?? "server timestamp"}`}
+              >
+                Next month
+              </Badge>
+            ) : (
+              <span className="text-muted-foreground whitespace-nowrap">Same month</span>
+            )}
+            <TicketIdBadges references={row.original.ticket_references} />
+          </div>
+        ),
       },
       {
         id: "client_name",
@@ -129,14 +243,6 @@ export const useTeamColumns = (
         cell: ({ row }) => row.original.client_name || "-",
       },
       {
-        id: "ticket_references",
-        header: "Ticket ID",
-        size: 130,
-        meta: { priority: 3, flex: true },
-        accessorFn: (row) => row.ticket_references?.join(", ") ?? "",
-        cell: ({ row }) => <TicketIdBadges references={row.original.ticket_references} />,
-      },
-      {
         id: "status",
         accessorKey: "status",
         header: "Status",
@@ -145,7 +251,7 @@ export const useTeamColumns = (
         cell: ({ row }) => renderGroupStatus(row.original as DayGroupedOvertimeLog),
       },
       {
-        ...createViewApproveRejectActionsColumn<OvertimeLog>({
+        ...createTeamActionsColumn<OvertimeLog>({
           onView,
           approveMutate: (id) => otApprove.mutate(id),
           approvePending: otApprove.isPending,
@@ -157,7 +263,7 @@ export const useTeamColumns = (
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
-    [onView, onReject, otApprove, otReject, isRangeMode]
+    [onView, onReject, otApprove, otReject, isRangeMode, userMetaMap]
   );
 
   const getStandbyColumns = useMemo<AppColumnDef<StandbyLog>[]>(
@@ -166,12 +272,12 @@ export const useTeamColumns = (
         id: "user_name",
         accessorKey: "user_name",
         header: "Employee",
-        size: 170,
+        size: 240,
         meta: { priority: 1, flex: true },
         cell: ({ row }) => (
           <UserCell
             name={row.original.user_full_name || row.original.user_name}
-            subtitle={row.original.user_code}
+            subtitle={employeeSubtitle(row.original, userMetaMap)}
           />
         ),
       },
@@ -246,7 +352,7 @@ export const useTeamColumns = (
         cell: ({ row }) => renderGroupStatus(row.original as StandbyRotationLog),
       },
       {
-        ...createViewApproveRejectActionsColumn<StandbyLog>({
+        ...createTeamActionsColumn<StandbyLog>({
           onView,
           approveMutate: (id) => sbApprove.mutate(id),
           approvePending: sbApprove.isPending,
@@ -257,7 +363,7 @@ export const useTeamColumns = (
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
-    [onView, onReject, sbApprove, sbReject, isRangeMode]
+    [onView, onReject, sbApprove, sbReject, isRangeMode, userMetaMap]
   );
 
   const getLeaveColumns = useMemo<AppColumnDef<LeaveRequest>[]>(
@@ -266,12 +372,12 @@ export const useTeamColumns = (
         id: "user_name",
         accessorKey: "user_name",
         header: "Employee",
-        size: 170,
+        size: 240,
         meta: { priority: 1, flex: true },
         cell: ({ row }) => (
           <UserCell
             name={row.original.user_full_name || row.original.user_name}
-            subtitle={row.original.user_code}
+            subtitle={employeeSubtitle(row.original, userMetaMap)}
           />
         ),
       },
@@ -320,15 +426,23 @@ export const useTeamColumns = (
         ),
       },
       {
+        id: "reason",
+        accessorKey: "reason",
+        header: "Reason",
+        size: 160,
+        meta: { priority: 3, flex: true },
+        cell: ({ row }) => <DescriptionColumn value={row.original.reason} />,
+      },
+      {
         id: "status",
         accessorKey: "status",
         header: "Status",
         size: 140,
         meta: { priority: 1, flex: true },
-        cell: ({ row }) => <StatusBadge variant={row.original.status as StatusVariant} />,
+        cell: ({ row }) => <TeamStatusLabel status={row.original.status} />,
       },
       {
-        ...createViewApproveRejectActionsColumn<LeaveRequest>({
+        ...createTeamActionsColumn<LeaveRequest>({
           onView,
           approveMutate: (id) => leaveApprove.mutate(id),
           approvePending: leaveApprove.isPending,
@@ -339,7 +453,7 @@ export const useTeamColumns = (
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
-    [onView, onReject, leaveApprove, leaveReject]
+    [onView, onReject, leaveApprove, leaveReject, userMetaMap]
   );
 
   return { getOvertimeColumns, getStandbyColumns, getLeaveColumns };

@@ -80,4 +80,26 @@ describe("DataTable server mode", () => {
     renderServer({ page: 3 });
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   });
+
+  it("renders plain headers: server mode has no sort channel, so no sort UI", () => {
+    const { container } = render(
+      <DataTable<Item>
+        columns={columns}
+        data={rows}
+        server={{
+          search: "",
+          onSearchChange: vi.fn(),
+          page: 1,
+          total: 2,
+          onPageChange: vi.fn(),
+        }}
+      />
+    );
+    expect(container.querySelector("[aria-sort]")).toBeNull();
+    expect(container.querySelector("thead button")).toBeNull();
+    // Rows keep the server's order.
+    expect(
+      screen.getByText("Alice").compareDocumentPosition(screen.getByText("Bob"))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
 });

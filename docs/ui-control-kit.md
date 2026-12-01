@@ -80,6 +80,9 @@ Keep it short; each entry names a rule a token cannot express. Anything else is 
   (`CalendarDayCell`, `EventCard`, `MonthGrid`). The calendar sidebar, snapshot card and status modal use `text-xs`.
 - Control audit bespoke inputs: `CommandPalette`, `HeaderSearch` (own chrome) and file Dropzones may use a raw
   `<input>`; `HeaderSearch` is the one remaining `type="search"` outside `SearchField`.
+- The Team page grouping control's selected segment (`frontend/src/pages/team/components/TeamGroupControl.tsx`)
+  uses the primary tint pair (`border-primary/30 bg-primary/10 text-primary`), matching the mockup's
+  active segmented option — not raw palette steps.
 
 ## Admin dashboard grid
 

@@ -26,6 +26,8 @@ interface DataTableCardsProps<TData extends object> {
   rows: AppRow<TData>[];
   spec: DataTableCardSpec;
   emptyMessage: string;
+  /** Optional CTA rendered inside the empty state (e.g. a "clear filters" Button). */
+  emptyStateAction?: React.ReactNode;
   enableRowSelection?: boolean;
   allSelected?: boolean;
   onToggleAll?: (value: boolean) => void;
@@ -44,12 +46,14 @@ export const DataTableCards = <TData extends object>({
   rows,
   spec,
   emptyMessage,
+  emptyStateAction,
   enableRowSelection,
   allSelected,
   onToggleAll,
   onRowClick,
 }: DataTableCardsProps<TData>) => {
-  if (!rows.length) return <EmptyState icon={Search} title={emptyMessage} />;
+  if (!rows.length)
+    return <EmptyState icon={Search} title={emptyMessage} action={emptyStateAction} />;
 
   const actionsId = spec.actions ?? "actions";
 
@@ -67,7 +71,12 @@ export const DataTableCards = <TData extends object>({
       )}
       <ul className="divide-border/50 divide-y">
         {rows.map((row) => {
-          const cells = row.getVisibleCells();
+          // All cells, not only visible ones: the card spec names its columns
+          // explicitly, so a column hidden on desktop — by default (Team's
+          // client_name) or by the user's Columns menu — still reaches the
+          // phone card. Never hide a column for a permission reason and expect
+          // cards to obey: permissions must gate the data, not the column.
+          const cells = row.getAllCells();
           const render = (id: string | undefined) => {
             const cell = id ? cells.find((c) => c.column.id === id) : undefined;
             return cell ? flexRender(cell.column.columnDef.cell, cell.getContext()) : null;
@@ -130,7 +139,7 @@ export const DataTableCards = <TData extends object>({
                 {actions && (
                   // No hover state on touch: keep icon buttons visible and 44px.
                   <div
-                    className="flex items-center justify-end [&_button]:min-h-11 [&_button]:min-w-11 [&_div]:opacity-100"
+                    className="flex items-center justify-end [&_button]:min-h-11 [&_button]:min-w-11 [&_div]:opacity-100 [&_span]:opacity-100"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {actions}

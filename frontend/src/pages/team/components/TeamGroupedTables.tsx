@@ -1,6 +1,4 @@
-import React, { memo, useCallback, useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { Badge } from "@/components/ui/badge";
+import React, { useCallback, useMemo, useState } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DataTable } from "@/components/ui/DataTable";
 import {
@@ -8,27 +6,18 @@ import {
   writeStoredColumnOverride,
 } from "@/components/ui/columnVisibilityStorage";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { toneTextClass } from "@/components/ui/tone";
-import { DURATION, EASE, useMotionTransition } from "@/lib/motion";
-import { ChevronDown, ChevronRight, Inbox } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Inbox, RotateCcw } from "lucide-react";
+import { TeamMonthTable } from "./TeamMonthTable";
+import { pendingIdsOf } from "@/lib/standbyDayGroups";
+import type { GroupableRow, MonthlyTableSection } from "./TeamMonthTable";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 
-interface GroupableRow {
-  id: number;
-  user: number;
-  team_name?: string | null;
-}
-interface GroupSection<T extends GroupableRow> {
-  key: string;
-  title: string;
-  rows: T[];
-  summary?: string;
-  pendingLabel?: string;
-}
+export type { MonthlyTableSection } from "./TeamMonthTable";
 
-export interface MonthlyTableSection<T extends GroupableRow> {
+interface GroupSection<T extends GroupableRow> {
   key: string;
   title: string;
   rows: T[];
@@ -54,90 +43,29 @@ interface TeamGroupedTablesProps<T extends GroupableRow> {
   getRowClassName?: (row: T) => string;
   /** Called with the row ids (`getRowId` strings) of a month section when it collapses. */
   onSectionCollapse?: (rowIds: string[]) => void;
+  /** Forwarded to the flat/grouped DataTables; the month table never shows it. Default true. */
+  showColumnsMenu?: boolean;
+  /** Forwarded to the flat/grouped DataTables; the month table never sorts. Default true. */
+  enableSorting?: boolean;
+  /**
+   * Controlled column visibility (the page-level Columns menu on Team Overview).
+   * When both are provided they replace the internal storage-backed state and are
+   * forwarded to the month table and to every flat/grouped DataTable.
+   */
+  columnVisibility?: Record<string, boolean>;
+  onColumnVisibilityChange?: (visibility: Record<string, boolean>) => void;
+  /** Rendered under the table card(s); the page supplies the summary content. */
+  footer?: React.ReactNode;
+  /** Empty-state CTA that clears the page filters. */
+  onResetFilters?: () => void;
+  /** Team/manager grouping renders as in-table group rows; open all by default. */
+  defaultOpenAll?: boolean;
+  /** Inline sub-rows (same-day blocks) — forwarded to TeamMonthTable only. */
+  canExpandRow?: (row: T) => boolean;
+  renderExpandedRow?: (row: T) => React.ReactNode;
+  expandedRowId?: string | null;
+  onToggleExpand?: (rowId: string) => void;
 }
-
-const getRowIdString = (row: GroupableRow) => row.id.toString();
-
-interface MonthSectionProps<T extends GroupableRow> {
-  section: MonthlyTableSection<T>;
-  collapsed: boolean;
-  onToggle: (key: string, isCollapsed: boolean, rowIds: string[]) => void;
-  columnsBuilder: (currentRows: T[]) => AppColumnDef<T>[];
-  mobileCard?: DataTableCardSpec;
-  getRowClassName?: (row: T) => string;
-  tableProps: Record<string, unknown>;
-  showColumnsMenu: boolean;
-}
-
-const MonthSectionInner = <T extends GroupableRow>({
-  section,
-  collapsed,
-  onToggle,
-  columnsBuilder,
-  mobileCard,
-  getRowClassName,
-  tableProps,
-  showColumnsMenu,
-}: MonthSectionProps<T>) => {
-  const enterTransition = useMotionTransition({ duration: DURATION.fast, ease: EASE.standard });
-  const columns = useMemo(() => columnsBuilder(section.rows), [columnsBuilder, section.rows]);
-  const bodyId = `team-month-section-${section.key}`;
-  return (
-    <GlassCard className="overflow-hidden p-0">
-      <button
-        type="button"
-        aria-expanded={!collapsed}
-        aria-controls={bodyId}
-        onClick={() =>
-          onToggle(
-            section.key,
-            collapsed,
-            section.rows.map((r) => getRowIdString(r))
-          )
-        }
-        className={`bg-muted/25 hover:bg-muted/45 flex w-full cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 text-left tabular-nums transition-colors ${
-          collapsed ? "" : "border-border/60 border-b"
-        }`}
-      >
-        <span className="text-foreground flex items-center gap-2 text-sm font-semibold">
-          {collapsed ? (
-            <ChevronRight className="text-muted-foreground h-4 w-4" />
-          ) : (
-            <ChevronDown className="text-muted-foreground h-4 w-4" />
-          )}
-          {section.title}
-        </span>
-        <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-          {section.summary && <span>{section.summary}</span>}
-          {section.pendingLabel && (
-            <span className={`font-medium ${toneTextClass.warning}`}>{section.pendingLabel}</span>
-          )}
-        </span>
-      </button>
-      {!collapsed && (
-        <motion.div
-          id={bodyId}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={enterTransition}
-        >
-          <DataTable
-            embedded
-            showColumnsMenu={showColumnsMenu}
-            data={section.rows}
-            columns={columns}
-            getRowId={getRowIdString}
-            mobileCard={mobileCard}
-            getRowClassName={getRowClassName}
-            {...tableProps}
-          />
-        </motion.div>
-      )}
-    </GlassCard>
-  );
-};
-
-const MonthSection = memo(MonthSectionInner) as typeof MonthSectionInner;
 
 // fallow-ignore-next-line complexity
 export const TeamGroupedTables = <T extends GroupableRow>({
@@ -156,26 +84,44 @@ export const TeamGroupedTables = <T extends GroupableRow>({
   buildSections,
   getRowClassName,
   onSectionCollapse,
+  showColumnsMenu: showColumnsMenuProp = true,
+  enableSorting = true,
+  columnVisibility: controlledColumnVisibility,
+  onColumnVisibilityChange: controlledOnColumnVisibilityChange,
+  footer,
+  onResetFilters,
+  defaultOpenAll,
+  canExpandRow,
+  renderExpandedRow,
+  expandedRowId,
+  onToggleExpand,
 }: TeamGroupedTablesProps<T>) => {
+  const isColumnVisibilityControlled =
+    controlledColumnVisibility !== undefined && controlledOnColumnVisibilityChange !== undefined;
   const [prevStorageKey, setPrevStorageKey] = useState(storageKey);
   // The user's explicit Columns-menu choices (v2): a `true` pins a column against auto-fit.
-  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() =>
-    readStoredColumnOverride(storageKey, defaultColumnVisibility)
+  const [internalColumnVisibility, setInternalColumnVisibility] = useState<Record<string, boolean>>(
+    () => readStoredColumnOverride(storageKey, defaultColumnVisibility)
   );
-  // Explicit user choices only; absent key = default (newest month open, older months closed).
-  const [collapseOverrides, setCollapseOverrides] = useState<Record<string, boolean>>({});
+  const columnVisibility = isColumnVisibilityControlled
+    ? controlledColumnVisibility
+    : internalColumnVisibility;
 
-  if (prevStorageKey !== storageKey) {
+  if (!isColumnVisibilityControlled && prevStorageKey !== storageKey) {
     setPrevStorageKey(storageKey);
-    setColumnVisibility(readStoredColumnOverride(storageKey, defaultColumnVisibility));
+    setInternalColumnVisibility(readStoredColumnOverride(storageKey, defaultColumnVisibility));
   }
 
   const handleColumnVisibilityChange = useCallback(
     (next: Record<string, boolean>) => {
-      setColumnVisibility(next);
+      if (isColumnVisibilityControlled) {
+        controlledOnColumnVisibilityChange?.(next);
+        return;
+      }
+      setInternalColumnVisibility(next);
       writeStoredColumnOverride(storageKey, next);
     },
-    [storageKey]
+    [isColumnVisibilityControlled, controlledOnColumnVisibilityChange, storageKey]
   );
 
   const monthlySections = useMemo(
@@ -183,15 +129,7 @@ export const TeamGroupedTables = <T extends GroupableRow>({
     [memberGroupMode, buildSections, rows]
   );
 
-  const toggleSection = useCallback(
-    (key: string, isCollapsed: boolean, sectionRowIds: string[]) => {
-      setCollapseOverrides((prev) => ({ ...prev, [key]: !isCollapsed }));
-      if (!isCollapsed && onSectionCollapse && sectionRowIds.length > 0) {
-        onSectionCollapse(sectionRowIds);
-      }
-    },
-    [onSectionCollapse]
-  );
+  const monthColumns = useMemo(() => columnsBuilder(rows), [columnsBuilder, rows]);
 
   const visibilityProps = useMemo(
     () =>
@@ -215,11 +153,6 @@ export const TeamGroupedTables = <T extends GroupableRow>({
           }
         : {},
     [enableRowSelection, rowSelection, onRowSelectionChange]
-  );
-
-  const tableProps = useMemo(
-    () => ({ ...visibilityProps, ...selectionProps }),
-    [visibilityProps, selectionProps]
   );
 
   const buildGroupSections = useCallback(
@@ -259,34 +192,55 @@ export const TeamGroupedTables = <T extends GroupableRow>({
     [memberGroupMode, userMetaMap]
   );
 
+  const expandProps = useMemo(
+    () =>
+      canExpandRow && renderExpandedRow && onToggleExpand
+        ? { canExpandRow, renderExpandedRow, expandedRowId, onToggleExpand }
+        : {},
+    [canExpandRow, renderExpandedRow, expandedRowId, onToggleExpand]
+  );
+
+  const footerClass =
+    "text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums";
+
   if (!rows.length) {
     return (
       <GlassCard>
-        <EmptyState icon={Inbox} title="No results" description={emptyCopy} />
+        <EmptyState
+          icon={Inbox}
+          title={emptyCopy}
+          action={
+            onResetFilters ? (
+              <Button type="button" variant="outline" size="control-sm" onClick={onResetFilters}>
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Reset filters
+              </Button>
+            ) : undefined
+          }
+        />
       </GlassCard>
     );
   }
 
   if (memberGroupMode === "range" && buildSections) {
-    const firstExpandedKey = monthlySections.find(
-      (section, index) => !(collapseOverrides[section.key] ?? index !== 0)
-    )?.key;
     return (
-      <div className="space-y-2">
-        {monthlySections.map((section, index) => (
-          <MonthSection
-            key={section.key}
-            section={section}
-            collapsed={collapseOverrides[section.key] ?? index !== 0}
-            onToggle={toggleSection}
-            columnsBuilder={columnsBuilder}
-            mobileCard={mobileCard}
-            getRowClassName={getRowClassName}
-            tableProps={tableProps}
-            showColumnsMenu={section.key === firstExpandedKey}
-          />
-        ))}
-      </div>
+      <GlassCard className="overflow-hidden p-0">
+        <TeamMonthTable
+          sections={monthlySections}
+          columns={monthColumns}
+          mobileCard={mobileCard}
+          getRowClassName={getRowClassName}
+          onSectionCollapse={onSectionCollapse}
+          columnVisibility={enableColumnVisibility ? columnVisibility : undefined}
+          {...selectionProps}
+          {...expandProps}
+        />
+        {footer && (
+          <div className="border-border/60 bg-muted/30 border-t px-4 py-2">
+            <div className={footerClass}>{footer}</div>
+          </div>
+        )}
+      </GlassCard>
     );
   }
 
@@ -295,6 +249,8 @@ export const TeamGroupedTables = <T extends GroupableRow>({
       <GlassCard className="overflow-hidden p-0">
         <DataTable
           embedded
+          showColumnsMenu={showColumnsMenuProp}
+          enableSorting={enableSorting}
           data={rows}
           columns={columnsBuilder(rows)}
           getRowId={(row) => row.id.toString()}
@@ -303,52 +259,44 @@ export const TeamGroupedTables = <T extends GroupableRow>({
           {...visibilityProps}
           {...selectionProps}
         />
+        {footer && (
+          <div className="border-border/60 bg-muted/30 border-t px-4 py-2">
+            <div className={footerClass}>{footer}</div>
+          </div>
+        )}
       </GlassCard>
     );
   }
 
   const sections = buildGroupSections(rows);
+  const groupSections: MonthlyTableSection<T>[] = sections.map((section) => {
+    const uniqueMembers = new Set(section.rows.map((row) => row.user)).size;
+    const pendingCount = section.rows.reduce((sum, row) => sum + pendingIdsOf(row).length, 0);
+    return {
+      key: section.key,
+      title: section.title,
+      rows: section.rows,
+      summary: `${uniqueMembers} ${uniqueMembers === 1 ? "member" : "members"} · ${section.rows.length} ${section.rows.length === 1 ? "entry" : "entries"}`,
+      pendingLabel: pendingCount > 0 ? `${pendingCount} pending` : undefined,
+    };
+  });
   return (
-    <div className="space-y-4">
-      {sections.map((section, index) => {
-        const uniqueMembers = new Set(section.rows.map((row) => row.user)).size;
-        const memberLabel = `${uniqueMembers} ${uniqueMembers === 1 ? "member" : "members"}`;
-        const entryLabel = `${section.rows.length} ${section.rows.length === 1 ? "entry" : "entries"}`;
-        return (
-          <GlassCard key={section.key} className="overflow-hidden p-0">
-            <div className="border-border/60 bg-muted/25 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge
-                  variant="secondary"
-                  className="w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide uppercase"
-                >
-                  {memberGroupMode === "team" ? "Team" : "Manager"}
-                </Badge>
-                <p className="text-base font-semibold tracking-tight">
-                  {section.title}
-                  <span className="text-muted-foreground ml-2 text-sm font-medium">
-                    — {memberLabel}
-                  </span>
-                </p>
-              </div>
-              <span className="text-muted-foreground text-xs font-medium tabular-nums">
-                {entryLabel}
-              </span>
-            </div>
-            <DataTable
-              embedded
-              showColumnsMenu={index === 0}
-              data={section.rows}
-              columns={columnsBuilder(section.rows)}
-              getRowId={(row) => row.id.toString()}
-              mobileCard={mobileCard}
-              getRowClassName={getRowClassName}
-              {...visibilityProps}
-              {...selectionProps}
-            />
-          </GlassCard>
-        );
-      })}
-    </div>
+    <GlassCard className="overflow-hidden p-0">
+      <TeamMonthTable
+        sections={groupSections}
+        columns={monthColumns}
+        mobileCard={mobileCard}
+        getRowClassName={getRowClassName}
+        onSectionCollapse={onSectionCollapse}
+        columnVisibility={enableColumnVisibility ? columnVisibility : undefined}
+        defaultOpenAll={defaultOpenAll ?? true}
+        {...selectionProps}
+      />
+      {footer && (
+        <div className="border-border/60 bg-muted/30 border-t px-4 py-2">
+          <div className={footerClass}>{footer}</div>
+        </div>
+      )}
+    </GlassCard>
   );
 };

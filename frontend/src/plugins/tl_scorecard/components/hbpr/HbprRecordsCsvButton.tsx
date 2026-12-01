@@ -52,7 +52,7 @@ export const HbprRecordsCsvButton: React.FC<HbprRecordsCsvButtonProps> = ({
     <div className="flex flex-col items-start gap-1">
       <Button
         variant="outline"
-        size="icon"
+        size="control-icon-sm"
         onClick={handleExport}
         disabled={isExporting}
         aria-label="Export visible records (CSV)"

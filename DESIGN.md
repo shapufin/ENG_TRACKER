@@ -51,7 +51,7 @@ off-direction — including anything copied from the AdminGUI mockup, which is a
   16 / 20 / 24. Arbitrary `text-[10px]`/`text-[11px]` is gated by
   `modal-audit.mjs` inside dialogs; outside dialogs it still exists in a few
   places (see findings).
-- **Radius**: `--radius-control` (12px, buttons/inputs), `--radius-surface`
+- **Radius**: `--radius-control` (6px, buttons/inputs/tabs/chips; matches the mockup, 2026-11-29), `--radius-surface`
   (16px, cards), `--radius-dialog` (24px, modals).
 - **Tone scale** (`components/ui/tone.ts`): `success|warning|danger|info|accent|neutral`,
   `toneSurfaceClass`/`toneTextClass`. Used for full tinted surfaces (badges,

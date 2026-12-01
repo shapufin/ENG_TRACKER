@@ -258,6 +258,17 @@ mockup captures live in `design-screenshots/tables-plan/mocks/`.
   `columnVisibilityStorage.ts`); a default `true` never pins. Reset restores auto.
 - Cell padding for fitted tables is `TABLE_CELL_FIT_PX_CLASS` inside `DataTable`;
   hand-rolled tables keep the shared constants.
+- **Team Overview exception (2026-11-29):** the Columns control is ONE
+  page-level button in the Team toolbar (`TeamFilterBar`'s `columnsMenu` slot),
+  shared by every month section — `TeamManagementPage` owns the v2 override
+  (`team-overview-columns` in `columnVisibilityStorage`) and forwards it through
+  `TeamGroupedTables` to `TeamMonthTable`/`DataTable`. Sort arrows stay OFF on
+  Team because the month group rows set the order. `ColumnToggleMenu` /
+  `ColumnVisibilityMenu` gained opt-in `size`/`className`/`icon` trigger props;
+  every other consumer keeps the old default.
+- Legacy per-tab keys `table-visibility-team-overview-{overtime,standby,leave}`
+  are no longer read; `TeamManagementPage` removes them from localStorage on
+  mount so old saves cannot leak into the shared `team-overview-columns` override.
 
 ## 8. Change log
 

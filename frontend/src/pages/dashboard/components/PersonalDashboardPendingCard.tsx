@@ -36,7 +36,7 @@ export const PersonalDashboardPendingCard: React.FC<PersonalDashboardPendingCard
               </p>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1">
-              <StatusBadge variant={item.status as StatusVariant} />
+              <StatusBadge variant={item.status as StatusVariant} appearance="plain" />
               {item.detailsPath && (
                 <Link
                   to={item.detailsPath}

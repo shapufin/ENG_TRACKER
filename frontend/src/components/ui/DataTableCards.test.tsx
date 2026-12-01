@@ -154,6 +154,31 @@ describe("DataTable mobile cards", () => {
     expect(onRowClick).not.toHaveBeenCalled();
   });
 
+  it("still renders spec columns that are hidden on desktop", () => {
+    mockViewport(true);
+    render(
+      <DataTable
+        columns={columns}
+        data={rows}
+        mobileCard={spec}
+        columnVisibility={{ note: false }}
+      />
+    );
+
+    // `note` is hidden on the desktop table but named in the card spec, so the
+    // phone card must still show it (Team's client_name relies on this).
+    expect(screen.getByText("Night deploy")).toBeInTheDocument();
+    expect(screen.getByText("Hotfix")).toBeInTheDocument();
+  });
+
+  it("keeps span-wrapped actions visible on cards (pinned RowActions on fine pointers)", () => {
+    mockViewport(true);
+    render(<DataTable columns={columns} data={rows} mobileCard={spec} />);
+
+    const editButton = screen.getByRole("button", { name: "Edit 1" });
+    expect(editButton.parentElement?.className).toContain("[&_span]:opacity-100");
+  });
+
   it("labels a card checkbox generically when its title column is hidden", () => {
     mockViewport(true);
     render(

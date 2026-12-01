@@ -12,6 +12,17 @@ import type {
   ReviewDelivery,
 } from "../types/tlScorecard";
 
+// The roster and the record explorer are shared DataTables; jsdom has no
+// ResizeObserver. Assigned, not stubbed, so no `unstubAllGlobals` can remove it
+// for a later DataTable test in the same worker.
+if (!("ResizeObserver" in globalThis)) {
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 vi.mock("../services/tlScorecardService", () => ({
   tlScorecardService: {
     getHbprOverview: vi.fn(),
@@ -233,7 +244,7 @@ describe("HbprWorkspacePage", () => {
     renderPage();
     expect(await screen.findByText("Cadence meetings overdue")).toBeInTheDocument();
     expect(screen.getByText("Mid-year EPR not logged")).toBeInTheDocument();
-    // The roster renders a mobile card list and a desktop table, so names repeat.
+    // The roster is one shared table (phone cards below md), so each name appears once.
     expect(screen.getAllByText("Alb TL").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Second TL").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Overdue").length).toBeGreaterThan(0);
@@ -278,7 +289,7 @@ describe("HbprWorkspacePage", () => {
       })
     );
     renderPage();
-    expect((await screen.findAllByText("Cadence not set")).length).toBeGreaterThan(1);
+    expect((await screen.findAllByText("Cadence not set")).length).toBeGreaterThan(0);
     expect(screen.getByRole("status", { name: "1 cadence not set" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /set cadence|set schedule/i })).toBeNull();
   });
@@ -348,7 +359,7 @@ describe("HbprWorkspacePage", () => {
   it("shows the latest focus with a history link that clears the period", async () => {
     renderPage(`/hbpr?view=records&kind=absences&year=${YEAR}`);
     expect(await screen.findByText(/Latest absence \(Anna Rossi\):/)).toBeInTheDocument();
-    // Mobile cards and the desktop table both render the same detail.
+    // The row detail renders in the shared table cell.
     expect((await screen.findAllByText("Unjustified")).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /view full absence history/i })).toHaveAttribute(
       "href",

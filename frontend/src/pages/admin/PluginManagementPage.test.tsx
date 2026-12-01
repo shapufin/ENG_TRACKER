@@ -29,18 +29,14 @@ vi.mock("@/components/admin/PluginConfigDialog", () => ({
 }));
 
 describe("PluginManagementPage mockup fidelity", () => {
-  it("uses the compact page-header treatment (font-semibold title, bottom border)", () => {
+  it("uses the compact page-header treatment (font-bold title, no divider, as in the mockup)", () => {
     render(<PluginManagementPage />);
 
     const title = screen.getByRole("heading", { level: 1, name: "Plugin Management" });
     expect(title.className).toContain("text-2xl");
-    expect(title.className).toContain("font-semibold");
+    expect(title.className).toContain("font-bold");
     expect(title.className).not.toContain("sm:text-3xl");
-
-    const headerRow = title.closest(".border-b");
-    expect(headerRow).toBeTruthy();
-    expect(headerRow?.className).toContain("pb-3");
-    expect(headerRow?.className).toContain("border-line-subtle");
+    expect(title.closest(".border-b")).toBeNull();
   });
 
   it("does not repeat the breadcrumb as a tracked eyebrow above the title", () => {

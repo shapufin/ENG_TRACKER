@@ -171,6 +171,19 @@ describe("DataTable", () => {
     expect(screen.getByText("Columns (2/2)")).toBeInTheDocument();
   });
 
+  it("renders emptyStateAction inside the empty state when data is empty", () => {
+    render(
+      <DataTable
+        columns={columns}
+        data={[]}
+        emptyMessage="Nothing here"
+        emptyStateAction={<button>Clear filters</button>}
+      />
+    );
+    expect(screen.getByText("Nothing here")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
+  });
+
   it("labels search and pagination controls accessibly", () => {
     render(
       <DataTable
@@ -281,6 +294,16 @@ describe("DataTable", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Sort by name" }));
       expect(bodyNames(container)).toEqual(["Carol", "Bob", "Alice"]);
+    });
+
+    it("enableSorting={false} renders plain headers: no sort buttons, no aria-sort", () => {
+      const { container } = render(
+        <DataTable columns={columns} data={people} enableSorting={false} />
+      );
+      expect(screen.queryByRole("button", { name: /Sort by/ })).not.toBeInTheDocument();
+      expect(container.querySelector("[aria-sort]")).toBeNull();
+      // Rows keep their given order — no sorting applied.
+      expect(bodyNames(container)).toEqual(["Carol", "Alice", "Bob"]);
     });
 
     it("matches any of the listed search paths when searchColumn is an array", () => {

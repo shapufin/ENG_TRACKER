@@ -1,13 +1,18 @@
 import { useMemo } from "react";
+import type { LucideIcon } from "lucide-react";
 import type { RowData } from "@tanstack/react-table";
 import type { AppColumnDef } from "./tableTypes";
 import { ColumnToggleMenu } from "./ColumnToggleMenu";
 
-interface ColumnVisibilityMenuProps<TData extends RowData> {
+export interface ColumnVisibilityMenuProps<TData extends RowData> {
   columns: AppColumnDef<TData, unknown>[];
   visibility: Record<string, boolean>;
   onVisibilityChange: (visibility: Record<string, boolean>) => void;
   onReset?: () => void;
+  /** Opt-in trigger styling forwarded to ColumnToggleMenu; defaults unchanged. */
+  size?: "control" | "control-sm";
+  className?: string;
+  icon?: LucideIcon;
 }
 
 export function ColumnVisibilityMenu<TData extends RowData>({
@@ -15,6 +20,9 @@ export function ColumnVisibilityMenu<TData extends RowData>({
   visibility,
   onVisibilityChange,
   onReset,
+  size,
+  className,
+  icon,
 }: ColumnVisibilityMenuProps<TData>) {
   const hideableColumns = useMemo(
     () =>
@@ -45,6 +53,9 @@ export function ColumnVisibilityMenu<TData extends RowData>({
       visibility={visibility}
       onVisibilityChange={onVisibilityChange}
       onReset={onReset}
+      size={size}
+      className={className}
+      icon={icon}
     />
   );
 }

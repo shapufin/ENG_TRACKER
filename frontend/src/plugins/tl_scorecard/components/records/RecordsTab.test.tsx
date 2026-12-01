@@ -171,16 +171,22 @@ const renderTab = (
     </QueryClientProvider>
   );
 
+// Row actions are shared icon buttons labelled "<action> <record title>".
 const openAction = (title: string, label: string) => {
-  fireEvent.pointerDown(screen.getByRole("button", { name: `Actions for ${title}` }), {
-    button: 0,
-    ctrlKey: false,
-  });
-  fireEvent.click(screen.getByRole("menuitem", { name: label }));
+  fireEvent.click(screen.getByRole("button", { name: `${label} ${title}` }));
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // DataTable measures its container; jsdom has no ResizeObserver.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+  );
   perms.value = { isHBPR: false, isTeamLeader: true, isAdmin: false, isSuperuser: false };
   svc.listMeetings.mockResolvedValue([MEETING]);
   svc.listIdleFlags.mockResolvedValue([IDLE]);
@@ -328,13 +334,13 @@ describe("RecordsTab detail dialog", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
-  it("does not open the detail dialog when a row action is activated by keyboard", async () => {
+  it("does not open the detail dialog when a row action is activated", async () => {
     renderTab("?tab=records&kind=idle");
     await screen.findByText("Idle flag");
-    fireEvent.keyDown(screen.getByRole("button", { name: /actions for/i }), {
-      key: "Enter",
-    });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Idle flag for Jane" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Edit idle flag")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Weekly status log")).not.toBeInTheDocument();
   });
 });
 
@@ -428,25 +434,36 @@ describe("RecordsTab ownership", () => {
     svc.listMeetings.mockResolvedValue([{ ...MEETING, organizer: 99 }]);
     renderTab();
     await screen.findByText("1-on-1 (Individual meeting)");
-    expect(screen.queryByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Edit 1-on-1 (Individual meeting) on 2026-09-02",
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "View details of 1-on-1 (Individual meeting) on 2026-09-02",
+      })
+    ).toBeInTheDocument();
   });
 
   it("lets staff act on someone else's record", async () => {
     perms.value = { isHBPR: false, isTeamLeader: false, isAdmin: true, isSuperuser: false };
     svc.listMeetings.mockResolvedValue([{ ...MEETING, organizer: 99 }]);
     renderTab();
-    expect(await screen.findByRole("button", { name: /^Actions for/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", {
+        name: "Edit 1-on-1 (Individual meeting) on 2026-09-02",
+      })
+    ).toBeInTheDocument();
   });
 
   it("does not offer approve to the owning team leader", async () => {
     renderTab("?tab=records&kind=pips");
     await screen.findByText("Pending approval");
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Actions for PIP for Jane" }), {
-      button: 0,
-      ctrlKey: false,
-    });
-    expect(screen.queryByRole("menuitem", { name: "Approve" })).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Approve PIP for Jane" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit PIP for Jane" })).toBeInTheDocument();
   });
 });
 

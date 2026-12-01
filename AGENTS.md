@@ -202,6 +202,11 @@ You are on Windows. Emit PowerShell-compatible commands, never bash:
 - Paths use backslashes in native commands
 - Forward slashes are fine for node/npm/python arguments
 
+## Process hygiene (2026-11-29)
+- Never leave spawned child processes (node, playwright/chromium, dev servers, agent CLIs) running after your task ends. Close browsers and kill servers you started; ensure scripts exit on all paths (try/finally).
+- If you notice orphaned processes from previous agent sessions (e.g. `(Get-Process node).Count` far above ~40, or stale `Antigravity IDE`/`cli.js`/`GOAT` children), report the count and offer cleanup — do not silently kill processes you did not spawn.
+- This machine runs several agent orchestrators (Devin, GOAT, Antigravity, Claude) that leak child processes on Windows; treat process count as a health signal.
+
 ## 2026-10-08 — EPR legacy repair
 - `complete_stage`/`parse_goal_pdf` now allow `goal_titles` for an open Goal Setting after later stages (stuck legacy cycles). `describeCycle` has no `blocked` state; `recover` shows "Repair goals". "Log review" renamed "Log management review". Plan: `docs/superpowers/plans/2026-10-08-tl-scorecard-epr-recovery-and-light-theme.md`.
 

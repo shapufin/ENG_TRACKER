@@ -8,6 +8,7 @@ import {
   ArchiveRestore,
   ChevronRight,
   ChevronDown,
+  Columns3,
   Database,
   Pencil,
   Share2,
@@ -280,6 +281,11 @@ export const TeamDataTable: React.FC<TeamDataTableProps> = ({
         emptyMessage={emptyMessage}
         searchPlaceholder="Search teams by name, code, TL..."
         enableColumnVisibility
+        columnsMenuProps={{
+          size: "control-sm",
+          icon: Columns3,
+          className: "h-9 gap-1.5 px-2.5 text-xs font-medium sm:px-3",
+        }}
         storageKey="table-visibility-teams-page"
         // An all-empty Description column pushes Actions off a 1440px card; it appears as soon as one team has text.
         defaultColumnVisibility={{ description: hasDescriptions }}

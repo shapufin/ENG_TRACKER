@@ -78,6 +78,7 @@ export const HRLeaveTable: React.FC<HRLeaveTableProps> = ({ leaves }) => {
           <StatusBadge
             variant={row.original.status}
             label={row.original.status_display || row.original.status}
+            appearance="plain"
           />
         ),
       },

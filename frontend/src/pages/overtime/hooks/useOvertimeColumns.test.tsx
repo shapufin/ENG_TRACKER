@@ -43,6 +43,19 @@ describe("useOvertimeColumns actions", () => {
     expect(h.onReject).toHaveBeenCalledWith(7);
   });
 
+  it("keeps Approve and Reject visible without hover while edit and delete stay hover-revealed", () => {
+    renderActions(log({ status: "pending" }), { canApprove: true });
+    for (const name of ["Approve 7", "Reject 7"]) {
+      const btn = screen.getByRole("button", { name });
+      expect(btn.className).not.toContain("opacity-0");
+      expect(btn.parentElement?.className ?? "").not.toContain("opacity-0");
+    }
+    for (const name of ["Edit 7", "Delete 7"]) {
+      const btn = screen.getByRole("button", { name });
+      expect(btn.parentElement?.className).toContain("pointer-fine:opacity-0");
+    }
+  });
+
   it("hides approve and reject for non-pending rows", () => {
     renderActions(log({ status: "approved" }), { canApprove: true });
     expect(screen.queryByRole("button", { name: "Approve 7" })).not.toBeInTheDocument();

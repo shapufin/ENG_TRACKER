@@ -83,7 +83,9 @@ export const useStandbyColumns = (
         meta: { priority: 1 },
         header: "Status",
         size: 105,
-        cell: ({ row }) => <StatusBadge variant={row.original.status as StatusVariant} />,
+        cell: ({ row }) => (
+          <StatusBadge variant={row.original.status as StatusVariant} appearance="plain" />
+        ),
       },
       {
         ...createCrudActionsColumn<StandbyLog>({

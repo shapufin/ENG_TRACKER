@@ -1,9 +1,21 @@
 import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
 import { AssignedLeadersTable } from "./AssignedLeadersTable";
 import type { HbprLeaderRow } from "../../types/tlScorecard";
+
+// jsdom has no ResizeObserver and DataTable observes its scroll container.
+// Assigned (not `stubGlobal`) so `unstubAllGlobals` in afterEach cannot delete
+// it out from under a later DataTable test in the same worker.
+if (!("ResizeObserver" in globalThis)) {
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
 
 const LEADER = {
   id: 8,
@@ -29,14 +41,32 @@ const renderTable = (leaders: HbprLeaderRow[], year = 2026) =>
     </MemoryRouter>
   );
 
+/** DataTable renders one layout at a time: below md it is the card list. */
+const renderCards = (leaders: HbprLeaderRow[], year = 2026) => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn().mockImplementation((query: string) => ({
+      matches: query === MOBILE_CARD_QUERY,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  );
+  return renderTable(leaders, year);
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
 describe("AssignedLeadersTable", () => {
   it("offers the leader-scoped evidence action on the table and the mobile card", () => {
-    renderTable([LEADER]);
-
     const expectedHref = "/hbpr?view=evidence&year=2026&leader=8";
+    const table = renderTable([LEADER]);
     expect(
       within(screen.getByRole("table")).getByRole("link", { name: /partnership log.*alba leader/i })
     ).toHaveAttribute("href", expectedHref);
+    table.unmount();
+
+    renderCards([LEADER]);
     expect(
       within(screen.getByRole("list")).getByRole("link", { name: /partnership log.*alba leader/i })
     ).toHaveAttribute("href", expectedHref);
@@ -63,9 +93,8 @@ describe("AssignedLeadersTable", () => {
     const ths = [...screen.getByRole("table").querySelectorAll("thead th")];
     expect(ths).toHaveLength(8);
     for (const th of ths) {
-      // Derived from TABLE_HEAD_CELL_CLASS with a tighter padding (this table is
-      // denser), so assert the contract's typography survives rather than exact
-      // string equality.
+      // The header comes from TABLE_HEAD_CELL_CLASS (DataTable composes it), so
+      // assert the contract's typography rather than exact string equality.
       expect(th.className).toContain("text-foreground");
       expect(th.className).toContain("font-medium");
       expect(th.className).not.toContain("uppercase");

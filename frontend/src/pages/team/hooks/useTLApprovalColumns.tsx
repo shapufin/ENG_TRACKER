@@ -116,7 +116,10 @@ export const useTLApprovalColumns = ({
         header: "Status",
         size: 115,
         cell: (info) => (
-          <StatusBadge variant={info.getValue() as "pending" | "approved" | "rejected"} />
+          <StatusBadge
+            variant={info.getValue() as "pending" | "approved" | "rejected"}
+            appearance="plain"
+          />
         ),
       },
       {
@@ -200,7 +203,10 @@ export const useTLApprovalColumns = ({
         header: "Status",
         size: 115,
         cell: (info) => (
-          <StatusBadge variant={info.getValue() as "pending" | "approved" | "rejected"} />
+          <StatusBadge
+            variant={info.getValue() as "pending" | "approved" | "rejected"}
+            appearance="plain"
+          />
         ),
       },
       {

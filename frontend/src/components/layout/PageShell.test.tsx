@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { PageShell } from "./PageShell";
 
 describe("PageShell mockup header treatment", () => {
-  it("uses the compact title style (text-2xl font-semibold, no responsive upsize)", () => {
+  it("uses the compact title style (text-2xl font-bold, no responsive upsize)", () => {
     render(
       <PageShell title="Overtime" subtitle="Showing current month">
         <div data-testid="content" />
@@ -12,11 +12,11 @@ describe("PageShell mockup header treatment", () => {
 
     const title = screen.getByRole("heading", { level: 1, name: "Overtime" });
     expect(title.className).toContain("text-2xl");
-    expect(title.className).toContain("font-semibold");
+    expect(title.className).toContain("font-bold");
     expect(title.className).not.toContain("sm:text-4xl");
   });
 
-  it("renders the mockup header bottom border", () => {
+  it("renders the header without a divider line, as in the mockup", () => {
     render(
       <PageShell title="Overtime" subtitle="Showing current month">
         <div data-testid="content" />
@@ -24,10 +24,7 @@ describe("PageShell mockup header treatment", () => {
     );
 
     const title = screen.getByRole("heading", { level: 1, name: "Overtime" });
-    const headerRow = title.closest(".border-b");
-    expect(headerRow).toBeTruthy();
-    expect(headerRow?.className).toContain("pb-3");
-    expect(headerRow?.className).toContain("border-line-subtle");
+    expect(title.closest(".border-b")).toBeNull();
   });
 
   it("wraps action buttons on small screens", () => {

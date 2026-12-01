@@ -135,15 +135,12 @@ describe("OrganigramaPage", () => {
     expect(combobox).toHaveTextContent("Live company chart");
   });
 
-  it("uses the mockup page-header treatment (font-semibold title, bottom border)", async () => {
+  it("uses the mockup page-header treatment (font-bold title, no divider)", async () => {
     vi.mocked(organigramaService.getTree).mockResolvedValue(mockTree);
     renderPage();
     const title = await screen.findByRole("heading", { level: 1, name: "Organigrama" });
-    expect(title.className).toContain("font-semibold");
+    expect(title.className).toContain("font-bold");
     expect(title.className).toContain("tracking-tight");
-    const headerRow = title.closest(".border-b");
-    expect(headerRow).toBeTruthy();
-    expect(headerRow?.className).toContain("pb-3");
-    expect(headerRow?.className).toContain("border-line-subtle");
+    expect(title.closest(".border-b")).toBeNull();
   });
 });

@@ -4,8 +4,8 @@ import type { AppColumnDef } from "@/components/ui/tableTypes";
 import {
   createCrudActionsColumn,
   createEditDeleteActionsColumn,
-  createViewApproveRejectActionsColumn,
 } from "./tableColumnHelpers";
+import * as tableColumnHelpers from "./tableColumnHelpers";
 
 type Row = { id: number; status: "pending" | "approved"; name: string };
 
@@ -18,6 +18,10 @@ const renderCell = (column: AppColumnDef<Row>, value = row) => {
 };
 
 describe("table column action helpers", () => {
+  it("does not export createViewApproveRejectActionsColumn", () => {
+    expect("createViewApproveRejectActionsColumn" in tableColumnHelpers).toBe(false);
+  });
+
   it("wires edit and delete callbacks", () => {
     const onEdit = vi.fn();
     const onDelete = vi.fn();
@@ -65,30 +69,6 @@ describe("table column action helpers", () => {
     );
     buttons = container.querySelectorAll("button");
     expect(buttons).toHaveLength(2);
-  });
-
-  it("wires team view and approval actions and respects pending state", () => {
-    const onView = vi.fn();
-    const approveMutate = vi.fn();
-    const onReject = vi.fn();
-    const column = createViewApproveRejectActionsColumn<Row>({
-      onView,
-      approveMutate,
-      approvePending: true,
-      onReject,
-      rejectPending: false,
-    });
-    const { container } = renderCell(column);
-    const buttons = container.querySelectorAll("button");
-
-    expect(buttons).toHaveLength(3);
-    expect(buttons[1]).toBeDisabled();
-    expect(buttons[2]).not.toBeDisabled();
-    fireEvent.click(buttons[0]);
-    fireEvent.click(buttons[2]);
-    expect(onView).toHaveBeenCalledWith(row);
-    expect(onReject).toHaveBeenCalledWith(7);
-    expect(approveMutate).not.toHaveBeenCalled();
   });
 
   it("disables edit and delete buttons and renders lock tooltip when canEdit/canDelete return false", () => {
@@ -158,13 +138,6 @@ describe("action helper button sizing", () => {
         onEdit: vi.fn(),
         onDelete: vi.fn(),
         canEdit: () => false,
-      }),
-      createViewApproveRejectActionsColumn<Row>({
-        onView: vi.fn(),
-        approveMutate: vi.fn(),
-        approvePending: false,
-        onReject: vi.fn(),
-        rejectPending: false,
       }),
     ];
     for (const column of columns) {

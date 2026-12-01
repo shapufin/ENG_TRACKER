@@ -133,7 +133,7 @@ export const DateRangePickerPopoverContent: React.FC<DateRangePickerPopoverConte
     <Popover.Portal>
       <Popover.Content
         className={cn(
-          "w-[calc(100vw-2rem)] max-w-sm p-3 sm:w-[500px] sm:max-w-none",
+          "w-[calc(100vw-2rem)] max-w-sm p-3 sm:w-[min(500px,calc(100vw-2rem))] sm:max-w-none",
           "bg-popover text-popover-foreground",
           "border-border rounded-md border shadow-lg",
           "z-[9999]"
@@ -142,6 +142,7 @@ export const DateRangePickerPopoverContent: React.FC<DateRangePickerPopoverConte
         sideOffset={4}
         side="bottom"
         avoidCollisions={true}
+        collisionPadding={8}
         style={{ zIndex: 9999 }}
         onWheel={(e) => e.stopPropagation()}
         onTouchMove={(e) => e.stopPropagation()}

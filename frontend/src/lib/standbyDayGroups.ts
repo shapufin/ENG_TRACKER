@@ -149,7 +149,7 @@ export const selectedRecordIds = (
 /** Returns pending record IDs for a single, day-bundled, or rotation-bundled row. */
 export const pendingIdsOf = (row: {
   id: number;
-  status: string;
+  status?: string;
   segments?: readonly { id: number; status: string }[];
   blocks?: readonly { id: number; status: string }[];
 }): number[] => {

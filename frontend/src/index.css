@@ -75,7 +75,7 @@
     --accent-violet: 262 83% 58%;
     --accent-violet-hover: 262 83% 52%;
     --accent-emerald: 150 60% 45%;
-    --radius-control: 0.75rem;
+    --radius-control: 0.5rem;
     --radius-surface: 1rem;
     --radius-dialog: 1.5rem;
     --overlay: 222 47% 11% / 0.6;
@@ -169,7 +169,7 @@
     --accent-violet: 262 83% 58%;
     --accent-violet-hover: 262 83% 52%;
     --accent-emerald: 150 60% 45%;
-    --radius-control: 0.75rem;
+    --radius-control: 0.5rem;
     --radius-surface: 1rem;
     --radius-dialog: 1.5rem;
     --overlay: 0 0% 0% / 0.68;
