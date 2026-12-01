@@ -170,10 +170,7 @@ export const QueueHighlightsSection: React.FC<QueueHighlightsSectionProps> = ({
         header: "Status",
         enableSorting: false,
         cell: (info) => (
-          <StatusBadge
-            variant={info.getValue<string>() as StatusVariant}
-            appearance="plain"
-          />
+          <StatusBadge variant={info.getValue<string>() as StatusVariant} appearance="plain" />
         ),
       },
       {

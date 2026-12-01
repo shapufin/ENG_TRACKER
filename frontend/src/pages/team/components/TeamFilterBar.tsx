@@ -113,7 +113,7 @@ export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
           <SelectTrigger
             controlSize="sm"
             className={cn(
-              "w-full border-line-subtle bg-card font-medium sm:w-[144px] sm:shrink-0",
+              "border-line-subtle bg-card w-full font-medium sm:w-[144px] sm:shrink-0",
               filterStatus !== "all" && "border-primary/40 bg-primary/10 text-primary"
             )}
           >
@@ -142,7 +142,7 @@ export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
             <SelectTrigger
               controlSize="sm"
               className={cn(
-                "w-full border-line-subtle bg-card font-medium sm:w-[154px] sm:shrink-0",
+                "border-line-subtle bg-card w-full font-medium sm:w-[154px] sm:shrink-0",
                 filterTeam !== "all" && "border-primary/40 bg-primary/10 text-primary"
               )}
             >
@@ -172,7 +172,7 @@ export const TeamFilterBar: React.FC<TeamFilterBarProps> = ({
           }}
           placeholder="Date"
           className={cn(
-            "w-full border-line-subtle bg-card font-medium sm:w-auto",
+            "border-line-subtle bg-card w-full font-medium sm:w-auto",
             (dateFrom || dateTo) && "border-primary/40 bg-primary/10 text-primary"
           )}
         />

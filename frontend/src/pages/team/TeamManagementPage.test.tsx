@@ -335,18 +335,14 @@ describe("TeamManagementPage columns menu, empty state and footer", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
 
-    expect(
-      screen.getByText(/Showing 2 days \(2 blocks\) across 1 month/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Showing 2 days \(2 blocks\) across 1 month/)).toBeInTheDocument();
     expect(screen.getByText(/5\.0h total/)).toBeInTheDocument();
   });
 
   it("overtime footer says entries, not days/blocks, when grouping is not By Day", async () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
-    expect(
-      screen.getByText(/Showing 2 days \(2 blocks\) across 1 month/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Showing 2 days \(2 blocks\) across 1 month/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     await waitFor(() =>
@@ -363,9 +359,7 @@ describe("TeamManagementPage columns menu, empty state and footer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "By Day" }));
     await waitFor(() =>
-      expect(
-        screen.getByText(/Showing 2 days \(2 blocks\) across 1 month/)
-      ).toBeInTheDocument()
+      expect(screen.getByText(/Showing 2 days \(2 blocks\) across 1 month/)).toBeInTheDocument()
     );
   });
 

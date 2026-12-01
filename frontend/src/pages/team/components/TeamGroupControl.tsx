@@ -56,10 +56,10 @@ export function TeamGroupControl<V extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
             className={cn(
-              "h-7 shrink-0 cursor-pointer rounded-sm border px-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:outline-hidden sm:px-2.5",
+              "focus-visible:border-ring focus-visible:ring-ring/20 h-7 shrink-0 cursor-pointer rounded-sm border px-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-hidden motion-reduce:transition-none sm:px-2.5",
               isActive
                 ? "border-primary/30 bg-primary/10 text-primary shadow-2xs"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+                : "text-muted-foreground hover:text-foreground border-transparent"
             )}
           >
             {option.label}

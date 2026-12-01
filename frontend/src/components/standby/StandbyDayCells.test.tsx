@@ -21,8 +21,20 @@ describe("StandbyHoursCell", () => {
       hours: "39.00",
       status: "pending",
       segments: [
-        { id: 101, start_time: "18:00:00", end_time: "09:00:00", hours: "15.00", status: "pending" },
-        { id: 102, start_time: "00:00:00", end_time: "23:59:00", hours: "24.00", status: "pending" },
+        {
+          id: 101,
+          start_time: "18:00:00",
+          end_time: "09:00:00",
+          hours: "15.00",
+          status: "pending",
+        },
+        {
+          id: 102,
+          start_time: "00:00:00",
+          end_time: "23:59:00",
+          hours: "24.00",
+          status: "pending",
+        },
       ],
     } as unknown as DayGroupedStandbyLog;
 

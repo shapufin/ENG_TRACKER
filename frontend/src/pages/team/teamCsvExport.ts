@@ -151,10 +151,7 @@ export const exportTeamCsv = (
   const months = rows
     .map((r) => {
       const period = "requested_processing_period" in r ? r.requested_processing_period : null;
-      const d =
-        period ||
-        ("date" in r ? r.date : "start_date" in r ? r.start_date : null) ||
-        null;
+      const d = period || ("date" in r ? r.date : "start_date" in r ? r.start_date : null) || null;
       return (d ?? "").slice(0, 7);
     })
     .filter(Boolean)

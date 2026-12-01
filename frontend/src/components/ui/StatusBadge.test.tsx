@@ -53,9 +53,7 @@ describe("StatusBadge", () => {
       ["cancelled", "text-tone-neutral-text"],
     ];
     for (const [variant, toneClass] of cases) {
-      const { container, unmount } = render(
-        <StatusBadge variant={variant} appearance="plain" />
-      );
+      const { container, unmount } = render(<StatusBadge variant={variant} appearance="plain" />);
       expect((container.firstElementChild as HTMLElement).className).toContain(toneClass);
       unmount();
     }

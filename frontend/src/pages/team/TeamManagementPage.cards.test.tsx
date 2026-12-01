@@ -13,23 +13,10 @@ import {
 const noopMut = { mutate: vi.fn(), isPending: false };
 
 const hookArgs = () =>
-  [
-    vi.fn(),
-    vi.fn(),
-    noopMut,
-    noopMut,
-    noopMut,
-    noopMut,
-    noopMut,
-    noopMut,
-  ] as const;
+  [vi.fn(), vi.fn(), noopMut, noopMut, noopMut, noopMut, noopMut, noopMut] as const;
 
 const columnIdsOf = (columns: { id?: string }[]) =>
-  new Set(
-    columns
-      .map((col) => col.id)
-      .filter((id): id is string => Boolean(id))
-  );
+  new Set(columns.map((col) => col.id).filter((id): id is string => Boolean(id)));
 
 type CardSpec = {
   title: string;
@@ -39,8 +26,8 @@ type CardSpec = {
 };
 
 const cardIdsOf = (card: CardSpec) =>
-  [card.title, card.hero, card.status, ...(card.meta ?? [])].filter(
-    (id): id is string => Boolean(id)
+  [card.title, card.hero, card.status, ...(card.meta ?? [])].filter((id): id is string =>
+    Boolean(id)
   );
 
 const expectCardColumnIds = (
@@ -50,9 +37,7 @@ const expectCardColumnIds = (
   kind: string
 ) => {
   for (const id of cardIdsOf(card)) {
-    expect(columnIds.has(id), `${name} id "${id}" is not a ${kind} column`).toBe(
-      true
-    );
+    expect(columnIds.has(id), `${name} id "${id}" is not a ${kind} column`).toBe(true);
   }
 };
 

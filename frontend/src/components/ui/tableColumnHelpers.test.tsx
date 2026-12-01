@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
-import {
-  createCrudActionsColumn,
-  createEditDeleteActionsColumn,
-} from "./tableColumnHelpers";
+import { createCrudActionsColumn, createEditDeleteActionsColumn } from "./tableColumnHelpers";
 import * as tableColumnHelpers from "./tableColumnHelpers";
 
 type Row = { id: number; status: "pending" | "approved"; name: string };

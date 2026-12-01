@@ -130,9 +130,7 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
         size: 105,
         meta: { priority: 1 },
         cell: ({ row }) => (
-          <span className="font-mono text-xs whitespace-nowrap">
-            {config.date(row.original)}
-          </span>
+          <span className="font-mono text-xs whitespace-nowrap">{config.date(row.original)}</span>
         ),
       },
       {

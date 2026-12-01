@@ -674,11 +674,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                   ) : (
                     <tr>
                       <td colSpan={totalCols}>
-                        <EmptyState
-                          icon={Search}
-                          title={emptyMessage}
-                          action={emptyStateAction}
-                        />
+                        <EmptyState icon={Search} title={emptyMessage} action={emptyStateAction} />
                       </td>
                     </tr>
                   )}

@@ -226,10 +226,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                             )}
                             {req.request_type === "vacation" ? "Vacation" : "Sick Leave"}
                           </Badge>
-                          <StatusBadge
-                            variant={req.status as StatusVariant}
-                            appearance="plain"
-                          />
+                          <StatusBadge variant={req.status as StatusVariant} appearance="plain" />
                         </div>
                       </div>
 

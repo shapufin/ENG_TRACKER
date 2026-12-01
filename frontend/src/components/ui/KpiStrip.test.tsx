@@ -128,7 +128,10 @@ describe("KpiStrip", () => {
 
     // Both are active and have aria-pressed="true"
     expect(screen.getByRole("button", { name: /Teams/i })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /Overtime/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Overtime/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
 
     // Two active indicator bars exist in total
     const activeBars = container.querySelectorAll('span[aria-hidden="true"]');

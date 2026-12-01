@@ -56,9 +56,7 @@ export const TeamExportMenu = ({
         }}
       >
         <DropdownMenuLabel>Export CSV</DropdownMenuLabel>
-        <DropdownMenuItem
-          onSelect={() => exportTeamCsv(activeTab, filteredRows, "filtered")}
-        >
+        <DropdownMenuItem onSelect={() => exportTeamCsv(activeTab, filteredRows, "filtered")}>
           <FileSpreadsheet className="h-3.5 w-3.5" />
           <span>Current filtered view</span>
         </DropdownMenuItem>

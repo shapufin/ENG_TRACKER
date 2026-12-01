@@ -53,7 +53,7 @@ export const StandbyHoursCell = (ctx: Ctx) => {
               e.stopPropagation();
               setExpanded((prev) => !prev);
             }}
-            className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 font-mono text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:outline-hidden"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/20 inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 font-mono text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
           >
             {expanded ? (
               <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />

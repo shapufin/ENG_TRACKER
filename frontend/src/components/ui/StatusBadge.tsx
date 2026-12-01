@@ -91,9 +91,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
           className
         )}
       >
-        {isShowIcon && (
-          <PlainIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        )}
+        {isShowIcon && <PlainIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         <span>{label || cfg.defaultLabel}</span>
       </span>
     );

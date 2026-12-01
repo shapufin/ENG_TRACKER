@@ -226,8 +226,9 @@ describe("TeamMonthTable", () => {
           onToggleExpand={expandable ? vi.fn() : undefined}
         />
       );
-      const headerCellCount = container.querySelectorAll("thead tr")[0].querySelectorAll("th")
-        .length;
+      const headerCellCount = container
+        .querySelectorAll("thead tr")[0]
+        .querySelectorAll("th").length;
       const bodyRows = container.querySelectorAll("tbody tr");
       expect(bodyRows.length).toBeGreaterThan(0);
       bodyRows.forEach((tr) => {
@@ -235,9 +236,7 @@ describe("TeamMonthTable", () => {
           (sum, td) => sum + (Number(td.getAttribute("colspan")) || 1),
           0
         );
-        expect(span, `row span mismatch in: ${tr.textContent?.slice(0, 40)}`).toBe(
-          headerCellCount
-        );
+        expect(span, `row span mismatch in: ${tr.textContent?.slice(0, 40)}`).toBe(headerCellCount);
       });
     }
   );

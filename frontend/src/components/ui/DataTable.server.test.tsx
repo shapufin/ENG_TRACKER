@@ -98,8 +98,8 @@ describe("DataTable server mode", () => {
     expect(container.querySelector("[aria-sort]")).toBeNull();
     expect(container.querySelector("thead button")).toBeNull();
     // Rows keep the server's order.
-    expect(
-      screen.getByText("Alice").compareDocumentPosition(screen.getByText("Bob"))
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText("Alice").compareDocumentPosition(screen.getByText("Bob"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 });

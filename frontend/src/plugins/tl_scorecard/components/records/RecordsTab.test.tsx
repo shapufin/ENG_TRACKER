@@ -460,9 +460,7 @@ describe("RecordsTab ownership", () => {
   it("does not offer approve to the owning team leader", async () => {
     renderTab("?tab=records&kind=pips");
     await screen.findByText("Pending approval");
-    expect(
-      screen.queryByRole("button", { name: "Approve PIP for Jane" })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve PIP for Jane" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit PIP for Jane" })).toBeInTheDocument();
   });
 });

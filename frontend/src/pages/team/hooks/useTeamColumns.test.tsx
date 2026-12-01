@@ -7,24 +7,13 @@ import type { AppColumnDef } from "@/components/ui/tableTypes";
 const noopMut = { mutate: vi.fn(), isPending: false };
 
 const hookArgs = () =>
-  [
-    vi.fn(),
-    vi.fn(),
-    noopMut,
-    noopMut,
-    noopMut,
-    noopMut,
-    noopMut,
-    noopMut,
-  ] as const;
+  [vi.fn(), vi.fn(), noopMut, noopMut, noopMut, noopMut, noopMut, noopMut] as const;
 
 type AnyRow = Record<string, unknown> & { id: number; user: number; status: string };
 
 const renderCell = (col: AppColumnDef<AnyRow> | undefined, original: AnyRow): ReactNode => {
   if (!col || typeof col.cell !== "function") return null;
-  const cell = col.cell as unknown as (ctx: {
-    row: { original: AnyRow };
-  }) => ReactNode;
+  const cell = col.cell as unknown as (ctx: { row: { original: AnyRow } }) => ReactNode;
   return cell({ row: { original } });
 };
 
@@ -63,9 +52,7 @@ describe("useTeamColumns", () => {
 
   it("leave columns have no Overlap column in any grouping mode", () => {
     for (const isRangeMode of [true, false]) {
-      const { result } = renderHook(() =>
-        useTeamColumns(...hookArgs(), isRangeMode)
-      );
+      const { result } = renderHook(() => useTeamColumns(...hookArgs(), isRangeMode));
       const cols = result.current.getLeaveColumns;
       expect(cols.map((c) => c.id)).not.toContain("overlap");
       expect(cols.map((c) => c.header)).not.toContain("Overlap");
@@ -74,9 +61,7 @@ describe("useTeamColumns", () => {
 
   it("employee cell shows 'team · manager' subtitle when available, else the code", () => {
     const meta = new Map([[7, { teamNames: ["Alpha"], italianTlName: "Manager Jane" }]]);
-    const { result } = renderHook(() =>
-      useTeamColumns(...hookArgs(), false, meta)
-    );
+    const { result } = renderHook(() => useTeamColumns(...hookArgs(), false, meta));
     const employeeCol = result.current.getOvertimeColumns.find((c) => c.id === "user_name");
 
     const { unmount } = render(
@@ -158,7 +143,8 @@ describe("useTeamColumns", () => {
     const merged = overtime.find((c) => c.id === "payroll_ticket");
     render(
       <>
-        {renderCell(merged as unknown as AppColumnDef<AnyRow>,
+        {renderCell(
+          merged as unknown as AppColumnDef<AnyRow>,
           overtimeRow({ is_carried_over: false, ticket_references: ["ENG-1"] })
         )}
       </>
@@ -319,7 +305,12 @@ describe("useTeamColumns", () => {
     const actionsCol = result.current.getOvertimeColumns.find((c) => c.id === "actions");
 
     render(
-      <>{renderCell(actionsCol as unknown as AppColumnDef<AnyRow>, overtimeRow({ status: "approved" }))}</>
+      <>
+        {renderCell(
+          actionsCol as unknown as AppColumnDef<AnyRow>,
+          overtimeRow({ status: "approved" })
+        )}
+      </>
     );
     expect(screen.getByRole("button", { name: "View 5" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve 5" })).not.toBeInTheDocument();

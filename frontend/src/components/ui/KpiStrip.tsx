@@ -53,9 +53,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ items, ariaLabel, layoutId, 
             const content = (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground text-sm font-medium">
-                    {item.label}
-                  </span>
+                  <span className="text-muted-foreground text-sm font-medium">{item.label}</span>
                   {tag && (
                     <span
                       className={cn(

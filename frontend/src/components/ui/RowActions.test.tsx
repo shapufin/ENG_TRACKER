@@ -140,7 +140,13 @@ describe("RowActions", () => {
         reveal="always"
         appearance="boxed"
         actions={[
-          { label: "Approve 7", tooltip: "Approve", icon: Check, onClick: vi.fn(), tone: "success" },
+          {
+            label: "Approve 7",
+            tooltip: "Approve",
+            icon: Check,
+            onClick: vi.fn(),
+            tone: "success",
+          },
           { label: "Reject 7", tooltip: "Reject", icon: X, onClick: vi.fn(), tone: "danger" },
           { label: "View 7", tooltip: "View", icon: Pencil, onClick: vi.fn() },
         ]}

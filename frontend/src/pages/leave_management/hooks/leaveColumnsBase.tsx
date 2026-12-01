@@ -51,8 +51,6 @@ export const leaveRequestBaseColumns = <T extends LeaveRequest>(
     accessorKey: "status",
     header: "Status",
     size: 127,
-    cell: (info) => (
-      <StatusBadge variant={info.getValue() as StatusVariant} appearance="plain" />
-    ),
+    cell: (info) => <StatusBadge variant={info.getValue() as StatusVariant} appearance="plain" />,
   },
 ];

@@ -21,22 +21,21 @@ export function TeamOvertimeHoursCell({ log }: { log: OvertimeLog }) {
   const isDayGroup = (grouped.blocks?.length ?? 0) > 1;
   const paidStart = clock(log.paid_window_start);
   const paidEnd = clock(log.paid_window_end);
-  const paidWindow =
-    !isDayGroup && paidStart && paidEnd ? `${paidStart}-${paidEnd}` : null;
+  const paidWindow = !isDayGroup && paidStart && paidEnd ? `${paidStart}-${paidEnd}` : null;
   const hours = Number(Number(log.hours).toFixed(2));
   return (
     <span className="flex flex-col">
       <span className="font-mono text-sm font-semibold tabular-nums">{hours}h</span>
       {paidWindow && (
         <span
-          className="mt-0.5 font-mono text-xs text-muted-foreground whitespace-nowrap tabular-nums"
+          className="text-muted-foreground mt-0.5 font-mono text-xs whitespace-nowrap tabular-nums"
           title="Entries that start within the same paid hour share it."
         >
           {hours === 0 ? `Covered by ${paidWindow}` : `Block ${paidWindow}`}
         </span>
       )}
       {range && (range !== paidWindow || more) && (
-        <span className="mt-0.5 font-mono text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+        <span className="text-muted-foreground mt-0.5 font-mono text-xs whitespace-nowrap tabular-nums">
           {range}
           {more}
         </span>

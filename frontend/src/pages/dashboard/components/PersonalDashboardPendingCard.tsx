@@ -25,13 +25,13 @@ export const PersonalDashboardPendingCard: React.FC<PersonalDashboardPendingCard
         {personalPendingItems.map((item) => (
           <div
             key={item.id}
-            className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/[0.02] p-4"
+            className="border-border bg-muted/[0.02] flex items-center justify-between gap-3 rounded-xl border p-4"
           >
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium" title={item.label}>
                 {item.label}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-muted-foreground text-xs">
                 {item.date} · {item.amount}
               </p>
             </div>
@@ -40,7 +40,7 @@ export const PersonalDashboardPendingCard: React.FC<PersonalDashboardPendingCard
               {item.detailsPath && (
                 <Link
                   to={item.detailsPath}
-                  className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                  className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs font-medium hover:underline"
                 >
                   View Details <ChevronRight className="h-3 w-3" />
                 </Link>
