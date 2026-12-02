@@ -67,15 +67,15 @@ verified** (see "Final-review fixes" below).
      `frontend/verify-export-menu.mjs` — 7/7 PASS.
   3. Leave Reason column now uses `DescriptionColumn` (free-text rule);
      `truncate: true` meta dropped.
-  Nits also fixed: block sub-row approve/reject disabled during grouped
-  mutations; aria-labels use `block N for <name> on <date>` not db ids;
-  overlap `AlertTriangle` wrapped in `role="img"` span + test; CSV flatten no
-  longer leaks block-1 client/description/tickets to later blocks
-  (`blockToRecord` same); payroll label omits empty parens; filename gains
-  month span (`exportData` already appends the date); team/manager pending
-  counts now count underlying segments via `pendingIdsOf`.
-  **Known limit (accepted):** phone cards cannot expand same-day blocks —
-  per-block approve/reject is desktop-table only; whole-day actions still work.
+     Nits also fixed: block sub-row approve/reject disabled during grouped
+     mutations; aria-labels use `block N for <name> on <date>` not db ids;
+     overlap `AlertTriangle` wrapped in `role="img"` span + test; CSV flatten no
+     longer leaks block-1 client/description/tickets to later blocks
+     (`blockToRecord` same); payroll label omits empty parens; filename gains
+     month span (`exportData` already appends the date); team/manager pending
+     counts now count underlying segments via `pendingIdsOf`.
+     **Known limit (accepted):** phone cards cannot expand same-day blocks —
+     per-block approve/reject is desktop-table only; whole-day actions still work.
 
 ## Verification already run (all green)
 
@@ -103,8 +103,19 @@ verified** (see "Final-review fixes" below).
 
 ## NOT RUN / open
 
-- Screen-reader pass (only keyboard verified).
+- Screen-reader pass (only keyboard verified; `scope="col"`/`rowgroup` +
+  per-section `<tbody>` added on `fix/ui-survey-followups`).
 - PR #380 CI re-running after fixes; merge needs owner go-ahead.
+- PR #381 (`fix/ui-survey-followups`, stacked on #380): graphify survey
+  follow-ups — dead code deleted (DataTableActions, ProgressRing,
+  SeverityBanner, TopBottlenecksCard, calendarRowDivider), phone cards can
+  expand same-day blocks via DataTableCards expansion props. Review
+  applied: per-section tbody for correct rowgroup scoping, 44px expand
+  hit-area, stale .fallowrc/DESIGN/surface-audit refs cleaned.
+- Still deferred: server-side sorting (needs backend `ordering`),
+  `mobileCard` rollout for ~14 DataTable consumers, TeamMonthTable↔DataTable
+  duplication refactor. (`buildLeaveRequestsCsv` looked dead to the survey
+  but is live — `exportLeaveRequestsToCSV` calls it internally.)
 
 ## Rules to keep
 

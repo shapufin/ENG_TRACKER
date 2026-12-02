@@ -132,12 +132,16 @@ export const DataTableCards = <TData extends object>({
                     <button
                       type="button"
                       aria-expanded={isExpanded}
-                      aria-label={isExpanded ? "Collapse blocks" : "Expand blocks"}
+                      aria-label={
+                        isExpanded
+                          ? `Collapse blocks for ${titleText}`
+                          : `Expand blocks for ${titleText}`
+                      }
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleExpand!(row.id);
                       }}
-                      className="text-muted-foreground hover:text-foreground mt-0.5 -ml-1 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded transition-colors"
+                      className="text-muted-foreground hover:text-foreground relative mt-0.5 -ml-1 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded transition-colors after:absolute after:-inset-2.5"
                     >
                       {isExpanded ? (
                         <ChevronDown className="h-3.5 w-3.5" />

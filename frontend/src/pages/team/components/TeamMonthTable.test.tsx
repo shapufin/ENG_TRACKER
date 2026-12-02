@@ -264,10 +264,25 @@ describe("TeamMonthTable", () => {
         onToggleExpand={onToggleExpand}
       />
     );
-    const expandButtons = screen.getAllByRole("button", { name: "Expand blocks" });
+    const expandButtons = screen.getAllByRole("button", { name: /^Expand blocks/ });
     expect(expandButtons.length).toBeGreaterThan(0);
     fireEvent.click(expandButtons[0]);
     expect(onToggleExpand).toHaveBeenCalled();
+
+    render(
+      <TeamMonthTable
+        sections={sections}
+        columns={columns}
+        mobileCard={{ title: "user_name", status: "status" }}
+        defaultOpenAll
+        canExpandRow={() => true}
+        renderExpandedRow={() => <div>block sub-row</div>}
+        expandedRowId="1"
+        onToggleExpand={onToggleExpand}
+      />
+    );
+    expect(screen.getByText("block sub-row")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Collapse blocks/ }).length).toBeGreaterThan(0);
   });
 
   it("offers per-month select-all on phone cards once a month is expanded", () => {
