@@ -64,7 +64,7 @@ verified** (see "Final-review fixes" below).
      menu was still closing (invariant 94d) → deferred via `pendingAction` ref
      run in `DropdownMenuContent onCloseAutoFocus` (`SidebarProfileMenu`
      pattern); CSV items moved to `onSelect`. Verified live, mouse + keyboard:
-     `frontend/verify-export-menu.mjs` — 7/7 PASS.
+     `frontend/scripts/verify-export-menu.mjs` — 7/7 PASS.
   3. Leave Reason column now uses `DescriptionColumn` (free-text rule);
      `truncate: true` meta dropped.
      Nits also fixed: block sub-row approve/reject disabled during grouped
@@ -96,7 +96,7 @@ verified** (see "Final-review fixes" below).
   toggle unit-tested (`StandbyDayCells.test.tsx`) — no multi-segment standby
   rows in e2e data to exercise live. Gotcha: an MFA-enrollment dialog opens
   post-login and `aria-hidden`s the page — press Escape before role queries.
-- **Export menu live check:** `frontend/verify-export-menu.mjs` — 7/7 PASS
+- **Export menu live check:** `frontend/scripts/verify-export-menu.mjs` — 7/7 PASS
   (mouse + keyboard open "All records" dialog only after menu closes; CSV
   download fires with month-span filename). Auth state `.agent/uig/auth.json`
   expires fast — re-login as `e2e_tl`/`e2e_pass_2026` if redirected.

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const authPath = path.join(root, "..", ".agent", "uig", "auth.json");
+const authPath = path.join(root, "..", "..", ".agent", "uig", "auth.json");
 const BASE = process.env.BASE_URL || "http://localhost:5173";
 
 const results = [];

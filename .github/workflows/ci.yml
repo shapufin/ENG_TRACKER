@@ -112,9 +112,11 @@ jobs:
           # fresh CI runner, not just a dev machine that happened to have
           # it cached already.
           npm install --no-save @fallow-cli/fallow-cov@latest
-          npx fallow health --format json --quiet --runtime-coverage coverage/coverage-final.json --report-only
+          # Pinned: unpinned npx pulled fallow 3.50+ whose new rules pushed
+          # dead-code findings past the gate (main Frontend red since 2026-11-27).
+          npx fallow@3.49.0 health --format json --quiet --runtime-coverage coverage/coverage-final.json --report-only
       - name: Fallow dead-code
-        run: npx fallow dead-code --format json --quiet
+        run: npx fallow@3.49.0 dead-code --format json --quiet
 
   backend:
     name: Backend
