@@ -62,9 +62,6 @@ vi.mock("./components/MonthlyComparisonCard", () => ({
 vi.mock("./components/PendingTrendCard", () => ({
   PendingTrendCard: () => <div data-testid="pending-trend">Trend</div>,
 }));
-vi.mock("./components/TopBottlenecksCard", () => ({
-  TopBottlenecksCard: () => <div data-testid="top-bottlenecks">Bottlenecks</div>,
-}));
 vi.mock("./components/QueueHighlightsSection", () => ({
   QueueHighlightsSection: () => <div data-testid="queue-highlights">Highlights</div>,
 }));

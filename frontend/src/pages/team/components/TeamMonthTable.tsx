@@ -227,6 +227,10 @@ export const TeamMonthTable = <T extends GroupableRow>({
                       ? (value) => appRows.forEach((r) => r.toggleSelected(value))
                       : undefined
                   }
+                  canExpandRow={canExpandRow}
+                  renderExpandedRow={renderExpandedRow}
+                  expandedRowId={expandedRowId}
+                  onToggleExpand={onToggleExpand}
                 />
               )}
             </div>
@@ -252,6 +256,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
               header.isPlaceholder ? null : (
                 <th
                   key={header.id}
+                  scope="col"
                   className={cn(
                     TABLE_HEAD_CELL_CLASS,
                     header.column.id === "actions"
@@ -284,163 +289,165 @@ export const TeamMonthTable = <T extends GroupableRow>({
             )}
           </tr>
         </thead>
-        <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-          {sections.map((section, index) => {
-            const collapsed = isSectionCollapsed(section, index);
-            const sectionTableRows = sectionRows(section);
-            const selectedCount = sectionTableRows.filter((r) => r.getIsSelected()).length;
-            const allSelected =
-              sectionTableRows.length > 0 && selectedCount === sectionTableRows.length;
-            const someSelected = selectedCount > 0 && !allSelected;
-            return (
-              <React.Fragment key={section.key}>
-                <tr className="bg-muted/30">
-                  {expandable && <td className="w-8" aria-hidden="true" />}
-                  {enableRowSelection && (
-                    <td className="w-11 py-2.5 pr-2 pl-5 align-middle">
-                      <Checkbox
-                        checked={allSelected ? true : someSelected ? "indeterminate" : false}
-                        onCheckedChange={() =>
-                          sectionTableRows.forEach((r) => r.toggleSelected(!allSelected))
-                        }
-                        aria-label={`Select all in ${section.title}`}
-                        disabled={collapsed}
-                      />
-                    </td>
-                  )}
-                  <td colSpan={dataColumnCount} className="px-3 py-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        aria-expanded={!collapsed}
-                        onClick={() => toggleSection(section, collapsed)}
-                        className="text-foreground hover:text-primary inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold transition-colors"
-                      >
-                        {collapsed ? (
-                          <ChevronRight className="text-muted-foreground h-3.5 w-3.5" />
-                        ) : (
-                          <ChevronDown className="text-muted-foreground h-3.5 w-3.5" />
-                        )}
-                        <span>{section.title}</span>
-                      </button>
-                      <span className="text-muted-foreground flex items-center gap-2 text-xs tabular-nums">
-                        {section.summary && <span>{section.summary}</span>}
-                        {section.pendingLabel && (
-                          <span className="text-tone-warning-text font-medium">
-                            {section.pendingLabel}
-                          </span>
-                        )}
-                      </span>
-                    </div>
+        {sections.map((section, index) => {
+          const collapsed = isSectionCollapsed(section, index);
+          const sectionTableRows = sectionRows(section);
+          const selectedCount = sectionTableRows.filter((r) => r.getIsSelected()).length;
+          const allSelected =
+            sectionTableRows.length > 0 && selectedCount === sectionTableRows.length;
+          const someSelected = selectedCount > 0 && !allSelected;
+          return (
+            <tbody key={section.key} className={TABLE_BODY_DIVIDER_CLASS}>
+              <tr className="bg-muted/30">
+                {expandable && <td className="w-8" aria-hidden="true" />}
+                {enableRowSelection && (
+                  <td className="w-11 py-2.5 pr-2 pl-5 align-middle">
+                    <Checkbox
+                      checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                      onCheckedChange={() =>
+                        sectionTableRows.forEach((r) => r.toggleSelected(!allSelected))
+                      }
+                      aria-label={`Select all in ${section.title}`}
+                      disabled={collapsed}
+                    />
                   </td>
-                </tr>
-                {!collapsed &&
-                  sectionTableRows.map((row) => {
-                    const isSelected = enableRowSelection ? row.getIsSelected() : false;
-                    const rowExpandable = expandable && canExpandRow!(row.original);
-                    const isExpanded = rowExpandable && row.id === expandedRowId;
-                    return (
-                      <React.Fragment key={row.id}>
-                        <tr
-                          data-state={isSelected ? "selected" : undefined}
-                          className={cn(
-                            "group/row transition-colors",
-                            isSelected && "bg-primary/10",
-                            isExpanded && "bg-muted/40",
-                            getRowClassName ? getRowClassName(row.original) : "hover:bg-table-hover"
-                          )}
-                        >
-                          {expandable && (
-                            <td className="w-8 py-3 align-middle">
-                              {rowExpandable && (
-                                <button
-                                  type="button"
-                                  aria-expanded={isExpanded}
-                                  aria-label={isExpanded ? "Collapse blocks" : "Expand blocks"}
-                                  onClick={() => onToggleExpand!(row.id)}
-                                  className="text-muted-foreground hover:text-foreground inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors"
+                )}
+                <th
+                  scope="rowgroup"
+                  colSpan={dataColumnCount}
+                  className="px-3 py-2.5 text-left font-normal"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      aria-expanded={!collapsed}
+                      onClick={() => toggleSection(section, collapsed)}
+                      className="text-foreground hover:text-primary inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold transition-colors"
+                    >
+                      {collapsed ? (
+                        <ChevronRight className="text-muted-foreground h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="text-muted-foreground h-3.5 w-3.5" />
+                      )}
+                      <span>{section.title}</span>
+                    </button>
+                    <span className="text-muted-foreground flex items-center gap-2 text-xs tabular-nums">
+                      {section.summary && <span>{section.summary}</span>}
+                      {section.pendingLabel && (
+                        <span className="text-tone-warning-text font-medium">
+                          {section.pendingLabel}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </th>
+              </tr>
+              {!collapsed &&
+                sectionTableRows.map((row) => {
+                  const isSelected = enableRowSelection ? row.getIsSelected() : false;
+                  const rowExpandable = expandable && canExpandRow!(row.original);
+                  const isExpanded = rowExpandable && row.id === expandedRowId;
+                  return (
+                    <React.Fragment key={row.id}>
+                      <tr
+                        data-state={isSelected ? "selected" : undefined}
+                        className={cn(
+                          "group/row transition-colors",
+                          isSelected && "bg-primary/10",
+                          isExpanded && "bg-muted/40",
+                          getRowClassName ? getRowClassName(row.original) : "hover:bg-table-hover"
+                        )}
+                      >
+                        {expandable && (
+                          <td className="w-8 py-3 align-middle">
+                            {rowExpandable && (
+                              <button
+                                type="button"
+                                aria-expanded={isExpanded}
+                                aria-label={isExpanded ? "Collapse blocks" : "Expand blocks"}
+                                onClick={() => onToggleExpand!(row.id)}
+                                className="text-muted-foreground hover:text-foreground inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors"
+                              >
+                                {isExpanded ? (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            )}
+                          </td>
+                        )}
+                        {enableRowSelection && (
+                          <td className="w-11 py-3 pr-2 pl-5 align-middle">
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
+                              aria-label="Select row"
+                            />
+                          </td>
+                        )}
+                        {row.getVisibleCells().map((cell) =>
+                          cell.column.id === "actions" ? (
+                            <td
+                              key={cell.id}
+                              className={cn(TABLE_BODY_CELL_CLASS, TABLE_ACTIONS_CELL_CLASS)}
+                              style={
+                                cell.column.columnDef.size
+                                  ? { width: cell.column.columnDef.size }
+                                  : undefined
+                              }
+                            >
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </td>
+                          ) : (
+                            <td
+                              key={cell.id}
+                              className={cn(TABLE_BODY_CELL_CLASS, TABLE_CELL_FIT_PX_CLASS)}
+                              title={
+                                cell.column.columnDef.meta?.truncate
+                                  ? cellTitle(cell.getValue())
+                                  : undefined
+                              }
+                              style={
+                                cell.column.columnDef.size
+                                  ? isFlexColumn(cell.column.id, cell.column.columnDef.meta?.flex)
+                                    ? { minWidth: cell.column.columnDef.size }
+                                    : {
+                                        width: cell.column.columnDef.size,
+                                        maxWidth: cell.column.columnDef.size,
+                                      }
+                                  : undefined
+                              }
+                            >
+                              {cell.column.columnDef.meta?.truncate ? (
+                                <span
+                                  className="block truncate"
+                                  style={{
+                                    maxWidth: cell.column.columnDef.size ?? 150,
+                                  }}
                                 >
-                                  {isExpanded ? (
-                                    <ChevronDown className="h-3.5 w-3.5" />
-                                  ) : (
-                                    <ChevronRight className="h-3.5 w-3.5" />
-                                  )}
-                                </button>
+                                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                </span>
+                              ) : (
+                                flexRender(cell.column.columnDef.cell, cell.getContext())
                               )}
                             </td>
-                          )}
-                          {enableRowSelection && (
-                            <td className="w-11 py-3 pr-2 pl-5 align-middle">
-                              <Checkbox
-                                checked={isSelected}
-                                onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
-                                aria-label="Select row"
-                              />
-                            </td>
-                          )}
-                          {row.getVisibleCells().map((cell) =>
-                            cell.column.id === "actions" ? (
-                              <td
-                                key={cell.id}
-                                className={cn(TABLE_BODY_CELL_CLASS, TABLE_ACTIONS_CELL_CLASS)}
-                                style={
-                                  cell.column.columnDef.size
-                                    ? { width: cell.column.columnDef.size }
-                                    : undefined
-                                }
-                              >
-                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                              </td>
-                            ) : (
-                              <td
-                                key={cell.id}
-                                className={cn(TABLE_BODY_CELL_CLASS, TABLE_CELL_FIT_PX_CLASS)}
-                                title={
-                                  cell.column.columnDef.meta?.truncate
-                                    ? cellTitle(cell.getValue())
-                                    : undefined
-                                }
-                                style={
-                                  cell.column.columnDef.size
-                                    ? isFlexColumn(cell.column.id, cell.column.columnDef.meta?.flex)
-                                      ? { minWidth: cell.column.columnDef.size }
-                                      : {
-                                          width: cell.column.columnDef.size,
-                                          maxWidth: cell.column.columnDef.size,
-                                        }
-                                    : undefined
-                                }
-                              >
-                                {cell.column.columnDef.meta?.truncate ? (
-                                  <span
-                                    className="block truncate"
-                                    style={{
-                                      maxWidth: cell.column.columnDef.size ?? 150,
-                                    }}
-                                  >
-                                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                  </span>
-                                ) : (
-                                  flexRender(cell.column.columnDef.cell, cell.getContext())
-                                )}
-                              </td>
-                            )
-                          )}
-                        </tr>
-                        {isExpanded && renderExpandedRow && (
-                          <tr className="bg-muted/30">
-                            <td colSpan={expandedColSpan} className="px-4 py-3">
-                              {renderExpandedRow(row.original)}
-                            </td>
-                          </tr>
+                          )
                         )}
-                      </React.Fragment>
-                    );
-                  })}
-              </React.Fragment>
-            );
-          })}
-        </tbody>
+                      </tr>
+                      {isExpanded && renderExpandedRow && (
+                        <tr className="bg-muted/30">
+                          <td colSpan={expandedColSpan} className="px-4 py-3">
+                            {renderExpandedRow(row.original)}
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+            </tbody>
+          );
+        })}
       </table>
     </div>
   );

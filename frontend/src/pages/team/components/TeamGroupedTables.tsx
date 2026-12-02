@@ -291,6 +291,7 @@ export const TeamGroupedTables = <T extends GroupableRow>({
         columnVisibility={enableColumnVisibility ? columnVisibility : undefined}
         defaultOpenAll={defaultOpenAll ?? true}
         {...selectionProps}
+        {...expandProps}
       />
       {footer && (
         <div className="border-border/60 bg-muted/30 border-t px-4 py-2">
