@@ -430,7 +430,7 @@ export const useTeamColumns = (
         accessorKey: "reason",
         header: "Reason",
         size: 160,
-        meta: { priority: 3, flex: true },
+        meta: { priority: 3, flex: true, truncate: true },
         cell: ({ row }) => <DescriptionColumn value={row.original.reason} />,
       },
       {
