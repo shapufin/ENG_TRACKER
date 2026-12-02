@@ -558,7 +558,9 @@ def generate_draft_run(run: PayrollRun, users, replace_user_ids=None) -> list[Pa
                 user=user,
                 run=locked_run,
                 wage_assignment=wage,
-                gross_monthly_wage=result.gross_monthly_wage,
+                # The exact input, not the whole-lek display value: the stale-draft
+                # check compares this against WageAssignment (see _ensure_draft_inputs_current).
+                gross_monthly_wage=wage.gross_monthly_wage,
                 monthly_working_days=result.monthly_working_days,
                 monthly_standard_hours=result.monthly_standard_hours,
                 overtime_hours=result.overtime_hours,
@@ -886,7 +888,8 @@ def regenerate_single_line(run: PayrollRun, user) -> PayrollLine:
             user=user,
             run=locked_run,
             wage_assignment=wage,
-            gross_monthly_wage=result.gross_monthly_wage,
+            # The exact input, not the whole-lek display value (see generate_draft_run).
+            gross_monthly_wage=wage.gross_monthly_wage,
             monthly_working_days=result.monthly_working_days,
             monthly_standard_hours=result.monthly_standard_hours,
             overtime_hours=result.overtime_hours,
