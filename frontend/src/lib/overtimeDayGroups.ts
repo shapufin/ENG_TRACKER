@@ -113,6 +113,24 @@ export function collapseSameDayOvertimeLogs<T extends OvertimeLog>(
   return result;
 }
 
+/** True when two same-day blocks' time ranges overlap (data-entry conflict). */
+export function hasOverlappingBlocks(
+  blocks: readonly Pick<OvertimeDayBlock, "start_time" | "end_time">[]
+): boolean {
+  const toMin = (t?: string | null) => {
+    const m = t?.match(/(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const ranges = blocks
+    .map((b) => ({ s: toMin(b.start_time), e: toMin(b.end_time) }))
+    .filter((r): r is { s: number; e: number } => r.s !== null && r.e !== null && r.e > r.s)
+    .sort((a, b) => a.s - b.s);
+  for (let i = 1; i < ranges.length; i += 1) {
+    if (ranges[i].s < ranges[i - 1].e) return true;
+  }
+  return false;
+}
+
 /**
  * Organizes day-grouped overtime rows into reverse-chronological monthly sections.
  */

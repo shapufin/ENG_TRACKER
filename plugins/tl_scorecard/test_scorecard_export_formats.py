@@ -130,6 +130,11 @@ class SummaryExportFormatTests(TestCase):
         self.assertEqual(row_onb2[3].value, '—')
         self.assertEqual(row_onb2[4].value, '—')
 
+    # Tracking start in the future excludes every fixture joiner, so the Trend
+    # column is '—' on every row regardless of the day the suite runs
+    # (date_joined = today makes the member due ~14 days out; near a month
+    # boundary that due date lands inside the 6-month trend window).
+    @mock.patch.object(services, 'ONBOARDING_TRACKING_START', date(2099, 1, 1))
     def test_trend_sheet_has_onboarding_column_and_dash_when_no_joiners(self):
         resp = self._get({'file_format': 'xlsx'})
         self.assertEqual(resp.status_code, 200)

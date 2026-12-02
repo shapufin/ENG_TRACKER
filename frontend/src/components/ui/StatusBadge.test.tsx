@@ -32,4 +32,30 @@ describe("StatusBadge", () => {
       expect(c.firstElementChild?.className).not.toContain("dark:");
     }
   });
+
+  it('appearance="plain" renders icon + tone text with no pill chrome', () => {
+    const { container } = render(<StatusBadge variant="approved" appearance="plain" />);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.className).toContain("inline-flex");
+    expect(el.className).toContain("text-tone-success-text");
+    expect(el.className).not.toContain("rounded-full");
+    expect(el.className).not.toContain("border");
+    expect(el.className).not.toContain("bg-");
+    expect(el.getAttribute("role")).toBe("status");
+    expect(el.querySelector("svg")).not.toBeNull();
+  });
+
+  it('appearance="plain" maps each variant to its tone text class', () => {
+    const cases: [Parameters<typeof StatusBadge>[0]["variant"], string][] = [
+      ["pending", "text-tone-warning-text"],
+      ["approved", "text-tone-success-text"],
+      ["rejected", "text-tone-danger-text"],
+      ["cancelled", "text-tone-neutral-text"],
+    ];
+    for (const [variant, toneClass] of cases) {
+      const { container, unmount } = render(<StatusBadge variant={variant} appearance="plain" />);
+      expect((container.firstElementChild as HTMLElement).className).toContain(toneClass);
+      unmount();
+    }
+  });
 });

@@ -125,6 +125,11 @@ export_skills_plugin.py
 # Design mockups (HTML reference, not app source)
 Time Tracker UI Project/
 AdminGUI/
+team-overview-design/
+HR RAPORTS/
+
+# Local agent workflow definitions (tool-generated)
+.agent/
 
 # Skills lock file (local tool state)
 skills-lock.json

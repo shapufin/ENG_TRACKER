@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { ColumnVisibilityMenu } from "./ColumnVisibilityMenu";
+import { ColumnVisibilityMenu, type ColumnVisibilityMenuProps } from "./ColumnVisibilityMenu";
 import { EmptyState } from "./EmptyState";
 import { RowActionsPill } from "./RowActionsPill";
 import { DataTableCards, MOBILE_CARD_QUERY, type DataTableCardSpec } from "./DataTableCards";
@@ -98,6 +98,8 @@ interface DataTableProps<TData extends RowData> {
   onRowMouseLeave?: (row: TData) => void;
   onRowClick?: (row: TData) => void;
   emptyMessage?: string;
+  /** Optional CTA rendered inside the empty state (table and mobile-card layouts). */
+  emptyStateAction?: React.ReactNode;
   enableColumnVisibility?: boolean;
   columnVisibility?: Record<string, boolean>;
   defaultColumnVisibility?: Record<string, boolean>;
@@ -112,6 +114,12 @@ interface DataTableProps<TData extends RowData> {
   embedded?: boolean;
   /** Set false to hide the Columns visibility menu even when fitsToWidth or enableColumnVisibility is active. */
   showColumnsMenu?: boolean;
+  /** Set false to render plain (non-sortable) headers: no sort buttons, no aria-sort. Default true. */
+  enableSorting?: boolean;
+  /** Opt-in Columns-menu trigger styling forwarded to ColumnVisibilityMenu; defaults unchanged. */
+  columnsMenuProps?: Partial<
+    Pick<ColumnVisibilityMenuProps<RowData>, "size" | "icon" | "className">
+  >;
 }
 
 // fallow-ignore-next-line complexity
@@ -131,6 +139,7 @@ export const DataTable = function DataTable<TData extends RowData>({
   onRowMouseLeave,
   onRowClick,
   emptyMessage = "No results found.",
+  emptyStateAction,
   enableColumnVisibility = false,
   columnVisibility: externalColumnVisibility,
   defaultColumnVisibility,
@@ -141,6 +150,8 @@ export const DataTable = function DataTable<TData extends RowData>({
   toolbarActions,
   embedded = false,
   showColumnsMenu: showColumnsMenuProp = true,
+  enableSorting = true,
+  columnsMenuProps,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = React.useState(initialSearch ?? "");
@@ -305,7 +316,9 @@ export const DataTable = function DataTable<TData extends RowData>({
     globalFilterFn,
     enableRowSelection,
     enableHiding: true,
-    enableSorting: true,
+    // Server mode has no sort channel: sorting would reorder only the page on
+    // screen while the header arrow implies the whole result set is sorted.
+    enableSorting: enableSorting && !server,
     getRowId,
     initialState: { pagination: { pageIndex: 0, pageSize } },
   });
@@ -529,6 +542,7 @@ export const DataTable = function DataTable<TData extends RowData>({
               visibility={columnVisibility}
               onVisibilityChange={(v) => handleColumnVisibilityChange(v)}
               onReset={resetColumnVisibility}
+              {...columnsMenuProps}
             />
           )}
         </FilterToolbar>
@@ -548,6 +562,7 @@ export const DataTable = function DataTable<TData extends RowData>({
             rows={rows}
             spec={mobileCard}
             emptyMessage={emptyMessage}
+            emptyStateAction={emptyStateAction}
             enableRowSelection={enableRowSelection}
             allSelected={table.getIsAllPageRowsSelected()}
             onToggleAll={(value) => table.toggleAllPageRowsSelected(value)}
@@ -659,7 +674,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                   ) : (
                     <tr>
                       <td colSpan={totalCols}>
-                        <EmptyState icon={Search} title={emptyMessage} />
+                        <EmptyState icon={Search} title={emptyMessage} action={emptyStateAction} />
                       </td>
                     </tr>
                   )}

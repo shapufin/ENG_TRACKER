@@ -15,6 +15,7 @@ import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toneSurfaceClass } from "@/components/ui/tone";
+import { LAYOUT_ID } from "@/lib/motion";
 import { userService } from "@/services/userService";
 import { ExportButton } from "../ExportButton";
 import { ReportingMonthSelect } from "./ReportingMonthSelect";
@@ -169,11 +170,20 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
     >
       <div className="space-y-6">
         <ScrollFadeX className="-mx-1 px-1 py-1">
-          <Tabs value={tab} onValueChange={(value) => onTabChange(value as TLScorecardTab)}>
+          <Tabs
+            value={tab}
+            layoutId={LAYOUT_ID.tlScorecardTabs}
+            onValueChange={(value) => onTabChange(value as TLScorecardTab)}
+          >
             <TabsList aria-label="Scorecard sections" className="h-auto gap-1 rounded-full p-1">
               {TABS.map(({ value, label, icon: Icon }) => (
-                <TabsTrigger key={value} value={value} className={TAB_TRIGGER_CLASS}>
-                  <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  density="compact"
+                  className={TAB_TRIGGER_CLASS}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
                   {label}
                 </TabsTrigger>
               ))}

@@ -47,7 +47,9 @@ export const HRRecentTable: React.FC<HRRecentTableProps> = ({ title, data }) => 
         {
           accessorKey: "status",
           header: "Status",
-          cell: (info) => <StatusBadge variant={info.getValue() as StatusVariant} />,
+          cell: (info) => (
+            <StatusBadge variant={info.getValue() as StatusVariant} appearance="plain" />
+          ),
         },
         {
           accessorKey: "date",

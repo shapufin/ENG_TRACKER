@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import {
@@ -29,30 +31,55 @@ export const StandbyDateCell = (ctx: Ctx) => {
   return <>{formatDateDDMMYYYY(ctx.row.original.date)}</>;
 };
 
-/** Hours badge: combined total badge + separate shift chips for same-day segments. */
+/** Hours badge + collapsible shift segments (collapsed by default on multi-segment rows). */
 export const StandbyHoursCell = (ctx: Ctx) => {
   const log = ctx.row.original as DayGroupedStandbyLog;
   const segments = log.segments;
+  const [expanded, setExpanded] = useState(false);
 
   if (segments && segments.length > 1) {
+    const firstRange = formatSegmentRange(segments[0]);
     return (
       <div className="flex flex-col items-start gap-1 py-0.5">
-        <Badge variant="secondary" className="rounded-full font-mono text-xs font-semibold">
-          {formatStandbyHours(log.hours)}h
-        </Badge>
-        <div className="flex flex-col items-start gap-1">
-          {segments.map((seg) => {
-            const range = formatSegmentRange(seg);
-            return (
-              <span
-                key={seg.id}
-                className="border-border/60 bg-muted/50 text-muted-foreground inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-xs whitespace-nowrap"
-              >
-                {range} ({formatStandbyHours(seg.hours)}h)
-              </span>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="secondary" className="rounded-full font-mono text-xs font-semibold">
+            {formatStandbyHours(log.hours)}h
+          </Badge>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Collapse" : "Expand"} ${segments.length} standby shifts`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded((prev) => !prev);
+            }}
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/20 inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 font-mono text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+          >
+            {expanded ? (
+              <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {firstRange ? `${firstRange} +${segments.length - 1}` : `${segments.length} shifts`}
+            </span>
+          </button>
         </div>
+        {expanded && (
+          <div className="flex flex-col items-start gap-1">
+            {segments.map((seg) => {
+              const range = formatSegmentRange(seg);
+              return (
+                <span
+                  key={seg.id}
+                  className="border-border/60 bg-muted/50 text-muted-foreground inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-xs whitespace-nowrap"
+                >
+                  {range} ({formatStandbyHours(seg.hours)}h)
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   }

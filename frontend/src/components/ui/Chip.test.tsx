@@ -34,7 +34,8 @@ describe("Chip", () => {
     // 28px keeps the WCAG 2.2 AA target size (>= 24px) while reading as a
     // filter chip rather than a toolbar button.
     expect(chip.className).toContain("h-7");
-    expect(chip.className).toContain("rounded-lg");
+    // Radius follows the shared control token (6px, as in the mockup's filter chips).
+    expect(chip.className).toContain("rounded-[var(--control-radius)]");
     expect(chip.className).toContain("text-xs");
   });
 

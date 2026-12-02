@@ -91,3 +91,22 @@ describe("buildMonthlyOvertimeSections", () => {
     expect(sections[0].pendingCount).toBe(1);
   });
 });
+
+describe("hasOverlappingBlocks", () => {
+  it("detects overlapping time ranges and ignores touching or unordered blocks", async () => {
+    const { hasOverlappingBlocks } = await import("./overtimeDayGroups");
+    expect(
+      hasOverlappingBlocks([
+        { start_time: "09:00", end_time: "10:30" },
+        { start_time: "10:00", end_time: "11:00" },
+      ])
+    ).toBe(true);
+    expect(
+      hasOverlappingBlocks([
+        { start_time: "09:00", end_time: "10:00" },
+        { start_time: "10:00", end_time: "11:00" },
+      ])
+    ).toBe(false);
+    expect(hasOverlappingBlocks([{ start_time: null, end_time: null }])).toBe(false);
+  });
+});

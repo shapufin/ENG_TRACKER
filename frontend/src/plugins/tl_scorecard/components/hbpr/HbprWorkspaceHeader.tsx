@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toneSurfaceClass, type Tone } from "@/components/ui/tone";
+import { LAYOUT_ID } from "@/lib/motion";
 import type { HbprNeedsAttention } from "../../types/tlScorecard";
 import { ExportButton } from "../ExportButton";
 
@@ -131,12 +132,17 @@ export const HbprWorkspaceHeader: React.FC<HbprWorkspaceHeaderProps> = ({
     >
       <div className="space-y-6">
         <ScrollFadeX className="-mx-1 min-w-0 px-1">
-          <Tabs value={view} onValueChange={(value) => onViewChange(value as HbprView)}>
+          <Tabs
+            value={view}
+            layoutId={LAYOUT_ID.hbprWorkspaceTabs}
+            onValueChange={(value) => onViewChange(value as HbprView)}
+          >
             <TabsList ref={listRef} aria-label="HBPR workspace sections">
               {VIEWS.map((v) => (
                 <TabsTrigger
                   key={v.value}
                   value={v.value}
+                  density="compact"
                   className="data-[state=active]:border-primary min-h-11 border-b-2 border-transparent sm:min-h-9"
                 >
                   {v.label}

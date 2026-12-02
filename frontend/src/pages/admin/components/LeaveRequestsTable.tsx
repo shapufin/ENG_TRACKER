@@ -253,7 +253,7 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
         header: "Status",
         size: 127,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        cell: ({ row }) => <StatusBadge variant={row.original.status as any} />,
+        cell: ({ row }) => <StatusBadge variant={row.original.status as any} appearance="plain" />,
       },
       {
         id: "actions",

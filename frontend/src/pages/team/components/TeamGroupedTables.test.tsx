@@ -124,7 +124,7 @@ describe("TeamGroupedTables", () => {
       });
     });
 
-    it("syncs toggled column visibility across all grouped tables", () => {
+    it("renders team groups as in-table sections under one shared header row", () => {
       render(
         <TeamGroupedTables
           rows={rows}
@@ -137,15 +137,44 @@ describe("TeamGroupedTables", () => {
         />
       );
 
-      // Two groups (Alpha and Beta) -> two Hours headers initially.
-      expect(screen.getAllByRole("columnheader", { name: /Hours/i })).toHaveLength(2);
+      // One table, one Hours header — groups are in-table section rows now.
+      expect(screen.getAllByRole("columnheader", { name: /Hours/i })).toHaveLength(1);
+      expect(screen.getByText("ALPHA")).toBeInTheDocument();
+      expect(screen.getByText("BETA")).toBeInTheDocument();
+    });
 
-      // Toggle Hours off from the first group's Columns menu.
-      fireEvent.click(screen.getAllByRole("button", { name: /Columns \(2\/2\)/i })[0]);
-      fireEvent.click(screen.getByRole("checkbox", { name: "Hours" }));
+    it("applies controlled column visibility to the grouped table", () => {
+      const onColumnVisibilityChange = vi.fn();
+      const { rerender } = render(
+        <TeamGroupedTables
+          rows={rows}
+          columnsBuilder={() => columns}
+          emptyCopy="none"
+          memberGroupMode="team"
+          userMetaMap={new Map()}
+          enableColumnVisibility
+          columnVisibility={{}}
+          onColumnVisibilityChange={onColumnVisibilityChange}
+        />
+      );
 
-      // Both group tables hide Hours immediately.
-      expect(screen.queryAllByRole("columnheader", { name: /Hours/i })).toHaveLength(0);
+      expect(screen.getAllByRole("columnheader", { name: /Hours/i })).toHaveLength(1);
+
+      rerender(
+        <TeamGroupedTables
+          rows={rows}
+          columnsBuilder={() => columns}
+          emptyCopy="none"
+          memberGroupMode="team"
+          userMetaMap={new Map()}
+          enableColumnVisibility
+          columnVisibility={{ hours: false }}
+          onColumnVisibilityChange={onColumnVisibilityChange}
+        />
+      );
+
+      expect(screen.queryByRole("columnheader", { name: /Hours/i })).not.toBeInTheDocument();
+      expect(screen.getByText("ALPHA")).toBeInTheDocument();
     });
   });
 });

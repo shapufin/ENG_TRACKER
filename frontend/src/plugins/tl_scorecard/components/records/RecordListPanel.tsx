@@ -1,23 +1,33 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardList, Eye, MoreHorizontal, ScrollText, SearchX } from "lucide-react";
+import {
+  BadgeCheck,
+  CheckCircle2,
+  ClipboardCheck,
+  ClipboardList,
+  Eye,
+  NotebookPen,
+  Pencil,
+  ScrollText,
+  SearchX,
+  Share2,
+  ThumbsDown,
+  Trash2,
+  TrendingUp,
+  X,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { TABLE_HEAD_CELL_CLASS, TABLE_HEAD_ROW_CLASS } from "@/components/ui/tableStyles";
-import { cn } from "@/lib/utils";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { RowActions, type RowAction } from "@/components/ui/RowActions";
+import type { AppColumnDef } from "@/components/ui/tableTypes";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { isForbidden } from "../hbpr/isForbidden";
 import { NoAccess } from "../hbpr/NoAccess";
-import { PageNav } from "../hbpr/PageNav";
 import { avatarSeed } from "../avatarSeed";
 import { StateBadge } from "./StateBadge";
 import {
@@ -52,42 +62,39 @@ interface RecordListPanelProps {
   onRetry: () => void;
   viewer: Viewer;
   onAction: (action: RecordActionId, record: RecordRow) => void;
-  /** Opens the full record detail dialog (row click, Enter key or the eye button). */
+  /** Opens the full record detail dialog (row click, Enter key or the eye action). */
   onView: (record: RecordRow) => void;
 }
 
-const RowActions: React.FC<{
-  title: string;
-  actions: RecordActionId[];
-  onPick: (action: RecordActionId) => void;
-}> = ({ title, actions, onPick }) => {
-  if (actions.length === 0) return null;
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Actions for ${title}`}
-          className="h-11 w-11 sm:h-9 sm:w-9"
-        >
-          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        {actions.map((action) => (
-          <DropdownMenuItem
-            key={action}
-            className={action === "delete" ? "text-tone-danger-text" : undefined}
-            onSelect={() => onPick(action)}
-          >
-            {ACTION_LABELS[action]}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+const ACTION_ICONS: Record<RecordActionId, LucideIcon> = {
+  edit: Pencil,
+  delete: Trash2,
+  share: Share2,
+  resolve: CheckCircle2,
+  address: ClipboardCheck,
+  approve: BadgeCheck,
+  reject: X,
+  complete: CheckCircle2,
+  cancel: XCircle,
+  promote: TrendingUp,
+  decline: ThumbsDown,
+  "log-update": NotebookPen,
 };
+
+const ACTION_TONES: Partial<Record<RecordActionId, RowAction["tone"]>> = {
+  delete: "danger",
+  reject: "danger",
+  cancel: "danger",
+  decline: "warning",
+  resolve: "success",
+  address: "success",
+  approve: "success",
+  complete: "success",
+  promote: "success",
+};
+
+/** Owner ruling 2026-11-29: Approve/Reject stay visible without hover. */
+const ALWAYS_VISIBLE = new Set<RecordActionId>(["approve", "reject"]);
 
 const Skeleton: React.FC<{ label: string }> = ({ label }) => (
   <div aria-busy="true" className="space-y-2">
@@ -97,9 +104,6 @@ const Skeleton: React.FC<{ label: string }> = ({ label }) => (
     ))}
   </div>
 );
-
-const cellClass =
-  "max-md:before:text-muted-foreground px-4 py-2.5 max-md:flex max-md:justify-between max-md:gap-3 max-md:px-0 max-md:py-0.5 max-md:before:text-xs max-md:before:content-[attr(data-label)]";
 
 export const RecordListPanel: React.FC<RecordListPanelProps> = ({
   config,
@@ -118,6 +122,80 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
   onAction,
   onView,
 }) => {
+  const columns = useMemo<AppColumnDef<RecordRow>[]>(
+    () => [
+      {
+        id: "date",
+        header: "Date",
+        size: 105,
+        meta: { priority: 1 },
+        cell: ({ row }) => (
+          <span className="font-mono text-xs whitespace-nowrap">{config.date(row.original)}</span>
+        ),
+      },
+      {
+        id: "type",
+        header: "Type",
+        size: 130,
+        meta: { priority: 2 },
+        cell: ({ row }) => (
+          <Badge variant="neutral" className="whitespace-nowrap">
+            {config.typeChip(row.original)}
+          </Badge>
+        ),
+      },
+      {
+        id: "person",
+        header: "With",
+        size: 200,
+        meta: { priority: 1, flex: true },
+        cell: ({ row }) => {
+          const person = config.person(row.original);
+          return (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <UserAvatar name={person} size="sm" colorSeed={avatarSeed(person)} />
+              <span className="max-w-[10rem] truncate font-medium" title={person}>
+                {person}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        id: "state",
+        header: "State",
+        size: 160,
+        meta: { priority: 1 },
+        cell: ({ row }) => <StateBadge {...config.state(row.original)} />,
+      },
+      {
+        id: "actions",
+        header: "Actions",
+        meta: { actionsDisplay: "column" },
+        cell: ({ row }) => {
+          const record = row.original;
+          const title = config.title(record);
+          const actions: RowAction[] = [
+            {
+              label: `View details of ${title}`,
+              icon: Eye,
+              onClick: () => onView(record),
+            },
+            ...config.actions(record, viewer).map((action) => ({
+              label: `${ACTION_LABELS[action]} ${title}`,
+              icon: ACTION_ICONS[action],
+              tone: ACTION_TONES[action],
+              alwaysVisible: ALWAYS_VISIBLE.has(action) || undefined,
+              onClick: () => onAction(action, record),
+            })),
+          ];
+          return <RowActions actions={actions} />;
+        },
+      },
+    ],
+    [config, viewer, onView, onAction]
+  );
+
   if (isLoading) return <Skeleton label={config.label.toLowerCase()} />;
   if (error) {
     return isForbidden(error) ? (
@@ -155,97 +233,24 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
           Showing {rows.length} of {total} records
         </span>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm max-md:block">
-          <caption className="sr-only">{config.label}</caption>
-          <thead className="max-md:sr-only">
-            <tr className={TABLE_HEAD_ROW_CLASS}>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "py-2")}>
-                Date
-              </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "py-2")}>
-                Type
-              </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "py-2")}>
-                With
-              </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "py-2")}>
-                State
-              </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "py-2")}>
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-border/50 divide-y max-md:block">
-            {rows.map((record) => {
-              const state = config.state(record);
-              const person = config.person(record);
-              return (
-                <tr
-                  key={record.id}
-                  tabIndex={0}
-                  onClick={() => onView(record)}
-                  onKeyDown={(e) => {
-                    // The eye and ⋯ buttons handle their own keys; only a key
-                    // pressed on the row itself opens the record.
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onView(record);
-                    }
-                  }}
-                  className="hover:bg-muted/40 cursor-pointer max-md:block max-md:space-y-1 max-md:px-4 max-md:py-3"
-                >
-                  <td
-                    data-label="Date"
-                    className={`${cellClass} font-mono text-xs whitespace-nowrap`}
-                  >
-                    {config.date(record)}
-                  </td>
-                  <td data-label="Type" className={cellClass}>
-                    <Badge variant="neutral" className="whitespace-nowrap">
-                      {config.typeChip(record)}
-                    </Badge>
-                  </td>
-                  <td data-label="With" className={cellClass}>
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <UserAvatar name={person} size="sm" colorSeed={avatarSeed(person)} />
-                      <span className="max-w-[10rem] truncate font-medium" title={person}>
-                        {person}
-                      </span>
-                    </div>
-                  </td>
-                  <td data-label="State" className={cellClass}>
-                    <StateBadge {...state} />
-                  </td>
-                  <td
-                    className="px-4 py-1 text-right max-md:px-0"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <span className="flex items-center justify-end gap-0.5">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`View details of ${config.title(record)}`}
-                        className="h-11 w-11 sm:h-9 sm:w-9"
-                        onClick={() => onView(record)}
-                      >
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                      <RowActions
-                        title={config.title(record)}
-                        actions={config.actions(record, viewer)}
-                        onPick={(action) => onAction(action, record)}
-                      />
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        embedded
+        columns={columns}
+        data={rows}
+        pageSize={pageSize}
+        getRowId={(row) => row.id.toString()}
+        onRowClick={onView}
+        enableColumnVisibility
+        storageKey="tl-scorecard-records-cols"
+        mobileCard={{ title: "person", status: "state", meta: ["date", "type"] }}
+        server={{
+          search: "",
+          onSearchChange: () => undefined,
+          page,
+          total,
+          onPageChange,
+        }}
+      />
       {latest && (
         <div className="border-line-subtle bg-muted/40 flex flex-col gap-3 border-t px-5 py-4 text-xs md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-start gap-2.5">
@@ -272,15 +277,6 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
           </Link>
         </div>
       )}
-      <div className="border-line-subtle border-t px-5 py-3">
-        <PageNav
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          noun="records"
-          onPageChange={onPageChange}
-        />
-      </div>
     </GlassCard>
   );
 };

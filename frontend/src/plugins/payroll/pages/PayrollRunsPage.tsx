@@ -135,6 +135,7 @@ export const PayrollRunsPage: React.FC = () => {
             variant={STATUS_VARIANT[row.original.status] ?? "pending"}
             label={STATUS_LABEL[row.original.status] ?? row.original.status}
             isCompact
+            appearance="plain"
           />
         ),
       },

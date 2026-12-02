@@ -1,5 +1,6 @@
 import React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LAYOUT_ID } from "@/lib/motion";
 import { TLApprovalTabPanel } from "./TLApprovalTabPanel";
 import type { Tab } from "../hooks/useTLApprovalDashboard";
 import type { RowSelectionState } from "@tanstack/react-table";
@@ -63,10 +64,14 @@ export const TLApprovalTabs: React.FC<TLApprovalTabsProps> = ({
 }) => {
   const rowsOf = (key: Tab) => tableData?.[key] ?? queries[key].data ?? [];
   return (
-    <Tabs value={activeTab} onValueChange={(v) => onActiveTabChange(v as Tab)}>
+    <Tabs
+      value={activeTab}
+      layoutId={LAYOUT_ID.tlApprovalTabs}
+      onValueChange={(v) => onActiveTabChange(v as Tab)}
+    >
       <TabsList className="grid w-full grid-cols-3">
         {TABS.map(({ key, label }) => (
-          <TabsTrigger key={key} value={key}>
+          <TabsTrigger key={key} value={key} density="compact">
             {label} ({queries[key].data?.length || 0})
           </TabsTrigger>
         ))}

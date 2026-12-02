@@ -116,6 +116,7 @@ export const SearchField = ({
         enterKeyHint="search"
         placeholder={placeholder}
         aria-label={ariaLabel}
+        aria-keyshortcuts={slashFocus ? "/" : undefined}
         controlSize={controlSize}
         autoFocus={autoFocus}
         disabled={disabled}
@@ -137,6 +138,14 @@ export const SearchField = ({
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </button>
+        )}
+        {slashFocus && !local && (
+          <kbd
+            aria-hidden="true"
+            className="text-muted-foreground border-border bg-muted pointer-events-none rounded border px-1.5 font-mono text-xs"
+          >
+            /
+          </kbd>
         )}
       </div>
     </div>

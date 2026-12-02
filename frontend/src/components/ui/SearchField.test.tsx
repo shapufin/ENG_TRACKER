@@ -101,6 +101,24 @@ describe("SearchField", () => {
   });
 
   describe("slashFocus", () => {
+    it("shows a / key hint while the field is empty, and announces the shortcut", () => {
+      const { container, rerender } = render(
+        <SearchField value="" onChange={() => {}} aria-label="s" slashFocus />
+      );
+      const hint = container.querySelector("kbd");
+      expect(hint?.textContent).toBe("/");
+      expect(hint?.getAttribute("aria-hidden")).toBe("true");
+      expect(screen.getByRole("searchbox").getAttribute("aria-keyshortcuts")).toBe("/");
+      rerender(<SearchField value="abc" onChange={() => {}} aria-label="s" slashFocus />);
+      expect(container.querySelector("kbd")).toBeNull();
+    });
+
+    it("shows no key hint without slashFocus", () => {
+      const { container } = render(<SearchField value="" onChange={() => {}} aria-label="s" />);
+      expect(container.querySelector("kbd")).toBeNull();
+      expect(screen.getByRole("searchbox").getAttribute("aria-keyshortcuts")).toBeNull();
+    });
+
     it("focuses the field when / is pressed on the page", () => {
       render(<SearchField value="" onChange={() => {}} aria-label="s" slashFocus />);
       fireEvent.keyDown(document.body, { key: "/" });

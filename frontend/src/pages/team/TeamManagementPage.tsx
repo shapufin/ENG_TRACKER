@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import React, { useCallback, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTeamManagement } from "@/hooks/useTeamManagement";
 import { AnimatePresence } from "framer-motion";
@@ -7,13 +7,18 @@ import { PageShell } from "@/components/layout/PageShell";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Input } from "@/components/ui/input";
 import { LoadingStateWrapper } from "@/components/ui/LoadingStateWrapper";
-import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/ui/Chip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 import { usePermissions } from "@/context/PermissionContext";
-import { Users, Clock, Calendar as CalendarIcon, Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Users, Clock, Calendar as CalendarIcon, Columns3 } from "lucide-react";
+import { ColumnVisibilityMenu } from "@/components/ui/ColumnVisibilityMenu";
+import {
+  clearStoredColumnVisibility,
+  readStoredColumnOverride,
+  writeStoredColumnOverride,
+} from "@/components/ui/columnVisibilityStorage";
+import type { AppColumnDef } from "@/components/ui/tableTypes";
 import type { OvertimeLog, StandbyLog, LeaveRequest } from "@/types";
 import { RecordDetailModal, type RecordDetailSiblings } from "@/components/team/RecordDetailModal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,6 +29,8 @@ import { useTeamBulkActions } from "./hooks/useTeamBulkActions";
 import { TeamOverviewCard } from "./components/TeamOverviewCard";
 import { TeamFilterBar, type TeamGroupingMode } from "./components/TeamFilterBar";
 import { TeamExportDialog } from "./components/TeamExportDialog";
+import { TeamExportMenu } from "./components/TeamExportMenu";
+import { TeamOvertimeBlockRows } from "./components/TeamOvertimeBlockRows";
 import { TeamGroupedTables, type MonthlyTableSection } from "./components/TeamGroupedTables";
 import { handleRejectConfirm } from "./teamManagementHelpers";
 import { overtimeService } from "@/services/overtimeService";
@@ -48,45 +55,64 @@ import {
   type ClusteredLeaveRequest,
 } from "@/lib/leaveRangeGroups";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
+import { LAYOUT_ID } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { RowSelectionState } from "@tanstack/react-table";
 
-const TEAM_OVERTIME_CARD = {
+// eslint-disable-next-line react-refresh/only-export-components -- card spec shared with the card-id guard test
+export const TEAM_OVERTIME_CARD = {
   title: "user_name",
   hero: "hours",
   status: "status",
-  meta: ["client_name", "date", "ticket_references"],
+  meta: ["client_name", "date", "payroll_ticket"],
 };
-const TEAM_OVERTIME_DAY_CARD = {
+// eslint-disable-next-line react-refresh/only-export-components -- card spec shared with the card-id guard test
+export const TEAM_OVERTIME_DAY_CARD = {
   title: "user_name",
   hero: "hours",
   status: "status",
-  meta: ["date", "blocks", "client_name", "ticket_references"],
+  meta: ["date", "blocks", "client_name", "payroll_ticket"],
 };
-const TEAM_STANDBY_CARD = {
+// eslint-disable-next-line react-refresh/only-export-components -- card spec shared with the card-id guard test
+export const TEAM_STANDBY_CARD = {
   title: "user_name",
   hero: "hours",
   status: "status",
   meta: ["date"],
 };
-const TEAM_STANDBY_ROTATION_CARD = {
+// eslint-disable-next-line react-refresh/only-export-components -- card spec shared with the card-id guard test
+export const TEAM_STANDBY_ROTATION_CARD = {
   title: "user_name",
   hero: "hours",
   status: "status",
   meta: ["date", "breakdown"],
 };
-const TEAM_LEAVE_CARD = {
+// eslint-disable-next-line react-refresh/only-export-components -- card spec shared with the card-id guard test
+export const TEAM_LEAVE_CARD = {
   title: "user_name",
   hero: "days_requested",
   status: "status",
   meta: ["request_type", "start_date", "end_date", "user_leave_balance"],
 };
-const TEAM_LEAVE_RANGE_CARD = {
+// eslint-disable-next-line react-refresh/only-export-components -- card spec shared with the card-id guard test
+export const TEAM_LEAVE_RANGE_CARD = {
   title: "user_name",
   hero: "days_requested",
   status: "status",
   meta: ["request_type", "start_date", "end_date", "user_leave_balance"],
 };
+
+/** One Columns menu for the whole Team page; the v2 override is shared by every tab. */
+const TEAM_COLUMNS_STORAGE_KEY = "team-overview-columns";
+
+const LEGACY_TABLE_VISIBILITY_KEYS = [
+  "table-visibility-team-overview-overtime",
+  "table-visibility-team-overview-standby",
+  "table-visibility-team-overview-leave",
+];
+
+const pluralize = (n: number, singular: string, plural?: string) =>
+  `${n} ${n === 1 ? singular : (plural ?? `${singular}s`)}`;
 
 const buildOvertimeSections = (
   rows: DayGroupedOvertimeLog[]
@@ -169,6 +195,16 @@ const TeamManagementPage: React.FC = () => {
   const memberGroupMode = groupingByTab[activeTab];
   const isRangeMode = memberGroupMode === "range";
 
+  useEffect(() => {
+    for (const key of LEGACY_TABLE_VISIBILITY_KEYS) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // localStorage may be unavailable; cleanup is best-effort.
+      }
+    }
+  }, []);
+
   const [selectedRecord, setSelectedRecord] = useState<
     OvertimeLog | StandbyLog | LeaveRequest | null
   >(null);
@@ -176,11 +212,23 @@ const TeamManagementPage: React.FC = () => {
   const [rejectingRecord, setRejectingRecord] = useState<{
     id: number;
     type: "overtime" | "standby" | "leave";
+    /** Single same-day block inside an expanded group row — never bulk-reject. */
+    single?: boolean;
   } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [bulkRejectReason, setBulkRejectReason] = useState("");
   const [isGroupedMutating, setIsGroupedMutating] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
+  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() =>
+    readStoredColumnOverride(TEAM_COLUMNS_STORAGE_KEY)
+  );
+  // The mockup has no Client column: hidden by default, still toggleable via Columns.
+  // A stored user choice (`true` pins it on, `false` keeps it off) wins over the default.
+  const effectiveColumnVisibility = useMemo<Record<string, boolean>>(
+    () => ({ client_name: false, ...columnVisibility }),
+    [columnVisibility]
+  );
 
   const {
     confirmAction,
@@ -286,6 +334,7 @@ const TeamManagementPage: React.FC = () => {
 
   const handleMemberGroupModeChange = (mode: TeamGroupingMode) => {
     setRowSelection({});
+    setExpandedRowId(null);
     setGroupingByTab((prev) => ({ ...prev, [activeTab]: mode }));
   };
 
@@ -298,10 +347,23 @@ const TeamManagementPage: React.FC = () => {
     setDateTo("");
   };
 
-  const handleReject = useCallback((id: number, type: "overtime" | "standby" | "leave") => {
-    setRejectingRecord({ id, type });
-    setRejectOpen(true);
+  const handleColumnVisibilityChange = useCallback((next: Record<string, boolean>) => {
+    setColumnVisibility(next);
+    writeStoredColumnOverride(TEAM_COLUMNS_STORAGE_KEY, next);
   }, []);
+
+  const handleResetColumnVisibility = useCallback(() => {
+    setColumnVisibility({});
+    clearStoredColumnVisibility(TEAM_COLUMNS_STORAGE_KEY);
+  }, []);
+
+  const handleReject = useCallback(
+    (id: number, type: "overtime" | "standby" | "leave", single = false) => {
+      setRejectingRecord({ id, type, single });
+      setRejectOpen(true);
+    },
+    []
+  );
 
   const wrappedOtApprove = useMemo(
     () => ({
@@ -372,7 +434,31 @@ const TeamManagementPage: React.FC = () => {
     sbRejectMutation,
     leaveApproveMutation,
     leaveRejectMutation,
-    isRangeMode
+    isRangeMode,
+    userMetaMap
+  );
+
+  const canExpandOvertimeRow = useCallback(
+    (row: OvertimeLog) => ((row as DayGroupedOvertimeLog).blocks?.length ?? 0) > 1,
+    []
+  );
+  const renderOvertimeBlocks = useCallback(
+    (row: OvertimeLog) => (
+      <TeamOvertimeBlockRows
+        log={row as DayGroupedOvertimeLog}
+        approve={{
+          mutate: otApproveMutation.mutate,
+          isPending: otApproveMutation.isPending || isGroupedMutating,
+        }}
+        onReject={(id) => handleReject(id, "overtime", true)}
+        onView={setSelectedRecord}
+      />
+    ),
+    [otApproveMutation, isGroupedMutating, handleReject]
+  );
+  const toggleExpandedRow = useCallback(
+    (id: string) => setExpandedRowId((prev) => (prev === id ? null : id)),
+    []
   );
 
   const drawerSiblings = useMemo<RecordDetailSiblings | undefined>(() => {
@@ -449,6 +535,88 @@ const TeamManagementPage: React.FC = () => {
   const standbyColumnsBuilder = useCallback(() => getStandbyColumns, [getStandbyColumns]);
   const leaveColumnsBuilder = useCallback(() => getLeaveColumns, [getLeaveColumns]);
 
+  const activeColumns =
+    activeTab === "overtime"
+      ? getOvertimeColumns
+      : activeTab === "standby"
+        ? getStandbyColumns
+        : getLeaveColumns;
+
+  // Footer counts come from the same filtered rows the table renders — never a
+  // separate query. Month counts reuse the section builders so they match the
+  // group rows exactly.
+  const tableFooter = useMemo(() => {
+    if (activeTab === "overtime") {
+      const sections = buildMonthlyOvertimeSections(displayOvertime);
+      const hours = sections.reduce((sum, s) => sum + s.totalHours, 0);
+      if (!isRangeMode) {
+        return (
+          <>
+            <span>
+              Showing {pluralize(displayOvertime.length, "entry", "entries")} across{" "}
+              {pluralize(sections.length, "month")}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{hours.toFixed(1)}h total</span>
+          </>
+        );
+      }
+      const blocks = (displayOvertime as DayGroupedOvertimeLog[]).reduce(
+        (sum, r) => sum + (r.blocks?.length ?? 1),
+        0
+      );
+      return (
+        <>
+          <span>
+            Showing {pluralize(displayOvertime.length, "day")} ({pluralize(blocks, "block")}) across{" "}
+            {pluralize(sections.length, "month")}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{hours.toFixed(1)}h total</span>
+          <span className="text-muted-foreground ml-auto text-xs">
+            Multiple overtime blocks on the same day are grouped automatically — click to expand
+            individual blocks
+          </span>
+        </>
+      );
+    }
+    if (activeTab === "standby") {
+      const sections = buildMonthlyStandbySections(displayStandby);
+      const days = (displayStandby as StandbyRotationLog[]).reduce(
+        (sum, r) => sum + (r.day_count ?? 1),
+        0
+      );
+      const shifts = (displayStandby as StandbyRotationLog[]).reduce(
+        (sum, r) => sum + (r.segments?.length ?? 1),
+        0
+      );
+      const hours = sections.reduce((sum, s) => sum + s.totalHours, 0);
+      return (
+        <>
+          <span>
+            Showing {pluralize(days, "day")} ({pluralize(shifts, "shift")}) across{" "}
+            {pluralize(sections.length, "month")}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{hours.toFixed(0)}h total</span>
+        </>
+      );
+    }
+    const sections = buildMonthlyLeaveSections(displayLeaves);
+    const totalDays = sections.reduce((sum, s) => sum + s.totalDays, 0);
+    // Request count covers every row (rejected included); the day total drops rejected days and counts a multi-month request once per month — both on purpose.
+    return (
+      <>
+        <span>
+          Showing {pluralize(displayLeaves.length, "request")} across{" "}
+          {pluralize(sections.length, "month")}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>{totalDays}d total</span>
+      </>
+    );
+  }, [activeTab, displayOvertime, displayStandby, displayLeaves, isRangeMode]);
+
   if (!canManageTeam) {
     return (
       <PageShell title="Team Overview">
@@ -469,6 +637,13 @@ const TeamManagementPage: React.FC = () => {
       : activeTab === "standby"
         ? displayStandby
         : displayLeaves;
+  const activeFilteredRows =
+    activeTab === "overtime"
+      ? filteredOvertime
+      : activeTab === "standby"
+        ? filteredStandby
+        : filteredLeaves;
+  const activeSelectedRows = activeRows.filter((r) => rowSelection[r.id.toString()]);
   const bulkTargetIds =
     confirmAction?.action === "delete"
       ? selectedRecordIds(activeRows, rowSelection)
@@ -488,9 +663,12 @@ const TeamManagementPage: React.FC = () => {
           >
             Pending ({totalPendingCount})
           </Chip>
-          <Button variant="outline" size="control" onClick={() => setExportOpen(true)}>
-            <Download className="mr-2 h-4 w-4" /> Export
-          </Button>
+          <TeamExportMenu
+            activeTab={activeTab}
+            filteredRows={activeFilteredRows}
+            selectedRows={activeSelectedRows}
+            onOpenReportDialog={() => setExportOpen(true)}
+          />
         </div>
       }
     >
@@ -524,8 +702,10 @@ const TeamManagementPage: React.FC = () => {
 
         <Tabs
           value={activeTab}
+          layoutId={LAYOUT_ID.teamOverviewCategoryTab}
           onValueChange={(v: string) => {
             setRowSelection({});
+            setExpandedRowId(null);
             setActiveTab(v as "overtime" | "standby" | "leave");
           }}
           className="space-y-4"
@@ -554,30 +734,41 @@ const TeamManagementPage: React.FC = () => {
                   : filteredLeaves.length
             }
             onResetFilters={handleResetFilters}
+            columnsMenu={
+              <ColumnVisibilityMenu
+                columns={activeColumns as AppColumnDef<OvertimeLog>[]}
+                visibility={effectiveColumnVisibility}
+                onVisibilityChange={handleColumnVisibilityChange}
+                onReset={handleResetColumnVisibility}
+                size="control-sm"
+                icon={Columns3}
+                className="h-9 gap-1.5 px-2.5 text-xs font-medium sm:px-3"
+              />
+            }
             tier1Left={
               <TabsList className="grid w-full grid-cols-3 md:inline-grid md:w-auto">
-                <TabsTrigger value="overtime" className="flex items-center gap-2">
-                  <Clock className="hidden h-4 w-4 sm:inline" /> Overtime
+                <TabsTrigger value="overtime" density="compact" className="flex items-center gap-2">
+                  <Clock className="h-3.5 w-3.5" /> Overtime
                   {filteredOvertime.length > 0 && (
-                    <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-xs tabular-nums">
+                    <span className="text-muted-foreground ml-0.5 font-mono text-xs font-medium tabular-nums">
                       {filteredOvertime.length}
-                    </Badge>
+                    </span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="standby" className="flex items-center gap-2">
-                  <Users className="hidden h-4 w-4 sm:inline" /> Standby
+                <TabsTrigger value="standby" density="compact" className="flex items-center gap-2">
+                  <Users className="h-3.5 w-3.5" /> Standby
                   {filteredStandby.length > 0 && (
-                    <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-xs tabular-nums">
+                    <span className="text-muted-foreground ml-0.5 font-mono text-xs font-medium tabular-nums">
                       {filteredStandby.length}
-                    </Badge>
+                    </span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="leave" className="flex items-center gap-2">
-                  <CalendarIcon className="hidden h-4 w-4 sm:inline" /> Leave
+                <TabsTrigger value="leave" density="compact" className="flex items-center gap-2">
+                  <CalendarIcon className="h-3.5 w-3.5" /> Leave
                   {filteredLeaves.length > 0 && (
-                    <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-xs tabular-nums">
+                    <span className="text-muted-foreground ml-0.5 font-mono text-xs font-medium tabular-nums">
                       {filteredLeaves.length}
-                    </Badge>
+                    </span>
                   )}
                 </TabsTrigger>
               </TabsList>
@@ -614,17 +805,26 @@ const TeamManagementPage: React.FC = () => {
               <TeamGroupedTables
                 rows={displayOvertime}
                 columnsBuilder={overtimeColumnsBuilder}
-                emptyCopy="No overtime entries match your filters."
+                emptyCopy="No matching overtime blocks"
                 memberGroupMode={memberGroupMode}
                 userMetaMap={userMetaMap}
                 mobileCard={isRangeMode ? TEAM_OVERTIME_DAY_CARD : TEAM_OVERTIME_CARD}
+                showColumnsMenu={false}
+                enableSorting={false}
                 enableColumnVisibility
-                storageKey="table-visibility-team-overview-overtime"
+                columnVisibility={effectiveColumnVisibility}
+                onColumnVisibilityChange={handleColumnVisibilityChange}
+                footer={tableFooter}
+                onResetFilters={handleResetFilters}
                 enableRowSelection
                 rowSelection={rowSelection}
                 onRowSelectionChange={setRowSelection}
                 buildSections={buildOvertimeSections}
                 onSectionCollapse={clearCollapsedSelection}
+                canExpandRow={isRangeMode ? canExpandOvertimeRow : undefined}
+                renderExpandedRow={isRangeMode ? renderOvertimeBlocks : undefined}
+                expandedRowId={expandedRowId}
+                onToggleExpand={toggleExpandedRow}
               />
             </LoadingStateWrapper>
           </TabsContent>
@@ -633,12 +833,17 @@ const TeamManagementPage: React.FC = () => {
               <TeamGroupedTables
                 rows={displayStandby}
                 columnsBuilder={standbyColumnsBuilder}
-                emptyCopy="No standby entries match your filters."
+                emptyCopy="No matching standby shifts"
                 memberGroupMode={memberGroupMode}
                 userMetaMap={userMetaMap}
                 mobileCard={isRangeMode ? TEAM_STANDBY_ROTATION_CARD : TEAM_STANDBY_CARD}
+                showColumnsMenu={false}
+                enableSorting={false}
                 enableColumnVisibility
-                storageKey="table-visibility-team-overview-standby"
+                columnVisibility={effectiveColumnVisibility}
+                onColumnVisibilityChange={handleColumnVisibilityChange}
+                footer={tableFooter}
+                onResetFilters={handleResetFilters}
                 enableRowSelection
                 rowSelection={rowSelection}
                 onRowSelectionChange={setRowSelection}
@@ -652,12 +857,17 @@ const TeamManagementPage: React.FC = () => {
               <TeamGroupedTables
                 rows={displayLeaves}
                 columnsBuilder={leaveColumnsBuilder}
-                emptyCopy="No leave requests match your filters."
+                emptyCopy="No matching leave requests"
                 memberGroupMode={memberGroupMode}
                 userMetaMap={userMetaMap}
                 mobileCard={isRangeMode ? TEAM_LEAVE_RANGE_CARD : TEAM_LEAVE_CARD}
+                showColumnsMenu={false}
+                enableSorting={false}
                 enableColumnVisibility
-                storageKey="table-visibility-team-overview-leave"
+                columnVisibility={effectiveColumnVisibility}
+                onColumnVisibilityChange={handleColumnVisibilityChange}
+                footer={tableFooter}
+                onResetFilters={handleResetFilters}
                 enableRowSelection
                 rowSelection={rowSelection}
                 onRowSelectionChange={setRowSelection}
@@ -681,7 +891,7 @@ const TeamManagementPage: React.FC = () => {
               const target = displayOvertime.find((l) => l.id === id) as
                 | DayGroupedOvertimeLog
                 | undefined;
-              if (target?.blocks && target.blocks.length > 1) {
+              if (!rejectingRecord.single && target?.blocks && target.blocks.length > 1) {
                 const ids = pendingIdsOf(target);
                 if (ids.length === 0 || isGroupedMutating) return;
                 setIsGroupedMutating(true);

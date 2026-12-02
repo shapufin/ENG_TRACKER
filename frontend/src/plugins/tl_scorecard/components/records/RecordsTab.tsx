@@ -2,6 +2,8 @@ import React, { useMemo } from "react";
 import { FileSpreadsheet, Plus } from "lucide-react";
 import { endOfMonth } from "date-fns";
 import { SearchField } from "@/components/ui/SearchField";
+import { FilterToolbar } from "@/components/ui/FilterToolbar";
+import { Chip } from "@/components/ui/Chip";
 import { useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -209,15 +211,18 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
       {/* Filter toolbar */}
       <GlassCard animateOnMount={false} className="p-4">
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <SearchField
-              id="records-search"
-              className="w-full sm:max-w-sm"
-              aria-label="Search records or members"
-              placeholder="Search records or members…"
-              value={params.get("q") ?? ""}
-              onChange={(v) => setParam("q", v || null)}
-            />
+          <FilterToolbar>
+            <FilterToolbar.Search>
+              <SearchField
+                id="records-search"
+                controlSize="sm"
+                slashFocus
+                aria-label="Search records or members"
+                placeholder="Search records or members…"
+                value={params.get("q") ?? ""}
+                onChange={(v) => setParam("q", v || null)}
+              />
+            </FilterToolbar.Search>
             <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
               <Button
                 variant="outline"
@@ -245,9 +250,9 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                 </Button>
               )}
             </div>
-          </div>
+          </FilterToolbar>
 
-          <div className="border-border/60 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+          <FilterToolbar className="border-border/60 gap-3 border-t pt-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <Label
                 htmlFor="records-date-range"
@@ -257,6 +262,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
               </Label>
               <DateRangePicker
                 id="records-date-range"
+                controlSize="sm"
                 from={resolvedFrom}
                 to={resolvedTo}
                 onChange={({ from: nextFrom, to: nextTo }) => {
@@ -301,31 +307,22 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                 </Button>
               )}
             </div>
-            <div
-              className="flex flex-wrap items-center gap-1.5"
+            <FilterToolbar.Group
+              className="flex-wrap gap-1.5"
               role="group"
               aria-label="State filter"
             >
-              {pills.map((pill) => {
-                const active = stateFilter === pill.value;
-                return (
-                  <button
-                    key={pill.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setParam("state", pill.value === "all" ? null : pill.value)}
-                    className={`min-h-8 rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors ${
-                      active
-                        ? "bg-foreground text-background"
-                        : "bg-muted text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {pill.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              {pills.map((pill) => (
+                <Chip
+                  key={pill.value}
+                  pressed={stateFilter === pill.value}
+                  onClick={() => setParam("state", pill.value === "all" ? null : pill.value)}
+                >
+                  {pill.label}
+                </Chip>
+              ))}
+            </FilterToolbar.Group>
+          </FilterToolbar>
         </div>
       </GlassCard>
 

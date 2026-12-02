@@ -12,6 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FilterToolbar } from "@/components/ui/FilterToolbar";
+import { GlassCard } from "@/components/ui/GlassCard";
 import { SearchField } from "@/components/ui/SearchField";
 import {
   Select,
@@ -325,14 +327,20 @@ export const EngagementMetricsPage: React.FC = () => {
             <RequestVolumeChart rows={teamBreakdown} />
           </ChartCard>
         </div>
-        <SearchField
-          value={teamFilter}
-          onChange={setTeamFilter}
-          placeholder="Filter teams..."
-          aria-label="Filter teams"
-          controlSize="sm"
-          className="max-w-xs"
-        />
+        <GlassCard className="p-4" delay={0}>
+          <FilterToolbar>
+            <FilterToolbar.Search>
+              <SearchField
+                value={teamFilter}
+                onChange={setTeamFilter}
+                placeholder="Filter teams..."
+                aria-label="Filter teams"
+                controlSize="sm"
+                slashFocus
+              />
+            </FilterToolbar.Search>
+          </FilterToolbar>
+        </GlassCard>
         <TeamBreakdownTable rows={filteredTeamBreakdown} />
       </div>
     </PageShell>

@@ -86,9 +86,8 @@ export const ALLOW = {
   "plugins/skills/components/SkillsDenseMatrix.tsx": ["DARK-OVERRIDE"],
   "plugins/skills/components/SkillsHeatmapGrid.tsx": ["DARK-OVERRIDE"],
   "plugins/skills/components/SkillsMemberColumn.tsx": ["DARK-OVERRIDE"],
-  // Fixed-size badges where 12px does not fit (h-4 w-4 count circle, ring centre, size="sm" proficiency pill).
+  // Fixed-size badges where 12px does not fit (h-4 w-4 count circle, size="sm" proficiency pill).
   "plugins/notifications/components/NotificationBell.tsx": ["MICRO-TEXT"],
-  "components/dashboard/ProgressRing.tsx": ["MICRO-TEXT"],
   "plugins/skills/components/ProficiencyBadge.tsx": ["MICRO-TEXT"], // pinned by ProficiencyBadge.test.tsx
 };
 

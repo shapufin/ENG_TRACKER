@@ -75,11 +75,14 @@ Keep it short; each entry names a rule a token cannot express. Anything else is 
 - Light and dark use different steps of one token (border vs line-subtle, 5% vs 10% foreground): `ConflictCard`,
   `EventActionButtons`, `CalendarDayCell`, `EventCard`, `SkillsDenseMatrix`, `SkillsHeatmapGrid`,
   `SkillsMemberColumn` (DARK-OVERRIDE).
-- MICRO-TEXT, fixed boxes where 12px does not fit: `NotificationBell` (16px count circle), `ProgressRing`
-  (ring centre), `ProficiencyBadge` `size="sm"` (pinned by its test), and the month grid's fixed cells
+- MICRO-TEXT, fixed boxes where 12px does not fit: `NotificationBell` (16px count circle),
+  `ProficiencyBadge` `size="sm"` (pinned by its test), and the month grid's fixed cells
   (`CalendarDayCell`, `EventCard`, `MonthGrid`). The calendar sidebar, snapshot card and status modal use `text-xs`.
 - Control audit bespoke inputs: `CommandPalette`, `HeaderSearch` (own chrome) and file Dropzones may use a raw
   `<input>`; `HeaderSearch` is the one remaining `type="search"` outside `SearchField`.
+- The Team page grouping control's selected segment (`frontend/src/pages/team/components/TeamGroupControl.tsx`)
+  uses the primary tint pair (`border-primary/30 bg-primary/10 text-primary`), matching the mockup's
+  active segmented option — not raw palette steps.
 
 ## Admin dashboard grid
 

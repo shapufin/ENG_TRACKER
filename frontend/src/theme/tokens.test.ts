@@ -105,9 +105,11 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
   // Light layering (2026-10-08, decision D1 = soft control edge). Measured by
   // script against a white card: page/card 1.09:1 (the card edge now comes from
   // border + --shadow-card, not from a dark line), border 1.60:1 on card,
-  // sunken well 1.15:1 under a card, --control-edge 2.05:1 on card (the focus
-  // ring carries the 3:1: 5.20:1 on card), muted-foreground 7.06:1 on card and
-  // 6.50:1 on the page. --input stays at the strict 3:1 value for now.
+  // sunken well 1.15:1 under a card, --control-edge 2.05:1 on card. The 3:1
+  // focus cue is the 1px --ring border on focus-visible (controlSurface), with
+  // a soft ring-ring/20 halo outside it — not an opaque ring. muted-foreground
+  // 7.06:1 on card and 6.50:1 on the page. --input stays at the strict 3:1
+  // value for now.
   it("keeps light-mode boundaries layered", () => {
     expect(lightBlock).toContain("--background: 220 20% 96.5%");
     expect(lightBlock).toContain("--surface-sunken: 220 20% 94%");
@@ -168,7 +170,7 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
 
   it("defines the surface radius scale in both modes", () => {
     for (const block of [lightBlock, darkBlock]) {
-      expect(block).toContain("--radius-control: 0.75rem");
+      expect(block).toContain("--radius-control: 0.5rem");
       expect(block).toContain("--radius-surface: 1rem");
       expect(block).toContain("--radius-dialog: 1.5rem");
     }

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Settings2 } from "lucide-react";
+import { Settings2, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "./dialog";
@@ -16,6 +17,10 @@ interface ColumnToggleMenuProps {
   onVisibilityChange: (visibility: Record<string, boolean>) => void;
   /** Replaces the default "every column visible" reset (DataTable: back to auto-fit). */
   onReset?: () => void;
+  /** Opt-in trigger styling; defaults keep the original `control` size + Settings2 icon. */
+  size?: "control" | "control-sm";
+  className?: string;
+  icon?: LucideIcon;
 }
 
 export function ColumnToggleMenu({
@@ -23,6 +28,9 @@ export function ColumnToggleMenu({
   visibility,
   onVisibilityChange,
   onReset,
+  size = "control",
+  className,
+  icon: Icon = Settings2,
 }: ColumnToggleMenuProps) {
   const [open, setOpen] = useState(false);
 
@@ -41,8 +49,8 @@ export function ColumnToggleMenu({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="control" className="gap-2">
-          <Settings2 className="h-4 w-4" />
+        <Button variant="outline" size={size} className={cn("gap-2", className)}>
+          <Icon className="h-4 w-4" />
           <span className="hidden sm:inline">
             Columns ({visibleCount}/{totalCount})
           </span>

@@ -13,13 +13,17 @@ describe("controlSurface recipe", () => {
     expect(controlSurface({ controlSize: "lg" })).toContain("h-[var(--control-h-lg)]");
   });
 
-  it("uses the soft edge + field fill and a ring without offset", () => {
+  it("uses the soft edge + field fill and a tight halo without offset", () => {
     const c = controlSurface({});
     expect(c).toContain("border-control-edge");
     expect(c).toContain("hover:border-control-edge-hover");
     expect(c).toContain("bg-field-bg");
-    expect(c).toContain("focus-visible:ring-focus");
+    expect(c).toContain("focus-visible:border-ring");
+    expect(c).toContain("focus-visible:ring-2");
+    expect(c).toContain("focus-visible:ring-ring/20");
+    expect(c).toContain("focus-visible:outline-hidden");
     expect(c).not.toMatch(/ring-offset/);
+    expect(c).not.toContain("focus-visible:ring-focus");
     expect(c).toContain("touch-manipulation");
     expect(c).toContain("aria-invalid:border-destructive");
   });

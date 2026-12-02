@@ -171,7 +171,9 @@ export const HoursLogsTable = <T extends HoursLog>({
         accessorKey: "status",
         header: "Status",
         size: 112,
-        cell: ({ row }) => <StatusBadge variant={row.original.status as StatusVariant} />,
+        cell: ({ row }) => (
+          <StatusBadge variant={row.original.status as StatusVariant} appearance="plain" />
+        ),
       },
       {
         id: "actions",

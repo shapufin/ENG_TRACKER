@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { toneSurfaceClass } from "@/components/ui/tone";
+import { Badge } from "@/components/ui/badge";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import { ArrowRightLeft, CalendarDays, HeartHandshake, UserMinus, Users2 } from "lucide-react";
 import type { EngagementTeamBreakdownRow } from "../types/engagement";
@@ -32,26 +32,28 @@ const score = (value: number | null, suffix = ""): string =>
 const StatusCell: React.FC<{ row: EngagementTeamBreakdownRow }> = ({ row }) => (
   <div className="flex items-center gap-1.5">
     {row.decisions_during_leave > 0 && (
-      <span
+      <Badge
+        variant="success"
         role="status"
         aria-label={`Approved ${row.decisions_during_leave} request(s) while on leave`}
         title={`Approved ${row.decisions_during_leave} request(s) while on leave`}
-        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${toneSurfaceClass.success}`}
+        className="gap-1"
       >
         <HeartHandshake className="h-3 w-3" aria-hidden="true" />
         {row.decisions_during_leave}
-      </span>
+      </Badge>
     )}
     {row.decisions_on_holidays > 0 && (
-      <span
+      <Badge
+        variant="success"
         role="status"
         aria-label={`Decided ${row.decisions_on_holidays} request(s) on public holidays`}
         title={`Decided ${row.decisions_on_holidays} request(s) on public holidays (evidence, not scored)`}
-        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${toneSurfaceClass.success}`}
+        className="gap-1"
       >
         <CalendarDays className="h-3 w-3" aria-hidden="true" />
         {row.decisions_on_holidays}
-      </span>
+      </Badge>
     )}
   </div>
 );
@@ -70,18 +72,20 @@ export const TeamBreakdownTable: React.FC<TeamBreakdownTableProps> = ({ rows }) 
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-medium">{row.original.team_name}</span>
               {row.original.team_size === 0 && row.original.active_submitters > 0 && (
-                <span
+                <Badge
+                  variant="info"
                   role="status"
                   aria-label="No current members; decisions kept for the leader who made them"
                   title="No current members. The decisions this leader made here still count for them."
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${toneSurfaceClass.info}`}
+                  className="gap-1"
                 >
                   <UserMinus className="h-3 w-3 shrink-0" aria-hidden="true" />
                   Moved away
-                </span>
+                </Badge>
               )}
               {row.original.manager_changed && (
-                <span
+                <Badge
+                  variant="warning"
                   role="status"
                   aria-label={
                     changedDate
@@ -93,11 +97,11 @@ export const TeamBreakdownTable: React.FC<TeamBreakdownTableProps> = ({ rows }) 
                       ? `Team changed manager on ${changedDate}; frozen historical snapshot`
                       : "Team changed manager; frozen historical snapshot"
                   }
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${toneSurfaceClass.warning}`}
+                  className="gap-1"
                 >
                   <ArrowRightLeft className="h-3 w-3 shrink-0" aria-hidden="true" />
                   {changedLabel}
-                </span>
+                </Badge>
               )}
             </div>
           );

@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { LAYOUT_ID } from "@/lib/motion";
 import { KPICard } from "../components/KPICard";
 import { KPITrendChart } from "../components/KPITrendChart";
 import { TicketKPITeamMemberTable } from "../components/TicketKPITeamMemberTable";
@@ -97,11 +98,21 @@ export const TicketKPITeamPage: React.FC = () => {
       }
     >
       <AutoMatchReview />
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
+      <Tabs
+        value={activeTab}
+        layoutId={LAYOUT_ID.ticketKpiTeamTabs}
+        onValueChange={(v) => setActiveTab(v as typeof activeTab)}
+      >
         <TabsList>
-          <TabsTrigger value="monthly">Monthly</TabsTrigger>
-          <TabsTrigger value="yearly">Yearly</TabsTrigger>
-          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="monthly" density="compact">
+            Monthly
+          </TabsTrigger>
+          <TabsTrigger value="yearly" density="compact">
+            Yearly
+          </TabsTrigger>
+          <TabsTrigger value="documents" density="compact">
+            Documents
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="monthly" className="space-y-6">
