@@ -227,6 +227,10 @@ export const TeamMonthTable = <T extends GroupableRow>({
                       ? (value) => appRows.forEach((r) => r.toggleSelected(value))
                       : undefined
                   }
+                  canExpandRow={canExpandRow}
+                  renderExpandedRow={renderExpandedRow}
+                  expandedRowId={expandedRowId}
+                  onToggleExpand={onToggleExpand}
                 />
               )}
             </div>
@@ -252,6 +256,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
               header.isPlaceholder ? null : (
                 <th
                   key={header.id}
+                  scope="col"
                   className={cn(
                     TABLE_HEAD_CELL_CLASS,
                     header.column.id === "actions"
@@ -308,7 +313,11 @@ export const TeamMonthTable = <T extends GroupableRow>({
                       />
                     </td>
                   )}
-                  <td colSpan={dataColumnCount} className="px-3 py-2.5">
+                  <th
+                    scope="rowgroup"
+                    colSpan={dataColumnCount}
+                    className="px-3 py-2.5 text-left font-normal"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
@@ -332,7 +341,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                         )}
                       </span>
                     </div>
-                  </td>
+                  </th>
                 </tr>
                 {!collapsed &&
                   sectionTableRows.map((row) => {

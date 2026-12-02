@@ -1,8 +1,8 @@
 import React, { type KeyboardEvent } from "react";
 import { flexRender } from "@tanstack/react-table";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Checkbox } from "./checkbox";
 import { EmptyState } from "./EmptyState";
-import { Search } from "lucide-react";
 import type { AppRow } from "./tableTypes";
 
 /** One below Tailwind's `md` (768px): phones and small tablets in portrait get cards. */
@@ -32,6 +32,12 @@ interface DataTableCardsProps<TData extends object> {
   allSelected?: boolean;
   onToggleAll?: (value: boolean) => void;
   onRowClick?: (row: TData) => void;
+  /** Row may expand to reveal inline sub-content (e.g. same-day blocks). */
+  canExpandRow?: (row: TData) => boolean;
+  renderExpandedRow?: (row: TData) => React.ReactNode;
+  /** Controlled expanded row id. */
+  expandedRowId?: string | null;
+  onToggleExpand?: (rowId: string) => void;
 }
 
 const headerText = (header: unknown, fallback: string) =>
@@ -51,6 +57,10 @@ export const DataTableCards = <TData extends object>({
   allSelected,
   onToggleAll,
   onRowClick,
+  canExpandRow,
+  renderExpandedRow,
+  expandedRowId,
+  onToggleExpand,
 }: DataTableCardsProps<TData>) => {
   if (!rows.length)
     return <EmptyState icon={Search} title={emptyMessage} action={emptyStateAction} />;
@@ -87,6 +97,10 @@ export const DataTableCards = <TData extends object>({
             (cells.some((c) => c.column.id === spec.title) ? row.getValue(spec.title) : undefined);
           const titleText = String(titleValue ?? "row");
           const actions = render(actionsId);
+          const rowExpandable =
+            Boolean(canExpandRow && renderExpandedRow && onToggleExpand) &&
+            canExpandRow!(row.original);
+          const isExpanded = rowExpandable && row.id === expandedRowId;
           return (
             <li
               key={row.id}
@@ -114,7 +128,25 @@ export const DataTableCards = <TData extends object>({
               )}
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 text-sm font-medium break-words">
+                  {rowExpandable && (
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-label={isExpanded ? "Collapse blocks" : "Expand blocks"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleExpand!(row.id);
+                      }}
+                      className="text-muted-foreground hover:text-foreground mt-0.5 -ml-1 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded transition-colors"
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  )}
+                  <div className="min-w-0 flex-1 text-sm font-medium break-words">
                     {render(spec.title)}
                   </div>
                   <div className="shrink-0">{render(spec.hero)}</div>
@@ -143,6 +175,14 @@ export const DataTableCards = <TData extends object>({
                     onClick={(e) => e.stopPropagation()}
                   >
                     {actions}
+                  </div>
+                )}
+                {isExpanded && renderExpandedRow && (
+                  <div
+                    className="[&_button]:min-h-11 [&_button]:min-w-11"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {renderExpandedRow(row.original)}
                   </div>
                 )}
               </div>

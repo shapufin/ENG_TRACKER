@@ -232,7 +232,7 @@ describe("TeamMonthTable", () => {
       const bodyRows = container.querySelectorAll("tbody tr");
       expect(bodyRows.length).toBeGreaterThan(0);
       bodyRows.forEach((tr) => {
-        const span = [...tr.querySelectorAll("td")].reduce(
+        const span = [...tr.querySelectorAll("td, th")].reduce(
           (sum, td) => sum + (Number(td.getAttribute("colspan")) || 1),
           0
         );
@@ -240,6 +240,35 @@ describe("TeamMonthTable", () => {
       });
     }
   );
+
+  it("phone cards expand to show sub-row content for expandable rows", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === MOBILE_CARD_QUERY,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+    );
+    const onToggleExpand = vi.fn();
+    render(
+      <TeamMonthTable
+        sections={sections}
+        columns={columns}
+        mobileCard={{ title: "user_name", status: "status" }}
+        defaultOpenAll
+        canExpandRow={() => true}
+        renderExpandedRow={() => <div>block sub-row</div>}
+        expandedRowId={null}
+        onToggleExpand={onToggleExpand}
+      />
+    );
+    const expandButtons = screen.getAllByRole("button", { name: "Expand blocks" });
+    expect(expandButtons.length).toBeGreaterThan(0);
+    fireEvent.click(expandButtons[0]);
+    expect(onToggleExpand).toHaveBeenCalled();
+  });
 
   it("offers per-month select-all on phone cards once a month is expanded", () => {
     vi.stubGlobal(
