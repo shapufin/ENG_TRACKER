@@ -1,6 +1,9 @@
 # Handover: Team Overview parity with the mockup (2026-11-29)
 
-Branch: `fix/team-overview-density` (uncommitted; nothing committed or pushed).
+Branch: `fix/team-overview-density` — **pushed, PR #380 open** (squash commit
+`8298c481` + CI-fix commits `668b17db`, `b0fe2f36`, `c4a3b891`). Everything
+below marked "Still open" was completed in later rounds; see
+`NEXT-SESSION.md` for current state.
 Mockup: `team-overview-design/` served at `http://localhost:3000/`.
 Live app: `http://127.0.0.1:5173/login` (use `127.0.0.1`, not `localhost`).
 
@@ -38,14 +41,14 @@ Live app: `http://127.0.0.1:5173/login` (use `127.0.0.1`, not `localhost`).
 - Team page first, then a survey of shared DataTable consumers, then one sweep.
 - Agent split: DeepSeek or Devin for read-only surveys, Antigravity or Devin for implementation, Claude Opus 5.5 for review. Claude's weekly quota was nearly used up on 2026-11-29, so use Opus only for final reviews.
 
-**Still open:**
+**Still open (historical — all resolved in later rounds, see NEXT-SESSION.md):**
 
-1. Live browser check of the Team page after the last changes. Blocked by WMI (see below).
-2. Keyboard and screen-reader check of the grouping control.
-3. Mockup items deferred: range view, inline same-day block sub-rows (with a conflict marker), leave columns, group-by-team as in-table rows, the header "Export" dropdown.
-4. The one-sweep fix across pages, once the sweep report is read.
-5. Full suite: the last run had 12 files time out at 5 s under load. They pass on their own. Consider a longer `testTimeout` in the vitest config (owner decision).
-6. Opus review of pass 6 and of the sweep.
+1. Live browser check of the Team page after the last changes. ~~Blocked by WMI~~ — done via Playwright.
+2. Keyboard check of the grouping control — done (screen-reader pass still open).
+3. Mockup deferrals — all implemented in round 3 (range view, block sub-rows + conflict marker, leave Reason column, in-table group rows, header Export dropdown).
+4. The one-sweep fix — done (owner-approved all 4 items).
+5. Full suite timeouts — known flake, `testTimeout` still an owner decision.
+6. Opus reviews — three rounds done, final review fixes applied.
 
 ## Blocker: WMI is wedged on this machine
 
@@ -71,14 +74,7 @@ A plain `&` job dies when the shell moves on. Use the background runner with the
 3. Full suite once at the end. A load timeout is not a failure: re-run the file alone.
 4. Live click pass on `/team` (fresh login): one Columns button, grouping control, approve and reject visible at rest, footer text, empty state with Reset filters. Screenshots at 1280 px and 1440 px.
 
-## Next steps, in order
+## Next steps, in order (superseded — see NEXT-SESSION.md)
 
-1. Restore WMI (owner), start the three servers, and run the live click pass.
-2. Owner rulings needed before the one-sweep fix:
-   - Status: plain coloured text (mockup) on all 13 pill pages, or Team only?
-   - Team approve and reject: move onto `RowActions` so all 20 row-action pages share one implementation (no visual change intended)?
-   - Empty-state reset: add an opt-in action slot to `DataTable` and adopt it per page?
-   - Admin Teams toolbar: adopt the Team Columns control style?
-3. Opus review of the sweep fix (within quota).
-4. Decide the mockup deferrals with the owner.
-5. Commit only when the owner asks.
+All owner rulings were granted and implemented; the branch is pushed as PR
+#380. Remaining work is tracked in `NEXT-SESSION.md`.

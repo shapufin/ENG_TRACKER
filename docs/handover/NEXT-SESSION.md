@@ -4,7 +4,8 @@ Full detail: `docs/handover/2026-11-29-team-overview-parity.md` and
 `docs/ui-parity-workflow.md`. The UI sweep is **committed locally** on
 `fix/team-overview-density` (101+ files, squash-amended through two Opus
 review rounds + a round-3 mockup-parity pass + the final-review fixes below).
-Nothing pushed, no PR.
+**Pushed — PR #380 open** (`8298c481` + CI fixes `668b17db` react-router audit,
+`b0fe2f36` prettier-on-changed-files, `c4a3b891` date-flake test fix).
 Final Opus 5.5 whole-commit review (`ui-sweep-final-review-1`, 2026-12-01):
 **approve once three important fixes are in — all three are now fixed and
 verified** (see "Final-review fixes" below).
@@ -103,7 +104,7 @@ verified** (see "Final-review fixes" below).
 ## NOT RUN / open
 
 - Screen-reader pass (only keyboard verified).
-- Commit is local-only — push/PR needs explicit owner request.
+- PR #380 CI re-running after fixes; merge needs owner go-ahead.
 
 ## Rules to keep
 
