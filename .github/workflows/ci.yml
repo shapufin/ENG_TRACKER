@@ -235,30 +235,32 @@ jobs:
       DJANGO_SETTINGS_MODULE: config.settings_e2e
     steps:
       - uses: actions/checkout@v4
-      # setup-python's standalone CPython links system OpenSSL; the minimal
-      # Playwright image lacks libssl3t64, so its ssl module fails to import
-      # and pip cannot reach PyPI. lsb-release is kept as insurance for other
-      # setup-python internals. No `cache:` — the pip probe ENOENTs in
-      # containers (see docs/ci-playwright-sharding.md).
-      - name: Install Python runtime libs
-        run: apt-get update && apt-get install -y lsb-release libssl3t64 ca-certificates
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install backend dependencies
+      # Backend runs on the image's system Python 3.12 in a venv — NOT
+      # actions/setup-python: its standalone build cannot import ssl inside
+      # this container (missing libssl variant) so pip cannot reach PyPI, and
+      # its cache probe ENOENTs on /__t/.../bin/pip. See
+      # docs/ci-playwright-sharding.md for the full gotcha list.
+      - name: Install Python venv support
+        run: apt-get update && apt-get install -y python3.12-venv
+      - name: Create venv and install backend dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python3 -m venv /opt/e2e-venv
+          /opt/e2e-venv/bin/python -m pip install --upgrade pip
+          /opt/e2e-venv/bin/python -m pip install -r requirements.txt
       # Plugin URLs are computed at server start, so migrate, enable plugins and
       # seed BEFORE the servers launch.
       - name: Prepare e2e database
-        run: python manage.py prepare_e2e_db --settings=config.settings_e2e
+        run: /opt/e2e-venv/bin/python manage.py prepare_e2e_db --settings=config.settings_e2e
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      # PATH puts the venv first so `python` resolves for Playwright's
+      # webServer (manage.py runserver) and e2e/global-setup.ts.
       - name: Playwright tests
         working-directory: frontend
-        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/4 --reporter=github,html
+        run: |
+          export PATH="/opt/e2e-venv/bin:$PATH"
+          npx playwright test --project=chromium --shard=${{ matrix.shard }}/4 --reporter=github,html
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
