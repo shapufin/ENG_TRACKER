@@ -88,6 +88,8 @@ jobs:
         run: node scripts/modal-audit.mjs && node scripts/modal-visual-audit.mjs
       - name: Dashboard contract
         run: node scripts/dashboard-audit.mjs
+      - name: Agent docs hygiene
+        run: cd .. && node scripts/check_agent_docs.mjs
       - name: Visual tooling tests
         run: node --test scripts/visual-fingerprint.test.mjs scripts/visual-route-manifest.test.mjs scripts/visual-capture-helpers.test.mjs scripts/admin-routes.test.mjs
       - name: Build

@@ -14,6 +14,7 @@ import {
   Upload,
   Users,
   Wallet,
+  Download,
 } from "lucide-react";
 
 export type NavSection = "core" | "leadership" | "hr" | "skills-kpi" | "system";
@@ -77,6 +78,13 @@ const allNavItems: NavItem[] = [
     // An HBPR-only user has no dashboard — their home is the /hbpr workspace,
     // so this link would only bounce them there anyway.
     hbprHidden: true,
+  },
+  {
+    path: "/my/annual-records",
+    label: "My annual records",
+    icon: Download,
+    section: "core",
+    crUserVisible: true,
   },
   {
     path: "/overtime",

@@ -164,6 +164,7 @@ for _url in (
     '/api/plugins/notifications/notifications/subscriptions/',
     '/api/plugins/notifications/notifications/unread_count/',
     '/api/plugins/tl_scorecard/my-records/', '/api/overtime/logs/preview/',
+    '/api/dashboard/personal-year-export/',
 ):
     AGGREGATE_ROUTES[_url] = (
         "the viewer's own settings or records, queried by request.user, no owner key")
