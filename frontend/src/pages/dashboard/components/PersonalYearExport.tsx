@@ -45,7 +45,7 @@ export const PersonalYearExport: React.FC = () => {
             : "Your annual records download is ready."
         );
       } else if (!result.hasAvailableSections) {
-        setMessage("No sections are available for your account for this report.");
+        setMessage("No sections are available for your account; an empty report was downloaded.");
       } else if (result.hasUnavailableSections) {
         setMessage(
           `No records were found in available sections for ${year}; an empty report was downloaded. Some sections are unavailable for your account.`
@@ -53,7 +53,6 @@ export const PersonalYearExport: React.FC = () => {
       } else {
         setMessage(`No records were found for ${year}; an empty report was downloaded.`);
       }
-      focusAnnouncement();
     } catch (downloadError) {
       setError(true);
       setMessage(await personalYearExportErrorMessage(downloadError));
@@ -80,7 +79,6 @@ export const PersonalYearExport: React.FC = () => {
           >
             <SelectTrigger
               className="min-h-11 w-full sm:w-36"
-              aria-label="Reporting year"
               aria-labelledby="personal-year-label"
               controlSize="sm"
             >
@@ -100,8 +98,10 @@ export const PersonalYearExport: React.FC = () => {
               key={file}
               type="button"
               variant={file === "zip" ? "default" : "outline"}
-              onClick={() => void download(file)}
-              disabled={isDownloading}
+              onClick={() => {
+                if (!isDownloading) void download(file);
+              }}
+              aria-disabled={isDownloading}
               className="min-h-11 w-full sm:w-auto"
             >
               <Download aria-hidden="true" className="mr-2 h-4 w-4" />
@@ -114,7 +114,7 @@ export const PersonalYearExport: React.FC = () => {
       <p
         ref={announcement}
         tabIndex={-1}
-        aria-live="polite"
+        aria-live={error ? "assertive" : "polite"}
         role={error ? "alert" : "status"}
         className={`min-h-5 text-sm ${error ? toneTextClass.danger : "text-muted-foreground"}`}
       >

@@ -238,7 +238,11 @@ def _collect_year(user, year, today):
             monthly_days = leave_days_by_period(row["source"], "month", start, end)
             metric_key = f"leave_{row['status']}"
             if sum((Decimal(str(days)) for days in monthly_days.values()), Decimal("0")) != row["days"]:
-                unavailable_month_metrics.update((period.year, period.month, metric_key) for period in monthly_days)
+                first_month = max(start, row["start"]).month
+                last_month = min(end, row["end"]).month
+                unavailable_month_metrics.update(
+                    (year, month, metric_key) for month in range(first_month, last_month + 1)
+                )
                 continue
             for period, days in monthly_days.items():
                 months[(period.year, period.month)][metric_key] += Decimal(str(days))
@@ -273,16 +277,19 @@ def _build_workbook(data, year, generated_at, coverage):
         ]
     )
     for (record_year, month), totals in data["months"].items():
+        leave_unavailable = data["availability"]["leave"] == "available" and (
+            totals["leave_approved"] is None or totals["leave_pending"] is None
+        )
         monthly.append(
             [
-                _month_label((record_year, month)),
+                _month_label((record_year, month)) + ("*" if leave_unavailable else ""),
                 *(
                     (
-                        "Data unavailable"
-                        if data["availability"][source] == "available" and totals[key] is None
+                        "Unavailable"
+                        if data["availability"][source] != "available"
+                        else "Data unavailable"
+                        if totals[key] is None
                         else float(totals[key])
-                        if data["availability"][source] == "available"
-                        else None
                     )
                     for key, source in (
                         ("overtime_approved", "overtime"),
@@ -295,34 +302,40 @@ def _build_workbook(data, year, generated_at, coverage):
                 ),
             ]
         )
-    chart = BarChart()
-    chart.type = "col"
-    chart.style = 10
-    chart.title = f"Personal activity — {year}"
-    chart.y_axis.title = "Hours"
-    chart.x_axis.title = "Month"
-    chart.add_data(
-        Reference(monthly, min_col=2, max_col=5, min_row=1, max_row=monthly.max_row),
-        titles_from_data=True,
-    )
-    chart.set_categories(Reference(monthly, min_col=1, min_row=2, max_row=monthly.max_row))
-    chart.height = 8
-    chart.width = 18
-    monthly.add_chart(chart, "I5")
-    leave_chart = BarChart()
-    leave_chart.type = "col"
-    leave_chart.style = 10
-    leave_chart.title = "Leave days"
-    leave_chart.y_axis.title = "Days"
-    leave_chart.x_axis.title = "Month"
-    leave_chart.add_data(
-        Reference(monthly, min_col=6, max_col=7, min_row=1, max_row=monthly.max_row),
-        titles_from_data=True,
-    )
-    leave_chart.set_categories(Reference(monthly, min_col=1, min_row=2, max_row=monthly.max_row))
-    leave_chart.height = 8
-    leave_chart.width = 18
-    monthly.add_chart(leave_chart, "I21")
+    if any(data["availability"][source] == "available" for source in ("overtime", "standby")):
+        chart = BarChart()
+        chart.type = "col"
+        chart.style = 10
+        chart.title = f"Personal activity — {year}"
+        chart.y_axis.title = "Hours"
+        chart.x_axis.title = "Month"
+        chart.add_data(
+            Reference(monthly, min_col=2, max_col=5, min_row=1, max_row=monthly.max_row),
+            titles_from_data=True,
+        )
+        chart.set_categories(Reference(monthly, min_col=1, min_row=2, max_row=monthly.max_row))
+        chart.height = 8
+        chart.width = 18
+        monthly.add_chart(chart, "I5")
+    if data["availability"]["leave"] == "available":
+        leave_chart = BarChart()
+        leave_chart.type = "col"
+        leave_chart.style = 10
+        leave_chart.title = "Leave days"
+        leave_chart.y_axis.title = "Days"
+        leave_chart.x_axis.title = "Month"
+        leave_chart.add_data(
+            Reference(monthly, min_col=6, max_col=7, min_row=1, max_row=monthly.max_row),
+            titles_from_data=True,
+        )
+        leave_chart.set_categories(Reference(monthly, min_col=1, min_row=2, max_row=monthly.max_row))
+        leave_chart.height = 8
+        leave_chart.width = 18
+        monthly.add_chart(leave_chart, "I21")
+        if any(
+            totals["leave_approved"] is None or totals["leave_pending"] is None for totals in data["months"].values()
+        ):
+            monthly["I37"] = "* Leave data unavailable for marked months"
 
     overtime = wb.create_sheet("Overtime")
     overtime.append(["Section status", data["availability"]["overtime"]])
@@ -462,68 +475,86 @@ def _build_pdf(data, year, generated_at, coverage):
         f"Overtime: {data['availability']['overtime']}; Standby: {data['availability']['standby']}; Leave: {data['availability']['leave']}",
     )
 
-    y -= 18 * mm
-    page.setFont("Helvetica-Bold", 12)
-    page.drawString(20 * mm, y, "Monthly activity")
-    y -= 10 * mm
-    left, chart_width, chart_height = 24 * mm, width - 48 * mm, 58 * mm
-    page.setStrokeColor(colors.HexColor("#8492A6"))
-    page.line(left, y, left + chart_width, y)
-    visible_keys = [
-        key
-        for key, source in (
-            ("overtime_approved", "overtime"),
-            ("overtime_pending", "overtime"),
-            ("standby_approved", "standby"),
-            ("standby_pending", "standby"),
-            ("leave_approved", "leave"),
-            ("leave_pending", "leave"),
-        )
-        if data["availability"][source] == "available"
-    ]
-    values = [max((float(t[key] or 0) for key in visible_keys), default=0) for t in data["months"].values()]
-    scale = chart_height / max(max(values, default=0), 1)
-    bar_group = chart_width / max(len(data["months"]), 1)
-    palette = tuple(
-        colors.HexColor(color) for color in ("#276EF1", "#94B9FF", "#13A89E", "#82D5CF", "#E6A23C", "#F5CF8D")
-    )
-    baseline = y - 10 * mm - chart_height
-    for index, ((record_year, month), monthly) in enumerate(data["months"].items()):
-        gx = left + index * bar_group
-        series_width = bar_group / max(len(visible_keys) + 1, 1)
-        for offset, (key, color) in enumerate(zip(visible_keys, palette)):
-            bar_height = float(monthly[key] or 0) * scale
-            page.setFillColor(color)
-            page.rect(
-                gx + offset * series_width,
-                baseline + 1,
-                max(series_width * 0.7, 1),
-                bar_height,
-                fill=1,
-                stroke=0,
-            )
-        page.setFillColor(colors.black)
-        page.setFont("Helvetica", 7)
-        month_label = _month_label((record_year, month))
-        if monthly.get("leave_approved") is None or monthly.get("leave_pending") is None:
-            month_label += "*"
-        page.drawCentredString(gx + bar_group / 2, baseline - 5 * mm, month_label)
-    legend_y = baseline - 14 * mm
-    page.setFont("Helvetica", 8)
-    visible_labels = {
-        "overtime_approved": "Approved overtime",
-        "overtime_pending": "Pending overtime",
-        "standby_approved": "Approved standby",
-        "standby_pending": "Pending standby",
+    left, chart_width = 24 * mm, width - 48 * mm
+    palette = {
+        "overtime_approved": colors.HexColor("#276EF1"),
+        "overtime_pending": colors.HexColor("#94B9FF"),
+        "standby_approved": colors.HexColor("#13A89E"),
+        "standby_pending": colors.HexColor("#82D5CF"),
+        "leave_approved": colors.HexColor("#E6A23C"),
+        "leave_pending": colors.HexColor("#F5CF8D"),
+    }
+    labels = {
+        "overtime_approved": "OT approved",
+        "overtime_pending": "OT pending",
+        "standby_approved": "Standby approved",
+        "standby_pending": "Standby pending",
         "leave_approved": "Approved leave",
         "leave_pending": "Pending leave",
     }
-    for index, (key, color) in enumerate(zip(visible_keys, palette)):
-        x = left + index * 28 * mm
-        page.setFillColor(color)
-        page.rect(x, legend_y, 3 * mm, 3 * mm, fill=1, stroke=0)
+
+    def draw_monthly_chart(title, keys, heading_y, chart_height, mark_leave_unavailable=False):
+        keys = [key for key in keys if data["availability"][key.split("_")[0]] == "available"]
+        page.setFont("Helvetica-Bold", 10)
         page.setFillColor(colors.black)
-        page.drawString(x + 5 * mm, legend_y, visible_labels[key])
+        page.drawString(20 * mm, heading_y, title)
+        baseline = heading_y - 8 * mm - chart_height
+        if not keys:
+            page.setFont("Helvetica", 9)
+            page.drawString(left, baseline + chart_height / 2, "Unavailable for your account")
+            return baseline - 12 * mm
+        page.setStrokeColor(colors.HexColor("#8492A6"))
+        page.line(left, baseline, left + chart_width, baseline)
+        values = [max((float(month.get(key) or 0) for key in keys), default=0) for month in data["months"].values()]
+        scale = chart_height / max(max(values, default=0), 1)
+        bar_group = chart_width / max(len(data["months"]), 1)
+        for index, ((record_year, month), monthly) in enumerate(data["months"].items()):
+            group_x = left + index * bar_group
+            series_width = bar_group / max(len(keys) + 1, 1)
+            for offset, key in enumerate(keys):
+                page.setFillColor(palette[key])
+                page.rect(
+                    group_x + offset * series_width,
+                    baseline + 1,
+                    max(series_width * 0.7, 1),
+                    float(monthly.get(key) or 0) * scale,
+                    fill=1,
+                    stroke=0,
+                )
+            page.setFillColor(colors.black)
+            page.setFont("Helvetica", 7)
+            month_label = _month_label((record_year, month))
+            if mark_leave_unavailable and (
+                monthly.get("leave_approved") is None or monthly.get("leave_pending") is None
+            ):
+                month_label += "*"
+            page.drawCentredString(group_x + bar_group / 2, baseline - 5 * mm, month_label)
+        legend_y = baseline - 12 * mm
+        page.setFont("Helvetica", 7)
+        legend_step = chart_width / max(len(keys), 1)
+        for index, key in enumerate(keys):
+            x = left + index * legend_step
+            page.setFillColor(palette[key])
+            page.rect(x, legend_y, 3 * mm, 3 * mm, fill=1, stroke=0)
+            page.setFillColor(colors.black)
+            page.drawString(x + 4 * mm, legend_y, labels[key])
+        return legend_y
+
+    y -= 18 * mm
+    draw_monthly_chart(
+        "Monthly activity - hours",
+        ("overtime_approved", "overtime_pending", "standby_approved", "standby_pending"),
+        y,
+        30 * mm,
+    )
+    leave_heading_y = y - 72 * mm
+    leave_legend_y = draw_monthly_chart(
+        "Monthly leave days",
+        ("leave_approved", "leave_pending"),
+        leave_heading_y,
+        27 * mm,
+        mark_leave_unavailable=True,
+    )
     unavailable_months = [
         _month_label((record_year, month))
         for (record_year, month), values in data["months"].items()
@@ -531,7 +562,7 @@ def _build_pdf(data, year, generated_at, coverage):
     ]
     if unavailable_months:
         page.setFont("Helvetica", 7)
-        page.drawString(left, legend_y - 6 * mm, f"* Leave data unavailable: {', '.join(unavailable_months)}")
+        page.drawString(left, leave_legend_y - 6 * mm, f"* Leave data unavailable: {', '.join(unavailable_months)}")
     page.showPage()
     page.save()
     return output.getvalue()

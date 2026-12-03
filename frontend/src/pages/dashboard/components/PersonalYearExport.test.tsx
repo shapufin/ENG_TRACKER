@@ -40,12 +40,65 @@ describe("PersonalYearExport", () => {
 
     fireEvent.click(screen.getByRole("combobox", { name: "Reporting year" }));
     fireEvent.click(await screen.findByRole("option", { name: "2025" }));
-    fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Reporting year" }))
+    );
+    const downloadButton = screen.getByRole("button", { name: "Download ZIP" });
+    downloadButton.focus();
+    fireEvent.click(downloadButton);
 
     await waitFor(() => expect(download).toHaveBeenCalledWith(2025, "zip"));
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Your annual records download is ready."
     );
+    expect(document.activeElement).toBe(downloadButton);
+  });
+
+  it("blocks repeated downloads and keeps focus while a download is pending", async () => {
+    let finishDownload: (() => void) | undefined;
+    download.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishDownload = () =>
+            resolve({
+              hasRecords: true,
+              hasAvailableSections: true,
+              hasUnavailableSections: false,
+            });
+        })
+    );
+    render(<PersonalYearExport />);
+
+    const zipButton = screen.getByRole("button", { name: "Download ZIP" });
+    zipButton.focus();
+    fireEvent.click(zipButton);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Preparing your annual records");
+    expect(screen.getByRole("button", { name: "Download ZIP" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Download PDF" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Download XLSX" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(document.activeElement).toBe(zipButton);
+
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    expect(download).toHaveBeenCalledTimes(1);
+
+    finishDownload?.();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Download ZIP" })).toHaveAttribute(
+        "aria-disabled",
+        "false"
+      )
+    );
+    expect(document.activeElement).toBe(zipButton);
   });
 
   it("announces an empty report after downloading it", async () => {
@@ -72,7 +125,7 @@ describe("PersonalYearExport", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      /No sections are available for your account/
+      /No sections are available for your account.*empty report was downloaded/i
     );
   });
 
@@ -97,9 +150,11 @@ describe("PersonalYearExport", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
       "We couldn't prepare your download. Check your connection and try again."
     );
+    expect(alert).toHaveAttribute("aria-live", "assertive");
     expect(screen.getByLabelText("Reporting year")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Download ZIP" })).toBeEnabled();
   });
