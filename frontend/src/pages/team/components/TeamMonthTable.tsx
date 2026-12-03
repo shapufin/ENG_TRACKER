@@ -192,8 +192,13 @@ export const TeamMonthTable = <T extends GroupableRow>({
     [onSectionCollapse]
   );
 
-  const showAllRows = useCallback((key: string) => {
-    setExpandedSections((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  const toggleRowWindow = useCallback((key: string) => {
+    setExpandedSections((prev) => {
+      if (!prev[key]) return { ...prev, [key]: true };
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   }, []);
 
   const sectionRows = useCallback(
@@ -221,7 +226,6 @@ export const TeamMonthTable = <T extends GroupableRow>({
           const appRows = sectionRows(section);
           const showAll = expandedSections[section.key] ?? false;
           const visibleRows = showAll ? appRows : appRows.slice(0, SECTION_INITIAL_ROWS);
-          const hiddenCount = appRows.length - visibleRows.length;
           return (
             <div key={section.key}>
               <button
@@ -264,15 +268,19 @@ export const TeamMonthTable = <T extends GroupableRow>({
                   onToggleExpand={onToggleExpand}
                 />
               )}
-              {!collapsed && hiddenCount > 0 && (
-                <div className="px-4 py-2">
+              {!collapsed && appRows.length > SECTION_INITIAL_ROWS && (
+                <div key="row-window-toggle" className="px-4 py-2">
                   <button
                     type="button"
-                    onClick={() => showAllRows(section.key)}
-                    aria-label={`Show all ${appRows.length} entries in ${section.title}`}
+                    onClick={() => toggleRowWindow(section.key)}
+                    aria-label={
+                      showAll
+                        ? `Show fewer entries in ${section.title}`
+                        : `Show all ${appRows.length} entries in ${section.title}`
+                    }
                     className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors"
                   >
-                    Show all {appRows.length} entries
+                    {showAll ? "Show fewer entries" : `Show all ${appRows.length} entries`}
                   </button>
                 </div>
               )}
@@ -339,7 +347,6 @@ export const TeamMonthTable = <T extends GroupableRow>({
           const visibleRows = showAll
             ? sectionTableRows
             : sectionTableRows.slice(0, SECTION_INITIAL_ROWS);
-          const hiddenCount = sectionTableRows.length - visibleRows.length;
           const selectedCount = sectionTableRows.filter((r) => r.getIsSelected()).length;
           const allSelected =
             sectionTableRows.length > 0 && selectedCount === sectionTableRows.length;
@@ -494,16 +501,22 @@ export const TeamMonthTable = <T extends GroupableRow>({
                     </React.Fragment>
                   );
                 })}
-              {!collapsed && hiddenCount > 0 && (
-                <tr>
+              {!collapsed && sectionTableRows.length > SECTION_INITIAL_ROWS && (
+                <tr key="row-window-toggle">
                   <td colSpan={expandedColSpan} className="px-3 py-2 text-center">
                     <button
                       type="button"
-                      onClick={() => showAllRows(section.key)}
-                      aria-label={`Show all ${sectionTableRows.length} entries in ${section.title}`}
+                      onClick={() => toggleRowWindow(section.key)}
+                      aria-label={
+                        showAll
+                          ? `Show fewer entries in ${section.title}`
+                          : `Show all ${sectionTableRows.length} entries in ${section.title}`
+                      }
                       className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors"
                     >
-                      Show all {sectionTableRows.length} entries
+                      {showAll
+                        ? "Show fewer entries"
+                        : `Show all ${sectionTableRows.length} entries`}
                     </button>
                   </td>
                 </tr>

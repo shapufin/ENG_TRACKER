@@ -168,12 +168,17 @@ describe("TeamMonthTable", () => {
     expect(screen.getByText("Person 100")).toBeInTheDocument();
     expect(screen.queryByText("Person 101")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show all 130 entries in November 2026" }));
+    const showAllButton = screen.getByRole("button", {
+      name: "Show all 130 entries in November 2026",
+    });
+    showAllButton.focus();
+    fireEvent.click(showAllButton);
 
     expect(screen.getByText("Person 130")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Show all 130 entries in November 2026" })
-    ).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(showAllButton);
+    expect(screen.getByRole("button", { name: "Show fewer entries in November 2026" })).toBe(
+      showAllButton
+    );
   });
 
   it("collapsing a section resets its progressive row window", () => {

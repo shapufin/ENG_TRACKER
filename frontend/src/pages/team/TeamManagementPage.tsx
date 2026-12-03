@@ -189,8 +189,8 @@ const TeamManagementPage: React.FC = () => {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  // 250 ms debounce: filtering re-renders every rendered row, so filtering on
-  // each keystroke made typing the slowest interaction on large teams.
+  // Debounce filtering/grouping work so the row model and visible rows update
+  // after typing pauses. The search input itself still updates immediately.
   const debouncedSearchQuery = useDebouncedValue(searchQuery, 250);
   const isSearchDebouncing = searchQuery !== debouncedSearchQuery;
   const [filterTeam, setFilterTeam] = useState("all");
