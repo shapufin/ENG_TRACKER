@@ -320,4 +320,47 @@ describe("TeamMonthTable", () => {
     const last = onSelectionChange.mock.calls.at(-1)?.[0] as RowSelectionState;
     expect(last).toEqual({ "1": true, "2": true, "3": true });
   });
+
+  it("shows an older month's rows when the newest month fills the table's default page", () => {
+    // Regression (Team Overview, production, Dec 2026): the table's row model is
+    // paginated and TanStack's default pageSize is 10. Sections resolve their rows
+    // through that model, so with ten rows in the newest month every older section
+    // resolved to nothing — its header opened and stayed empty.
+    const novRows: Row[] = Array.from({ length: 10 }, (_, i) => ({
+      id: i + 1,
+      user: 100 + i,
+      user_name: `Nov ${i + 1}`,
+      status: "pending",
+    }));
+    const octRows: Row[] = [
+      { id: 11, user: 111, user_name: "Oct eleven", status: "pending" },
+      { id: 12, user: 112, user_name: "Oct twelve", status: "pending" },
+      { id: 13, user: 113, user_name: "Oct thirteen", status: "pending" },
+    ];
+    const bigSections: MonthlyTableSection<Row>[] = [
+      {
+        key: "2026-11",
+        title: "November 2026",
+        rows: novRows,
+        summary: "10 blocks",
+        pendingLabel: "10 pending",
+      },
+      {
+        key: "2026-10",
+        title: "October 2026",
+        rows: octRows,
+        summary: "3 blocks",
+        pendingLabel: "3 pending",
+      },
+    ];
+
+    render(<TeamMonthTable sections={bigSections} columns={columns} />);
+    expect(screen.queryByText("Oct eleven")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /October 2026/ }));
+
+    expect(screen.getByText("Oct eleven")).toBeInTheDocument();
+    expect(screen.getByText("Oct twelve")).toBeInTheDocument();
+    expect(screen.getByText("Oct thirteen")).toBeInTheDocument();
+  });
 });
