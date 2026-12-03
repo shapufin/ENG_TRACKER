@@ -328,7 +328,10 @@ test.describe.serial("B: leave workflow and cross-team isolation", () => {
 test.describe("C: DataTable (react-table 9) on real pages", () => {
   test.describe.configure({ timeout: 90_000 });
 
-  test("admin users table: search filters, sort toggles, select-all selects the page", async ({ page }) => {
+  // Server-paginated tables intentionally render no sort controls
+  // (DataTable: enableSorting && !server — sorting one page of server data
+  // would be misleading). Sorting itself is covered by DataTable unit tests.
+  test("admin users table: search filters, select-all selects the page", async ({ page }) => {
     await loginAsUser(page, E2E_CREDENTIALS.admin);
     await page.goto("/admin/users");
     await settle(page);
@@ -343,11 +346,6 @@ test.describe("C: DataTable (react-table 9) on real pages", () => {
     await expect(table.locator("tbody")).toContainText("e2e_employee_c");
     await page.getByPlaceholder(/search/i).first().fill("");
     await expect.poll(async () => table.locator("tbody tr").count()).toBe(rowsBefore);
-
-    const sortButton = table.locator("thead th button[aria-label^='Sort by']").first();
-    await sortButton.click();
-    await expect(table.locator("thead th[aria-sort='ascending'], thead th[aria-sort='descending']").first())
-      .toBeVisible();
 
     await page.getByLabel("Select all rows on this page").click();
     const boxes = page.getByRole("checkbox", { name: "Select row" });
