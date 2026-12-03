@@ -28,7 +28,6 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-
 # Django
 *.log
 logs/
@@ -39,49 +38,39 @@ db.e2e.sqlite3
 db.e2e.sqlite3-journal
 media/
 staticfiles/
-
 # Stray dev directories (orphaned seed/test files)
 tutorials/
 ticket_imports/
-
 # Environment variables
 .env
 .env.*
 !.env.example
-
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
-
 # OS
 .DS_Store
 Thumbs.db
-
 # Testing
 .coverage
 htmlcov/
 .pytest_cache/
 frontend/coverage/
 frontend/eslint-results.json
-
 # AI/Analyzer artifacts (regenerable)
 health.json
 urls_inventory.json
 frontend/fallow_full.json
 *.fallow.json
-
 # Design audit (local dev only — designlang output)
 design-audit/
-
 # Design screenshots (regenerable — scraped by scripts/scrape-screenshots.mjs)
 design-screenshots/
-
 # Visual fingerprints (regenerable — captured by scripts/visual-verify.mjs)
 design-fingerprints/
-
 # Frontend
 node_modules/
 frontend/dist/
@@ -89,19 +78,15 @@ frontend/build/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-
 # Backup files
 *.bak
 *.backup
-
 # VAPID keys (Web Push)
 .vapid_keys.json
-
 # Private/public key files
 *.pem
 private_key.pem
 public_key.pem
-
 # Local AI assistant workflows (Devin/opencode) — local dev only, never push
 .devin/
 .opencode/
@@ -116,24 +101,19 @@ opencode.json
 .superpowers/
 .mcheck/
 .scratch-review/
-
 # PII / export data (real employee data — never push)
 *.csv
 *.xlsx
 export_skills_plugin.py
-
 # Design mockups (HTML reference, not app source)
 Time Tracker UI Project/
 AdminGUI/
 team-overview-design/
 HR RAPORTS/
-
 # Local agent workflow definitions (tool-generated)
 .agent/
-
 # Skills lock file (local tool state)
 skills-lock.json
-
 # Scratch/session artifacts — never intended for commit
 db.sqlite3.bak*
 session_diff.patch
@@ -145,27 +125,21 @@ frontend/test-results/
 frontend/e2e-observed/
 /migration/
 stitch_team_tracker_dashboard_layout/
-
 # Tool-generated, not project files
 /package-lock.json
 .windsurf/
-
 # Playwright MCP browser logs/snapshots
 .playwright-mcp/
-
 # graphify knowledge-graph output (regenerable — `graphify update .`)
 graphify-out/
-
 # Codex CLI local state + one-off installer
 .codex/
 Install-Graphify.ps1
-
 # Admin GUI verification screenshots — local artifacts (regenerable)
 # NOTE: admin-gui-screenshots/before|after + INDEX/README/SUMMARY and
 # admin-gui-screenshots.zip are already tracked on main; gitignore only
 # stops NEW files here. Untrack with: git rm -r --cached admin-gui-screenshots
 admin-gui-screenshots/
 admin-gui-screenshots.zip
-
 # Local design notes (not app source)
 /Design System.md

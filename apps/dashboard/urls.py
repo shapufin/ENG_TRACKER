@@ -12,6 +12,7 @@ from .viewsets import (
     SiteBrandingViewSet,
     MaintenanceView,
 )
+from .personal_year_export import PersonalYearExportView
 
 router = DefaultRouter()
 router.register(r'widgets', DashboardWidgetViewSet, basename='dashboardwidget')
@@ -21,6 +22,7 @@ router.register(r'holidays', PublicHolidayViewSet, basename='publicholiday')
 router.register(r'branding', SiteBrandingViewSet, basename='sitebranding')
 
 urlpatterns = [
+    path('personal-year-export/', PersonalYearExportView.as_view(), name='personal-year-export'),
     path('maintenance/', MaintenanceView.as_view(), name='maintenance'),
     path('', include(router.urls)),
 ]

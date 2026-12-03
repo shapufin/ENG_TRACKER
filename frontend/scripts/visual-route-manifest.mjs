@@ -696,6 +696,16 @@ export const ROUTES = [
     note: "employee-facing shared records; role set to be re-asserted at capture time",
   },
   {
+    path: "/my/annual-records",
+    label: "my-annual-records",
+    layout: "app",
+    roles: ["employee", "tl", "hr", "tl_hr", "admin"],
+    expectedHeading: "Annual personal records",
+    mockup: "NONE",
+    extraction: "NONE",
+    note: "self-only year download (PDF, XLSX, ZIP); no team data on this page",
+  },
+  {
     path: "/onboarding",
     label: "onboarding",
     layout: "app",
