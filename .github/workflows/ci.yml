@@ -235,18 +235,20 @@ jobs:
       DJANGO_SETTINGS_MODULE: config.settings_e2e
     steps:
       - uses: actions/checkout@v4
-      # NOTE: no `cache:` on setup-python — inside a job container the pip cache
-      # probe spawns `/__t/.../bin/pip` which does not exist (ENOENT). The apt
-      # lsb-release step is kept as cheap insurance for other lsb_release calls.
-      - name: Install lsb-release
-        run: apt-get update && apt-get install -y lsb-release
+      # setup-python's standalone CPython links system OpenSSL; the minimal
+      # Playwright image lacks libssl3t64, so its ssl module fails to import
+      # and pip cannot reach PyPI. lsb-release is kept as insurance for other
+      # setup-python internals. No `cache:` — the pip probe ENOENTs in
+      # containers (see docs/ci-playwright-sharding.md).
+      - name: Install Python runtime libs
+        run: apt-get update && apt-get install -y lsb-release libssl3t64 ca-certificates
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          python -m pip install -r requirements.txt
       # Plugin URLs are computed at server start, so migrate, enable plugins and
       # seed BEFORE the servers launch.
       - name: Prepare e2e database

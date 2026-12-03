@@ -59,13 +59,21 @@ e2e:
   container (noble ships Python 3.12).
 - Bump the tag whenever `@playwright/test` is upgraded, or browser binaries
   will mismatch the driver.
-- **Gotcha:** `actions/setup-python` inside a job container is fragile — its
-  pip-cache probe spawns `/__t/.../bin/pip`, which doesn't exist yet
-  (`ENOENT`), and `cache:` also calls `lsb_release`, which the minimal image
-  lacks. Recipe that works: drop `cache:`/`cache-dependency-path` from
-  setup-python, keep a `apt-get install -y lsb-release` step as insurance,
-  then `python -m pip install --upgrade pip` before using bare `pip`. Cost:
-  pip deps install uncached (~1–2 min, paid in parallel per shard).
+- **Gotcha:** `actions/setup-python` inside a job container is fragile —
+  three separate failures seen in practice:
+  1. `cache:` probes `lsb_release` (missing) then spawns
+     `/__t/.../bin/pip` which doesn't exist yet (`ENOENT`) → drop
+     `cache:`/`cache-dependency-path` entirely.
+  2. The standalone CPython links system OpenSSL; minimal images lack
+     `libssl3t64` → `ssl module is unavailable`, pip can't reach PyPI →
+     `apt-get install -y libssl3t64 ca-certificates` before setup-python.
+  3. Bare `pip` isn't on PATH in the toolcache layout → use
+     `python -m pip` everywhere.
+  Working recipe: apt install `lsb-release libssl3t64 ca-certificates` →
+  setup-python (no cache) → `python -m pip install`. Cost: deps install
+  uncached (~1–2 min, paid in parallel per shard). If this keeps fighting,
+  the escape hatch is skipping setup-python and using the image's system
+  Python + `python3 -m venv` (noble ships 3.12).
 
 ### 3. One CI retry, not two
 
