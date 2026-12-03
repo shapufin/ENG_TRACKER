@@ -217,46 +217,55 @@ jobs:
   # Playwright against the real dev servers (CI-01, Phase 8.3). The webServer
   # block in frontend/playwright.config.ts starts Django (settings_e2e, its own
   # SQLite file) and Vite; reuseExistingServer is off when CI is set.
+  # Sharded 4 ways: each shard is a separate runner with its own e2e SQLite DB,
+  # so the workers:1 SQLite-lock constraint does not apply across shards.
+  # The Playwright container ships browsers + OS deps, so no install step.
+  # Keep the image tag in sync with @playwright/test in frontend/package-lock.json.
   e2e:
-    name: E2E (Playwright)
+    name: E2E (Playwright, shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
     env:
       DJANGO_SETTINGS_MODULE: config.settings_e2e
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install backend dependencies
+      # Backend runs on the image's system Python 3.12 in a venv — NOT
+      # actions/setup-python: its standalone build cannot import ssl inside
+      # this container (missing libssl variant) so pip cannot reach PyPI, and
+      # its cache probe ENOENTs on /__t/.../bin/pip. See
+      # docs/ci-playwright-sharding.md for the full gotcha list.
+      - name: Install Python venv support
+        run: apt-get update && apt-get install -y python3.12-venv
+      - name: Create venv and install backend dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          python3 -m venv /opt/e2e-venv
+          /opt/e2e-venv/bin/python -m pip install --upgrade pip
+          /opt/e2e-venv/bin/python -m pip install -r requirements.txt
       # Plugin URLs are computed at server start, so migrate, enable plugins and
       # seed BEFORE the servers launch.
       - name: Prepare e2e database
-        run: python manage.py prepare_e2e_db --settings=config.settings_e2e
+        run: /opt/e2e-venv/bin/python manage.py prepare_e2e_db --settings=config.settings_e2e
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
-      - name: Install Playwright browser
-        working-directory: frontend
-        run: npx playwright install --with-deps chromium
+      # PATH puts the venv first so `python` resolves for Playwright's
+      # webServer (manage.py runserver) and e2e/global-setup.ts.
       - name: Playwright tests
         working-directory: frontend
-        run: npx playwright test --project=chromium --reporter=github,html
+        run: |
+          export PATH="/opt/e2e-venv/bin:$PATH"
+          npx playwright test --project=chromium --shard=${{ matrix.shard }}/4 --reporter=github,html
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-shard-${{ matrix.shard }}
           path: frontend/playwright-report/
           retention-days: 7
 
