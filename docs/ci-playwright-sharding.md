@@ -59,6 +59,10 @@ e2e:
   container (noble ships Python 3.12).
 - Bump the tag whenever `@playwright/test` is upgraded, or browser binaries
   will mismatch the driver.
+- **Gotcha:** `actions/setup-python` with `cache:` calls `lsb_release`, which
+  the minimal Playwright image lacks (`Unable to locate executable file:
+  lsb_release`). Fix: `apt-get update && apt-get install -y lsb-release` as a
+  step before setup-python — ~10 s, keeps the pip cache. Or drop `cache: pip`.
 
 ### 3. One CI retry, not two
 
