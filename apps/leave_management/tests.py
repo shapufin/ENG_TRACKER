@@ -81,6 +81,102 @@ class LeaveRequestViewSetTests(TestCase):
             "pending_days must increase by business days only",
         )
 
+    def test_recovery_holiday_uses_weekdays_without_touching_vacation_balance(self):
+        start = self.business_day
+        end = start + timedelta(days=3)
+        initial_balance = (self.balance.pending_days, self.balance.used_days)
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            '/api/leave-management/requests/',
+            {
+                'start_date': start.isoformat(),
+                'end_date': end.isoformat(),
+                'request_type': 'recovery_holiday',
+                'reason': 'Worked a public holiday',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['request_type'], 'recovery_holiday')
+        self.assertEqual(response.data['request_type_display'], 'Recovery Holiday')
+        self.assertEqual(response.data['days_requested'], count_business_days(start, end))
+        request_obj = LeaveRequest.objects.get(pk=response.data['id'])
+        self.assertIsNone(request_obj.balance_id)
+        self.assertIsNone(request_obj.carry_balance_id)
+        self.balance.refresh_from_db()
+        self.assertEqual((self.balance.pending_days, self.balance.used_days), initial_balance)
+
+    def test_recovery_holiday_cannot_be_a_half_day(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            '/api/leave-management/requests/',
+            {
+                'start_date': self.business_day.isoformat(),
+                'end_date': self.business_day.isoformat(),
+                'request_type': 'recovery_holiday',
+                'is_half_day': True,
+                'half_day_period': 'morning',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn('Only vacation can be taken as a half day.', response.data['non_field_errors'][0])
+        self.assertNotIn('request_type', response.data)
+
+    def test_recovery_holiday_approval_rejection_and_delete_do_not_change_balance(self):
+        self.client.force_authenticate(user=self.user)
+        created = self.client.post(
+            '/api/leave-management/requests/',
+            {
+                'start_date': self.business_day.isoformat(),
+                'end_date': self.business_day.isoformat(),
+                'request_type': 'recovery_holiday',
+                'reason': 'Worked a public holiday',
+            },
+            format='json',
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        request_id = created.data['id']
+        initial_balance = (self.balance.pending_days, self.balance.used_days)
+        self.client.force_authenticate(user=self.staff_user)
+
+        approved = self.client.post(f'/api/leave-management/requests/{request_id}/approve/')
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        rejected = self.client.post(
+            f'/api/leave-management/requests/{request_id}/reject/',
+            {'rejection_reason': 'Please choose another date'},
+            format='json',
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.data)
+        deleted = self.client.delete(f'/api/leave-management/requests/{request_id}/')
+        self.assertEqual(deleted.status_code, status.HTTP_204_NO_CONTENT, deleted.data)
+
+        self.balance.refresh_from_db()
+        self.assertEqual((self.balance.pending_days, self.balance.used_days), initial_balance)
+
+    def test_admin_request_counts_include_recovery_holiday(self):
+        self.client.force_authenticate(user=self.user)
+        created = self.client.post(
+            '/api/leave-management/requests/',
+            {
+                'start_date': self.business_day.isoformat(),
+                'end_date': self.business_day.isoformat(),
+                'request_type': 'recovery_holiday',
+                'reason': 'Worked a public holiday',
+            },
+            format='json',
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self.client.force_authenticate(user=self.staff_user)
+
+        response = self.client.get('/api/leave-management/requests/admin_requests/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status_counts']['recovery_holiday'], 1)
+
     def test_weekend_only_vacation_rejected(self):
         """A Sat–Sun range has 0 business days and must fail validation."""
         self.client.force_authenticate(user=self.user)

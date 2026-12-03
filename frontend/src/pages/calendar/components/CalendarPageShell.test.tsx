@@ -41,6 +41,7 @@ const baseData = {
   showStandby: true,
   showVacation: true,
   showSick: true,
+  showRecovery: true,
   toggleEventType: vi.fn(),
   handleUserClick: vi.fn(),
   handleSidebarToggle: vi.fn(),

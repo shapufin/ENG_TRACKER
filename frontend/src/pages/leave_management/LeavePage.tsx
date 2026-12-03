@@ -142,7 +142,7 @@ export const LeavePage: React.FC = () => {
   return (
     <PageShell
       title="Leave Management"
-      subtitle="Manage vacation leave requests and balances."
+      subtitle="Manage leave requests and vacation balances."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <HoursLogExportButtons
@@ -220,8 +220,11 @@ export const LeavePage: React.FC = () => {
         contextSlot={
           rejectingRequest && (
             <div className="border-destructive/20 bg-destructive/10 text-foreground rounded-xl border p-3 text-xs">
-              Rejecting <strong>{rejectingRequest.request_type}</strong> leave for{" "}
-              <strong>{rejectingRequest.user_name ?? "employee"}</strong> (
+              Rejecting{" "}
+              <strong>
+                {rejectingRequest.request_type_display || rejectingRequest.request_type}
+              </strong>{" "}
+              leave for <strong>{rejectingRequest.user_name ?? "employee"}</strong> (
               {rejectingRequest.start_date} → {rejectingRequest.end_date}).
             </div>
           )

@@ -36,7 +36,15 @@ interface Options extends Filters {
   setPage: (page: number) => void;
 }
 
-const NO_COUNTS = { total: 0, pending: 0, approved: 0, rejected: 0, vacation: 0, sick: 0 };
+const NO_COUNTS = {
+  total: 0,
+  pending: 0,
+  approved: 0,
+  rejected: 0,
+  vacation: 0,
+  sick: 0,
+  recovery_holiday: 0,
+};
 
 /** The active filters as request params (search is trimmed; `all` means unfiltered). */
 export const buildLeaveRequestFilters = (o: Filters): LeaveRequestsPageParams => ({

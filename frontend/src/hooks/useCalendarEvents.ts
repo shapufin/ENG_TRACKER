@@ -24,10 +24,11 @@ interface UseCalendarEventsReturn {
   showStandby: boolean;
   showVacation: boolean;
   showSick: boolean;
+  showRecovery: boolean;
   setShowStandby: (value: boolean) => void;
   setShowVacation: (value: boolean) => void;
   setShowSick: (value: boolean) => void;
-  toggleEventType: (type: "standby" | "vacation" | "sick") => void;
+  toggleEventType: (type: "standby" | "vacation" | "sick" | "recovery_holiday") => void;
   resetFilters: () => void;
   hiddenFilterCount: number;
   refetch: () => void;
@@ -49,6 +50,7 @@ export const useCalendarEvents = ({
     setShowVacation,
     showSick,
     setShowSick,
+    showRecovery,
     toggleEventType,
     resetFilters,
     hiddenFilterCount,
@@ -63,11 +65,11 @@ export const useCalendarEvents = ({
     eventsTruncated,
     refetch,
   } = useCalendarEventQueries({
-      workspaceScope,
-      hasWorkspaceSelection,
-      canFetchCalendarData,
-      showStandby,
-    });
+    workspaceScope,
+    hasWorkspaceSelection,
+    canFetchCalendarData,
+    showStandby,
+  });
 
   const events = useMemo(
     () =>
@@ -76,7 +78,7 @@ export const useCalendarEvents = ({
         leaveRequestsData?.results,
         holidayData,
         allUsers,
-        { showStandby, showVacation, showSick, showFilters, visibleUsers },
+        { showStandby, showVacation, showSick, showRecovery, showFilters, visibleUsers },
         hasWorkspaceSelection
       ),
     [
@@ -87,6 +89,7 @@ export const useCalendarEvents = ({
       showStandby,
       showVacation,
       showSick,
+      showRecovery,
       showFilters,
       visibleUsers,
       hasWorkspaceSelection,
@@ -102,6 +105,7 @@ export const useCalendarEvents = ({
     showStandby,
     showVacation,
     showSick,
+    showRecovery,
     setShowStandby,
     setShowVacation,
     setShowSick,

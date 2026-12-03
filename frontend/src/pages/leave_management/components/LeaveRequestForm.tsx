@@ -6,7 +6,7 @@ import { LeaveDurationPicker } from "@/components/leave/LeaveDurationPicker";
 import { durationFields, durationOf, type LeaveDuration } from "@/components/leave/leaveDuration";
 
 interface LeaveFormData {
-  request_type: "vacation" | "sick";
+  request_type: "vacation" | "sick" | "recovery_holiday";
   start_date: string;
   end_date: string;
   reason: string;
@@ -31,6 +31,7 @@ interface LeaveRequestFormProps {
 const REQUEST_TYPE_OPTIONS = [
   { value: "vacation" as const, label: "Vacation", dotClass: "bg-emerald-500" },
   { value: "sick" as const, label: "Sick Leave", dotClass: "bg-rose-500" },
+  { value: "recovery_holiday" as const, label: "Recovery Holiday", dotClass: "bg-violet-500" },
 ];
 
 // fallow-ignore-next-line complexity
@@ -56,18 +57,22 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
 
   return (
     <div className="space-y-3">
-      {typeof remainingDays === "number" && (
+      {formData.request_type === "vacation" && typeof remainingDays === "number" && (
         <div
           role="status"
           aria-label={`Allowance remaining ${remainingDays} days`}
-          className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/10 p-3 text-xs"
+          className="border-primary/20 bg-primary/10 flex items-center justify-between rounded-xl border p-3 text-xs"
         >
           <span className="text-muted-foreground">Allowance remaining</span>
-          <span className="font-mono font-bold text-foreground">{remainingDays} days</span>
+          <span className="text-foreground font-mono font-bold">{remainingDays} days</span>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">
-        {formData.request_type === "sick" ? "Sick leave request" : "Vacation request"}
+      <p className="text-muted-foreground text-xs">
+        {formData.request_type === "sick"
+          ? "Sick leave request"
+          : formData.request_type === "recovery_holiday"
+            ? "Recovery Holiday request"
+            : "Vacation request"}
       </p>
       <div>
         <span id="leave-request-type-label" className="text-xs font-medium">
@@ -78,7 +83,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
           aria-labelledby="leave-request-type-label"
           aria-invalid={!!formErrors.request_type}
           className={`mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2 ${
-            formErrors.request_type ? "rounded-xl ring-2 ring-destructive/40" : ""
+            formErrors.request_type ? "ring-destructive/40 rounded-xl ring-2" : ""
           }`}
         >
           {REQUEST_TYPE_OPTIONS.map((option) => {
@@ -92,12 +97,14 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                   onChange({
                     ...formData,
                     request_type: option.value,
-                    ...(option.value === "sick" && formData.is_half_day ? durationFields("full") : {}),
+                    ...(option.value !== "vacation" && formData.is_half_day
+                      ? durationFields("full")
+                      : {}),
                   })
                 }
                 className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold transition-all ${
                   selected
-                    ? "border-primary/60 bg-primary/10 text-foreground shadow-sm ring-2 ring-primary/20"
+                    ? "border-primary/60 bg-primary/10 text-foreground ring-primary/20 shadow-sm ring-2"
                     : "border-border bg-surface-sunken text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -108,7 +115,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
           })}
         </div>
         {formErrors.request_type && (
-          <p className="mt-1 text-xs text-destructive">{formErrors.request_type}</p>
+          <p className="text-destructive mt-1 text-xs">{formErrors.request_type}</p>
         )}
       </div>
       {formData.request_type === "vacation" && (
@@ -117,7 +124,9 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
           onChange={changeDuration}
         />
       )}
-      {isHalfDay && <p className="text-xs text-muted-foreground">Deducts 0.5 days from your balance.</p>}
+      {isHalfDay && (
+        <p className="text-muted-foreground text-xs">Deducts 0.5 days from your balance.</p>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor="leave-start-date" className="text-xs font-medium">
@@ -131,27 +140,27 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
               placeholder="DD/MM/YYYY"
             />
             {formErrors.start_date && (
-              <p className="mt-1 text-xs text-destructive">{formErrors.start_date}</p>
+              <p className="text-destructive mt-1 text-xs">{formErrors.start_date}</p>
             )}
           </div>
         </div>
         {!isHalfDay && (
-        <div>
-          <Label htmlFor="leave-end-date" className="text-xs font-medium">
-            End date
-          </Label>
-          <div className="mt-1">
-            <DatePicker
-              id="leave-end-date"
-              value={formData.end_date}
-              onChange={(v) => updateField("end_date", v)}
-              placeholder="DD/MM/YYYY"
-            />
-            {formErrors.end_date && (
-              <p className="mt-1 text-xs text-destructive">{formErrors.end_date}</p>
-            )}
+          <div>
+            <Label htmlFor="leave-end-date" className="text-xs font-medium">
+              End date
+            </Label>
+            <div className="mt-1">
+              <DatePicker
+                id="leave-end-date"
+                value={formData.end_date}
+                onChange={(v) => updateField("end_date", v)}
+                placeholder="DD/MM/YYYY"
+              />
+              {formErrors.end_date && (
+                <p className="text-destructive mt-1 text-xs">{formErrors.end_date}</p>
+              )}
+            </div>
           </div>
-        </div>
         )}
       </div>
       <div>

@@ -4,9 +4,19 @@ import { csvCell } from "./csvSafe";
 
 const HEADERS = ["User", "Type", "Start Date", "End Date", "Days", "Status", "Reason"];
 
+export const leaveRequestTypeName = (
+  r: Pick<LeaveRequest, "request_type" | "request_type_display">
+) =>
+  r.request_type_display ||
+  ({ vacation: "Vacation", sick: "Sick Leave", recovery_holiday: "Recovery Holiday" } as const)[
+    r.request_type
+  ];
+
 /** Request type, with the half-day period named so the export keeps what the screen shows. */
-export const leaveTypeLabel = (r: LeaveRequest) =>
-  r.is_half_day ? `${r.request_type} (half day, ${r.half_day_period ?? "morning"})` : r.request_type;
+export const leaveTypeLabel = (r: LeaveRequest) => {
+  const label = leaveRequestTypeName(r);
+  return r.is_half_day ? `${label} (half day, ${r.half_day_period ?? "morning"})` : label;
+};
 
 export const buildLeaveRequestsCsv = (requests: LeaveRequest[]): string => {
   const rows = requests.map((r) =>

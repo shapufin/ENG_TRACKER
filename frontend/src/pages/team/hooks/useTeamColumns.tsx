@@ -420,8 +420,22 @@ export const useTeamColumns = (
         size: 104,
         meta: { priority: 2, flex: true },
         cell: ({ row }) => (
-          <Badge variant={row.original.request_type === "vacation" ? "default" : "secondary"}>
-            {row.original.request_type === "vacation" ? "Vacation" : "Sick Leave"}
+          <Badge
+            variant={row.original.request_type === "vacation" ? "default" : "secondary"}
+            className={
+              row.original.request_type === "recovery_holiday"
+                ? "bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300"
+                : undefined
+            }
+          >
+            {row.original.request_type_display ||
+              (
+                {
+                  vacation: "Vacation",
+                  sick: "Sick Leave",
+                  recovery_holiday: "Recovery Holiday",
+                } as const
+              )[row.original.request_type]}
           </Badge>
         ),
       },

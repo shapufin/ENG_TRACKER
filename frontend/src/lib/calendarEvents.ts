@@ -11,6 +11,7 @@ export interface CalendarEventFilters {
   showStandby: boolean;
   showVacation: boolean;
   showSick: boolean;
+  showRecovery: boolean;
   showFilters: boolean;
   visibleUsers: Set<number>;
 }
@@ -37,7 +38,7 @@ export const buildCalendarEvents = (
 ): CalendarEvent[] => {
   if (!hasWorkspaceSelection) return [];
 
-  const { showStandby, showVacation, showSick, showFilters, visibleUsers } = filters;
+  const { showStandby, showVacation, showSick, showRecovery, showFilters, visibleUsers } = filters;
   const userLookup = allUsers.reduce<Record<number, User>>((acc, current) => {
     acc[current.id] = current;
     return acc;
@@ -91,7 +92,7 @@ export const buildCalendarEvents = (
     });
   }
 
-  if (showVacation || showSick) {
+  if (showVacation || showSick || showRecovery) {
     leaveRequests.forEach((req) => {
       if (!isVisible(req.user)) return;
       if (req.request_type === "vacation" && showVacation) {
@@ -132,6 +133,21 @@ export const buildCalendarEvents = (
           days: req.days_requested,
           description: req.reason,
           compactLabel: `Sick leave (${req.days_requested}d)`,
+        });
+      }
+      if (req.request_type === "recovery_holiday" && showRecovery) {
+        items.push({
+          id: `recovery-${req.id}`,
+          title: `Recovery: ${req.days_requested}d`,
+          start: req.start_date,
+          end: req.end_date,
+          type: "recovery_holiday",
+          status: req.status as CalendarEvent["status"],
+          userId: req.user,
+          userName: resolveUserName(userLookup, req.user, req.user_full_name ?? req.user_name),
+          days: req.days_requested,
+          description: req.reason,
+          compactLabel: `Recovery Holiday (${req.days_requested}d)`,
         });
       }
     });

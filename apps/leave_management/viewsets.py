@@ -716,6 +716,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             rejected=Count('id', filter=Q(status='rejected')),
             vacation=Count('id', filter=Q(request_type='vacation')),
             sick=Count('id', filter=Q(request_type='sick')),
+            recovery_holiday=Count('id', filter=Q(request_type='recovery_holiday')),
         )
         if params.get('status'):
             queryset = queryset.filter(status=params['status'])

@@ -584,9 +584,9 @@ class DashboardWidgetViewSet(viewsets.ReadOnlyModelViewSet):
                     'type': 'leave',
                     'user_name': f"{item.user.first_name} {item.user.last_name}",
                     'date': item.start_date.isoformat(),
-                    'details': f"{item.days_requested}d {item.request_type} - {item.reason or 'No reason'}",
+                    'details': f"{item.days_requested}d {item.get_request_type_display()} - {item.reason or 'No reason'}",
                     'status': item.status,
-                    'tag': item.request_type.upper(),
+                    'tag': item.get_request_type_display(),
                     'hours': None,
                     'days': item.days_requested,
                 })

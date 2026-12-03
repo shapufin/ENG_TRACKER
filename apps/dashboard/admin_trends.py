@@ -71,7 +71,8 @@ def month_hours(today: date) -> dict:
 
 def _leave_days(starts):
     """Business days per month by type; a request is clipped to each month it overlaps."""
-    series = {"vacation": [0.0] * len(starts), "sick": [0.0] * len(starts)}
+    series = {"vacation": [0.0] * len(starts), "sick": [0.0] * len(starts),
+              "recovery_holiday": [0.0] * len(starts)}
     end_of_window = _add_months(starts[-1], 1) - timedelta(days=1)
     rows = LeaveRequest.objects.filter(
         status="approved", end_date__gte=starts[0], start_date__lte=end_of_window,

@@ -52,7 +52,14 @@ describe("buildLeaveRequestsCsv", () => {
 
   it("keeps a reason with a comma inside one cell (7 columns)", () => {
     const csv = buildLeaveRequestsCsv([{ ...base, reason: "family, trip" } as LeaveRequest]);
-    expect(csv.split("\n")[1]).toBe('Ana,vacation,2026-10-12,2026-10-13,2,approved,"family, trip"');
+    expect(csv.split("\n")[1]).toBe('Ana,Vacation,2026-10-12,2026-10-13,2,approved,"family, trip"');
+  });
+
+  it("exports recovery holidays with the display label", () => {
+    const csv = buildLeaveRequestsCsv([
+      { ...base, request_type: "recovery_holiday" } as LeaveRequest,
+    ]);
+    expect(csv.split("\n")[1]).toBe("Ana,Recovery Holiday,2026-10-12,2026-10-13,2,approved,");
   });
 
   it("keeps a multi-line reason in one record", () => {

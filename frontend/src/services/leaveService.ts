@@ -35,7 +35,7 @@ export const leaveService = {
     workspace_ids?: string;
     calendar?: boolean;
     status?: string;
-    request_type?: "vacation" | "sick";
+    request_type?: "vacation" | "sick" | "recovery_holiday";
     page?: number;
     page_size?: number;
     ignore_date_filter?: string;
@@ -69,7 +69,7 @@ export const leaveService = {
 
   async createRequest(payload: {
     user?: number;
-    request_type: "vacation" | "sick";
+    request_type: "vacation" | "sick" | "recovery_holiday";
     start_date: string;
     end_date: string;
     reason?: string;
@@ -103,7 +103,7 @@ export const leaveService = {
   async getTeamLogs(params?: {
     workspace_ids?: string;
     status?: string;
-    request_type?: "vacation" | "sick";
+    request_type?: "vacation" | "sick" | "recovery_holiday";
     page?: number;
     page_size?: number;
   }): Promise<PaginatedResponse<LeaveRequest>> {
@@ -118,7 +118,7 @@ export const leaveService = {
     workspace_ids?: string;
     date_from?: string;
     date_to?: string;
-    request_type?: "vacation" | "sick";
+    request_type?: "vacation" | "sick" | "recovery_holiday";
   }): Promise<LeaveRequest[]> {
     const { data } = await api.get<LeaveRequest[]>("/leave-management/requests/team_pending/", {
       params,

@@ -280,7 +280,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                 <div className="mt-3">
                   {leaveHistory.length === 0 ? (
                     <div className="border-border bg-muted/40 text-muted-foreground rounded-2xl border border-dashed p-8 text-center text-xs">
-                      No vacation or sick leave logged for this period.
+                      No leave logged for this period.
                     </div>
                   ) : (
                     <ul className="space-y-2">
@@ -291,7 +291,12 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                             : entry.status === "pending"
                               ? "warning"
                               : "danger";
-                        const Icon = entry.type === "sick" ? HeartPulse : Plane;
+                        const Icon =
+                          entry.type === "sick"
+                            ? HeartPulse
+                            : entry.type === "recovery_holiday"
+                              ? CalendarDays
+                              : Plane;
 
                         return (
                           <li
@@ -303,12 +308,22 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                                 <Icon
                                   className={cn(
                                     "h-3.5 w-3.5 shrink-0",
-                                    toneTextClass[entry.type === "sick" ? "danger" : "accent"]
+                                    toneTextClass[
+                                      entry.type === "sick"
+                                        ? "danger"
+                                        : entry.type === "recovery_holiday"
+                                          ? "info"
+                                          : "accent"
+                                    ]
                                   )}
                                   aria-hidden="true"
                                 />
                                 <span className="text-foreground text-xs font-bold">
-                                  {entry.type === "sick" ? "Sick leave" : "Vacation"}
+                                  {entry.type === "sick"
+                                    ? "Sick leave"
+                                    : entry.type === "recovery_holiday"
+                                      ? "Recovery Holiday"
+                                      : "Vacation"}
                                 </span>
                                 {entry.days !== null && (
                                   <span className="text-muted-foreground font-mono text-xs">

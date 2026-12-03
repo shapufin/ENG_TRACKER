@@ -42,6 +42,7 @@ interface CalendarFormDialogProps {
 const REQUEST_TYPE_OPTIONS: Array<{ value: LeaveRequest["request_type"]; label: string }> = [
   { value: "vacation", label: "Vacation" },
   { value: "sick", label: "Sick leave" },
+  { value: "recovery_holiday", label: "Recovery Holiday" },
 ];
 
 export const CalendarFormDialog: React.FC<CalendarFormDialogProps> = ({
@@ -120,6 +121,10 @@ export const CalendarFormDialog: React.FC<CalendarFormDialogProps> = ({
             {carryOverAndBalance.currentBalance
               ? `${carryOverAndBalance.currentBalance.effective_available_days ?? carryOverAndBalance.currentBalance.available_days} current`
               : "0 current"}
+          </p>
+        ) : requestType === "recovery_holiday" ? (
+          <p className="text-muted-foreground text-xs sm:col-span-2">
+            Does not use vacation balance.
           </p>
         ) : null}
         <div className="space-y-2 sm:col-span-2">

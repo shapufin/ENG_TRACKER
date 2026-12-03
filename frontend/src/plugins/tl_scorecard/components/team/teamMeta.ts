@@ -38,6 +38,7 @@ export const eprStageDone = (epr: TeamMemberSummary["epr"], stage: EPRStage): bo
 const LEAVE_TYPE_LABELS: Record<string, string> = {
   vacation: "Vacation",
   sick: "Sick leave",
+  recovery_holiday: "Recovery Holiday",
 };
 
 export const leaveTypeLabel = (requestType: string): string =>

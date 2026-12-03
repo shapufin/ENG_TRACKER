@@ -94,7 +94,7 @@ def count_leave_days(start_date, end_date, holidays=None, is_half_day=False):
 
 
 def count_request_days(request_type, start_date, end_date, holidays=None, is_half_day=False):
-    """Single source for a request's counted days: vacation is holiday-aware, sick is not."""
+    """Count vacation with holidays excluded; all other leave uses plain weekdays."""
     if request_type == 'vacation':
         return count_leave_days(start_date, end_date, holidays, is_half_day)
     return count_business_days(start_date, end_date)
@@ -412,13 +412,14 @@ class LeaveBalance(BaseModel):
 
 class LeaveRequest(BaseModel):
     """
-    Leave request model for vacation requests.
+    Leave request model for employee leave requests.
 
     Tracks leave requests with approval workflow and status.
     """
     REQUEST_TYPE_CHOICES = [
         ('vacation', 'Vacation'),
         ('sick', 'Sick Leave'),
+        ('recovery_holiday', 'Recovery Holiday'),
     ]
 
     STATUS_CHOICES = [

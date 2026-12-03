@@ -137,7 +137,7 @@ const LeaveRequestsContent: React.FC = () => {
       qc.invalidateQueries({ queryKey: ["vacations", "calendar"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       onRowRemoved();
-      toast.success("Leave request deleted and balance restored");
+      toast.success("Leave request deleted");
     },
     onError: (err: unknown) => handleApiError(err),
   });
@@ -294,6 +294,12 @@ const LeaveRequestsContent: React.FC = () => {
               icon={Stethoscope}
               glow="warning"
               iconColorClass="text-warning"
+            />
+            <StatCard
+              label="Recovery Holiday"
+              value={stats.recovery_holiday}
+              icon={Sun}
+              glow="primary"
             />
           </>
         }

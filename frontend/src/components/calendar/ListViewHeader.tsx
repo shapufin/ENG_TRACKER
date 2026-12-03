@@ -11,7 +11,7 @@ export const ListViewHeader: React.FC<ListViewHeaderProps> = ({ query, onQueryCh
     <div>
       <h2 className="text-foreground text-lg font-semibold">Schedule List</h2>
       <p className="text-muted-foreground mt-1 text-xs">
-        All vacation, sick, standby and holiday entries
+        All vacation, sick, Recovery Holiday, standby and holiday entries
       </p>
     </div>
 

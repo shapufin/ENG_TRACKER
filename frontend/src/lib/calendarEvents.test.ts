@@ -6,6 +6,7 @@ const filters = {
   showStandby: true,
   showVacation: true,
   showSick: true,
+  showRecovery: true,
   showFilters: false,
   visibleUsers: new Set<number>(),
 };
@@ -27,6 +28,15 @@ const leave = (extra: Partial<LeaveRequest>): LeaveRequest =>
 const build = (req: LeaveRequest) => buildCalendarEvents([], [req], [], [], filters, true)[0];
 
 describe("buildCalendarEvents half days", () => {
+  it("builds a separately filterable recovery holiday event", () => {
+    const request = leave({ request_type: "recovery_holiday" });
+    const event = build(request);
+    expect(event.type).toBe("recovery_holiday");
+    expect(event.compactLabel).toMatch(/recovery/i);
+    expect(
+      buildCalendarEvents([], [request], [], [], { ...filters, showRecovery: false }, true)
+    ).toHaveLength(0);
+  });
   it("labels a morning half day with its period", () => {
     const event = build(
       leave({ days_requested: 0.5, is_half_day: true, half_day_period: "morning" })

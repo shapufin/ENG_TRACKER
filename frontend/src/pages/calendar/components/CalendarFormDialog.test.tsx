@@ -51,6 +51,13 @@ describe("CalendarFormDialog duration", () => {
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
   });
 
+  it("offers Recovery Holiday without vacation balance or duration controls", () => {
+    render(<CalendarFormDialog {...baseProps} requestType="recovery_holiday" />);
+    expect(screen.getByRole("combobox")).toHaveTextContent("Recovery Holiday");
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.getByText("Does not use vacation balance.")).toBeInTheDocument();
+  });
+
   it("says a half day deducts 0.5 days", () => {
     render(<CalendarFormDialog {...baseProps} duration="morning" />);
     expect(screen.getByText(/deducts 0\.5 days/i)).toBeInTheDocument();

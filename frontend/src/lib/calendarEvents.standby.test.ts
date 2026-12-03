@@ -19,6 +19,7 @@ const filters = {
   showStandby: true,
   showVacation: false,
   showSick: false,
+  showRecovery: false,
   showFilters: false,
   visibleUsers: new Set<number>(),
 };

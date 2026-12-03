@@ -10,7 +10,8 @@ export const useEventActions = (event: CalendarEvent | null, onClose: () => void
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const recordId = event ? parseInt(event.id.split("-")[1] || "0", 10) : 0;
-  const isLeave = event?.type === "vacation" || event?.type === "sick";
+  const isLeave =
+    event?.type === "vacation" || event?.type === "sick" || event?.type === "recovery_holiday";
   const isStandby = event?.type === "standby";
 
   const invalidate = () => {

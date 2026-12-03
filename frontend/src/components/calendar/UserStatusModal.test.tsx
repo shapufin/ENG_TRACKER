@@ -188,7 +188,7 @@ describe("UserStatusModal responsive grids", () => {
     );
 
     fireEvent.click(getByRole("button", { name: /Leave History/ }));
-    expect(getByText("No vacation or sick leave logged for this period.")).toBeInTheDocument();
+    expect(getByText("No leave logged for this period.")).toBeInTheDocument();
   });
 
   it("switches to Policy & Rules tab and displays coverage and carryover policies", () => {

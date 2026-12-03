@@ -31,6 +31,7 @@ const EVENT_STYLE = {
     tone: "success",
   },
   sick: { cell: "bg-tone-danger-surface text-tone-danger-text", letter: "S", tone: "danger" },
+  recovery_holiday: { cell: "bg-tone-info-surface text-tone-info-text", letter: "R", tone: "info" },
   standby: {
     cell: "bg-tone-warning-surface text-tone-warning-text",
     letter: "SB",
@@ -41,6 +42,7 @@ const EVENT_STYLE = {
 const LEGEND = [
   { label: "Vacation", ...EVENT_STYLE.vacation },
   { label: "Sick", ...EVENT_STYLE.sick },
+  { label: "Recovery", ...EVENT_STYLE.recovery_holiday },
   { label: "Standby", ...EVENT_STYLE.standby },
 ] as const;
 

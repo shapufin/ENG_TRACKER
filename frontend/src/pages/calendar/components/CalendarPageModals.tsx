@@ -24,7 +24,7 @@ export const CalendarPageModals: React.FC<CalendarPageModalsProps> = ({
     <CalendarFormDialog
       open={data.dialogOpen}
       onOpenChange={data.handleDialogOpenChange}
-      title={`${data.requestType === "sick" ? "New Sick Leave" : "New Vacation"}${data.selectedDates ? ` (${data.selectedDates.start} to ${data.selectedDates.end})` : ""}`}
+      title={`${data.requestType === "sick" ? "New Sick Leave" : data.requestType === "recovery_holiday" ? "New Recovery Holiday" : "New Vacation"}${data.selectedDates ? ` (${data.selectedDates.start} to ${data.selectedDates.end})` : ""}`}
       requestType={data.requestType}
       onRequestTypeChange={data.setRequestType}
       duration={data.duration}

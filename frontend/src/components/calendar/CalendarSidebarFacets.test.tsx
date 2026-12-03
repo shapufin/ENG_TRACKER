@@ -88,6 +88,7 @@ describe("CalendarSidebarFacets", () => {
         showStandby={true}
         showVacation={true}
         showSick={true}
+        showRecovery={true}
         onToggleType={onToggleType}
       />
     );
@@ -108,6 +109,7 @@ describe("CalendarSidebarFacets", () => {
         showStandby={true}
         showVacation={true}
         showSick={false}
+        showRecovery={true}
         onToggleType={vi.fn()}
       />
     );

@@ -13,7 +13,8 @@ interface CalendarSidebarFacetsProps {
   showStandby?: boolean;
   showVacation?: boolean;
   showSick?: boolean;
-  onToggleType?: (type: "standby" | "vacation" | "sick") => void;
+  showRecovery?: boolean;
+  onToggleType?: (type: "standby" | "vacation" | "sick" | "recovery_holiday") => void;
 }
 
 /**
@@ -29,6 +30,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
   showStandby,
   showVacation,
   showSick,
+  showRecovery,
   onToggleType,
 }) => {
   const [open, setOpen] = useState(false);
@@ -39,7 +41,8 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
 
   if (!showClients && !showTechs && !hasTypeFilters) return null;
 
-  const isTypeFilterActive = showStandby === false || showVacation === false || showSick === false;
+  const isTypeFilterActive =
+    showStandby === false || showVacation === false || showSick === false || showRecovery === false;
   const activeCount =
     (selection.client ? 1 : 0) + (selection.tech ? 1 : 0) + (isTypeFilterActive ? 1 : 0);
   const expanded = open || activeCount > 0;
@@ -48,6 +51,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
     vacation: showVacation ?? true,
     standby: showStandby ?? true,
     sick: showSick ?? true,
+    recovery_holiday: showRecovery ?? true,
   };
 
   return (

@@ -27,9 +27,10 @@ export const LeaveTrendWidget: React.FC<TrendWidgetProps> = ({
         month: monthLabel(m),
         vacation: data.leave_days.vacation[i] ?? 0,
         sick: data.leave_days.sick[i] ?? 0,
+        recovery_holiday: data.leave_days.recovery_holiday[i] ?? 0,
       }))
     : [];
-  const total = rows.reduce((s, r) => s + r.vacation + r.sick, 0);
+  const total = rows.reduce((s, r) => s + r.vacation + r.sick + r.recovery_holiday, 0);
   const last = rows[rows.length - 1];
   return (
     <WidgetFrame
@@ -43,7 +44,7 @@ export const LeaveTrendWidget: React.FC<TrendWidgetProps> = ({
     >
       <div
         role="img"
-        aria-label={`Approved leave in business days for the last ${rows.length || 12} months. Latest month: ${fmt1(last?.vacation ?? 0)} vacation, ${fmt1(last?.sick ?? 0)} sick.`}
+        aria-label={`Approved leave in business days for the last ${rows.length || 12} months. Latest month: ${fmt1(last?.vacation ?? 0)} vacation, ${fmt1(last?.sick ?? 0)} sick, ${fmt1(last?.recovery_holiday ?? 0)} recovery holiday.`}
         className="h-full min-h-[200px] w-full min-w-0"
       >
         <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
@@ -75,6 +76,13 @@ export const LeaveTrendWidget: React.FC<TrendWidgetProps> = ({
               name="Sick"
               stackId="leave"
               fill="hsl(var(--chart-4))"
+              isAnimationActive={!reduce}
+            />
+            <Bar
+              dataKey="recovery_holiday"
+              name="Recovery Holiday"
+              stackId="leave"
+              fill="hsl(var(--chart-5))"
               isAnimationActive={!reduce}
             />
           </BarChart>

@@ -105,6 +105,21 @@ class SeriesTests(TrendsBase):
         self.assertEqual(v["sick"][-2], 1.0)
         self.assertEqual(v["sick"][-1], 0.0)
 
+    def test_recovery_holiday_has_its_own_business_day_series(self):
+        LeaveRequest.objects.bulk_create([
+            LeaveRequest(
+                user=self.emp,
+                request_type="recovery_holiday",
+                start_date=date(2026, 9, 21),
+                end_date=date(2026, 9, 21),
+                status="approved",
+            ),
+        ])
+
+        leave_days = self.build()["leave_days"]
+
+        self.assertEqual(leave_days["recovery_holiday"][-2], 1.0)
+
     def test_data_older_than_twelve_months_is_ignored(self):
         self.ot(7, date(2025, 10, 31))
         self.assertEqual(sum(self.build()["hours"]["overtime"]), 0.0)

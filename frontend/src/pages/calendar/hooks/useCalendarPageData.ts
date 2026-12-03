@@ -152,6 +152,7 @@ export const useCalendarPageData = (
     showStandby,
     showVacation,
     showSick,
+    showRecovery,
     toggleEventType,
     holidayData,
   } = useCalendarEvents({
@@ -424,6 +425,7 @@ export const useCalendarPageData = (
     showStandby,
     showVacation,
     showSick,
+    showRecovery,
     toggleEventType,
     holidayData,
     rangeStart,

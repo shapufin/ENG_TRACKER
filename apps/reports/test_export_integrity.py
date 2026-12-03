@@ -100,6 +100,25 @@ def _leave_rows(api, start, end):
 
 
 class LeaveExportIntegrityTests(ExportIntegrityBase):
+    def test_recovery_holiday_export_uses_the_display_label(self):
+        recovery_date = date(2026, 6, 18)
+        LeaveRequest.objects.bulk_create([
+            LeaveRequest(
+                user=self.people['ana'],
+                request_type='recovery_holiday',
+                start_date=recovery_date,
+                end_date=recovery_date,
+                status='approved',
+                days_counted=1,
+                reason='Worked a public holiday',
+            ),
+        ])
+
+        rows = _leave_rows(self.api, '2026-06-01', '2026-06-30')
+        recovery = next(row for row in rows if row[4].startswith('Recovery'))
+
+        self.assertEqual(recovery[4], 'Recovery Holiday')
+
     def test_a_leave_crossing_the_month_boundary_is_in_both_months_and_its_days_add_up(self):
         june = [r for r in _leave_rows(self.api, '2026-06-01', '2026-06-30') if r[0] == 'Bora Test' and r[4].startswith('Vacation')]
         july = [r for r in _leave_rows(self.api, '2026-07-01', '2026-07-31') if r[0] == 'Bora Test']
