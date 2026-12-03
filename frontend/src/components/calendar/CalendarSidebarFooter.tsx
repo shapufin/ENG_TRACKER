@@ -9,7 +9,8 @@ interface CalendarSidebarFooterProps {
   showStandby?: boolean;
   showVacation?: boolean;
   showSick?: boolean;
-  onToggleType?: (type: "standby" | "vacation" | "sick") => void;
+  showRecovery?: boolean;
+  onToggleType?: (type: "standby" | "vacation" | "sick" | "recovery_holiday") => void;
 }
 
 export const CalendarSidebarFooter: React.FC<CalendarSidebarFooterProps> = ({

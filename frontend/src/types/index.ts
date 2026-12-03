@@ -315,7 +315,13 @@ export interface Client {
 
 export type Status = "pending" | "approved" | "rejected";
 
-export type EventTypeVariant = "overtime" | "standby" | "vacation" | "sick" | "holiday";
+export type EventTypeVariant =
+  | "overtime"
+  | "standby"
+  | "vacation"
+  | "sick"
+  | "recovery_holiday"
+  | "holiday";
 
 export interface OvertimeLog {
   id: number;
@@ -408,7 +414,7 @@ export interface LeaveRequest {
   team_id?: number | null;
   team_name?: string;
   user_leave_balance?: number;
-  request_type: "vacation" | "sick";
+  request_type: "vacation" | "sick" | "recovery_holiday";
   request_type_display?: string;
   start_date: string;
   end_date: string;
@@ -487,6 +493,7 @@ export interface AdminLeaveRequestsPage extends PaginatedResponse<LeaveRequest> 
     rejected: number;
     vacation: number;
     sick: number;
+    recovery_holiday: number;
   };
 }
 
@@ -893,7 +900,7 @@ export interface AdminTrends {
   months: string[];
   hours: { overtime: number[]; standby: number[]; pending_overtime: number[] };
   /** Business days per month. */
-  leave_days: { vacation: number[]; sick: number[] };
+  leave_days: { vacation: number[]; sick: number[]; recovery_holiday: number[] };
   overtime_by_client: {
     client_id: number | null;
     name: string;

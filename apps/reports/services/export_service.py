@@ -24,7 +24,7 @@ from django.apps import apps
 from django.db.models import Q, QuerySet
 from django.contrib.auth.models import User
 
-from apps.leave_management.models import counted_days, leave_days_in_window
+from apps.leave_management.models import LeaveRequest, counted_days, leave_days_in_window
 from apps.leave_management.models.core import plain_days
 from core.utils.shift_order import (
     OVERTIME_TYPE_LABEL,
@@ -530,7 +530,7 @@ class ExportService:
                     start_date_str,
                     end_date_str,
                     days,
-                    rec['request_type'].capitalize()
+                    dict(LeaveRequest.REQUEST_TYPE_CHOICES).get(rec['request_type'], rec['request_type'])
                     + (f" (half day, {rec['half_day_period']})" if rec['half_day_period'] else '')
                     + (f" ({plain_days(days)} of {plain_days(counted_days(rec))} days in this period)"
                        if rec['is_partial'] else ''),

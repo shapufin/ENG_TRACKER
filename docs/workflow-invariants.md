@@ -74,6 +74,9 @@ global public holidays (`PublicHoliday.calendar IS NULL`); sick leave uses plain
 its count in `days_counted`, and reports read the snapshot (`counted_days`) so totals match
 what the balance moved. Pinned by `apps/leave_management/test_leave_days.py`.
 
+Recovery Holiday requests use sick leave's weekday counting, approval workflow, and
+no-balance behavior. They do not support half days and are not adjusted by holiday recounts.
+
 Year-end carry-over (`apps/leave_management/services/carry_over.py`,
 `apply_year_end_carry_over`): a closed year's unused vacation becomes a carry row that
 expires on the settings date (default 31 March of the next year); pending days count as

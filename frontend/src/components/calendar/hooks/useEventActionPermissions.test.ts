@@ -72,6 +72,16 @@ describe("useEventActionPermissions", () => {
     expect(result.isSick).toBe(true);
   });
 
+  it("allows team leader approval for recovery holiday", () => {
+    const result = run(
+      { type: "recovery_holiday" as CalendarEvent["type"], status: "pending", userId: 2 },
+      { id: 1 },
+      true
+    );
+    expect(result.showApprovalActions).toBe(true);
+    expect(result.showDelete).toBe(true);
+  });
+
   it("shows no actions message for non-TL user viewing another non-holiday event", () => {
     const result = run({ type: "vacation", status: "approved", userId: 2 }, { id: 1 }, false);
     expect(result.showNoActionsMessage).toBe(true);

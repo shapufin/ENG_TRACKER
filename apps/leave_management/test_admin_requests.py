@@ -56,7 +56,7 @@ class AdminRequestsTests(APITestCase):
         self.assertEqual(r.data['count'], 1)
         self.assertEqual(
             r.data['status_counts'],
-            {'total': 2, 'pending': 1, 'approved': 1, 'rejected': 0, 'vacation': 1, 'sick': 1},
+            {'total': 2, 'pending': 1, 'approved': 1, 'rejected': 0, 'vacation': 1, 'sick': 1, 'recovery_holiday': 0},
         )
 
     def test_malformed_dates_are_a_400_not_a_500(self):

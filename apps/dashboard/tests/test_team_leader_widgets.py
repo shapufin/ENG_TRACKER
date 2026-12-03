@@ -130,6 +130,29 @@ class QueueHighlightsScopeAndTagTests(TestCase):
         self.assertEqual(response.data[0]["tag"], "Standby")
         self.assertEqual(response.data[0]["days"], None)
 
+    def test_recovery_holiday_highlight_uses_display_label(self):
+        recovery_date = self.today + timedelta(days=5)
+        LeaveRequest.objects.bulk_create([
+            LeaveRequest(
+                user=self.member,
+                request_type="recovery_holiday",
+                start_date=recovery_date,
+                end_date=recovery_date,
+                status="pending",
+                reason="Worked a public holiday",
+            ),
+        ])
+
+        response = self.client.get(
+            "/api/dashboard/widgets/queue_highlights/",
+            {"team_id": self.team.id, "limit": 10, "scope": "leave"},
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        recovery = next(item for item in response.data if item["date"] == recovery_date.isoformat())
+        self.assertEqual(recovery["tag"], "Recovery Holiday")
+        self.assertIn("Recovery Holiday", recovery["details"])
+
 
 class MonthlyComparisonGranularityTests(TestCase):
     def setUp(self):

@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { leaveDaysLabel } from "@/components/leave/leaveDuration";
 import { Badge } from "@/components/ui/badge";
+import { toneSurfaceClass } from "@/components/ui/tone";
 import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
 import { DataTable } from "@/components/ui/DataTable";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/button";
-import { Check, Sun, Stethoscope, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, Sun, Stethoscope, Trash2, X } from "lucide-react";
 import { RowActions, type RowAction } from "@/components/ui/RowActions";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -87,7 +88,11 @@ const LeaveRequestRowActions = ({
       open={deleteOpen}
       onOpenChange={setDeleteOpen}
       title="Delete Leave Request"
-      description="Delete this leave request? Its balance will be restored."
+      description={
+        request.request_type === "vacation"
+          ? "Delete this leave request? Its vacation balance will be restored."
+          : `Delete this ${request.request_type_display || "leave"} request? It does not use a vacation balance.`
+      }
       confirmLabel="Delete"
       variant="destructive"
       onConfirm={() => {
@@ -189,13 +194,27 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
         header: "Type",
         size: 104,
         cell: ({ row }) => (
-          <Badge variant={row.original.request_type === "vacation" ? "default" : "secondary"}>
+          <Badge
+            variant={row.original.request_type === "vacation" ? "default" : "secondary"}
+            className={
+              row.original.request_type === "recovery_holiday" ? toneSurfaceClass.accent : undefined
+            }
+          >
             {row.original.request_type === "vacation" ? (
               <Sun className="mr-1 h-3 w-3" />
+            ) : row.original.request_type === "recovery_holiday" ? (
+              <CalendarDays className="mr-1 h-3 w-3" />
             ) : (
               <Stethoscope className="mr-1 h-3 w-3" />
             )}
-            {row.original.request_type === "vacation" ? "Vacation" : "Sick Leave"}
+            {row.original.request_type_display ||
+              (
+                {
+                  vacation: "Vacation",
+                  sick: "Sick Leave",
+                  recovery_holiday: "Recovery Holiday",
+                } as const
+              )[row.original.request_type]}
           </Badge>
         ),
       },

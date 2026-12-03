@@ -27,6 +27,8 @@ const getTypeColor = (type: string) => {
       return toneSurfaceClass.success;
     case "sick":
       return toneSurfaceClass.danger;
+    case "recovery_holiday":
+      return toneSurfaceClass.info;
     default:
       return toneSurfaceClass.neutral;
   }
@@ -68,7 +70,15 @@ export const ConflictCard: React.FC<ConflictCardProps> = ({ conflict }) => (
                     variant="outline"
                     className={`px-1.5 py-0.5 text-xs ${getTypeColor(user.type)}`}
                   >
-                    {user.type}
+                    {
+                      (
+                        {
+                          vacation: "Vacation",
+                          sick: "Sick Leave",
+                          recovery_holiday: "Recovery Holiday",
+                        } as const
+                      )[user.type]
+                    }
                   </Badge>
                   <Badge
                     variant="outline"

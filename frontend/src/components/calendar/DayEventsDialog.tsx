@@ -51,7 +51,7 @@ export const DayEventsDialog: React.FC<DayEventsDialogProps> = ({
       <DialogContent size="md" hideClose padded={false}>
         <DialogTitle className="sr-only">{`Entries on ${dayLabel}`}</DialogTitle>
         <DialogDescription className="sr-only">
-          Every vacation, sick leave and standby entry recorded for this day.
+          Every vacation, sick leave, Recovery Holiday and standby entry recorded for this day.
         </DialogDescription>
 
         <div className="flex min-h-0 flex-1 flex-col p-6">

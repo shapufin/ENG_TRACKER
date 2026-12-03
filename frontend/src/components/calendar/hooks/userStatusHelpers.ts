@@ -26,7 +26,7 @@ export const computeCarryOverProgress = (
 /** One leave run: adjacent requests of the same type and status collapsed into one row. */
 export interface LeaveHistoryEntry {
   id: string;
-  type: "vacation" | "sick";
+  type: "vacation" | "sick" | "recovery_holiday";
   status: CalendarEvent["status"];
   start: string;
   end: string;
@@ -38,7 +38,11 @@ export interface LeaveHistoryEntry {
   requests: number;
 }
 
-const LEAVE_TYPES: ReadonlySet<CalendarEvent["type"]> = new Set(["vacation", "sick"]);
+const LEAVE_TYPES: ReadonlySet<CalendarEvent["type"]> = new Set([
+  "vacation",
+  "sick",
+  "recovery_holiday",
+]);
 
 const parseDay = (value: string) => {
   const date = parseISO(value);
@@ -46,7 +50,7 @@ const parseDay = (value: string) => {
 };
 
 /**
- * Leave History shows vacation and sick leave only — standby shifts are not
+ * Leave History shows all employee leave types — standby shifts are not
  * leave (they live on the calendar and in the standby log) and public holidays
  * are not the member's own absence. Adjacent runs (next request starts the day
  * after the previous one ends) collapse into a single range so a week of
@@ -85,7 +89,7 @@ export const groupLeaveHistory = (events: CalendarEvent[] = []): LeaveHistoryEnt
 
     runs.push({
       id: event.id,
-      type: event.type as "vacation" | "sick",
+      type: event.type as "vacation" | "sick" | "recovery_holiday",
       status: event.status,
       start: event.start,
       end: event.end,

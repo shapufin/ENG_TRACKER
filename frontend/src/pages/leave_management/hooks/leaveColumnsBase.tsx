@@ -24,11 +24,35 @@ export const leaveRequestBaseColumns = <T extends LeaveRequest>(
         cell: (info) => (
           <span className="inline-flex items-center gap-1 text-xs font-medium capitalize">
             <Plane className="text-icon-vacation h-3 w-3" />
-            {info.getValue() as string}
+            {info.row.original.request_type_display ||
+              (
+                {
+                  vacation: "Vacation",
+                  sick: "Sick Leave",
+                  recovery_holiday: "Recovery Holiday",
+                } as const
+              )[info.row.original.request_type]}
           </span>
         ),
       }
-    : { accessorKey: "request_type", header: "Type", size: 100 },
+    : {
+        accessorKey: "request_type",
+        header: "Type",
+        size: 120,
+        cell: (info) => {
+          const request = info.row.original;
+          return (
+            request.request_type_display ||
+            (
+              {
+                vacation: "Vacation",
+                sick: "Sick Leave",
+                recovery_holiday: "Recovery Holiday",
+              } as const
+            )[request.request_type]
+          );
+        },
+      },
   {
     accessorKey: "start_date",
     header: "Start",

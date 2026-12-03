@@ -26,7 +26,13 @@ describe("LeaveRequestForm half day", () => {
   });
 
   it("hides the end date and states the deduction while a half day is chosen", () => {
-    const form = { ...baseForm, start_date: "2026-03-09", end_date: "2026-03-09", is_half_day: true, half_day_period: "afternoon" as const };
+    const form = {
+      ...baseForm,
+      start_date: "2026-03-09",
+      end_date: "2026-03-09",
+      is_half_day: true,
+      half_day_period: "afternoon" as const,
+    };
     render(<LeaveRequestForm formData={form} formErrors={{}} onChange={vi.fn()} />);
 
     expect(screen.queryByText("End date")).not.toBeInTheDocument();
@@ -35,8 +41,27 @@ describe("LeaveRequestForm half day", () => {
   });
 
   it("has no duration choice for sick leave", () => {
-    render(<LeaveRequestForm formData={{ ...baseForm, request_type: "sick" }} formErrors={{}} onChange={vi.fn()} />);
+    render(
+      <LeaveRequestForm
+        formData={{ ...baseForm, request_type: "sick" }}
+        formErrors={{}}
+        onChange={vi.fn()}
+      />
+    );
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+  });
+
+  it("has no duration choice for recovery holiday", () => {
+    render(
+      <LeaveRequestForm
+        formData={{ ...baseForm, request_type: "recovery_holiday" }}
+        formErrors={{}}
+        onChange={vi.fn()}
+        remainingDays={10}
+      />
+    );
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.queryByText("Allowance remaining")).not.toBeInTheDocument();
   });
 });
 
@@ -58,5 +83,12 @@ describe("LeaveRequestForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sick Leave" }));
 
     expect(onChange).toHaveBeenCalledWith({ ...baseForm, request_type: "sick" });
+  });
+
+  it("offers Recovery Holiday as a request type", () => {
+    const onChange = vi.fn();
+    render(<LeaveRequestForm formData={baseForm} formErrors={{}} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Recovery Holiday" }));
+    expect(onChange).toHaveBeenCalledWith({ ...baseForm, request_type: "recovery_holiday" });
   });
 });

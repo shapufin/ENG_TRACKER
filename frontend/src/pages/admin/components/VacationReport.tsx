@@ -36,7 +36,7 @@ export const VacationReport: React.FC<VacationReportProps> = ({
                 <CardTitle className="text-tone-success-text text-base">
                   Leave Utilization
                 </CardTitle>
-                <CardDescription>Aggregate vacation and sick leave patterns</CardDescription>
+                <CardDescription>Aggregate leave request patterns</CardDescription>
               </div>
               <CalendarDays className="text-success h-5 w-5" />
             </div>

@@ -69,10 +69,29 @@ describe("LeaveTrendWidget", () => {
     v[11] = 4;
     render(
       <LeaveTrendWidget
-        data={makeTrends({ leave_days: { vacation: v, sick: Array(12).fill(0) } })}
+        data={makeTrends({
+          leave_days: { vacation: v, sick: Array(12).fill(0), recovery_holiday: Array(12).fill(0) },
+        })}
       />
     );
     expect(screen.getByRole("img", { name: /4 vacation/i })).toBeInTheDocument();
+  });
+
+  it("includes recovery holiday in the leave chart summary", () => {
+    const recovery = Array(12).fill(0);
+    recovery[11] = 2;
+    render(
+      <LeaveTrendWidget
+        data={makeTrends({
+          leave_days: {
+            vacation: Array(12).fill(0),
+            sick: Array(12).fill(0),
+            recovery_holiday: recovery,
+          },
+        })}
+      />
+    );
+    expect(screen.getByRole("img", { name: /2 recovery holiday/i })).toBeInTheDocument();
   });
 });
 

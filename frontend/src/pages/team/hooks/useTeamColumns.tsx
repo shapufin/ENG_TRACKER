@@ -2,6 +2,7 @@ import { StandbyDateCell, StandbyHoursCell } from "@/components/standby/StandbyD
 import { useMemo } from "react";
 import { leaveDaysLabel } from "@/components/leave/leaveDuration";
 import { Badge } from "@/components/ui/badge";
+import { toneSurfaceClass } from "@/components/ui/tone";
 import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
 import { UserCell } from "@/components/admin/UserCell";
 import { DescriptionColumn } from "@/components/admin/DescriptionColumn";
@@ -434,8 +435,20 @@ export const useTeamColumns = (
         size: 104,
         meta: { priority: 2, flex: true },
         cell: ({ row }) => (
-          <Badge variant={row.original.request_type === "vacation" ? "default" : "secondary"}>
-            {row.original.request_type === "vacation" ? "Vacation" : "Sick Leave"}
+          <Badge
+            variant={row.original.request_type === "vacation" ? "default" : "secondary"}
+            className={
+              row.original.request_type === "recovery_holiday" ? toneSurfaceClass.accent : undefined
+            }
+          >
+            {row.original.request_type_display ||
+              (
+                {
+                  vacation: "Vacation",
+                  sick: "Sick Leave",
+                  recovery_holiday: "Recovery Holiday",
+                } as const
+              )[row.original.request_type]}
           </Badge>
         ),
       },

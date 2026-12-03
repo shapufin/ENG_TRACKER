@@ -15,8 +15,8 @@ import type { User as UserType } from "@/types";
 interface LeaveToolbarFiltersProps {
   searchQuery: string;
   onSearchChange: (val: string) => void;
-  filterType: "all" | "vacation";
-  onTypeChange: (val: "all" | "vacation") => void;
+  filterType: "all" | "vacation" | "sick" | "recovery_holiday";
+  onTypeChange: (val: "all" | "vacation" | "sick" | "recovery_holiday") => void;
   filterUser: string;
   onUserChange: (val: string) => void;
   users?: UserType[];
@@ -64,6 +64,8 @@ const TlSelect: React.FC<{
 const typeOptions = [
   { value: "all", label: "All Types", icon: Filter },
   { value: "vacation", label: "Vacation", icon: Sun },
+  { value: "sick", label: "Sick Leave", icon: Sun },
+  { value: "recovery_holiday", label: "Recovery Holiday", icon: Sun },
 ] as const;
 
 /** Search, type, user and date range: the controls that share the table toolbar row with Columns. */
@@ -86,7 +88,7 @@ export const LeaveToolbarFilters: React.FC<LeaveToolbarFiltersProps> = ({
       <FilterToolbar.Search>
         <SearchInput value={searchQuery} onChange={onSearchChange} />
       </FilterToolbar.Search>
-      <FilterChipRow<"all" | "vacation">
+      <FilterChipRow<"all" | "vacation" | "sick" | "recovery_holiday">
         label="Type"
         options={[...typeOptions]}
         selected={[filterType]}

@@ -15,6 +15,7 @@ const typeTone: Record<CalendarEvent["type"], Tone> = {
   vacation: "success",
   standby: "warning",
   sick: "danger",
+  recovery_holiday: "info",
   holiday: "info",
 };
 

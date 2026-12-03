@@ -17,7 +17,7 @@ export const makeTrends = (over: Partial<AdminTrends> = {}): AdminTrends => {
   return {
     months: MONTHS,
     hours: { overtime: ot, standby: sb, pending_overtime: zeros() },
-    leave_days: { vacation: zeros(), sick: zeros() },
+    leave_days: { vacation: zeros(), sick: zeros(), recovery_holiday: zeros() },
     overtime_by_client: [
       { client_id: 1, name: "Acme", hours: 10, share_pct: 80 },
       { client_id: null, name: "Other", hours: 2.5, share_pct: 20 },

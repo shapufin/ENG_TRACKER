@@ -136,7 +136,10 @@ const leaveRow = (r: LeaveRequest | ClusteredLeaveRequest): string[] => [
   formatDateDDMMYYYY(r.start_date),
   formatDateDDMMYYYY(r.end_date),
   String(r.days_requested ?? ""),
-  r.request_type === "vacation" ? "Vacation" : "Sick Leave",
+  r.request_type_display ||
+    ({ vacation: "Vacation", sick: "Sick Leave", recovery_holiday: "Recovery Holiday" } as const)[
+      r.request_type
+    ],
   r.user_leave_balance != null ? String(r.user_leave_balance) : "",
   status(r.status),
   r.reason ?? "",

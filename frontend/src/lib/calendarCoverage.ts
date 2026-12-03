@@ -11,7 +11,7 @@ export interface CoverageGroup {
 export interface DayConflictUser {
   id: number;
   name: string;
-  type: "vacation" | "sick";
+  type: "vacation" | "sick" | "recovery_holiday";
   status: "pending" | "approved" | "rejected";
 }
 
@@ -44,7 +44,7 @@ type LeaveLike = Pick<
 const isWeekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6;
 
 /**
- * Days where approved vacation/sick leave leaves a roster strictly below 50% coverage.
+ * Days where approved vacation, sick leave or recovery holiday leaves a roster below 50% coverage.
  *
  * Only approved leave counts (a pending request is not yet a commitment), weekends and
  * public holidays are skipped, and rosters of one person are ignored: they would read 0%
@@ -68,7 +68,12 @@ export const buildDayConflicts = ({
 
   for (const leave of leaves) {
     if (leave.status !== "approved") continue;
-    if (leave.request_type !== "vacation" && leave.request_type !== "sick") continue;
+    if (
+      leave.request_type !== "vacation" &&
+      leave.request_type !== "sick" &&
+      leave.request_type !== "recovery_holiday"
+    )
+      continue;
     const start = parseISO(leave.start_date);
     const end = parseISO(leave.end_date);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
@@ -107,7 +112,7 @@ export const buildDayConflicts = ({
             leave.user_name ??
             (rosterUser as User & { full_name?: string })?.full_name ??
             `User ${leave.user}`,
-          type: leave.request_type as "vacation" | "sick",
+          type: leave.request_type as "vacation" | "sick" | "recovery_holiday",
           status: "approved",
         });
       }

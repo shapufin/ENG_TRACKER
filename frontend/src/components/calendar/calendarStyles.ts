@@ -30,6 +30,13 @@ export const calendarEventTypeStyles: Record<CalendarEvent["type"], CalendarTone
     chip: "bg-rose-500/25 text-rose-900 dark:bg-rose-500/30 dark:text-rose-300",
     badge: "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300",
   },
+  recovery_holiday: {
+    surface: "border-violet-200 bg-violet-50 dark:border-violet-500/30 dark:bg-violet-950/40",
+    title: "text-violet-700 dark:text-violet-300",
+    meta: "text-violet-600 dark:text-violet-400",
+    chip: "bg-violet-500/25 text-violet-900 dark:bg-violet-500/30 dark:text-violet-300",
+    badge: "border-violet-500/30 bg-violet-500/15 text-violet-700 dark:text-violet-300",
+  },
   standby: {
     surface: "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-950/30",
     title: "text-amber-700 dark:text-amber-300",

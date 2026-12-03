@@ -40,6 +40,7 @@ const baseProps = {
   showStandby: true,
   showVacation: true,
   showSick: true,
+  showRecovery: true,
   onToggleType: vi.fn(),
   calendarGroup: "Engineering",
   onShowUserModal: vi.fn(),

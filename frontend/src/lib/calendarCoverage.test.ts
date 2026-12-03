@@ -52,6 +52,18 @@ describe("buildDayConflicts", () => {
     expect(map.size).toBe(0);
   });
 
+  it("counts approved recovery holidays as roster absences", () => {
+    const map = buildDayConflicts({
+      leaves: [
+        leave(1, "2026-11-04", "2026-11-04", { request_type: "recovery_holiday" }),
+        leave(2, "2026-11-04", "2026-11-04", { request_type: "recovery_holiday" }),
+        leave(3, "2026-11-04", "2026-11-04", { request_type: "recovery_holiday" }),
+      ] as never,
+      groups: [group([1, 2, 3, 4])],
+    });
+    expect(map.get("2026-11-04")?.away).toBe(3);
+  });
+
   it("skips weekends and public holidays inside a span", () => {
     const map = buildDayConflicts({
       leaves: [

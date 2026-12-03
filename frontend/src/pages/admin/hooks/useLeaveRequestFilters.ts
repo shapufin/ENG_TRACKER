@@ -7,7 +7,7 @@ export const useLeaveRequestFilters = () => {
   // ?status= so dashboard insights can deep-link to the pending queue.
   const [filterStatus, setStatus] = useUrlParamState("status", LEAVE_STATUSES, "all");
   const [filterUser, setUser] = useState<string>("all");
-  const [filterType, setType] = useState<"all" | "vacation">("all");
+  const [filterType, setType] = useState<"all" | "vacation" | "sick" | "recovery_holiday">("all");
   const [italianTl, setItalianTl] = useState<string>("all");
   const [albanianTl, setAlbanianTl] = useState<string>("all");
   const [dateFrom, setFrom] = useState("");

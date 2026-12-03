@@ -53,6 +53,7 @@ export const CalendarPageShell: React.FC<CalendarPageShellProps> = ({
       showStandby={data.showStandby}
       showVacation={data.showVacation}
       showSick={data.showSick}
+      showRecovery={data.showRecovery}
       onToggleType={data.toggleEventType}
       onShowUserModal={data.handleUserClick}
       collapsed={data.isSidebarCollapsed}

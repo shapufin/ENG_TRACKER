@@ -20,6 +20,7 @@ interface UserLeaveSummary extends SelectedUserTarget {
   rejectedCount: number;
   vacationCount: number;
   sickCount: number;
+  recoveryCount: number;
   requests: LeaveRequest[];
   latestRequest?: LeaveRequest;
 }
@@ -72,6 +73,7 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
           rejectedCount: 0,
           vacationCount: 0,
           sickCount: 0,
+          recoveryCount: 0,
           requests: [],
           latestRequest: r,
         };
@@ -84,7 +86,8 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
       else if (r.status === "rejected") entry.rejectedCount += 1;
 
       if (r.request_type === "vacation") entry.vacationCount += 1;
-      else entry.sickCount += 1;
+      else if (r.request_type === "sick") entry.sickCount += 1;
+      else entry.recoveryCount += 1;
 
       entry.requests.push(r);
     }
@@ -130,6 +133,7 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
             <span className="text-muted-foreground font-mono text-xs">
               {row.original.vacationCount} vac
               {row.original.sickCount > 0 ? ` · ${row.original.sickCount} sick` : ""}
+              {row.original.recoveryCount > 0 ? ` · ${row.original.recoveryCount} recovery` : ""}
             </span>
           </div>
         ),

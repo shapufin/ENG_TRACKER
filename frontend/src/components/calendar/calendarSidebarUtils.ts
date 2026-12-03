@@ -9,5 +9,6 @@ export const userDisplayName = (user: User) =>
 export const typeFilters = [
   { key: "vacation" as const, label: "Vacation", dot: "bg-emerald-400" },
   { key: "sick" as const, label: "Sick", dot: "bg-rose-400" },
+  { key: "recovery_holiday" as const, label: "Recovery", dot: "bg-violet-400" },
   { key: "standby" as const, label: "Standby", dot: "bg-amber-400" },
 ] as const;

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { toneSurfaceClass } from "@/components/ui/tone";
 import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
 import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -79,6 +80,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
   });
 
   const requests: LeaveRequest[] = data?.results ?? [];
+  const deletingRequest = requests.find((request) => request.id === deletingId);
 
   // Summary counts for this specific user
   const totalDays = requests.reduce((sum, r) => sum + (Number(r.days_requested) || 0), 0);
@@ -218,13 +220,25 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                         <div className="flex items-center gap-1.5">
                           <Badge
                             variant={req.request_type === "vacation" ? "default" : "secondary"}
+                            className={
+                              req.request_type === "recovery_holiday"
+                                ? toneSurfaceClass.accent
+                                : undefined
+                            }
                           >
                             {req.request_type === "vacation" ? (
                               <Sun className="mr-1 h-3 w-3" aria-hidden="true" />
                             ) : (
                               <Stethoscope className="mr-1 h-3 w-3" aria-hidden="true" />
                             )}
-                            {req.request_type === "vacation" ? "Vacation" : "Sick Leave"}
+                            {req.request_type_display ||
+                              (
+                                {
+                                  vacation: "Vacation",
+                                  sick: "Sick Leave",
+                                  recovery_holiday: "Recovery Holiday",
+                                } as const
+                              )[req.request_type]}
                           </Badge>
                           <StatusBadge variant={req.status as StatusVariant} appearance="plain" />
                         </div>
@@ -333,7 +347,11 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
           if (!isOpen) setDeletingId(null);
         }}
         title="Delete Leave Request"
-        description="Permanently delete this leave record? The employee's leave balance will be restored automatically."
+        description={
+          deletingRequest?.request_type === "vacation"
+            ? "Permanently delete this leave record? The employee's vacation balance will be restored."
+            : "Permanently delete this leave record? It does not use a vacation balance."
+        }
         confirmLabel="Delete"
         variant="destructive"
         onConfirm={handleConfirmDelete}
