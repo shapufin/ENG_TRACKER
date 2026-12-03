@@ -4,9 +4,7 @@ import { csvCell } from "./csvSafe";
 
 const HEADERS = ["User", "Type", "Start Date", "End Date", "Days", "Status", "Reason"];
 
-export const leaveRequestTypeName = (
-  r: Pick<LeaveRequest, "request_type" | "request_type_display">
-) =>
+const leaveRequestTypeName = (r: Pick<LeaveRequest, "request_type" | "request_type_display">) =>
   r.request_type_display ||
   ({ vacation: "Vacation", sick: "Sick Leave", recovery_holiday: "Recovery Holiday" } as const)[
     r.request_type
