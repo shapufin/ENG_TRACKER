@@ -227,6 +227,14 @@ test("archiving and unarchiving round-trip from the row actions", async ({ page 
 
   // Unarchiving follows the row back to Active, so it never disappears either.
   await clickRowAction(page, row, `Unarchive ${clientName}`);
+  const restoreDialog = page.getByRole("dialog");
+  await expect(restoreDialog.getByRole("button", { name: "Restore client" })).toBeVisible();
+  // The open modal aria-hides the table, so role locators cannot see the row;
+  // a CSS row locator still can.
+  await expect(
+    page.locator("tr", { hasText: clientName }).getByText("Archived", { exact: true })
+  ).toBeVisible();
+  await restoreDialog.getByRole("button", { name: "Restore client" }).click();
   await expect(row.getByText("Active", { exact: true })).toBeVisible();
 
   await clickRowAction(page, row, `Archive ${clientName}`);
@@ -253,7 +261,9 @@ test("an existing record still shows the client that archiving removed from the 
   await page.goto("/overtime");
 
   // The table animates in; force skips the stability wait that never settles.
-  const editButton = page.getByRole("button", { name: `Edit ${logId}` });
+  // exact: on mobile the record card is itself role=button and its accessible
+  // name contains every action label, so a substring match hits both.
+  const editButton = page.getByRole("button", { name: `Edit ${logId}`, exact: true });
   await expect(editButton).toBeAttached();
   await editButton.click({ force: true });
 

@@ -126,7 +126,8 @@ describe("useTeamsPageForm", () => {
       response: { status: 409, data: { detail: "This team cannot be restored yet.", blockers } },
     });
     const { result } = renderHook(() => useTeamsPageForm());
-    act(() => result.current.unarchiveMutation.mutate(5));
+    act(() => result.current.unarchiveMutation.mutate({ id: 5, restoreUserIds: [7] }));
+    expect(userService.unarchiveTeam).toHaveBeenCalledWith(5, [7]);
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("This team cannot be restored yet", {
         description: blockers.join(" "),

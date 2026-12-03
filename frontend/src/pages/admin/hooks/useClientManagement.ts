@@ -75,10 +75,18 @@ export const useClientManagement = () => {
   });
 
   const unarchiveMutation = useMutation({
-    mutationFn: overtimeService.unarchiveClient,
-    onSuccess: () => {
-      toast.success("Client restored. Assign it to users again where needed.");
+    mutationFn: ({ id, restoreUserIds }: { id: number; restoreUserIds: number[] }) =>
+      overtimeService.unarchiveClient(id, restoreUserIds),
+    onSuccess: (result) => {
+      const restored = result.restored_user_ids?.length ?? 0;
+      toast.success(
+        restored
+          ? `Client restored. ${restored} assignee${restored === 1 ? "" : "s"} re-added.`
+          : "Client restored. Assign it to users again where needed."
+      );
       invalidateClients();
+      // Restored assignees change the client counts on the admin users list.
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
     },
     onError: (err: unknown) => handleApiError(err),
   });

@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { userService } from "@/services/userService";
@@ -33,7 +34,9 @@ interface TeamLifecycleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDelete: (id: number) => void;
+  onRestore: (id: number, restoreUserIds: number[]) => void;
   isDeleting: boolean;
+  isRestoring: boolean;
 }
 
 const CountRows: React.FC<{
@@ -70,15 +73,23 @@ export const TeamLifecycleDialog: React.FC<TeamLifecycleDialogProps> = ({
   open,
   onOpenChange,
   onDelete,
+  onRestore,
   isDeleting,
+  isRestoring,
 }) => {
   const [typed, setTyped] = useState("");
+  const [selected, setSelected] = useState<number[]>([]);
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "teams", "lifecycle", team.id],
     queryFn: () => userService.getTeamLifecycle(team.id),
   });
   const inputId = `delete-team-${team.id}`;
+  const restoreHeadingId = `restore-heading-${team.id}`;
   const canDelete = !!data && data.delete_blockers.length === 0;
+  const unarchiveBlockers = data?.unarchive_blockers ?? [];
+  const restoreBlocked = unarchiveBlockers.length > 0;
+  const toggleCandidate = (id: number, checked: boolean) =>
+    setSelected((prev) => (checked ? [...prev, id] : prev.filter((value) => value !== id)));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -122,6 +133,93 @@ export const TeamLifecycleDialog: React.FC<TeamLifecycleDialogProps> = ({
                 counts={data.cascade_counts}
                 labels={{ calendar_workspaces: "Calendar workspaces" }}
               />
+              {!data.is_active && (
+                <section aria-label="Restore team" className="space-y-2">
+                  <h3 id={restoreHeadingId} className="text-sm font-medium">
+                    Restore
+                  </h3>
+                  <div role="group" aria-labelledby={restoreHeadingId} className="space-y-2">
+                    {data.restore_candidates.length > 0 ? (
+                      <ul className="space-y-1">
+                        {data.restore_candidates.map((candidate) => {
+                          const candidateId = `restore-team-${team.id}-${candidate.id}`;
+                          return (
+                            <li key={candidate.id}>
+                              <div className="flex items-center gap-2 text-sm">
+                                <Checkbox
+                                  id={candidateId}
+                                  checked={selected.includes(candidate.id)}
+                                  onCheckedChange={(checked) =>
+                                    toggleCandidate(candidate.id, checked === true)
+                                  }
+                                />
+                                <Label htmlFor={candidateId} className="font-normal">
+                                  {candidate.full_name || candidate.username}
+                                  <span className="text-muted-foreground">
+                                    {" "}
+                                    (@{candidate.username})
+                                  </span>
+                                  {candidate.joined_date && (
+                                    <span className="text-muted-foreground">
+                                      {" "}
+                                      · joined {candidate.joined_date.slice(0, 10)}
+                                    </span>
+                                  )}
+                                  {candidate.is_primary_team && (
+                                    <span className="text-muted-foreground"> · primary team</span>
+                                  )}
+                                </Label>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="text-muted-foreground text-sm">
+                        No former members can be re-added; the team is restored on its own.
+                      </p>
+                    )}
+                  </div>
+                  {data.workspace_sharing && (
+                    <div className="text-muted-foreground space-y-0.5 text-sm">
+                      {data.workspace_sharing.calendar_group && (
+                        <p>Calendar group: {data.workspace_sharing.calendar_group}</p>
+                      )}
+                      {data.workspace_sharing.is_public && <p>Public workspace</p>}
+                      {!data.workspace_sharing.is_public &&
+                        data.workspace_sharing.allowed_users_count > 0 && (
+                          <p>
+                            {data.workspace_sharing.allowed_users_count} user
+                            {data.workspace_sharing.allowed_users_count === 1 ? "" : "s"} allowed
+                            directly
+                          </p>
+                        )}
+                    </div>
+                  )}
+                  {restoreBlocked && (
+                    <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
+                      {unarchiveBlockers.map((blocker) => (
+                        <li key={blocker}>{blocker}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {selected.length === 0 && (
+                    <p className="text-muted-foreground text-xs">
+                      No one will be re-added; only the team itself is restored.
+                    </p>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isRestoring || restoreBlocked}
+                    onClick={() => onRestore(team.id, selected)}
+                  >
+                    Restore team
+                    {selected.length > 0 &&
+                      ` and ${selected.length} member${selected.length === 1 ? "" : "s"}`}
+                  </Button>
+                </section>
+              )}
               {canDelete ? (
                 <section aria-label="Delete team" className="space-y-2">
                   <p className="text-muted-foreground text-sm">

@@ -1,12 +1,16 @@
 from django.db.models import ProtectedError
 
-from .services.client_lifecycle import protected_record_counts
+from .services.client_lifecycle import archive_retention_blockers, protected_record_counts
 
 
 def block_client_delete_with_kept_records(sender, instance, **kwargs):
-    """Refuse any Client delete (model, queryset, shell) while standby, KPI or
-    other M2M links still point at it. ``on_delete=PROTECT`` already covers the
-    overtime logs, but Django cannot protect a many-to-many through table."""
+    """Keep recent archives and clients with protected links through ORM deletes."""
+    current = sender._base_manager.using(kwargs['using']).select_for_update().filter(pk=instance.pk).first()
+    if current is None:
+        return
+    blockers = archive_retention_blockers(current)
+    if blockers:
+        raise ProtectedError(blockers[0], [instance])
     counts = protected_record_counts(instance)
     if counts:
         raise ProtectedError(

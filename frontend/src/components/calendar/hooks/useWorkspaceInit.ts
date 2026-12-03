@@ -23,9 +23,9 @@ export const useWorkspaceInit = ({
   const initializedRef = useRef(false);
 
   useEffect(() => {
-    if (initializedRef.current || isLoading) return;
+    if (isLoading) return;
+    const firstLoad = !initializedRef.current;
     initializedRef.current = true;
-    if (workspaces.length === 0) return;
 
     // Prune stale IDs: a user's localStorage may contain workspace IDs that
     // are no longer accessible (e.g. after a calendar visibility change).
@@ -51,13 +51,14 @@ export const useWorkspaceInit = ({
       return;
     }
 
-    const userTeamWorkspace = userTeamId ? workspaces.find((w) => w.team === userTeamId) : null;
-    if (userTeamWorkspace) {
-      setSelectedWorkspaces([userTeamWorkspace.id]);
-    } else if (!isPrivileged) {
-      // Employee with no team workspace: don't auto-select
-    } else {
-      setSelectedWorkspaces([workspaces[0].id]);
+    if (firstLoad || selectedWorkspaceIds.length > 0) {
+      const userTeamWorkspace = userTeamId
+        ? workspaces.find((w) => w.team === userTeamId)
+        : undefined;
+      const fallback = userTeamWorkspace ?? (isPrivileged ? workspaces[0] : undefined);
+      if (fallback || selectedWorkspaceIds.length > 0) {
+        setSelectedWorkspaces(fallback ? [fallback.id] : []);
+      }
     }
   }, [
     isLoading,

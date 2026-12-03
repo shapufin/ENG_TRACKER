@@ -4,12 +4,13 @@ Overtime app viewsets.
 
 from rest_framework import viewsets, filters, status, permissions
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db import transaction
+from core.utils import parse_restore_user_ids
 from core.utils.row_lock import lock_person
-from django.db.models import Count
+from django.db.models import Count, ProtectedError
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from core.pagination import LargeResultsPagination
@@ -34,6 +35,7 @@ from .services.client_lifecycle import (
     last_activity,
     protected_record_counts,
     record_client_event,
+    restore_candidates,
     unarchive_client,
 )
 try:
@@ -73,7 +75,10 @@ class ClientViewSet(CacheInvalidationMixin, SuperuserPermissionMixin, viewsets.M
         """Scope to the user's assigned clients unless they are staff/superuser."""
         user = self.request.user
         if user.is_staff or user.is_superuser:
-            return Client.objects.all()
+            queryset = Client.objects.all()
+            if self.action in {'archive', 'unarchive', 'destroy'}:
+                queryset = queryset.select_for_update()
+            return queryset
         profile = getattr(user, 'profile', None)
         if profile is None:
             return Client.objects.none()
@@ -104,6 +109,7 @@ class ClientViewSet(CacheInvalidationMixin, SuperuserPermissionMixin, viewsets.M
         instance.delete()
         self.invalidate_related_cache()
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         # Checked up front instead of catching ProtectedError: a delete that fails
         # inside Django's atomic block poisons any transaction the caller is in.
@@ -121,14 +127,31 @@ class ClientViewSet(CacheInvalidationMixin, SuperuserPermissionMixin, viewsets.M
                 },
                 status=status.HTTP_409_CONFLICT,
             )
-        record_client_event(
-            request, instance, 'DELETE', 'delete',
-            old={'code': instance.code, 'name': instance.name},
-        )
-        self.perform_destroy(instance)
+        try:
+            # Nested atomic = savepoint: a ProtectedError raised by the
+            # pre_delete retention guard rolls back the delete AND the audit
+            # row written just before it, leaving this transaction usable
+            # for the 409 below. The event is recorded first because delete()
+            # clears instance.pk.
+            with transaction.atomic():
+                record_client_event(
+                    request, instance, 'DELETE', 'delete',
+                    old={'code': instance.code, 'name': instance.name},
+                )
+                self.perform_destroy(instance)
+        except ProtectedError:
+            return Response(
+                {
+                    'detail': 'This client cannot be deleted. Archive it instead, '
+                              'and delete it only when it has no records.',
+                    'blockers': delete_blockers(instance),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def archive(self, request, pk=None):
         """Retire a client: hidden from pickers and users, records kept."""
         client = self.get_object()
@@ -145,19 +168,28 @@ class ClientViewSet(CacheInvalidationMixin, SuperuserPermissionMixin, viewsets.M
         return Response({'id': client.pk, 'is_active': False, 'users_unassigned': unassigned})
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def unarchive(self, request, pk=None):
-        """Reactivate a client. User assignments are not restored."""
+        """Reactivate a client and restore only the selected former assignees."""
         client = self.get_object()
         if client.is_active:
             return Response({'detail': 'Client is not archived.'}, status=status.HTTP_409_CONFLICT)
-        with transaction.atomic():
-            unarchive_client(client)
-            record_client_event(
-                request, client, 'UPDATE', 'unarchive',
-                old={'is_active': False}, new={'is_active': True},
-            )
+        restore_ids = parse_restore_user_ids(request)
+        try:
+            with transaction.atomic():
+                restored = unarchive_client(client, restore_ids)
+                record_client_event(
+                    request, client, 'UPDATE', 'unarchive',
+                    old={'is_active': False}, new={'is_active': True},
+                    extra={
+                        'restore_user_ids': restored,
+                        'restored_assignments': len(restored),
+                    },
+                )
+        except ValueError as exc:
+            raise ValidationError({'restore_user_ids': str(exc)})
         self.invalidate_related_cache()
-        return Response({'id': client.pk, 'is_active': True})
+        return Response({'id': client.pk, 'is_active': True, 'restored_user_ids': restored})
 
     @action(detail=True, methods=['get'])
     def lifecycle(self, request, pk=None):
@@ -165,14 +197,18 @@ class ClientViewSet(CacheInvalidationMixin, SuperuserPermissionMixin, viewsets.M
         client = self.get_object()
         blockers = delete_blockers(client)
         activity = last_activity(client)
+        available, candidates = restore_candidates(client)
         return Response({
             'is_active': client.is_active,
+            'archived_at': client.archived_at.isoformat() if client.archived_at else None,
             'assigned_users': client.assigned_users.count(),
             'counts': protected_record_counts(client),
             'cascade_counts': cascade_record_counts(client),
             'last_activity': activity.isoformat() if activity else None,
             'can_delete': not blockers,
             'blockers': blockers,
+            'restore_candidates_available': available,
+            'restore_candidates': candidates,
         })
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])

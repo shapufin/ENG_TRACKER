@@ -675,86 +675,26 @@ class CalendarWorkspaceViewSet(HbprBlockedMixin, CacheInvalidationMixin, viewset
         """
         Get workspaces the current user has added to their preferences.
         """
+        # Saved IDs are pruned against the canonical access rule: a workspace whose
+        # team was archived or deleted stays in preferences but is no longer usable.
+        accessible_ids = CalendarWorkspace.get_accessible_for_user(request.user).values_list('id', flat=True)
         prefs = UserCalendarPreference.objects.filter(
-            user=request.user
+            user=request.user, calendar_id__in=accessible_ids
         ).select_related('calendar')
         serializer = UserCalendarPreferenceSerializer(prefs, many=True)
         return Response(serializer.data)
 
     @action(detail=False, methods=['get'])
     def my_teams_workspaces(self, request):
-        """
-        Get workspaces for the current user's teams.
-        Returns workspaces linked to teams the user belongs to, plus workspaces from teams
-        with the same calendar_group.
-        For TLs: also includes workspaces for users assigned via albanian_tl/italian_tl.
-        Falls back to workspaces where user is explicitly allowed if no team memberships.
-        Team workspaces are returned first to ensure users see their own team's workspace.
-        Note: Staff users are filtered to their team/calendar_group workspaces, not all workspaces.
-        """
-        user = request.user
-        if not hasattr(user, 'profile'):
-            return Response([])
-
-        queryset = CalendarWorkspace.objects.exclude(team__is_active=False).select_related('team')
-        team_workspaces = []
-
-        # Get team memberships
-        team_ids = list(user.profile.teams.values_list('id', flat=True))
-
-        # Get team-linked workspaces if user has teams
-        if team_ids:
-            team_workspaces = list(queryset.filter(team_id__in=team_ids))
-
-            # Also include workspaces from teams with same calendar_group
-            calendar_groups = [
-                group for group in user.profile.teams.values_list('calendar_group', flat=True)
-                if group
-            ]
-            if calendar_groups:
-                calendar_group_workspaces = list(queryset.filter(
-                    team__calendar_group__in=calendar_groups
-                ).exclude(team_id__in=team_ids))
-                # Combine in Python, avoiding UNION
-                team_workspaces.extend(calendar_group_workspaces)
-
-        # For TLs: add workspaces for teams their managed members belong to.
-        # Calendar-only reach: get_calendar_member_ids() combines FK links,
-        # shared team M2M and led_teams. Internal data scope is link-only
-        # (get_team_member_ids); calendar access deliberately keeps this wider
-        # source so workspace visibility does not change.
-        if has_team_leader_role(user):
-            from apps.users.models import UserProfile
-            assigned_member_ids = user.profile.get_calendar_member_ids()
-
-            if assigned_member_ids:
-                # Get teams of assigned members
-                member_teams = list(
-                    UserProfile.objects.filter(user_id__in=assigned_member_ids)
-                    .values_list('teams', flat=True)
-                )
-                member_teams = [t for t in member_teams if t]  # Filter nulls
-
-                if member_teams:
-                    member_workspaces = list(queryset.filter(team__in=member_teams))
-                    team_workspaces.extend(member_workspaces)
-
-        # Fallback: get workspaces where user is explicitly allowed
-        if not team_workspaces:
-            team_workspaces = list(queryset.filter(Q(allowed_users=user)))
-
-        # Remove duplicates by ID
-        seen_ids = set()
-        unique_workspaces = []
-        for ws in team_workspaces:
-            if ws.id not in seen_ids:
-                seen_ids.add(ws.id)
-                unique_workspaces.append(ws)
-
-        # Order by name
-        unique_workspaces.sort(key=lambda x: x.name)
-        serializer = self.get_serializer(unique_workspaces, many=True)
-        return Response(serializer.data)
+        """List active workspaces available in the Calendar selector."""
+        queryset = (
+            CalendarWorkspace.get_accessible_for_user(request.user)
+            .exclude(team__is_active=False)
+            .filter(detached_at__isnull=True)
+            .select_related('team')
+            .order_by('name', 'pk')
+        )
+        return Response(self.get_serializer(queryset, many=True).data)
 
     @action(detail=False, methods=['get'])
     def list_for_reports(self, request):
@@ -820,10 +760,10 @@ class CalendarWorkspaceViewSet(HbprBlockedMixin, CacheInvalidationMixin, viewset
         if not workspace:
             return Response({'error': 'Workspace not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Check if user can access this workspace
-        if not workspace.is_public and not workspace.allowed_users.filter(id=request.user.id).exists():
-            if not CalendarWorkspace.get_accessible_for_user(request.user).filter(id=workspace.id).exists():
-                return Response({'error': 'Access denied'}, status=status.HTTP_403_FORBIDDEN)
+        # Canonical access only: a public or explicitly-allowed workspace whose
+        # team was archived or detached is still out of reach for non-staff.
+        if not CalendarWorkspace.get_accessible_for_user(request.user).filter(id=workspace.id).exists():
+            return Response({'error': 'Access denied'}, status=status.HTTP_403_FORBIDDEN)
 
         pref, created = UserCalendarPreference.objects.get_or_create(
             user=request.user,

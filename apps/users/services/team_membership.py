@@ -63,13 +63,15 @@ def _audit(request, actor, team, profile, operation):
 
 
 def change_user_teams(profile, team_refs, *, request=None, actor=None, reason='membership changed',
-                      add_only=False):
+                      add_only=False, membership_metadata=None):
     """Set ``profile``'s teams to ``team_refs`` (ids or ``Team`` objects). Returns a ``TeamChange``.
 
     ``add_only`` joins the given teams and never writes a replacement set: each missing
     membership is inserted with ``get_or_create``, so two concurrent adds both survive
     (the unique constraint makes the insert idempotent) instead of the last writer's
-    stale read winning.
+    stale read winning. ``membership_metadata`` may carry ``joined_date`` and
+    ``is_primary_team`` for an archive restore; a former primary is kept only when the
+    profile has no other current primary team.
 
     Callers reject archived teams before this (``archived_team_error``).
     """
@@ -88,6 +90,19 @@ def change_user_teams(profile, team_refs, *, request=None, actor=None, reason='m
             if TeamMembership.objects.get_or_create(user_profile=profile, team_id=tid)[1]
         ]
         change.added = list(Team.objects.filter(pk__in=created_ids).order_by('pk'))
+        if membership_metadata and created_ids:
+            has_current_primary = TeamMembership.objects.filter(
+                user_profile=profile, is_primary_team=True,
+            ).exclude(team_id__in=created_ids).exists()
+            memberships = list(TeamMembership.objects.filter(
+                user_profile=profile, team_id__in=created_ids,
+            ))
+            for membership in memberships:
+                membership.joined_date = membership_metadata.get('joined_date')
+                membership.is_primary_team = bool(
+                    membership_metadata.get('is_primary_team') and not has_current_primary
+                )
+            TeamMembership.objects.bulk_update(memberships, ['joined_date', 'is_primary_team'])
         for team in change.added:
             _audit(request, actor, team, profile, 'member_add')
         return change

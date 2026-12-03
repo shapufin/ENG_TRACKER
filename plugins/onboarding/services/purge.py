@@ -9,7 +9,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from apps.overtime.services.client_lifecycle import last_activity
+from apps.overtime.services.client_lifecycle import archive_retention_blockers, last_activity
 from core.utils.timezone_local import business_today
 
 from ..models import ClientExport, Document, Folder
@@ -39,6 +39,7 @@ def purge_blockers(client):
     blockers = []
     if client.is_active:
         blockers.append('Client must be archived before its onboarding data can be purged.')
+    blockers.extend(archive_retention_blockers(client))
     activity = last_activity(client)
     if activity and activity > business_today() - timedelta(days=QUIET_DAYS):
         blockers.append(f'Client had activity within the last 12 months (last: {activity.isoformat()}).')

@@ -1,7 +1,8 @@
 """Archive, unarchive, lifecycle info and the delete gates (plan A3)."""
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth.models import User
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -27,7 +28,8 @@ class ClientLifecycleApiTests(APITestCase):
 
     def _archive(self):
         self.client_obj.is_active = False
-        self.client_obj.save(update_fields=['is_active'])
+        self.client_obj.archived_at = timezone.now() - timedelta(days=400)
+        self.client_obj.save(update_fields=['is_active', 'archived_at'])
 
     # --- archive / unarchive -------------------------------------------
     def test_archive_is_superuser_only(self):
@@ -45,6 +47,11 @@ class ClientLifecycleApiTests(APITestCase):
         self.assertEqual(response.data['users_unassigned'], 2)
         self.client_obj.refresh_from_db()
         self.assertFalse(self.client_obj.is_active)
+        self.assertIsNotNone(self.client_obj.archived_at)
+        self.assertEqual(
+            self.client_obj.archived_assignee_ids,
+            sorted([self.member.pk, self.other.pk]),
+        )
         self.assertFalse(self.member.profile.clients.exists())
         self.assertFalse(self.other.profile.clients.exists())
 
@@ -85,6 +92,69 @@ class ClientLifecycleApiTests(APITestCase):
             model_name='client', object_id=str(self.client_obj.pk),
             extra_data__operation='unarchive',
         ).exists())
+
+    def test_lifecycle_lists_only_active_users_from_the_archive_snapshot(self):
+        inactive = User.objects.create_user(username='lc_inactive', password='x', is_active=False)
+        inactive.profile.clients.add(self.client_obj)
+        self._as(self.admin)
+        self.client.post(f'{self.url}archive/')
+        data = self.client.get(f'{self.url}lifecycle/').data
+        self.assertTrue(data['restore_candidates_available'])
+        self.assertEqual(
+            {row['id'] for row in data['restore_candidates']},
+            {self.member.pk, self.other.pk},
+        )
+        self.assertNotIn(inactive.pk, {row['id'] for row in data['restore_candidates']})
+
+    def test_unarchive_restores_only_the_selected_former_assignees(self):
+        other_client = Client.objects.create(name='Other', code='OTH')
+        self._as(self.admin)
+        self.client.post(f'{self.url}archive/')
+        self.member.profile.clients.add(other_client)
+
+        response = self.client.post(
+            f'{self.url}unarchive/',
+            {'restore_user_ids': [self.member.pk]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['restored_user_ids'], [self.member.pk])
+        self.assertTrue(self.member.profile.clients.filter(pk=self.client_obj.pk).exists())
+        self.assertTrue(self.member.profile.clients.filter(pk=other_client.pk).exists())
+        self.assertFalse(self.other.profile.clients.filter(pk=self.client_obj.pk).exists())
+        entry = AuditLog.objects.get(
+            model_name='client', object_id=str(self.client_obj.pk),
+            extra_data__operation='unarchive',
+        )
+        self.assertEqual(entry.extra_data['restore_user_ids'], [self.member.pk])
+
+    def test_unarchive_rejects_users_outside_the_snapshot_or_inactive(self):
+        inactive = User.objects.create_user(username='lc_inactive', password='x', is_active=False)
+        inactive.profile.clients.add(self.client_obj)
+        outsider = User.objects.create_user(username='lc_outsider', password='x')
+        self._as(self.admin)
+        self.client.post(f'{self.url}archive/')
+
+        for user_id in (outsider.pk, inactive.pk):
+            response = self.client.post(
+                f'{self.url}unarchive/', {'restore_user_ids': [user_id]}, format='json',
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, user_id)
+        self.client_obj.refresh_from_db()
+        self.assertFalse(self.client_obj.is_active)
+
+    def test_legacy_archived_client_without_snapshot_cannot_select_restore(self):
+        self._archive()
+        Client.objects.filter(pk=self.client_obj.pk).update(archived_assignee_ids=None)
+        self._as(self.admin)
+        data = self.client.get(f'{self.url}lifecycle/').data
+        self.assertFalse(data['restore_candidates_available'])
+        response = self.client.post(
+            f'{self.url}unarchive/', {'restore_user_ids': [self.member.pk]}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        response = self.client.post(f'{self.url}unarchive/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_unarchive_of_an_active_client_is_a_conflict(self):
         self._as(self.admin)
@@ -145,6 +215,14 @@ class ClientLifecycleApiTests(APITestCase):
         self._as(self.staff)
         response = self.client.delete(self.url)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Client.objects.filter(pk=self.client_obj.pk).exists())
+
+    def test_delete_of_a_recently_archived_client_is_blocked_for_365_days(self):
+        self._as(self.admin)
+        self.client.post(f'{self.url}archive/')
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(any('365' in blocker for blocker in response.data['blockers']))
         self.assertTrue(Client.objects.filter(pk=self.client_obj.pk).exists())
 
     def test_delete_of_an_active_client_is_blocked(self):

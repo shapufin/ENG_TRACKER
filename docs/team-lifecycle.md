@@ -11,21 +11,22 @@ A team is retired by **archiving** it, the same idea as a Client (`docs/workflow
 | Step | What happens | Code |
 |---|---|---|
 | Archive `POST users/teams/{id}/archive/` (admin) | Writes `TeamMembershipHistory` for every member, removes the memberships, sets `is_active=False`, `archived_at`, `archived_by`, audits. Records of those members are untouched. `team_leader` is kept. | `apps/users/services/team_lifecycle.py` |
-| Unarchive `POST .../unarchive/` | Reactivates. Members are **not** restored. Refused with 409 and `blockers` while the parent team is still archived (`unarchive_blockers`), so an active team never sits under an archived parent. | same |
-| Lifecycle `GET .../lifecycle/` | Counts, blockers, last activity, purge date for the dialog. | same |
-| Delete `DELETE users/teams/{id}/` | `409 {detail, blockers, counts, cascade_counts}` unless allowed (below). Never a 500. | `TeamViewSet.destroy` |
-| Purge | `purge_team(team, request)`: archived for **365 days**, no team activity in 365 days, no CASCADE dependents, no active sub-teams, and the **year it was archived in is closed** (`ClosedYear`). When the year-close plugin is disabled the year can never close, so the purge only waits for that year to have ended. Command: `manage.py purge_archived_teams [--dry-run]`; it reports every skipped team with its blockers (also purges expired detached workspaces). | `team_lifecycle.purge_team` |
+| Unarchive `POST .../unarchive/` | Reactivates. The reviewed `{"restore_user_ids": [...]}` selection re-adds only active accounts whose latest membership history row belongs to the current archive. Memberships keep their saved join date. A former primary is restored only if the profile has no current primary. Invalid selections return 400. An archived parent blocks restoration with 409. | same |
+| Lifecycle `GET .../lifecycle/` | Counts, blockers (incl. `unarchive_blockers`), `restore_candidates` (+`restore_candidates_available`), `workspace_sharing` (calendar group, workspace id, public flag, allowed-user count), last activity, purge date for the dialog. | same |
+| Delete `DELETE users/teams/{id}/` | `409 {detail, blockers, counts, cascade_counts}` unless allowed (below). An archived team also waits out the same **365-day restore window** as a purge (`archive_retention_blockers`, fail-closed on a missing `archived_at`). Never a 500. | `TeamViewSet.destroy` |
+| Purge | `purge_team(team, request)` requires **365 days** since archive and since the last team activity, the same retained-dependency checks as direct delete (`protected_record_counts`), and a closed archive year (`ClosedYear`). When the year-close plugin is disabled, the archive year must have ended. `manage.py purge_archived_teams [--dry-run]` reports skipped teams and their blockers and also handles expired detached workspaces. | `team_lifecycle.purge_team` |
 
 **Archive is refused (409 `blockers`) when:** the team has active sub-teams (`parent_team` drives
 Manager-to-Line Manager inheritance), a member would be left with no other active team and no
 `italian_tl`/`albanian_tl` while having a pending leave/overtime/standby request, or the team leader has an
 open HBPR assignment.
 
-**Delete is allowed only for** a never-used team (no members now or before, no history, no metric with
-`team_size > 0`, no sub-teams, no Control Room scope, no workspace holding holidays). Any used team must be
-archived first. A zero-size engagement row never blocks. Every CASCADE reverse relation of `Team` counts as a
-blocker, so a delete can never silently take rows with it (this is how `ControlRoomTeamScope` is covered
-without core importing the plugin).
+An unused active team can be deleted if it has no retained dependents. A used team must first be
+archived. Direct deletion, scheduled purge and Site Backup's `delete_missing` refuse to remove
+archived teams until 365 days after `archived_at`. A missing archive date blocks deletion.
+Direct deletion and scheduled purge also check for every child team, workspace holidays,
+engagement metrics with `team_size > 0`, retained evidence and CASCADE dependents such as
+Control Room scopes. Labeled membership history can survive as detached rows.
 
 **Archived teams** are hidden from the default team list (`?is_active=false` shows only archived, `all` both),
 from `list_for_reports`, `root_teams` and the parent-team picker. They reject new members on every entry
@@ -77,6 +78,10 @@ create, importer, `_assign_team_to_profile`):
 
 ## 4. Metrics freeze
 
+HR reports that filter by team use current membership even for historical date ranges.
+Archiving or restoring a member can change which rows appear under a team filter for
+an earlier period. Membership history supports the restore review.
+
 Month M's engagement and scorecard metrics are provisional until **00:00 on `METRICS_FREEZE_DAY` (default 10)
 of M+1, Europe/Tirane** (`core/utils/metrics_freeze.py`), then immutable. Why the 10th: OT/standby work dates
 can be created until 00:00 on the 2nd of M+1 (`work_date_cutoff`) and approvals are exempt from the monthly
@@ -111,18 +116,23 @@ A row computed earlier gets exactly one last recompute, then stops.
 | Scorecard month freeze | scheduler job `freeze_scorecard_months` (needs the `scheduler` service) | hourly, no-op once the latest frozen month is done |
 | Archived team + detached workspace purge | `purge_archived_teams [--dry-run]` | monthly cron; opt-in, never at boot (workflow-invariants item 17); skips any team with blockers |
 
-After pulling: `py -3.14 manage.py migrate` (users 0024-0025, dashboard 0013, analytics 0011, engagement
-0004, tl_scorecard 0006); confirm `showmigrations` has no `[ ]`.
+After pulling, apply pending migrations and confirm `showmigrations` has no `[ ]`.
+The Client migration `overtime.0012_client_archive_restore` uses `updated_at` for legacy
+archive dates. Archived clients created before snapshots require manual assignments
+after restore.
 
 ## 6. Frontend
 
 - **Teams page** (`/admin/teams`): a Status chip row (Active / Archived / All, default Active) over one dataset
   loaded with `?is_active=all`; row actions Edit, Archive, Delete for active teams and Edit, Restore, Data for
   archived ones; an "Archived" badge in the name column. Archive opens `ArchiveTeamDialog` (live member count and
-  the server's archive blockers; confirm disabled while any exist). **Data** opens `TeamLifecycleDialog`
-  (members, archived on, purge-eligible date, last activity, records kept, what a delete would detach, delete
-  blockers, and a delete that needs the typed team code). Archive follows the row to the Archived view and
-  Restore back to Active, like Clients. A 409 on delete or archive shows the server's `blockers` in a toast.
+  the server's archive blockers; confirm disabled while any exist). **Data** and **Restore** both open
+  `TeamLifecycleDialog` (members, archived on, purge-eligible date, last activity, records kept, what a delete
+  would detach, delete blockers, the reviewed member-restore checklist with joined date / primary-team flags,
+  the workspace-sharing summary, `unarchive_blockers`, and a delete that needs the typed team code). Restore
+  sends only the ticked `restore_user_ids`; an empty selection restores the team alone. Archive follows the row
+  to the Archived view and Restore back to Active, like Clients. A 409 on delete or archive shows the server's
+  `blockers` in a toast.
   Mutations invalidate `["admin","teams"]`, `["admin","calendar-groups"]`, `["admin","users"]`,
   `["admin","profiles"]` (the Users page rows) and `["admin","user-stats"]`. A 409 on Restore (parent team still
   archived) shows the server's `blockers` too. Client archive invalidates `["admin","profiles"]` for the same reason.

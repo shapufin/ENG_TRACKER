@@ -21,3 +21,17 @@ def get_client_ip(request: HttpRequest) -> str:
         # Take the last entry — the one appended by our trusted nginx.
         return xff.split(',')[-1].strip()
     return request.META.get('REMOTE_ADDR', '')
+
+
+def parse_restore_user_ids(request) -> list[int]:
+    """Optional selected User IDs for an archive restore; absent means restore none."""
+    from rest_framework.exceptions import ValidationError
+
+    raw = request.data.get('restore_user_ids')
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or any(
+        not isinstance(user_id, int) or isinstance(user_id, bool) for user_id in raw
+    ):
+        raise ValidationError({'restore_user_ids': 'Must be a list of user IDs.'})
+    return sorted(set(raw))

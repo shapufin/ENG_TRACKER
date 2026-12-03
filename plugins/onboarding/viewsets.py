@@ -215,10 +215,11 @@ class OnboardingClientViewSet(PluginPermissionMixin, viewsets.ViewSet):
         })
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def purge(self, request, pk=None):
         """Delete the client's folders, documents and files. The client and its records stay."""
         self._require_superuser(request)
-        client = get_object_or_404(Client, pk=pk)
+        client = get_object_or_404(Client.objects.select_for_update(), pk=pk)
         blockers = purge.purge_blockers(client)
         if blockers:
             return Response(

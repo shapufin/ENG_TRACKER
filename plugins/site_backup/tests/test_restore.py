@@ -144,6 +144,77 @@ class DeleteMissingProtectedRowTests(TestCase):
         self.assertTrue(Client.objects.filter(pk=client.pk).exists())
         self.assertEqual(OvertimeLog.objects.count(), 1)
 
+    def test_delete_missing_recently_archived_client_is_a_restore_error(self):
+        import datetime as dt
+
+        from django.utils import timezone
+
+        from apps.overtime.models.core import Client
+
+        admin = User.objects.create_user(username='admin', password='x', is_superuser=True)
+        with tempfile.TemporaryDirectory() as media:
+            with override_settings(MEDIA_ROOT=media):
+                record = backup_service.create_backup(admin, include_media=False)
+                client = Client.objects.create(
+                    name='Recent', code='REC', is_active=False,
+                    archived_at=timezone.now() - dt.timedelta(days=10),
+                )
+                with record.file.open('rb') as fh:
+                    with self.assertRaises(restore_service.RestoreError):
+                        restore_service.commit(
+                            fh,
+                            approved_models=['overtime.client'],
+                            delete_missing_models=['overtime.client'],
+                            confirmed=True,
+                            user=admin,
+                        )
+        self.assertTrue(Client.objects.filter(pk=client.pk).exists())
+
+    def test_delete_missing_active_client_keeps_existing_behavior(self):
+        from apps.overtime.models.core import Client
+
+        admin = User.objects.create_user(username='admin', password='x', is_superuser=True)
+        with tempfile.TemporaryDirectory() as media:
+            with override_settings(MEDIA_ROOT=media):
+                record = backup_service.create_backup(admin, include_media=False)
+                client = Client.objects.create(name='Live', code='LIVE', is_active=True)
+                with record.file.open('rb') as fh:
+                    result = restore_service.commit(
+                        fh,
+                        approved_models=['overtime.client'],
+                        delete_missing_models=['overtime.client'],
+                        confirmed=True,
+                        user=admin,
+                    )
+        self.assertEqual(result['deleted']['overtime.client'], 1)
+        self.assertFalse(Client.objects.filter(pk=client.pk).exists())
+
+    def test_delete_missing_recently_archived_team_is_a_restore_error(self):
+        import datetime as dt
+
+        from django.utils import timezone
+
+        from apps.users.models import Team
+
+        admin = User.objects.create_user(username='admin', password='x', is_superuser=True)
+        with tempfile.TemporaryDirectory() as media:
+            with override_settings(MEDIA_ROOT=media):
+                record = backup_service.create_backup(admin, include_media=False)
+                team = Team.objects.create(
+                    name='Recent', code='REC', is_active=False,
+                    archived_at=timezone.now() - dt.timedelta(days=10),
+                )
+                with record.file.open('rb') as fh:
+                    with self.assertRaises(restore_service.RestoreError):
+                        restore_service.commit(
+                            fh,
+                            approved_models=['users.team'],
+                            delete_missing_models=['users.team'],
+                            confirmed=True,
+                            user=admin,
+                        )
+        self.assertTrue(Team.objects.filter(pk=team.pk).exists())
+
 
 class FieldFidelityRoundTripTests(TestCase):
     """Prove every field type actually round-trips, not just PK/existence.
