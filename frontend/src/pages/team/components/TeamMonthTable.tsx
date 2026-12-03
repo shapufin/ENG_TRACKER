@@ -155,7 +155,10 @@ export const TeamMonthTable = <T extends GroupableRow>({
   });
 
   const rowsById = useMemo(
-    () => new Map(table.getRowModel().rows.map((row) => [row.id, row])),
+    // Pre-paginated: this table renders every row itself and only uses the row model
+    // for row state, so a section must never lose rows to the paginated slice
+    // (TanStack's default pageSize is 10; newer rows can consume the full page).
+    () => new Map(table.getPrePaginatedRowModel().rows.map((row) => [row.id, row])),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- row model is stable per data/selection change
     [table, allRows, rowSelection]
   );
