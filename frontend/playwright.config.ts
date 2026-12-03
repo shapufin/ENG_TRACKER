@@ -6,7 +6,8 @@ export default defineConfig({
   // `vite preview` (playwright.pwa.config.ts). The dev server has no offline app shell.
   testIgnore: ["**/pwa.spec.ts", "**/offline-data.spec.ts"],
   fullyParallel: false,
-  retries: process.env.CI ? 2 : 0,
+  // One retry in CI: enough to absorb flakes, halves the worst-case timeout cost.
+  retries: process.env.CI ? 1 : 0,
   // CI e2e runs on SQLite (settings_e2e): parallel workers hit "database is locked".
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? "github" : "list",
