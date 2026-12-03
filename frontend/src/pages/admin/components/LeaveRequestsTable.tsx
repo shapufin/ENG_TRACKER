@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { leaveDaysLabel } from "@/components/leave/leaveDuration";
 import { Badge } from "@/components/ui/badge";
+import { toneSurfaceClass } from "@/components/ui/tone";
 import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
 import { DataTable } from "@/components/ui/DataTable";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
@@ -196,9 +197,7 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
           <Badge
             variant={row.original.request_type === "vacation" ? "default" : "secondary"}
             className={
-              row.original.request_type === "recovery_holiday"
-                ? "bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300"
-                : undefined
+              row.original.request_type === "recovery_holiday" ? toneSurfaceClass.accent : undefined
             }
           >
             {row.original.request_type === "vacation" ? (

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { toneSurfaceClass } from "@/components/ui/tone";
 import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
 import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -221,7 +222,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                             variant={req.request_type === "vacation" ? "default" : "secondary"}
                             className={
                               req.request_type === "recovery_holiday"
-                                ? "bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300"
+                                ? toneSurfaceClass.accent
                                 : undefined
                             }
                           >
