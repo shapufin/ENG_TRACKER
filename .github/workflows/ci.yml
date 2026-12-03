@@ -235,15 +235,14 @@ jobs:
       DJANGO_SETTINGS_MODULE: config.settings_e2e
     steps:
       - uses: actions/checkout@v4
-      # The Playwright noble image lacks lsb_release, which setup-python's pip
-      # cache needs to resolve the distro. ~10 s apt install keeps the cache.
+      # NOTE: no `cache:` on setup-python — inside a job container the pip cache
+      # probe spawns `/__t/.../bin/pip` which does not exist (ENOENT). The apt
+      # lsb-release step is kept as cheap insurance for other lsb_release calls.
       - name: Install lsb-release
         run: apt-get update && apt-get install -y lsb-release
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements.txt
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
