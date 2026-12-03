@@ -1,7 +1,8 @@
 import { toast } from "sonner";
-import React, { useCallback, useEffect, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTeamManagement } from "@/hooks/useTeamManagement";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { AnimatePresence } from "framer-motion";
 import { PageShell } from "@/components/layout/PageShell";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -58,6 +59,9 @@ import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { LAYOUT_ID } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { RowSelectionState } from "@tanstack/react-table";
+
+/** Any row the Team Overview table can render, whichever tab is active. */
+type TeamRow = DayGroupedOvertimeLog | StandbyRotationLog | ClusteredLeaveRequest;
 
 // eslint-disable-next-line react-refresh/only-export-components -- card spec shared with the card-id guard test
 export const TEAM_OVERTIME_CARD = {
@@ -165,7 +169,9 @@ const TeamManagementPage: React.FC = () => {
     leaveRequests,
     teamMembers,
     teamBalances,
-    isLoading,
+    isLoadingOvertime,
+    isLoadingStandby,
+    isLoadingLeave,
     otApproveMutation,
     otRejectMutation,
     sbApproveMutation,
@@ -183,6 +189,10 @@ const TeamManagementPage: React.FC = () => {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  // 250 ms debounce: filtering re-renders every rendered row, so filtering on
+  // each keystroke made typing the slowest interaction on large teams.
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 250);
+  const isSearchDebouncing = searchQuery !== debouncedSearchQuery;
   const [filterTeam, setFilterTeam] = useState("all");
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [groupingByTab, setGroupingByTab] = useState<
@@ -262,7 +272,7 @@ const TeamManagementPage: React.FC = () => {
     filterTeam,
     dateFrom,
     dateTo,
-    searchQuery
+    debouncedSearchQuery
   );
 
   const displayOvertime = useMemo(
@@ -365,64 +375,100 @@ const TeamManagementPage: React.FC = () => {
     []
   );
 
+  // Keep the values the wrappers read in refs so the wrapper objects stay
+  // identical between renders. `useMutation` returns a new object every render,
+  // and an unstable `mutate` invalidated every column memo downstream of it.
+  const otApproveState = useRef({
+    displayOvertime,
+    isGroupedMutating,
+    mutate: otApproveMutation.mutate,
+  });
+  const sbApproveState = useRef({
+    displayStandby,
+    isGroupedMutating,
+    mutate: sbApproveMutation.mutate,
+  });
+  useEffect(() => {
+    otApproveState.current = {
+      displayOvertime,
+      isGroupedMutating,
+      mutate: otApproveMutation.mutate,
+    };
+  }, [displayOvertime, isGroupedMutating, otApproveMutation.mutate]);
+  useEffect(() => {
+    sbApproveState.current = {
+      displayStandby,
+      isGroupedMutating,
+      mutate: sbApproveMutation.mutate,
+    };
+  }, [displayStandby, isGroupedMutating, sbApproveMutation.mutate]);
+
+  const wrappedOtApproveMutate = useCallback(
+    (id: number) => {
+      const { displayOvertime: rows, isGroupedMutating: mutating, mutate } = otApproveState.current;
+      const target = rows.find((l) => l.id === id) as DayGroupedOvertimeLog | undefined;
+      if (target?.blocks && target.blocks.length > 1) {
+        const ids = pendingIdsOf(target);
+        if (ids.length === 0 || mutating) return;
+        setIsGroupedMutating(true);
+        overtimeService
+          .bulkApprove(ids)
+          .then((res) => {
+            queryClient.invalidateQueries({ queryKey: ["team", "overtime"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            if (res?.failed_ids?.length) {
+              toast.warning(`${res.failed_ids.length} block(s) could not be approved.`);
+            }
+          })
+          .catch(() => toast.error("Could not approve this day. Refresh and try again."))
+          .finally(() => setIsGroupedMutating(false));
+      } else {
+        mutate(id);
+      }
+    },
+    [queryClient]
+  );
+
+  const wrappedSbApproveMutate = useCallback(
+    (id: number) => {
+      const { displayStandby: rows, isGroupedMutating: mutating, mutate } = sbApproveState.current;
+      const target = rows.find((l) => l.id === id) as StandbyRotationLog | undefined;
+      if (target?.segment_ids && target.segment_ids.length > 1) {
+        const ids = pendingIdsOf(target);
+        if (ids.length === 0 || mutating) return;
+        setIsGroupedMutating(true);
+        standbyService
+          .bulkApprove(ids)
+          .then((res) => {
+            queryClient.invalidateQueries({ queryKey: ["team", "standby"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            if (res?.failed_ids?.length) {
+              toast.warning(`${res.failed_ids.length} shift(s) could not be approved.`);
+            }
+          })
+          .catch(() => toast.error("Could not approve this rotation. Refresh and try again."))
+          .finally(() => setIsGroupedMutating(false));
+      } else {
+        mutate(id);
+      }
+    },
+    [queryClient]
+  );
+
   const wrappedOtApprove = useMemo(
     () => ({
-      ...otApproveMutation,
+      mutate: wrappedOtApproveMutate,
       isPending: otApproveMutation.isPending || isGroupedMutating,
-      mutate: (id: number) => {
-        const target = displayOvertime.find((l) => l.id === id) as
-          | DayGroupedOvertimeLog
-          | undefined;
-        if (target?.blocks && target.blocks.length > 1) {
-          const ids = pendingIdsOf(target);
-          if (ids.length === 0 || isGroupedMutating) return;
-          setIsGroupedMutating(true);
-          overtimeService
-            .bulkApprove(ids)
-            .then((res) => {
-              queryClient.invalidateQueries({ queryKey: ["team", "overtime"] });
-              queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-              if (res?.failed_ids?.length) {
-                toast.warning(`${res.failed_ids.length} block(s) could not be approved.`);
-              }
-            })
-            .catch(() => toast.error("Could not approve this day. Refresh and try again."))
-            .finally(() => setIsGroupedMutating(false));
-        } else {
-          otApproveMutation.mutate(id);
-        }
-      },
     }),
-    [otApproveMutation, displayOvertime, queryClient, isGroupedMutating]
+    [wrappedOtApproveMutate, otApproveMutation.isPending, isGroupedMutating]
   );
 
   const wrappedSbApprove = useMemo(
     () => ({
-      ...sbApproveMutation,
+      mutate: wrappedSbApproveMutate,
       isPending: sbApproveMutation.isPending || isGroupedMutating,
-      mutate: (id: number) => {
-        const target = displayStandby.find((l) => l.id === id) as StandbyRotationLog | undefined;
-        if (target?.segment_ids && target.segment_ids.length > 1) {
-          const ids = pendingIdsOf(target);
-          if (ids.length === 0 || isGroupedMutating) return;
-          setIsGroupedMutating(true);
-          standbyService
-            .bulkApprove(ids)
-            .then((res) => {
-              queryClient.invalidateQueries({ queryKey: ["team", "standby"] });
-              queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-              if (res?.failed_ids?.length) {
-                toast.warning(`${res.failed_ids.length} shift(s) could not be approved.`);
-              }
-            })
-            .catch(() => toast.error("Could not approve this rotation. Refresh and try again."))
-            .finally(() => setIsGroupedMutating(false));
-        } else {
-          sbApproveMutation.mutate(id);
-        }
-      },
     }),
-    [sbApproveMutation, displayStandby, queryClient, isGroupedMutating]
+    [wrappedSbApproveMutate, sbApproveMutation.isPending, isGroupedMutating]
   );
 
   const { getOvertimeColumns, getStandbyColumns, getLeaveColumns } = useTeamColumns(
@@ -454,7 +500,7 @@ const TeamManagementPage: React.FC = () => {
         onView={setSelectedRecord}
       />
     ),
-    [otApproveMutation, isGroupedMutating, handleReject]
+    [otApproveMutation.mutate, otApproveMutation.isPending, isGroupedMutating, handleReject]
   );
   const toggleExpandedRow = useCallback(
     (id: string) => setExpandedRowId((prev) => (prev === id ? null : id)),
@@ -524,10 +570,17 @@ const TeamManagementPage: React.FC = () => {
     const idSet = new Set(rowIds);
     setRowSelection((prev) => {
       const next: RowSelectionState = {};
+      let changed = false;
       for (const [k, v] of Object.entries(prev)) {
-        if (v && !idSet.has(k)) next[k] = v;
+        if (v && idSet.has(k)) {
+          changed = true;
+          continue;
+        }
+        if (v) next[k] = v;
       }
-      return next;
+      // Returning `prev` keeps the selection identity, so collapsing a section
+      // with nothing selected does not re-render every row in the table.
+      return changed ? next : prev;
     });
   }, []);
 
@@ -617,6 +670,42 @@ const TeamManagementPage: React.FC = () => {
     );
   }, [activeTab, displayOvertime, displayStandby, displayLeaves, isRangeMode]);
 
+  // Derived from the same memoized arrays the table renders, and memoized so a
+  // single checkbox click does not re-scan every row three times per render.
+  const activeRows = useMemo<TeamRow[]>(
+    () =>
+      activeTab === "overtime"
+        ? displayOvertime
+        : activeTab === "standby"
+          ? displayStandby
+          : displayLeaves,
+    [activeTab, displayOvertime, displayStandby, displayLeaves]
+  );
+  const activeFilteredRows = useMemo<TeamRow[]>(
+    () =>
+      activeTab === "overtime"
+        ? filteredOvertime
+        : activeTab === "standby"
+          ? filteredStandby
+          : filteredLeaves,
+    [activeTab, filteredOvertime, filteredStandby, filteredLeaves]
+  );
+  const activeSelectedRows = useMemo(
+    () => activeRows.filter((r) => rowSelection[r.id.toString()]),
+    [activeRows, rowSelection]
+  );
+  const selectedPendingCount = useMemo(
+    () => selectedPendingRecordIds(activeRows, rowSelection).length,
+    [activeRows, rowSelection]
+  );
+  const bulkTargetIds = useMemo(
+    () =>
+      confirmAction?.action === "delete"
+        ? selectedRecordIds(activeRows, rowSelection)
+        : selectedPendingRecordIds(activeRows, rowSelection),
+    [confirmAction?.action, activeRows, rowSelection]
+  );
+
   if (!canManageTeam) {
     return (
       <PageShell title="Team Overview">
@@ -631,23 +720,6 @@ const TeamManagementPage: React.FC = () => {
     );
   }
 
-  const activeRows =
-    activeTab === "overtime"
-      ? displayOvertime
-      : activeTab === "standby"
-        ? displayStandby
-        : displayLeaves;
-  const activeFilteredRows =
-    activeTab === "overtime"
-      ? filteredOvertime
-      : activeTab === "standby"
-        ? filteredStandby
-        : filteredLeaves;
-  const activeSelectedRows = activeRows.filter((r) => rowSelection[r.id.toString()]);
-  const bulkTargetIds =
-    confirmAction?.action === "delete"
-      ? selectedRecordIds(activeRows, rowSelection)
-      : selectedPendingRecordIds(activeRows, rowSelection);
   const rangeGroupLabel =
     activeTab === "overtime" ? "By Day" : activeTab === "standby" ? "By Rotation" : "By Month";
 
@@ -668,6 +740,7 @@ const TeamManagementPage: React.FC = () => {
             filteredRows={activeFilteredRows}
             selectedRows={activeSelectedRows}
             onOpenReportDialog={() => setExportOpen(true)}
+            disabled={isSearchDebouncing}
           />
         </div>
       }
@@ -787,7 +860,7 @@ const TeamManagementPage: React.FC = () => {
             {selectedCount > 0 && (
               <TeamBulkOperationsPanel
                 selectedCount={selectedCount}
-                pendingSelectedCount={selectedPendingRecordIds(activeRows, rowSelection).length}
+                pendingSelectedCount={selectedPendingCount}
                 onClear={() => setRowSelection({})}
                 onApprove={() => handleBulkAction("approve", selectedCount)}
                 onReject={() => handleBulkAction("reject", selectedCount)}
@@ -801,7 +874,7 @@ const TeamManagementPage: React.FC = () => {
           </AnimatePresence>
 
           <TabsContent value="overtime">
-            <LoadingStateWrapper isLoading={isLoading}>
+            <LoadingStateWrapper isLoading={isLoadingOvertime}>
               <TeamGroupedTables
                 rows={displayOvertime}
                 columnsBuilder={overtimeColumnsBuilder}
@@ -817,6 +890,7 @@ const TeamManagementPage: React.FC = () => {
                 footer={tableFooter}
                 onResetFilters={handleResetFilters}
                 enableRowSelection
+                rowSelectionDisabled={isSearchDebouncing}
                 rowSelection={rowSelection}
                 onRowSelectionChange={setRowSelection}
                 buildSections={buildOvertimeSections}
@@ -829,7 +903,7 @@ const TeamManagementPage: React.FC = () => {
             </LoadingStateWrapper>
           </TabsContent>
           <TabsContent value="standby">
-            <LoadingStateWrapper isLoading={isLoading}>
+            <LoadingStateWrapper isLoading={isLoadingStandby}>
               <TeamGroupedTables
                 rows={displayStandby}
                 columnsBuilder={standbyColumnsBuilder}
@@ -845,6 +919,7 @@ const TeamManagementPage: React.FC = () => {
                 footer={tableFooter}
                 onResetFilters={handleResetFilters}
                 enableRowSelection
+                rowSelectionDisabled={isSearchDebouncing}
                 rowSelection={rowSelection}
                 onRowSelectionChange={setRowSelection}
                 buildSections={buildStandbySections}
@@ -853,7 +928,7 @@ const TeamManagementPage: React.FC = () => {
             </LoadingStateWrapper>
           </TabsContent>
           <TabsContent value="leave">
-            <LoadingStateWrapper isLoading={isLoading}>
+            <LoadingStateWrapper isLoading={isLoadingLeave}>
               <TeamGroupedTables
                 rows={displayLeaves}
                 columnsBuilder={leaveColumnsBuilder}
@@ -869,6 +944,7 @@ const TeamManagementPage: React.FC = () => {
                 footer={tableFooter}
                 onResetFilters={handleResetFilters}
                 enableRowSelection
+                rowSelectionDisabled={isSearchDebouncing}
                 rowSelection={rowSelection}
                 onRowSelectionChange={setRowSelection}
                 buildSections={buildLeaveSections}

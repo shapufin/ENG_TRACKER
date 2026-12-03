@@ -23,6 +23,7 @@ interface TeamExportMenuProps {
   selectedRows: readonly ExportRow[];
   /** Opens the server-side Excel report dialog (all records, any range). */
   onOpenReportDialog: () => void;
+  disabled?: boolean;
 }
 
 export const TeamExportMenu = ({
@@ -30,6 +31,7 @@ export const TeamExportMenu = ({
   filteredRows,
   selectedRows,
   onOpenReportDialog,
+  disabled = false,
 }: TeamExportMenuProps) => {
   const selectedCount = selectedRows.length;
   // Dialog-opening actions must wait for the menu to finish closing, or the
@@ -38,7 +40,7 @@ export const TeamExportMenu = ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="control-sm" className="gap-1.5">
+        <Button variant="outline" size="control-sm" className="gap-1.5" disabled={disabled}>
           <Download className="h-3.5 w-3.5" />
           <span>Export</span>
           <ChevronDown className="h-3.5 w-3.5 opacity-60" />

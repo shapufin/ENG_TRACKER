@@ -46,6 +46,7 @@ interface TeamMonthTableProps<T extends GroupableRow> {
   sections: MonthlyTableSection<T>[];
   columns: AppColumnDef<T>[];
   enableRowSelection?: boolean;
+  rowSelectionDisabled?: boolean;
   rowSelection?: RowSelectionState;
   onRowSelectionChange?: OnChangeFn<RowSelectionState>;
   mobileCard?: DataTableCardSpec;
@@ -80,6 +81,13 @@ const cellTitle = (value: unknown) =>
 const SELECTION_COLUMN_WIDTH = 44;
 /** TanStack's default column size, for defs that set none. */
 const DEFAULT_COLUMN_SIZE = 150;
+/**
+ * Rows rendered per open section before the "Show all" affordance. Sections are
+ * unpaginated by design (a month or team keeps its rows together), but mounting
+ * a whole multi-year history at once is what made grouping and accordion
+ * toggles slow, so an open section starts with this window.
+ */
+const SECTION_INITIAL_ROWS = 100;
 
 /**
  * Team Overview month-grouped table: ONE table whose month sections are
@@ -90,6 +98,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
   sections,
   columns,
   enableRowSelection = false,
+  rowSelectionDisabled = false,
   rowSelection,
   onRowSelectionChange,
   mobileCard,
@@ -105,6 +114,8 @@ export const TeamMonthTable = <T extends GroupableRow>({
   const allRows = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
   // Explicit user choices only; absent key = default (newest month open, older months closed).
   const [collapseOverrides, setCollapseOverrides] = useState<Record<string, boolean>>({});
+  // Sections whose progressive row window the user has opened fully.
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
   const showCards = useMediaQuery(MOBILE_CARD_QUERY) && Boolean(mobileCard);
 
@@ -154,25 +165,36 @@ export const TeamMonthTable = <T extends GroupableRow>({
     getRowId: getRowIdString,
   });
 
-  const rowsById = useMemo(
-    // Pre-paginated: this table renders every row itself and only uses the row model
-    // for row state, so a section must never lose rows to the paginated slice
-    // (TanStack's default pageSize is 10; newer rows can consume the full page).
-    () => new Map(table.getPrePaginatedRowModel().rows.map((row) => [row.id, row])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- row model is stable per data/selection change
-    [table, allRows, rowSelection]
-  );
+  // `getPrePaginatedRowModel()` is memoized by TanStack on the data and filter
+  // state, so the row model (and this map) keeps its identity across renders
+  // that only toggle an accordion section. Keying it on `table` rebuilt the map
+  // — and every section's row array — on every render.
+  const rowModel = table.getPrePaginatedRowModel();
+  const rowsById = useMemo(() => new Map(rowModel.rows.map((row) => [row.id, row])), [rowModel]);
 
   const toggleSection = useCallback(
     (section: MonthlyTableSection<T>, isCollapsed: boolean) => {
       setCollapseOverrides((prev) => ({ ...prev, [section.key]: !isCollapsed }));
-      if (!isCollapsed && onSectionCollapse) {
-        const ids = section.rows.map(getRowIdString);
-        if (ids.length > 0) onSectionCollapse(ids);
+      if (!isCollapsed) {
+        // Collapsing resets the progressive window so re-opening stays cheap.
+        setExpandedSections((prev) => {
+          if (!prev[section.key]) return prev;
+          const next = { ...prev };
+          delete next[section.key];
+          return next;
+        });
+        if (onSectionCollapse) {
+          const ids = section.rows.map(getRowIdString);
+          if (ids.length > 0) onSectionCollapse(ids);
+        }
       }
     },
     [onSectionCollapse]
   );
+
+  const showAllRows = useCallback((key: string) => {
+    setExpandedSections((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  }, []);
 
   const sectionRows = useCallback(
     (section: MonthlyTableSection<T>): AppRow<T>[] =>
@@ -197,6 +219,9 @@ export const TeamMonthTable = <T extends GroupableRow>({
         {sections.map((section, index) => {
           const collapsed = isSectionCollapsed(section, index);
           const appRows = sectionRows(section);
+          const showAll = expandedSections[section.key] ?? false;
+          const visibleRows = showAll ? appRows : appRows.slice(0, SECTION_INITIAL_ROWS);
+          const hiddenCount = appRows.length - visibleRows.length;
           return (
             <div key={section.key}>
               <button
@@ -220,14 +245,17 @@ export const TeamMonthTable = <T extends GroupableRow>({
               </button>
               {!collapsed && (
                 <DataTableCards
-                  rows={appRows}
+                  rows={visibleRows}
                   spec={mobileCard}
                   emptyMessage="No results found."
                   enableRowSelection={enableRowSelection}
-                  allSelected={appRows.length > 0 && appRows.every((r) => r.getIsSelected())}
+                  rowSelectionDisabled={rowSelectionDisabled}
+                  allSelected={
+                    visibleRows.length > 0 && visibleRows.every((r) => r.getIsSelected())
+                  }
                   onToggleAll={
                     enableRowSelection
-                      ? (value) => appRows.forEach((r) => r.toggleSelected(value))
+                      ? (value) => visibleRows.forEach((r) => r.toggleSelected(value))
                       : undefined
                   }
                   canExpandRow={canExpandRow}
@@ -235,6 +263,18 @@ export const TeamMonthTable = <T extends GroupableRow>({
                   expandedRowId={expandedRowId}
                   onToggleExpand={onToggleExpand}
                 />
+              )}
+              {!collapsed && hiddenCount > 0 && (
+                <div className="px-4 py-2">
+                  <button
+                    type="button"
+                    onClick={() => showAllRows(section.key)}
+                    aria-label={`Show all ${appRows.length} entries in ${section.title}`}
+                    className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors"
+                  >
+                    Show all {appRows.length} entries
+                  </button>
+                </div>
               )}
             </div>
           );
@@ -295,6 +335,11 @@ export const TeamMonthTable = <T extends GroupableRow>({
         {sections.map((section, index) => {
           const collapsed = isSectionCollapsed(section, index);
           const sectionTableRows = sectionRows(section);
+          const showAll = expandedSections[section.key] ?? false;
+          const visibleRows = showAll
+            ? sectionTableRows
+            : sectionTableRows.slice(0, SECTION_INITIAL_ROWS);
+          const hiddenCount = sectionTableRows.length - visibleRows.length;
           const selectedCount = sectionTableRows.filter((r) => r.getIsSelected()).length;
           const allSelected =
             sectionTableRows.length > 0 && selectedCount === sectionTableRows.length;
@@ -311,7 +356,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                         sectionTableRows.forEach((r) => r.toggleSelected(!allSelected))
                       }
                       aria-label={`Select all in ${section.title}`}
-                      disabled={collapsed}
+                      disabled={collapsed || rowSelectionDisabled}
                     />
                   </td>
                 )}
@@ -346,7 +391,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                 </th>
               </tr>
               {!collapsed &&
-                sectionTableRows.map((row) => {
+                visibleRows.map((row) => {
                   const isSelected = enableRowSelection ? row.getIsSelected() : false;
                   const rowExpandable = expandable && canExpandRow!(row.original);
                   const isExpanded = rowExpandable && row.id === expandedRowId;
@@ -386,6 +431,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                               checked={isSelected}
                               onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
                               aria-label="Select row"
+                              disabled={rowSelectionDisabled}
                             />
                           </td>
                         )}
@@ -448,6 +494,20 @@ export const TeamMonthTable = <T extends GroupableRow>({
                     </React.Fragment>
                   );
                 })}
+              {!collapsed && hiddenCount > 0 && (
+                <tr>
+                  <td colSpan={expandedColSpan} className="px-3 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => showAllRows(section.key)}
+                      aria-label={`Show all ${sectionTableRows.length} entries in ${section.title}`}
+                      className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors"
+                    >
+                      Show all {sectionTableRows.length} entries
+                    </button>
+                  </td>
+                </tr>
+              )}
             </tbody>
           );
         })}

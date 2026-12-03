@@ -157,6 +157,10 @@ export const useTeamManagement = () => {
     teamMembers: teamMembers ?? [],
     teamBalances: teamBalances ?? [],
     isLoading: otLoading || sbLoading || leaveLoading,
+    // Per-tab flags: the visible tab must not wait for the other two datasets.
+    isLoadingOvertime: otLoading,
+    isLoadingStandby: sbLoading,
+    isLoadingLeave: leaveLoading,
     otApproveMutation,
     otRejectMutation,
     sbApproveMutation,

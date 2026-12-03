@@ -136,6 +136,20 @@ export const useTeamColumns = (
   isRangeMode: boolean = false,
   userMetaMap?: Map<number, UserMeta>
 ) => {
+  // `useMutation` returns a fresh object on every render, so depending on the
+  // mutation objects rebuilt all three column arrays on every page render and
+  // invalidated the table's row model (Team Overview freeze, 2026-12-03).
+  // Depend on the stable `mutate` function and the primitive `isPending` flag.
+  const otApproveMutate = otApprove.mutate;
+  const otApprovePending = otApprove.isPending;
+  const otRejectPending = otReject.isPending;
+  const sbApproveMutate = sbApprove.mutate;
+  const sbApprovePending = sbApprove.isPending;
+  const sbRejectPending = sbReject.isPending;
+  const leaveApproveMutate = leaveApprove.mutate;
+  const leaveApprovePending = leaveApprove.isPending;
+  const leaveRejectPending = leaveReject.isPending;
+
   const getOvertimeColumns = useMemo<AppColumnDef<OvertimeLog>[]>(
     () => [
       {
@@ -253,17 +267,17 @@ export const useTeamColumns = (
       {
         ...createTeamActionsColumn<OvertimeLog>({
           onView,
-          approveMutate: (id) => otApprove.mutate(id),
-          approvePending: otApprove.isPending,
+          approveMutate: otApproveMutate,
+          approvePending: otApprovePending,
           onReject: (id) => onReject(id, "overtime"),
-          rejectPending: otReject.isPending,
+          rejectPending: otRejectPending,
         }),
         // Widest row: view + approve + reject icons.
         size: 150,
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
-    [onView, onReject, otApprove, otReject, isRangeMode, userMetaMap]
+    [onView, onReject, otApproveMutate, otApprovePending, otRejectPending, isRangeMode, userMetaMap]
   );
 
   const getStandbyColumns = useMemo<AppColumnDef<StandbyLog>[]>(
@@ -354,16 +368,16 @@ export const useTeamColumns = (
       {
         ...createTeamActionsColumn<StandbyLog>({
           onView,
-          approveMutate: (id) => sbApprove.mutate(id),
-          approvePending: sbApprove.isPending,
+          approveMutate: sbApproveMutate,
+          approvePending: sbApprovePending,
           onReject: (id) => onReject(id, "standby"),
-          rejectPending: sbReject.isPending,
+          rejectPending: sbRejectPending,
         }),
         size: 150,
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
-    [onView, onReject, sbApprove, sbReject, isRangeMode, userMetaMap]
+    [onView, onReject, sbApproveMutate, sbApprovePending, sbRejectPending, isRangeMode, userMetaMap]
   );
 
   const getLeaveColumns = useMemo<AppColumnDef<LeaveRequest>[]>(
@@ -444,16 +458,16 @@ export const useTeamColumns = (
       {
         ...createTeamActionsColumn<LeaveRequest>({
           onView,
-          approveMutate: (id) => leaveApprove.mutate(id),
-          approvePending: leaveApprove.isPending,
+          approveMutate: leaveApproveMutate,
+          approvePending: leaveApprovePending,
           onReject: (id) => onReject(id, "leave"),
-          rejectPending: leaveReject.isPending,
+          rejectPending: leaveRejectPending,
         }),
         size: 150,
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
-    [onView, onReject, leaveApprove, leaveReject, userMetaMap]
+    [onView, onReject, leaveApproveMutate, leaveApprovePending, leaveRejectPending, userMetaMap]
   );
 
   return { getOvertimeColumns, getStandbyColumns, getLeaveColumns };

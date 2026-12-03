@@ -29,6 +29,7 @@ interface DataTableCardsProps<TData extends object> {
   /** Optional CTA rendered inside the empty state (e.g. a "clear filters" Button). */
   emptyStateAction?: React.ReactNode;
   enableRowSelection?: boolean;
+  rowSelectionDisabled?: boolean;
   allSelected?: boolean;
   onToggleAll?: (value: boolean) => void;
   onRowClick?: (row: TData) => void;
@@ -54,6 +55,7 @@ export const DataTableCards = <TData extends object>({
   emptyMessage,
   emptyStateAction,
   enableRowSelection,
+  rowSelectionDisabled = false,
   allSelected,
   onToggleAll,
   onRowClick,
@@ -75,6 +77,7 @@ export const DataTableCards = <TData extends object>({
             checked={allSelected}
             onCheckedChange={(value) => onToggleAll(Boolean(value))}
             aria-label="Select all rows on this page"
+            disabled={rowSelectionDisabled}
           />
           Select all
         </label>
@@ -124,6 +127,7 @@ export const DataTableCards = <TData extends object>({
                   onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
                   onClick={(e) => e.stopPropagation()}
                   aria-label={`Select ${titleText}`}
+                  disabled={rowSelectionDisabled}
                 />
               )}
               <div className="min-w-0 flex-1 space-y-2">

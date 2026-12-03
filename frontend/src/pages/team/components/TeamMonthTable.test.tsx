@@ -149,6 +149,102 @@ describe("TeamMonthTable", () => {
     expect(container.querySelector("[aria-sort]")).toBeNull();
   });
 
+  it("renders an open section's first 100 rows and reveals the rest on demand", () => {
+    const many: MonthlyTableSection<Row>[] = [
+      {
+        key: "2026-11",
+        title: "November 2026",
+        rows: Array.from({ length: 130 }, (_, i) => ({
+          id: i + 1,
+          user: i + 1,
+          user_name: `Person ${i + 1}`,
+          status: "approved",
+        })),
+      },
+    ];
+    render(<TeamMonthTable sections={many} columns={columns} defaultOpenAll />);
+
+    expect(screen.getByText("Person 1")).toBeInTheDocument();
+    expect(screen.getByText("Person 100")).toBeInTheDocument();
+    expect(screen.queryByText("Person 101")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all 130 entries in November 2026" }));
+
+    expect(screen.getByText("Person 130")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Show all 130 entries in November 2026" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("collapsing a section resets its progressive row window", () => {
+    const many: MonthlyTableSection<Row>[] = [
+      {
+        key: "2026-11",
+        title: "November 2026",
+        rows: Array.from({ length: 130 }, (_, i) => ({
+          id: i + 1,
+          user: i + 1,
+          user_name: `Person ${i + 1}`,
+          status: "approved",
+        })),
+      },
+    ];
+    render(<TeamMonthTable sections={many} columns={columns} defaultOpenAll />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all 130 entries in November 2026" }));
+    expect(screen.getByText("Person 130")).toBeInTheDocument();
+
+    const toggle = screen.getByRole("button", { name: /^November 2026$/ });
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+
+    expect(screen.queryByText("Person 101")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Show all 130 entries in November 2026" })
+    ).toBeInTheDocument();
+  });
+
+  it("select-all in a section covers rows hidden behind the progressive window", () => {
+    const many: MonthlyTableSection<Row>[] = [
+      {
+        key: "2026-11",
+        title: "November 2026",
+        rows: Array.from({ length: 130 }, (_, i) => ({
+          id: i + 1,
+          user: i + 1,
+          user_name: `Person ${i + 1}`,
+          status: "approved",
+        })),
+      },
+    ];
+    const onSelectionChange = vi.fn();
+    function Wrapper() {
+      const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+      return (
+        <TeamMonthTable
+          sections={many}
+          columns={columns}
+          enableRowSelection
+          rowSelection={rowSelection}
+          onRowSelectionChange={(updater) => {
+            setRowSelection((prev) => {
+              const next = typeof updater === "function" ? updater(prev) : updater;
+              onSelectionChange(next);
+              return next;
+            });
+          }}
+          defaultOpenAll
+        />
+      );
+    }
+    render(<Wrapper />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Select all in November 2026/i }));
+
+    const last = onSelectionChange.mock.calls.at(-1)?.[0] as RowSelectionState;
+    expect(Object.keys(last).filter((k) => last[k])).toHaveLength(130);
+  });
+
   it("auto-hides priority-3 then priority-2 columns when narrow; Status and Actions always render", () => {
     const fitColumns: AppColumnDef<Row>[] = [
       {
@@ -319,6 +415,60 @@ describe("TeamMonthTable", () => {
     fireEvent.click(selectAlls[1]);
     const last = onSelectionChange.mock.calls.at(-1)?.[0] as RowSelectionState;
     expect(last).toEqual({ "1": true, "2": true, "3": true });
+  });
+
+  it("phone select-all only selects rows currently visible before Show all", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === MOBILE_CARD_QUERY,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+    );
+    const many: MonthlyTableSection<Row>[] = [
+      {
+        key: "2026-11",
+        title: "November 2026",
+        rows: Array.from({ length: 130 }, (_, i) => ({
+          id: i + 1,
+          user: i + 1,
+          user_name: `Person ${i + 1}`,
+          status: "pending",
+        })),
+      },
+    ];
+    const onSelectionChange = vi.fn();
+    function Wrapper() {
+      const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+      return (
+        <TeamMonthTable
+          sections={many}
+          columns={columns}
+          enableRowSelection
+          rowSelection={rowSelection}
+          mobileCard={{ title: "user_name", status: "status" }}
+          onRowSelectionChange={(updater) => {
+            setRowSelection((prev) => {
+              const next = typeof updater === "function" ? updater(prev) : updater;
+              onSelectionChange(next);
+              return next;
+            });
+          }}
+          defaultOpenAll
+        />
+      );
+    }
+    render(<Wrapper />);
+
+    expect(screen.getByText("Person 100")).toBeInTheDocument();
+    expect(screen.queryByText("Person 101")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows on this page" }));
+
+    const last = onSelectionChange.mock.calls.at(-1)?.[0] as RowSelectionState;
+    expect(Object.keys(last).filter((key) => last[key])).toHaveLength(100);
+    expect(last["101"]).not.toBe(true);
   });
 
   it("shows an older month's rows when the newest month fills the table's default page", () => {

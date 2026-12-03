@@ -9,7 +9,7 @@ beforeAll(() => {
     };
   }
 });
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import TeamManagementPage from "./TeamManagementPage";
@@ -337,6 +337,44 @@ describe("TeamManagementPage columns menu, empty state and footer", () => {
 
     expect(screen.getByText(/Showing 2 days \(2 blocks\) across 1 month/)).toBeInTheDocument();
     expect(screen.getByText(/5\.0h total/)).toBeInTheDocument();
+  });
+
+  it("clears stale selection and blocks filtered export while search is debouncing", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
+
+    const initialSelectionControls = screen.getAllByRole("checkbox");
+    const selectionControlCount = initialSelectionControls.length;
+    fireEvent.click(initialSelectionControls[1]);
+    expect(screen.getByRole("button", { name: /^approve$/i })).toBeInTheDocument();
+
+    vi.useFakeTimers();
+    try {
+      const search = screen.getByLabelText(/search employee or description/i);
+      const exportButton = screen.getByRole("button", { name: /export/i });
+      fireEvent.change(search, { target: { value: "bob" } });
+
+      expect(exportButton).toBeDisabled();
+      expect(screen.getByText("Alice Smith")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
+      const pendingSelectionControls = screen.getAllByRole("checkbox");
+      expect(pendingSelectionControls).toHaveLength(selectionControlCount);
+      pendingSelectionControls.forEach((checkbox) => expect(checkbox).toBeDisabled());
+
+      fireEvent.click(screen.getByRole("button", { name: "List" }));
+      const pendingListControls = screen.getAllByRole("checkbox");
+      expect(pendingListControls).toHaveLength(selectionControlCount);
+      pendingListControls.forEach((checkbox) => expect(checkbox).toBeDisabled());
+
+      act(() => vi.advanceTimersByTime(250));
+
+      expect(screen.queryByText("Alice Smith")).not.toBeInTheDocument();
+      expect(screen.getByText("Bob Jones")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
+      expect(exportButton).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("overtime footer says entries, not days/blocks, when grouping is not By Day", async () => {
