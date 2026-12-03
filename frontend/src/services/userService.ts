@@ -451,11 +451,16 @@ export const userService = {
     return data;
   },
 
-  /** Reactivate an archived team. Its former members are not restored. */
-  async unarchiveTeam(id: number): Promise<{ id: number; is_active: boolean }> {
-    const { data } = await api.post<{ id: number; is_active: boolean }>(
-      `/users/teams/${id}/unarchive/`
-    );
+  /** Reactivate an archived team, restoring only the reviewed former members. */
+  async unarchiveTeam(
+    id: number,
+    restoreUserIds: number[] = []
+  ): Promise<{ id: number; is_active: boolean; restored_user_ids: number[] }> {
+    const { data } = await api.post<{
+      id: number;
+      is_active: boolean;
+      restored_user_ids: number[];
+    }>(`/users/teams/${id}/unarchive/`, { restore_user_ids: restoreUserIds });
     return data;
   },
 

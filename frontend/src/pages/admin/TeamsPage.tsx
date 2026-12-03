@@ -114,10 +114,9 @@ export const TeamsPage: React.FC = () => {
         onEdit={openEdit}
         onDelete={setConfirmDelete}
         onArchive={setArchiveTarget}
-        // Restoring moves the row out of the Archived view; follow it back to Active.
-        onUnarchive={(team) =>
-          unarchiveMutation.mutate(team.id, { onSuccess: () => setStatus("active") })
-        }
+        // Restore is a reviewed action: the row opens the lifecycle dialog,
+        // which sends only the members the admin selected.
+        onUnarchive={setLifecycleTarget}
         onManageArchived={setLifecycleTarget}
         hoveredPath={hoveredPath}
         onRowMouseEnter={(team) => setHoveredTeam(team.id)}
@@ -152,7 +151,19 @@ export const TeamsPage: React.FC = () => {
           open
           onOpenChange={(open) => !open && setLifecycleTarget(null)}
           onDelete={(id) => deleteMutation.mutate(id)}
+          onRestore={(id, restoreUserIds) =>
+            unarchiveMutation.mutate(
+              { id, restoreUserIds },
+              {
+                onSuccess: () => {
+                  setStatus("active");
+                  setLifecycleTarget(null);
+                },
+              }
+            )
+          }
           isDeleting={deleteMutation.isPending}
+          isRestoring={unarchiveMutation.isPending}
         />
       )}
 

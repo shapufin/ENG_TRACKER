@@ -24,7 +24,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from core.services.lifecycle import record_lifecycle_event
-from core.utils import get_client_ip
+from core.utils import get_client_ip, parse_restore_user_ids
 from .models import Tech, TechLevel, Team, UserProfile, UserTech
 from .models.core import normalize_calendar_group
 from .serializers import (
@@ -2201,6 +2201,8 @@ class TeamViewSet(SuperuserPermissionMixin, viewsets.ModelViewSet):
         """
         Return queryset with annotations for team stats.
         """
+        if self.action in {'archive', 'unarchive', 'destroy'}:
+            return Team.objects.select_for_update()
         queryset = Team.objects.all().select_related('team_leader', 'parent_team').annotate(
             sub_teams_count_annotated=Count('sub_teams', distinct=True),
             members_count_annotated=Count('members', distinct=True),
@@ -2273,6 +2275,7 @@ class TeamViewSet(SuperuserPermissionMixin, viewsets.ModelViewSet):
         self._reject_calendar_group_write_from_hr(serializer)
         serializer.save()
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         # Checked up front instead of catching a database error: a failed delete inside
         # Django's atomic block poisons the caller's transaction. A plain Response, not an
@@ -2290,14 +2293,31 @@ class TeamViewSet(SuperuserPermissionMixin, viewsets.ModelViewSet):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
-        record_lifecycle_event(
-            request, team, 'team', 'DELETE', 'delete',
-            old={'code': team.code, 'name': team.name},
-        )
-        self.perform_destroy(team)
+        try:
+            # Nested atomic = savepoint: a ProtectedError raised by the
+            # pre_delete retention guard rolls back the delete AND the audit
+            # row written just before it, leaving this transaction usable
+            # for the 409 below. The event is recorded first because delete()
+            # clears instance.pk.
+            with transaction.atomic():
+                record_lifecycle_event(
+                    request, team, 'team', 'DELETE', 'delete',
+                    old={'code': team.code, 'name': team.name},
+                )
+                self.perform_destroy(team)
+        except models.ProtectedError:
+            return Response(
+                {
+                    'detail': 'This team cannot be deleted. Archive it instead; '
+                              'delete only a team that was never used or has nothing left.',
+                    'blockers': team_lifecycle.delete_blockers(team),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def archive(self, request, pk=None):
         """Retire a team: hidden from pickers, members unassigned (history kept), records kept."""
         team = self.get_object()
@@ -2311,8 +2331,9 @@ class TeamViewSet(SuperuserPermissionMixin, viewsets.ModelViewSet):
         return Response({'id': team.pk, 'is_active': False, 'members_unassigned': unassigned})
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def unarchive(self, request, pk=None):
-        """Reactivate an archived team. Its members are not restored."""
+        """Reactivate an archived team and restore only the selected former members."""
         team = self.get_object()
         if team.is_active:
             return Response({'detail': 'Team is not archived.'}, status=status.HTTP_409_CONFLICT)
@@ -2322,8 +2343,13 @@ class TeamViewSet(SuperuserPermissionMixin, viewsets.ModelViewSet):
                 {'detail': 'This team cannot be restored yet.', 'blockers': blockers},
                 status=status.HTTP_409_CONFLICT,
             )
-        team_lifecycle.unarchive_team(team, request)
-        return Response({'id': team.pk, 'is_active': True})
+        restore_ids = parse_restore_user_ids(request)
+        try:
+            with transaction.atomic():
+                restored = team_lifecycle.unarchive_team(team, request, restore_ids)
+        except ValueError as exc:
+            raise DRFValidationError({'restore_user_ids': str(exc)})
+        return Response({'id': team.pk, 'is_active': True, 'restored_user_ids': restored})
 
     @action(detail=True, methods=['get'])
     def lifecycle(self, request, pk=None):

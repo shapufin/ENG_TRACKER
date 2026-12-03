@@ -5,11 +5,12 @@ block the delete (PROTECT), standby and other M2M links block it through a
 ``pre_delete`` guard so queryset deletes and the shell are covered too, and the
 API answers 409 with counts instead of a 500.
 """
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.db.models import ProtectedError
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -85,6 +86,15 @@ class ClientDeleteGuardTests(APITestCase):
         self.client_obj.delete()
         self.assertFalse(Client.objects.filter(pk=self.client_obj.pk).exists())
 
+    def test_queryset_delete_respects_archive_window(self):
+        clients = Client.objects.filter(pk=self.client_obj.pk)
+        for archived_at in (None, timezone.now() - timedelta(days=364)):
+            with self.subTest(archived_at=archived_at):
+                clients.update(is_active=False, archived_at=archived_at)
+                with self.assertRaises(ProtectedError), transaction.atomic():
+                    clients.delete()
+                self.assertTrue(clients.exists())
+
     def test_api_delete_returns_409_with_counts(self):
         self._overtime()
         self._standby()
@@ -98,6 +108,9 @@ class ClientDeleteGuardTests(APITestCase):
 
     def test_api_delete_unused_archived_client_returns_204(self):
         self._archive()
+        Client.objects.filter(pk=self.client_obj.pk).update(
+            archived_at=timezone.now() - timedelta(days=365),
+        )
         self.client.force_authenticate(self.admin)
         response = self.client.delete(f'/api/overtime/clients/{self.client_obj.pk}/')
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)

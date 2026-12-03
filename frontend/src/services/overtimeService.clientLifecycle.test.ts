@@ -18,10 +18,14 @@ describe("overtimeService client lifecycle", () => {
     expect(result.users_unassigned).toBe(2);
   });
 
-  it("unarchives a client", async () => {
-    vi.mocked(api.post).mockResolvedValue({ data: { id: 4, is_active: true } });
-    await overtimeService.unarchiveClient(4);
-    expect(api.post).toHaveBeenCalledWith("/overtime/clients/4/unarchive/");
+  it("unarchives a client, sending the reviewed assignee selection", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: { id: 4, is_active: true, restored_user_ids: [11] },
+    });
+    await overtimeService.unarchiveClient(4, [11]);
+    expect(api.post).toHaveBeenCalledWith("/overtime/clients/4/unarchive/", {
+      restore_user_ids: [11],
+    });
   });
 
   it("loads the lifecycle info of a client", async () => {

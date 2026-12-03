@@ -28,13 +28,13 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
     isMultiSelect,
     setIsMultiSelect,
   } = useCalendarWorkspace();
-  const { data: workspaces = [], isLoading, refetch } = useWorkspaceData();
+  const { data: workspaces = [], isLoading, isSuccess, refetch } = useWorkspaceData();
 
   const isPrivileged = isTeamLeader || isAdmin || isHR;
   const canMultiSelect = isPrivileged && workspaces.length > 1;
 
   useWorkspaceInit({
-    isLoading,
+    isLoading: !isSuccess,
     workspaces,
     selectedWorkspaceIds,
     setSelectedWorkspaces,

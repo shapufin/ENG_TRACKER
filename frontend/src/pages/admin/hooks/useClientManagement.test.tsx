@@ -60,6 +60,19 @@ describe("useClientManagement", () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ["admin", "profiles"] });
   });
 
+  it("passes the reviewed assignee selection to unarchiveClient", async () => {
+    vi.mocked(overtimeService.unarchiveClient).mockResolvedValueOnce({
+      id: 5,
+      is_active: true,
+      restored_user_ids: [11],
+    } as never);
+    const { result } = renderHook(() => useClientManagement(), { wrapper });
+    await act(async () => {
+      result.current.unarchiveMutation.mutate({ id: 5, restoreUserIds: [11] });
+    });
+    expect(overtimeService.unarchiveClient).toHaveBeenCalledWith(5, [11]);
+  });
+
   it("surfaces structured 409 blockers in error toast when delete fails with kept records", async () => {
     const blockers = [
       "Client still has records that must be kept: overtime_logs (3).",

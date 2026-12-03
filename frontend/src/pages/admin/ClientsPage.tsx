@@ -88,11 +88,9 @@ export const ClientsPage: React.FC = () => {
         onEdit={openEdit}
         canManage={isSuperuser}
         onArchive={setArchiveTarget}
-        // Archiving moves the row out of the default "Active" view; follow it so
-        // the client the admin just retired stays on screen instead of vanishing.
-        onUnarchive={(client) =>
-          unarchiveMutation.mutate(client.id, { onSuccess: () => setStatus("active") })
-        }
+        // Restore is a reviewed action: the row opens the archived-data dialog,
+        // which sends only the assignees the admin selected.
+        onUnarchive={setLifecycleTarget}
         onManageArchived={setLifecycleTarget}
       />
 
@@ -120,7 +118,19 @@ export const ClientsPage: React.FC = () => {
           open
           onOpenChange={(open) => !open && setLifecycleTarget(null)}
           onDelete={(id) => deleteMutation.mutate(id)}
+          onRestore={(id, restoreUserIds) =>
+            unarchiveMutation.mutate(
+              { id, restoreUserIds },
+              {
+                onSuccess: () => {
+                  setStatus("active");
+                  setLifecycleTarget(null);
+                },
+              }
+            )
+          }
           isDeleting={deleteMutation.isPending}
+          isRestoring={unarchiveMutation.isPending}
         />
       )}
     </PageShell>

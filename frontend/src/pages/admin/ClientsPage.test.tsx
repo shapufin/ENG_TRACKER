@@ -4,6 +4,7 @@ import { act, render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClientsPage } from "./ClientsPage";
 import * as useClientManagement from "./hooks/useClientManagement";
+import { overtimeService } from "@/services/overtimeService";
 
 // Plugin-driven buttons and the onboarding slot read the active-plugin list. With
 // none active they render nothing, the same path taken when a plugin is disabled.
@@ -16,12 +17,15 @@ vi.mock("@/services/overtimeService", () => ({
   overtimeService: {
     getClientLifecycle: vi.fn().mockResolvedValue({
       is_active: true,
+      archived_at: null,
       assigned_users: 3,
       counts: {},
       cascade_counts: {},
       last_activity: null,
       can_delete: false,
       blockers: [],
+      restore_candidates_available: true,
+      restore_candidates: [],
     }),
   },
 }));
@@ -143,14 +147,13 @@ describe("ClientsPage", () => {
     expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
   });
 
-  it("lets a superuser restore an archived client and open its archived data", () => {
+  it("lets a superuser open the restore review for an archived client", () => {
     withHook({ clients: [archived] });
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /^Archived/ }));
     fireEvent.click(screen.getByRole("button", { name: "Unarchive OLD" }));
-    expect(mockHook.unarchiveMutation.mutate).toHaveBeenCalledWith(2, {
-      onSuccess: expect.any(Function),
-    });
+    expect(mockHook.setLifecycleTarget).toHaveBeenCalledWith(archived);
+    expect(mockHook.unarchiveMutation.mutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Archived data OLD" }));
     expect(mockHook.setLifecycleTarget).toHaveBeenCalledWith(archived);
   });
@@ -187,14 +190,26 @@ describe("ClientsPage", () => {
     expect(screen.queryByText("MSC")).not.toBeInTheDocument();
   });
 
-  it("follows a just-restored client back to the Active view", () => {
-    withHook({ clients: [active, archived] });
+  it("sends the reviewed restore selection through the unarchive mutation", async () => {
+    vi.mocked(overtimeService.getClientLifecycle).mockResolvedValue({
+      is_active: false,
+      archived_at: "2026-01-02T10:00:00Z",
+      assigned_users: 0,
+      counts: {},
+      cascade_counts: {},
+      last_activity: null,
+      can_delete: false,
+      blockers: ["Client was archived less than 365 days ago."],
+      restore_candidates_available: true,
+      restore_candidates: [{ id: 11, username: "ann", full_name: "Ann" }],
+    });
+    withHook({ clients: [active, archived], lifecycleTarget: archived });
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Archived/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Unarchive OLD" }));
-    const [, options] = mockHook.unarchiveMutation.mutate.mock.calls[0];
-    act(() => options.onSuccess());
-    expect(screen.getByText("MSC")).toBeInTheDocument();
-    expect(screen.queryByText("OLD")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Ann/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore client and 1 assignee" }));
+    expect(mockHook.unarchiveMutation.mutate).toHaveBeenCalledWith(
+      { id: 2, restoreUserIds: [11] },
+      { onSuccess: expect.any(Function) }
+    );
   });
 });

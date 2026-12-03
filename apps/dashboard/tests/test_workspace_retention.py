@@ -142,7 +142,9 @@ class ArchivedTeamWorkspaceVisibilityTests(APITestCase):
 
     def test_teamless_company_workspace_stays_visible(self):
         company = CalendarWorkspace.objects.create(name='Company', code='company', is_public=True)
-        self.assertIn(company.pk, self._ids(make_user('anyone')))
+        employee = make_user('anyone')
+        self.assertIn(company.pk, self._ids(employee))
+        self.assertIn(company.pk, self._ids(employee, 'my_teams_workspaces/'))
 
     def test_staff_can_list_only_detached_workspaces(self):
         self.team.delete()
@@ -151,3 +153,35 @@ class ArchivedTeamWorkspaceVisibilityTests(APITestCase):
         rows = rows['results'] if isinstance(rows, dict) else rows
         self.assertEqual([r['id'] for r in rows], [self.workspace.pk])
         self.assertIsNotNone(rows[0]['detached_at'])
+
+    def test_saved_preferences_and_team_workspace_lists_prune_inaccessible_workspaces(self):
+        UserCalendarPreference.objects.create(user=self.member, calendar=self.workspace, is_active=True)
+        self.team.delete()
+
+        self.client.force_authenticate(self.member)
+        prefs = self.client.get(WORKSPACES + 'my_workspaces/').data
+        self.assertNotIn(self.workspace.pk, {row['calendar'] for row in prefs})
+        team_rows = self.client.get(WORKSPACES + 'my_teams_workspaces/').data
+        self.assertNotIn(self.workspace.pk, {row['id'] for row in team_rows})
+
+    def test_add_workspace_rejects_a_detached_workspace_even_when_public(self):
+        outsider = make_user('outsider')
+        CalendarWorkspace.objects.filter(pk=self.workspace.pk).update(is_public=True)
+        self.team.delete()
+        self.client.force_authenticate(outsider)
+        response = self.client.post(
+            WORKSPACES + 'add_workspace/', {'calendar_id': self.workspace.pk}, format='json',
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_restored_team_workspace_is_accessible_again(self):
+        self.team.calendar_group = 'grp'
+        self.team.save(update_fields=['calendar_group'])
+        self._archive()
+        self.client.force_authenticate(self.member)
+        self.assertNotIn(self.workspace.pk, {row['id'] for row in self.client.get(WORKSPACES + 'my_teams_workspaces/').data})
+
+        from apps.users.services.team_lifecycle import unarchive_team
+        unarchive_team(self.team, None)
+        rows = self.client.get(WORKSPACES + 'my_teams_workspaces/').data
+        self.assertIn(self.workspace.pk, {row['id'] for row in rows})

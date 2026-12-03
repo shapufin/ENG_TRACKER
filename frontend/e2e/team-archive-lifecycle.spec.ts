@@ -43,6 +43,15 @@ async function clickRowAction(page: Page, row: Locator, name: string) {
   await page.getByRole("button", { name }).click({ force: true });
 }
 
+/**
+ * Desktop renders the team as a table row; below 768px DataTable swaps in card
+ * list items. A CSS `tr, li` filter matches either and, unlike role locators,
+ * still resolves while a modal dialog aria-hides the page behind it.
+ */
+function teamRow(page: Page): Locator {
+  return page.locator("tr, li").filter({ hasText: teamName }).first();
+}
+
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
@@ -121,7 +130,7 @@ test("archiving from the Teams page hides the team, unassigns members and keeps 
   await loginAsUser(page, E2E_CREDENTIALS.superuser);
   await page.goto("/admin/teams");
 
-  const row = page.getByRole("row", { name: new RegExp(teamName) });
+  const row = teamRow(page);
   await clickRowAction(page, row, `Archive ${teamName}`);
 
   const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
@@ -129,7 +138,7 @@ test("archiving from the Teams page hides the team, unassigns members and keeps 
   await dialog.getByRole("button", { name: "Archive team" }).click();
 
   // The page follows the team to the Archived view instead of making it vanish.
-  const archivedRow = page.getByRole("row", { name: new RegExp(teamName) });
+  const archivedRow = teamRow(page);
   await expect(archivedRow.getByText("Archived", { exact: true })).toBeVisible();
 
   // API truth: archived, no members, and gone from the default list.
@@ -145,23 +154,21 @@ test("archiving from the Teams page hides the team, unassigns members and keeps 
   expect(profile?.teams ?? []).not.toContain(teamId);
 });
 
-test("the archived data dialog lists the team and offers delete only after typing the code", async ({
+test("the archived data dialog shows why a recently archived team cannot be deleted", async ({
   page,
 }) => {
   await loginAsUser(page, E2E_CREDENTIALS.superuser);
   await page.goto("/admin/teams");
   await page.getByRole("button", { name: /^Archived/ }).click();
-  const row = page.getByRole("row", { name: new RegExp(teamName) });
+  const row = teamRow(page);
 
   await clickRowAction(page, row, `Archived data of ${teamName}`);
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(`${teamName}: team data`)).toBeVisible();
   await expect(dialog.getByText("Eligible for purge:")).toBeVisible();
 
-  const remove = dialog.getByRole("button", { name: "Delete team" });
-  await expect(remove).toBeDisabled();
-  await dialog.getByLabel(`Type ${teamCode} to confirm`).fill(teamCode);
-  await expect(remove).toBeEnabled();
+  await expect(dialog.getByText(/archived less than 365 days ago/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Delete team" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Close" }).first().click();
 });
 
@@ -171,14 +178,22 @@ test("restoring a team brings it back under Active without its former members", 
   await loginAsUser(page, E2E_CREDENTIALS.superuser);
   await page.goto("/admin/teams");
   await page.getByRole("button", { name: /^Archived/ }).click();
-  const row = page.getByRole("row", { name: new RegExp(teamName) });
+  const row = teamRow(page);
 
   await clickRowAction(page, row, `Restore ${teamName}`);
-  await expect(page.getByRole("row", { name: new RegExp(teamName) })).toBeVisible();
-  await expect(
-    page.getByRole("row", { name: new RegExp(teamName) }).getByText("Archived", { exact: true })
-  ).toHaveCount(0);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("checkbox", { name: new RegExp(username) })).not.toBeChecked();
+  // teamRow uses a CSS locator, so it still resolves while the modal aria-hides the page.
+  await expect(teamRow(page).getByText("Archived", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Restore team" }).click();
+  await expect(teamRow(page)).toBeVisible();
+  await expect(teamRow(page).getByText("Archived", { exact: true })).toHaveCount(0);
 
   const team = (await (await ctx.get(`/api/users/teams/${teamId}/`)).json()) as ApiRow;
   expect(team.is_active).toBe(true);
+  const profiles = asList(
+    await (await ctx.get("/api/users/profiles/", { params: { search: username } })).json()
+  );
+  expect(profiles).toHaveLength(1);
+  expect(profiles[0].teams).not.toContain(teamId);
 });

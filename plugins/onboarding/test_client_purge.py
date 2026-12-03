@@ -36,7 +36,10 @@ class PurgeTestCase(APITestCase):
 
         self.admin = User.objects.create_superuser(username='pg_admin', password='x')
         self.staff = User.objects.create_user(username='pg_staff', password='x', is_staff=True)
-        self.old = Client.objects.create(name='Old', code='OLD', is_active=False)
+        self.old = Client.objects.create(
+            name='Old', code='OLD', is_active=False,
+            archived_at=timezone.now() - timedelta(days=400),
+        )
         self.folder = Folder.objects.create(client=self.old, name='Contracts')
         self.docs = [
             Document.objects.create(
@@ -94,6 +97,37 @@ class PurgeGateTests(PurgeTestCase):
         self._export()
         self._log(days_ago=400)
         self.assertEqual(self._purge().status_code, status.HTTP_200_OK)
+
+    def test_archive_age_blocks_even_when_activity_and_export_are_old_enough(self):
+        recent = Client.objects.create(
+            name='Recent', code='REC', is_active=False,
+            archived_at=timezone.now() - timedelta(days=10),
+        )
+        OvertimeLog.objects.create(
+            user=self.admin, client=recent,
+            date=business_today() - timedelta(days=500), hours=2,
+        )
+        ClientExport.objects.create(
+            client=recent, client_code='REC', client_name='Recent', kind='client',
+            requested_by=self.admin, status='ready', folders=0, documents=0,
+            completed_at=timezone.now(), expires_at=timezone.now() + timedelta(hours=23),
+        )
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(
+            f'{BASE}/clients/{recent.pk}/purge/', {'confirm_code': 'REC'}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(any('365' in blocker for blocker in response.data['blockers']))
+
+    def test_missing_archive_timestamp_fails_closed(self):
+        legacy = Client.objects.create(name='Legacy', code='LEG', is_active=False)
+        self._export(client=legacy, client_code='LEG', client_name='Legacy', folders=0, documents=0)
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(
+            f'{BASE}/clients/{legacy.pk}/purge/', {'confirm_code': 'LEG'}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(any('archive' in blocker.lower() for blocker in response.data['blockers']))
 
     def test_an_export_is_required(self):
         response = self._purge()

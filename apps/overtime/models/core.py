@@ -44,7 +44,12 @@ class Client(BaseModel):
     code = models.CharField(max_length=20, unique=True)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
-    
+    archived_at = models.DateTimeField(null=True, blank=True)
+    archived_assignee_ids = models.JSONField(
+        null=True, blank=True,
+        help_text='User IDs assigned when the client was archived; NULL means no snapshot exists.',
+    )
+
     class Meta:
         db_table = 'clients'
         ordering = ['name']

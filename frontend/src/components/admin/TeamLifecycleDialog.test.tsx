@@ -34,6 +34,9 @@ const lifecycle = (overrides: Partial<TeamLifecycle> = {}): TeamLifecycle => ({
   archive_blockers: [],
   delete_blockers: [],
   purge_blockers: [],
+  unarchive_blockers: [],
+  restore_candidates: [],
+  workspace_sharing: null,
   counts: {},
   cascade_counts: {},
   ...overrides,
@@ -61,7 +64,9 @@ describe("TeamLifecycleDialog", () => {
         open
         onOpenChange={vi.fn()}
         onDelete={vi.fn()}
+        onRestore={vi.fn()}
         isDeleting={false}
+        isRestoring={false}
       />
     );
     expect(await screen.findByText("Engagement metrics")).toBeInTheDocument();
@@ -81,7 +86,9 @@ describe("TeamLifecycleDialog", () => {
         open
         onOpenChange={vi.fn()}
         onDelete={onDelete}
+        onRestore={vi.fn()}
         isDeleting={false}
+        isRestoring={false}
       />
     );
     const button = await screen.findByRole("button", { name: "Delete team" });
@@ -90,6 +97,86 @@ describe("TeamLifecycleDialog", () => {
     expect(button).toBeEnabled();
     fireEvent.click(button);
     expect(onDelete).toHaveBeenCalledWith(7);
+  });
+
+  it("reviews former members and retained workspace sharing before restoring", async () => {
+    vi.mocked(userService.getTeamLifecycle).mockResolvedValue(
+      lifecycle({
+        restore_candidates: [
+          {
+            id: 11,
+            username: "ann",
+            full_name: "Ann",
+            joined_date: "2024-01-15",
+            is_primary_team: true,
+          },
+        ],
+        workspace_sharing: {
+          workspace_id: 5,
+          calendar_group: "grp",
+          is_public: true,
+          allowed_users_count: 2,
+        },
+      })
+    );
+    const onRestore = vi.fn();
+    wrap(
+      <TeamLifecycleDialog
+        team={team}
+        open
+        onOpenChange={vi.fn()}
+        onDelete={vi.fn()}
+        onRestore={onRestore}
+        isDeleting={false}
+        isRestoring={false}
+      />
+    );
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Ann/ }));
+    expect(screen.getByText(/joined 2024-01-15/)).toBeInTheDocument();
+    expect(screen.getByText(/primary team/)).toBeInTheDocument();
+    expect(screen.getByText(/Calendar group: grp/)).toBeInTheDocument();
+    expect(screen.getByText(/Public workspace/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restore team and 1 member" }));
+    expect(onRestore).toHaveBeenCalledWith(7, [11]);
+  });
+
+  it("restores only the team when no former member is selected", async () => {
+    vi.mocked(userService.getTeamLifecycle).mockResolvedValue(lifecycle());
+    const onRestore = vi.fn();
+    wrap(
+      <TeamLifecycleDialog
+        team={team}
+        open
+        onOpenChange={vi.fn()}
+        onDelete={vi.fn()}
+        onRestore={onRestore}
+        isDeleting={false}
+        isRestoring={false}
+      />
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Restore team" }));
+    expect(onRestore).toHaveBeenCalledWith(7, []);
+  });
+
+  it("shows the parent blocker and disables restore", async () => {
+    vi.mocked(userService.getTeamLifecycle).mockResolvedValue(
+      lifecycle({
+        unarchive_blockers: ["Its parent team is archived: restore the parent team first."],
+      })
+    );
+    wrap(
+      <TeamLifecycleDialog
+        team={team}
+        open
+        onOpenChange={vi.fn()}
+        onDelete={vi.fn()}
+        onRestore={vi.fn()}
+        isDeleting={false}
+        isRestoring={false}
+      />
+    );
+    expect(await screen.findByText(/parent team is archived/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restore team" })).toBeDisabled();
   });
 });
 

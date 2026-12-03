@@ -47,7 +47,7 @@ def protected_record_counts(team):
     """``{accessor: count}`` of what blocks deleting ``team``.
 
     Every CASCADE relation (memberships, Control Room scopes, anything added later)
-    blocks, so a delete can never silently take rows with it. Live sub-teams,
+    blocks, so a delete can never silently take rows with it. All sub-teams,
     engagement rows with real numbers, and a calendar workspace that holds
     holidays block too.
     """
@@ -235,11 +235,25 @@ def unarchive_blockers(team):
     return []
 
 
+def archive_retention_blockers(team, now=None):
+    """Reasons an archived team is still inside the restore window (empty = past it)."""
+    if team.is_active:
+        return []
+    now = now or timezone.now()
+    if team.archived_at is None:
+        return ['Team archive date is missing; it cannot be deleted until the archive is reviewed.']
+    eligible = purge_eligible_at(team)
+    if eligible and now < eligible:
+        return [f'Team was archived less than {PURGE_AFTER_DAYS} days ago (eligible {eligible:%Y-%m-%d}).']
+    return []
+
+
 def delete_blockers(team):
     """Reasons ``team`` cannot be hard-deleted yet (empty = it can)."""
     blockers = []
     if team.is_active and has_history(team):
         blockers.append('Team must be archived before it can be deleted.')
+    blockers.extend(archive_retention_blockers(team))
     for name, count in protected_record_counts(team).items():
         blockers.append(f'Team still has records that must be kept: {name} ({count}).')
     return blockers
@@ -250,10 +264,7 @@ def purge_blockers(team, now=None):
     now = now or timezone.now()
     if team.is_active:
         return ['Team is not archived.']
-    blockers = []
-    eligible = purge_eligible_at(team)
-    if eligible and now < eligible:
-        blockers.append(f'Team was archived less than {PURGE_AFTER_DAYS} days ago (eligible {eligible:%Y-%m-%d}).')
+    blockers = list(archive_retention_blockers(team, now=now))
     activity = last_activity(team)
     if activity and now - activity < timedelta(days=PURGE_AFTER_DAYS):
         blockers.append(f'Team had activity in the last {PURGE_AFTER_DAYS} days.')
@@ -270,11 +281,8 @@ def purge_blockers(team, now=None):
             blockers.append(f'Year {archived_year} (the year it was archived) is not closed yet.')
         elif archived_year >= business_today().year:
             blockers.append(f'Year {archived_year} (the year it was archived) has not ended yet.')
-    for name, count in relation_counts(team, lambda rel: rel.one_to_many and rel.on_delete is CASCADE).items():
-        blockers.append(f'Team still has dependents: {name} ({count}).')
-    live_sub_teams = team.sub_teams.filter(is_active=True).count()
-    if live_sub_teams:
-        blockers.append(f'Team still has {live_sub_teams} active sub-team(s).')
+    for name, count in protected_record_counts(team).items():
+        blockers.append(f'Team still has records that must be kept: {name} ({count}).')
     return blockers
 
 
@@ -330,29 +338,110 @@ def archive_team(team, request):
     return len(memberships)
 
 
-def unarchive_team(team, request):
-    """Reactivate ``team``. Members are not restored."""
+def restore_candidates(team):
+    """``(snapshot_available, candidates)`` for the admin restore review.
+
+    A candidate is a user whose latest membership-history row was written by the
+    current archive. Each archive saves the same timestamp on its team and rows.
+    Only active accounts are listed; ``joined_date`` / ``is_primary_team`` come from
+    that row so the restore can put the membership back as it was.
+    """
+    from django.contrib.auth import get_user_model
+
+    from apps.users.models import TeamMembershipHistory
+
+    if team.is_active or team.archived_at is None:
+        return False, []
+
+    latest = {}
+    rows = TeamMembershipHistory.objects.filter(
+        team=team, user__isnull=False, removed_at__gte=team.archived_at,
+    )
+    for row in rows.order_by('removed_at', 'id'):
+        latest[row.user_id] = row
+    archived_rows = [
+        row for row in latest.values()
+        if row.reason == 'team archived' and row.removed_at == team.archived_at
+    ]
+    if not archived_rows:
+        return True, []
+
+    User = get_user_model()
+    users = {u.pk: u for u in User.objects.filter(
+        pk__in=[row.user_id for row in archived_rows], is_active=True,
+    )}
+    candidates = []
+    for row in sorted(archived_rows, key=lambda r: (r.username, r.user_id)):
+        user = users.get(row.user_id)
+        if user is None:
+            continue
+        candidates.append({
+            'id': user.pk,
+            'username': user.username,
+            'full_name': user.get_full_name() or user.username,
+            'joined_date': row.joined_date,
+            'is_primary_team': row.is_primary_team,
+        })
+    return True, candidates
+
+
+def unarchive_team(team, request, restore_user_ids=None):
+    """Reactivate ``team`` and restore only the selected former members.
+
+    Returns the sorted user IDs that were re-added. Raises ``ValueError`` for an
+    ID that is not a current archive candidate (never a member at archive time,
+    removed again since, or an inactive account).
+    """
     from django.db import transaction
+
+    from apps.users.models import UserProfile
+    from apps.users.services.team_membership import change_user_teams
+
+    selected = sorted({int(user_id) for user_id in (restore_user_ids or [])})
+    candidates = {}
+    if selected:
+        _available, rows = restore_candidates(team)
+        candidates = {row['id']: row for row in rows}
+        if set(selected) - set(candidates):
+            raise ValueError(
+                'Cannot restore users who were not members when this team was archived '
+                'or whose accounts are no longer active.'
+            )
 
     with transaction.atomic():
         team.is_active = True
         team.archived_at = None
         team.archived_by = None
         team.save(update_fields=['is_active', 'archived_at', 'archived_by', 'updated_at'])
+        for user_id in selected:
+            row = candidates[user_id]
+            profile, _ = UserProfile.objects.select_for_update().get_or_create(user_id=user_id)
+            change_user_teams(
+                profile, [team.pk], request=request, add_only=True,
+                membership_metadata={
+                    'joined_date': row['joined_date'],
+                    'is_primary_team': row['is_primary_team'],
+                },
+            )
         record_lifecycle_event(
             request, team, 'team', 'UPDATE', 'unarchive',
             old={'is_active': False}, new={'is_active': True},
+            extra={'restore_user_ids': selected, 'restored_memberships': len(selected)},
         )
+    return selected
 
 
 def purge_team(team, request, now=None):
     """Hard-delete an archived team that passed ``purge_blockers``. Returns the blockers if refused."""
-    blockers = purge_blockers(team, now=now)
-    if blockers:
-        return blockers
     from django.db import transaction
 
     with transaction.atomic():
+        team = type(team).objects.select_for_update().filter(pk=team.pk).first()
+        if team is None:
+            return ['Team no longer exists.']
+        blockers = purge_blockers(team, now=now)
+        if blockers:
+            return blockers
         record_lifecycle_event(
             request, team, 'team', 'DELETE', 'purge',
             old={'code': team.code, 'name': team.name},
@@ -364,6 +453,8 @@ def purge_team(team, request, now=None):
 def lifecycle_summary(team):
     """Everything the lifecycle dialog shows."""
     activity = last_activity(team)
+    available, candidates = restore_candidates(team)
+    workspace = team.calendar_workspaces.first()
     return {
         'id': team.pk,
         'is_active': team.is_active,
@@ -374,6 +465,18 @@ def lifecycle_summary(team):
         'archive_blockers': archive_blockers(team) if team.is_active else [],
         'delete_blockers': delete_blockers(team),
         'purge_blockers': purge_blockers(team) if not team.is_active else [],
+        'unarchive_blockers': unarchive_blockers(team) if not team.is_active else [],
         'counts': protected_record_counts(team),
         'cascade_counts': cascade_record_counts(team),
+        'restore_candidates_available': available,
+        'restore_candidates': [
+            {**c, 'joined_date': c['joined_date'].isoformat() if c['joined_date'] else None}
+            for c in candidates
+        ],
+        'workspace_sharing': {
+            'calendar_group': team.calendar_group,
+            'workspace_id': workspace.pk if workspace else None,
+            'is_public': workspace.is_public if workspace else False,
+            'allowed_users_count': workspace.allowed_users.count() if workspace else 0,
+        },
     }

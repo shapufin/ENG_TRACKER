@@ -710,7 +710,17 @@ def save_user_profile(sender, instance, **kwargs):
 
 @receiver(pre_delete, sender=Team)
 def keep_team_labels_on_delete(sender, instance, **kwargs):
-    """Copy the team's current name and code onto rows whose FK is about to go NULL."""
+    """Protect recent archives and preserve labels on rows whose FK will go NULL."""
+    from django.db.models import ProtectedError
+
+    from apps.users.services.team_lifecycle import archive_retention_blockers
+
+    current = sender._base_manager.using(kwargs['using']).select_for_update().filter(pk=instance.pk).first()
+    if current is None:
+        return
+    blockers = archive_retention_blockers(current)
+    if blockers:
+        raise ProtectedError(blockers[0], [instance])
     ApprovalPeriodCloseMember.objects.filter(source_team=instance).update(
         source_team_name=instance.name, source_team_code=instance.code,
     )

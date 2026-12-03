@@ -2,6 +2,8 @@
 from datetime import date, timedelta
 
 from django.contrib.auth.models import User
+from django.db import transaction
+from django.db.models import ProtectedError
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -195,6 +197,90 @@ class TeamLifecycleApiTests(APITestCase):
         self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/unarchive/').status_code, 200)
         self.assertEqual(self.client.post(f'{TEAMS}{child.pk}/unarchive/').status_code, 200)
 
+    def test_lifecycle_lists_current_archive_candidates_and_workspace_sharing(self):
+        membership = TeamMembership.objects.get(team=self.team, user_profile=self.member.profile)
+        membership.joined_date = date(2024, 1, 15)
+        membership.is_primary_team = True
+        membership.save()
+        self.team.calendar_group = 'grp'
+        self.team.save(update_fields=['calendar_group'])
+        workspace = CalendarWorkspace.objects.get(team=self.team)
+        workspace.is_public = True
+        workspace.save(update_fields=['is_public'])
+
+        self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/archive/').status_code, 200)
+        data = self.client.get(f'{TEAMS}{self.team.pk}/lifecycle/').data
+        self.assertEqual(len(data['restore_candidates']), 1)
+        candidate = data['restore_candidates'][0]
+        self.assertEqual(candidate['id'], self.member.pk)
+        self.assertEqual(candidate['joined_date'], '2024-01-15')
+        self.assertTrue(candidate['is_primary_team'])
+        self.assertEqual(data['workspace_sharing']['calendar_group'], 'grp')
+        self.assertEqual(data['workspace_sharing']['workspace_id'], workspace.pk)
+        self.assertTrue(data['workspace_sharing']['is_public'])
+
+    def test_unarchive_restores_only_selected_members_with_saved_metadata(self):
+        second = make_user('mem2')
+        second.profile.teams.add(self.team)
+        membership = TeamMembership.objects.get(team=self.team, user_profile=self.member.profile)
+        membership.joined_date = date(2024, 2, 20)
+        membership.is_primary_team = True
+        membership.save()
+
+        self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/archive/').status_code, 200)
+        response = self.client.post(
+            f'{TEAMS}{self.team.pk}/unarchive/',
+            {'restore_user_ids': [self.member.pk]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['restored_user_ids'], [self.member.pk])
+        restored = TeamMembership.objects.get(team=self.team, user_profile=self.member.profile)
+        self.assertEqual(restored.joined_date, date(2024, 2, 20))
+        self.assertTrue(restored.is_primary_team)
+        self.assertFalse(TeamMembership.objects.filter(team=self.team, user_profile=second.profile).exists())
+        self.assertTrue(AuditLog.objects.filter(
+            model_name='team', extra_data__operation='member_add',
+            extra_data__user_id=self.member.pk,
+        ).exists())
+
+    def test_unarchive_primary_conflict_restores_membership_as_non_primary(self):
+        other = Team.objects.create(name='Other', code='OTH')
+        TeamMembership.objects.create(
+            user_profile=self.member.profile, team=other,
+            joined_date=date(2025, 5, 1), is_primary_team=True,
+        )
+        membership = TeamMembership.objects.get(team=self.team, user_profile=self.member.profile)
+        membership.is_primary_team = True
+        membership.save()
+
+        self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/archive/').status_code, 200)
+        response = self.client.post(
+            f'{TEAMS}{self.team.pk}/unarchive/',
+            {'restore_user_ids': [self.member.pk]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        restored = TeamMembership.objects.get(team=self.team, user_profile=self.member.profile)
+        self.assertFalse(restored.is_primary_team)
+        self.assertTrue(TeamMembership.objects.get(team=other, user_profile=self.member.profile).is_primary_team)
+
+    def test_unarchive_rejects_users_outside_current_history_or_inactive(self):
+        inactive = make_user('inactive', is_active=False)
+        inactive.profile.teams.add(self.team)
+        outsider = make_user('outsider')
+        self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/archive/').status_code, 200)
+
+        for user_id in (outsider.pk, inactive.pk):
+            response = self.client.post(
+                f'{TEAMS}{self.team.pk}/unarchive/',
+                {'restore_user_ids': [user_id]},
+                format='json',
+            )
+            self.assertEqual(response.status_code, 400, user_id)
+        self.team.refresh_from_db()
+        self.assertFalse(self.team.is_active)
+
     def test_archive_service_accepts_no_request(self):
         team = Team.objects.create(name='NoReq', code='NOR')
         team_lifecycle.archive_team(team, None)
@@ -212,6 +298,13 @@ class TeamLifecycleApiTests(APITestCase):
         self.client.force_authenticate(self.member)
         self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/archive/').status_code, 403)
         self.assertEqual(self.client.get(f'{TEAMS}{self.team.pk}/lifecycle/').status_code, 403)
+
+    def test_archived_team_cannot_be_deleted_before_365_days(self):
+        self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/archive/').status_code, 200)
+        resp = self.client.delete(f'{TEAMS}{self.team.pk}/')
+        self.assertEqual(resp.status_code, 409)
+        self.assertTrue(any('365' in blocker for blocker in resp.data['blockers']))
+        self.assertTrue(Team.objects.filter(pk=self.team.pk).exists())
 
     def test_lifecycle_summary(self):
         data = self.client.get(f'{TEAMS}{self.team.pk}/lifecycle/').data
@@ -255,6 +348,19 @@ class TeamLifecycleApiTests(APITestCase):
         self.assertEqual(resp.status_code, 400)
 
 
+    def test_restore_rejects_member_from_previous_archive_cycle(self):
+        self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/archive/').status_code, 200)
+        self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/unarchive/').status_code, 200)
+        self.assertEqual(self.client.post(f'{TEAMS}{self.team.pk}/archive/').status_code, 200)
+
+        lifecycle = self.client.get(f'{TEAMS}{self.team.pk}/lifecycle/')
+        self.assertEqual(lifecycle.data['restore_candidates'], [])
+        response = self.client.post(
+            f'{TEAMS}{self.team.pk}/unarchive/', {'restore_user_ids': [self.member.pk]}, format='json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+
 class TeamPurgeTests(TestCase):
     def setUp(self):
         self.admin = make_user('adm', is_staff=True)
@@ -267,9 +373,50 @@ class TeamPurgeTests(TestCase):
         team = Team.objects.create(name='Live', code='LIV')
         self.assertEqual(team_lifecycle.purge_blockers(team), ['Team is not archived.'])
 
+    def test_queryset_delete_respects_archive_window(self):
+        teams = Team.objects.filter(pk=self.team.pk)
+        for archived_at in (None, timezone.now() - timedelta(days=364)):
+            with self.subTest(archived_at=archived_at):
+                teams.update(archived_at=archived_at)
+                with self.assertRaises(ProtectedError), transaction.atomic():
+                    teams.delete()
+                self.assertTrue(teams.exists())
+
     def test_too_recent_team_is_refused(self):
         self.assertTrue(team_lifecycle.purge_team(self.team, self.request))
         self.assertTrue(Team.objects.filter(pk=self.team.pk).exists())
+        self.assertTrue(any('365' in blocker for blocker in team_lifecycle.purge_blockers(self.team)))
+        self.assertTrue(any('365' in blocker for blocker in team_lifecycle.delete_blockers(self.team)))
+
+    def test_delete_and_purge_share_dependency_blockers_for_archived_child_and_evidence(self):
+        from plugins.tl_scorecard.models import EngagementSurveyResponse
+
+        member = make_user('mem')
+        child = Team.objects.create(
+            name='Child', code='CHD', parent_team=self.team,
+            is_active=False, archived_at=timezone.now() - timedelta(days=400),
+        )
+        EngagementSurveyResponse.objects.create(
+            respondent=member, team=self.team, period='2026-09', score=8,
+        )
+        counts = team_lifecycle.protected_record_counts(self.team)
+        self.assertEqual(counts['sub_teams'], 1)
+        self.assertEqual(counts['engagement_survey_responses'], 1)
+        delete_text = ' '.join(team_lifecycle.delete_blockers(self.team))
+        purge_text = ' '.join(team_lifecycle.purge_blockers(self.team, now=timezone.now() + timedelta(days=4000)))
+        for text in (delete_text, purge_text):
+            self.assertIn('sub_teams', text)
+            self.assertIn('engagement_survey_responses', text)
+        self.assertTrue(Team.objects.filter(pk=child.pk).exists())
+
+    def test_recorded_engagement_blocks_purge(self):
+        member = make_user('mem')
+        TLApprovalMetric.objects.create(
+            leader=member, team=self.team, month=date(2025, 1, 1), team_size=2,
+            team_name='Old', team_code='OLD', computed_at=timezone.now(),
+        )
+        blockers = team_lifecycle.purge_blockers(self.team, now=timezone.now() + timedelta(days=366))
+        self.assertIn('engagement_metrics', ' '.join(blockers))
 
     def test_old_quiet_team_is_purged_and_audited_keeping_history(self):
         member = make_user('mem')
@@ -278,14 +425,15 @@ class TeamPurgeTests(TestCase):
             removed_at=timezone.now() - timedelta(days=400),
         )
         TLApprovalMetric.objects.create(
-            leader=member, team=self.team, month=date(2025, 1, 1), team_size=2,
+            leader=member, team=self.team, month=date(2025, 1, 1), team_size=0,
             team_name='Old', team_code='OLD', computed_at=timezone.now(),
         )
-        later = timezone.now() + timedelta(days=366)
+        Team.objects.filter(pk=self.team.pk).update(archived_at=timezone.now() - timedelta(days=400))
+        self.team.refresh_from_db()
         ClosedYear.objects.create(year=self.team.archived_at.year, closed_at=timezone.now())
         clear_closed_year_cache()
         self.addCleanup(clear_closed_year_cache)
-        self.assertEqual(team_lifecycle.purge_team(self.team, self.request, now=later), [])
+        self.assertEqual(team_lifecycle.purge_team(self.team, self.request), [])
         self.assertFalse(Team.objects.filter(pk=self.team.pk).exists())
         self.assertEqual(TLApprovalMetric.objects.get().team_name, 'Old')
         self.assertTrue(AuditLog.objects.filter(model_name='team', extra_data__operation='purge').exists())
@@ -302,7 +450,7 @@ class TeamPurgeTests(TestCase):
     def test_live_sub_team_blocks_purge(self):
         Team.objects.create(name='Sub', code='SUB', parent_team=self.team)
         later = timezone.now() + timedelta(days=366)
-        self.assertIn('sub-team', ' '.join(team_lifecycle.purge_blockers(self.team, now=later)))
+        self.assertIn('sub_teams', ' '.join(team_lifecycle.purge_blockers(self.team, now=later)))
 
 
 class ImporterArchivedTeamTests(TestCase):

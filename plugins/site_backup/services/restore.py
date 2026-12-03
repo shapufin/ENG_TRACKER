@@ -5,12 +5,14 @@ import os
 import shutil
 import tempfile
 from collections import defaultdict
+from datetime import timedelta
 
 from django.apps import apps as django_apps
 from django.conf import settings
 from django.core.management.color import no_style
 from django.db import connection, transaction
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Q
+from django.utils import timezone
 
 from .archive import open_archive, read_db_objects, read_manifest
 from .backup import migration_state_hash
@@ -381,6 +383,33 @@ def refresh_after_restore() -> None:
     clear_closed_year_cache()
 
 
+# Models with a restore window: an archived row missing from the backup must not
+# be deleted while it could still be restored through the lifecycle flow. A
+# missing ``archived_at`` fails closed, matching ``archive_retention_blockers``.
+_ARCHIVE_RETENTION = {
+    'overtime.client': ('apps.overtime.services.client_lifecycle', 'RESTORE_WINDOW_DAYS'),
+    'users.team': ('apps.users.services.team_lifecycle', 'PURGE_AFTER_DAYS'),
+}
+
+
+def _archive_retention_guard(label, queryset):
+    spec = _ARCHIVE_RETENTION.get(label)
+    if spec is None:
+        return
+    import importlib
+
+    window = getattr(importlib.import_module(spec[0]), spec[1])
+    cutoff = timezone.now() - timedelta(days=window)
+    protected = queryset.filter(is_active=False).filter(
+        Q(archived_at__isnull=True) | Q(archived_at__gt=cutoff)
+    )
+    if protected.exists():
+        raise RestoreError(
+            f'Cannot delete the {label} rows missing from the backup: some are '
+            'archived inside the restore window. Nothing was restored.'
+        )
+
+
 def _commit_rows(expanded, graph, delete_missing, by_model, result) -> None:
     for label in topological_delete_order(expanded, graph):
         if label not in delete_missing:
@@ -388,8 +417,10 @@ def _commit_rows(expanded, graph, delete_missing, by_model, result) -> None:
             continue
         model = _model_from_label(label)
         file_pks = {d.object.pk for d in by_model.get(label, [])}
+        missing = model._default_manager.exclude(pk__in=file_pks)
         try:
-            deleted_count, _ = model._default_manager.exclude(pk__in=file_pks).delete()
+            _archive_retention_guard(label, missing)
+            deleted_count, _ = missing.delete()
         except ProtectedError:
             raise RestoreError(
                 f'Cannot delete the {label} rows missing from the backup: other '

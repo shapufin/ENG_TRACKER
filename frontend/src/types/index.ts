@@ -145,6 +145,23 @@ export interface TeamMoveSuggestion {
   lookback_days: number;
 }
 
+/** A former member an archived team can re-add on restore, with the saved membership metadata. */
+export interface TeamRestoreCandidate {
+  id: number;
+  username: string;
+  full_name: string;
+  joined_date: string | null;
+  is_primary_team: boolean;
+}
+
+/** Calendar visibility an archived team keeps through its workspace and calendar group. */
+export interface TeamWorkspaceSharing {
+  workspace_id: number | null;
+  calendar_group: string;
+  is_public: boolean;
+  allowed_users_count: number;
+}
+
 /** What archiving, purging or deleting a team would touch (admin endpoint). */
 export interface TeamLifecycle {
   id: number;
@@ -156,10 +173,14 @@ export interface TeamLifecycle {
   archive_blockers: string[];
   delete_blockers: string[];
   purge_blockers: string[];
+  unarchive_blockers: string[];
   /** Records that block a delete, keyed by relation (user_memberships, sub_teams, ...). */
   counts: Record<string, number>;
   /** Rows a delete would detach (kept with the team's name), keyed by relation. */
   cascade_counts: Record<string, number>;
+  restore_candidates_available?: boolean;
+  restore_candidates: TeamRestoreCandidate[];
+  workspace_sharing: TeamWorkspaceSharing | null;
 }
 
 /** A TL link that still points at a leader of a team the user just left. */

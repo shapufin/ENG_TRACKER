@@ -102,6 +102,25 @@ describe("useWorkspaceInit", () => {
     expect(setSelectedWorkspaces).not.toHaveBeenCalled();
   });
 
+  it("clears saved IDs when a refreshed workspace list is empty", () => {
+    const setSelectedWorkspaces = vi.fn();
+    const { rerender } = renderHook(
+      ({ workspaces }: { workspaces: { id: number }[] }) =>
+        useWorkspaceInit({
+          isLoading: false,
+          workspaces: workspaces as Parameters<typeof useWorkspaceInit>[0]["workspaces"],
+          selectedWorkspaceIds: [1],
+          setSelectedWorkspaces,
+          isPrivileged: false,
+          isMultiSelect: false,
+        }),
+      { initialProps: { workspaces: [{ id: 1 }] } }
+    );
+    expect(setSelectedWorkspaces).not.toHaveBeenCalled();
+    rerender({ workspaces: [] });
+    expect(setSelectedWorkspaces).toHaveBeenCalledWith([]);
+  });
+
   it("keeps existing selection when privileged", () => {
     const setSelectedWorkspaces = vi.fn();
     renderHook(() =>

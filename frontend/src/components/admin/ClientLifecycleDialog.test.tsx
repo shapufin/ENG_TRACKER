@@ -12,20 +12,30 @@ vi.mock("./PluginClientOnboarding", () => ({
   PluginClientOnboarding: () => <div>onboarding slot</div>,
 }));
 
-const client = { id: 7, name: "Old", code: "OLD", description: "", is_active: false, created_at: "" };
+const client = {
+  id: 7,
+  name: "Old",
+  code: "OLD",
+  description: "",
+  is_active: false,
+  created_at: "",
+};
 
 const lifecycle = (overrides: Partial<ClientLifecycle> = {}): ClientLifecycle => ({
   is_active: false,
+  archived_at: "2026-01-02T10:00:00Z",
   assigned_users: 0,
   counts: {},
   cascade_counts: {},
   last_activity: null,
   can_delete: true,
   blockers: [],
+  restore_candidates_available: true,
+  restore_candidates: [],
   ...overrides,
 });
 
-const renderDialog = (onDelete = vi.fn()) => {
+const renderDialog = (onDelete = vi.fn(), onRestore = vi.fn()) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -34,11 +44,13 @@ const renderDialog = (onDelete = vi.fn()) => {
         open
         onOpenChange={vi.fn()}
         onDelete={onDelete}
+        onRestore={onRestore}
         isDeleting={false}
+        isRestoring={false}
       />
     </QueryClientProvider>
   );
-  return onDelete;
+  return { onDelete, onRestore };
 };
 
 describe("ClientLifecycleDialog", () => {
@@ -65,7 +77,10 @@ describe("ClientLifecycleDialog", () => {
 
   it("lists why the client cannot be deleted and offers no delete button", async () => {
     vi.mocked(overtimeService.getClientLifecycle).mockResolvedValue(
-      lifecycle({ can_delete: false, blockers: ["Client still has onboarding data to purge first."] })
+      lifecycle({
+        can_delete: false,
+        blockers: ["Client still has onboarding data to purge first."],
+      })
     );
     renderDialog();
     expect(await screen.findByText(/onboarding data to purge first/)).toBeInTheDocument();
@@ -74,7 +89,7 @@ describe("ClientLifecycleDialog", () => {
 
   it("needs the typed client code before deleting", async () => {
     vi.mocked(overtimeService.getClientLifecycle).mockResolvedValue(lifecycle());
-    const onDelete = renderDialog();
+    const { onDelete } = renderDialog();
     const button = await screen.findByRole("button", { name: "Delete client" });
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Type OLD to confirm/), { target: { value: "old" } });
@@ -83,5 +98,30 @@ describe("ClientLifecycleDialog", () => {
     expect(button).toBeEnabled();
     fireEvent.click(button);
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith(7));
+  });
+
+  it("reviews former assignees and sends only the selected IDs", async () => {
+    vi.mocked(overtimeService.getClientLifecycle).mockResolvedValue(
+      lifecycle({
+        restore_candidates: [
+          { id: 11, username: "ann", full_name: "Ann" },
+          { id: 12, username: "bob", full_name: "Bob" },
+        ],
+      })
+    );
+    const { onRestore } = renderDialog();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Ann/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore client and 1 assignee" }));
+    expect(onRestore).toHaveBeenCalledWith(7, [11]);
+  });
+
+  it("restores only the client when the legacy archive has no snapshot", async () => {
+    vi.mocked(overtimeService.getClientLifecycle).mockResolvedValue(
+      lifecycle({ restore_candidates_available: false, restore_candidates: [] })
+    );
+    const { onRestore } = renderDialog();
+    expect(await screen.findByText(/No assignment snapshot exists/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restore client" }));
+    expect(onRestore).toHaveBeenCalledWith(7, []);
   });
 });

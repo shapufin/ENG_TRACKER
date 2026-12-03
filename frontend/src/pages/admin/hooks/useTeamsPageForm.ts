@@ -57,6 +57,7 @@ export const useTeamsPageForm = () => {
 
   // Archiving unassigns members, so user lists and team pickers are stale too.
   const invalidateTeamData = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["workspaces"] });
     queryClient.invalidateQueries({ queryKey: ["admin", "teams"] });
     queryClient.invalidateQueries({ queryKey: ["admin", "calendar-groups"] });
     queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
@@ -112,10 +113,16 @@ export const useTeamsPageForm = () => {
   });
 
   const unarchiveMutation = useMutation({
-    mutationFn: (id: number) => userService.unarchiveTeam(id),
-    onSuccess: () => {
+    mutationFn: ({ id, restoreUserIds }: { id: number; restoreUserIds: number[] }) =>
+      userService.unarchiveTeam(id, restoreUserIds),
+    onSuccess: (result) => {
+      const restored = result.restored_user_ids?.length ?? 0;
+      toast.success(
+        restored
+          ? `Team restored. ${restored} member${restored === 1 ? "" : "s"} re-added.`
+          : "Team restored. Its former members were not re-added."
+      );
       invalidateTeamData();
-      toast.success("Team restored. Its former members were not re-added.");
     },
     onError: (err: unknown) => showBlockersOrError(err, "This team cannot be restored yet"),
   });

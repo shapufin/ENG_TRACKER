@@ -19,9 +19,17 @@ export interface OvertimeHoursPreview {
   paid_window_end: string;
 }
 
+/** A former assignee an archived client can re-add on restore. */
+export interface ClientRestoreCandidate {
+  id: number;
+  username: string;
+  full_name: string;
+}
+
 /** What archiving, purging or deleting a client would touch (superuser endpoint). */
 export interface ClientLifecycle {
   is_active: boolean;
+  archived_at: string | null;
   assigned_users: number;
   /** Records that must be kept, keyed by relation (overtime_logs, standby_logs, ...). */
   counts: Record<string, number>;
@@ -30,6 +38,9 @@ export interface ClientLifecycle {
   last_activity: string | null;
   can_delete: boolean;
   blockers: string[];
+  /** False for clients archived before assignment snapshots existed. */
+  restore_candidates_available: boolean;
+  restore_candidates: ClientRestoreCandidate[];
 }
 
 export const overtimeService = {
@@ -83,10 +94,16 @@ export const overtimeService = {
     return data;
   },
 
-  async unarchiveClient(id: number): Promise<{ id: number; is_active: boolean }> {
-    const { data } = await api.post<{ id: number; is_active: boolean }>(
-      `/overtime/clients/${id}/unarchive/`
-    );
+  /** Reactivate a client, restoring only the reviewed former assignees. */
+  async unarchiveClient(
+    id: number,
+    restoreUserIds: number[] = []
+  ): Promise<{ id: number; is_active: boolean; restored_user_ids: number[] }> {
+    const { data } = await api.post<{
+      id: number;
+      is_active: boolean;
+      restored_user_ids: number[];
+    }>(`/overtime/clients/${id}/unarchive/`, { restore_user_ids: restoreUserIds });
     return data;
   },
 
