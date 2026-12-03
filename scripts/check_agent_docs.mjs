@@ -88,11 +88,12 @@ for (const relPath of ruleFiles) {
   });
 }
 
-// 3. Ensure budgeted graphify guidance stays present
+// 3. Ensure budgeted graphify guidance stays present. AGENTS.md is tracked and
+// required; .agents/ is gitignored, so its rule file is checked only when present.
 for (const reqPath of ['AGENTS.md', '.agents/rules/graphify.md']) {
   const content = readIfExists(reqPath);
   if (content === null) {
-    errors.push(`${reqPath} is missing`);
+    if (reqPath === 'AGENTS.md') errors.push(`${reqPath} is missing`);
     continue;
   }
   if (!content.includes('--budget 2000')) {
