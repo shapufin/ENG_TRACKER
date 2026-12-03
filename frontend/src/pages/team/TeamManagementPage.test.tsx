@@ -9,7 +9,7 @@ beforeAll(() => {
     };
   }
 });
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import TeamManagementPage from "./TeamManagementPage";
@@ -168,6 +168,153 @@ describe("TeamManagementPage selection & bulk actions", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^confirm$/i }));
 
     await waitFor(() => expect(overtimeService.bulkApprove).toHaveBeenCalledWith([102]));
+  });
+
+  it("bulk approves every pending overtime block represented by a grouped day row", async () => {
+    const blocks = [201, 202].map((id, index) => ({
+      id,
+      user: 1,
+      user_name: "alice",
+      user_full_name: "Alice Smith",
+      date: "2026-11-24",
+      start_time: index === 0 ? "08:00" : "10:00",
+      end_time: index === 0 ? "10:00" : "12:00",
+      hours: 2,
+      status: "pending",
+      client_name: "Acme",
+      ticket_references: [`ENG-${id}`],
+      description: "Deploy",
+      is_carried_over: false,
+      created_at: "2026-11-24T10:00:00Z",
+      updated_at: "2026-11-24T10:00:00Z",
+    }));
+    vi.mocked(overtimeService.getTeamLogs).mockResolvedValue({
+      results: blocks,
+      next: null,
+      count: blocks.length,
+    } as any);
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Approve 201" }));
+
+    await waitFor(() => expect(overtimeService.bulkApprove).toHaveBeenCalledWith([201, 202]));
+    expect(overtimeService.approve).not.toHaveBeenCalled();
+  });
+
+  it("uses single-record approval for an ungrouped overtime row", async () => {
+    vi.mocked(overtimeService.getTeamLogs).mockResolvedValue({
+      results: [
+        {
+          id: 201,
+          user: 1,
+          user_name: "alice",
+          user_full_name: "Alice Smith",
+          date: "2026-11-24",
+          hours: 2,
+          status: "pending",
+          client_name: "Acme",
+          ticket_references: ["ENG-201"],
+          description: "Deploy",
+          is_carried_over: false,
+          created_at: "2026-11-24T10:00:00Z",
+          updated_at: "2026-11-24T10:00:00Z",
+        },
+      ],
+      next: null,
+      count: 1,
+    } as any);
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Approve 201" }));
+
+    await waitFor(() => expect(overtimeService.approve).toHaveBeenCalledWith(201));
+    expect(overtimeService.bulkApprove).not.toHaveBeenCalled();
+  });
+
+  it("bulk approves every segment represented by a multi-day standby rotation", async () => {
+    const days = [
+      { id: 301, date: "2026-11-24" },
+      { id: 302, date: "2026-11-25" },
+    ].map(({ id, date }) => ({
+      id,
+      user: 1,
+      user_name: "alice",
+      user_full_name: "Alice Smith",
+      date,
+      hours: 8,
+      status: "pending",
+      pattern: null,
+      description: "Rotation",
+      evidence: "",
+      approved_by: null,
+      approved_at: null,
+      rejection_reason: "",
+      created_at: `${date}T10:00:00Z`,
+      updated_at: `${date}T10:00:00Z`,
+    }));
+    vi.mocked(standbyService.getTeamLogs).mockResolvedValue({
+      results: days,
+      next: null,
+      count: days.length,
+    } as any);
+    vi.mocked(standbyService.bulkApprove).mockResolvedValue({
+      approved_count: days.length,
+      failed_ids: [],
+    } as any);
+
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /standby/i }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Approve 301" }));
+
+    await waitFor(() => expect(standbyService.bulkApprove).toHaveBeenCalledWith([301, 302]));
+    expect(standbyService.approve).not.toHaveBeenCalled();
+  });
+
+  it("uses single-record approval for an ungrouped standby row", async () => {
+    vi.mocked(standbyService.getTeamLogs).mockResolvedValue({
+      results: [
+        {
+          id: 301,
+          user: 1,
+          user_name: "alice",
+          user_full_name: "Alice Smith",
+          date: "2026-11-24",
+          hours: 8,
+          status: "pending",
+          pattern: null,
+          description: "Rotation",
+          evidence: "",
+          approved_by: null,
+          approved_at: null,
+          rejection_reason: "",
+          created_at: "2026-11-24T10:00:00Z",
+          updated_at: "2026-11-24T10:00:00Z",
+        },
+      ],
+      next: null,
+      count: 1,
+    } as any);
+
+    renderPage();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /standby/i }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Approve 301" }));
+
+    await waitFor(() => expect(standbyService.approve).toHaveBeenCalledWith(301));
+    expect(standbyService.bulkApprove).not.toHaveBeenCalled();
+  });
+
+  it("renders the active tab when its data loads before other tab data", async () => {
+    vi.mocked(standbyService.getTeamLogs).mockReturnValue(new Promise(() => {}) as any);
+    vi.mocked(leaveService.getTeamLogs).mockReturnValue(new Promise(() => {}) as any);
+
+    renderPage();
+
+    expect(await screen.findByText("Alice Smith")).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
   });
 
   it("clears selection when switching tabs or changing filters", async () => {
@@ -337,6 +484,44 @@ describe("TeamManagementPage columns menu, empty state and footer", () => {
 
     expect(screen.getByText(/Showing 2 days \(2 blocks\) across 1 month/)).toBeInTheDocument();
     expect(screen.getByText(/5\.0h total/)).toBeInTheDocument();
+  });
+
+  it("clears stale selection and blocks filtered export while search is debouncing", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
+
+    const initialSelectionControls = screen.getAllByRole("checkbox");
+    const selectionControlCount = initialSelectionControls.length;
+    fireEvent.click(initialSelectionControls[1]);
+    expect(screen.getByRole("button", { name: /^approve$/i })).toBeInTheDocument();
+
+    vi.useFakeTimers();
+    try {
+      const search = screen.getByLabelText(/search employee or description/i);
+      const exportButton = screen.getByRole("button", { name: /export/i });
+      fireEvent.change(search, { target: { value: "bob" } });
+
+      expect(exportButton).toBeDisabled();
+      expect(screen.getByText("Alice Smith")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
+      const pendingSelectionControls = screen.getAllByRole("checkbox");
+      expect(pendingSelectionControls).toHaveLength(selectionControlCount);
+      pendingSelectionControls.forEach((checkbox) => expect(checkbox).toBeDisabled());
+
+      fireEvent.click(screen.getByRole("button", { name: "List" }));
+      const pendingListControls = screen.getAllByRole("checkbox");
+      expect(pendingListControls).toHaveLength(selectionControlCount);
+      pendingListControls.forEach((checkbox) => expect(checkbox).toBeDisabled());
+
+      act(() => vi.advanceTimersByTime(250));
+
+      expect(screen.queryByText("Alice Smith")).not.toBeInTheDocument();
+      expect(screen.getByText("Bob Jones")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
+      expect(exportButton).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("overtime footer says entries, not days/blocks, when grouping is not By Day", async () => {

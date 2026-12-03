@@ -90,6 +90,8 @@ interface DataTableProps<TData extends RowData> {
   /** Seeds the search box once on mount (e.g. from a ?q= deep link). */
   initialSearch?: string;
   enableRowSelection?: boolean;
+  /** Keep selection column geometry while temporarily preventing selection. */
+  rowSelectionDisabled?: boolean;
   rowSelection?: RowSelectionState;
   onRowSelectionChange?: OnChangeFn<RowSelectionState>;
   getRowClassName?: (row: TData) => string;
@@ -131,6 +133,7 @@ export const DataTable = function DataTable<TData extends RowData>({
   searchPlaceholder = "Search...",
   initialSearch,
   enableRowSelection,
+  rowSelectionDisabled = false,
   rowSelection,
   onRowSelectionChange,
   getRowClassName,
@@ -401,6 +404,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                 checked={isSelected}
                 onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
                 aria-label="Select row"
+                disabled={rowSelectionDisabled}
               />
             </td>
           )}
@@ -466,6 +470,7 @@ export const DataTable = function DataTable<TData extends RowData>({
     // pure selection changes, but row.getIsSelected() returns a new value.
     // Without this dep, checkboxes and row highlights stay stale after toggle.
     rowSelection,
+    rowSelectionDisabled,
     // columnVisibility is required: the `rows` array reference is stable across
     // pure visibility toggles, but row.getVisibleCells() returns a new set.
     // Without this dep, hidden columns stay visible until a page refresh.
@@ -564,6 +569,7 @@ export const DataTable = function DataTable<TData extends RowData>({
             emptyMessage={emptyMessage}
             emptyStateAction={emptyStateAction}
             enableRowSelection={enableRowSelection}
+            rowSelectionDisabled={rowSelectionDisabled}
             allSelected={table.getIsAllPageRowsSelected()}
             onToggleAll={(value) => table.toggleAllPageRowsSelected(value)}
             onRowClick={onRowClick}
@@ -591,6 +597,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                             table.toggleAllPageRowsSelected(Boolean(value))
                           }
                           aria-label="Select all rows on this page"
+                          disabled={rowSelectionDisabled}
                         />
                       </th>
                     )}

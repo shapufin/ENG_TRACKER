@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, renderHook, screen } from "@testing-library/react";
+import { render, renderHook, screen, fireEvent } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { useTeamColumns } from "./useTeamColumns";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
@@ -315,5 +315,45 @@ describe("useTeamColumns", () => {
     expect(screen.getByRole("button", { name: "View 5" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve 5" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reject 5" })).not.toBeInTheDocument();
+  });
+
+  it("keeps column identity across re-renders when useMutation returns a new object", () => {
+    // `useMutation` returns a fresh object on every render; depending on it
+    // rebuilt all three column arrays and invalidated the table's row model on
+    // every parent render (Team Overview freeze, 2026-12-03).
+    const stableOnView = vi.fn();
+    const stableOnReject = vi.fn();
+    const stableMutate = vi.fn();
+    // Same `mutate` function, new wrapper object — exactly what useMutation does.
+    const makeMutation = () => ({ mutate: stableMutate, isPending: false });
+    let renders = 0;
+
+    const { result, rerender } = renderHook(() => {
+      renders += 1;
+      return useTeamColumns(
+        stableOnView,
+        stableOnReject,
+        makeMutation(),
+        makeMutation(),
+        makeMutation(),
+        makeMutation(),
+        makeMutation(),
+        makeMutation()
+      );
+    });
+
+    const first = result.current;
+    rerender();
+
+    expect(renders).toBe(2);
+    expect(result.current.getOvertimeColumns).toBe(first.getOvertimeColumns);
+    expect(result.current.getStandbyColumns).toBe(first.getStandbyColumns);
+    expect(result.current.getLeaveColumns).toBe(first.getLeaveColumns);
+
+    // The stable columns still dispatch to the mutation's `mutate`.
+    const actionsCol = result.current.getOvertimeColumns.find((c) => c.id === "actions");
+    render(<>{renderCell(actionsCol as unknown as AppColumnDef<AnyRow>, overtimeRow({}))}</>);
+    fireEvent.click(screen.getByRole("button", { name: "Approve 5" }));
+    expect(stableMutate).toHaveBeenCalledWith(5);
   });
 });

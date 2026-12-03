@@ -37,6 +37,7 @@ interface TeamGroupedTablesProps<T extends GroupableRow> {
   storageKey?: string;
   defaultColumnVisibility?: Record<string, boolean>;
   enableRowSelection?: boolean;
+  rowSelectionDisabled?: boolean;
   rowSelection?: RowSelectionState;
   onRowSelectionChange?: OnChangeFn<RowSelectionState>;
   buildSections?: (rows: T[]) => MonthlyTableSection<T>[];
@@ -79,6 +80,7 @@ export const TeamGroupedTables = <T extends GroupableRow>({
   storageKey,
   defaultColumnVisibility,
   enableRowSelection = false,
+  rowSelectionDisabled = false,
   rowSelection,
   onRowSelectionChange,
   buildSections,
@@ -148,11 +150,12 @@ export const TeamGroupedTables = <T extends GroupableRow>({
       enableRowSelection
         ? {
             enableRowSelection: true,
+            rowSelectionDisabled,
             rowSelection,
             onRowSelectionChange,
           }
         : {},
-    [enableRowSelection, rowSelection, onRowSelectionChange]
+    [enableRowSelection, rowSelectionDisabled, rowSelection, onRowSelectionChange]
   );
 
   const buildGroupSections = useCallback(
@@ -199,6 +202,23 @@ export const TeamGroupedTables = <T extends GroupableRow>({
         : {},
     [canExpandRow, renderExpandedRow, expandedRowId, onToggleExpand]
   );
+
+  // Team / Manager grouping: computed once per rows/grouping change instead of
+  // on every render (it walked every row and built a Map each time).
+  const groupSections = useMemo<MonthlyTableSection<T>[]>(() => {
+    if (memberGroupMode === "none" || memberGroupMode === "range") return [];
+    return buildGroupSections(rows).map((section) => {
+      const uniqueMembers = new Set(section.rows.map((row) => row.user)).size;
+      const pendingCount = section.rows.reduce((sum, row) => sum + pendingIdsOf(row).length, 0);
+      return {
+        key: section.key,
+        title: section.title,
+        rows: section.rows,
+        summary: `${uniqueMembers} ${uniqueMembers === 1 ? "member" : "members"} · ${section.rows.length} ${section.rows.length === 1 ? "entry" : "entries"}`,
+        pendingLabel: pendingCount > 0 ? `${pendingCount} pending` : undefined,
+      };
+    });
+  }, [buildGroupSections, memberGroupMode, rows]);
 
   const footerClass =
     "text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums";
@@ -252,7 +272,7 @@ export const TeamGroupedTables = <T extends GroupableRow>({
           showColumnsMenu={showColumnsMenuProp}
           enableSorting={enableSorting}
           data={rows}
-          columns={columnsBuilder(rows)}
+          columns={monthColumns}
           getRowId={(row) => row.id.toString()}
           mobileCard={mobileCard}
           getRowClassName={getRowClassName}
@@ -268,18 +288,6 @@ export const TeamGroupedTables = <T extends GroupableRow>({
     );
   }
 
-  const sections = buildGroupSections(rows);
-  const groupSections: MonthlyTableSection<T>[] = sections.map((section) => {
-    const uniqueMembers = new Set(section.rows.map((row) => row.user)).size;
-    const pendingCount = section.rows.reduce((sum, row) => sum + pendingIdsOf(row).length, 0);
-    return {
-      key: section.key,
-      title: section.title,
-      rows: section.rows,
-      summary: `${uniqueMembers} ${uniqueMembers === 1 ? "member" : "members"} · ${section.rows.length} ${section.rows.length === 1 ? "entry" : "entries"}`,
-      pendingLabel: pendingCount > 0 ? `${pendingCount} pending` : undefined,
-    };
-  });
   return (
     <GlassCard className="overflow-hidden p-0">
       <TeamMonthTable
