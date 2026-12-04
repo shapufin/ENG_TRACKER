@@ -18,7 +18,7 @@ import {
 import { MfaCodeField } from "@/components/auth/MfaCodeField";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
-import { MFA_STATUS_KEY } from "@/services/mfaKeys";
+import { MFA_STATUS_KEY, MFA_STATUS_STALE_TIME_MS } from "@/services/mfaKeys";
 import { mfaErrorMessage, mfaService } from "@/services/mfaService";
 import {
   PasskeyCancelledError,
@@ -236,7 +236,11 @@ const PhoneDialog = ({
 
 /** The Security block's phone-approval row: which phones can approve a sign-in, and set up, rename, remove. */
 export const PairedPhonesSection: React.FC = () => {
-  const { data } = useQuery({ queryKey: MFA_STATUS_KEY, queryFn: mfaService.status });
+  const { data } = useQuery({
+    queryKey: MFA_STATUS_KEY,
+    queryFn: mfaService.status,
+    staleTime: MFA_STATUS_STALE_TIME_MS,
+  });
   const [action, setAction] = useState<Action | null>(null);
   const supported = isPasskeySupported();
   const isMobile = useIsMobile();

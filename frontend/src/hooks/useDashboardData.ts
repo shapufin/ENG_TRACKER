@@ -36,11 +36,11 @@ export const useDashboardData = ({
   // the personal OT/SB/leave list endpoints can't serve it (pure HR gets 403,
   // multi-role gets own-scope rows, everyone gets current-month-only).
   const isHrDashboard = selectedDashboard === "hr";
-  // An HBPR-only viewer has no overtime, standby or leave (the API refuses
-  // all of them via HbprBlockedMixin), so those queries must not fire even in
-  // the single render before DashboardPage's /hbpr redirect mounts — "hbpr"
-  // survives as their primaryDashboard routing token for exactly this.
-  const canLoadSelfService = !!userId && !isHrDashboard && selectedDashboard !== "hbpr";
+  // Only the personal employee dashboard consumes these self-service queries:
+  // team_leader reads useTeamLeaderDashboardData, hr reads hrOverview, admin
+  // redirects to /admin, and hbpr redirects to /hbpr (HbprBlockedMixin 403s
+  // self-service endpoints).
+  const canLoadSelfService = !!userId && selectedDashboard === "employee";
   // Pure HR has leave but no overtime or standby (HrOnlyBlockedMixin 403s them).
   const canLoadHours = canLoadSelfService && !isHROnly;
 

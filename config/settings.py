@@ -273,7 +273,7 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': '100/hour',
-        'user': '1000/hour',
+        'user': '6000/hour',
         # Scoped rates — apply via `throttle_scope = "..."` on a ViewSet/action.
         # Disabled in dev/test to avoid 429s in the test suite; set real limits
         # when the production settings profile is built.
@@ -326,6 +326,9 @@ CORS_ALLOW_CREDENTIALS = True
 from corsheaders.defaults import default_headers  # noqa: E402
 
 CORS_ALLOW_HEADERS = list(default_headers) + ['Idempotency-Key']
+# Expose Retry-After so cross-origin dev clients can display the throttle
+# wait duration on 429 responses (same-origin prod already reads it).
+CORS_EXPOSE_HEADERS = ['Retry-After']
 
 # DRF Spectacular configuration
 SPECTACULAR_SETTINGS = {

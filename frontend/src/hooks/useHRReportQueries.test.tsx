@@ -76,4 +76,43 @@ describe("useHRReportQueries", () => {
       workspace_ids: undefined,
     });
   });
+
+  it("skips refetching fresh cached queries when force is false, but refetches when forced", async () => {
+    vi.clearAllMocks();
+    vi.mocked(reportService.reportService.getSummary).mockResolvedValue({ ok: 1 } as any);
+    vi.mocked(reportService.reportService.getDetailed).mockResolvedValue({ ok: 1 } as any);
+    vi.mocked(reportService.reportService.getInsights).mockResolvedValue({ ok: 1 } as any);
+    vi.mocked(reportService.reportService.getTopTeamLeaders).mockResolvedValue([] as any);
+    vi.mocked(leaveService.leaveService.getRequests).mockResolvedValue({ results: [] } as any);
+
+    const { result } = renderHook(
+      () =>
+        useHRReportQueries({
+          start: "2024-01-01",
+          end: "2024-01-31",
+          selectedItalianTL: "all",
+          selectedAlbanianTL: "all",
+          selectedTeam: "all",
+          selectedWorkspace: "all",
+        }),
+      { wrapper }
+    );
+
+    // First load with force: false still fetches because data is undefined.
+    await result.current.refetchAll({ force: false });
+    await waitFor(() => expect(result.current.summaryData).toEqual({ ok: 1 }));
+    await waitFor(() => expect(result.current.insightsData).toEqual({ ok: 1 }));
+    expect(reportService.reportService.getSummary).toHaveBeenCalledTimes(1);
+    expect(reportService.reportService.getInsights).toHaveBeenCalledTimes(1);
+
+    // Revisiting within staleTime with force: false serves cache with zero API calls.
+    await result.current.refetchAll({ force: false });
+    expect(reportService.reportService.getSummary).toHaveBeenCalledTimes(1);
+    expect(reportService.reportService.getInsights).toHaveBeenCalledTimes(1);
+
+    // Explicit Generate (default force: true) refetches even while fresh.
+    await result.current.refetchAll();
+    expect(reportService.reportService.getSummary).toHaveBeenCalledTimes(2);
+    expect(reportService.reportService.getInsights).toHaveBeenCalledTimes(2);
+  });
 });

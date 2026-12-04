@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { handleApiError, getBlockedRevocations } from "./error-handler";
 import { ERROR_CODES, ERROR_MESSAGES } from "./error-messages";
+import { RATE_LIMIT_TOAST_ID } from "./api";
 
 const toastError = vi.fn();
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -42,6 +43,30 @@ describe("handleApiError", () => {
     const firstCall = vi.mocked(toast.error).mock.calls[0];
     expect(firstCall[0]).toBe("Cannot delete");
     expect(firstCall[1]).toMatchObject({ description: "Kept by records." });
+  });
+
+  it("detects 429 rate-limit error without Retry-After", () => {
+    const result = handleApiError({ response: { status: 429, data: {} } });
+    const firstCall = vi.mocked(toast.error).mock.calls[0];
+    expect(firstCall[0]).toBe(ERROR_MESSAGES[ERROR_CODES.RATE_LIMITED].title);
+    expect(firstCall[1]).toMatchObject({
+      id: RATE_LIMIT_TOAST_ID,
+      description: "Too many requests — please wait a moment and try again.",
+    });
+    expect(result).toBe("Too many requests — please wait a moment and try again.");
+  });
+
+  it("detects 429 rate-limit error with Retry-After header", () => {
+    const result = handleApiError({
+      response: { status: 429, headers: { "Retry-After": "25" }, data: {} },
+    });
+    const firstCall = vi.mocked(toast.error).mock.calls[0];
+    expect(firstCall[0]).toBe("Too Many Requests");
+    expect(firstCall[1]).toMatchObject({
+      id: RATE_LIMIT_TOAST_ID,
+      description: "Too many requests — please wait 25 seconds and try again.",
+    });
+    expect(result).toBe("Too many requests — please wait 25 seconds and try again.");
   });
 
   it("detects network error", () => {

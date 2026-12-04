@@ -53,14 +53,12 @@ export const useTicketKPITeamPage = () => {
     queryFn: () =>
       ticketKPIService.getTeamSummary(selectedMonth).then((r) => r.data as TeamSummary),
     enabled: isTeamLeader && activeTab === "monthly",
-    retry: 1,
   });
 
   const { data: teamTrend } = useQuery({
     queryKey: ["ticket_kpi", "team_trend", 6, selectedMonth],
     queryFn: () => ticketKPIService.getTeamTrend(6, selectedMonth),
     enabled: isTeamLeader && activeTab === "monthly",
-    retry: 1,
   });
 
   const { data: yearlySummary, isLoading: yearlyLoading } = useQuery({
@@ -68,7 +66,6 @@ export const useTicketKPITeamPage = () => {
     queryFn: () =>
       ticketKPIService.getTeamYearlySummary(selectedYear).then((r) => r.data as YearlySummary),
     enabled: isTeamLeader && activeTab === "yearly",
-    retry: 1,
   });
 
   const stats = {

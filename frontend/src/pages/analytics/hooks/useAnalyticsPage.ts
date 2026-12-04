@@ -99,7 +99,6 @@ export const useAnalyticsPage = () => {
       return response.data as AnalyticsData;
     },
     staleTime: 10 * 60 * 1000,
-    retry: 1,
   });
 
   const { data: hotspotsData } = useQuery({
@@ -135,7 +134,6 @@ export const useAnalyticsPage = () => {
       return response.data as AnalyticsTrends;
     },
     staleTime: 10 * 60 * 1000,
-    retry: 1,
   });
 
   const { data: insights, isLoading: insightsLoading } = useQuery({
@@ -161,7 +159,6 @@ export const useAnalyticsPage = () => {
       return response.data as AnalyticsInsight[];
     },
     staleTime: 10 * 60 * 1000,
-    retry: 1,
   });
 
   const activeFilterCount =

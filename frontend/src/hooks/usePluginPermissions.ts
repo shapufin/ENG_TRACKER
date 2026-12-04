@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { pluginService } from "@/services/pluginService";
 import { useAuth } from "@/context/AuthContext";
+import { FRESH_MS } from "@/lib/queryFreshness";
 
 /**
  * Hook to fetch and manage plugin permissions for the current user.
@@ -23,13 +24,11 @@ export const usePluginPermissions = () => {
     queryKey: ["plugin-permissions", user?.id ?? null],
     queryFn: () => pluginService.getUserPermissions(),
     enabled: isAuthenticated, // Only fetch when authenticated
-    // Same exception as PluginContext.tsx's active-metadata query: this
-    // drives PluginWidgetProvider's dashboard widget picker, so a plugin
-    // permission grant/revoke on the backend should show up on refocus
-    // rather than needing a hard reload. refetchOnWindowFocus only refetches
-    // stale queries, so staleTime must stay 0 (was 5 minutes) — otherwise a
-    // refocus within that window would still serve the stale permission set.
-    staleTime: 0,
+    // Same FRESH_MS cooldown as PluginContext and headline dashboard queries:
+    // stops route-navigation refetches across the 20+ hook callers and rapid
+    // alt-tabs while still self-healing on refocus once a minute old (same-tab
+    // admin permission edits already invalidate ["plugin-permissions"]).
+    staleTime: FRESH_MS,
     refetchOnWindowFocus: true,
   });
 

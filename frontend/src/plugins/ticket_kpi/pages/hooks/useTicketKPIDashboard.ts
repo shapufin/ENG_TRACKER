@@ -88,13 +88,11 @@ export const useTicketKPIDashboard = () => {
       ticketKPIService
         .getMonthlySummary(selectedMonth, viewUserId, compareMonth)
         .then((r) => r.data),
-    retry: 1,
   });
 
   const { data: trendData } = useQuery({
     queryKey: ["ticket_kpi", "trend", months, viewUserId ?? user?.id],
     queryFn: () => ticketKPIService.getTrend(months, viewUserId),
-    retry: 1,
   });
 
   // Filters for the breakdown lists only (not the totals); kept in the URL so a
@@ -142,7 +140,6 @@ export const useTicketKPIDashboard = () => {
           statusGroup: breakdownGroup,
         })
         .then((r) => r.data),
-    retry: 1,
   });
 
   const { data: batches } = useQuery({

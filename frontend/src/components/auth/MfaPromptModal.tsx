@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Fingerprint, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { MFA_STATUS_KEY as STATUS_KEY } from "@/services/mfaKeys";
+import { MFA_STATUS_KEY as STATUS_KEY, MFA_STATUS_STALE_TIME_MS } from "@/services/mfaKeys";
 import { mfaService } from "@/services/mfaService";
 import { isPasskeySupported } from "@/services/passkeyService";
 import {
@@ -36,7 +36,12 @@ export const MfaPromptModal: React.FC = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  const { data } = useQuery({ queryKey: STATUS_KEY, queryFn: mfaService.status, enabled: !!user });
+  const { data } = useQuery({
+    queryKey: STATUS_KEY,
+    queryFn: mfaService.status,
+    staleTime: MFA_STATUS_STALE_TIME_MS,
+    enabled: !!user,
+  });
 
   const key = user ? snoozeKey(user.id) : null;
   const [snoozedKey, setSnoozedKey] = useState<string | null>(null);
@@ -102,7 +107,9 @@ export const MfaPromptModal: React.FC = () => {
               : "Setup takes about two minutes and ends with a set of backup codes."}
           </p>
         </DialogBody>
-        <DialogFooter className={passkeys ? "sm:flex-col sm:space-x-0 [&>button]:w-full" : undefined}>
+        <DialogFooter
+          className={passkeys ? "sm:flex-col sm:space-x-0 [&>button]:w-full" : undefined}
+        >
           <Button variant="ghost" onClick={snooze}>
             Remind me later
           </Button>

@@ -122,6 +122,12 @@ class ThrottleConfigurationTests(TestCase):
         classes = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"]
         self.assertIn("rest_framework.throttling.ScopedRateThrottle", classes)
 
+    def test_user_throttle_rate_and_retry_after_header_exposed(self):
+        from django.conf import settings
+        rates = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+        self.assertEqual(rates["user"], "6000/hour")
+        self.assertIn("Retry-After", settings.CORS_EXPOSE_HEADERS)
+
     def test_num_proxies_set_in_production(self):
         """P1-9: NUM_PROXIES must be set to prevent XFF throttle bypass.
 
@@ -668,6 +674,12 @@ class ProductionThrottleRatesTests(SimpleTestCase):
             self.assertIn(scope, rates)
         for scope, rate in rates.items():
             self.assertIsNotNone(rate, f"throttle scope {scope!r} is unlimited in production")
+        self.assertEqual(rates['user'], '6000/hour')
+        self.assertEqual(rates['auth'], '20/min')
+        self.assertEqual(rates['mfa'], '30/min')
+        self.assertEqual(rates['upload'], '120/hour')
+        self.assertEqual(rates['export'], '20/hour')
+        self.assertEqual(rates['control_room'], '120/hour')
 
     def test_rates_set_when_debug_env_unset(self):
         self._assert_all_set(self._production_rates())

@@ -31,6 +31,93 @@ export function isAuthRejection(error: unknown): boolean {
   return status === 400 && !!error.config?.url?.includes("/auth/token/refresh/");
 }
 
+export const RATE_LIMIT_TOAST_ID = "rate-limit-error";
+
+interface HttpErrorLike {
+  response?: {
+    status?: unknown;
+    headers?: unknown;
+    data?: unknown;
+  };
+}
+
+/** Extracts the numeric HTTP status from an AxiosError or plain response-like error object. */
+export function getErrorStatus(error: unknown): number | null {
+  if (!error || typeof error !== "object" || !("response" in error)) return null;
+  const status = (error as HttpErrorLike).response?.status;
+  return typeof status === "number" && Number.isFinite(status) ? status : null;
+}
+
+/** True when the error represents an HTTP 429 Too Many Requests response. */
+export function isRateLimitError(error: unknown): boolean {
+  return getErrorStatus(error) === 429;
+}
+
+function readHeaderCaseInsensitive(headers: unknown, name: string): unknown {
+  if (!headers || typeof headers !== "object") return undefined;
+  const getter = (headers as { get?: unknown }).get;
+  if (typeof getter === "function") {
+    return (getter as (headerName: string) => unknown).call(headers, name);
+  }
+  const target = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers as Record<string, unknown>)) {
+    if (key.toLowerCase() === target) return value;
+  }
+  return undefined;
+}
+
+/** Parses Retry-After (seconds or HTTP-date) or DRF throttle detail into whole seconds to wait. */
+export function getRateLimitRetryAfterSeconds(error: unknown): number | null {
+  if (!isRateLimitError(error)) return null;
+  const response = (error as HttpErrorLike).response;
+  const rawHeader = readHeaderCaseInsensitive(response?.headers, "retry-after");
+  if (rawHeader !== undefined && rawHeader !== null) {
+    const trimmed = String(rawHeader).trim();
+    if (/^\d+(\.\d+)?$/.test(trimmed)) {
+      const seconds = Math.ceil(Number(trimmed));
+      return seconds > 0 ? seconds : null;
+    }
+    const parsedMs = Date.parse(trimmed);
+    if (Number.isFinite(parsedMs) && parsedMs > Date.now()) {
+      return Math.ceil((parsedMs - Date.now()) / 1000);
+    }
+  }
+  const data = response?.data as { detail?: unknown } | undefined;
+  if (typeof data?.detail === "string") {
+    const match = data.detail.match(/expected available in (\d+)\s+second/i);
+    if (match) {
+      const seconds = Number(match[1]);
+      return seconds > 0 ? seconds : null;
+    }
+  }
+  return null;
+}
+
+/** Formats a user-facing rate-limit message, including wait time from Retry-After when available. */
+export function formatRateLimitMessage(error: unknown): string {
+  const seconds = getRateLimitRetryAfterSeconds(error);
+  if (seconds === null) {
+    return "Too many requests — please wait a moment and try again.";
+  }
+  if (seconds <= 60) {
+    return `Too many requests — please wait ${seconds} ${seconds === 1 ? "second" : "seconds"} and try again.`;
+  }
+  const minutes = Math.ceil(seconds / 60);
+  return `Too many requests — please wait about ${minutes} ${minutes === 1 ? "minute" : "minutes"} and try again.`;
+}
+
+/**
+ * React Query retry policy: retry transient/5xx/network errors once,
+ * but never retry 4xx client errors (including 429) or maintenance 503s.
+ */
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 1) return false;
+  if (isMaintenanceError(error)) return false;
+  const status = getErrorStatus(error);
+  if (status !== null && status >= 400 && status < 500) return false;
+  return true;
+}
+
 const REFRESH_TIMEOUT_MS = 10_000;
 
 const MAINTENANCE_ACTIVE_EVENT = "maintenance:active";

@@ -68,7 +68,6 @@ export const useTicketKPITickets = ({
       }),
     enabled: enabled && (!!month || !!year) && !!userId,
     placeholderData: keepPreviousData,
-    retry: 1,
   });
 
   const updateFilter = useCallback(

@@ -42,6 +42,7 @@ export const useHRReportQueries = ({
   const {
     data: summaryData,
     isLoading: summaryLoading,
+    isStale: summaryStale,
     refetch: refetchSummary,
   } = useQuery<SummaryReport>({
     queryKey: [
@@ -62,6 +63,7 @@ export const useHRReportQueries = ({
   const {
     data: detailedData,
     isLoading: detailedLoading,
+    isStale: detailedStale,
     refetch: refetchDetailed,
   } = useQuery<DetailedReport>({
     queryKey: [
@@ -80,7 +82,11 @@ export const useHRReportQueries = ({
     enabled: false,
   });
 
-  const { data: trendReport, refetch: refetchTrend } = useQuery<DetailedReport>({
+  const {
+    data: trendReport,
+    isStale: trendStale,
+    refetch: refetchTrend,
+  } = useQuery<DetailedReport>({
     queryKey: [
       "reports",
       "trend",
@@ -102,7 +108,11 @@ export const useHRReportQueries = ({
     enabled: false,
   });
 
-  const { data: leaveList, refetch: refetchLeaveList } = useQuery({
+  const {
+    data: leaveList,
+    isStale: leaveListStale,
+    refetch: refetchLeaveList,
+  } = useQuery({
     queryKey: [
       "hr",
       "leave-requests",
@@ -128,7 +138,11 @@ export const useHRReportQueries = ({
     enabled: false,
   });
 
-  const { data: insightsData, refetch: refetchInsights } = useQuery({
+  const {
+    data: insightsData,
+    isStale: insightsStale,
+    refetch: refetchInsights,
+  } = useQuery({
     queryKey: [
       "reports",
       "insights",
@@ -140,10 +154,15 @@ export const useHRReportQueries = ({
       selectedWorkspace,
     ],
     queryFn: () => reportService.getInsights(filterParams),
+    ...REPORT_QUERY_OPTIONS,
     enabled: false,
   });
 
-  const { data: topTeamLeadersData, refetch: refetchTopTeamLeaders } = useQuery({
+  const {
+    data: topTeamLeadersData,
+    isStale: topTeamLeadersStale,
+    refetch: refetchTopTeamLeaders,
+  } = useQuery({
     queryKey: [
       "reports",
       "top-team-leaders",
@@ -159,15 +178,20 @@ export const useHRReportQueries = ({
     enabled: false,
   });
 
-  const refetchAll = () =>
-    Promise.all([
-      refetchSummary(),
-      refetchDetailed(),
-      refetchTrend(),
-      refetchLeaveList(),
-      refetchInsights(),
-      refetchTopTeamLeaders(),
+  const refetchAll = (options?: { force?: boolean }) => {
+    const force = options?.force ?? true;
+    const runIfNeeded = (data: unknown, isStale: boolean, refetch: () => Promise<unknown>) =>
+      force || data === undefined || isStale ? refetch() : Promise.resolve();
+
+    return Promise.all([
+      runIfNeeded(summaryData, summaryStale, refetchSummary),
+      runIfNeeded(detailedData, detailedStale, refetchDetailed),
+      runIfNeeded(trendReport, trendStale, refetchTrend),
+      runIfNeeded(leaveList, leaveListStale, refetchLeaveList),
+      runIfNeeded(insightsData, insightsStale, refetchInsights),
+      runIfNeeded(topTeamLeadersData, topTeamLeadersStale, refetchTopTeamLeaders),
     ]);
+  };
 
   return {
     summaryData,

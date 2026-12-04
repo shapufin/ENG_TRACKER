@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { MfaCodeField } from "@/components/auth/MfaCodeField";
-import { MFA_STATUS_KEY } from "@/services/mfaKeys";
+import { MFA_STATUS_KEY, MFA_STATUS_STALE_TIME_MS } from "@/services/mfaKeys";
 import { mfaErrorMessage, mfaService } from "@/services/mfaService";
 import {
   PasskeyCancelledError,
@@ -30,7 +30,10 @@ import {
 import type { Passkey } from "@/types";
 import { SecurityRow } from "./SecurityRow";
 
-type Action = { kind: "add" } | { kind: "rename"; passkey: Passkey } | { kind: "remove"; passkey: Passkey };
+type Action =
+  | { kind: "add" }
+  | { kind: "rename"; passkey: Passkey }
+  | { kind: "remove"; passkey: Passkey };
 
 const formatDay = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -67,7 +70,8 @@ const PasskeyDialog = ({
   onClose: () => void;
 }) => {
   const queryClient = useQueryClient();
-  const initialName = action.kind === "add" ? "This device" : action.kind === "rename" ? action.passkey.name : "";
+  const initialName =
+    action.kind === "add" ? "This device" : action.kind === "rename" ? action.passkey.name : "";
   const [name, setName] = useState(initialName);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -78,12 +82,17 @@ const PasskeyDialog = ({
   const run = useMutation({
     mutationFn: async () => {
       if (action.kind === "add") await registerPasskey(password, name);
-      else if (action.kind === "rename") await renamePasskey(action.passkey.id, name, password, code);
+      else if (action.kind === "rename")
+        await renamePasskey(action.passkey.id, name, password, code);
       else await removePasskey(action.passkey.id, password, code);
     },
     onSuccess: () => {
       toast.success(
-        action.kind === "add" ? "Passkey added" : action.kind === "rename" ? "Passkey renamed" : "Passkey removed"
+        action.kind === "add"
+          ? "Passkey added"
+          : action.kind === "rename"
+            ? "Passkey renamed"
+            : "Passkey removed"
       );
       queryClient.invalidateQueries({ queryKey: MFA_STATUS_KEY });
       onClose();
@@ -179,7 +188,11 @@ const PasskeyDialog = ({
 
 /** The Security block's passkey row: what is registered, and add, rename and remove. */
 export const PasskeysSection: React.FC = () => {
-  const { data } = useQuery({ queryKey: MFA_STATUS_KEY, queryFn: mfaService.status });
+  const { data } = useQuery({
+    queryKey: MFA_STATUS_KEY,
+    queryFn: mfaService.status,
+    staleTime: MFA_STATUS_STALE_TIME_MS,
+  });
   const [action, setAction] = useState<Action | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -194,7 +207,10 @@ export const PasskeysSection: React.FC = () => {
     if (!wantsAdd || !ready) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setAction({ kind: "add" });
-    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null }
+    );
   }, [wantsAdd, ready, navigate, location.pathname, location.search]);
 
   // Nothing to add on this browser and nothing registered: a row that can do nothing is noise.
@@ -212,7 +228,11 @@ export const PasskeysSection: React.FC = () => {
         tone={has ? "success" : "neutral"}
         icon={<Fingerprint />}
         title="Passkeys"
-        status={<Badge variant={has ? "default" : "secondary"}>{has ? `${passkeys.length} added` : "None"}</Badge>}
+        status={
+          <Badge variant={has ? "default" : "secondary"}>
+            {has ? `${passkeys.length} added` : "None"}
+          </Badge>
+        }
         hint={
           data.phone_approval
             ? "Sign in on this device with Face ID, your fingerprint or your PIN. Phones are listed under Phone approval."
@@ -238,7 +258,9 @@ export const PasskeysSection: React.FC = () => {
                   <p className="truncate font-medium">{passkey.name}</p>
                   <p className="text-xs opacity-80">
                     Added {formatDay(passkey.created_at)} ·{" "}
-                    {passkey.last_used_at ? `Last used ${formatDay(passkey.last_used_at)}` : "Never used"}
+                    {passkey.last_used_at
+                      ? `Last used ${formatDay(passkey.last_used_at)}`
+                      : "Never used"}
                   </p>
                 </div>
                 <Button

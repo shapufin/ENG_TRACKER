@@ -2,6 +2,7 @@ import React, { createContext, useContext, useCallback, useEffect, useMemo } fro
 import { useQuery } from "@tanstack/react-query";
 import { pluginService, type PluginMetadata } from "@/services/pluginService";
 import { useAuth } from "@/context/AuthContext";
+import { FRESH_MS } from "@/lib/queryFreshness";
 
 interface PluginContextType {
   activePlugins: PluginMetadata[];
@@ -31,13 +32,11 @@ export const PluginProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     enabled,
     // Every other query in this app keeps refetchOnWindowFocus: false (the
     // QueryProvider default; see lib/queryOptions.ts and useDashboardData.ts)
-    // to avoid refetch storms on tab-switch. This one is the deliberate
-    // exception: the active plugin list drives the entire sidebar/admin-panel
-    // injection surface, and restarting the backend dev server (enabling a
-    // plugin, adding an injection_slot) never touches the browser tab, so
-    // nothing else would ever refetch it — the sidebar link would look
-    // "removed" until a manual hard refresh. Refetching on focus makes it
-    // self-heal the moment the tab is looked at again.
+    // to avoid refetch storms on tab-switch. This one is a deliberate exception:
+    // the active plugin list drives the sidebar/admin-panel injection surface,
+    // so enabling a plugin on the backend self-heals on refocus once FRESH_MS
+    // (60s) old without burning requests on rapid alt-tabs.
+    staleTime: FRESH_MS,
     refetchOnWindowFocus: true,
   });
 

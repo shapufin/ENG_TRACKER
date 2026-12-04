@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { ERROR_CODES, ERROR_MESSAGES } from "./error-messages";
+import { formatRateLimitMessage, isRateLimitError, RATE_LIMIT_TOAST_ID } from "./api";
 import type { BlockedRevocation } from "@/types";
 
 type ApiErrorResponse = {
@@ -162,6 +163,7 @@ const detectErrorCode = (error: unknown): string => {
     if (status === 403) return detect403(response);
     if (status === 404) return detect404(response);
     if (status === 409) return ERROR_CODES.RESOURCE_CONFLICT;
+    if (status === 429) return ERROR_CODES.RATE_LIMITED;
     if (status === 401) return ERROR_CODES.AUTHENTICATION_ERROR;
   }
   return detectNetwork(error) || ERROR_CODES.UNKNOWN_ERROR;
@@ -196,6 +198,15 @@ export const handleApiError = (error: unknown): string => {
   console.error("API Error:", error);
   const errorCode = detectErrorCode(error);
   const errorInfo = ERROR_MESSAGES[errorCode] || ERROR_MESSAGES[ERROR_CODES.UNKNOWN_ERROR];
+  if (isRateLimitError(error)) {
+    const rateLimitMessage = formatRateLimitMessage(error);
+    toast.error(errorInfo.title, {
+      id: RATE_LIMIT_TOAST_ID,
+      description: rateLimitMessage,
+      duration: 5000,
+    });
+    return rateLimitMessage;
+  }
   const backendMessage = extractBackendMessage(extractResponse(error) ?? undefined);
   toast.error(errorInfo.title, {
     description:

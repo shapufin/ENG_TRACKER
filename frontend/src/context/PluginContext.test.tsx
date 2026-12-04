@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { PluginProvider, usePlugins } from "./PluginContext";
 import { pluginService } from "@/services/pluginService";
 import { useAuth } from "@/context/AuthContext";
+import { FRESH_MS } from "@/lib/queryFreshness";
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/services/pluginService", () => ({ pluginService: { getActiveMetadata: vi.fn() } }));
@@ -35,6 +36,10 @@ describe("PluginProvider refreshActivePlugins", () => {
       user: { id: 1 },
       isLoading: false,
     } as any);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("loads active plugins when authenticated", async () => {
@@ -119,17 +124,27 @@ describe("PluginProvider refreshActivePlugins", () => {
     await waitFor(() => expect(result.current.activePlugins.length).toBe(2));
   });
 
-  it("refetches on window focus, so a backend restart heals without a manual page reload", async () => {
+  it("refetches on window focus once FRESH_MS has elapsed without storming rapid tab switches", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-04T12:00:00Z"));
     vi.mocked(pluginService.getActiveMetadata).mockResolvedValue([basePlugin as any]);
     const { result } = renderHook(() => usePlugins(), { wrapper });
     await waitFor(() => expect(result.current.activePlugins.length).toBe(1));
 
-    // Simulate: dev server restarted with a newly-enabled plugin while the
-    // tab sat in the background, then the user switches back to it.
+    // Refocus immediately within FRESH_MS: served from cache without refetching.
     vi.mocked(pluginService.getActiveMetadata).mockResolvedValue([
       basePlugin,
       { ...basePlugin, id: 2, name: "second" },
     ] as any);
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(pluginService.getActiveMetadata).toHaveBeenCalledTimes(1);
+
+    // Simulate: dev server restarted with a newly-enabled plugin while the
+    // tab sat in the background past FRESH_MS, then the user switches back to it.
+    vi.setSystemTime(Date.now() + FRESH_MS + 1000);
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);

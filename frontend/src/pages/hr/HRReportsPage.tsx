@@ -59,13 +59,13 @@ export const HRReportsPage: React.FC = () => {
   useEffect(() => {
     if (!rerunAfterLeaderPick.current) return;
     rerunAfterLeaderPick.current = false;
-    handleGenerate();
+    handleGenerate({ force: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedItalianTL]);
 
-  // First visit shows the current month straight away; later filter edits wait for Generate.
+  // First visit shows the current month straight away; revisiting within staleTime serves cache.
   useEffect(() => {
-    handleGenerate();
+    handleGenerate({ force: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -153,7 +153,7 @@ export const HRReportsPage: React.FC = () => {
           />
           <Button
             size="control"
-            onClick={handleGenerate}
+            onClick={() => void handleGenerate()}
             disabled={isLoading}
             className="gap-2 whitespace-nowrap"
           >

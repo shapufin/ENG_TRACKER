@@ -9,6 +9,7 @@ import { FormDialog } from "@/components/ui/FormDialog";
 import { ModalSection } from "@/components/ui/ModalSection";
 import { MfaCodeField } from "@/components/auth/MfaCodeField";
 import { authService } from "@/services/authService";
+import { MFA_STATUS_KEY, MFA_STATUS_STALE_TIME_MS } from "@/services/mfaKeys";
 import { mfaService } from "@/services/mfaService";
 import { SecurityRow } from "./SecurityRow";
 
@@ -29,7 +30,11 @@ export const PasswordRow: React.FC = () => {
   const [useBackup, setUseBackup] = useState(false);
   const [error, setError] = useState("");
   // Same query key as the two-factor row, so this costs no extra request.
-  const { data: mfa } = useQuery({ queryKey: ["mfa", "status"], queryFn: mfaService.status });
+  const { data: mfa } = useQuery({
+    queryKey: MFA_STATUS_KEY,
+    queryFn: mfaService.status,
+    staleTime: MFA_STATUS_STALE_TIME_MS,
+  });
   const needsCode = mfa?.enabled === true;
 
   const change = useMutation({

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Check, BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -9,34 +10,35 @@ import { useNavigate } from "react-router-dom";
 import { isUrgentNotification } from "../urgent";
 
 const NotificationBell: React.FC = () => {
-  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const fetchNotifications = async () => {
-    try {
-      const data = await notificationService.getNotifications();
-      // Ensure data is an array before calling slice
-      const notificationsArray = Array.isArray(data) ? data : [];
-      setNotifications(notificationsArray.slice(0, 5)); // Only show last 5
-      const countData = await notificationService.getUnreadCount();
-      setUnreadCount(countData?.count || 0);
-    } catch (err) {
-      console.error("Failed to fetch notifications:", err);
-    }
-  };
+  const unreadCountQuery = useQuery({
+    queryKey: ["notifications", "unread-count"],
+    queryFn: () => notificationService.getUnreadCount(),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    meta: { silentError: true },
+  });
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000); // Poll every 30s
-    return () => clearInterval(interval);
-  }, []);
+  const notificationsQuery = useQuery({
+    queryKey: ["notifications", "bell"],
+    queryFn: () => notificationService.getNotifications(),
+    enabled: open,
+    staleTime: 30_000,
+    meta: { silentError: true },
+  });
+
+  const notifications = Array.isArray(notificationsQuery.data)
+    ? notificationsQuery.data.slice(0, 5)
+    : [];
+  const unreadCount = unreadCountQuery.data?.count || 0;
 
   const handleMarkRead = async (id: number) => {
     try {
       await notificationService.markAsRead(id);
-      fetchNotifications();
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
     } catch (err) {
       console.error("Failed to mark notification as read:", err);
     }
@@ -45,7 +47,7 @@ const NotificationBell: React.FC = () => {
   const handleMarkAllRead = async () => {
     try {
       await notificationService.markAllAsRead();
-      fetchNotifications();
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
     } catch (err) {
       console.error("Failed to mark all as read:", err);
     }
@@ -58,7 +60,7 @@ const NotificationBell: React.FC = () => {
   };
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"

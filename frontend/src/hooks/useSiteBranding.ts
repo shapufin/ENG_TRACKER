@@ -13,7 +13,7 @@ export const useSiteBranding = () => {
   const query = useQuery({
     queryKey: SITE_BRANDING_QUERY_KEY,
     queryFn: () => dashboardService.getBranding(),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 10 * 60 * 1000,
   });
 
   useEffect(() => {

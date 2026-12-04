@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NotificationBell from "./NotificationBell";
 import { notificationService } from "../service";
 import type { NotificationRecord } from "../service";
@@ -29,6 +30,15 @@ const baseNotification: NotificationRecord = {
   link: "/dashboard",
 } as NotificationRecord;
 
+const renderBell = (ui: React.ReactNode = <NotificationBell />) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>
+  );
+};
+
 describe("NotificationBell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,11 +47,7 @@ describe("NotificationBell", () => {
   it("renders empty state", async () => {
     vi.mocked(notificationService.getNotifications).mockResolvedValue([]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 0 });
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("No new notifications")).toBeInTheDocument());
   });
@@ -49,11 +55,7 @@ describe("NotificationBell", () => {
   it("shows unread badge and notification list", async () => {
     vi.mocked(notificationService.getNotifications).mockResolvedValue([baseNotification]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 5 });
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     await waitFor(() => expect(screen.getByText("5")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("Test")).toBeInTheDocument());
@@ -70,11 +72,7 @@ describe("NotificationBell", () => {
       { ...baseNotification, id: 8, title: "Ordinary", dedupe_key: "period-close:1:user:5" },
     ]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 2 });
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("Ordinary")).toBeInTheDocument());
     expect(screen.getAllByText("Urgent")).toHaveLength(1);
@@ -84,11 +82,7 @@ describe("NotificationBell", () => {
     vi.mocked(notificationService.getNotifications).mockResolvedValue([baseNotification]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 1 });
     vi.mocked(notificationService.markAsRead).mockResolvedValue(undefined);
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("Mark read")).toBeInTheDocument());
     await act(async () => {
@@ -101,11 +95,7 @@ describe("NotificationBell", () => {
     vi.mocked(notificationService.getNotifications).mockResolvedValue([baseNotification]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 1 });
     vi.mocked(notificationService.markAllAsRead).mockResolvedValue(undefined);
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("Mark all as read")).toBeInTheDocument());
     await act(async () => {
@@ -117,11 +107,7 @@ describe("NotificationBell", () => {
   it("navigates when clicking a notification with link", async () => {
     vi.mocked(notificationService.getNotifications).mockResolvedValue([baseNotification]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 1 });
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("Test")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Test"));
@@ -131,11 +117,7 @@ describe("NotificationBell", () => {
   it("navigates to all notifications", async () => {
     vi.mocked(notificationService.getNotifications).mockResolvedValue([]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 0 });
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("View all notifications")).toBeInTheDocument());
     fireEvent.click(screen.getByText("View all notifications"));
@@ -145,11 +127,7 @@ describe("NotificationBell", () => {
   it("handles non-array data from service", async () => {
     vi.mocked(notificationService.getNotifications).mockResolvedValue(undefined as any);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 0 });
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("No new notifications")).toBeInTheDocument());
   });
@@ -159,12 +137,26 @@ describe("NotificationBell", () => {
     // icon-only button — screen readers announced it as bare "button".
     vi.mocked(notificationService.getNotifications).mockResolvedValue([]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 0 });
-    render(
-      <MemoryRouter>
-        <NotificationBell />
-      </MemoryRouter>
-    );
+    renderBell();
     await waitFor(() => expect(notificationService.getUnreadCount).toHaveBeenCalled());
     expect(screen.getByRole("button", { name: /notifications/i })).toBeInTheDocument();
+  });
+
+  it("deduplicates unread count across mobile+desktop slots and defers list fetch until opened", async () => {
+    vi.mocked(notificationService.getNotifications).mockResolvedValue([baseNotification]);
+    vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 3 });
+    renderBell(
+      <>
+        <NotificationBell />
+        <NotificationBell />
+      </>
+    );
+
+    await waitFor(() => expect(screen.getAllByText("3")).toHaveLength(2));
+    expect(notificationService.getUnreadCount).toHaveBeenCalledTimes(1);
+    expect(notificationService.getNotifications).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /notifications/i })[0]);
+    await waitFor(() => expect(notificationService.getNotifications).toHaveBeenCalledTimes(1));
   });
 });

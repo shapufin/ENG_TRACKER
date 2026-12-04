@@ -35,6 +35,7 @@ export const ERROR_CODES = {
   RESOURCE_CONFLICT: "RESOURCE_CONFLICT",
   RESOURCE_USER_NOT_FOUND: "RESOURCE_USER_NOT_FOUND",
   NETWORK_ERROR: "NETWORK_ERROR",
+  RATE_LIMITED: "RATE_LIMITED",
   AUTHENTICATION_ERROR: "AUTHENTICATION_ERROR",
   TOKEN_EXPIRED: "TOKEN_EXPIRED",
   UNKNOWN_ERROR: "UNKNOWN_ERROR",
@@ -191,6 +192,10 @@ export const ERROR_MESSAGES: Record<string, { title: string; message: string; ac
     title: "Connection Error",
     message: "Unable to connect to the server.",
     action: "Check your internet connection and try again.",
+  },
+  [ERROR_CODES.RATE_LIMITED]: {
+    title: "Too Many Requests",
+    message: "Too many requests — please wait a moment and try again.",
   },
   [ERROR_CODES.AUTHENTICATION_ERROR]: {
     title: "Authentication Failed",

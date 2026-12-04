@@ -426,36 +426,38 @@ describe("useDashboardData", () => {
     expect(result.current.leaveAvailableDays).toBe(9);
   });
 
-  it("never requests overtime, standby or leave while the HBPR dashboard is showing", async () => {
-    // An HBPR-only viewer is denied all self-service endpoints by
-    // HbprBlockedMixin — firing these queries produces console 403s.
-    vi.mocked(overtimeService.getLogs).mockClear();
-    vi.mocked(overtimeService.getSummary).mockClear();
-    vi.mocked(standbyService.getLogs).mockClear();
-    vi.mocked(standbyService.getSummary).mockClear();
-    vi.mocked(leaveService.getRequests).mockClear();
-    vi.mocked(leaveService.getUserBalanceSummary).mockClear();
+  it("never requests overtime, standby or leave while on non-employee dashboards (hbpr, team_leader, admin)", async () => {
+    // Only the personal employee dashboard renders self-service overtime/standby/leave
+    // widgets; HBPR/TL/Admin views must not fire 6 wasted requests (and HBPR is 403'd).
+    for (const selectedDashboard of ["hbpr", "team_leader", "admin"] as const) {
+      vi.mocked(overtimeService.getLogs).mockClear();
+      vi.mocked(overtimeService.getSummary).mockClear();
+      vi.mocked(standbyService.getLogs).mockClear();
+      vi.mocked(standbyService.getSummary).mockClear();
+      vi.mocked(leaveService.getRequests).mockClear();
+      vi.mocked(leaveService.getUserBalanceSummary).mockClear();
 
-    const { result } = renderHook(
-      () =>
-        useDashboardData({
-          userId: 1,
-          isAdmin: false,
-          isHR: false,
-          selectedDashboard: "hbpr",
-        }),
-      { wrapper: createWrapper(new QueryClient()) }
-    );
+      const { result } = renderHook(
+        () =>
+          useDashboardData({
+            userId: 1,
+            isAdmin: selectedDashboard === "admin",
+            isHR: false,
+            selectedDashboard,
+          }),
+        { wrapper: createWrapper(new QueryClient()) }
+      );
 
-    // Let any would-be queries settle, then assert none of them ran.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(result.current).toBeDefined();
-    expect(overtimeService.getLogs).not.toHaveBeenCalled();
-    expect(overtimeService.getSummary).not.toHaveBeenCalled();
-    expect(standbyService.getLogs).not.toHaveBeenCalled();
-    expect(standbyService.getSummary).not.toHaveBeenCalled();
-    expect(leaveService.getRequests).not.toHaveBeenCalled();
-    expect(leaveService.getUserBalanceSummary).not.toHaveBeenCalled();
+      // Let any would-be queries settle, then assert none of them ran.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(result.current).toBeDefined();
+      expect(overtimeService.getLogs).not.toHaveBeenCalled();
+      expect(overtimeService.getSummary).not.toHaveBeenCalled();
+      expect(standbyService.getLogs).not.toHaveBeenCalled();
+      expect(standbyService.getSummary).not.toHaveBeenCalled();
+      expect(leaveService.getRequests).not.toHaveBeenCalled();
+      expect(leaveService.getUserBalanceSummary).not.toHaveBeenCalled();
+    }
   });
 
   it("hr dashboard reads the org aggregate, never the personal list endpoints", async () => {

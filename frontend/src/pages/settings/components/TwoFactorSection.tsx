@@ -20,7 +20,7 @@ import { BackupCodesPanel } from "@/components/auth/BackupCodesPanel";
 import { MfaCodeField } from "@/components/auth/MfaCodeField";
 import { MfaEnrollment } from "@/components/auth/MfaEnrollment";
 import { mfaErrorMessage, mfaService } from "@/services/mfaService";
-import { MFA_STATUS_KEY as STATUS_KEY } from "@/services/mfaKeys";
+import { MFA_STATUS_KEY as STATUS_KEY, MFA_STATUS_STALE_TIME_MS } from "@/services/mfaKeys";
 import type { MfaSetupData } from "@/types";
 import { SecurityRow } from "./SecurityRow";
 
@@ -30,7 +30,13 @@ const requiredReason = (by: "global" | "user" | null) =>
     : "An administrator requires two-factor authentication for your account.";
 
 /** Turn on: password, then scan + first code, then the one-time backup codes. */
-const EnableDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) => {
+const EnableDialog = ({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) => {
   const queryClient = useQueryClient();
   const [step, setStep] = useState<"password" | "enroll" | "codes">("password");
   const [password, setPassword] = useState("");
@@ -88,7 +94,10 @@ const EnableDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
 
   const titles = {
     password: ["Turn on two-factor authentication", "Confirm your password to start."],
-    enroll: ["Set up your authenticator", "Add this account to an authenticator app, then confirm."],
+    enroll: [
+      "Set up your authenticator",
+      "Add this account to an authenticator app, then confirm.",
+    ],
     codes: ["Save your backup codes", "Two-factor authentication is now on."],
   } as const;
 
@@ -123,14 +132,24 @@ const EnableDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
                   required
                 />
                 {error && (
-                  <p id="mfa-enable-password-error" role="alert" className="text-destructive text-sm">
+                  <p
+                    id="mfa-enable-password-error"
+                    role="alert"
+                    className="text-destructive text-sm"
+                  >
                     {error}
                   </p>
                 )}
               </div>
             )}
             {step === "enroll" && setup && (
-              <MfaEnrollment setup={setup} code={code} onCodeChange={setCode} error={error} idPrefix="settings" />
+              <MfaEnrollment
+                setup={setup}
+                code={code}
+                onCodeChange={setCode}
+                error={error}
+                idPrefix="settings"
+              />
             )}
             {step === "codes" && (
               <BackupCodesPanel
@@ -232,7 +251,11 @@ const StepUpDialog = ({
         >
           <DialogHeader>
             <DialogTitle>
-              {codes ? "Your new backup codes" : isDisable ? "Turn off two-factor authentication" : "New backup codes"}
+              {codes
+                ? "Your new backup codes"
+                : isDisable
+                  ? "Turn off two-factor authentication"
+                  : "New backup codes"}
             </DialogTitle>
             <DialogDescription>
               {codes
@@ -289,7 +312,12 @@ const StepUpDialog = ({
           </DialogBody>
           <DialogFooter>
             {!codes && (
-              <Button type="button" variant="outline" onClick={() => close(false)} disabled={done.isPending}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => close(false)}
+                disabled={done.isPending}
+              >
                 Cancel
               </Button>
             )}
@@ -298,7 +326,13 @@ const StepUpDialog = ({
               variant={isDisable && !codes ? "destructive" : "default"}
               disabled={done.isPending || (!!codes && !acknowledged)}
             >
-              {codes ? "Done" : done.isPending ? "Working..." : isDisable ? "Turn off" : "Generate codes"}
+              {codes
+                ? "Done"
+                : done.isPending
+                  ? "Working..."
+                  : isDisable
+                    ? "Turn off"
+                    : "Generate codes"}
             </Button>
           </DialogFooter>
         </form>
@@ -310,7 +344,11 @@ const StepUpDialog = ({
 /** The Security block's two-factor row: state at a glance, one obvious action. */
 export const TwoFactorSection: React.FC = () => {
   const queryClient = useQueryClient();
-  const { data, isLoading, isError } = useQuery({ queryKey: STATUS_KEY, queryFn: mfaService.status });
+  const { data, isLoading, isError } = useQuery({
+    queryKey: STATUS_KEY,
+    queryFn: mfaService.status,
+    staleTime: MFA_STATUS_STALE_TIME_MS,
+  });
   const [enableOpen, setEnableOpen] = useState(false);
   const [stepUp, setStepUp] = useState<"disable" | "regenerate" | null>(null);
   const location = useLocation();
@@ -318,18 +356,28 @@ export const TwoFactorSection: React.FC = () => {
 
   // The logon prompt (MfaPromptModal) and the #two-factor anchor land here with the enrolment dialog open.
   const wantsSetup =
-    (location.state as { openMfaSetup?: boolean } | null)?.openMfaSetup || location.hash === "#two-factor";
+    (location.state as { openMfaSetup?: boolean } | null)?.openMfaSetup ||
+    location.hash === "#two-factor";
   const canSetUp = data?.enabled === false;
   useEffect(() => {
     if (!wantsSetup || !canSetUp) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnableOpen(true);
     // Through the router, so the state is really gone and closing the dialog does not reopen it.
-    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null }
+    );
   }, [wantsSetup, canSetUp, navigate, location.pathname, location.search]);
 
   if (isLoading) {
-    return <SecurityRow icon={<ShieldOff />} title="Two-factor authentication" hint="Checking status..." />;
+    return (
+      <SecurityRow
+        icon={<ShieldOff />}
+        title="Two-factor authentication"
+        hint="Checking status..."
+      />
+    );
   }
   if (isError || !data) {
     return (
@@ -359,7 +407,11 @@ export const TwoFactorSection: React.FC = () => {
         tone={data.enabled ? "success" : "warning"}
         icon={data.enabled ? <ShieldCheck /> : <ShieldOff />}
         title="Two-factor authentication"
-        status={<Badge variant={data.enabled ? "default" : "secondary"}>{data.enabled ? "On" : "Off"}</Badge>}
+        status={
+          <Badge variant={data.enabled ? "default" : "secondary"}>
+            {data.enabled ? "On" : "Off"}
+          </Badge>
+        }
         hint={
           data.enabled
             ? `Sign-in asks for an authenticator code. Backup codes left: ${data.backup_codes_remaining}.`
@@ -400,7 +452,11 @@ export const TwoFactorSection: React.FC = () => {
       </SecurityRow>
 
       {enableOpen && <EnableDialog open={enableOpen} onOpenChange={setEnableOpen} />}
-      <StepUpDialog key={stepUp ?? "closed"} mode={stepUp} onOpenChange={(o) => !o && setStepUp(null)} />
+      <StepUpDialog
+        key={stepUp ?? "closed"}
+        mode={stepUp}
+        onOpenChange={(o) => !o && setStepUp(null)}
+      />
     </div>
   );
 };
