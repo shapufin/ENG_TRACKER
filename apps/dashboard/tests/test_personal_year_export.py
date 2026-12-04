@@ -1,7 +1,7 @@
 import io
 import json
 import zipfile
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -399,9 +399,9 @@ class PersonalYearExportTests(TestCase):
                 headings["Monthly activity - hours"] = tm[5]
             if "Monthly leave days" in text:
                 headings["Monthly leave days"] = tm[5]
-
-        page = PdfReader(io.BytesIO(files["summary.pdf"])).pages[0]
-        page.extract_text(visitor_operand_before=before_operand, visitor_text=visit_text)
+        pdf = PdfReader(io.BytesIO(files["summary.pdf"]))
+        for page in pdf.pages:
+            page.extract_text(visitor_operand_before=before_operand, visitor_text=visit_text)
 
         self.assertEqual(set(headings), {"Monthly activity - hours", "Monthly leave days"})
         self.assertEqual(len(rectangles), 12 * 4 + 4 + 12 * 2 + 2)
@@ -411,6 +411,19 @@ class PersonalYearExportTests(TestCase):
         self.assertLess(max(top for _, top in leave_rectangles), headings["Monthly leave days"])
         self.assertIn("Monthly activity - hours", " ".join(extracted_text))
         self.assertIn("Monthly leave days", " ".join(extracted_text))
+
+        from reportlab.lib.units import mm
+
+        first_page = {}
+
+        def visit_first_page(text, cm, tm, font_dict, font_size):
+            if text.startswith("Overtime: "):
+                first_page["availability"] = tm[5]
+            if "Monthly activity - hours" in text:
+                first_page["hours"] = tm[5]
+
+        PdfReader(io.BytesIO(files["summary.pdf"])).pages[0].extract_text(visitor_text=visit_first_page)
+        self.assertGreaterEqual(first_page["availability"] - first_page["hours"], 12 * mm - 0.5)
 
     def test_pure_hr_does_not_receive_personal_overtime_or_standby_sections(self):
         hr = User.objects.create_user("year_export_hr", password="x")
@@ -683,3 +696,231 @@ class PersonalYearExportTests(TestCase):
         self.assertEqual(manifest["year"], business_today().year)
         self.assertEqual(manifest["coverage"], "year to date (provisional)")
         self.assertEqual(response["X-Export-Has-Records"], "false")
+
+    def _pdf_fragments(self, content):
+        from pypdf import PdfReader
+
+        fragments = []
+        for page in PdfReader(io.BytesIO(content)).pages:
+            page.extract_text(visitor_text=lambda text, cm, tm, font_dict, font_size: fragments.append(text.strip()))
+        return fragments
+
+    def test_pdf_shows_employee_name_my_records_and_literal_shared_note(self):
+        from plugins.tl_scorecard.models import PIPRecord
+
+        named = User.objects.create_user("year_export_named", password="x", first_name="Ada", last_name="Lovelace")
+        PIPRecord.objects.create(
+            employee=named,
+            tl=self.other,
+            status="active",
+            start_date=date(self.year, 2, 1),
+            approved_at=timezone.now(),
+            shared_notes="- follow up weekly",
+        )
+        self.api.force_authenticate(named)
+
+        files = self._bundle()
+
+        pdf_text = " ".join(self._pdf_fragments(files["summary.pdf"]))
+        self.assertIn("Employee: Ada Lovelace", pdf_text)
+        self.assertIn("My Records", pdf_text)
+        self.assertIn("- follow up weekly", pdf_text)
+        self.assertNotIn("'- follow up", pdf_text)
+
+    def test_pdf_monthly_charts_have_labelled_y_axis_and_values_table(self):
+        OvertimeLog.objects.create(
+            user=self.employee,
+            client=self.client_obj,
+            date=date(self.year, 1, 2),
+            hours=Decimal("8"),
+            status="approved",
+        )
+        self.api.force_authenticate(self.employee)
+
+        files = self._bundle()
+
+        fragments = self._pdf_fragments(files["summary.pdf"])
+        self.assertIn("8h", fragments)
+        self.assertIn("8", fragments)
+        self.assertGreaterEqual(fragments.count("Jan"), 2)
+
+    def test_leave_sheet_uses_display_labels_for_leave_types(self):
+        first_monday = date(self.year, 5, 1)
+        first_monday += timedelta(days=(7 - first_monday.weekday()) % 7)
+        for offset, request_type in enumerate(("recovery_holiday", "sick")):
+            LeaveRequest.objects.create(
+                user=self.employee,
+                request_type=request_type,
+                start_date=first_monday + timedelta(days=offset),
+                end_date=first_monday + timedelta(days=offset),
+                days_counted=Decimal("1"),
+                status="approved",
+            )
+        self.api.force_authenticate(self.employee)
+
+        files = self._bundle()
+
+        workbook = openpyxl.load_workbook(io.BytesIO(files["details.xlsx"]), data_only=True)
+        leave_types = [row[0].value for row in workbook["Leave"].iter_rows(min_row=3)]
+        self.assertIn("Recovery Holiday", leave_types)
+        self.assertIn("Sick Leave", leave_types)
+        self.assertNotIn("recovery_holiday", leave_types)
+
+    def test_current_year_my_records_exclude_pips_starting_after_today(self):
+        from plugins.tl_scorecard.models import PIPRecord
+
+        today = date(2026, 6, 15)
+        for start, note in (
+            (date(today.year, 1, 1), "EARLIER PIP IN YEAR"),
+            (today + timedelta(days=10), "FUTURE PIP IN YEAR"),
+        ):
+            PIPRecord.objects.create(
+                employee=self.employee,
+                tl=self.other,
+                status="active",
+                start_date=start,
+                approved_at=timezone.now(),
+                shared_notes=note,
+            )
+        self.api.force_authenticate(self.employee)
+
+        pinned = patch("apps.dashboard.personal_year_export.business_today", return_value=today)
+        with pinned, patch("apps.dashboard.tests.test_personal_year_export.business_today", return_value=today):
+            files = self._bundle(year=today.year)
+
+        workbook = openpyxl.load_workbook(io.BytesIO(files["details.xlsx"]), data_only=True)
+        records = " ".join(str(cell.value) for row in workbook["My Records"].iter_rows() for cell in row)
+        self.assertIn("EARLIER PIP IN YEAR", records)
+        self.assertNotIn("FUTURE PIP IN YEAR", records)
+
+    def test_my_records_note_formula_is_escaped_in_xlsx_but_literal_in_pdf(self):
+        from plugins.tl_scorecard.models import PIPRecord
+
+        PIPRecord.objects.create(
+            employee=self.employee,
+            tl=self.other,
+            status="active",
+            start_date=date(self.year, 2, 1),
+            approved_at=timezone.now(),
+            shared_notes="=1+1",
+        )
+        self.api.force_authenticate(self.employee)
+
+        files = self._bundle()
+
+        workbook = openpyxl.load_workbook(io.BytesIO(files["details.xlsx"]), data_only=True)
+        values = [cell.value for row in workbook["My Records"].iter_rows() for cell in row]
+        self.assertIn("'=1+1", values)
+        fragments = self._pdf_fragments(files["summary.pdf"])
+        self.assertIn("=1+1", fragments)
+        self.assertNotIn("'=1+1", fragments)
+
+    def test_safe_text_escapes_leading_tab_and_carriage_return_formulas(self):
+        from apps.dashboard.personal_year_export import _safe_text
+
+        self.assertEqual(_safe_text("\tx"), "'\tx")
+        self.assertEqual(_safe_text("\rx"), "'\rx")
+        self.assertEqual(_safe_text("\t=1+1"), "'\t=1+1")
+        self.assertEqual(_safe_text("  =1+1"), "'  =1+1")
+        self.assertEqual(_safe_text("plain"), "plain")
+
+    def test_pdf_my_records_header_is_not_orphaned_at_page_bottom(self):
+        from plugins.tl_scorecard.models import PIPRecord
+        from pypdf import PdfReader
+
+        for index in range(80):
+            PIPRecord.objects.create(
+                employee=self.employee,
+                tl=self.other,
+                status="active",
+                start_date=date(self.year, 2, 1),
+                approved_at=timezone.now(),
+                shared_notes=f"ROW-{index:03d} shared note",
+            )
+        self.api.force_authenticate(self.employee)
+
+        files = self._bundle()
+
+        for page in PdfReader(io.BytesIO(files["summary.pdf"])).pages:
+            lines = (page.extract_text() or "").splitlines()
+            if "My Records" in (line.strip() for line in lines):
+                self.assertTrue(any("ROW-" in line for line in lines), "My Records heading orphaned from its rows")
+
+    def test_pdf_my_records_paginate_without_losing_rows(self):
+        from plugins.tl_scorecard.models import PIPRecord
+        from pypdf import PdfReader
+
+        for index in range(80):
+            PIPRecord.objects.create(
+                employee=self.employee,
+                tl=self.other,
+                status="active",
+                start_date=date(self.year, 2, 1),
+                approved_at=timezone.now(),
+                shared_notes=f"ROW-{index:03d} shared note",
+            )
+        self.api.force_authenticate(self.employee)
+
+        files = self._bundle()
+
+        self.assertGreater(len(PdfReader(io.BytesIO(files["summary.pdf"])).pages), 1)
+        pdf_text = " ".join(self._pdf_fragments(files["summary.pdf"]))
+        for index in range(80):
+            self.assertIn(f"ROW-{index:03d}", pdf_text)
+        self.assertIn("My Records (continued)", pdf_text)
+
+    def test_pdf_long_my_records_note_is_split_line_by_line_inside_the_page(self):
+        from plugins.tl_scorecard.models import PIPRecord
+        from pypdf import PdfReader
+        from reportlab.lib.units import mm
+
+        PIPRecord.objects.create(
+            employee=self.employee,
+            tl=self.other,
+            status="active",
+            start_date=date(self.year, 2, 1),
+            approved_at=timezone.now(),
+            # 3,991 chars: the marker is the last text kept by _clean_text's 4,000-char cap.
+            shared_notes=("lorem ipsum dolor sit amet " * 147) + "END-OF-LONG-NOTE-MARKER",
+        )
+        self.api.force_authenticate(self.employee)
+
+        files = self._bundle()
+
+        pages = PdfReader(io.BytesIO(files["summary.pdf"])).pages
+        y_positions = []
+
+        def visit_text(text, cm, tm, font_dict, font_size):
+            if text.strip():
+                y_positions.append(tm[5])
+
+        for page in pages:
+            page.extract_text(visitor_text=visit_text)
+        self.assertGreaterEqual(len(pages), 2)
+        self.assertGreaterEqual(min(y_positions), 19 * mm)
+        self.assertIn("END-OF-LONG-NOTE-MARKER", " ".join(self._pdf_fragments(files["summary.pdf"])))
+
+    def test_wrap_text_breaks_unspaced_tokens_to_fit_the_column(self):
+        from reportlab.lib.units import mm
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+
+        from apps.dashboard.personal_year_export import _wrap_text
+
+        url = "https://example.com/" + "a" * 90
+        col_width = 68 * mm
+        lines = _wrap_text(url, "Helvetica", 9, col_width)
+
+        self.assertGreater(len(lines), 1)
+        self.assertEqual("".join(lines), url)
+        for line in lines:
+            self.assertLessEqual(stringWidth(line, "Helvetica", 9), col_width)
+
+    def test_monthly_metadata_columns_are_sized_and_filter_stays_on_table(self):
+        self.api.force_authenticate(self.employee)
+
+        files = self._bundle()
+
+        monthly = openpyxl.load_workbook(io.BytesIO(files["details.xlsx"]))["Monthly"]
+        self.assertGreaterEqual(monthly.column_dimensions["I"].width, 20)
+        self.assertGreaterEqual(monthly.column_dimensions["J"].width, 20)
+        self.assertEqual(monthly.auto_filter.ref, "A1:G13")

@@ -2,6 +2,7 @@
 
 import io
 import json
+import math
 import zipfile
 from datetime import date, datetime
 from decimal import Decimal
@@ -13,6 +14,8 @@ from openpyxl.styles import Font, PatternFill
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
+from reportlab.lib.utils import simpleSplit
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -40,12 +43,17 @@ def _bounded_rows(queryset):
     return rows
 
 
-def _safe_text(value):
-    """Keep user-provided strings literal in spreadsheets and bounded in files."""
+def _clean_text(value):
+    """Strip characters openpyxl rejects and bound the length; no spreadsheet escaping."""
     text = "" if value is None else str(value)
     text = ILLEGAL_CHARACTERS_RE.sub("", text)
-    text = text[:4000]
-    if text.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
+    return text[:4000]
+
+
+def _safe_text(value):
+    """Keep user-provided strings literal in spreadsheets (formula-injection guard)."""
+    text = _clean_text(value)
+    if text.startswith(("\t", "\r")) or text.lstrip().startswith(("=", "+", "-", "@")):
         return "'" + text
     return text
 
@@ -62,7 +70,7 @@ def _month_label(month):
     return date(month[0], month[1], 1).strftime("%b")
 
 
-def _visible_records(user, year):
+def _visible_records(user, year, end):
     """A strict employee-visible whitelist from the existing My Records sources."""
     from apps.plugins.models import Plugin
 
@@ -80,14 +88,13 @@ def _visible_records(user, year):
         PIPRecord.objects.filter(
             employee_id=user.id,
             approved_at__isnull=False,
-            start_date__lte=date(year, 12, 31),
+            start_date__lte=end,
         )
         .filter(Q(closed_on__isnull=True) | Q(closed_on__gte=date(year, 1, 1)))
         .order_by("start_date", "id")
     )
-    epr_cycles = list(EPRCycle.objects.filter(user_id=user.id, year=year).order_by("year")[:2])
-    if len(epr_cycles) > 1:
-        raise ValidationError({"detail": "This year contains too many records to export at once."}, code="limit")
+    cycle = EPRCycle.objects.filter(user_id=user.id, year=year).first()
+    epr_cycles = [cycle] if cycle else []
     cycle_ids = [cycle.id for cycle in epr_cycles]
     goals = list(EPRGoal.objects.filter(cycle_id__in=cycle_ids).order_by("id")[: MAX_ROWS_PER_SOURCE + 1])
     shared_stage_records = list(
@@ -104,8 +111,8 @@ def _visible_records(user, year):
             {
                 "record_type": "Improvement plan",
                 "date": _date_text(pip.start_date),
-                "status": _safe_text(pip.status),
-                "shared_text": _safe_text(pip.shared_notes),
+                "status": _clean_text(pip.status),
+                "shared_text": _clean_text(pip.shared_notes),
             }
         )
     for cycle in epr_cycles:
@@ -129,7 +136,7 @@ def _visible_records(user, year):
                     "record_type": "EPR goal",
                     "date": str(year),
                     "status": "",
-                    "shared_text": _safe_text(goal.description),
+                    "shared_text": _clean_text(goal.description),
                 }
             )
         for record in shared_stage_records:
@@ -137,8 +144,8 @@ def _visible_records(user, year):
                 {
                     "record_type": "Shared EPR summary",
                     "date": "",
-                    "status": _safe_text(record.stage),
-                    "shared_text": _safe_text(record.summary),
+                    "status": _clean_text(record.stage),
+                    "shared_text": _clean_text(record.summary),
                 }
             )
     if len(items) > MAX_ROWS_PER_SOURCE:
@@ -202,9 +209,10 @@ def _collect_year(user, year, today):
 
     from apps.leave_management.models import leave_days_in_window
 
+    leave_type_labels = dict(LeaveRequest.REQUEST_TYPE_CHOICES)
     leave_rows = [
         {
-            "type": row["request_type"],
+            "type": leave_type_labels.get(row["request_type"], row["request_type"]),
             "start": row["start_date"],
             "end": row["end_date"],
             "days": Decimal(str(leave_days_in_window(row, start, end))),
@@ -252,11 +260,12 @@ def _collect_year(user, year, today):
     return {
         "start": start,
         "end": end,
+        "employee_name": user.get_full_name().strip() or user.username,
         "overtime": overtime,
         "standby": standby,
         "leave": leave_rows,
         "months": months,
-        "my_records": _visible_records(user, year),
+        "my_records": _visible_records(user, year, end),
         "availability": availability,
     }
 
@@ -276,6 +285,7 @@ def _build_workbook(data, year, generated_at, coverage):
             "Pending leave days",
         ]
     )
+    monthly_columns = monthly.max_column
     for (record_year, month), totals in data["months"].items():
         leave_unavailable = data["availability"]["leave"] == "available" and (
             totals["leave_approved"] is None or totals["leave_pending"] is None
@@ -302,6 +312,7 @@ def _build_workbook(data, year, generated_at, coverage):
                 ),
             ]
         )
+    monthly_last_row = monthly.max_row
     if any(data["availability"][source] == "available" for source in ("overtime", "standby")):
         chart = BarChart()
         chart.type = "col"
@@ -310,10 +321,10 @@ def _build_workbook(data, year, generated_at, coverage):
         chart.y_axis.title = "Hours"
         chart.x_axis.title = "Month"
         chart.add_data(
-            Reference(monthly, min_col=2, max_col=5, min_row=1, max_row=monthly.max_row),
+            Reference(monthly, min_col=2, max_col=5, min_row=1, max_row=monthly_last_row),
             titles_from_data=True,
         )
-        chart.set_categories(Reference(monthly, min_col=1, min_row=2, max_row=monthly.max_row))
+        chart.set_categories(Reference(monthly, min_col=1, min_row=2, max_row=monthly_last_row))
         chart.height = 8
         chart.width = 18
         monthly.add_chart(chart, "I5")
@@ -325,10 +336,10 @@ def _build_workbook(data, year, generated_at, coverage):
         leave_chart.y_axis.title = "Days"
         leave_chart.x_axis.title = "Month"
         leave_chart.add_data(
-            Reference(monthly, min_col=6, max_col=7, min_row=1, max_row=monthly.max_row),
+            Reference(monthly, min_col=6, max_col=7, min_row=1, max_row=monthly_last_row),
             titles_from_data=True,
         )
-        leave_chart.set_categories(Reference(monthly, min_col=1, min_row=2, max_row=monthly.max_row))
+        leave_chart.set_categories(Reference(monthly, min_col=1, min_row=2, max_row=monthly_last_row))
         leave_chart.height = 8
         leave_chart.width = 18
         monthly.add_chart(leave_chart, "I21")
@@ -336,6 +347,12 @@ def _build_workbook(data, year, generated_at, coverage):
             totals["leave_approved"] is None or totals["leave_pending"] is None for totals in data["months"].values()
         ):
             monthly["I37"] = "* Leave data unavailable for marked months"
+    monthly.cell(1, 9, "Generated at")
+    monthly.cell(1, 10, generated_at.isoformat())
+    monthly.cell(2, 9, "Timezone")
+    monthly.cell(2, 10, "Europe/Tirane")
+    monthly.cell(3, 9, "Coverage")
+    monthly.cell(3, 10, coverage)
 
     overtime = wb.create_sheet("Overtime")
     overtime.append(["Section status", data["availability"]["overtime"]])
@@ -402,7 +419,8 @@ def _build_workbook(data, year, generated_at, coverage):
     for sheet in wb.worksheets:
         table_header_row = 1 if sheet.title == "Monthly" else 2
         sheet.freeze_panes = "A2" if table_header_row == 1 else "A3"
-        for cell in sheet[1]:
+        header_cells = sheet[1][:monthly_columns] if sheet.title == "Monthly" else sheet[1]
+        for cell in header_cells:
             cell.font = Font(bold=True, color="FFFFFF")
             cell.fill = PatternFill("solid", fgColor="1F4E78")
         if table_header_row == 2:
@@ -411,20 +429,39 @@ def _build_workbook(data, year, generated_at, coverage):
                 cell.fill = PatternFill("solid", fgColor="1F4E78")
             sheet.auto_filter.ref = f"A2:{sheet.calculate_dimension().split(':')[-1]}"
         else:
-            sheet.auto_filter.ref = sheet.dimensions
+            sheet.auto_filter.ref = f"A1:G{monthly_last_row}"
         for column in sheet.columns:
+            letter = column[0].column_letter
             width = min(max(max(len(str(cell.value or "")) for cell in column) + 2, 12), 48)
-            sheet.column_dimensions[column[0].column_letter].width = width
-
-    monthly.cell(1, 9, "Generated at")
-    monthly.cell(1, 10, generated_at.isoformat())
-    monthly.cell(2, 9, "Timezone")
-    monthly.cell(2, 10, "Europe/Tirane")
-    monthly.cell(3, 9, "Coverage")
-    monthly.cell(3, 10, coverage)
+            if sheet.title == "Monthly" and letter in ("I", "J"):
+                width = max(width, 20)
+            sheet.column_dimensions[letter].width = width
     output = io.BytesIO()
     wb.save(output)
     return output.getvalue()
+
+
+def _axis_top(peak):
+    """Rounded-up y-axis maximum: a multiple of 4, so five integer ticks from 0."""
+    return math.ceil(round(peak, 6) / 4) * 4 if peak > 0 else 4
+
+
+def _value_text(value):
+    return "N/A" if value is None else f"{float(value):g}"
+
+
+def _wrap_text(text, font_name, font_size, max_width):
+    """Wrap to max_width, breaking any single token too wide for the line into chunks."""
+    tokens = []
+    for token in str(text).split(" "):
+        chunk = ""
+        for char in token:
+            if chunk and stringWidth(chunk + char, font_name, font_size) > max_width:
+                tokens.append(chunk)
+                chunk = ""
+            chunk += char
+        tokens.append(chunk)
+    return simpleSplit(" ".join(tokens), font_name, font_size, max_width) or [""]
 
 
 def _build_pdf(data, year, generated_at, coverage):
@@ -435,11 +472,16 @@ def _build_pdf(data, year, generated_at, coverage):
     page.setFont("Helvetica-Bold", 18)
     page.drawString(20 * mm, height - 24 * mm, f"Personal year summary — {year}")
     page.setFont("Helvetica", 9)
-    page.drawString(20 * mm, height - 32 * mm, f"Generated {generated_at.isoformat()} (Europe/Tirane)")
-    page.drawString(20 * mm, height - 38 * mm, f"Coverage: {coverage}")
     page.drawString(
         20 * mm,
-        height - 44 * mm,
+        height - 30 * mm,
+        _wrap_text(f"Employee: {data['employee_name']}", "Helvetica", 9, width - 40 * mm)[0],
+    )
+    page.drawString(20 * mm, height - 36 * mm, f"Generated {generated_at.isoformat()} (Europe/Tirane)")
+    page.drawString(20 * mm, height - 42 * mm, f"Coverage: {coverage}")
+    page.drawString(
+        20 * mm,
+        height - 48 * mm,
         "Historical report at generation time; not certified."
         if "historical" in coverage
         else "Year to date; figures are provisional and may change.",
@@ -460,6 +502,13 @@ def _build_pdf(data, year, generated_at, coverage):
                     Decimal("0"),
                 )
     y = height - 60 * mm
+
+    def ensure_space(needed):
+        nonlocal y
+        if y - needed < 20 * mm:
+            page.showPage()
+            y = height - 24 * mm
+
     page.setFont("Helvetica-Bold", 12)
     page.drawString(20 * mm, y, "Year totals")
     y -= 9 * mm
@@ -474,8 +523,9 @@ def _build_pdf(data, year, generated_at, coverage):
         y,
         f"Overtime: {data['availability']['overtime']}; Standby: {data['availability']['standby']}; Leave: {data['availability']['leave']}",
     )
+    y -= 12 * mm
 
-    left, chart_width = 24 * mm, width - 48 * mm
+    left, chart_width = 52 * mm, width - 72 * mm
     palette = {
         "overtime_approved": colors.HexColor("#276EF1"),
         "overtime_pending": colors.HexColor("#94B9FF"),
@@ -493,21 +543,41 @@ def _build_pdf(data, year, generated_at, coverage):
         "leave_pending": "Pending leave",
     }
 
-    def draw_monthly_chart(title, keys, heading_y, chart_height, mark_leave_unavailable=False):
-        keys = [key for key in keys if data["availability"][key.split("_")[0]] == "available"]
+    def series_for(keys):
+        return [key for key in keys if data["availability"][key.split("_")[0]] == "available"]
+
+    def draw_monthly_chart(title, keys, chart_height, unit, mark_leave_unavailable=False):
+        nonlocal y
+        keys = series_for(keys)
+        if not keys:
+            ensure_space(16 * mm)
+            page.setFont("Helvetica-Bold", 10)
+            page.setFillColor(colors.black)
+            page.drawString(20 * mm, y, title)
+            page.setFont("Helvetica", 9)
+            page.drawString(left, y - 8 * mm, "Unavailable for your account")
+            y -= 16 * mm
+            return
+        ensure_space(chart_height + 33 * mm + len(keys) * 4.5 * mm)
         page.setFont("Helvetica-Bold", 10)
         page.setFillColor(colors.black)
-        page.drawString(20 * mm, heading_y, title)
-        baseline = heading_y - 8 * mm - chart_height
-        if not keys:
-            page.setFont("Helvetica", 9)
-            page.drawString(left, baseline + chart_height / 2, "Unavailable for your account")
-            return baseline - 12 * mm
+        page.drawString(20 * mm, y, title)
+        baseline = y - 8 * mm - chart_height
+        peak = max((float(month.get(key) or 0) for month in data["months"].values() for key in keys), default=0)
+        top = _axis_top(peak)
+        scale = chart_height / top
+        bar_group = chart_width / max(len(data["months"]), 1)
+        page.setFont("Helvetica", 7)
+        for step in range(5):
+            tick_y = baseline + chart_height * step / 4
+            if step:
+                page.setStrokeColor(colors.HexColor("#E3E8EF"))
+                page.line(left, tick_y, left + chart_width, tick_y)
+            page.setFillColor(colors.black)
+            page.drawRightString(left - 2 * mm, tick_y - 1 * mm, f"{top * step // 4}{unit}")
         page.setStrokeColor(colors.HexColor("#8492A6"))
         page.line(left, baseline, left + chart_width, baseline)
-        values = [max((float(month.get(key) or 0) for key in keys), default=0) for month in data["months"].values()]
-        scale = chart_height / max(max(values, default=0), 1)
-        bar_group = chart_width / max(len(data["months"]), 1)
+        month_labels = []
         for index, ((record_year, month), monthly) in enumerate(data["months"].items()):
             group_x = left + index * bar_group
             series_width = bar_group / max(len(keys) + 1, 1)
@@ -521,13 +591,14 @@ def _build_pdf(data, year, generated_at, coverage):
                     fill=1,
                     stroke=0,
                 )
-            page.setFillColor(colors.black)
-            page.setFont("Helvetica", 7)
             month_label = _month_label((record_year, month))
             if mark_leave_unavailable and (
                 monthly.get("leave_approved") is None or monthly.get("leave_pending") is None
             ):
                 month_label += "*"
+            month_labels.append(month_label)
+            page.setFillColor(colors.black)
+            page.setFont("Helvetica", 7)
             page.drawCentredString(group_x + bar_group / 2, baseline - 5 * mm, month_label)
         legend_y = baseline - 12 * mm
         page.setFont("Helvetica", 7)
@@ -538,21 +609,85 @@ def _build_pdf(data, year, generated_at, coverage):
             page.rect(x, legend_y, 3 * mm, 3 * mm, fill=1, stroke=0)
             page.setFillColor(colors.black)
             page.drawString(x + 4 * mm, legend_y, labels[key])
-        return legend_y
+        header_y = legend_y - 7 * mm
+        page.setFont("Helvetica-Bold", 7)
+        for index, month_label in enumerate(month_labels):
+            page.drawCentredString(left + index * bar_group + bar_group / 2, header_y, month_label)
+        page.setFont("Helvetica", 7)
+        for row_index, key in enumerate(keys):
+            row_y = header_y - (row_index + 1) * 4.5 * mm
+            page.drawString(20 * mm, row_y, labels[key])
+            for index, monthly in enumerate(data["months"].values()):
+                page.drawCentredString(
+                    left + index * bar_group + bar_group / 2, row_y, _value_text(monthly.get(key))
+                )
+        y = header_y - len(keys) * 4.5 * mm - 6 * mm
 
-    y -= 18 * mm
+    def draw_my_records():
+        nonlocal y
+        records = data["my_records"]
+        ensure_space(19 * mm)
+        page.setFillColor(colors.black)
+        page.setFont("Helvetica-Bold", 12)
+        page.drawString(20 * mm, y, "My Records")
+        y -= 9 * mm
+        if records["availability"] != "available":
+            page.setFont("Helvetica", 10)
+            page.drawString(22 * mm, y, "Unavailable for your account")
+            y -= 7 * mm
+            return
+        if not records["items"]:
+            page.setFont("Helvetica", 10)
+            page.drawString(22 * mm, y, "No employee-visible records")
+            y -= 7 * mm
+            return
+        columns = ((35 * mm, "Type"), (25 * mm, "Date"), (40 * mm, "Status"), (70 * mm, "Text"))
+
+        def draw_table_header():
+            nonlocal y
+            page.setFont("Helvetica-Bold", 9)
+            x = 20 * mm
+            for col_width, label in columns:
+                page.drawString(x + 1 * mm, y, label)
+                x += col_width
+            y -= 4 * mm
+
+        draw_table_header()
+        for item in records["items"]:
+            cells = (item["record_type"], item["date"], item["status"], item["shared_text"])
+            wrapped = [
+                _wrap_text(text, "Helvetica", 9, col_width - 2 * mm) for text, (col_width, _) in zip(cells, columns)
+            ]
+            for line_index in range(max(len(lines) for lines in wrapped)):
+                if y < 20 * mm:
+                    page.showPage()
+                    y = height - 24 * mm
+                    page.setFillColor(colors.black)
+                    page.setFont("Helvetica-Bold", 12)
+                    page.drawString(20 * mm, y, "My Records (continued)")
+                    y -= 9 * mm
+                    draw_table_header()
+                page.setFont("Helvetica", 9)
+                page.setFillColor(colors.black)
+                x = 20 * mm
+                for lines, (col_width, _) in zip(wrapped, columns):
+                    if line_index < len(lines):
+                        page.drawString(x + 1 * mm, y, lines[line_index])
+                    x += col_width
+                y -= 4 * mm
+            y -= 2 * mm
+
     draw_monthly_chart(
         "Monthly activity - hours",
         ("overtime_approved", "overtime_pending", "standby_approved", "standby_pending"),
-        y,
         30 * mm,
+        "h",
     )
-    leave_heading_y = y - 72 * mm
-    leave_legend_y = draw_monthly_chart(
+    draw_monthly_chart(
         "Monthly leave days",
         ("leave_approved", "leave_pending"),
-        leave_heading_y,
-        27 * mm,
+        30 * mm,
+        "d",
         mark_leave_unavailable=True,
     )
     unavailable_months = [
@@ -561,8 +696,11 @@ def _build_pdf(data, year, generated_at, coverage):
         if values.get("leave_approved") is None or values.get("leave_pending") is None
     ]
     if unavailable_months:
+        ensure_space(6 * mm)
         page.setFont("Helvetica", 7)
-        page.drawString(left, leave_legend_y - 6 * mm, f"* Leave data unavailable: {', '.join(unavailable_months)}")
+        page.drawString(left, y, f"* Leave data unavailable: {', '.join(unavailable_months)}")
+        y -= 6 * mm
+    draw_my_records()
     page.showPage()
     page.save()
     return output.getvalue()
