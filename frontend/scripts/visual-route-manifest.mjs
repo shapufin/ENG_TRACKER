@@ -700,7 +700,7 @@ export const ROUTES = [
     label: "my-annual-records",
     layout: "app",
     roles: ["employee", "tl", "hr", "tl_hr", "admin"],
-    expectedHeading: "Annual personal records",
+    expectedHeading: "Annual export",
     mockup: "NONE",
     extraction: "NONE",
     note: "self-only year download (PDF, XLSX, ZIP); no team data on this page",

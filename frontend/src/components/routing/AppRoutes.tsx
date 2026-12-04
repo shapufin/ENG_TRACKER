@@ -147,10 +147,10 @@ export const AppRoutes: React.FC = () => {
         {
           element: <AppShell />,
           children: [
-            { path: "/my/annual-records", element: withSuspense(<PersonalYearExportPage />) },
             {
               element: <CRUserGuard />,
               children: [
+                { path: "/my/annual-records", element: withSuspense(<PersonalYearExportPage />) },
                 { path: "/dashboard", element: withSuspense(<DashboardPage />) },
                 {
                   element: <HoursRoute />,

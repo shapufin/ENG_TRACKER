@@ -40,8 +40,8 @@ const generateYearOptions = (): number[] => {
   return years;
 };
 
-const LoadingState: React.FC = () => (
-  <PageShell title="Ticket KPI Dashboard">
+const LoadingState: React.FC<{ title: string }> = ({ title }) => (
+  <PageShell title={title}>
     <div className="space-y-6" aria-busy="true">
       <span className="sr-only">Loading...</span>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -107,9 +107,9 @@ export const TicketKPIDashboardPage: React.FC = () => {
     ? viewUserDisplayName
       ? `${viewUserDisplayName} — Ticket KPI`
       : "Member Ticket Dashboard"
-    : "Ticket KPI Dashboard";
+    : "Ticket KPI & Documents";
 
-  if (kpiLoading && !hasData) return <LoadingState />;
+  if (kpiLoading && !hasData) return <LoadingState title={pageTitle} />;
 
   return (
     <PageShell title={pageTitle}>

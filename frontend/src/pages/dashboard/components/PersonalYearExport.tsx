@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardSectionShell } from "@/components/dashboard/DashboardSectionShell";
@@ -17,14 +17,15 @@ import {
   type PersonalYearExportFile,
 } from "@/services/personalYearExportService";
 
-const CURRENT_YEAR = currentBusinessYear();
-const YEARS = Array.from(
-  { length: Math.max(1, CURRENT_YEAR - 1999) },
-  (_, index) => CURRENT_YEAR - index
-);
-
 export const PersonalYearExport: React.FC = () => {
-  const [year, setYear] = useState(CURRENT_YEAR);
+  const currentYear = currentBusinessYear();
+  const years = useMemo(
+    () =>
+      Array.from({ length: Math.max(1, currentYear - 1999) }, (_, index) => currentYear - index),
+    [currentYear]
+  );
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const year = selectedYear ?? currentYear;
   const [isDownloading, setIsDownloading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
@@ -36,8 +37,9 @@ export const PersonalYearExport: React.FC = () => {
     setIsDownloading(true);
     setError(false);
     setMessage("");
+    const activeYear = selectedYear ?? currentBusinessYear();
     try {
-      const result = await downloadPersonalYearExport(year, file);
+      const result = await downloadPersonalYearExport(activeYear, file);
       if (result.hasRecords) {
         setMessage(
           result.hasUnavailableSections
@@ -48,10 +50,10 @@ export const PersonalYearExport: React.FC = () => {
         setMessage("No sections are available for your account; an empty report was downloaded.");
       } else if (result.hasUnavailableSections) {
         setMessage(
-          `No records were found in available sections for ${year}; an empty report was downloaded. Some sections are unavailable for your account.`
+          `No records were found in available sections for ${activeYear}; an empty report was downloaded. Some sections are unavailable for your account.`
         );
       } else {
-        setMessage(`No records were found for ${year}; an empty report was downloaded.`);
+        setMessage(`No records were found for ${activeYear}; an empty report was downloaded.`);
       }
     } catch (downloadError) {
       setError(true);
@@ -64,7 +66,7 @@ export const PersonalYearExport: React.FC = () => {
 
   return (
     <DashboardSectionShell
-      title="Annual personal records"
+      title="Download your year"
       subtitle="Download your own overtime, standby, leave, and employee-visible shared records as a PDF, XLSX, or ZIP. The current year is year to date and provisional."
       bodyClassName="grid-cols-1"
       controls={
@@ -74,7 +76,7 @@ export const PersonalYearExport: React.FC = () => {
           </span>
           <Select
             value={String(year)}
-            onValueChange={(value) => setYear(Number(value))}
+            onValueChange={(value) => setSelectedYear(Number(value))}
             disabled={isDownloading}
           >
             <SelectTrigger
@@ -85,10 +87,10 @@ export const PersonalYearExport: React.FC = () => {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {YEARS.map((option) => (
+              {years.map((option) => (
                 <SelectItem key={option} value={String(option)}>
                   {option}
-                  {option === CURRENT_YEAR ? " (year to date)" : ""}
+                  {option === currentYear ? " (year to date)" : ""}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -102,7 +104,8 @@ export const PersonalYearExport: React.FC = () => {
                 if (!isDownloading) void download(file);
               }}
               aria-disabled={isDownloading}
-              className="min-h-11 w-full sm:w-auto"
+              aria-busy={isDownloading}
+              className="min-h-11 w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-60 sm:w-auto"
             >
               <Download aria-hidden="true" className="mr-2 h-4 w-4" />
               {`Download ${file.toUpperCase()}`}
