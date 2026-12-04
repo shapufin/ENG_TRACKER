@@ -15,7 +15,7 @@ describe("PersonalYearExportPage", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole("heading", { name: "My annual records" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Annual export" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Reporting year" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download ZIP" })).toBeInTheDocument();
   });

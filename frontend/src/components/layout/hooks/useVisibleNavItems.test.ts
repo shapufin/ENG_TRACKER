@@ -64,7 +64,7 @@ describe("useVisibleNavItems", () => {
     expect(visible).toContain("Calendar");
     expect(visible).toContain("Settings");
     expect(visible).not.toContain("Overtime");
-    expect(visible).toContain("My annual records");
+    expect(visible).toContain("Annual export");
   });
 
   // Branch coverage: each role independently
@@ -145,17 +145,17 @@ describe("useVisibleNavItems", () => {
     expect(visible).toContain("Calendar");
     expect(visible).toContain("Ticket KPI");
     expect(visible).toContain("Settings");
-    expect(visible).toContain("My annual records");
+    expect(visible).toContain("Annual export");
   });
 
   // CR admin nav filtering — CR-only admins use the same user shell as
   // normal CR users, with Settings as their only standard nav item.
   // Control Room dashboard/access links are injected separately via PluginSlot.
-  it("CR-only admin sees Settings and the self-only annual export", () => {
+  it("CR-only admin sees only Settings", () => {
     const { result } = renderHook(() =>
       useVisibleNavItems(false, false, false, false, false, true)
     );
-    expect(labels(result.current)).toEqual(["My annual records", "Settings"]);
+    expect(labels(result.current)).toEqual(["Settings"]);
   });
 
   it("CR-only admin does not see overtime/standby/calendar/leave/dashboard", () => {
@@ -203,7 +203,7 @@ describe("useVisibleNavItems", () => {
       useVisibleNavItems(false, false, false, false, false, false, true)
     );
     const visible = labels(result.current);
-    expect(visible).toEqual(["My annual records", "Settings"]);
+    expect(visible).toEqual(["Settings"]);
   });
 
   it("CR-only admin sees My Settings in the unified app shell", () => {
@@ -211,7 +211,7 @@ describe("useVisibleNavItems", () => {
       useVisibleNavItems(false, false, false, false, false, true, false)
     );
     const visible = labels(result.current);
-    expect(visible).toEqual(["My annual records", "Settings"]);
+    expect(visible).toEqual(["Settings"]);
   });
 
   it("CR-only user does NOT see Dashboard or overtime/standby/leave/calendar/ticket-kpi", () => {
@@ -255,7 +255,7 @@ describe("useVisibleNavItems", () => {
     const byLabel = Object.fromEntries(result.current.map((item) => [item.label, item.section]));
     expect(byLabel).toEqual({
       Dashboard: "core",
-      "My annual records": "core",
+      "Annual export": "core",
       Overtime: "core",
       Standby: "core",
       Leave: "core",
@@ -288,8 +288,8 @@ describe("useVisibleNavItems", () => {
     const { result } = renderHook(() =>
       useVisibleNavItems(false, false, false, false, false, false, true)
     );
-    expect(result.current).toHaveLength(2);
-    expect(result.current.find((item) => item.label === "My annual records")?.section).toBe("core");
+    expect(result.current).toHaveLength(1);
+    expect(result.current.find((item) => item.label === "Settings")?.section).toBe("system");
   });
 
   // An HBPR-only user is refused Calendar/Leave (`HbprBlockedMixin`) and the
@@ -339,7 +339,7 @@ describe("useVisibleNavItems pure HR", () => {
     const visible = labels(pureHR().result.current);
     for (const label of [
       "Dashboard",
-      "My annual records",
+      "Annual export",
       "Leave Requests",
       "HR Reports",
       "Team Leader Assignment",

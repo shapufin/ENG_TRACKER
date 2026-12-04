@@ -59,6 +59,29 @@ describe("CRUserGuard", () => {
     expect(screen.queryByText("Employee Dashboard")).not.toBeInTheDocument();
   });
 
+  it("redirects a CR-only user away from the annual export route", () => {
+    vi.mocked(usePermissions).mockReturnValue({
+      isCRUser: true,
+      isCRAdmin: false,
+      isAdmin: false,
+      isSuperuser: false,
+      isHR: false,
+      isTeamLeader: false,
+    } as any);
+    render(
+      <MemoryRouter initialEntries={["/my/annual-records"]}>
+        <Routes>
+          <Route element={<CRUserGuard />}>
+            <Route path="/my/annual-records" element={<div>Annual export page</div>} />
+          </Route>
+          <Route path="/control-room/dashboard" element={<div>CR Dashboard</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.getByText("CR Dashboard")).toBeInTheDocument();
+    expect(screen.queryByText("Annual export page")).not.toBeInTheDocument();
+  });
+
   it("allows regular employee through", () => {
     vi.mocked(usePermissions).mockReturnValue({
       isCRUser: false,

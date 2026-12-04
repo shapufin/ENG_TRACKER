@@ -81,10 +81,9 @@ const allNavItems: NavItem[] = [
   },
   {
     path: "/my/annual-records",
-    label: "My annual records",
+    label: "Annual export",
     icon: Download,
     section: "core",
-    crUserVisible: true,
   },
   {
     path: "/overtime",

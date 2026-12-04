@@ -78,6 +78,10 @@ describe("PersonalYearExport", () => {
       "aria-disabled",
       "true"
     );
+    expect(screen.getByRole("button", { name: "Download ZIP" })).toHaveAttribute(
+      "aria-busy",
+      "true"
+    );
     expect(screen.getByRole("button", { name: "Download PDF" })).toHaveAttribute(
       "aria-disabled",
       "true"
@@ -98,7 +102,47 @@ describe("PersonalYearExport", () => {
         "false"
       )
     );
+    expect(screen.getByRole("button", { name: "Download ZIP" })).toHaveAttribute(
+      "aria-busy",
+      "false"
+    );
     expect(document.activeElement).toBe(zipButton);
+  });
+
+  it("uses the current business year as year to date, including after New Year", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2027-01-01T10:00:00Z"));
+      render(<PersonalYearExport />);
+
+      expect(screen.getByRole("combobox", { name: "Reporting year" })).toHaveTextContent(
+        "2027 (year to date)"
+      );
+      fireEvent.click(screen.getByRole("combobox", { name: "Reporting year" }));
+      expect(screen.getByRole("option", { name: "2027 (year to date)" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("downloads the new business year when the clock rolls over while mounted", async () => {
+    download.mockResolvedValue({
+      hasRecords: true,
+      hasAvailableSections: true,
+      hasUnavailableSections: false,
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-31T22:30:00Z"));
+      render(<PersonalYearExport />);
+
+      vi.setSystemTime(new Date("2027-01-01T00:05:00Z"));
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+
+      await waitFor(() => expect(download).toHaveBeenCalledWith(2027, "pdf"));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("announces an empty report after downloading it", async () => {
