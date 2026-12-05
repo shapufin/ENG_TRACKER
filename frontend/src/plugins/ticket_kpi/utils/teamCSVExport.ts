@@ -24,7 +24,7 @@ export interface TeamSummary {
 export const downloadTeamCSV = (month: string, summary?: TeamSummary) => {
   if (!summary) return;
   const rows = [
-    ["Team KPI Report", month],
+    ["Team Performance Report", month],
     ["Total Tickets", summary.total_tickets],
     ["Avg Resolution (h)", summary.avg_resolution_hours ?? "N/A"],
     ["SLA Compliance (%)", summary.sla_compliance_pct ?? "N/A"],

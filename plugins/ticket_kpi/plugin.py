@@ -13,7 +13,7 @@ class TicketKPIPlugin(BasePlugin):
 
     @property
     def verbose_name(self) -> str:
-        return "Ticket KPI Upload"
+        return "Performance Metrics"
 
     @property
     def description(self) -> str:

@@ -164,7 +164,6 @@ for _url in (
     '/api/plugins/notifications/notifications/subscriptions/',
     '/api/plugins/notifications/notifications/unread_count/',
     '/api/plugins/tl_scorecard/my-records/', '/api/overtime/logs/preview/',
-    '/api/dashboard/personal-year-export/',
 ):
     AGGREGATE_ROUTES[_url] = (
         "the viewer's own settings or records, queried by request.user, no owner key")
@@ -188,6 +187,7 @@ for _url in (
     '/api/reports/top-team-leaders/', '/api/reports/export-excel/',
     '/api/reports/export-leave/', '/api/reports/export-ot-standby/',
     '/api/plugins/engagement/metrics/export/', '/api/plugins/ticket_kpi/reports/export_excel/',
+    '/api/plugins/ticket_kpi/reports/year-pack/',
     '/api/plugins/tl_scorecard/engagement-survey-responses/team-average/',
     '/api/plugins/tl_scorecard/epr-progress/', '/api/plugins/tl_scorecard/escalations/',
     '/api/plugins/tl_scorecard/export/', '/api/plugins/tl_scorecard/scorecard/',

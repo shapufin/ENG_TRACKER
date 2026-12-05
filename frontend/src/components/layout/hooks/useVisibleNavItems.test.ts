@@ -7,7 +7,7 @@ const labels = (result: ReturnType<typeof useVisibleNavItems>) => result.map((it
 describe("useVisibleNavItems", () => {
   it("returns all items for a superuser", () => {
     const { result } = renderHook(() => useVisibleNavItems(false, false, false, false, true));
-    expect(result.current).toHaveLength(21);
+    expect(result.current).toHaveLength(20);
   });
 
   it("returns only public items for an employee", () => {
@@ -64,7 +64,6 @@ describe("useVisibleNavItems", () => {
     expect(visible).toContain("Calendar");
     expect(visible).toContain("Settings");
     expect(visible).not.toContain("Overtime");
-    expect(visible).toContain("Annual export");
   });
 
   // Branch coverage: each role independently
@@ -106,7 +105,7 @@ describe("useVisibleNavItems", () => {
 
   it("superuser sees all items regardless of other role flags", () => {
     const { result } = renderHook(() => useVisibleNavItems(false, false, false, false, true));
-    expect(result.current).toHaveLength(21);
+    expect(result.current).toHaveLength(20);
   });
 
   it("admin + HR combo sees both admin and HR items", () => {
@@ -143,15 +142,14 @@ describe("useVisibleNavItems", () => {
     expect(visible).toContain("Dashboard");
     expect(visible).toContain("Leave");
     expect(visible).toContain("Calendar");
-    expect(visible).toContain("Ticket KPI");
+    expect(visible).toContain("My Performance");
     expect(visible).toContain("Settings");
-    expect(visible).toContain("Annual export");
   });
 
   // CR admin nav filtering — CR-only admins use the same user shell as
   // normal CR users, with Settings as their only standard nav item.
   // Control Room dashboard/access links are injected separately via PluginSlot.
-  it("CR-only admin sees only Settings", () => {
+  it("CR-only admin sees only Settings among the standard nav items", () => {
     const { result } = renderHook(() =>
       useVisibleNavItems(false, false, false, false, false, true)
     );
@@ -169,7 +167,7 @@ describe("useVisibleNavItems", () => {
     expect(visible).not.toContain("Leave");
     expect(visible).not.toContain("Dashboard");
     expect(visible).toContain("Settings");
-    expect(visible).not.toContain("Ticket KPI");
+    expect(visible).not.toContain("My Performance");
   });
 
   it("CR admin + team leader keeps team leader items (multi-role)", () => {
@@ -224,7 +222,7 @@ describe("useVisibleNavItems", () => {
     expect(visible).not.toContain("Standby");
     expect(visible).not.toContain("Leave");
     expect(visible).not.toContain("Calendar");
-    expect(visible).not.toContain("Ticket KPI");
+    expect(visible).not.toContain("My Performance");
   });
 
   it("CR user + team leader keeps TL items (higher role wins)", () => {
@@ -255,7 +253,6 @@ describe("useVisibleNavItems", () => {
     const byLabel = Object.fromEntries(result.current.map((item) => [item.label, item.section]));
     expect(byLabel).toEqual({
       Dashboard: "core",
-      "Annual export": "core",
       Overtime: "core",
       Standby: "core",
       Leave: "core",
@@ -270,7 +267,7 @@ describe("useVisibleNavItems", () => {
       Payroll: "hr",
       Plugins: "system",
       Admin: "system",
-      "Ticket KPI": "skills-kpi",
+      "My Performance": "skills-kpi",
       "Import Tickets": "skills-kpi",
       "Team Performance": "leadership",
       "Ticket Review": "leadership",
@@ -302,7 +299,7 @@ describe("useVisibleNavItems", () => {
     const visible = labels(result.current);
     expect(visible).not.toContain("Leave");
     expect(visible).not.toContain("Calendar");
-    expect(visible).not.toContain("Ticket KPI");
+    expect(visible).not.toContain("My Performance");
     expect(visible).not.toContain("Overtime");
     expect(visible).not.toContain("Standby");
     // Dashboard is gone too — an HBPR-only home is the /hbpr workspace, so
@@ -318,7 +315,7 @@ describe("useVisibleNavItems", () => {
     const visible = labels(result.current);
     expect(visible).toContain("Leave");
     expect(visible).toContain("Calendar");
-    expect(visible).toContain("Ticket KPI");
+    expect(visible).toContain("My Performance");
   });
 });
 
@@ -330,7 +327,7 @@ describe("useVisibleNavItems pure HR", () => {
 
   it("hides the personal and team surfaces HR does not have", () => {
     const visible = labels(pureHR().result.current);
-    for (const label of ["Overtime", "Standby", "Calendar", "Ticket KPI", "Leave"]) {
+    for (const label of ["Overtime", "Standby", "Calendar", "My Performance", "Leave"]) {
       expect(visible).not.toContain(label);
     }
   });
@@ -339,7 +336,6 @@ describe("useVisibleNavItems pure HR", () => {
     const visible = labels(pureHR().result.current);
     for (const label of [
       "Dashboard",
-      "Annual export",
       "Leave Requests",
       "HR Reports",
       "Team Leader Assignment",
@@ -354,7 +350,7 @@ describe("useVisibleNavItems pure HR", () => {
       useVisibleNavItems(false, true, true, false, false, false, false, false, undefined, false)
     ).result.current;
     expect(labels(tl)).toEqual(
-      expect.arrayContaining(["Overtime", "Standby", "Calendar", "Ticket KPI", "Leave"])
+      expect.arrayContaining(["Overtime", "Standby", "Calendar", "My Performance", "Leave"])
     );
     const admin = renderHook(() =>
       useVisibleNavItems(true, true, false, false, false, false, false, false, undefined, false)
@@ -372,7 +368,7 @@ describe("useVisibleNavItems plugin gating", () => {
     expect(item?.exact).toBe(true);
   });
 
-  const kpiLabels = ["Team Performance", "Ticket Review", "Ticket KPI", "Import Tickets"];
+  const kpiLabels = ["Team Performance", "Ticket Review", "My Performance", "Import Tickets"];
 
   it("hides ticket_kpi links when the plugin is not active", () => {
     const { result } = renderHook(() =>

@@ -25,7 +25,7 @@ SCANNED = ("apps", "core", "config")
 ALLOWED_IMPORTS = {
     "apps/dashboard/admin_overview.py": {"site_backup"},
     "apps/dashboard/models/calendar.py": {"control_room"},
-    "apps/dashboard/personal_year_export.py": {"tl_scorecard"},
+    "apps/dashboard/year_pack.py": {"tl_scorecard"},
     "apps/dashboard/services/holiday_sync.py": {"payroll"},
     "apps/dashboard/signals.py": {"payroll"},
     "apps/leave_management/viewsets.py": {"audit_log", "notifications"},

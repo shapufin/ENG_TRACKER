@@ -105,9 +105,9 @@ export const TicketKPIDashboardPage: React.FC = () => {
 
   const pageTitle = isFilteredView
     ? viewUserDisplayName
-      ? `${viewUserDisplayName} — Ticket KPI`
-      : "Member Ticket Dashboard"
-    : "Ticket KPI & Documents";
+      ? `${viewUserDisplayName} — Performance`
+      : "Member Performance"
+    : "My Performance";
 
   if (kpiLoading && !hasData) return <LoadingState title={pageTitle} />;
 
@@ -124,6 +124,8 @@ export const TicketKPIDashboardPage: React.FC = () => {
           canImportForMember={isLeaderOrAdmin}
           onBack={() => navigate("/ticket-kpi/team")}
           memberName={viewUserDisplayName}
+          memberId={viewUserId}
+          viewerId={user?.id}
         />
 
         {!hasData ? (
