@@ -1,8 +1,17 @@
-"""Self-only annual export of personal dashboard data."""
+"""One account's year of records as a PDF, an XLSX or a ZIP.
+
+Core owns the dataset, the file formats and the response contract. It never decides who may
+export whom and knows nothing about plugin data: the caller passes the row scope, and any
+extra sheets and documents (``plugins/ticket_kpi/year_pack.py``).
+"""
 
 import io
 import json
+import shutil
+import tempfile
 import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -14,30 +23,57 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
-from rest_framework import status
-from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
-from django.http import HttpResponse
+from django.db.models import Q
+from django.http import FileResponse
 from django.utils import timezone
-from rest_framework.throttling import ScopedRateThrottle
-from rest_framework.views import APIView
+from rest_framework.exceptions import ValidationError
 
 from apps.leave_management.models import LeaveRequest
 from apps.overtime.models import OvertimeLog
 from apps.standby.models import StandbyLog
 from core.mixins.permissions import is_hbpr_only, is_hr_only
-from core.utils.timezone_local import business_today, business_tz
+from core.utils.timezone_local import business_tz
 
 MAX_ROWS_PER_SOURCE = 5000
 MAX_ARCHIVE_BYTES = 20 * 1024 * 1024
+SPOOL_BYTES = 5 * 1024 * 1024
 YEAR_MIN = 2000
 
 
-def _bounded_rows(queryset):
+@dataclass(frozen=True)
+class PackSheet:
+    """An extra workbook sheet; ``summary`` lines are also printed in the PDF."""
+
+    title: str
+    header: list
+    rows: list
+    summary: tuple = ()
+
+
+@dataclass(frozen=True)
+class PackDocument:
+    """A file copied into the ZIP under ``name``."""
+
+    name: str
+    size: int
+    open: Callable
+
+
+def _size_limit_error():
+    return ValidationError({"detail": "The generated file exceeds the download size limit."}, code="limit")
+
+
+def bounded_rows(queryset):
     rows = list(queryset[: MAX_ROWS_PER_SOURCE + 1])
     if len(rows) > MAX_ROWS_PER_SOURCE:
         raise ValidationError({"detail": "This year contains too many records to export at once."}, code="limit")
     return rows
+
+
+def _cell(value):
+    if isinstance(value, str):
+        return _safe_text(value)
+    return "" if value is None else value
 
 
 def _safe_text(value):
@@ -74,9 +110,7 @@ def _visible_records(user, year):
     except ImportError:
         return {"availability": "unavailable", "items": []}
 
-    from django.db.models import Q
-
-    pips = _bounded_rows(
+    pips = bounded_rows(
         PIPRecord.objects.filter(
             employee_id=user.id,
             approved_at__isnull=False,
@@ -146,7 +180,7 @@ def _visible_records(user, year):
     return {"availability": "available", "items": items}
 
 
-def _collect_year(user, year, today):
+def _collect_year(user, year, today, row_scope=None, include_records=True):
     end = min(date(year, 12, 31), today)
     start = date(year, 1, 1)
     if end < start:
@@ -159,8 +193,8 @@ def _collect_year(user, year, today):
         "leave": "unavailable" if is_hbpr_only(user) else "available",
     }
     overtime = (
-        _bounded_rows(
-            OvertimeLog.objects.filter(user_id=user.id, date__gte=start, date__lte=end)
+        bounded_rows(
+            OvertimeLog.objects.filter(row_scope or Q(), user_id=user.id, date__gte=start, date__lte=end)
             .select_related("client")
             .order_by("date", "id")
         )
@@ -168,8 +202,8 @@ def _collect_year(user, year, today):
         else []
     )
     standby = (
-        _bounded_rows(
-            StandbyLog.objects.filter(user_id=user.id, date__gte=start, date__lte=end)
+        bounded_rows(
+            StandbyLog.objects.filter(row_scope or Q(), user_id=user.id, date__gte=start, date__lte=end)
             .prefetch_related("clients")
             .order_by("date", "id")
         )
@@ -256,12 +290,12 @@ def _collect_year(user, year, today):
         "standby": standby,
         "leave": leave_rows,
         "months": months,
-        "my_records": _visible_records(user, year),
+        "my_records": _visible_records(user, year) if include_records else {"availability": "excluded", "items": []},
         "availability": availability,
     }
 
 
-def _build_workbook(data, year, generated_at, coverage):
+def _build_workbook(data, year, generated_at, coverage, sheets=()):
     wb = openpyxl.Workbook()
     monthly = wb.active
     monthly.title = "Monthly"
@@ -399,6 +433,13 @@ def _build_workbook(data, year, generated_at, coverage):
             ]
         )
 
+    for extra in sheets:
+        sheet = wb.create_sheet(extra.title)
+        sheet.append(["Section status", "available"])
+        sheet.append(extra.header)
+        for row in extra.rows:
+            sheet.append([_cell(value) for value in row])
+
     for sheet in wb.worksheets:
         table_header_row = 1 if sheet.title == "Monthly" else 2
         sheet.freeze_panes = "A2" if table_header_row == 1 else "A3"
@@ -427,7 +468,7 @@ def _build_workbook(data, year, generated_at, coverage):
     return output.getvalue()
 
 
-def _build_pdf(data, year, generated_at, coverage):
+def _build_pdf(data, year, generated_at, coverage, subject_name, sheets=()):
     output = io.BytesIO()
     page = canvas.Canvas(output, pagesize=A4, pageCompression=1)
     width, height = A4
@@ -444,6 +485,8 @@ def _build_pdf(data, year, generated_at, coverage):
         if "historical" in coverage
         else "Year to date; figures are provisional and may change.",
     )
+
+    page.drawString(20 * mm, height - 50 * mm, f"Employee: {subject_name}")
 
     totals = {}
     for source, label, rows, value in (
@@ -501,7 +544,7 @@ def _build_pdf(data, year, generated_at, coverage):
         baseline = heading_y - 8 * mm - chart_height
         if not keys:
             page.setFont("Helvetica", 9)
-            page.drawString(left, baseline + chart_height / 2, "Unavailable for your account")
+            page.drawString(left, baseline + chart_height / 2, "Unavailable for this account")
             return baseline - 12 * mm
         page.setStrokeColor(colors.HexColor("#8492A6"))
         page.line(left, baseline, left + chart_width, baseline)
@@ -564,6 +607,19 @@ def _build_pdf(data, year, generated_at, coverage):
         page.setFont("Helvetica", 7)
         page.drawString(left, leave_legend_y - 6 * mm, f"* Leave data unavailable: {', '.join(unavailable_months)}")
     page.showPage()
+    summaries = [sheet for sheet in sheets if sheet.summary]
+    if summaries:
+        y = height - 24 * mm
+        for sheet in summaries:
+            page.setFont("Helvetica-Bold", 12)
+            page.drawString(20 * mm, y, sheet.title)
+            y -= 9 * mm
+            page.setFont("Helvetica", 10)
+            for line in sheet.summary:
+                page.drawString(22 * mm, y, line)
+                y -= 7 * mm
+            y -= 5 * mm
+        page.showPage()
     page.save()
     return output.getvalue()
 
@@ -575,79 +631,100 @@ EXPORT_FORMATS = {
 }
 
 
-def build_personal_year_export(user, year, fmt, today=None):
-    """Render one requested format from a single collection; returns (bytes, data)."""
-    today = today or business_today()
-    data = _collect_year(user, year, today)
+def parse_year_pack_params(query_params, today):
+    """Return ``(year, file format)`` from ``?year=&file=``; DRF reserves ``format``."""
+    raw_year = query_params.get("year")
+    if raw_year in (None, ""):
+        year = today.year
+    else:
+        try:
+            year = int(raw_year)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError({"year": "Enter a valid reporting year."}) from exc
+    if not YEAR_MIN <= year <= today.year:
+        raise ValidationError({"year": f"Choose a year between {YEAR_MIN} and {today.year}."})
+    fmt = query_params.get("file") or "zip"
+    if fmt not in EXPORT_FORMATS:
+        raise ValidationError({"file": "Choose pdf, xlsx or zip."})
+    return year, fmt
+
+
+def build_year_pack(
+    subject,
+    year,
+    fmt,
+    *,
+    today,
+    scope,
+    row_scope=None,
+    include_records=True,
+    sheets=(),
+    documents=(),
+    missing_documents=(),
+):
+    """Render one format from a single collection; returns ``(file object, data)``.
+
+    ``scope`` is the manifest sentence saying whose view this is. ``row_scope`` narrows the
+    overtime and standby rows. Documents go into the ZIP only.
+    """
+    if fmt == "zip" and sum(document.size for document in documents) > MAX_ARCHIVE_BYTES:
+        raise _size_limit_error()
+    data = _collect_year(subject, year, today, row_scope, include_records)
     generated_at = datetime.now(business_tz())
     coverage = "year to date (provisional)" if year == today.year else "historical (not certified)"
-    if fmt == "pdf":
-        result = _build_pdf(data, year, generated_at, coverage)
-    elif fmt == "xlsx":
-        result = _build_workbook(data, year, generated_at, coverage)
-    else:
+    subject_name = subject.get_full_name() or subject.username
+
+    def pdf():
+        return _build_pdf(data, year, generated_at, coverage, subject_name, sheets)
+
+    def workbook():
+        return _build_workbook(data, year, generated_at, coverage, sheets)
+
+    if fmt == "zip":
+        output = tempfile.SpooledTemporaryFile(max_size=SPOOL_BYTES)
         manifest = {
             "year": year,
+            "subject": subject_name,
             "generated_at": generated_at.isoformat(),
             "timezone": "Europe/Tirane",
             "coverage": coverage,
-            "scope": "authenticated account only",
+            "scope": scope,
             "my_records": data["my_records"]["availability"],
             "sources": data["availability"],
             "leave_balance": "unavailable; historical balances are not inferred",
-            "files": ["summary.pdf", "details.xlsx", "manifest.json"],
+            "files": ["summary.pdf", "details.xlsx", "manifest.json", *(document.name for document in documents)],
+            "missing_documents": list(missing_documents),
         }
-        files = {
-            "summary.pdf": _build_pdf(data, year, generated_at, coverage),
-            "details.xlsx": _build_workbook(data, year, generated_at, coverage),
-            "manifest.json": json.dumps(manifest, indent=2).encode("utf-8"),
-        }
-        output = io.BytesIO()
         with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for filename, contents in files.items():
-                archive.writestr(filename, contents)
-        result = output.getvalue()
-    if len(result) > MAX_ARCHIVE_BYTES:
-        raise ValidationError({"detail": "The generated file exceeds the download size limit."}, code="limit")
-    return result, data
+            archive.writestr("summary.pdf", pdf())
+            archive.writestr("details.xlsx", workbook())
+            for document in documents:
+                with document.open() as source, archive.open(document.name, "w") as target:
+                    shutil.copyfileobj(source, target)
+            archive.writestr("manifest.json", json.dumps(manifest, indent=2))
+    else:
+        output = io.BytesIO(pdf() if fmt == "pdf" else workbook())
+    if output.seek(0, io.SEEK_END) > MAX_ARCHIVE_BYTES:
+        output.close()
+        raise _size_limit_error()
+    output.seek(0)
+    return output, data
 
 
-class PersonalYearExportView(APIView):
-    permission_classes = [IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "export"
-
-    def get(self, request):
-        today = business_today()
-        raw_year = request.query_params.get("year")
-        if raw_year in (None, ""):
-            year = today.year
-        else:
-            try:
-                year = int(raw_year)
-            except (TypeError, ValueError) as exc:
-                raise ValidationError({"year": "Enter a valid reporting year."}) from exc
-        current_year = today.year
-        if not YEAR_MIN <= year <= current_year:
-            raise ValidationError({"year": f"Choose a year between {YEAR_MIN} and {current_year}."})
-        fmt = request.query_params.get("file") or "zip"
-        if fmt not in EXPORT_FORMATS:
-            raise ValidationError({"file": "Choose pdf, xlsx or zip."})
-        content, data = build_personal_year_export(request.user, year, fmt, today=today)
-        availability = data["availability"]
-        records_availability = data["my_records"]["availability"]
-        has_records = bool(data["overtime"] or data["standby"] or data["leave"] or data["my_records"]["items"])
-        content_type, extension = EXPORT_FORMATS[fmt]
-        response = HttpResponse(content, status=status.HTTP_200_OK, content_type=content_type)
-        response["Content-Disposition"] = f'attachment; filename="employee-year-{year}.{extension}"'
-        response["Cache-Control"] = "private, no-store, max-age=0"
-        response["Pragma"] = "no-cache"
-        response["X-Content-Type-Options"] = "nosniff"
-        response["X-Export-Has-Records"] = "true" if has_records else "false"
-        section_states = (*availability.values(), records_availability)
-        response["X-Export-Has-Available-Sections"] = "true" if "available" in section_states else "false"
-        response["X-Export-Has-Unavailable-Sections"] = "true" if "unavailable" in section_states else "false"
-        response["Access-Control-Expose-Headers"] = (
-            "X-Export-Has-Records, X-Export-Has-Available-Sections, X-Export-Has-Unavailable-Sections"
-        )
-        return response
+def year_pack_response(content, data, fmt, filename_stem, has_extra_records=False):
+    """The download response, with headers telling an empty report from a restricted one."""
+    content_type, extension = EXPORT_FORMATS[fmt]
+    response = FileResponse(
+        content, as_attachment=True, filename=f"{filename_stem}.{extension}", content_type=content_type
+    )
+    states = (*data["availability"].values(), data["my_records"]["availability"])
+    has_records = has_extra_records or bool(
+        data["overtime"] or data["standby"] or data["leave"] or data["my_records"]["items"]
+    )
+    response["Cache-Control"] = "private, no-store, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["X-Export-Has-Records"] = "true" if has_records else "false"
+    response["X-Export-Has-Available-Sections"] = "true" if "available" in states else "false"
+    response["X-Export-Has-Unavailable-Sections"] = "true" if "unavailable" in states else "false"
+    return response

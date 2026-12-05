@@ -66,7 +66,7 @@ const allSectionItems: NavItem[] = [
   },
   {
     path: "/ticket-kpi/dashboard",
-    label: "Ticket KPI",
+    label: "My Performance",
     icon: () => <span>icon</span>,
     section: "skills-kpi",
   },

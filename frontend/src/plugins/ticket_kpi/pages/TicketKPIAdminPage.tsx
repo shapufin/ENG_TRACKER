@@ -35,7 +35,7 @@ export const TicketKPIAdminPage: React.FC = () => {
   } = useTicketKPIAdmin();
 
   return (
-    <PageShell title="Ticket KPI Admin" subtitle="Manage export profiles and generate reports.">
+    <PageShell title="Performance Admin" subtitle="Manage export profiles and generate reports.">
       <div className="space-y-6">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>

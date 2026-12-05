@@ -20,6 +20,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction, IntegrityError
 from django.db.models import Q
 
+from apps.dashboard.year_pack import parse_year_pack_params
 from apps.overtime.models.core import Client
 from apps.overtime.services.client_lifecycle import archived_client_error
 from apps.users.models import Team
@@ -33,6 +34,7 @@ from rest_framework.response import Response
 from django.http import FileResponse
 
 from core.mixins.permissions import HrOnlyBlockedMixin, PluginPermissionMixin
+from core.utils.timezone_local import business_today
 
 from .models import (
     ExportProfile,
@@ -68,24 +70,26 @@ from .analytics import (
     get_team_monthly_summary,
     compute_yearly_summary,
 )
+from .year_pack import subject_year_pack_response
 
 logger = logging.getLogger(__name__)
 
 
-def _audit_link_action(user, action, link):
+def _audit(user, action, description, obj):
     """Best-effort audit logging without a hard audit_log dependency."""
     try:
         from plugins.audit_log.signals import log_action
     except ImportError:
         return
-    log_action(
+    log_action(user, action, description=description, obj=obj)
+
+
+def _audit_link_action(user, action, link):
+    _audit(
         user,
         action,
-        description=(
-            f"Ticket-overtime link {action}: "
-            f"OT#{link.overtime_log_id} ↔ Ticket#{link.normalized_ticket_id}"
-        ),
-        obj=link,
+        f"Ticket-overtime link {action}: OT#{link.overtime_log_id} ↔ Ticket#{link.normalized_ticket_id}",
+        link,
     )
 
 
@@ -320,18 +324,12 @@ def _apply_status_overrides(base_transforms: dict, raw_overrides) -> tuple:
 
 def _audit_batch_import(user, batch):
     """Best-effort audit row for an import done on a member's behalf."""
-    try:
-        from plugins.audit_log.signals import log_action
-    except ImportError:
-        return
-    log_action(
+    _audit(
         user,
         'create_for_user',
-        description=(
-            f"Imported {batch.record_count} tickets for {batch.user.username} "
-            f"({batch.month:%Y-%m}) on their behalf"
-        ),
-        obj=batch,
+        f"Imported {batch.record_count} tickets for {batch.user.username} "
+        f"({batch.month:%Y-%m}) on their behalf",
+        batch,
     )
 
 
@@ -1810,8 +1808,35 @@ class TicketKPIReportViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets
         'yearly_summary': 'view',
         'export_excel': 'view',
         'export_csv': 'view',
+        'year_pack': 'view',
         'purge_media': 'manage',
     }
+
+    @action(detail=False, methods=['get'], url_path='year-pack')
+    def year_pack(self, request):
+        """One person's year as PDF, XLSX or ZIP: the caller's own, or ``?user_id=``."""
+        today = business_today()
+        year, fmt = parse_year_pack_params(request.query_params, today)
+        subject, error = self._year_pack_subject(request)
+        if error:
+            return error
+        response = subject_year_pack_response(request.user, subject, year, fmt, today)
+        if subject.id != request.user.id:
+            _audit(request.user, 'export', f"Year pack {year} ({fmt}) exported for user #{subject.id}", subject)
+        return response
+
+    def _year_pack_subject(self, request):
+        """Same visibility as the member's Performance page, with one refusal for every miss."""
+        raw_user_id = request.query_params.get('user_id')
+        if not raw_user_id:
+            return request.user, None
+        user_id, error = _safe_int(raw_user_id, 'user_id')
+        if error:
+            return None, error
+        subject, denied = _check_cross_user_access(request, user_id)
+        if denied:
+            raise PermissionDenied('You can export your own year pack or one of your team members.')
+        return subject, None
 
     def _parse_report_params(self, request):
         """Parse and validate common ``year`` and optional ``team_id`` query params."""

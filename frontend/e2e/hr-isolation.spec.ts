@@ -1,5 +1,5 @@
 // Pure-HR isolation (2026-10-29): HR has no personal hours, team calendar or
-// Ticket KPI, and /hr/team-leaders lists plain employees only. HR who is also
+// My Performance, and /hr/team-leaders lists plain employees only. HR who is also
 // a TL or admin keeps every surface.
 import { expect, test } from "@playwright/test";
 import { E2E_CREDENTIALS, fetchApiToken, loginAsRole } from "./helpers";
@@ -22,7 +22,7 @@ test("pure HR: no personal/team surfaces in the sidebar, no personal dashboard",
 }) => {
   await loginAsRole(page, "hr");
   await expect(nav(page).getByRole("menuitem", { name: "HR Reports" })).toBeVisible();
-  for (const name of ["Overtime", "Standby", "Calendar", "Ticket KPI"]) {
+  for (const name of ["Overtime", "Standby", "Calendar", "My Performance"]) {
     await expect(nav(page).getByRole("menuitem", { name })).toHaveCount(0);
   }
   await expect(page.getByLabel("Switch dashboard")).toHaveCount(0);

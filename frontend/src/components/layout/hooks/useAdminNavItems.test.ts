@@ -9,7 +9,7 @@ describe("useAdminNavItems", () => {
     );
     const labels = result.current.map((i) => i.label);
     expect(labels).toContain("Data Import");
-    expect(labels).toContain("Ticket KPI");
+    expect(labels).toContain("Performance");
     expect(labels).toContain("Ticket Review");
     expect(labels).toContain("Users");
     expect(labels).toContain("Dashboard");
@@ -19,7 +19,7 @@ describe("useAdminNavItems", () => {
     const { result } = renderHook(() => useAdminNavItems(true, false, false, false, []));
     const labels = result.current.map((i) => i.label);
     expect(labels).not.toContain("Data Import");
-    expect(labels).not.toContain("Ticket KPI");
+    expect(labels).not.toContain("Performance");
     expect(labels).not.toContain("Ticket Review");
     // Non-plugin items are still visible
     expect(labels).toContain("Users");
@@ -30,7 +30,7 @@ describe("useAdminNavItems", () => {
     const { result } = renderHook(() => useAdminNavItems(true, false, false, false, ["analytics"]));
     const labels = result.current.map((i) => i.label);
     expect(labels).not.toContain("Data Import");
-    expect(labels).not.toContain("Ticket KPI");
+    expect(labels).not.toContain("Performance");
   });
 
   it("shows plugin-backed items when their specific plugin is active", () => {
@@ -39,7 +39,7 @@ describe("useAdminNavItems", () => {
     );
     const labels = result.current.map((i) => i.label);
     expect(labels).toContain("Data Import");
-    expect(labels).not.toContain("Ticket KPI");
+    expect(labels).not.toContain("Performance");
   });
 
   it("hides fullAdminOnly items from CR-only admins", () => {
@@ -48,7 +48,7 @@ describe("useAdminNavItems", () => {
     );
     const labels = result.current.map((i) => i.label);
     expect(labels).not.toContain("Data Import");
-    expect(labels).not.toContain("Ticket KPI");
+    expect(labels).not.toContain("Performance");
     expect(labels).not.toContain("Dashboard");
     // Users is the only non-fullAdminOnly item
     expect(labels).toContain("Users");

@@ -175,7 +175,7 @@ export const allAdminNavItems: AdminNavItem[] = [
   },
   {
     path: "/admin/ticket-kpi/mappings",
-    label: "Ticket KPI",
+    label: "Performance",
     icon: Ticket,
     group: "Skills & KPI",
     fullAdminOnly: true,

@@ -4,7 +4,7 @@ from django.apps import AppConfig
 class TicketKPIConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'plugins.ticket_kpi'
-    verbose_name = 'Ticket KPI Plugin'
+    verbose_name = 'Performance Metrics'
 
     def ready(self):
         # Signals are connected by plugin.py ready() on activation, NOT here.

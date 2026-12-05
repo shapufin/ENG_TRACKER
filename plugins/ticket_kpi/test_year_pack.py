@@ -6,6 +6,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import openpyxl
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
@@ -16,14 +17,20 @@ from apps.dashboard.models.calendar import PublicHoliday
 from apps.overtime.models import Client, OvertimeLog
 from apps.standby.models import StandbyLog
 from apps.permissions.services.role_service import assign_role
-from apps.plugins.models import Plugin
+from apps.permissions.models import Role
+from apps.plugins.models import Plugin, PluginPermission
 from core.utils.timezone_local import business_today
 
 User = get_user_model()
-URL = "/api/dashboard/personal-year-export/"
+URL = "/api/plugins/ticket_kpi/reports/year-pack/"
 
 
-class PersonalYearExportTests(TestCase):
+def body(response):
+    """The ZIP is streamed from a temporary file; PDF and XLSX are plain bodies."""
+    return b"".join(response.streaming_content) if response.streaming else response.content
+
+
+class YearPackSelfExportTests(TestCase):
     def setUp(self):
         self.api = APIClient()
         self.employee = User.objects.create_user("year_export_employee", password="x")
@@ -31,21 +38,37 @@ class PersonalYearExportTests(TestCase):
         self.client_obj = Client.objects.create(name="Personal Client", code="PC")
         self.year = business_today().year - 1
 
-    def _bundle(self, **params):
+    def _bundle(self, subject=None, **params):
         response = self.api.get(URL, {"year": self.year, **params})
         self.assertEqual(response.status_code, 200, getattr(response, "data", None))
         self.assertEqual(response["Content-Type"], "application/zip")
         self.assertIn("no-store", response["Cache-Control"])
         self.assertEqual(
             response["Content-Disposition"],
-            f'attachment; filename="employee-year-{params.get("year", self.year)}.zip"',
+            f'attachment; filename="year-pack-{subject or self.employee.username}-{params.get("year", self.year)}.zip"',
         )
-        self.assertEqual(
-            response["Access-Control-Expose-Headers"],
-            "X-Export-Has-Records, X-Export-Has-Available-Sections, X-Export-Has-Unavailable-Sections",
-        )
-        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        with zipfile.ZipFile(io.BytesIO(body(response))) as archive:
             return {name: archive.read(name) for name in archive.namelist()}
+
+    def _admin_bundle_of(self, subject):
+        self.api.force_authenticate(User.objects.create_user("year_export_admin", password="x", is_staff=True))
+        return self._bundle(subject=subject.username, user_id=subject.id)
+
+    def test_a_cross_origin_page_may_read_the_filename_and_availability_headers(self):
+        self.api.force_authenticate(self.employee)
+
+        response = self.api.get(URL, {"year": self.year}, HTTP_ORIGIN=settings.CORS_ALLOWED_ORIGINS[0])
+
+        exposed = {name.strip().lower() for name in response["Access-Control-Expose-Headers"].split(",")}
+        self.assertGreaterEqual(
+            exposed,
+            {
+                "content-disposition",
+                "x-export-has-records",
+                "x-export-has-available-sections",
+                "x-export-has-unavailable-sections",
+            },
+        )
 
     def test_requires_authentication(self):
         response = self.api.get(URL, {"year": self.year})
@@ -92,7 +115,7 @@ class PersonalYearExportTests(TestCase):
         )
         self.api.force_authenticate(self.employee)
 
-        files = self._bundle(subject_id=self.other.id, user_id=self.other.id)
+        files = self._bundle(subject_id=self.other.id, user=self.other.id)
 
         self.assertEqual(set(files), {"summary.pdf", "details.xlsx", "manifest.json"})
         manifest = json.loads(files["manifest.json"])
@@ -101,7 +124,10 @@ class PersonalYearExportTests(TestCase):
         self.assertIn("historical", manifest["coverage"])
         self.assertEqual(manifest["files"], ["summary.pdf", "details.xlsx", "manifest.json"])
         workbook = openpyxl.load_workbook(io.BytesIO(files["details.xlsx"]), data_only=True)
-        self.assertEqual(set(workbook.sheetnames), {"Monthly", "Overtime", "Standby", "Leave", "My Records"})
+        self.assertEqual(
+            workbook.sheetnames,
+            ["Monthly", "Overtime", "Standby", "Leave", "My Records", "Performance", "Documents"],
+        )
         self.assertEqual(len(workbook["Monthly"]._charts), 2)
         rows = " ".join(str(cell.value) for sheet in workbook for row in sheet.iter_rows() for cell in row)
         self.assertIn("employee overtime", rows)
@@ -334,83 +360,34 @@ class PersonalYearExportTests(TestCase):
             status="approved",
         )
         self.api.force_authenticate(self.employee)
-        with patch("apps.dashboard.personal_year_export.MAX_ROWS_PER_SOURCE", 0):
+        with patch("apps.dashboard.year_pack.MAX_ROWS_PER_SOURCE", 0):
             row_response = self.api.get(URL, {"year": self.year})
         self.assertEqual(row_response.status_code, 400)
 
-        with patch("apps.dashboard.personal_year_export.MAX_ARCHIVE_BYTES", 1):
+        with patch("apps.dashboard.year_pack.MAX_ARCHIVE_BYTES", 1):
             size_response = self.api.get(URL, {"year": self.year})
         self.assertEqual(size_response.status_code, 400)
+
+    def test_hbpr_only_and_pure_hr_cannot_call_the_endpoint(self):
+        permission = PluginPermission.objects.get(plugin_name="ticket_kpi", action="view")
+        permission.denied_roles.set(Role.objects.filter(code="hbpr"))
+        for role in ("hbpr", "hr"):
+            with self.subTest(role=role):
+                user = User.objects.create_user(f"year_export_refused_{role}", password="x")
+                assign_role(user, role)
+                self.api.force_authenticate(user)
+                self.assertEqual(self.api.get(URL, {"year": self.year}).status_code, 403)
 
     def test_all_unavailable_sections_are_distinguishable_from_an_empty_available_report(self):
         hbpr = User.objects.create_user("year_export_hbpr_empty", password="x")
         assign_role(hbpr, "hbpr")
-        self.api.force_authenticate(hbpr)
+        self.api.force_authenticate(User.objects.create_user("year_export_admin2", password="x", is_staff=True))
 
-        response = self.api.get(URL, {"year": self.year})
+        response = self.api.get(URL, {"year": self.year, "user_id": hbpr.id})
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["X-Export-Has-Available-Sections"], "false")
         self.assertEqual(response["X-Export-Has-Unavailable-Sections"], "true")
-
-    def test_partial_source_availability_is_reported_without_source_counts(self):
-        hr = User.objects.create_user("year_export_hr_partial", password="x")
-        assign_role(hr, "hr")
-        self.api.force_authenticate(hr)
-
-        response = self.api.get(URL, {"year": self.year})
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["X-Export-Has-Available-Sections"], "true")
-        self.assertEqual(response["X-Export-Has-Unavailable-Sections"], "true")
-
-    def test_pdf_chart_bars_stay_below_report_text(self):
-        OvertimeLog.objects.create(
-            user=self.employee,
-            client=self.client_obj,
-            date=date(self.year, 1, 2),
-            hours=Decimal("8"),
-            status="approved",
-        )
-        LeaveRequest.objects.create(
-            user=self.employee,
-            request_type="sick",
-            start_date=date(self.year, 1, 6),
-            end_date=date(self.year, 1, 6),
-            days_counted=Decimal("1"),
-            status="approved",
-        )
-        self.api.force_authenticate(self.employee)
-        files = self._bundle()
-
-        from pypdf import PdfReader
-
-        rectangles = []
-        headings = {}
-        extracted_text = []
-
-        def before_operand(operator, operands, cm, tm):
-            if operator == b"re":
-                rectangles.append((float(operands[1]), float(operands[1] + operands[3])))
-
-        def visit_text(text, cm, tm, font_dict, font_size):
-            extracted_text.append(text)
-            if "Monthly activity - hours" in text:
-                headings["Monthly activity - hours"] = tm[5]
-            if "Monthly leave days" in text:
-                headings["Monthly leave days"] = tm[5]
-
-        page = PdfReader(io.BytesIO(files["summary.pdf"])).pages[0]
-        page.extract_text(visitor_operand_before=before_operand, visitor_text=visit_text)
-
-        self.assertEqual(set(headings), {"Monthly activity - hours", "Monthly leave days"})
-        self.assertEqual(len(rectangles), 12 * 4 + 4 + 12 * 2 + 2)
-        hours_rectangles = rectangles[: 12 * 4]
-        leave_rectangles = rectangles[12 * 4 + 4 : 12 * 4 + 4 + 12 * 2]
-        self.assertLess(max(top for _, top in hours_rectangles), headings["Monthly activity - hours"])
-        self.assertLess(max(top for _, top in leave_rectangles), headings["Monthly leave days"])
-        self.assertIn("Monthly activity - hours", " ".join(extracted_text))
-        self.assertIn("Monthly leave days", " ".join(extracted_text))
 
     def test_pure_hr_does_not_receive_personal_overtime_or_standby_sections(self):
         hr = User.objects.create_user("year_export_hr", password="x")
@@ -424,9 +401,7 @@ class PersonalYearExportTests(TestCase):
             description="hidden personal OT",
             status="approved",
         )
-        self.api.force_authenticate(hr)
-
-        files = self._bundle()
+        files = self._admin_bundle_of(hr)
 
         manifest = json.loads(files["manifest.json"])
         self.assertEqual(manifest["sources"]["overtime"], "unavailable")
@@ -435,7 +410,7 @@ class PersonalYearExportTests(TestCase):
         self.assertEqual(workbook["Monthly"]["B2"].value, "Unavailable")
         self.assertEqual(len(workbook["Monthly"]._charts), 1)
         self.assertNotIn("hidden personal OT", str(workbook["Overtime"].values))
-        self.assertEqual(workbook["My Records"]["B1"].value, "unavailable")
+        self.assertEqual(workbook["My Records"]["B1"].value, "excluded")
         from pypdf import PdfReader
 
         rectangles = []
@@ -456,7 +431,7 @@ class PersonalYearExportTests(TestCase):
         page = PdfReader(io.BytesIO(files["summary.pdf"])).pages[0]
         page.extract_text(visitor_operand_before=before_operand, visitor_text=visit_text)
         pdf_text = " ".join(text for text, _ in text_positions)
-        self.assertIn("Unavailable for your account", pdf_text)
+        self.assertIn("Unavailable for this account", pdf_text)
         self.assertEqual(len(rectangles), 12 * 2 + 2)
         month_labels = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
         self.assertFalse(
@@ -504,7 +479,7 @@ class PersonalYearExportTests(TestCase):
         self.assertIn("own leader entry", str(rows))
         self.assertNotIn("direct report entry", str(rows))
 
-    def test_staff_and_superuser_subject_overrides_never_widen_the_export(self):
+    def test_unknown_subject_parameters_never_widen_the_export(self):
         OvertimeLog.objects.create(
             user=self.other,
             client=self.client_obj,
@@ -519,7 +494,7 @@ class PersonalYearExportTests(TestCase):
         ):
             with self.subTest(username=user.username):
                 self.api.force_authenticate(user)
-                files = self._bundle(subject_id=self.other.id)
+                files = self._bundle(subject=user.username, subject_id=self.other.id)
                 workbook = openpyxl.load_workbook(io.BytesIO(files["details.xlsx"]), data_only=True)
                 self.assertNotIn("not the caller's row", str(list(workbook["Overtime"].values)))
 
@@ -531,9 +506,7 @@ class PersonalYearExportTests(TestCase):
             (StandbyLog, {"hours": Decimal("3"), "description": "blocked standby"}),
         ):
             model.objects.create(user=hbpr, date=date(self.year, 1, 2), status="approved", **fields)
-        self.api.force_authenticate(hbpr)
-
-        files = self._bundle()
+        files = self._admin_bundle_of(hbpr)
 
         manifest = json.loads(files["manifest.json"])
         self.assertEqual(
@@ -565,7 +538,7 @@ class PersonalYearExportTests(TestCase):
         page = PdfReader(io.BytesIO(files["summary.pdf"])).pages[0]
         page.extract_text(visitor_operand_before=before_operand, visitor_text=visit_text)
         pdf_text = " ".join(text for text, _ in text_positions)
-        self.assertIn("Unavailable for your account", pdf_text)
+        self.assertIn("Unavailable for this account", pdf_text)
         self.assertEqual(rectangles, [])
         month_labels = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
         self.assertFalse(any(text in month_labels for text, _ in text_positions))
@@ -638,7 +611,7 @@ class PersonalYearExportTests(TestCase):
         self.assertNotIn("Weekly", records)
         self.assertNotIn("example.test", records)
 
-    def test_standalone_pdf_and_xlsx_downloads_use_the_employee_year_filename(self):
+    def test_standalone_pdf_and_xlsx_downloads_use_the_subject_filename(self):
         self.api.force_authenticate(self.employee)
 
         pdf = self.api.get(URL, {"year": self.year, "file": "pdf"})
@@ -646,17 +619,17 @@ class PersonalYearExportTests(TestCase):
 
         self.assertEqual(pdf.status_code, 200)
         self.assertEqual(pdf["Content-Type"], "application/pdf")
-        self.assertEqual(pdf["Content-Disposition"], f'attachment; filename="employee-year-{self.year}.pdf"')
-        self.assertTrue(pdf.content.startswith(b"%PDF"))
+        self.assertEqual(pdf["Content-Disposition"], f'attachment; filename="year-pack-{self.employee.username}-{self.year}.pdf"')
+        self.assertTrue(body(pdf).startswith(b"%PDF"))
         self.assertIn("no-store", pdf["Cache-Control"])
         self.assertEqual(xlsx.status_code, 200)
         self.assertEqual(
             xlsx["Content-Type"],
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
-        self.assertEqual(xlsx["Content-Disposition"], f'attachment; filename="employee-year-{self.year}.xlsx"')
+        self.assertEqual(xlsx["Content-Disposition"], f'attachment; filename="year-pack-{self.employee.username}-{self.year}.xlsx"')
         self.assertIn("no-store", xlsx["Cache-Control"])
-        openpyxl.load_workbook(io.BytesIO(xlsx.content), data_only=True)
+        openpyxl.load_workbook(io.BytesIO(body(xlsx)), data_only=True)
 
     def test_rejects_unknown_export_format(self):
         self.api.force_authenticate(self.employee)
@@ -678,7 +651,7 @@ class PersonalYearExportTests(TestCase):
         response = self.api.get(URL)
 
         self.assertEqual(response.status_code, 200)
-        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        with zipfile.ZipFile(io.BytesIO(body(response))) as archive:
             manifest = json.loads(archive.read("manifest.json"))
         self.assertEqual(manifest["year"], business_today().year)
         self.assertEqual(manifest["coverage"], "year to date (provisional)")

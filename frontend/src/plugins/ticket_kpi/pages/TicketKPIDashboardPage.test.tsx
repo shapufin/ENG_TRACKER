@@ -129,7 +129,7 @@ describe("TicketKPIDashboardPage", () => {
         <TicketKPIDashboardPage />
       </MemoryRouter>
     );
-    expect(screen.getByText("Ticket KPI Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("My Performance")).toBeInTheDocument();
     expect(screen.getByTestId("kpi-stats")).toBeInTheDocument();
   });
 
@@ -145,6 +145,6 @@ describe("TicketKPIDashboardPage", () => {
         <TicketKPIDashboardPage />
       </MemoryRouter>
     );
-    expect(screen.getByText("Alice Smith — Ticket KPI")).toBeInTheDocument();
+    expect(screen.getByText("Alice Smith — Performance")).toBeInTheDocument();
   });
 });

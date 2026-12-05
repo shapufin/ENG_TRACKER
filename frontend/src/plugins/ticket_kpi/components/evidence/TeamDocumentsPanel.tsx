@@ -93,7 +93,7 @@ export const TeamDocumentsPanel: React.FC<TeamDocumentsPanelProps> = ({ month })
       <EmptyState
         icon={FileText}
         title="No documents from your team this month."
-        description="Documents your team members add on their Ticket KPI page appear here for review."
+        description="Documents your team members add on their Performance page appear here for review."
       />
     );
   }

@@ -326,9 +326,16 @@ CORS_ALLOW_CREDENTIALS = True
 from corsheaders.defaults import default_headers  # noqa: E402
 
 CORS_ALLOW_HEADERS = list(default_headers) + ['Idempotency-Key']
-# Expose Retry-After so cross-origin dev clients can display the throttle
-# wait duration on 429 responses (same-origin prod already reads it).
-CORS_EXPOSE_HEADERS = ['Retry-After']
+# Response headers a cross-origin dev client may read (same-origin prod reads all).
+# This list is the only place: django-cors-headers overwrites any
+# Access-Control-Expose-Headers a view sets itself.
+CORS_EXPOSE_HEADERS = [
+    'Retry-After',  # throttle wait on 429
+    'Content-Disposition',  # download file names
+    'X-Export-Has-Records',  # year pack outcome message
+    'X-Export-Has-Available-Sections',
+    'X-Export-Has-Unavailable-Sections',
+]
 
 # DRF Spectacular configuration
 SPECTACULAR_SETTINGS = {

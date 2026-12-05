@@ -1,16 +1,21 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PersonalYearExport } from "./PersonalYearExport";
-import { downloadPersonalYearExport } from "@/services/personalYearExportService";
+import { YearPackDialog } from "./YearPackDialog";
+import { downloadYearPack } from "../services/yearPackService";
 
-vi.mock("@/services/personalYearExportService", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/services/personalYearExportService")>()),
-  downloadPersonalYearExport: vi.fn(),
+vi.mock("../services/yearPackService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/yearPackService")>()),
+  downloadYearPack: vi.fn(),
 }));
 
-const download = vi.mocked(downloadPersonalYearExport);
+const download = vi.mocked(downloadYearPack);
 
-describe("PersonalYearExport", () => {
+const openDialog = (props: React.ComponentProps<typeof YearPackDialog> = {}) => {
+  render(<YearPackDialog {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "Download year pack" }));
+};
+
+describe("YearPackDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -22,12 +27,16 @@ describe("PersonalYearExport", () => {
       hasAvailableSections: true,
       hasUnavailableSections: false,
     });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
-    await waitFor(() => expect(download).toHaveBeenLastCalledWith(expect.any(Number), "pdf"));
+    await waitFor(() =>
+      expect(download).toHaveBeenLastCalledWith(expect.any(Number), "pdf", undefined)
+    );
     fireEvent.click(screen.getByRole("button", { name: "Download XLSX" }));
-    await waitFor(() => expect(download).toHaveBeenLastCalledWith(expect.any(Number), "xlsx"));
+    await waitFor(() =>
+      expect(download).toHaveBeenLastCalledWith(expect.any(Number), "xlsx", undefined)
+    );
   });
 
   it("downloads the selected business year and announces completion", async () => {
@@ -36,7 +45,7 @@ describe("PersonalYearExport", () => {
       hasAvailableSections: true,
       hasUnavailableSections: false,
     });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("combobox", { name: "Reporting year" }));
     fireEvent.click(await screen.findByRole("option", { name: "2025" }));
@@ -47,10 +56,8 @@ describe("PersonalYearExport", () => {
     downloadButton.focus();
     fireEvent.click(downloadButton);
 
-    await waitFor(() => expect(download).toHaveBeenCalledWith(2025, "zip"));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Your annual records download is ready."
-    );
+    await waitFor(() => expect(download).toHaveBeenCalledWith(2025, "zip", undefined));
+    expect(await screen.findByRole("status")).toHaveTextContent("The year pack download is ready.");
     expect(document.activeElement).toBe(downloadButton);
   });
 
@@ -67,13 +74,13 @@ describe("PersonalYearExport", () => {
             });
         })
     );
-    render(<PersonalYearExport />);
+    openDialog();
 
     const zipButton = screen.getByRole("button", { name: "Download ZIP" });
     zipButton.focus();
     fireEvent.click(zipButton);
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Preparing your annual records");
+    expect(await screen.findByRole("status")).toHaveTextContent("Preparing the year pack");
     expect(screen.getByRole("button", { name: "Download ZIP" })).toHaveAttribute(
       "aria-disabled",
       "true"
@@ -107,7 +114,7 @@ describe("PersonalYearExport", () => {
       hasAvailableSections: true,
       hasUnavailableSections: false,
     });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
@@ -120,12 +127,12 @@ describe("PersonalYearExport", () => {
       hasAvailableSections: false,
       hasUnavailableSections: true,
     });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      /No sections are available for your account.*empty report was downloaded/i
+      /No sections are available.*empty report was downloaded/i
     );
   });
 
@@ -135,18 +142,16 @@ describe("PersonalYearExport", () => {
       hasAvailableSections: true,
       hasUnavailableSections: true,
     });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      /Some sections are unavailable for your account/
-    );
+    expect(await screen.findByRole("status")).toHaveTextContent(/Some sections are not available/);
   });
 
   it("keeps the year control and download available after a request error", async () => {
     download.mockRejectedValue(new Error("network"));
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
@@ -161,7 +166,7 @@ describe("PersonalYearExport", () => {
 
   it("explains when the export rate limit is reached", async () => {
     download.mockRejectedValue({ response: { status: 429 } });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
@@ -180,7 +185,7 @@ describe("PersonalYearExport", () => {
         ),
       },
     });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
@@ -194,7 +199,7 @@ describe("PersonalYearExport", () => {
         data: new Blob([JSON.stringify({ year: ["Choose a supported year."] })]),
       },
     });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
@@ -203,10 +208,42 @@ describe("PersonalYearExport", () => {
 
   it("explains when the signed-in session needs refreshing", async () => {
     download.mockRejectedValue({ response: { status: 401 } });
-    render(<PersonalYearExport />);
+    openDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/session has expired/i);
+  });
+
+  it("offers the member's pack and says what is left out of it", async () => {
+    download.mockResolvedValue({
+      hasRecords: true,
+      hasAvailableSections: true,
+      hasUnavailableSections: false,
+    });
+    openDialog({ memberId: 42, memberName: "Jane Doe", viewerId: 1 });
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(/Jane Doe.*approved documents/);
+    fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
+
+    await waitFor(() => expect(download).toHaveBeenCalledWith(expect.any(Number), "zip", 42));
+  });
+
+  it("describes a leader's own pack as including shared records", () => {
+    openDialog({ memberId: 42, memberName: "Jane Doe", viewerId: 42 });
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(/Your overtime.*shared records/);
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/Private records are not included/);
+  });
+
+  it("explains a refused export", async () => {
+    download.mockRejectedValue({ response: { status: 403 } });
+    openDialog({ memberId: 42 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /your own year pack or one of your team/i
+    );
   });
 });

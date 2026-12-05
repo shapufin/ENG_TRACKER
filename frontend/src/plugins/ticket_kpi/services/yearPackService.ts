@@ -1,15 +1,21 @@
 import api from "@/lib/api";
+import { downloadBlobResponse, parseFilenameFromDisposition } from "@/lib/download";
 
 type ExportErrorResponse = {
   status?: number;
   data?: unknown;
 };
 
-export type PersonalYearExportResult = {
+export type YearPackFile = "pdf" | "xlsx" | "zip";
+
+export type YearPackResult = {
   hasRecords: boolean;
   hasAvailableSections: boolean;
   hasUnavailableSections: boolean;
 };
+
+/** A ZIP carries a year of documents, far beyond the client's default request timeout. */
+const YEAR_PACK_TIMEOUT_MS = 300_000;
 
 function readResponse(error: unknown): ExportErrorResponse | undefined {
   if (typeof error !== "object" || error === null || !("response" in error)) return undefined;
@@ -19,12 +25,13 @@ function readResponse(error: unknown): ExportErrorResponse | undefined {
     : undefined;
 }
 
-/** Return a useful message for bounded export and authentication failures. */
-export async function personalYearExportErrorMessage(error: unknown): Promise<string> {
+/** Return a useful message for refused, bounded and unauthenticated downloads. */
+export async function yearPackErrorMessage(error: unknown): Promise<string> {
   const response = readResponse(error);
   if (response?.status === 429) return "You have started too many downloads. Try again later.";
-  if (response?.status === 401)
-    return "Your session has expired. Sign in again to download your records.";
+  if (response?.status === 401) return "Your session has expired. Sign in again to download.";
+  if (response?.status === 403)
+    return "You can export your own year pack or one of your team members.";
   if (response?.status === 400) {
     let body = response.data;
     if (body instanceof Blob) {
@@ -33,10 +40,6 @@ export async function personalYearExportErrorMessage(error: unknown): Promise<st
       } catch {
         body = undefined;
       }
-    }
-    if (typeof body === "object" && body !== null && "detail" in body) {
-      const detail = (body as { detail?: unknown }).detail;
-      if (typeof detail === "string") return detail;
     }
     if (typeof body === "object" && body !== null) {
       for (const value of Object.values(body)) {
@@ -52,27 +55,24 @@ export async function personalYearExportErrorMessage(error: unknown): Promise<st
   return "We couldn't prepare your download. Check your connection and try again.";
 }
 
-export type PersonalYearExportFile = "pdf" | "xlsx" | "zip";
-
-/** Fetch and download the authenticated account's annual records as a PDF, XLSX or ZIP. */
-export async function downloadPersonalYearExport(
+/** Download one year as PDF, XLSX or ZIP: the caller's own, or a team member's. */
+export async function downloadYearPack(
   year: number,
-  file: PersonalYearExportFile
-): Promise<PersonalYearExportResult> {
-  const response = await api.get<Blob>("/dashboard/personal-year-export/", {
-    params: { year, file },
+  file: YearPackFile,
+  userId?: number
+): Promise<YearPackResult> {
+  const response = await api.get<Blob>("/plugins/ticket_kpi/reports/year-pack/", {
+    params: { year, file, ...(userId ? { user_id: userId } : {}) },
     responseType: "blob",
+    timeout: YEAR_PACK_TIMEOUT_MS,
   });
-  const blob = response.data instanceof Blob ? response.data : new Blob([response.data]);
-  const url = window.URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `employee-year-${year}.${file}`;
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  downloadBlobResponse(
+    response.data,
+    parseFilenameFromDisposition(
+      response.headers["content-disposition"],
+      `year-pack-${year}.${file}`
+    )
+  );
   return {
     hasRecords: response.headers["x-export-has-records"] === "true",
     hasAvailableSections: response.headers["x-export-has-available-sections"] === "true",
