@@ -9,98 +9,84 @@ import { Calendar, Clock } from "lucide-react";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import type { DataTableServerMode } from "@/components/ui/DataTable";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
-import type { LeaveRequest } from "@/types";
+import type { AdminLeaveUserSummary } from "@/types";
 import type { SelectedUserTarget } from "./UserLeaveRequestsModal";
+import { LEAVE_REQUESTS_PAGE_SIZE } from "../hooks/useLeaveRequestsServerData";
 
 interface UserLeaveSummary extends SelectedUserTarget {
+  userId: number;
+  userFullName: string;
+  userName: string;
+  teamName?: string | null;
   totalRequests: number;
-  totalDays: number;
   pendingCount: number;
-  approvedCount: number;
-  rejectedCount: number;
-  vacationCount: number;
-  sickCount: number;
-  recoveryCount: number;
-  requests: LeaveRequest[];
-  latestRequest?: LeaveRequest;
+  approvedVacationDays: number;
+  pendingVacationDays: number;
+  approvedSickDays: number;
+  pendingSickDays: number;
+  approvedRecoveryDays: number;
+  pendingRecoveryDays: number;
+  vacationAvailableBalance: number;
+  daysInWindow?: number;
 }
 
 const USER_LEAVE_SUMMARY_CARD: DataTableCardSpec = {
   title: "userFullName",
-  hero: "totalDays",
+  hero: "totalRequests",
   status: "pendingCount",
-  meta: ["totalRequests", "userLeaveBalance"],
+  meta: ["teamName", "vacationDays", "daysInWindow", "vacationAvailableBalance"],
   actions: "actions",
 };
 
 interface LeaveUserGroupedTableProps {
-  requests: LeaveRequest[];
+  summaries: AdminLeaveUserSummary[];
   onSelectUser: (user: SelectedUserTarget) => void;
   header?: React.ReactNode;
   toolbar?: React.ReactNode;
   server: DataTableServerMode;
+  showWindowDays?: boolean;
 }
 
-/**
- * Clean user-grouped view for HR Leave Requests.
- * Displays one consolidated row per employee to prevent table bloating,
- * with quick metrics and a one-click launcher for the user vacation modal.
- */
+/** Employee rows are complete server aggregates; request-page rows are never grouped here. */
 export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
-  requests,
+  summaries,
   onSelectUser,
   header,
   toolbar,
   server,
+  showWindowDays = false,
 }) => {
-  const userSummaries = useMemo<UserLeaveSummary[]>(() => {
-    const map = new Map<number, UserLeaveSummary>();
-    for (const r of requests) {
-      const uId = r.user;
-      let entry = map.get(uId);
-      if (!entry) {
-        entry = {
-          userId: uId,
-          userName: r.user_name || "",
-          userFullName: r.user_full_name || r.user_name || `User #${uId}`,
-          userCode: r.user_code,
-          teamName: r.team_name,
-          userLeaveBalance: r.user_leave_balance,
-          totalRequests: 0,
-          totalDays: 0,
-          pendingCount: 0,
-          approvedCount: 0,
-          rejectedCount: 0,
-          vacationCount: 0,
-          sickCount: 0,
-          recoveryCount: 0,
-          requests: [],
-          latestRequest: r,
-        };
-        map.set(uId, entry);
-      }
-      entry.totalRequests += 1;
-      entry.totalDays += Number(r.days_requested) || 0;
-      if (r.status === "pending") entry.pendingCount += 1;
-      else if (r.status === "approved") entry.approvedCount += 1;
-      else if (r.status === "rejected") entry.rejectedCount += 1;
+  const userSummaries = useMemo<UserLeaveSummary[]>(
+    () =>
+      summaries.map((summary) => ({
+        userId: summary.user_id,
+        userName: summary.user_name,
+        userFullName: summary.user_full_name || summary.user_name || `User #${summary.user_id}`,
+        userCode: summary.user_code,
+        teamName: summary.team_name,
+        totalRequests: summary.request_count,
+        pendingCount: summary.pending_count,
+        approvedVacationDays: Number(summary.approved_vacation_days) || 0,
+        pendingVacationDays: Number(summary.pending_vacation_days) || 0,
+        approvedSickDays: Number(summary.approved_sick_days) || 0,
+        pendingSickDays: Number(summary.pending_sick_days) || 0,
+        approvedRecoveryDays: Number(summary.approved_recovery_holiday_days) || 0,
+        pendingRecoveryDays: Number(summary.pending_recovery_holiday_days) || 0,
+        vacationAvailableBalance: Number(summary.vacation_available_balance) || 0,
+        userLeaveBalance: Number(summary.vacation_available_balance) || 0,
+        daysInWindow: summary.days_in_window,
+      })),
+    [summaries]
+  );
 
-      if (r.request_type === "vacation") entry.vacationCount += 1;
-      else if (r.request_type === "sick") entry.sickCount += 1;
-      else entry.recoveryCount += 1;
-
-      entry.requests.push(r);
-    }
-    return Array.from(map.values());
-  }, [requests]);
-
-  const columns = useMemo<AppColumnDef<UserLeaveSummary>[]>(
-    () => [
+  const columns = useMemo<AppColumnDef<UserLeaveSummary>[]>(() => {
+    const result: AppColumnDef<UserLeaveSummary>[] = [
       {
         id: "userFullName",
         accessorKey: "userFullName",
         header: "Employee",
         size: 180,
+        meta: { priority: 1 },
         cell: ({ row }) => (
           <UserCell
             name={row.original.userFullName}
@@ -113,6 +99,7 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
         accessorKey: "teamName",
         header: "Team",
         size: 130,
+        meta: { priority: 3 },
         cell: ({ row }) => (
           <span className="text-muted-foreground text-sm font-medium">
             {row.original.teamName || "—"}
@@ -123,37 +110,59 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
         id: "totalRequests",
         accessorKey: "totalRequests",
         header: "Requests",
-        size: 140,
+        size: 125,
+        meta: { priority: 2 },
         cell: ({ row }) => (
-          <div className="flex flex-col gap-0.5">
-            <span className="text-foreground font-mono text-sm font-medium tabular-nums">
-              {row.original.totalRequests}{" "}
-              {row.original.totalRequests === 1 ? "request" : "requests"}
-            </span>
-            <span className="text-muted-foreground font-mono text-xs">
-              {row.original.vacationCount} vac
-              {row.original.sickCount > 0 ? ` · ${row.original.sickCount} sick` : ""}
-              {row.original.recoveryCount > 0 ? ` · ${row.original.recoveryCount} recovery` : ""}
+          <span className="text-foreground font-mono text-sm font-medium tabular-nums">
+            {row.original.totalRequests} {row.original.totalRequests === 1 ? "request" : "requests"}
+          </span>
+        ),
+      },
+      {
+        id: "vacationDays",
+        accessorKey: "approvedVacationDays",
+        header: "Vacation days",
+        size: 160,
+        meta: { priority: 2 },
+        cell: ({ row }) => (
+          <div className="flex flex-col gap-0.5 font-mono text-xs tabular-nums">
+            <span className="text-foreground">{row.original.approvedVacationDays} days used</span>
+            <span className="text-muted-foreground">
+              {row.original.pendingVacationDays} days reserved
             </span>
           </div>
         ),
       },
       {
-        id: "totalDays",
-        accessorKey: "totalDays",
-        header: "Days Taken",
-        size: 110,
+        id: "otherLeaveDays",
+        accessorFn: (row) =>
+          `Sick Leave: ${row.approvedSickDays} used, ${row.pendingSickDays} reserved; Recovery Holiday: ${row.approvedRecoveryDays} used, ${row.pendingRecoveryDays} reserved`,
+        header: "Other leave days",
+        size: 235,
+        meta: { priority: 3, truncate: true },
         cell: ({ row }) => (
-          <span className="text-foreground font-mono text-sm font-semibold tabular-nums">
-            {row.original.totalDays} {row.original.totalDays === 1 ? "day" : "days"}
-          </span>
+          <div
+            role="group"
+            aria-label={`Sick Leave: ${row.original.approvedSickDays} used, ${row.original.pendingSickDays} reserved. Recovery Holiday: ${row.original.approvedRecoveryDays} used, ${row.original.pendingRecoveryDays} reserved.`}
+            className="flex flex-col gap-0.5 text-xs tabular-nums"
+          >
+            <span className="text-foreground">
+              Sick Leave: {row.original.approvedSickDays} used · {row.original.pendingSickDays}{" "}
+              reserved
+            </span>
+            <span className="text-muted-foreground">
+              Recovery Holiday: {row.original.approvedRecoveryDays} used ·{" "}
+              {row.original.pendingRecoveryDays} reserved
+            </span>
+          </div>
         ),
       },
       {
         id: "pendingCount",
         accessorKey: "pendingCount",
         header: "Pending",
-        size: 110,
+        size: 105,
+        meta: { priority: 1 },
         cell: ({ row }) =>
           row.original.pendingCount > 0 ? (
             <Badge
@@ -167,16 +176,35 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
             <span className="text-muted-foreground font-mono text-xs">—</span>
           ),
       },
+    ];
+
+    if (showWindowDays) {
+      result.push({
+        id: "daysInWindow",
+        accessorKey: "daysInWindow",
+        header: "Days in range (approved/pending)",
+        size: 255,
+        meta: { priority: 2 },
+        cell: ({ row }) => (
+          <span className="text-foreground font-mono text-sm tabular-nums">
+            {row.original.daysInWindow ?? 0}
+          </span>
+        ),
+      });
+    }
+
+    result.push(
       {
-        id: "userLeaveBalance",
-        accessorKey: "userLeaveBalance",
-        header: "Balance Left",
-        size: 120,
-        cell: ({ row }) => <LeaveBalanceBadge balance={row.original.userLeaveBalance} />,
+        id: "vacationAvailableBalance",
+        accessorKey: "vacationAvailableBalance",
+        header: "Vacation balance",
+        size: 140,
+        meta: { priority: 1 },
+        cell: ({ row }) => <LeaveBalanceBadge balance={row.original.vacationAvailableBalance} />,
       },
       {
         id: "actions",
-        meta: { actionsDisplay: "column" },
+        meta: { priority: 1, actionsDisplay: "column" },
         header: "Actions",
         size: 160,
         cell: ({ row }) => (
@@ -186,7 +214,7 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
             variant="outline"
             onClick={() => onSelectUser(row.original)}
             className="gap-1.5"
-            aria-label={`View vacations for ${row.original.userFullName}`}
+            aria-label={`View Vacations for ${row.original.userFullName}`}
           >
             <Calendar className="text-muted-foreground h-3.5 w-3.5" aria-hidden="true" />
             View Vacations
@@ -198,18 +226,25 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
             )}
           </Button>
         ),
-      },
-    ],
-    [onSelectUser]
-  );
+      }
+    );
+
+    return result;
+  }, [onSelectUser, showWindowDays]);
 
   return (
     <GlassCard className="p-4">
       {header && <div className="border-line-subtle mb-4 border-b pb-4">{header}</div>}
+      <p className="text-muted-foreground mb-3 text-sm">
+        Used and reserved totals include all counted days of requests that match the filters.{" "}
+        {showWindowDays &&
+          "The range total counts only approved and pending leave days within the selected dates. "}
+        Vacation balance shows the days currently available.
+      </p>
       <DataTable
         data={userSummaries}
         server={server}
-        pageSize={userSummaries.length || 10}
+        pageSize={LEAVE_REQUESTS_PAGE_SIZE}
         columns={columns}
         toolbarActions={toolbar}
         storageKey="table-visibility-leave-users"

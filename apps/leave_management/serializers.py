@@ -144,7 +144,7 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
     request_type_display = serializers.CharField(source='get_request_type_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     approved_by_name = serializers.CharField(source='approved_by.username', read_only=True)
-    days_requested = serializers.FloatField(read_only=True)
+    days_requested = serializers.SerializerMethodField()
     team_id = serializers.SerializerMethodField()
     team_name = serializers.SerializerMethodField()
     
@@ -188,6 +188,14 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
 
     def get_user_full_name(self, obj) -> str:
         return f"{obj.user.first_name} {obj.user.last_name}".strip() or obj.user.username
+
+    def get_days_requested(self, obj) -> float:
+        holidays = self.context.get('leave_holidays')
+        if obj.days_counted is not None or holidays is None:
+            return float(obj.days_requested)
+        return float(count_request_days(
+            obj.request_type, obj.start_date, obj.end_date, holidays, is_half_day=obj.is_half_day,
+        ))
 
     def get_user_leave_balance(self, obj) -> float:
         from django.utils import timezone

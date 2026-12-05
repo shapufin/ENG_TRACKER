@@ -23,7 +23,9 @@ describe("leaveService.getAllRequests (audit 2026-11-17 M5)", () => {
       Array.from({ length: size }, (_, i) => ({ id: start + i }));
     vi.mocked(api.get)
       .mockResolvedValueOnce({ data: { results: page(0, 1000), count: 1500, next: "p2" } } as any)
-      .mockResolvedValueOnce({ data: { results: page(1000, 500), count: 1500, next: null } } as any);
+      .mockResolvedValueOnce({
+        data: { results: page(1000, 500), count: 1500, next: null },
+      } as any);
 
     const rows = await leaveService.getAllRequests({ ignore_date_filter: "true" });
 
@@ -39,6 +41,17 @@ describe("leaveService URL contracts", () => {
     vi.mocked(api.get).mockResolvedValue({ data: { results: [], count: 0 } } as any);
     await leaveService.getRequests();
     expect(api.get).toHaveBeenCalledWith("/leave-management/requests/", { params: undefined });
+  });
+
+  it("getAdminUserSummaries uses the distinct employee summary endpoint", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { results: [], count: 0 } } as any);
+    const params = { user: "42", page: 1, page_size: 50, date_overlap: "true" };
+
+    await leaveService.getAdminUserSummaries(params);
+
+    expect(api.get).toHaveBeenCalledWith("/leave-management/requests/admin_user_summaries/", {
+      params,
+    });
   });
 
   it("getRequest calls /leave-management/requests/:id/", async () => {
@@ -71,6 +84,21 @@ describe("leaveService URL contracts", () => {
     vi.mocked(api.post).mockResolvedValue({ data: {} } as any);
     await leaveService.approve(5);
     expect(api.post).toHaveBeenCalledWith("/leave-management/requests/5/approve/");
+  });
+
+  it("sends the optional expected status for admin decisions", async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: {} } as any);
+
+    await leaveService.approve(5, "pending");
+    await leaveService.reject(5, "Coverage conflict", "pending");
+
+    expect(api.post).toHaveBeenNthCalledWith(1, "/leave-management/requests/5/approve/", {
+      expected_status: "pending",
+    });
+    expect(api.post).toHaveBeenNthCalledWith(2, "/leave-management/requests/5/reject/", {
+      rejection_reason: "Coverage conflict",
+      expected_status: "pending",
+    });
   });
 
   it("never uses /api/ prefix", async () => {

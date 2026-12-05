@@ -17,6 +17,7 @@ vi.stubGlobal(
 
 const request = {
   id: 1,
+  user: 42,
   user_name: "Alice",
   request_type: "vacation",
   start_date: "2026-09-10",
@@ -73,6 +74,45 @@ describe("LeaveRequestsTable action buttons", () => {
     expect(onReject).toHaveBeenCalledWith(1, "Understaffed that week");
   });
 
+  it("disables rejection for blank or whitespace-only reasons", () => {
+    const onReject = vi.fn();
+    render(
+      <LeaveRequestsTable
+        server={server}
+        requests={[request]}
+        onApprove={vi.fn()}
+        onReject={onReject}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Reject leave for/ }));
+    const dialog = screen.getByRole("dialog", { name: /reject request/i });
+    const rejectButton = within(dialog).getByRole("button", { name: /^reject$/i });
+    expect(rejectButton).toBeDisabled();
+
+    fireEvent.change(screen.getByPlaceholderText("Rejection reason"), {
+      target: { value: "   " },
+    });
+    expect(rejectButton).toBeDisabled();
+    fireEvent.click(rejectButton);
+    expect(onReject).not.toHaveBeenCalled();
+  });
+
+  it("hides decisions for the viewer's own pending request", () => {
+    render(
+      <LeaveRequestsTable
+        server={server}
+        requests={[request]}
+        onApprove={vi.fn()}
+        onReject={vi.fn()}
+        viewerId={42}
+      />
+    );
+
+    expect(screen.queryByRole("button", { name: /Approve leave for/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reject leave for/ })).not.toBeInTheDocument();
+  });
+
   it("delete asks for confirmation before calling onDelete", () => {
     const onDelete = vi.fn();
     render(
@@ -104,7 +144,9 @@ describe("LeaveRequestsTable action buttons", () => {
     );
     expect(screen.queryByRole("button", { name: /Approve leave for/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Reject leave for/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Delete leave request for/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Delete leave request for/ })
+    ).not.toBeInTheDocument();
   });
 
   it("renders pending approve/reject as always-visible inline buttons with text", () => {
@@ -139,6 +181,23 @@ describe("LeaveRequestsTable action buttons", () => {
 });
 
 describe("LeaveRequestsTable day labels", () => {
+  it.each([
+    ["rejected", 1, "1 day in selected range"],
+    ["cancelled", 2, "2 days in selected range"],
+  ] as const)("labels the clipped days for a %s request", (status, daysInWindow, rangeLabel) => {
+    render(
+      <LeaveRequestsTable
+        server={server}
+        requests={[{ ...request, status, days_in_window: daysInWindow }]}
+        onApprove={vi.fn()}
+        onReject={vi.fn()}
+      />
+    );
+
+    const cell = screen.getByRole("cell", { name: /3 days requested/ });
+    expect(within(cell).getByText(rangeLabel)).toBeInTheDocument();
+  });
+
   it("uses the singular for a one-day request", () => {
     const oneDay = {
       ...request,

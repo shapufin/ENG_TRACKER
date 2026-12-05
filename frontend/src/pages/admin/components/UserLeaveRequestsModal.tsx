@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -16,6 +16,7 @@ import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/input";
 import { LoadingCard } from "@/components/ui/LoadingCard";
+import { ErrorCard } from "@/components/ui/ErrorCard";
 import {
   Calendar,
   ArrowRight,
@@ -30,6 +31,8 @@ import {
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { leaveDaysLabel } from "@/components/leave/leaveDuration";
 import { leaveService } from "@/services/leaveService";
+import { useAuth } from "@/hooks/useAuth";
+import { usePageGoneReset } from "../hooks/usePageGoneReset";
 import type { LeaveRequest } from "@/types";
 
 export interface SelectedUserTarget {
@@ -37,8 +40,12 @@ export interface SelectedUserTarget {
   userName: string;
   userFullName: string;
   userCode?: string | null;
-  teamName?: string;
+  teamName?: string | null;
   userLeaveBalance?: number;
+  totalRequests?: number;
+  pendingCount?: number;
+  approvedVacationDays?: number;
+  pendingVacationDays?: number;
 }
 
 interface UserLeaveRequestsModalProps {
@@ -49,6 +56,7 @@ interface UserLeaveRequestsModalProps {
   onReject: (id: number, reason: string) => void;
   onDelete?: (id: number) => void;
   canDelete?: boolean;
+  isDecisionPending?: boolean;
 }
 
 /**
@@ -64,29 +72,55 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
   onReject,
   onDelete,
   canDelete = false,
+  isDecisionPending = false,
 }) => {
+  const { user: currentUser } = useAuth();
   const [rejectingId, setRejectingId] = useState<number | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
-
   const userId = user?.userId;
+  const [historyPageState, setHistoryPageState] = useState({ userId, page: 1 });
+  const historyPage = historyPageState.userId === userId ? historyPageState.page : 1;
+  const setHistoryPage = useCallback(
+    (page: number) => setHistoryPageState({ userId, page }),
+    [userId]
+  );
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["admin", "leaves", "user-modal-requests", userId],
-    queryFn: () => leaveService.getAdminRequests({ user: String(userId), page_size: 100 }),
+  const {
+    data: historyData,
+    error: historyQueryError,
+    isLoading: historyLoading,
+    isError: historyError,
+    refetch: refetchHistory,
+  } = useQuery({
+    queryKey: ["admin", "leaves", "user-modal-requests", userId, historyPage],
+    queryFn: () =>
+      leaveService.getAdminRequests({ user: String(userId), page_size: 100, page: historyPage }),
+    enabled: open && Boolean(userId),
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  usePageGoneReset(historyQueryError, historyPage, setHistoryPage);
+  const {
+    data: summaryData,
+    isLoading: summaryLoading,
+    isError: summaryError,
+    refetch: refetchSummary,
+  } = useQuery({
+    queryKey: ["admin", "leaves", "user-modal-summary", userId],
+    queryFn: () => leaveService.getAdminUserSummaries({ user: String(userId), page_size: 1 }),
     enabled: open && Boolean(userId),
     staleTime: 0,
     refetchOnWindowFocus: false,
   });
 
-  const requests: LeaveRequest[] = data?.results ?? [];
+  const requests: LeaveRequest[] = historyData?.results ?? [];
+  const summary = summaryData?.results[0];
+  const isLoading = historyLoading || summaryLoading;
   const deletingRequest = requests.find((request) => request.id === deletingId);
-
-  // Summary counts for this specific user
-  const totalDays = requests.reduce((sum, r) => sum + (Number(r.days_requested) || 0), 0);
-  const pendingCount = requests.filter((r) => r.status === "pending").length;
-
-  const latestBalance = requests[0]?.user_leave_balance ?? user?.userLeaveBalance;
+  const totalRequests = summary?.request_count ?? historyData?.count ?? 0;
+  const pendingCount = summary?.pending_count ?? 0;
+  const latestBalance = summary?.vacation_available_balance ?? user?.userLeaveBalance;
 
   const handleOpenReject = (id: number) => {
     setRejectionReason("");
@@ -94,8 +128,9 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
   };
 
   const handleConfirmReject = () => {
-    if (rejectingId != null) {
-      onReject(rejectingId, rejectionReason);
+    const trimmedReason = rejectionReason.trim();
+    if (rejectingId != null && trimmedReason) {
+      onReject(rejectingId, trimmedReason);
       setRejectingId(null);
       setRejectionReason("");
     }
@@ -132,7 +167,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                 </div>
                 <DialogDescription className="text-xs">
                   {user?.teamName ? `${user.teamName} · ` : ""}
-                  Historical and pending leave requests
+                  All history
                 </DialogDescription>
               </div>
 
@@ -144,15 +179,35 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                     <LeaveBalanceBadge balance={latestBalance} />
                   </div>
                 )}
-                <div className="bg-surface-sunken border-line-subtle text-foreground inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs">
-                  <span className="font-mono font-bold tabular-nums">{requests.length}</span>
-                  <span className="text-muted-foreground">
-                    {requests.length === 1 ? "request" : "requests"} ·
+                <div className="bg-surface-sunken border-line-subtle text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1 text-xs">
+                  <span className="font-mono font-bold tabular-nums">
+                    {summary ? totalRequests : "—"}
                   </span>
-                  <span className="font-mono font-bold tabular-nums">{totalDays}</span>
                   <span className="text-muted-foreground">
-                    {totalDays === 1 ? "day total" : "days total"}
+                    {totalRequests === 1 ? "request" : "requests"} ·
                   </span>
+                  <span className="font-mono font-bold tabular-nums">
+                    {summary ? Number(summary.approved_vacation_days).toLocaleString() : "—"}
+                  </span>
+                  <span className="text-muted-foreground">vacation days used ·</span>
+                  <span className="font-mono font-bold tabular-nums">
+                    {summary ? Number(summary.pending_vacation_days).toLocaleString() : "—"}
+                  </span>
+                  <span className="text-muted-foreground">vacation days reserved</span>
+                  {summary && (
+                    <span
+                      role="group"
+                      aria-label={`Sick Leave: ${Number(summary.approved_sick_days).toLocaleString()} used, ${Number(summary.pending_sick_days).toLocaleString()} reserved. Recovery Holiday: ${Number(summary.approved_recovery_holiday_days).toLocaleString()} used, ${Number(summary.pending_recovery_holiday_days).toLocaleString()} reserved.`}
+                      className="text-muted-foreground basis-full"
+                    >
+                      Sick Leave: {Number(summary.approved_sick_days).toLocaleString()} used ·{" "}
+                      {Number(summary.pending_sick_days).toLocaleString()} reserved
+                      <span aria-hidden="true">; </span>
+                      Recovery Holiday:{" "}
+                      {Number(summary.approved_recovery_holiday_days).toLocaleString()} used ·{" "}
+                      {Number(summary.pending_recovery_holiday_days).toLocaleString()} reserved
+                    </span>
+                  )}
                 </div>
                 {pendingCount > 0 && (
                   <Badge
@@ -170,6 +225,15 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
           <DialogBody className="space-y-3 py-4">
             {isLoading ? (
               <LoadingCard rows={4} className="min-h-[220px]" />
+            ) : historyError || summaryError ? (
+              <ErrorCard
+                title="Failed to load leave history"
+                message="The complete leave history and totals could not be loaded. Retry to try again."
+                onRetry={() => {
+                  void refetchHistory();
+                  void refetchSummary();
+                }}
+              />
             ) : requests.length === 0 ? (
               <div className="border-line-subtle bg-surface-sunken/40 rounded-xl border border-dashed py-12 text-center">
                 <Calendar
@@ -184,7 +248,8 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
             ) : (
               <div className="space-y-2.5">
                 {requests.map((req) => {
-                  const isPending = req.status === "pending";
+                  const canDecide =
+                    req.status === "pending" && Boolean(currentUser && currentUser.id !== req.user);
                   const startStr = formatDateDDMMYYYY(req.start_date);
                   const endStr = formatDateDDMMYYYY(req.end_date);
                   const durationStr = `${leaveDaysLabel(req)} ${
@@ -265,14 +330,15 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                       )}
 
                       {/* Action controls */}
-                      {(isPending || (canDelete && onDelete)) && (
+                      {(canDecide || (canDelete && onDelete)) && (
                         <div className="border-line-subtle/60 mt-3 flex items-center justify-end gap-2 border-t pt-2.5">
-                          {isPending && (
+                          {canDecide && (
                             <>
                               <Button
                                 type="button"
                                 size="sm"
                                 aria-label={`Approve leave from ${startStr} to ${endStr}`}
+                                disabled={isDecisionPending}
                                 onClick={() => onApprove(req.id)}
                               >
                                 <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
@@ -283,6 +349,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                                 size="sm"
                                 variant="outline"
                                 aria-label={`Reject leave from ${startStr} to ${endStr}`}
+                                disabled={isDecisionPending}
                                 onClick={() => handleOpenReject(req.id)}
                               >
                                 <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
@@ -310,6 +377,52 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                 })}
               </div>
             )}
+            {historyData && historyData.count > 100 && (
+              <nav
+                className="border-line-subtle flex flex-wrap items-center justify-between gap-2 border-t pt-3"
+                aria-label="Leave history pages"
+              >
+                <p className="text-muted-foreground text-xs tabular-nums">
+                  Showing {(historyPage - 1) * 100 + 1}–
+                  {Math.min(historyPage * 100, historyData.count)} of {historyData.count}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Previous history page"
+                    disabled={!historyData.previous}
+                    onClick={() =>
+                      setHistoryPageState((current) => ({
+                        userId,
+                        page: Math.max(1, (current.userId === userId ? current.page : 1) - 1),
+                      }))
+                    }
+                  >
+                    Previous
+                  </Button>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    Page {historyPage} of {Math.ceil(historyData.count / 100)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Next history page"
+                    disabled={!historyData.next}
+                    onClick={() =>
+                      setHistoryPageState((current) => ({
+                        userId,
+                        page: (current.userId === userId ? current.page : 1) + 1,
+                      }))
+                    }
+                  >
+                    Next
+                  </Button>
+                </div>
+              </nav>
+            )}
           </DialogBody>
         </DialogContent>
       </Dialog>
@@ -329,6 +442,8 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
         confirmLabel="Reject Request"
         variant="destructive"
         onConfirm={handleConfirmReject}
+        isConfirming={isDecisionPending}
+        confirmDisabled={!rejectionReason.trim()}
       >
         <div className="pt-2">
           <Input

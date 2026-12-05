@@ -79,7 +79,7 @@ export const useLeaveQueries = (options: UseLeaveQueriesOptions) => {
   });
 
   const approveMutation = useMutation({
-    mutationFn: leaveService.approve,
+    mutationFn: (id: number) => leaveService.approve(id),
     ...createApprovalHandlers(refreshLeaveData, {
       onSuccess: options?.onApproveSuccess,
     }),

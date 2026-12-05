@@ -28,6 +28,7 @@ import { useUserColumns } from "@/pages/admin/hooks/useUserColumns";
 import { useHbprAssignmentColumns } from "@/pages/admin/hooks/useHbprAssignmentColumns";
 import { useLeaveBalanceColumns } from "@/pages/admin/hooks/useLeaveBalanceColumns";
 import { LeaveRequestsTable } from "@/pages/admin/components/LeaveRequestsTable";
+import { LeaveUserGroupedTable } from "@/pages/admin/components/LeaveUserGroupedTable";
 import { HoursLogsTable } from "@/pages/admin/components/HoursLogsTable";
 import { timeRangeColumn } from "@/pages/admin/components/standbyColumns";
 
@@ -62,6 +63,17 @@ const fromHoursTable = (): Cols => {
   );
   return captured[0].columns;
 };
+const fromGroupedLeaveTable = (): Cols => {
+  captured.length = 0;
+  render(
+    React.createElement(LeaveUserGroupedTable, {
+      summaries: [],
+      onSelectUser: noop,
+      server: server as never,
+    })
+  );
+  return captured[0].columns;
+};
 
 const tables = (): Record<string, Cols> => {
   const team = renderHook(() => useTeamColumns(noop, noop, mut, mut, mut, mut, mut, mut, true))
@@ -87,6 +99,7 @@ const tables = (): Record<string, Cols> => {
     hbpr: renderHook(() => useHbprAssignmentColumns(noop, noop)).result.current as Cols,
     "leave balances": renderHook(() => useLeaveBalanceColumns(noop, noop)).result.current as Cols,
     "admin leave requests": fromLeaveTable(),
+    "admin leave employees": fromGroupedLeaveTable(),
     "admin hours logs": fromHoursTable(),
   };
 };

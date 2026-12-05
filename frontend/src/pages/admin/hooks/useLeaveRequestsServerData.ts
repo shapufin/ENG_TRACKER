@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePageGoneReset } from "./usePageGoneReset";
-import type { AdminLeaveRequestsPage } from "@/types";
+import type { AdminLeaveRequestsPage, AdminLeaveUserSummariesPage } from "@/types";
 
 /** Rows per request: the server pages the history so it never has to fit in the browser. */
 export const LEAVE_REQUESTS_PAGE_SIZE = 50;
@@ -9,6 +9,7 @@ export const LEAVE_REQUESTS_PAGE_SIZE = 50;
 interface LeaveRequestsPageParams {
   page?: number;
   page_size?: number;
+  date_overlap?: string;
   status?: string;
   user?: string;
   request_type?: string;
@@ -55,6 +56,7 @@ export const buildLeaveRequestFilters = (o: Filters): LeaveRequestsPageParams =>
   ...(o.albanianTl && o.albanianTl !== "all" && { albanian_tl: o.albanianTl }),
   ...(o.dateFrom && { date_from: o.dateFrom }),
   ...(o.dateTo && { date_to: o.dateTo }),
+  ...((o.dateFrom || o.dateTo) && { date_overlap: "true" }),
   ...(o.searchQuery.trim() && { search: o.searchQuery.trim() }),
 });
 
@@ -88,5 +90,47 @@ export const useLeaveRequestsServerData = ({ fetchPage, page, setPage, ...filter
     onRowRemoved: () => {
       if (requests.length <= 1 && page > 1) setPage(page - 1);
     },
+  };
+};
+
+interface UserSummariesOptions extends Filters {
+  fetchPage: (params: LeaveRequestsPageParams) => Promise<AdminLeaveUserSummariesPage>;
+  page: number;
+  setPage: (page: number) => void;
+  enabled: boolean;
+}
+
+/** One employee page with complete server aggregates for the active filters. */
+export const useLeaveUserSummariesServerData = ({
+  fetchPage,
+  page,
+  setPage,
+  enabled,
+  ...filters
+}: UserSummariesOptions) => {
+  const search = useDebouncedValue(filters.searchQuery, 300);
+  const params: LeaveRequestsPageParams = {
+    page,
+    page_size: LEAVE_REQUESTS_PAGE_SIZE,
+    ...buildLeaveRequestFilters({ ...filters, searchQuery: search }),
+  };
+  const query = useQuery({
+    queryKey: ["admin", "leaves", "user-summaries", params],
+    queryFn: () => fetchPage(params),
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchOnMount: true,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+
+  const isResettingPage = usePageGoneReset(enabled ? query.error : null, page, setPage);
+
+  return {
+    summaries: query.data?.results ?? [],
+    totalEmployees: query.data?.count ?? 0,
+    isLoading: query.isLoading || isResettingPage,
+    isError: query.isError && !isResettingPage,
+    refetch: query.refetch,
   };
 };

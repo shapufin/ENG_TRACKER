@@ -37,6 +37,8 @@ interface LeaveRequestsTableProps {
   onReject: (id: number, reason: string) => void;
   onDelete?: (id: number) => void;
   canDelete?: boolean;
+  isDecisionPending?: boolean;
+  viewerId?: number | null;
   /** Header strip rendered above the table inside the same GlassCard (two-surface rule). */
   header?: React.ReactNode;
   /** Filters that share the table toolbar row with the Columns menu. */
@@ -52,12 +54,16 @@ const LeaveRequestRowActions = ({
   onApprove,
   onReject,
   onDelete,
+  isDecisionPending,
+  viewerId,
 }: {
   request: LeaveRequest;
   status: string;
   onApprove: (id: number) => void;
   onReject: (id: number, reason: string) => void;
   onDelete?: (id: number) => void;
+  isDecisionPending: boolean;
+  viewerId?: number | null;
 }) => {
   const id = request.id;
   const person = request.user_full_name || request.user_name || "this employee";
@@ -101,7 +107,7 @@ const LeaveRequestRowActions = ({
       }}
     />
   );
-  if (status !== "pending") {
+  if (status !== "pending" || (viewerId != null && viewerId === request.user)) {
     if (deleteAction.length === 0) return <span className="text-muted-foreground">-</span>;
     return (
       <>
@@ -117,6 +123,7 @@ const LeaveRequestRowActions = ({
           type="button"
           size="sm"
           aria-label={`Approve leave for ${person} (${period})`}
+          disabled={isDecisionPending}
           onClick={() => onApprove(id)}
         >
           <Check className="h-4 w-4" aria-hidden="true" />
@@ -127,6 +134,7 @@ const LeaveRequestRowActions = ({
           size="sm"
           variant="outline"
           aria-label={`Reject leave for ${person} (${period})`}
+          disabled={isDecisionPending}
           onClick={openReject}
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -141,11 +149,15 @@ const LeaveRequestRowActions = ({
         description="Provide a reason for rejection:"
         icon={<X className="h-4 w-4" />}
         onConfirm={() => {
+          const trimmedReason = reason.trim();
+          if (!trimmedReason) return;
           setRejectOpen(false);
-          onReject(id, reason);
+          onReject(id, trimmedReason);
         }}
         confirmLabel="Reject"
         variant="destructive"
+        confirmDisabled={!reason.trim()}
+        isConfirming={isDecisionPending}
       >
         <div className="pt-2">
           <Input
@@ -167,6 +179,8 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
   onReject,
   onDelete,
   canDelete = false,
+  isDecisionPending = false,
+  viewerId,
   header,
   toolbar,
   rowSelection,
@@ -240,12 +254,24 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
         accessorKey: "days",
         header: "Days",
         size: 86,
-        cell: ({ row }) => (
-          <span>
-            {leaveDaysLabel(row.original)}{" "}
-            {Number(row.original.days_requested) === 1 ? "day" : "days"}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const requestedDays = Number(row.original.days_requested);
+          const rangeDays = row.original.days_in_window;
+          return rangeDays == null ? (
+            <span>
+              {leaveDaysLabel(row.original)} {requestedDays === 1 ? "day" : "days"}
+            </span>
+          ) : (
+            <div className="flex flex-col gap-0.5 text-xs tabular-nums">
+              <span>
+                {leaveDaysLabel(row.original)} {requestedDays === 1 ? "day" : "days"} requested
+              </span>
+              <span className="text-muted-foreground">
+                {rangeDays} {rangeDays === 1 ? "day" : "days"} in selected range
+              </span>
+            </div>
+          );
+        },
       },
       {
         id: "user_leave_balance",
@@ -287,11 +313,13 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
             onApprove={onApprove}
             onReject={onReject}
             onDelete={canDelete ? onDelete : undefined}
+            isDecisionPending={isDecisionPending}
+            viewerId={viewerId}
           />
         ),
       },
     ],
-    [onApprove, onReject, onDelete, canDelete]
+    [onApprove, onReject, onDelete, canDelete, isDecisionPending, viewerId]
   );
 
   return (

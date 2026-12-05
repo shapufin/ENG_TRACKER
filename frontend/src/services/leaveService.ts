@@ -1,6 +1,7 @@
 import api from "@/lib/api";
 import type {
   AdminLeaveRequestsPage,
+  AdminLeaveUserSummariesPage,
   LeaveRequest,
   LeaveBalance,
   GlobalSettings,
@@ -11,21 +12,34 @@ import type {
 import { bulkApproveEntities, rejectEntity } from "./bulkActionHelpers";
 import { requestWithOfflineQueue } from "@/lib/offline/offlineQueue";
 
+interface AdminLeaveRequestParams {
+  status?: string;
+  user?: string;
+  request_type?: string;
+  italian_tl?: string;
+  albanian_tl?: string;
+  date_from?: string;
+  date_to?: string;
+  date_overlap?: string;
+  search?: string;
+  page?: number;
+  page_size?: number;
+}
+
 export const leaveService = {
-  async getAdminRequests(params?: {
-    status?: string;
-    user?: string;
-    request_type?: string;
-    italian_tl?: string;
-    albanian_tl?: string;
-    date_from?: string;
-    date_to?: string;
-    search?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<AdminLeaveRequestsPage> {
+  async getAdminRequests(params?: AdminLeaveRequestParams): Promise<AdminLeaveRequestsPage> {
     const { data } = await api.get<AdminLeaveRequestsPage>(
       "/leave-management/requests/admin_requests/",
+      { params }
+    );
+    return data;
+  },
+
+  async getAdminUserSummaries(
+    params?: AdminLeaveRequestParams
+  ): Promise<AdminLeaveUserSummariesPage> {
+    const { data } = await api.get<AdminLeaveUserSummariesPage>(
+      "/leave-management/requests/admin_user_summaries/",
       { params }
     );
     return data;
@@ -141,13 +155,27 @@ export const leaveService = {
     return Array.isArray(data) ? data : (data.results ?? []);
   },
 
-  async approve(id: number): Promise<LeaveRequest> {
-    const { data } = await api.post<LeaveRequest>(`/leave-management/requests/${id}/approve/`);
+  async approve(id: number, expectedStatus?: string): Promise<LeaveRequest> {
+    const url = `/leave-management/requests/${id}/approve/`;
+    const { data } = expectedStatus
+      ? await api.post<LeaveRequest>(url, { expected_status: expectedStatus })
+      : await api.post<LeaveRequest>(url);
     return data;
   },
 
-  async reject(id: number, rejectionReason: string): Promise<LeaveRequest> {
-    return rejectEntity<LeaveRequest>("/leave-management/requests", id, rejectionReason);
+  async reject(
+    id: number,
+    rejectionReason: string,
+    expectedStatus?: string
+  ): Promise<LeaveRequest> {
+    if (!expectedStatus) {
+      return rejectEntity<LeaveRequest>("/leave-management/requests", id, rejectionReason);
+    }
+    const { data } = await api.post<LeaveRequest>(`/leave-management/requests/${id}/reject/`, {
+      rejection_reason: rejectionReason,
+      expected_status: expectedStatus,
+    });
+    return data;
   },
 
   async bulkApprove(

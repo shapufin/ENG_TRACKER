@@ -62,6 +62,21 @@ describe("buildLeaveRequestsCsv", () => {
     expect(csv.split("\n")[1]).toBe("Ana,Recovery Holiday,2026-10-12,2026-10-13,2,approved,");
   });
 
+  it("labels and includes clipped request days for every exported status", () => {
+    const csv = buildLeaveRequestsCsv([
+      { ...base, days_in_window: 1 },
+      { ...base, status: "rejected", days_in_window: 1 },
+      { ...base, status: "cancelled", days_in_window: 0 },
+    ]);
+
+    expect(csv.split("\n")).toEqual([
+      "User,Type,Start Date,End Date,Days,Request days in range,Status,Reason",
+      "Ana,Vacation,2026-10-12,2026-10-13,2,1,approved,",
+      "Ana,Vacation,2026-10-12,2026-10-13,2,1,rejected,",
+      "Ana,Vacation,2026-10-12,2026-10-13,2,0,cancelled,",
+    ]);
+  });
+
   it("keeps a multi-line reason in one record", () => {
     const csv = buildLeaveRequestsCsv([{ ...base, reason: "a\nb" } as LeaveRequest]);
     expect(csv.endsWith('"a\nb"')).toBe(true);

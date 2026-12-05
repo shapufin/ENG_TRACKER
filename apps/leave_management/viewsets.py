@@ -4,6 +4,7 @@ Leave management app viewsets.
 
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from rest_framework import viewsets, filters, status, permissions
 from core.mixins.cache import CacheInvalidationMixin
 from core.utils.cache import (
@@ -14,12 +15,12 @@ from core.utils.cache import (
 from apps.core.cache_constants import CacheKey, CacheTTL
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError, PermissionDenied
+from rest_framework.exceptions import APIException, ValidationError, PermissionDenied
 from django_filters.rest_framework import DjangoFilterBackend
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.db import transaction
-from django.db.models import Prefetch, Count
+from django.db.models import Count, Max, Min, Prefetch, Q
 from django.db.models.functions import TruncMonth
 from core.pagination import LargeResultsPagination
 from core.mixins.permissions import (
@@ -29,12 +30,13 @@ from core.mixins.permissions import (
     TeamLeaderFilterMixin,
     BulkActionMixin,
     HRReadOnlyMixin,
+    has_hr_role,
     has_team_leader_role,
     resolve_target_user,
 )
 from .models import LeaveBalance, LeaveRequest, GlobalSettings, count_leave_days
 from core.utils.row_lock import lock_person
-from .models.core import plain_days
+from .models.core import counted_days, global_holiday_dates, leave_days_in_window, plain_days
 from .services.carry_over import (
     carry_over_expiry_for,
     ensure_year_end_rollover,
@@ -66,6 +68,26 @@ from .serializers import (
     LeaveRequestCreateSerializer,
 )
 from core.utils.timezone_local import business_today
+from core.utils.admin_logs import optional_iso_date, parse_int_param, search_terms
+
+
+class LeaveStatusConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = 'This leave request has changed status. Refresh it before deciding.'
+
+
+def _admin_leave_days_in_window(row, start, end, holidays):
+    """Use the report's clipping rules with holidays loaded for the whole batch."""
+    if row['request_type'] != 'vacation':
+        return leave_days_in_window(row, start, end)
+
+    first = max(row['start_date'], start) if start else row['start_date']
+    last = min(row['end_date'], end) if end else row['end_date']
+    if (first, last) == (row['start_date'], row['end_date']):
+        if row['days_counted'] is None:
+            return counted_days(row, holidays)
+        return leave_days_in_window(row, start, end)
+    return plain_days(count_leave_days(first, last, holidays))
 
 
 def ensure_current_year_balance(user, year):
@@ -490,15 +512,14 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
         return queryset.prefetch_related(self._current_balances_prefetch())
 
-    def _current_balances_prefetch(self):
-        """Current-year vacation balances of each row's user, read by the serializer in one query."""
-        current_year = timezone.now().year
+    def _current_balances_prefetch(self, *, all_types=False):
+        """Current-year balances of each row's user, read by the serializer in one query."""
+        balances = LeaveBalance.objects.filter(year=timezone.now().year)
+        if not all_types:
+            balances = balances.filter(leave_type='vacation')
         return Prefetch(
             'user__leave_balances',
-            queryset=LeaveBalance.objects.filter(
-                year=current_year,
-                leave_type='vacation'
-            ).only(
+            queryset=balances.only(
                 'id', 'user_id', 'year', 'leave_type', 'is_carry_over',
                 'total_days', 'used_days', 'pending_days', 'expires_at',
                 'accrual_start_date'
@@ -663,31 +684,15 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             )
         self.invalidate_related_cache()
 
-    @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
-    def admin_requests(self, request):
-        """One server-filtered page of every leave request for the admin page.
+    @staticmethod
+    def _can_view_admin_requests(user):
+        return user.is_superuser or user.is_staff or has_hr_role(user)
 
-        Staff admins and HR only (same guard as the overtime/standby admin
-        lists). Filters: status, user, request_type, italian_tl, albanian_tl, date_from (start on or
-        after), date_to (end on or before) and a whitespace-split search over
-        the employee's username, name and the reason. ``status_counts`` covers
-        the same filters except ``status`` so the chips stay meaningful.
-        """
-        from django.db.models import Q
-        from core.mixins.permissions import has_hr_role
-        from core.utils.admin_logs import parse_int_param, parse_iso_date, search_terms
-
-        user = request.user
-        if not (user.is_superuser or user.is_staff or has_hr_role(user)):
-            return Response(
-                {'error': 'Only staff admins or HR can access this endpoint.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        params = request.query_params
-        queryset = LeaveRequest.objects.all().select_related('user', 'approved_by').prefetch_related(
-            'user__profile__team_memberships__team'
-        )
+    @staticmethod
+    def _admin_request_querysets(params):
+        """Return the matching requests, plus the scope before status filtering for the chips."""
+        # Admin lists intentionally use company scope after the staff/HR guard.
+        queryset = LeaveRequest.objects.all()
         if params.get('user'):
             queryset = queryset.filter(user_id=parse_int_param(params['user'], 'user'))
         if params.get('request_type'):
@@ -696,10 +701,15 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             queryset = queryset.filter(user__profile__italian_tl_id=parse_int_param(params['italian_tl'], 'italian_tl'))
         if params.get('albanian_tl'):
             queryset = queryset.filter(user__profile__albanian_tl_id=parse_int_param(params['albanian_tl'], 'albanian_tl'))
-        if params.get('date_from'):
-            queryset = queryset.filter(start_date__gte=parse_iso_date(params['date_from'], 'date_from'))
-        if params.get('date_to'):
-            queryset = queryset.filter(end_date__lte=parse_iso_date(params['date_to'], 'date_to'))
+        date_from = optional_iso_date(params, 'date_from')
+        date_to = optional_iso_date(params, 'date_to')
+        overlap = params.get('date_overlap', '').lower() == 'true'
+        if date_from:
+            queryset = queryset.filter(**{('end_date__gte' if overlap else 'start_date__gte'): date_from})
+        if date_to:
+            queryset = queryset.filter(**{('start_date__lte' if overlap else 'end_date__lte'): date_to})
+        if overlap and date_from and date_to and date_from > date_to:
+            queryset = queryset.none()
         for term in search_terms(params.get('search')):
             queryset = queryset.filter(
                 Q(user__username__icontains=term)
@@ -707,9 +717,21 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 | Q(user__last_name__icontains=term)
                 | Q(reason__icontains=term)
             )
-        queryset = queryset.order_by('-created_at', '-id')
+        window = (date_from, date_to) if overlap and (date_from or date_to) else None
+        filtered = queryset.filter(status=params['status']) if params.get('status') else queryset
+        return queryset, filtered, window
 
-        counts = queryset.aggregate(
+    @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
+    def admin_requests(self, request):
+        """One server-filtered request page, with status counts before the status filter."""
+        if not self._can_view_admin_requests(request.user):
+            return Response(
+                {'error': 'Only staff admins or HR can access this endpoint.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        base, queryset, window = self._admin_request_querysets(request.query_params)
+        counts = base.aggregate(
             total=Count('id'),
             pending=Count('id', filter=Q(status='pending')),
             approved=Count('id', filter=Q(status='approved')),
@@ -718,14 +740,104 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             sick=Count('id', filter=Q(request_type='sick')),
             recovery_holiday=Count('id', filter=Q(request_type='recovery_holiday')),
         )
-        if params.get('status'):
-            queryset = queryset.filter(status=params['status'])
-
+        queryset = queryset.select_related('user', 'approved_by', 'balance').prefetch_related(
+            'user__profile__team_memberships__team', self._current_balances_prefetch(all_types=True),
+        ).order_by('-created_at', '-id')
         page = self.paginate_queryset(queryset)
-        serializer = self.get_serializer(page, many=True)
-        response = self.get_paginated_response(serializer.data)
+        vacation_rows = [row for row in page if row.request_type == 'vacation' and (window or row.days_counted is None)]
+        holidays = global_holiday_dates(
+            min(row.start_date for row in vacation_rows), max(row.end_date for row in vacation_rows),
+        ) if vacation_rows else set()
+        context = self.get_serializer_context()
+        context['leave_holidays'] = holidays
+        results = self.get_serializer(page, many=True, context=context).data
+        if window:
+            for result, row in zip(results, page, strict=True):
+                result['days_in_window'] = _admin_leave_days_in_window({
+                    'request_type': row.request_type,
+                    'start_date': row.start_date,
+                    'end_date': row.end_date,
+                    'is_half_day': row.is_half_day,
+                    'days_counted': row.days_counted,
+                }, *window, holidays)
+        response = self.get_paginated_response(results)
         response.data['status_counts'] = counts
         return response
+
+    @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
+    def admin_user_summaries(self, request):
+        """Paginate matching employees and summarize all matching requests for those on the page."""
+        if not self._can_view_admin_requests(request.user):
+            return Response(
+                {'error': 'Only staff admins or HR can access this endpoint.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        _, queryset, window = self._admin_request_querysets(request.query_params)
+        count_fields = {
+            f'{value}_count': Count('id', filter=Q(**{field: value}))
+            for field, choices in (
+                ('status', LeaveRequest.STATUS_CHOICES), ('request_type', LeaveRequest.REQUEST_TYPE_CHOICES),
+            )
+            for value, _ in choices
+        }
+        grouped = queryset.values('user_id').annotate(
+            request_count=Count('id'), latest_request=Max('created_at'), **count_fields,
+        ).order_by('-pending_count', '-latest_request', 'user_id')
+        page = self.paginate_queryset(grouped)
+        summaries = {row['user_id']: row for row in page}
+        if summaries:
+            self._populate_admin_user_summaries(summaries, queryset.filter(user_id__in=summaries), window)
+        return self.get_paginated_response(page)
+
+    @staticmethod
+    def _populate_admin_user_summaries(summaries, queryset, window):
+        current_year = business_today().year
+        balances = LeaveBalance.objects.filter(leave_type='vacation').filter(
+            Q(year=current_year, is_carry_over=False) | Q(year=current_year - 1, is_carry_over=True),
+        )
+        users = get_user_model().objects.filter(pk__in=summaries).select_related('profile').prefetch_related(
+            'profile__team_memberships__team', Prefetch('leave_balances', queryset=balances, to_attr='vacation_balances'),
+        )
+        decisions = ('approved', 'pending')
+        day_totals = {
+            f'{decision}_{kind}_days': 0
+            for decision in decisions
+            for kind, _ in LeaveRequest.REQUEST_TYPE_CHOICES
+        }
+        for user in users:
+            profile = getattr(user, 'profile', None)
+            team = profile.get_primary_team() if profile else None
+            summary = summaries[user.pk]
+            del summary['latest_request']
+            summary.update(
+                user_name=user.username,
+                user_full_name=user.get_full_name() or user.username,
+                user_code=profile.code if profile else None,
+                team_id=team.pk if team else None,
+                team_name=team.name if team else None,
+                vacation_available_balance=float(sum(b.get_effective_available_days() for b in user.vacation_balances)),
+                **day_totals,
+            )
+            if window:
+                summary['days_in_window'] = 0
+
+        days_queryset = queryset.filter(status__in=decisions)
+        vacation = days_queryset.filter(request_type='vacation')
+        if not window:
+            vacation = vacation.filter(days_counted__isnull=True)
+        bounds = vacation.aggregate(first=Min('start_date'), last=Max('end_date'))
+        holidays = global_holiday_dates(bounds['first'], bounds['last'])
+        rows = days_queryset.order_by().values(
+            'user_id', 'status', 'request_type', 'start_date', 'end_date', 'days_counted', 'is_half_day',
+        )
+        for row in rows.iterator():
+            summary = summaries[row['user_id']]
+            field = f"{row['status']}_{row['request_type']}_days"
+            if field in day_totals:
+                summary[field] += counted_days(row, holidays)
+            if window:
+                summary['days_in_window'] += _admin_leave_days_in_window(row, *window, holidays)
 
     def perform_destroy(self, instance):
         with transaction.atomic():
@@ -749,7 +861,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         if not self._can_approve(request.user, request_obj):
             return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
 
-        self.perform_approve(request_obj, request.user)
+        self.perform_approve(request_obj, request.user, expected_status=self._expected_status(request))
 
         return Response(self.get_serializer(request_obj).data)
 
@@ -760,15 +872,28 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
 
         rejection_reason = request.data.get('rejection_reason', '')
-        self.perform_reject(request_obj, request.user, rejection_reason)
+        self.perform_reject(
+            request_obj, request.user, rejection_reason, expected_status=self._expected_status(request),
+        )
 
         return Response(self.get_serializer(request_obj).data)
 
-    def perform_approve(self, obj, user):
+    @staticmethod
+    def _expected_status(request):
+        if 'expected_status' not in request.data:
+            return None
+        expected = request.data['expected_status']
+        if not isinstance(expected, str) or expected not in dict(LeaveRequest.STATUS_CHOICES):
+            raise ValidationError({'expected_status': 'Enter a valid leave request status.'})
+        return expected
+
+    def perform_approve(self, obj, user, *, expected_status=None):
         """Hook to perform the actual approval. Override for custom balance logic."""
         with transaction.atomic():
             locked = LeaveRequest.objects.select_for_update().get(pk=obj.pk)
             old_status = locked.status
+            if expected_status is not None and old_status != expected_status:
+                raise LeaveStatusConflict()
             if old_status == 'approved':
                 # Already decided: a second approval must not rewrite who approved it or when.
                 obj.refresh_from_db()
@@ -799,11 +924,13 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         obj.refresh_from_db()
         self.invalidate_related_cache()
 
-    def perform_reject(self, obj, user, reason):
+    def perform_reject(self, obj, user, reason, *, expected_status=None):
         """Hook to perform the actual rejection. Override for custom balance logic."""
         with transaction.atomic():
             locked = LeaveRequest.objects.select_for_update().get(pk=obj.pk)
             old_status = locked.status
+            if expected_status is not None and old_status != expected_status:
+                raise LeaveStatusConflict()
             locked.status = 'rejected'
             locked._skip_notifications = getattr(obj, '_skip_notifications', False)
             locked.approved_by = user

@@ -3,6 +3,16 @@ import type { LeaveRequest } from "@/types";
 import { csvCell } from "./csvSafe";
 
 const HEADERS = ["User", "Type", "Start Date", "End Date", "Days", "Status", "Reason"];
+const WINDOW_HEADERS = [
+  "User",
+  "Type",
+  "Start Date",
+  "End Date",
+  "Days",
+  "Request days in range",
+  "Status",
+  "Reason",
+];
 
 const leaveRequestTypeName = (r: Pick<LeaveRequest, "request_type" | "request_type_display">) =>
   r.request_type_display ||
@@ -17,6 +27,7 @@ export const leaveTypeLabel = (r: LeaveRequest) => {
 };
 
 export const buildLeaveRequestsCsv = (requests: LeaveRequest[]): string => {
+  const hasWindowDays = requests.some((request) => request.days_in_window != null);
   const rows = requests.map((r) =>
     [
       r.user_name || "Unknown",
@@ -24,13 +35,14 @@ export const buildLeaveRequestsCsv = (requests: LeaveRequest[]): string => {
       r.start_date,
       r.end_date,
       r.days_requested,
+      ...(hasWindowDays ? [r.days_in_window] : []),
       r.status,
       r.reason || "",
     ]
       .map(csvCell)
       .join(",")
   );
-  return [HEADERS.join(","), ...rows].join("\n");
+  return [(hasWindowDays ? WINDOW_HEADERS : HEADERS).join(","), ...rows].join("\n");
 };
 
 export const exportLeaveRequestsToCSV = (requests: LeaveRequest[]) => {

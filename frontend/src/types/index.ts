@@ -420,6 +420,8 @@ export interface LeaveRequest {
   end_date: string;
   /** 0.5 for a half day. */
   days_requested: number;
+  /** Counted working days clipped to an opt-in HR date window. */
+  days_in_window?: number;
   is_half_day?: boolean;
   half_day_period?: "morning" | "afternoon" | null;
   reason: string;
@@ -497,7 +499,35 @@ export interface AdminLeaveRequestsPage extends PaginatedResponse<LeaveRequest> 
   };
 }
 
-/** Month with pending item count — returned by team_pending_months endpoints. */
+/** Complete server aggregates for one employee in the admin leave workspace. */
+export interface AdminLeaveUserSummary {
+  user_id: number;
+  user_name: string;
+  user_full_name: string;
+  user_code?: string | null;
+  team_id?: number | null;
+  team_name?: string | null;
+  request_count: number;
+  pending_count: number;
+  approved_count: number;
+  rejected_count: number;
+  vacation_count: number;
+  sick_count: number;
+  recovery_holiday_count: number;
+  approved_vacation_days: number;
+  pending_vacation_days: number;
+  approved_sick_days: number;
+  pending_sick_days: number;
+  approved_recovery_holiday_days: number;
+  pending_recovery_holiday_days: number;
+  vacation_available_balance: number;
+  days_in_window?: number;
+}
+
+/** One server-paginated employee page; count is employees, never requests. */
+export type AdminLeaveUserSummariesPage = PaginatedResponse<AdminLeaveUserSummary>;
+
+/** Month with pending item count returned by team_pending_months endpoints. */
 export interface PendingMonthEntry {
   month: string;
   count: number;

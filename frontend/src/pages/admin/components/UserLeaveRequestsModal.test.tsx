@@ -18,7 +18,14 @@ vi.stubGlobal(
 vi.mock("@/services/leaveService", () => ({
   leaveService: {
     getAdminRequests: vi.fn(),
+    getAdminUserSummaries: vi.fn(),
   },
+}));
+
+const authState = vi.hoisted(() => ({ viewerId: 999 }));
+
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ user: { id: authState.viewerId, username: "viewer" } }),
 }));
 
 const mockRequests: LeaveRequest[] = [
@@ -75,12 +82,39 @@ describe("UserLeaveRequestsModal", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    authState.viewerId = 999;
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     vi.mocked(leaveService.getAdminRequests).mockResolvedValue({
       results: mockRequests,
       count: 2,
+      next: null,
+      previous: null,
+    });
+    vi.mocked(leaveService.getAdminUserSummaries).mockResolvedValue({
+      results: [
+        {
+          user_id: 42,
+          user_name: "xhuliana.sina",
+          user_full_name: "Xhuliana Sina",
+          request_count: 101,
+          pending_count: 1,
+          approved_count: 100,
+          rejected_count: 0,
+          vacation_count: 100,
+          sick_count: 1,
+          recovery_holiday_count: 0,
+          approved_vacation_days: 140,
+          pending_vacation_days: 0,
+          approved_sick_days: 0,
+          pending_sick_days: 1,
+          approved_recovery_holiday_days: 0,
+          pending_recovery_holiday_days: 0,
+          vacation_available_balance: 14,
+        },
+      ],
+      count: 1,
       next: null,
       previous: null,
     });
@@ -102,15 +136,23 @@ describe("UserLeaveRequestsModal", () => {
       </QueryClientProvider>
     );
 
-  it("renders employee identity and summary metrics in header", async () => {
+  it("renders employee identity and all-history summary metrics in header", async () => {
     renderModal();
 
     expect(screen.getByText("Xhuliana Sina")).toBeInTheDocument();
     expect(screen.getByText("@xhuliana.sina")).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText(/requests ·/i)).toBeInTheDocument();
-      expect(screen.getByText(/days total/i)).toBeInTheDocument();
+      expect(screen.getByText(/All history/)).toBeInTheDocument();
+      expect(screen.getByText("101")).toBeInTheDocument();
+      expect(screen.getByText("140")).toBeInTheDocument();
+      expect(screen.getByText(/vacation days used/)).toBeInTheDocument();
+      expect(screen.getByText("vacation days reserved")).toBeInTheDocument();
+      expect(
+        screen.getByRole("group", {
+          name: "Sick Leave: 0 used, 1 reserved. Recovery Holiday: 0 used, 0 reserved.",
+        })
+      ).toBeInTheDocument();
       expect(screen.getByText(/1 pending/i)).toBeInTheDocument();
     });
   });
@@ -128,6 +170,95 @@ describe("UserLeaveRequestsModal", () => {
       expect(screen.getAllByText("05/12/2026")).toHaveLength(2);
       expect(screen.getByText("1 day")).toBeInTheDocument();
     });
+  });
+
+  it("paginates history beyond 100 rows while keeping all-history totals complete", async () => {
+    const secondPageRequest = {
+      ...mockRequests[0],
+      id: 103,
+      start_date: "2026-12-20",
+      end_date: "2026-12-20",
+    };
+    vi.mocked(leaveService.getAdminRequests)
+      .mockResolvedValueOnce({
+        results: mockRequests,
+        count: 101,
+        next: "?page=2",
+        previous: null,
+      })
+      .mockResolvedValueOnce({
+        results: [secondPageRequest],
+        count: 101,
+        next: null,
+        previous: "?page=1",
+      });
+
+    renderModal();
+
+    const nextPage = await screen.findByRole("button", { name: "Next history page" });
+    expect(screen.getByText("101")).toBeInTheDocument();
+    expect(screen.getByText(/Page 1 of 2/)).toBeInTheDocument();
+    fireEvent.click(nextPage);
+
+    await waitFor(() => {
+      expect(screen.getAllByText("20/12/2026").length).toBeGreaterThan(0);
+    });
+    expect(leaveService.getAdminRequests).toHaveBeenLastCalledWith({
+      user: "42",
+      page_size: 100,
+      page: 2,
+    });
+    expect(screen.getByText("101")).toBeInTheDocument();
+    expect(leaveService.getAdminUserSummaries).toHaveBeenCalledWith({ user: "42", page_size: 1 });
+  });
+
+  it("shows a retryable error when the all-history summary fails", async () => {
+    vi.mocked(leaveService.getAdminUserSummaries).mockRejectedValueOnce(new Error("offline"));
+    renderModal();
+
+    expect(await screen.findByText("Failed to load leave history")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+
+    await waitFor(() => {
+      expect(leaveService.getAdminUserSummaries).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByText(/All history/)).toBeInTheDocument();
+  });
+
+  it("shows a retryable error when only the current history page fails", async () => {
+    vi.mocked(leaveService.getAdminRequests).mockRejectedValueOnce(new Error("offline"));
+    renderModal();
+
+    expect(await screen.findByText("Failed to load leave history")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+
+    await waitFor(() => {
+      expect(leaveService.getAdminRequests).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByText(/All history/)).toBeInTheDocument();
+  });
+
+  it("returns to the last valid history page when a page disappears", async () => {
+    vi.mocked(leaveService.getAdminRequests)
+      .mockResolvedValueOnce({
+        results: mockRequests,
+        count: 101,
+        next: "?page=2",
+        previous: null,
+      })
+      .mockRejectedValueOnce({ response: { status: 404 } });
+    renderModal();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Next history page" }));
+
+    await waitFor(() => {
+      expect(leaveService.getAdminRequests).toHaveBeenLastCalledWith({
+        user: "42",
+        page_size: 100,
+        page: 1,
+      });
+    });
+    expect(screen.queryByText("Failed to load leave history")).not.toBeInTheDocument();
   });
 
   it("renders vacation and sick leave badges with correct statuses", async () => {
@@ -168,12 +299,90 @@ describe("UserLeaveRequestsModal", () => {
 
     expect(screen.getByText("Reject Leave Request")).toBeInTheDocument();
     const reasonInput = screen.getByPlaceholderText(/Reason for rejection/i);
-    fireEvent.change(reasonInput, { target: { value: "Insufficient staffing" } });
+    fireEvent.change(reasonInput, { target: { value: "  Insufficient staffing  " } });
 
     const confirmRejectBtn = screen.getByRole("button", { name: "Reject Request" });
     fireEvent.click(confirmRejectBtn);
 
     expect(onReject).toHaveBeenCalledWith(102, "Insufficient staffing");
+  });
+
+  it("keeps Reject Request disabled and does not call onReject when reason is only whitespace", async () => {
+    const onReject = vi.fn();
+    renderModal({ onReject });
+
+    await waitFor(() => {
+      const rejectBtn = screen.getByRole("button", {
+        name: /Reject leave from 05\/12\/2026 to 05\/12\/2026/i,
+      });
+      fireEvent.click(rejectBtn);
+    });
+
+    expect(screen.getByText("Reject Leave Request")).toBeInTheDocument();
+    const reasonInput = screen.getByPlaceholderText(/Reason for rejection/i);
+    fireEvent.change(reasonInput, { target: { value: "   " } });
+
+    const confirmRejectBtn = screen.getByRole("button", { name: "Reject Request" });
+    expect(confirmRejectBtn).toBeDisabled();
+
+    fireEvent.click(confirmRejectBtn);
+    expect(onReject).not.toHaveBeenCalled();
+  });
+
+  it("hides Approve and Reject actions on the viewer's own pending request", async () => {
+    authState.viewerId = 42;
+    renderModal();
+
+    await waitFor(() => {
+      expect(screen.getByText("Sick Leave")).toBeInTheDocument();
+      expect(screen.getByText("Pending")).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByRole("button", {
+        name: /Approve leave from 05\/12\/2026 to 05\/12\/2026/i,
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: /Reject leave from 05\/12\/2026 to 05\/12\/2026/i,
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps Approve and Reject actions on a pending request owned by another user", async () => {
+    authState.viewerId = 999;
+    renderModal();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", {
+          name: /Approve leave from 05\/12\/2026 to 05\/12\/2026/i,
+        })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", {
+          name: /Reject leave from 05\/12\/2026 to 05\/12\/2026/i,
+        })
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("disables decision actions while an admin decision is pending", async () => {
+    renderModal({ isDecisionPending: true });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", {
+          name: /Approve leave from 05\/12\/2026 to 05\/12\/2026/i,
+        })
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", {
+          name: /Reject leave from 05\/12\/2026 to 05\/12\/2026/i,
+        })
+      ).toBeDisabled();
+    });
   });
 
   it("shows empty state when employee has no requests", async () => {
