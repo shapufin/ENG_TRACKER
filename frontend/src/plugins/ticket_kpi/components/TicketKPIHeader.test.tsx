@@ -10,6 +10,13 @@ const baseProps = {
 };
 
 describe("TicketKPIHeader", () => {
+  it("offers the year pack on the own page and on a member's page", () => {
+    const { rerender } = render(<TicketKPIHeader {...baseProps} isFilteredView={false} />);
+    expect(screen.getByRole("button", { name: "Download year pack" })).toBeInTheDocument();
+    rerender(<TicketKPIHeader {...baseProps} isFilteredView memberId={42} memberName="Ana" />);
+    expect(screen.getByRole("button", { name: "Download year pack" })).toBeInTheDocument();
+  });
+
   it("offers Import Tickets on the user's own dashboard", () => {
     render(<TicketKPIHeader {...baseProps} isFilteredView={false} />);
     expect(screen.getByRole("button", { name: /import tickets/i })).toBeInTheDocument();

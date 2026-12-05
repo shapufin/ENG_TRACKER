@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/select";
 import { Calendar, Upload, ArrowLeft } from "lucide-react";
 import { generateMonthOptions, formatMonthLabel } from "@/lib/monthOptions";
+import { YearPackDialog } from "./YearPackDialog";
 
 interface TicketKPIHeaderProps {
   isFilteredView: boolean;
@@ -17,6 +18,9 @@ interface TicketKPIHeaderProps {
   onUpload: () => void;
   onBack: () => void;
   memberName?: string;
+  /** The member whose page is open; omit on the caller's own page. */
+  memberId?: number;
+  viewerId?: number;
   /** A leader (or admin) viewing a member may import that member's tickets. */
   canImportForMember?: boolean;
 }
@@ -28,6 +32,8 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
   onUpload,
   onBack,
   memberName,
+  memberId,
+  viewerId,
   canImportForMember = false,
 }) => {
   const monthOptions = generateMonthOptions();
@@ -59,12 +65,19 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
           </SelectContent>
         </Select>
       </div>
-      {(!isFilteredView || canImportForMember) && (
-        <Button variant="outline" size="sm" onClick={onUpload}>
-          <Upload className="mr-2 h-4 w-4" />
-          {isFilteredView ? "Import for member" : "Import Tickets"}
-        </Button>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <YearPackDialog
+          memberId={isFilteredView ? memberId : undefined}
+          viewerId={viewerId}
+          memberName={isFilteredView ? memberName : undefined}
+        />
+        {(!isFilteredView || canImportForMember) && (
+          <Button variant="outline" size="sm" onClick={onUpload}>
+            <Upload className="mr-2 h-4 w-4" />
+            {isFilteredView ? "Import for member" : "Import Tickets"}
+          </Button>
+        )}
+      </div>
     </div>
   );
 };

@@ -13,9 +13,6 @@ import { PhoneApprovePage } from "@/pages/PhoneApprovePage";
 const DashboardPage = React.lazy(() =>
   import("@/pages/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage }))
 );
-const PersonalYearExportPage = React.lazy(() =>
-  import("@/pages/PersonalYearExportPage").then((m) => ({ default: m.PersonalYearExportPage }))
-);
 const OvertimePage = React.lazy(() =>
   import("@/pages/overtime/OvertimePage").then((m) => ({ default: m.OvertimePage }))
 );
@@ -150,7 +147,6 @@ export const AppRoutes: React.FC = () => {
             {
               element: <CRUserGuard />,
               children: [
-                { path: "/my/annual-records", element: withSuspense(<PersonalYearExportPage />) },
                 { path: "/dashboard", element: withSuspense(<DashboardPage />) },
                 {
                   element: <HoursRoute />,

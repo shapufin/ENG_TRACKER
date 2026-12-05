@@ -129,26 +129,8 @@ describe("TicketKPIDashboardPage", () => {
         <TicketKPIDashboardPage />
       </MemoryRouter>
     );
-    expect(screen.getByText("Ticket KPI & Documents")).toBeInTheDocument();
+    expect(screen.getByText("My Performance")).toBeInTheDocument();
     expect(screen.getByTestId("kpi-stats")).toBeInTheDocument();
-  });
-
-  it("keeps the member's name in the title while the member dashboard loads", () => {
-    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
-      ...baseHook,
-      isFilteredView: true,
-      viewUserId: 42,
-      viewUserDisplayName: "Alice Smith",
-      kpiLoading: true,
-      hasData: false,
-    } as any);
-    render(
-      <MemoryRouter>
-        <TicketKPIDashboardPage />
-      </MemoryRouter>
-    );
-    expect(screen.getByText("Alice Smith — Ticket KPI")).toBeInTheDocument();
-    expect(screen.queryByText("Ticket KPI Dashboard")).not.toBeInTheDocument();
   });
 
   it("shows filtered title with member name", () => {
@@ -163,6 +145,24 @@ describe("TicketKPIDashboardPage", () => {
         <TicketKPIDashboardPage />
       </MemoryRouter>
     );
-    expect(screen.getByText("Alice Smith — Ticket KPI")).toBeInTheDocument();
+    expect(screen.getByText("Alice Smith — Performance")).toBeInTheDocument();
+  });
+
+  it("keeps the member name in the title while the member dashboard loads", () => {
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...baseHook,
+      isFilteredView: true,
+      viewUserId: 42,
+      viewUserDisplayName: "Alice Smith",
+      kpiLoading: true,
+      hasData: false,
+    } as any);
+    render(
+      <MemoryRouter>
+        <TicketKPIDashboardPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Alice Smith — Performance")).toBeInTheDocument();
+    expect(screen.queryByText("Member Performance")).not.toBeInTheDocument();
   });
 });

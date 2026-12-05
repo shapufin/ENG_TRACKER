@@ -94,7 +94,7 @@ test.describe("HBPR-only user", () => {
       "Leave",
       "My records",
       "Skills",
-      "Ticket KPI",
+      "My Performance",
       "Overtime",
       "Standby",
     ]) {

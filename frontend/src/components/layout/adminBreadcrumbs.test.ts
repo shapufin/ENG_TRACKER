@@ -34,7 +34,7 @@ describe("resolveAdminCrumbs", () => {
   it("resolves ticket kpi mappings and reports", () => {
     expect(r("/admin/ticket-kpi/mappings")).toEqual([
       { label: "Skills & KPI" },
-      { label: "Ticket KPI" },
+      { label: "Performance" },
     ]);
     expect(r("/admin/ticket-kpi/review")).toEqual([
       { label: "Skills & KPI" },

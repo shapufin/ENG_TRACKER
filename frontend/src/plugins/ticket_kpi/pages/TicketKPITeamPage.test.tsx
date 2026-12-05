@@ -157,7 +157,7 @@ describe("TicketKPITeamPage", () => {
         <TicketKPITeamPage />
       </MemoryRouter>
     );
-    expect(screen.getByText("Team KPI Review")).toBeInTheDocument();
+    expect(screen.getByText("Team Performance")).toBeInTheDocument();
     expect(screen.getByText("Export CSV")).toBeInTheDocument();
   });
 

@@ -53,7 +53,7 @@ export const TicketKPITeamPage: React.FC = () => {
 
   if (!isTeamLeader) {
     return (
-      <PageShell title="Team KPI">
+      <PageShell title="Team Performance">
         <EmptyState
           icon={ShieldAlert}
           title="You do not have team leader permissions."
@@ -72,7 +72,7 @@ export const TicketKPITeamPage: React.FC = () => {
 
   if (summaryLoading && !teamSummary && activeTab === "monthly") {
     return (
-      <PageShell title="Team KPI">
+      <PageShell title="Team Performance">
         <div className="text-muted-foreground flex h-96 items-center justify-center">
           Loading...
         </div>
@@ -82,7 +82,7 @@ export const TicketKPITeamPage: React.FC = () => {
 
   return (
     <PageShell
-      title="Team KPI Review"
+      title="Team Performance"
       subtitle="Review ticket performance and export reports for your team."
       actions={
         activeTab === "monthly" ? (
