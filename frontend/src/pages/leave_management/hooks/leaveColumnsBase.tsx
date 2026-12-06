@@ -15,15 +15,16 @@ import type { AppColumnDef } from "@/components/ui/tableTypes";
 export const leaveRequestBaseColumns = <T extends LeaveRequest>(
   includePlaneIcon = false
 ): AppColumnDef<T>[] => [
-  { accessorKey: "user_name", header: "User", size: 140 },
+  { accessorKey: "user_name", header: "User", size: 140, meta: { priority: 1 } },
   includePlaneIcon
     ? {
         accessorKey: "request_type",
         header: "Type",
-        size: 100,
+        size: 130,
+        meta: { priority: 1 },
         cell: (info) => (
-          <span className="inline-flex items-center gap-1 text-xs font-medium capitalize">
-            <Plane className="text-icon-vacation h-3 w-3" />
+          <span className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap capitalize">
+            <Plane className="text-icon-vacation h-3 w-3 shrink-0" />
             {info.row.original.request_type_display ||
               (
                 {
@@ -38,7 +39,8 @@ export const leaveRequestBaseColumns = <T extends LeaveRequest>(
     : {
         accessorKey: "request_type",
         header: "Type",
-        size: 120,
+        size: 130,
+        meta: { priority: 1 },
         cell: (info) => {
           const request = info.row.original;
           return (
@@ -56,25 +58,29 @@ export const leaveRequestBaseColumns = <T extends LeaveRequest>(
   {
     accessorKey: "start_date",
     header: "Start",
-    size: 112,
+    size: 108,
+    meta: { priority: 1 },
     cell: (info) => formatDateDDMMYYYY(info.getValue() as string),
   },
   {
     accessorKey: "end_date",
     header: "End",
-    size: 112,
+    size: 108,
+    meta: { priority: 2 },
     cell: (info) => formatDateDDMMYYYY(info.getValue() as string),
   },
   {
     accessorKey: "days_requested",
     header: "Days",
     size: 84,
+    meta: { priority: 1 },
     cell: ({ row }) => leaveDaysLabel(row.original),
   },
   {
     accessorKey: "status",
     header: "Status",
-    size: 127,
+    size: 130,
+    meta: { priority: 1 },
     cell: (info) => <StatusBadge variant={info.getValue() as StatusVariant} appearance="plain" />,
   },
 ];

@@ -1,17 +1,18 @@
 import React, { useMemo } from "react";
-import { GlassCard } from "@/components/ui/GlassCard";
-import { DataTable } from "@/components/ui/DataTable";
+import { DataTable, type DataTableServerMode } from "@/components/ui/DataTable";
 import { UserCell } from "@/components/admin/UserCell";
-import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, Clock } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { toneFillClass, toneTextClass } from "@/components/ui/tone";
+import { cn } from "@/lib/utils";
+import { AlertTriangle, Calendar, Clock } from "lucide-react";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
-import type { DataTableServerMode } from "@/components/ui/DataTable";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import type { AdminLeaveUserSummary } from "@/types";
 import type { SelectedUserTarget } from "./UserLeaveRequestsModal";
 import { LEAVE_REQUESTS_PAGE_SIZE } from "../hooks/useLeaveRequestsServerData";
+
+const BASELINE_ALLOWANCE = 20;
 
 interface UserLeaveSummary extends SelectedUserTarget {
   userId: number;
@@ -47,7 +48,11 @@ interface LeaveUserGroupedTableProps {
   showWindowDays?: boolean;
 }
 
-/** Employee rows are complete server aggregates; request-page rows are never grouped here. */
+/**
+ * Employee rows are complete server aggregates; request-page rows are never grouped here.
+ * Ports the leave request mockup's zero-pill cells, hairline balance bar,
+ * bare pending indicator, Review leave CTA, and footer totals.
+ */
 export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
   summaries,
   onSelectUser,
@@ -79,13 +84,22 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
     [summaries]
   );
 
+  const totalRequestsSum = useMemo(
+    () => userSummaries.reduce((sum, s) => sum + s.totalRequests, 0),
+    [userSummaries]
+  );
+  const totalVacationDaysSum = useMemo(
+    () => userSummaries.reduce((sum, s) => sum + s.approvedVacationDays + s.pendingVacationDays, 0),
+    [userSummaries]
+  );
+
   const columns = useMemo<AppColumnDef<UserLeaveSummary>[]>(() => {
     const result: AppColumnDef<UserLeaveSummary>[] = [
       {
         id: "userFullName",
         accessorKey: "userFullName",
         header: "Employee",
-        size: 180,
+        size: 200,
         meta: { priority: 1 },
         cell: ({ row }) => (
           <UserCell
@@ -98,10 +112,10 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
         id: "teamName",
         accessorKey: "teamName",
         header: "Team",
-        size: 130,
+        size: 110,
         meta: { priority: 3 },
         cell: ({ row }) => (
-          <span className="text-muted-foreground text-sm font-medium">
+          <span className="text-foreground font-mono text-xs font-semibold whitespace-nowrap">
             {row.original.teamName || "—"}
           </span>
         ),
@@ -110,10 +124,10 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
         id: "totalRequests",
         accessorKey: "totalRequests",
         header: "Requests",
-        size: 125,
+        size: 120,
         meta: { priority: 2 },
         cell: ({ row }) => (
-          <span className="text-foreground font-mono text-sm font-medium tabular-nums">
+          <span className="text-foreground font-mono text-xs font-semibold whitespace-nowrap tabular-nums">
             {row.original.totalRequests} {row.original.totalRequests === 1 ? "request" : "requests"}
           </span>
         ),
@@ -122,13 +136,15 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
         id: "vacationDays",
         accessorKey: "approvedVacationDays",
         header: "Vacation days",
-        size: 160,
-        meta: { priority: 2 },
+        size: 155,
+        meta: { priority: 1 },
         cell: ({ row }) => (
-          <div className="flex flex-col gap-0.5 font-mono text-xs tabular-nums">
-            <span className="text-foreground">{row.original.approvedVacationDays} days used</span>
+          <div className="flex flex-col gap-0.5 font-mono text-xs whitespace-nowrap tabular-nums">
+            <span className="text-foreground font-semibold">
+              {row.original.approvedVacationDays}d used
+            </span>
             <span className="text-muted-foreground">
-              {row.original.pendingVacationDays} days reserved
+              {row.original.pendingVacationDays}d reserved
             </span>
           </div>
         ),
@@ -161,17 +177,19 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
         id: "pendingCount",
         accessorKey: "pendingCount",
         header: "Pending",
-        size: 105,
+        size: 120,
         meta: { priority: 1 },
         cell: ({ row }) =>
           row.original.pendingCount > 0 ? (
-            <Badge
-              variant="outline"
-              className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text text-xs font-medium"
+            <div
+              className={cn(
+                "inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap tabular-nums",
+                toneTextClass.warning
+              )}
             >
-              <Clock className="mr-1 h-3 w-3" aria-hidden="true" />
-              {row.original.pendingCount} pending
-            </Badge>
+              <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{row.original.pendingCount} pending</span>
+            </div>
           ) : (
             <span className="text-muted-foreground font-mono text-xs">—</span>
           ),
@@ -186,7 +204,7 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
         size: 255,
         meta: { priority: 2 },
         cell: ({ row }) => (
-          <span className="text-foreground font-mono text-sm tabular-nums">
+          <span className="text-foreground font-mono text-xs font-semibold tabular-nums">
             {row.original.daysInWindow ?? 0}
           </span>
         ),
@@ -197,35 +215,87 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
       {
         id: "vacationAvailableBalance",
         accessorKey: "vacationAvailableBalance",
-        header: "Vacation balance",
-        size: 140,
+        header: "Balance Left",
+        size: 135,
         meta: { priority: 1 },
-        cell: ({ row }) => <LeaveBalanceBadge balance={row.original.vacationAvailableBalance} />,
+        cell: ({ row }) => {
+          const balance = row.original.vacationAvailableBalance;
+          const isExhausted = balance <= 0;
+          const isLow = balance > 0 && balance <= 5;
+          const tone = isExhausted ? "danger" : isLow ? "warning" : "success";
+          const exceedsBalance =
+            row.original.pendingVacationDays > 0 && row.original.pendingVacationDays > balance;
+          const remainingRatio = Math.min(
+            1,
+            Math.max(0, balance / Math.max(BASELINE_ALLOWANCE, balance))
+          );
+
+          return (
+            <div className="w-24 whitespace-nowrap">
+              <div className="flex items-center justify-between gap-1">
+                <span
+                  className={cn("font-mono text-xs font-bold tabular-nums", toneTextClass[tone])}
+                >
+                  {balance}d left
+                </span>
+                {exceedsBalance && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label="Pending vacation exceeds remaining balance"
+                          className={cn(
+                            "inline-flex cursor-help items-center rounded focus-visible:ring-2 focus-visible:outline-none",
+                            toneTextClass.danger
+                          )}
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Reserved vacation ({row.original.pendingVacationDays}d) exceeds {balance}d
+                        available balance
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+              </div>
+              <div className="bg-muted mt-1 h-1 w-full overflow-hidden rounded-full">
+                <div
+                  style={{ width: `${Math.round(remainingRatio * 100)}%` }}
+                  className={cn("h-full rounded-full", toneFillClass[tone])}
+                />
+              </div>
+            </div>
+          );
+        },
       },
       {
         id: "actions",
-        meta: { priority: 1, actionsDisplay: "column" },
+        meta: { actionsDisplay: "column", priority: 1 },
         header: "Actions",
-        size: 160,
-        cell: ({ row }) => (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => onSelectUser(row.original)}
-            className="gap-1.5"
-            aria-label={`View Vacations for ${row.original.userFullName}`}
-          >
-            <Calendar className="text-muted-foreground h-3.5 w-3.5" aria-hidden="true" />
-            View Vacations
-            {row.original.pendingCount > 0 && (
-              <span
-                className="bg-tone-warning-text ml-0.5 inline-flex h-2 w-2 rounded-full"
-                aria-hidden="true"
-              />
-            )}
-          </Button>
-        ),
+        size: 155,
+        cell: ({ row }) => {
+          const hasPending = row.original.pendingCount > 0;
+          return (
+            <Button
+              type="button"
+              size="sm"
+              variant={hasPending ? "default" : "outline"}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectUser(row.original);
+              }}
+              className="gap-1.5 whitespace-nowrap"
+              aria-label={`Review leave for ${row.original.userFullName}`}
+            >
+              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Review leave
+            </Button>
+          );
+        },
       }
     );
 
@@ -233,25 +303,39 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
   }, [onSelectUser, showWindowDays]);
 
   return (
-    <GlassCard className="p-4">
-      {header && <div className="border-line-subtle mb-4 border-b pb-4">{header}</div>}
-      <p className="text-muted-foreground mb-3 text-sm">
-        Used and reserved totals include all counted days of requests that match the filters.{" "}
-        {showWindowDays &&
-          "The range total counts only approved and pending leave days within the selected dates. "}
-        Vacation balance shows the days currently available.
-      </p>
-      <DataTable
-        data={userSummaries}
-        server={server}
-        pageSize={LEAVE_REQUESTS_PAGE_SIZE}
-        columns={columns}
-        toolbarActions={toolbar}
-        storageKey="table-visibility-leave-users"
-        getRowId={(row) => row.userId.toString()}
-        mobileCard={USER_LEAVE_SUMMARY_CARD}
-        onRowClick={(row) => onSelectUser(row)}
-      />
-    </GlassCard>
+    <div className="border-line-subtle bg-card overflow-hidden rounded-2xl border shadow-xs">
+      {header}
+      <div className="p-4">
+        <DataTable
+          data={userSummaries}
+          server={server}
+          pageSize={LEAVE_REQUESTS_PAGE_SIZE}
+          columns={columns}
+          toolbarActions={toolbar}
+          storageKey="table-visibility-leave-users"
+          getRowId={(row) => row.userId.toString()}
+          mobileCard={USER_LEAVE_SUMMARY_CARD}
+          onRowClick={(row) => onSelectUser(row)}
+        />
+      </div>
+      {userSummaries.length > 0 && (
+        <div className="border-line-subtle bg-muted/40 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs tabular-nums sm:px-5">
+          <span>
+            Showing{" "}
+            <strong className="text-foreground font-semibold">{userSummaries.length}</strong>{" "}
+            {userSummaries.length === 1 ? "employee" : "employees"}
+          </span>
+          <div className="flex items-center gap-4 font-mono">
+            <span>
+              <strong className="text-foreground font-semibold">{totalRequestsSum}</strong> requests
+            </span>
+            <span>
+              <strong className="text-foreground font-semibold">{totalVacationDaysSum}d</strong>{" "}
+              vacation
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
