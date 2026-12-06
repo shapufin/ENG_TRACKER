@@ -74,8 +74,17 @@ describe("HoursLogDataTable", () => {
     expect(expandBtn).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("5h total")).toBeInTheDocument();
 
+    // No duplicate standalone Expand/Collapse button
+    expect(screen.queryByRole("button", { name: /^(Expand|Collapse)$/i })).not.toBeInTheDocument();
+
+    // Group checkbox uses human-readable date + count, not raw internal key
+    expect(
+      screen.getByRole("checkbox", { name: "Select all 2 entries in 15/11/2026 (2 blocks)" })
+    ).toBeInTheDocument();
+
     // Singleton row is flat
-    expect(screen.getByText("2026-11-14")).toBeInTheDocument();
+    const singletonCell = screen.getByText("2026-11-14");
+    expect(singletonCell.closest("tr")).not.toHaveAttribute("data-group-child");
     // Child rows of collapsed group are not rendered yet
     expect(screen.queryByText("2026-11-15")).not.toBeInTheDocument();
 
@@ -83,9 +92,13 @@ describe("HoursLogDataTable", () => {
     expect(screen.getByText("Filtered total (3 blocks)")).toBeInTheDocument();
     expect(screen.getAllByText("6.5h").length).toBeGreaterThanOrEqual(1);
 
-    // Expand reveals child rows
+    // Expand reveals child rows marked as group children
     fireEvent.click(expandBtn);
-    expect(screen.getAllByText("2026-11-15")).toHaveLength(2);
+    const childCells = screen.getAllByText("2026-11-15");
+    expect(childCells).toHaveLength(2);
+    for (const cell of childCells) {
+      expect(cell.closest("tr")).toHaveAttribute("data-group-child", "true");
+    }
   });
 
   it("auto-expands multi-block groups that contain a pending entry", () => {

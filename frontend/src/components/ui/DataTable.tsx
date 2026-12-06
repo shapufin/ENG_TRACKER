@@ -28,6 +28,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
+  CornerDownRight,
   ChevronsRight,
   ArrowUpDown,
   ArrowUp,
@@ -131,6 +132,7 @@ interface DataTableProps<TData extends RowData> {
   /** Opt-in grouped-by-day presentation (collapses multi-row groups with flat singletons). */
   grouped?: {
     getGroupKey: (row: TData) => string;
+    getGroupLabel?: (rows: AppRow<TData>[]) => string;
     isGroupDefaultExpanded?: (rows: AppRow<TData>[]) => boolean;
     renderGroupRow: (ctx: {
       key: string;
@@ -440,9 +442,10 @@ export const DataTable = function DataTable<TData extends RowData>({
       <tr
         key={row.id}
         data-state={isSelected ? "selected" : undefined}
+        data-group-child={isChild ? "true" : undefined}
         className={cn(
           "group/row focus-visible:ring-ring/60 transition-colors focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
-          isChild && "bg-muted/20",
+          isChild && "bg-muted/30",
           isSelected && "bg-primary/10",
           onRowClick && "cursor-pointer",
           getRowClassName ? getRowClassName(row.original) : "hover:bg-table-hover"
@@ -479,14 +482,29 @@ export const DataTable = function DataTable<TData extends RowData>({
             />
           </td>
         )}
-        {row.getVisibleCells().map((cell) =>
-          cell.column.id === "actions" && actionsInPill ? (
-            <td key={cell.id} className="relative w-0 px-0 py-0 align-middle">
-              <RowActionsPill>
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </RowActionsPill>
-            </td>
+        {row.getVisibleCells().map((cell, cellIndex) => {
+          if (cell.column.id === "actions" && actionsInPill) {
+            return (
+              <td key={cell.id} className="relative w-0 px-0 py-0 align-middle">
+                <RowActionsPill>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </RowActionsPill>
+              </td>
+            );
+          }
+
+          const renderedContent = cell.column.columnDef.meta?.truncate ? (
+            <span
+              className="block min-w-0 truncate"
+              style={{ maxWidth: cell.column.columnDef.size ?? DEFAULT_COLUMN_SIZE }}
+            >
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </span>
           ) : (
+            flexRender(cell.column.columnDef.cell, cell.getContext())
+          );
+
+          return (
             <td
               key={cell.id}
               className={cn(
@@ -507,19 +525,20 @@ export const DataTable = function DataTable<TData extends RowData>({
                   : undefined
               }
             >
-              {cell.column.columnDef.meta?.truncate ? (
-                <span
-                  className="block truncate"
-                  style={{ maxWidth: cell.column.columnDef.size ?? DEFAULT_COLUMN_SIZE }}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </span>
+              {isChild && cellIndex === 0 ? (
+                <div className="flex min-w-0 items-center gap-2 pl-2">
+                  <CornerDownRight
+                    className="text-muted-foreground/60 h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {renderedContent}
+                </div>
               ) : (
-                flexRender(cell.column.columnDef.cell, cell.getContext())
+                renderedContent
               )}
             </td>
-          )
-        )}
+          );
+        })}
       </tr>
     );
   };
@@ -540,6 +559,7 @@ export const DataTable = function DataTable<TData extends RowData>({
           : 0;
         const allGroupSelected = selectedCount > 0 && selectedCount === group.rows.length;
         const someGroupSelected = selectedCount > 0 && selectedCount < group.rows.length;
+        const groupLabel = grouped.getGroupLabel ? grouped.getGroupLabel(group.rows) : group.key;
         const checkboxCell = enableRowSelection ? (
           <td className="w-10 px-4 py-3 text-center align-middle">
             <Checkbox
@@ -548,7 +568,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                 const next = Boolean(value);
                 for (const r of group.rows) r.toggleSelected(next);
               }}
-              aria-label={`Select all entries in group ${group.key}`}
+              aria-label={`Select all ${group.rows.length} entries in ${groupLabel}`}
               disabled={rowSelectionDisabled}
             />
           </td>
