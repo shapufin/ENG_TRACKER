@@ -5,6 +5,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { DataTable } from "@/components/ui/DataTable";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
+import { TABLE_ROW_HOVER_CLASS } from "@/components/ui/tableStyles";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import { HoursLogWorkspaceToolbar, type FacetOption } from "./HoursLogWorkspaceToolbar";
@@ -88,6 +89,8 @@ export const HoursLogDataTable = <
     return {
       getGroupKey: (row: T) =>
         getGroupKey ? getGroupKey(row) : `${String(row.user ?? "me")}:${row.date}`,
+      getGroupLabel: (rows: { original: T }[]) =>
+        `${formatDateDDMMYYYY(rows[0].original.date)} (${rows.length} blocks)`,
       isGroupDefaultExpanded: (rows: { original: T }[]) =>
         rows.some((r) => r.original.status === "pending"),
       renderGroupRow: ({
@@ -115,24 +118,30 @@ export const HoursLogDataTable = <
         return (
           <tr
             key={key}
-            className="bg-muted/35 hover:bg-muted/50 border-border/60 border-b transition-colors"
+            data-group-expanded={isExpanded ? "true" : "false"}
+            className={cn("bg-muted/45", TABLE_ROW_HOVER_CLASS)}
           >
             {checkboxCell}
-            <td colSpan={colSpan} className="px-4 py-2.5">
+            <td colSpan={colSpan} className="px-4 py-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     aria-expanded={isExpanded}
                     aria-label={`${isExpanded ? "Collapse" : "Expand"} ${items.length} blocks on ${dateLabel}`}
                     onClick={toggle}
-                    className="focus-visible:ring-ring text-foreground inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-hidden"
+                    className="focus-visible:ring-focus text-foreground hover:bg-background/60 inline-flex min-h-9 items-center gap-2 rounded-md px-2 py-1 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
                   >
-                    {isExpanded ? (
-                      <ChevronDown className="text-muted-foreground h-4 w-4" />
-                    ) : (
-                      <ChevronRight className="text-muted-foreground h-4 w-4" />
-                    )}
+                    <span
+                      className="border-border/70 bg-background/80 text-muted-foreground inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border"
+                      aria-hidden="true"
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      )}
+                    </span>
                     <span className="tabular-nums">{dateLabel}</span>
                     <span className="text-primary bg-primary/10 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums">
                       {items.length} blocks
@@ -150,18 +159,9 @@ export const HoursLogDataTable = <
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {renderGroupActions?.(items)}
-                  <button
-                    type="button"
-                    onClick={toggle}
-                    className={cn(
-                      "text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded px-2 py-1 text-xs font-medium focus-visible:ring-2 focus-visible:outline-hidden"
-                    )}
-                  >
-                    {isExpanded ? "Collapse" : "Expand"}
-                  </button>
-                </div>
+                {renderGroupActions ? (
+                  <div className="flex items-center gap-2">{renderGroupActions(items)}</div>
+                ) : null}
               </div>
             </td>
           </tr>
