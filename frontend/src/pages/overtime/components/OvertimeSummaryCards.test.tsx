@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { OvertimeSummaryCards } from "./OvertimeSummaryCards";
 
 describe("OvertimeSummaryCards", () => {
-  it("renders all five summary stats with tabular-nums values", () => {
+  it("renders a collapsed disclosure by default and reveals all five stats when expanded", () => {
     const { container } = render(
       <OvertimeSummaryCards
         summary={{
@@ -12,9 +12,20 @@ describe("OvertimeSummaryCards", () => {
           approved_hours: 30,
           pending_hours: 10,
           rejected_hours: 2,
+          carried_hours: 3,
         }}
       />
     );
+
+    const toggle = screen.getByRole("button", { name: /account monthly summary/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByRole("button", { name: /\+3h carried from last month/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("TOTAL HOURS")).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     for (const label of [
       "TOTAL HOURS",
@@ -46,7 +57,8 @@ describe("OvertimeSummaryCards", () => {
         }}
       />
     );
-    const grid = container.firstElementChild as HTMLElement;
+    fireEvent.click(screen.getByRole("button", { name: /account monthly summary/i }));
+    const grid = container.querySelector(".grid") as HTMLElement;
     expect(grid).toHaveClass("grid-cols-2", "lg:grid-cols-5");
     expect(grid).not.toHaveClass("md:grid-cols-5");
   });
@@ -63,7 +75,7 @@ describe("OvertimeSummaryCards", () => {
         }}
       />
     );
-
+    fireEvent.click(screen.getByRole("button", { name: /account monthly summary/i }));
     expect(container.querySelectorAll('[class*="bg-tone-"]').length).toBeGreaterThanOrEqual(5);
   });
 
@@ -84,7 +96,7 @@ describe("OvertimeSummaryCards", () => {
         }}
       />
     );
-
+    fireEvent.click(screen.getByRole("button", { name: /account monthly summary/i }));
     expect(container.querySelectorAll('[data-testid="stat-card-progress-fill"]')).toHaveLength(0);
   });
 
@@ -102,6 +114,7 @@ describe("OvertimeSummaryCards", () => {
       />
     );
 
+    fireEvent.click(screen.getByRole("button", { name: /account monthly summary/i }));
     const fills = container.querySelectorAll('[data-testid="stat-card-progress-fill"]');
     expect(fills).toHaveLength(5);
     expect((fills[2] as HTMLElement).style.width).toBe("75%"); // approved_hours / total_hours

@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import { StatCard, STAT_CARD_MICRO_LABEL, type StatCardProps } from "@/components/ui/StatCard";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toneFillClass, toneSurfaceClass, toneTextClass } from "@/components/ui/tone";
-import { Clock, FileText, CheckCircle, AlertCircle, XCircle } from "lucide-react";
+import { ChevronDown, Clock, FileText, CheckCircle, AlertCircle, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const summaryKeys = [
   "total_hours",
@@ -103,46 +104,75 @@ export const OvertimeSummaryCards: React.FC<OvertimeSummaryCardsProps> = ({
   summary,
   isTeamLeader,
 }) => {
+  const [open, setOpen] = useState(false);
   if (!summary) return null;
-  const totalHours = summary.total_hours || 0;
-  const totalEntries = summary.total_entries || 0;
+  const totalHours = Number(summary.total_hours) || 0;
+  const totalEntries = Number(summary.total_entries) || 0;
+  const approvedHours = Number(summary.approved_hours) || 0;
+  const pendingHours = Number(summary.pending_hours) || 0;
+  const rejectedHours = Number(summary.rejected_hours) || 0;
   // The API sends decimals as strings; coerce before comparing or formatting.
   const carriedHours = Number(summary.carried_hours) || 0;
   const progressByKey: Record<(typeof summaryKeys)[number], number | undefined> = {
     total_hours: isTeamLeader ? (totalHours > 0 ? 100 : 0) : undefined,
     total_entries: isTeamLeader ? (totalEntries > 0 ? 100 : 0) : undefined,
-    approved_hours:
-      isTeamLeader && totalHours > 0 ? (summary.approved_hours / totalHours) * 100 : undefined,
-    pending_hours:
-      isTeamLeader && totalHours > 0 ? (summary.pending_hours / totalHours) * 100 : undefined,
-    rejected_hours:
-      isTeamLeader && totalHours > 0 ? (summary.rejected_hours / totalHours) * 100 : undefined,
+    approved_hours: isTeamLeader && totalHours > 0 ? (approvedHours / totalHours) * 100 : undefined,
+    pending_hours: isTeamLeader && totalHours > 0 ? (pendingHours / totalHours) * 100 : undefined,
+    rejected_hours: isTeamLeader && totalHours > 0 ? (rejectedHours / totalHours) * 100 : undefined,
   };
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-5 [&>:last-child:nth-child(odd)]:col-span-2 lg:[&>:last-child:nth-child(odd)]:col-span-1">
-      {summaryKeys.map((k, i) => {
-        const cfg = SUMMARY_CONFIG[k];
-        return (
-          <StatCard
-            key={k}
-            label={SUMMARY_LABELS[k]}
-            labelClassName={STAT_CARD_MICRO_LABEL}
-            value={
-              <>
-                <AnimatedNumber value={summary[k]} decimals={k.endsWith("_hours") ? 2 : 0} />
-                {k === "total_hours" && carriedHours > 0 && <CarriedBadge hours={carriedHours} />}
-              </>
-            }
-            icon={cfg.icon}
-            glow={cfg.glow}
-            iconColorClass={cfg.iconColorClass}
-            iconWellClass={cfg.iconWellClass}
-            delay={i * 0.05}
-            progressPercent={progressByKey[k]}
-            progressColorClass={cfg.progressColorClass}
+    <div className="border-border/80 bg-card/60 rounded-xl border px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="focus-visible:ring-ring text-foreground inline-flex items-center gap-2 rounded-md text-xs font-medium focus-visible:ring-2 focus-visible:outline-hidden"
+        >
+          <ChevronDown
+            className={cn(
+              "text-muted-foreground h-4 w-4 transition-transform",
+              open && "rotate-180"
+            )}
           />
-        );
-      })}
+          <span>Account monthly summary</span>
+          <span className="text-muted-foreground tabular-nums">
+            ({Number(totalHours.toFixed(2))}h total · {Number(approvedHours.toFixed(2))}h approved ·{" "}
+            {Number(rejectedHours.toFixed(2))}h rejected)
+          </span>
+        </button>
+        {carriedHours > 0 && <CarriedBadge hours={carriedHours} />}
+      </div>
+
+      {open && (
+        <div className="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-5 [&>:last-child:nth-child(odd)]:col-span-2 lg:[&>:last-child:nth-child(odd)]:col-span-1">
+          {summaryKeys.map((k, i) => {
+            const cfg = SUMMARY_CONFIG[k];
+            return (
+              <StatCard
+                key={k}
+                label={SUMMARY_LABELS[k]}
+                labelClassName={STAT_CARD_MICRO_LABEL}
+                value={
+                  <>
+                    <AnimatedNumber value={summary[k]} decimals={k.endsWith("_hours") ? 2 : 0} />
+                    {k === "total_hours" && carriedHours > 0 && (
+                      <CarriedBadge hours={carriedHours} />
+                    )}
+                  </>
+                }
+                icon={cfg.icon}
+                glow={cfg.glow}
+                iconColorClass={cfg.iconColorClass}
+                iconWellClass={cfg.iconWellClass}
+                delay={i * 0.05}
+                progressPercent={progressByKey[k]}
+                progressColorClass={cfg.progressColorClass}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

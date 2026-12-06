@@ -1,73 +1,132 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeAll } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { HoursLogDataTable } from "./HoursLogDataTable";
+import type { AppColumnDef } from "@/components/ui/tableTypes";
 
-vi.mock("@/components/ui/DataTable", () => ({
-  DataTable: ({
-    data,
-    onRowClick,
-  }: {
-    data: { id: number; status: string }[];
-    onRowClick?: (row: { id: number; status: string }) => void;
-  }) => (
-    <ul>
-      {data.map((r) => (
-        <li key={r.id} onClick={() => onRowClick?.(r)}>{`row-${r.id}`}</li>
-      ))}
-    </ul>
-  ),
-}));
-
-const data = [
-  { id: 1, status: "pending" },
-  { id: 2, status: "approved" },
-  { id: 3, status: "approved" },
-];
-
-describe("HoursLogDataTable status chips", () => {
-  it("filters rows by status, shows counts, and clears hidden selection", () => {
-    const onRowSelectionChange = vi.fn();
-    render(
-      <HoursLogDataTable
-        columns={[]}
-        data={data}
-        rowSelection={{ "1": true }}
-        onRowSelectionChange={onRowSelectionChange}
-        storageKey="t"
-      />
-    );
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
-    const approved = screen.getByRole("button", { name: /Approved/ });
-    expect(approved).toHaveTextContent("2");
-    expect(approved).toHaveAttribute("aria-pressed", "false");
-
-    fireEvent.click(approved);
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["row-2", "row-3"]);
-    expect(screen.getByRole("button", { name: /Approved/ })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    expect(onRowSelectionChange).toHaveBeenCalledWith({});
-
-    fireEvent.click(screen.getByRole("button", { name: /Approved/ }));
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
-  });
+beforeAll(() => {
+  if (typeof globalThis.ResizeObserver === "undefined") {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
 });
 
-describe("HoursLogDataTable row tap", () => {
-  it("passes the tapped row to onRowClick", () => {
-    const onRowClick = vi.fn();
+interface Row {
+  id: number;
+  date: string;
+  user: number;
+  status: string;
+  hours: number;
+}
+
+const columns: AppColumnDef<Row>[] = [
+  { id: "date", accessorKey: "date", header: "Date", meta: { priority: 1 } },
+  { id: "hours", accessorKey: "hours", header: "Hours", meta: { priority: 1 } },
+  { id: "status", accessorKey: "status", header: "Status", meta: { priority: 1 } },
+];
+
+const data: Row[] = [
+  { id: 41, date: "2026-11-15", user: 1, status: "approved", hours: 2 },
+  { id: 42, date: "2026-11-15", user: 1, status: "approved", hours: 3 },
+  { id: 43, date: "2026-11-14", user: 1, status: "approved", hours: 1.5 },
+];
+
+const baseToolbar = {
+  viewMode: "grouped" as const,
+  onViewModeChange: vi.fn(),
+  groupedCount: 2,
+  allCount: 3,
+  filteredHours: 6.5,
+  filteredBlocks: 3,
+  filteredDays: 2,
+  search: "",
+  onSearchChange: vi.fn(),
+  searchPlaceholder: "Search...",
+  status: null,
+  onStatusChange: vi.fn(),
+  statusCounts: { all: 3, pending: 1, approved: 2, rejected: 0 },
+  payroll: null,
+  onPayrollChange: vi.fn(),
+  facetKeys: [],
+  onFacetKeysChange: vi.fn(),
+  onClearFacet: vi.fn(),
+  activeFilterCount: 0,
+  onResetFilters: vi.fn(),
+};
+
+describe("HoursLogDataTable", () => {
+  it("groups multi-block days collapsed by default, expands children, and shows filtered total", () => {
     render(
       <HoursLogDataTable
-        columns={[]}
+        columns={columns}
         data={data}
         rowSelection={{}}
         onRowSelectionChange={vi.fn()}
-        storageKey="t"
-        onRowClick={onRowClick}
+        storageKey="test-hours-table"
+        workspaceToolbar={baseToolbar}
       />
     );
-    fireEvent.click(screen.getByText("row-2"));
-    expect(onRowClick).toHaveBeenCalledWith(data[1]);
+
+    // Multi-block approved day summary row is present and collapsed by default
+    const expandBtn = screen.getByRole("button", { name: /Expand 2 blocks on 15\/11\/2026/i });
+    expect(expandBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("5h total")).toBeInTheDocument();
+
+    // Singleton row is flat
+    expect(screen.getByText("2026-11-14")).toBeInTheDocument();
+    // Child rows of collapsed group are not rendered yet
+    expect(screen.queryByText("2026-11-15")).not.toBeInTheDocument();
+
+    // Totals footer displays once
+    expect(screen.getByText("Filtered total (3 blocks)")).toBeInTheDocument();
+    expect(screen.getAllByText("6.5h").length).toBeGreaterThanOrEqual(1);
+
+    // Expand reveals child rows
+    fireEvent.click(expandBtn);
+    expect(screen.getAllByText("2026-11-15")).toHaveLength(2);
+  });
+
+  it("auto-expands multi-block groups that contain a pending entry", () => {
+    const withPending: Row[] = [
+      { id: 41, date: "2026-11-15", user: 1, status: "pending", hours: 2 },
+      { id: 42, date: "2026-11-15", user: 1, status: "approved", hours: 3 },
+    ];
+    render(
+      <HoursLogDataTable
+        columns={columns}
+        data={withPending}
+        rowSelection={{}}
+        onRowSelectionChange={vi.fn()}
+        storageKey="test-hours-table-pending"
+        workspaceToolbar={baseToolbar}
+      />
+    );
+
+    const collapseBtn = screen.getByRole("button", {
+      name: /Collapse 2 blocks on 15\/11\/2026/i,
+    });
+    expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByText("2026-11-15")).toHaveLength(2);
+  });
+
+  it("renders all rows flat in 'all' mode and triggers onRowClick", () => {
+    const onRowClick = vi.fn();
+    render(
+      <HoursLogDataTable
+        columns={columns}
+        data={data}
+        rowSelection={{}}
+        onRowSelectionChange={vi.fn()}
+        storageKey="test-hours-table-all"
+        onRowClick={onRowClick}
+        workspaceToolbar={{ ...baseToolbar, viewMode: "all" }}
+      />
+    );
+
+    expect(screen.getAllByText("2026-11-15")).toHaveLength(2);
+    fireEvent.click(screen.getByText("2026-11-14"));
+    expect(onRowClick).toHaveBeenCalledWith(data[2]);
   });
 });

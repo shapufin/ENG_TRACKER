@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
@@ -9,11 +9,16 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 export const usePhoneRecordDetail = <T>() => {
   const isPhone = useMediaQuery(MOBILE_CARD_QUERY);
   const [record, setRecord] = useState<T | null>(null);
+  const openRecord = useCallback((row: T) => setRecord(row), []);
+  const onRowClick = useMemo(() => (isPhone ? openRecord : undefined), [isPhone, openRecord]);
+  const onOpenChange = useCallback((open: boolean) => {
+    if (!open) setRecord(null);
+  }, []);
+
   return {
     record,
-    onRowClick: isPhone ? (row: T) => setRecord(row) : undefined,
-    onOpenChange: (open: boolean) => {
-      if (!open) setRecord(null);
-    },
+    openRecord,
+    onRowClick,
+    onOpenChange,
   };
 };

@@ -12,7 +12,7 @@
  * { status: string } for helpers that check pending status).
  */
 import React from "react";
-import { Check, X, Pencil, Trash2 } from "lucide-react";
+import { Check, Eye, X, Pencil, Trash2 } from "lucide-react";
 import { RowActions, type RowAction } from "@/components/ui/RowActions";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 
@@ -65,6 +65,7 @@ export const createCrudActionsColumn = <T extends WithIdAndStatus>(config: {
   onReject: (id: number) => void;
   onEdit: (row: T) => void;
   onDelete: (id: number) => void;
+  onView?: (row: T) => void;
   canEdit?: (row: T) => boolean;
   canDelete?: (row: T) => boolean;
 }): AppColumnDef<T> => ({
@@ -74,6 +75,13 @@ export const createCrudActionsColumn = <T extends WithIdAndStatus>(config: {
   cell: ({ row }) => {
     const { id, status } = row.original;
     const actions: RowAction[] = [];
+    if (config.onView) {
+      actions.push({
+        label: `View ${id}`,
+        icon: Eye,
+        onClick: () => config.onView!(row.original),
+      });
+    }
     if (status === "pending" && config.canApprove) {
       actions.push(
         {

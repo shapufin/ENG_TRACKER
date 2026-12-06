@@ -1,23 +1,17 @@
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useStandbyQueries } from "@/hooks/useStandbyQueries";
 import { standbyService } from "@/services/standbyService";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/layout/PageShell";
 import { LoadingCard } from "@/components/ui/LoadingCard";
 import { ErrorCard } from "@/components/ui/ErrorCard";
-import { Plus, CalendarDays } from "lucide-react";
+import { Plus, CalendarDays, Check, X, Trash2 } from "lucide-react";
 import type { StandbyLog } from "@/types";
 import { RecordDetailModal } from "@/components/team/RecordDetailModal";
 import { usePhoneRecordDetail } from "@/components/team/usePhoneRecordDetail";
 import { useBulkOperations } from "@/hooks/useBulkOperations";
-import {
-  collapseSameDayStandbyLogs,
-  selectedRecordIds,
-  type DayGroupedStandbyLog,
-  type StandbyDaySegment,
-} from "@/lib/standbyDayGroups";
-import { StandbySegmentPicker } from "@/components/standby/StandbySegmentPicker";
 import { toast } from "sonner";
+import { isPastMonth } from "@/lib/date-format-utils";
 import { useStandbyForm } from "./hooks/useStandbyForm";
 import { useStandbyColumns } from "./hooks/useStandbyColumns";
 import { StandbyFormDialog } from "./components/StandbyFormDialog";
@@ -30,6 +24,9 @@ import { HoursLogDataTable } from "@/pages/hours_logs/components/HoursLogDataTab
 import { DateRangeHistoryButton } from "@/pages/hours_logs/components/DateRangeHistoryButton";
 import { HoursLogBulkActionBar } from "@/pages/hours_logs/components/HoursLogDialogs";
 import { HoursLogConfirmDialogs } from "@/pages/hours_logs/components/HoursLogConfirmDialogs";
+import { HoursLogKpiStrip } from "@/pages/hours_logs/components/HoursLogKpiStrip";
+import { useHoursLogWorkspace } from "@/pages/hours_logs/components/useHoursLogWorkspace";
+import { buildHoursLogDayGroups } from "@/pages/hours_logs/components/hoursLogDayGroups";
 
 const STANDBY_CARD = {
   title: "date",
@@ -85,8 +82,24 @@ export const StandbyPage: React.FC = () => {
     setCustomDateRange,
     openDelete,
     handleRejectClick,
+    markAddAnother,
+    clearAddAnother,
     queryCallbacks,
-  } = useHoursLogPageSetup({ setFormOpen, resetForm });
+  } = useHoursLogPageSetup({
+    setFormOpen,
+    resetForm,
+    onAddAnotherReset: () => {
+      setForm((prev) => ({
+        ...prev,
+        start_time: "",
+        end_time: "",
+        hours: "",
+        description: "",
+        client_ids: [],
+      }));
+      setFormErrors({});
+    },
+  });
 
   const {
     logs,
@@ -127,68 +140,206 @@ export const StandbyPage: React.FC = () => {
     isAdmin,
     updateMutation,
     createMutation,
+    onValidationFail: clearAddAnother,
   });
 
-  const displayLogs = React.useMemo(() => collapseSameDayStandbyLogs(logs || []), [logs]);
+  const [dayMutationPending, setDayMutationPending] = useState(false);
 
   // A bundled day is several records: one call covers them all, and a failure is said out loud.
-  const runForDay = (request: Promise<unknown>, verb: string, onDone?: () => void) => {
-    request
-      .then(() => {
-        onDone?.();
-        return refetchStandbyData();
-      })
-      .catch(() =>
-        toast.error(`Could not ${verb} this day`, {
-          description: "Nothing may have changed. Refresh and try again.",
+  const runForDay = useCallback(
+    (request: Promise<unknown>, verb: string, onDone?: () => void) => {
+      setDayMutationPending(true);
+      request
+        .then(() => {
+          onDone?.();
+          return refetchStandbyData();
         })
-      );
-  };
+        .catch(() => {
+          toast.error(`Could not ${verb} this day`, {
+            description: "Nothing may have changed. Refresh and try again.",
+          });
+          return refetchStandbyData();
+        })
+        .finally(() => setDayMutationPending(false));
+    },
+    [refetchStandbyData]
+  );
 
-  const [pickedDay, setPickedDay] = React.useState<DayGroupedStandbyLog | null>(null);
-  const handleEdit = (log: StandbyLog) => {
-    const day = log as DayGroupedStandbyLog;
-    if (day.segments && day.segments.length > 1) setPickedDay(day);
-    else openEdit(log);
-  };
-  const editSegment = (segment: StandbyDaySegment) => {
-    if (!pickedDay) return;
-    openEdit({
-      ...pickedDay,
-      segments: undefined,
-      segment_ids: undefined,
-      id: segment.id,
-      start_time: segment.start_time ?? undefined,
-      end_time: segment.end_time ?? undefined,
-      hours: segment.hours,
-      status: segment.status,
-    } as StandbyLog);
-    setPickedDay(null);
-  };
+  const [dayDeleteIds, setDayDeleteIds] = useState<number[] | null>(null);
+  const [dayRejectIds, setDayRejectIds] = useState<number[] | null>(null);
 
-  const handleApprove = (id: number) => {
-    const target = displayLogs.find((l) => l.id === id);
-    if (target?.segment_ids && target.segment_ids.length > 1) {
-      const pendingIds = target.segments
-        ? target.segments.filter((s) => s.status === "pending").map((s) => s.id)
-        : target.segment_ids;
-      if (pendingIds.length > 0) {
-        runForDay(standbyService.bulkApprove(pendingIds), "approve");
-      }
-    } else {
-      approveMutation.mutate(id);
-    }
-  };
+  // Leaf row actions always target the exact segment ID.
+  const { mutate: approveMutate } = approveMutation;
+  const handleLeafApprove = useCallback((id: number) => approveMutate(id), [approveMutate]);
+  const handleLeafReject = useCallback(
+    (id: number) => {
+      setDayRejectIds(null);
+      handleRejectClick(id);
+    },
+    [handleRejectClick]
+  );
+  const handleLeafDelete = useCallback(
+    (id: number) => {
+      setDayDeleteIds(null);
+      openDelete(id);
+    },
+    [openDelete]
+  );
 
   const columns = useStandbyColumns(
     canViewTeamData,
     canApprove,
-    handleApprove,
-    handleRejectClick,
-    handleEdit,
-    openDelete,
+    handleLeafApprove,
+    handleLeafReject,
+    openEdit,
+    handleLeafDelete,
     isAdmin,
-    isSuperuser
+    isSuperuser,
+    detail.openRecord
+  );
+
+  const clearSelection = useCallback(() => setRowSelection({}), [setRowSelection]);
+
+  const workspace = useHoursLogWorkspace<StandbyLog>({
+    logs: logs ?? [],
+    getHours: useCallback((r: StandbyLog) => Number(r.hours) || 0, []),
+    getDate: useCallback((r: StandbyLog) => r.date, []),
+    getStatus: useCallback((r: StandbyLog) => r.status, []),
+    getPayrollCode: useCallback(
+      (r: StandbyLog) =>
+        r.is_carried_over ? "next_month" : r.requested_period_label ? "same_month" : "unassigned",
+      []
+    ),
+    getFacetKey: useCallback((r: StandbyLog) => {
+      const day = new Date(r.date + "T00:00:00").getDay();
+      return day === 0 || day === 6 ? "weekend" : "weekday";
+    }, []),
+    getFacetLabel: useCallback((k: string) => (k === "weekend" ? "Weekend" : "Weekday"), []),
+    matchesSearch: useCallback(
+      (r: StandbyLog, q: string) =>
+        [r.description, r.user_full_name, r.user_name]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(q)),
+      []
+    ),
+    onScopeReset: clearSelection,
+  });
+
+  // Prune selection to IDs still present in filteredLogs after refetch.
+  useEffect(() => {
+    if (typeof setRowSelection !== "function") return;
+    const validIds = new Set(workspace.filteredLogs.map((l) => String(l.id)));
+    setRowSelection((prev) => {
+      const keys = Object.keys(prev ?? {});
+      if (keys.every((k) => validIds.has(k))) return prev;
+      const next: Record<string, true> = {};
+      for (const k of keys) if (validIds.has(k) && prev[k]) next[k] = true;
+      return next;
+    });
+  }, [workspace.filteredLogs, setRowSelection]);
+
+  // Count raw records per user:date so filtered multi-block days never offer whole-day mutations.
+  const rawDayCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of logs ?? []) {
+      const k = `${String(r.user ?? "me")}:${r.date}`;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return counts;
+  }, [logs]);
+
+  const groupedCount = useMemo(
+    () =>
+      buildHoursLogDayGroups(workspace.filteredLogs, {
+        getId: (r) => r.id,
+        getDate: (r) => r.date,
+        getUserId: (r) => r.user ?? "me",
+        getHours: (r) => Number(r.hours) || 0,
+        getStatus: (r) => r.status,
+      }).length,
+    [workspace.filteredLogs]
+  );
+
+  const selectedIds = useMemo(() => {
+    const valid = new Set(workspace.filteredLogs.map((l) => l.id));
+    return Object.keys(rowSelection)
+      .filter((k) => rowSelection[k])
+      .map(Number)
+      .filter((id) => valid.has(id));
+  }, [rowSelection, workspace.filteredLogs]);
+
+  const renderGroupActions = useCallback(
+    (items: StandbyLog[]) => {
+      const key = `${String(items[0].user ?? "me")}:${items[0].date}`;
+      const rawCountForDay = rawDayCounts.get(key) ?? items.length;
+      if (items.length < rawCountForDay) return null;
+
+      const pendingIds = items.filter((r) => r.status === "pending").map((r) => r.id);
+      const canDeleteAll = items.every(
+        (r) => isSuperuser || r.status === "pending" || !isPastMonth(r.date)
+      );
+
+      return (
+        <div className="flex items-center gap-1">
+          {canApprove && pendingIds.length > 0 && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                disabled={dayMutationPending}
+                onClick={() => runForDay(standbyService.bulkApprove(pendingIds), "approve")}
+              >
+                <Check className="mr-1 h-3 w-3" />
+                Approve day
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                disabled={dayMutationPending}
+                onClick={() => {
+                  setDayRejectIds(pendingIds);
+                  setRejectReason("");
+                  setRejectOpen(true);
+                }}
+              >
+                <X className="mr-1 h-3 w-3" />
+                Reject day
+              </Button>
+            </>
+          )}
+          {canDeleteAll && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:text-destructive h-7 px-2 text-xs"
+              disabled={dayMutationPending}
+              onClick={() => {
+                setDayDeleteIds(items.map((r) => r.id));
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2 className="mr-1 h-3 w-3" />
+              Delete day
+            </Button>
+          )}
+        </div>
+      );
+    },
+    [
+      rawDayCounts,
+      canApprove,
+      isSuperuser,
+      dayMutationPending,
+      runForDay,
+      setRejectReason,
+      setRejectOpen,
+      setDeleteOpen,
+    ]
   );
 
   if (isLoading) return <LoadingCard rows={4} className="min-h-[300px]" />;
@@ -200,44 +351,28 @@ export const StandbyPage: React.FC = () => {
       />
     );
 
+  const rawCount = logs.length;
+  const blockLabel = `${rawCount} loaded ${rawCount === 1 ? "block" : "blocks"}`;
+  const weekendCount = logs.filter((l) => {
+    const d = new Date(l.date + "T00:00:00").getDay();
+    return d === 0 || d === 6;
+  }).length;
+
   return (
     <PageShell
       title="Standby"
       subtitle={
         customDateRange
-          ? `Showing ${customDateRange.from} to ${customDateRange.to}`
-          : "Showing current month"
+          ? `Showing ${customDateRange.from} to ${customDateRange.to} · ${blockLabel}`
+          : `Showing current month · ${blockLabel}`
       }
       actions={
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <DateRangeHistoryButton customDateRange={customDateRange} onApply={setCustomDateRange} />
-          <Button
-            variant="outline"
-            onClick={() => {
-              resetWeeklyForm();
-              setWeeklyOpen(true);
-            }}
-          >
-            <CalendarDays className="mr-2 h-4 w-4" /> Generate Weekly
-          </Button>
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" /> Add Entry
-          </Button>
-        </div>
-      }
-    >
-      <HoursLogBulkActionBar
-        selectedCount={Object.keys(rowSelection).length}
-        onClear={() => setRowSelection({})}
-        onDelete={() => setBulkDeleteOpen(true)}
-        isPending={bulkDeleteMutation.isPending}
-      />
-
-      <HoursLogDataTable
-        toolbarActions={
           <HoursLogExportButtons
             logs={logs}
             filename="standby-logs"
+            variant="menu"
             onFetchAll={async () => {
               const all = await standbyService.downloadAllLogs(dateParams);
               return userId ? all.filter((l) => l.user === userId) : all;
@@ -247,24 +382,76 @@ export const StandbyPage: React.FC = () => {
               await standbyService.exportCsv(exportParams);
             }}
           />
-        }
+          <Button
+            variant="outline"
+            size="control"
+            onClick={() => {
+              resetWeeklyForm();
+              setWeeklyOpen(true);
+            }}
+          >
+            <CalendarDays className="mr-2 h-4 w-4" /> Generate Weekly
+          </Button>
+          <Button size="control" onClick={openCreate}>
+            <Plus className="mr-2 h-4 w-4" /> Add Entry
+          </Button>
+        </div>
+      }
+    >
+      <HoursLogKpiStrip
+        kpis={workspace.kpis}
+        totalLabel="Total standby"
+        totalSubtext={`${weekendCount} weekend ${weekendCount === 1 ? "block" : "blocks"}`}
+        mixLabel="Weekday / Weekend"
+        statusFilter={workspace.status}
+        facetKeys={workspace.facetKeys}
+        onClearStatus={() => workspace.setStatus(null)}
+        onToggleStatus={workspace.toggleStatus}
+        onToggleFacet={workspace.toggleFacetKeys}
+      />
+
+      <HoursLogBulkActionBar
+        selectedCount={selectedIds.length}
+        onClear={clearSelection}
+        onDelete={() => setBulkDeleteOpen(true)}
+        isPending={bulkDeleteMutation.isPending}
+      />
+
+      <HoursLogDataTable
         columns={columns}
-        data={displayLogs}
+        data={workspace.filteredLogs}
         rowSelection={rowSelection}
         onRowSelectionChange={setRowSelection}
         storageKey="table-visibility-standby-page"
         mobileCard={STANDBY_CARD}
         onRowClick={detail.onRowClick}
-        {...(canApprove && {
-          searchColumn: "user_full_name",
-          searchPlaceholder: "Search by employee...",
-        })}
-      />
-
-      <StandbySegmentPicker
-        day={pickedDay}
-        onPick={editSegment}
-        onClose={() => setPickedDay(null)}
+        renderGroupActions={renderGroupActions}
+        workspaceToolbar={{
+          viewMode: workspace.viewMode,
+          onViewModeChange: workspace.setViewMode,
+          groupedCount,
+          allCount: workspace.filteredLogs.length,
+          filteredHours: workspace.filteredStats.hours,
+          filteredBlocks: workspace.filteredStats.blocks,
+          filteredDays: workspace.filteredStats.days,
+          search: workspace.search,
+          onSearchChange: workspace.setSearch,
+          searchPlaceholder: "Search notes or employee...",
+          status: workspace.status,
+          onStatusChange: workspace.setStatus,
+          statusCounts: workspace.statusCounts,
+          payroll: workspace.payroll,
+          onPayrollChange: workspace.setPayroll,
+          facetKeys: workspace.facetKeys,
+          onFacetKeysChange: workspace.setFacetKeys,
+          onClearFacet: () => workspace.setFacetKeys([]),
+          activeFacetChipLabel:
+            workspace.facetKeys.length > 0
+              ? `Day: ${workspace.facetKeys.map((k) => (k === "weekend" ? "Weekend" : "Weekday")).join(", ")}`
+              : undefined,
+          activeFilterCount: workspace.activeFilterCount,
+          onResetFilters: workspace.resetFilters,
+        }}
       />
 
       <RecordDetailModal
@@ -275,7 +462,10 @@ export const StandbyPage: React.FC = () => {
 
       <StandbyFormDialog
         open={formOpen}
-        onOpenChange={setFormOpen}
+        onOpenChange={(open) => {
+          if (!open) clearAddAnother?.();
+          setFormOpen(open);
+        }}
         editing={!!editing}
         editingLog={editing}
         isAdmin={isAdmin}
@@ -286,6 +476,9 @@ export const StandbyPage: React.FC = () => {
         previewHours={previewHours}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
         onSubmit={handleSubmit}
+        onSaveAndAddAnother={markAddAnother}
+        loadedLogs={logs}
+        currentUserId={userId ?? undefined}
         onFormChange={setForm}
         onFormErrorsChange={setFormErrors}
       />
@@ -325,45 +518,54 @@ export const StandbyPage: React.FC = () => {
 
       <HoursLogConfirmDialogs
         deleteOpen={deleteOpen}
-        setDeleteOpen={setDeleteOpen}
-        deleteTitle="Delete Entry"
-        deleteDescription="Delete this standby entry?"
-        onDelete={() => {
-          if (!deletingId) return;
-          const target = displayLogs.find((l) => l.id === deletingId);
-          if (target?.segment_ids && target.segment_ids.length > 1) {
-            runForDay(standbyService.bulkDelete(target.segment_ids), "delete", () =>
-              setDeleteOpen(false)
-            );
-          } else {
-            deleteMutation.mutate(deletingId);
-          }
+        setDeleteOpen={(open) => {
+          setDeleteOpen(open);
+          if (!open) setDayDeleteIds(null);
         }}
-        deleteIsConfirming={deleteMutation.isPending}
+        deleteTitle={
+          dayDeleteIds && dayDeleteIds.length > 1 ? "Delete Day Entries" : "Delete Entry"
+        }
+        deleteDescription={
+          dayDeleteIds && dayDeleteIds.length > 1
+            ? `Delete all ${dayDeleteIds.length} standby entries for this day?`
+            : "Delete this standby entry?"
+        }
+        onDelete={() => {
+          if (dayDeleteIds && dayDeleteIds.length > 0) {
+            runForDay(standbyService.bulkDelete(dayDeleteIds), "delete", () => {
+              setDeleteOpen(false);
+              setDayDeleteIds(null);
+            });
+            return;
+          }
+          if (deletingId) deleteMutation.mutate(deletingId);
+        }}
+        deleteIsConfirming={deleteMutation.isPending || dayMutationPending}
         bulkDeleteOpen={bulkDeleteOpen}
         setBulkDeleteOpen={setBulkDeleteOpen}
-        selectedCount={Object.keys(rowSelection).length}
+        selectedCount={selectedIds.length}
         onBulkDelete={() => {
-          const allIds = selectedRecordIds(displayLogs, rowSelection);
-          if (allIds.length > 0) bulkDeleteMutation.mutate(allIds);
+          if (selectedIds.length > 0) bulkDeleteMutation.mutate(selectedIds);
         }}
         bulkDeleteIsConfirming={bulkDeleteMutation.isPending}
         rejectOpen={rejectOpen}
-        setRejectOpen={setRejectOpen}
+        setRejectOpen={(open) => {
+          setRejectOpen(open);
+          if (!open) setDayRejectIds(null);
+        }}
         rejectReason={rejectReason}
         onRejectReasonChange={setRejectReason}
         onReject={() => {
-          if (!rejectingId) return;
-          const target = displayLogs.find((l) => l.id === rejectingId);
-          if (target?.segment_ids && target.segment_ids.length > 1) {
-            runForDay(standbyService.bulkReject(target.segment_ids, rejectReason), "reject", () =>
-              setRejectOpen(false)
-            );
-          } else {
-            rejectMutation.mutate({ id: rejectingId, reason: rejectReason });
+          if (dayRejectIds && dayRejectIds.length > 0) {
+            runForDay(standbyService.bulkReject(dayRejectIds, rejectReason), "reject", () => {
+              setRejectOpen(false);
+              setDayRejectIds(null);
+            });
+            return;
           }
+          if (rejectingId) rejectMutation.mutate({ id: rejectingId, reason: rejectReason });
         }}
-        rejectIsConfirming={rejectMutation.isPending}
+        rejectIsConfirming={rejectMutation.isPending || dayMutationPending}
       />
     </PageShell>
   );
