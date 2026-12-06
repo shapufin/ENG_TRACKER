@@ -1,56 +1,60 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { LeaveToolbarFilters } from "./LeaveFilterBar";
-import { StatusChips } from "./filterBarParts";
+import { LeaveWorkspaceToolbar } from "./LeaveFilterBar";
 
-describe("Leave status chips", () => {
-  it("shows a chip per status with counts and selects one on click", () => {
-    const onStatusChange = vi.fn();
+describe("LeaveWorkspaceToolbar", () => {
+  const renderToolbar = (
+    overrides: Partial<React.ComponentProps<typeof LeaveWorkspaceToolbar>> = {}
+  ) =>
     render(
-      <StatusChips
-        filterStatus="all"
-        onStatusChange={onStatusChange}
-        counts={{ total: 9, pending: 4, approved: 3, rejected: 2 }}
-      />
-    );
-    const pending = screen.getByRole("button", { name: /pending/i });
-    expect(pending).toHaveTextContent("4");
-    expect(screen.getByRole("button", { name: /^all/i, pressed: true })).toHaveTextContent("9");
-    fireEvent.click(pending);
-    expect(onStatusChange).toHaveBeenCalledWith("pending");
-  });
-});
-
-describe("LeaveToolbarFilters", () => {
-  const renderFilters = (onTypeChange = vi.fn()) =>
-    render(
-      <LeaveToolbarFilters
+      <LeaveWorkspaceToolbar
+        viewMode="by_user"
+        onViewModeChange={vi.fn()}
+        employeeCount={4}
+        totalRecordCount={9}
+        filteredRecordCount={9}
         searchQuery=""
         onSearchChange={vi.fn()}
+        filterStatus="all"
+        onStatusChange={vi.fn()}
         filterType="all"
-        onTypeChange={onTypeChange}
-        filterUser="all"
-        onUserChange={vi.fn()}
+        onTypeChange={vi.fn()}
+        statusCounts={{ total: 9, pending: 4, approved: 3, rejected: 2 }}
+        typeCounts={{ vacation: 6, sick: 2, recovery_holiday: 1 }}
         dateFrom=""
-        onDateFromChange={vi.fn()}
         dateTo=""
-        onDateToChange={vi.fn()}
+        onDateRangeChange={vi.fn()}
+        lowBalanceOnly={false}
+        onClearLowBalance={vi.fn()}
+        onResetFilters={vi.fn()}
+        {...overrides}
       />
     );
 
-  it("offers search, type, user and date range as toolbar controls", () => {
-    renderFilters();
-    expect(screen.getByPlaceholderText("Search by user...")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /all types/i, pressed: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /vacation/i, pressed: false })).toBeInTheDocument();
-    expect(screen.getByText("All Users")).toBeInTheDocument();
-    expect(screen.getByText("Select date range")).toBeInTheDocument();
+  it("renders view tabs, search, status/type selects, and date range popover trigger", () => {
+    renderToolbar();
+    expect(screen.getByRole("button", { name: /by employee/i, pressed: true })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /all requests/i, pressed: false })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Search leave requests")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filter by status")).toBeInTheDocument();
+    expect(screen.getByLabelText("Filter by leave type")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /filter date range/i })).toBeInTheDocument();
   });
 
-  it("selects the type filter from visible chips", () => {
-    const onTypeChange = vi.fn();
-    renderFilters(onTypeChange);
-    fireEvent.click(screen.getByRole("button", { name: /vacation/i }));
-    expect(onTypeChange).toHaveBeenCalledWith("vacation");
+  it("switches view mode when clicking All Requests tab", () => {
+    const onViewModeChange = vi.fn();
+    renderToolbar({ onViewModeChange });
+    fireEvent.click(screen.getByRole("button", { name: /all requests/i }));
+    expect(onViewModeChange).toHaveBeenCalledWith("all");
+  });
+
+  it("shows active filter summary and reset button when filters are active", () => {
+    const onResetFilters = vi.fn();
+    renderToolbar({ filterStatus: "pending", totalRecordCount: 4, onResetFilters });
+    expect(screen.getByText(/4 matching requests/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /reset filters/i }));
+    expect(onResetFilters).toHaveBeenCalledTimes(1);
   });
 });

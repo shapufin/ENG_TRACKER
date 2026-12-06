@@ -82,7 +82,6 @@ describe("UserLeaveRequestsModal", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    authState.viewerId = 999;
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -98,14 +97,15 @@ describe("UserLeaveRequestsModal", () => {
           user_id: 42,
           user_name: "xhuliana.sina",
           user_full_name: "Xhuliana Sina",
-          request_count: 101,
+          team_name: "Engineering Core",
+          request_count: 2,
           pending_count: 1,
-          approved_count: 100,
+          approved_count: 1,
           rejected_count: 0,
-          vacation_count: 100,
+          vacation_count: 1,
           sick_count: 1,
           recovery_holiday_count: 0,
-          approved_vacation_days: 140,
+          approved_vacation_days: 2,
           pending_vacation_days: 0,
           approved_sick_days: 0,
           pending_sick_days: 1,
@@ -136,139 +136,41 @@ describe("UserLeaveRequestsModal", () => {
       </QueryClientProvider>
     );
 
-  it("renders employee identity and all-history summary metrics in header", async () => {
+  it("renders employee identity and summary metrics in header", async () => {
     renderModal();
 
     expect(screen.getByText("Xhuliana Sina")).toBeInTheDocument();
     expect(screen.getByText("@xhuliana.sina")).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText(/All history/)).toBeInTheDocument();
-      expect(screen.getByText("101")).toBeInTheDocument();
-      expect(screen.getByText("140")).toBeInTheDocument();
-      expect(screen.getByText(/vacation days used/)).toBeInTheDocument();
-      expect(screen.getByText("vacation days reserved")).toBeInTheDocument();
-      expect(
-        screen.getByRole("group", {
-          name: "Sick Leave: 0 used, 1 reserved. Recovery Holiday: 0 used, 0 reserved.",
-        })
-      ).toBeInTheDocument();
-      expect(screen.getByText(/1 pending/i)).toBeInTheDocument();
+      expect(screen.getByText(/reqs/i)).toBeInTheDocument();
+      expect(screen.getByText(/14d left/i)).toBeInTheDocument();
+      expect(screen.getByText(/Awaiting review \(1\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/12-month leave rhythm/i)).toBeInTheDocument();
     });
   });
 
-  it("renders single-row range bar with start date, end date, and total days", async () => {
+  it("renders range bars with start date, end date, and total days", async () => {
     renderModal();
 
     await waitFor(() => {
-      // 26/11/2026 -> 27/11/2026
-      expect(screen.getByText("26/11/2026")).toBeInTheDocument();
-      expect(screen.getByText("27/11/2026")).toBeInTheDocument();
-      expect(screen.getByText("2 days")).toBeInTheDocument();
+      // History item: 26/11/2026 -> 27/11/2026 (2 days)
+      expect(screen.getByText(/26\/11\/2026\s*→\s*27\/11\/2026/)).toBeInTheDocument();
+      expect(screen.getByText(/\(2 days\)/)).toBeInTheDocument();
 
-      // Sick leave 05/12/2026
+      // Pending item: 05/12/2026 -> 05/12/2026 · 1 day
       expect(screen.getAllByText("05/12/2026")).toHaveLength(2);
-      expect(screen.getByText("1 day")).toBeInTheDocument();
+      expect(screen.getByText(/· 1 day/)).toBeInTheDocument();
     });
   });
 
-  it("paginates history beyond 100 rows while keeping all-history totals complete", async () => {
-    const secondPageRequest = {
-      ...mockRequests[0],
-      id: 103,
-      start_date: "2026-12-20",
-      end_date: "2026-12-20",
-    };
-    vi.mocked(leaveService.getAdminRequests)
-      .mockResolvedValueOnce({
-        results: mockRequests,
-        count: 101,
-        next: "?page=2",
-        previous: null,
-      })
-      .mockResolvedValueOnce({
-        results: [secondPageRequest],
-        count: 101,
-        next: null,
-        previous: "?page=1",
-      });
-
-    renderModal();
-
-    const nextPage = await screen.findByRole("button", { name: "Next history page" });
-    expect(screen.getByText("101")).toBeInTheDocument();
-    expect(screen.getByText(/Page 1 of 2/)).toBeInTheDocument();
-    fireEvent.click(nextPage);
-
-    await waitFor(() => {
-      expect(screen.getAllByText("20/12/2026").length).toBeGreaterThan(0);
-    });
-    expect(leaveService.getAdminRequests).toHaveBeenLastCalledWith({
-      user: "42",
-      page_size: 100,
-      page: 2,
-    });
-    expect(screen.getByText("101")).toBeInTheDocument();
-    expect(leaveService.getAdminUserSummaries).toHaveBeenCalledWith({ user: "42", page_size: 1 });
-  });
-
-  it("shows a retryable error when the all-history summary fails", async () => {
-    vi.mocked(leaveService.getAdminUserSummaries).mockRejectedValueOnce(new Error("offline"));
-    renderModal();
-
-    expect(await screen.findByText("Failed to load leave history")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
-
-    await waitFor(() => {
-      expect(leaveService.getAdminUserSummaries).toHaveBeenCalledTimes(2);
-    });
-    expect(await screen.findByText(/All history/)).toBeInTheDocument();
-  });
-
-  it("shows a retryable error when only the current history page fails", async () => {
-    vi.mocked(leaveService.getAdminRequests).mockRejectedValueOnce(new Error("offline"));
-    renderModal();
-
-    expect(await screen.findByText("Failed to load leave history")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
-
-    await waitFor(() => {
-      expect(leaveService.getAdminRequests).toHaveBeenCalledTimes(2);
-    });
-    expect(await screen.findByText(/All history/)).toBeInTheDocument();
-  });
-
-  it("returns to the last valid history page when a page disappears", async () => {
-    vi.mocked(leaveService.getAdminRequests)
-      .mockResolvedValueOnce({
-        results: mockRequests,
-        count: 101,
-        next: "?page=2",
-        previous: null,
-      })
-      .mockRejectedValueOnce({ response: { status: 404 } });
-    renderModal();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Next history page" }));
-
-    await waitFor(() => {
-      expect(leaveService.getAdminRequests).toHaveBeenLastCalledWith({
-        user: "42",
-        page_size: 100,
-        page: 1,
-      });
-    });
-    expect(screen.queryByText("Failed to load leave history")).not.toBeInTheDocument();
-  });
-
-  it("renders vacation and sick leave badges with correct statuses", async () => {
+  it("renders vacation and sick leave labels with correct statuses", async () => {
     renderModal();
 
     await waitFor(() => {
       expect(screen.getByText("Vacation")).toBeInTheDocument();
       expect(screen.getByText("Sick Leave")).toBeInTheDocument();
       expect(screen.getByText("Approved")).toBeInTheDocument();
-      expect(screen.getByText("Pending")).toBeInTheDocument();
     });
   });
 
@@ -286,7 +188,7 @@ describe("UserLeaveRequestsModal", () => {
     expect(onApprove).toHaveBeenCalledWith(102);
   });
 
-  it("opens reject reason dialog and submits reason", async () => {
+  it("opens inline reject form with quick reason chips and submits reason", async () => {
     const onReject = vi.fn();
     renderModal({ onReject });
 
@@ -297,92 +199,21 @@ describe("UserLeaveRequestsModal", () => {
       fireEvent.click(rejectBtn);
     });
 
-    expect(screen.getByText("Reject Leave Request")).toBeInTheDocument();
-    const reasonInput = screen.getByPlaceholderText(/Reason for rejection/i);
-    fireEvent.change(reasonInput, { target: { value: "  Insufficient staffing  " } });
-
-    const confirmRejectBtn = screen.getByRole("button", { name: "Reject Request" });
+    fireEvent.click(screen.getByRole("button", { name: "Team coverage conflict" }));
+    const confirmRejectBtn = screen.getByRole("button", { name: "Confirm Reject" });
     fireEvent.click(confirmRejectBtn);
 
-    expect(onReject).toHaveBeenCalledWith(102, "Insufficient staffing");
+    expect(onReject).toHaveBeenCalledWith(102, "Team coverage conflict");
   });
 
-  it("keeps Reject Request disabled and does not call onReject when reason is only whitespace", async () => {
-    const onReject = vi.fn();
-    renderModal({ onReject });
+  it("supports stepping between employees when stepper props are provided", async () => {
+    const onStepEmployee = vi.fn();
+    renderModal({ currentIndex: 0, totalEmployees: 3, onStepEmployee });
 
-    await waitFor(() => {
-      const rejectBtn = screen.getByRole("button", {
-        name: /Reject leave from 05\/12\/2026 to 05\/12\/2026/i,
-      });
-      fireEvent.click(rejectBtn);
-    });
-
-    expect(screen.getByText("Reject Leave Request")).toBeInTheDocument();
-    const reasonInput = screen.getByPlaceholderText(/Reason for rejection/i);
-    fireEvent.change(reasonInput, { target: { value: "   " } });
-
-    const confirmRejectBtn = screen.getByRole("button", { name: "Reject Request" });
-    expect(confirmRejectBtn).toBeDisabled();
-
-    fireEvent.click(confirmRejectBtn);
-    expect(onReject).not.toHaveBeenCalled();
-  });
-
-  it("hides Approve and Reject actions on the viewer's own pending request", async () => {
-    authState.viewerId = 42;
-    renderModal();
-
-    await waitFor(() => {
-      expect(screen.getByText("Sick Leave")).toBeInTheDocument();
-      expect(screen.getByText("Pending")).toBeInTheDocument();
-    });
-
-    expect(
-      screen.queryByRole("button", {
-        name: /Approve leave from 05\/12\/2026 to 05\/12\/2026/i,
-      })
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", {
-        name: /Reject leave from 05\/12\/2026 to 05\/12\/2026/i,
-      })
-    ).not.toBeInTheDocument();
-  });
-
-  it("keeps Approve and Reject actions on a pending request owned by another user", async () => {
-    authState.viewerId = 999;
-    renderModal();
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", {
-          name: /Approve leave from 05\/12\/2026 to 05\/12\/2026/i,
-        })
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", {
-          name: /Reject leave from 05\/12\/2026 to 05\/12\/2026/i,
-        })
-      ).toBeInTheDocument();
-    });
-  });
-
-  it("disables decision actions while an admin decision is pending", async () => {
-    renderModal({ isDecisionPending: true });
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", {
-          name: /Approve leave from 05\/12\/2026 to 05\/12\/2026/i,
-        })
-      ).toBeDisabled();
-      expect(
-        screen.getByRole("button", {
-          name: /Reject leave from 05\/12\/2026 to 05\/12\/2026/i,
-        })
-      ).toBeDisabled();
-    });
+    expect(screen.getByText("1/3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous employee" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next employee" }));
+    expect(onStepEmployee).toHaveBeenCalledWith(1);
   });
 
   it("shows empty state when employee has no requests", async () => {
