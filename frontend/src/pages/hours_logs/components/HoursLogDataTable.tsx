@@ -1,81 +1,213 @@
 import React from "react";
 import type { RowSelectionState, OnChangeFn } from "@tanstack/react-table";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DataTable } from "@/components/ui/DataTable";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
-import { FilterChipRow } from "@/components/ui/FilterChipRow";
+import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
+import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
+import { cn } from "@/lib/utils";
+import { HoursLogWorkspaceToolbar, type FacetOption } from "./HoursLogWorkspaceToolbar";
+import {
+  formatHoursValue,
+  type HoursLogPayrollFilter,
+  type HoursLogStatusFilter,
+  type HoursLogViewMode,
+} from "./useHoursLogWorkspace";
 
-interface HoursLogDataTableProps<T extends { id: number; status?: string }> {
+export interface HoursLogWorkspaceToolbarConfig {
+  viewMode: HoursLogViewMode;
+  onViewModeChange: (mode: HoursLogViewMode) => void;
+  groupedCount: number;
+  allCount: number;
+  filteredHours: number;
+  filteredBlocks: number;
+  filteredDays: number;
+  search: string;
+  onSearchChange: (value: string) => void;
+  searchPlaceholder: string;
+  status: HoursLogStatusFilter;
+  onStatusChange: (status: HoursLogStatusFilter) => void;
+  statusCounts: { all: number; pending: number; approved: number; rejected: number };
+  payroll: HoursLogPayrollFilter;
+  onPayrollChange: (payroll: HoursLogPayrollFilter) => void;
+  facetLabel?: string;
+  facetOptions?: FacetOption[];
+  facetKeys: string[];
+  onFacetKeysChange: (keys: string[]) => void;
+  onClearFacet: () => void;
+  activeFacetChipLabel?: string;
+  activeFilterCount: number;
+  onResetFilters: () => void;
+}
+
+interface HoursLogDataTableProps<
+  T extends { id: number; date: string; status?: string; hours?: number | string },
+> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   columns: any[];
   data: T[];
   rowSelection: RowSelectionState;
   onRowSelectionChange: OnChangeFn<RowSelectionState>;
   storageKey: string;
-  searchColumn?: string;
-  searchPlaceholder?: string;
-  /** Extra toolbar controls rendered on the same row as Search and Columns. */
-  toolbarActions?: React.ReactNode;
   /** Phone card layout (below 768px); pages opt in by naming their column ids. */
   mobileCard?: DataTableCardSpec;
   /** Row/card tap (the pages open the record detail on phones only). */
   onRowClick?: (row: T) => void;
+  /** Workspace toolbar configuration; if omitted, renders a simple Status chip fallback. */
+  workspaceToolbar?: HoursLogWorkspaceToolbarConfig;
+  /** Group key builder for Grouped by Day mode (defaults to `user:date`). */
+  getGroupKey?: (row: T) => string;
+  /** Optional actions rendered at the end of a multi-block group summary row. */
+  renderGroupActions?: (rows: T[]) => React.ReactNode;
 }
 
-const STATUS_OPTIONS = [
-  { value: "pending", label: "Pending" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
-] as const;
-
-export const HoursLogDataTable = <T extends { id: number; status?: string }>({
+export const HoursLogDataTable = <
+  T extends { id: number; date: string; user?: number; status?: string; hours?: number | string },
+>({
   columns,
   data,
   rowSelection,
   onRowSelectionChange,
   storageKey,
-  searchColumn,
-  searchPlaceholder,
-  toolbarActions,
   mobileCard,
   onRowClick,
+  workspaceToolbar,
+  getGroupKey,
+  renderGroupActions,
 }: HoursLogDataTableProps<T>) => {
-  const [status, setStatus] = React.useState<string | null>(null);
-  const options = STATUS_OPTIONS.map((o) => ({
-    ...o,
-    count: data.filter((r) => r.status === o.value).length,
-  }));
-  const rows = status ? data.filter((r) => r.status === status) : data;
+  const isGrouped = workspaceToolbar?.viewMode === "grouped";
 
-  // Selection must never reference rows the filter hides (bulk delete would act on them).
-  const toggleStatus = (value: string) => {
-    setStatus((current) => (current === value ? null : value));
-    onRowSelectionChange({});
-  };
+  const totalHours = React.useMemo(
+    () => Math.round(data.reduce((sum, row) => sum + (Number(row.hours) || 0), 0) * 100) / 100,
+    [data]
+  );
+
+  const groupedConfig = React.useMemo(() => {
+    if (!isGrouped) return undefined;
+    return {
+      getGroupKey: (row: T) =>
+        getGroupKey ? getGroupKey(row) : `${String(row.user ?? "me")}:${row.date}`,
+      isGroupDefaultExpanded: (rows: { original: T }[]) =>
+        rows.some((r) => r.original.status === "pending"),
+      renderGroupRow: ({
+        key,
+        rows: groupRows,
+        isExpanded,
+        toggle,
+        colSpan,
+        checkboxCell,
+      }: {
+        key: string;
+        rows: { original: T }[];
+        isExpanded: boolean;
+        toggle: () => void;
+        colSpan: number;
+        checkboxCell: React.ReactNode;
+      }) => {
+        const items = groupRows.map((r) => r.original);
+        const groupHours =
+          Math.round(items.reduce((s, r) => s + (Number(r.hours) || 0), 0) * 100) / 100;
+        const statuses = new Set(items.map((r) => r.status).filter(Boolean));
+        const onlyStatus = statuses.size === 1 ? Array.from(statuses)[0] : null;
+        const dateLabel = formatDateDDMMYYYY(items[0].date);
+
+        return (
+          <tr
+            key={key}
+            className="bg-muted/35 hover:bg-muted/50 border-border/60 border-b transition-colors"
+          >
+            {checkboxCell}
+            <td colSpan={colSpan} className="px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    aria-label={`${isExpanded ? "Collapse" : "Expand"} ${items.length} blocks on ${dateLabel}`}
+                    onClick={toggle}
+                    className="focus-visible:ring-ring text-foreground inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-hidden"
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="text-muted-foreground h-4 w-4" />
+                    ) : (
+                      <ChevronRight className="text-muted-foreground h-4 w-4" />
+                    )}
+                    <span className="tabular-nums">{dateLabel}</span>
+                    <span className="text-primary bg-primary/10 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums">
+                      {items.length} blocks
+                    </span>
+                  </button>
+
+                  <span className="text-foreground font-mono text-xs font-semibold tabular-nums">
+                    {formatHoursValue(groupHours)}h total
+                  </span>
+
+                  {onlyStatus ? (
+                    <StatusBadge variant={onlyStatus as StatusVariant} appearance="plain" />
+                  ) : (
+                    <span className="text-muted-foreground text-xs font-medium">Mixed status</span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {renderGroupActions?.(items)}
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    className={cn(
+                      "text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded px-2 py-1 text-xs font-medium focus-visible:ring-2 focus-visible:outline-hidden"
+                    )}
+                  >
+                    {isExpanded ? "Collapse" : "Expand"}
+                  </button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        );
+      },
+    };
+  }, [isGrouped, getGroupKey, renderGroupActions]);
+
+  const totalCols = columns.length + 1;
 
   return (
     <GlassCard delay={0} className="p-4">
-      <div className="border-line-subtle mb-4 border-b pb-4">
-        <FilterChipRow
-          label="Status"
-          options={options}
-          selected={status ? [status] : []}
-          onToggle={toggleStatus}
-        />
-      </div>
       <DataTable
         columns={columns}
-        data={rows}
+        data={data}
         enableRowSelection
         rowSelection={rowSelection}
         onRowSelectionChange={onRowSelectionChange}
+        onPageChange={() => onRowSelectionChange({})}
         enableColumnVisibility
         storageKey={storageKey}
         getRowId={(row) => row.id.toString()}
-        toolbarActions={toolbarActions}
         mobileCard={mobileCard}
         onRowClick={onRowClick}
-        {...(searchColumn && { searchColumn, searchPlaceholder })}
+        grouped={groupedConfig}
+        renderToolbar={
+          workspaceToolbar
+            ? (columnsMenu) => (
+                <HoursLogWorkspaceToolbar {...workspaceToolbar} columnsMenu={columnsMenu} />
+              )
+            : undefined
+        }
+        tableFooter={
+          <tr>
+            <td colSpan={totalCols} className="px-4 py-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground font-medium">
+                  Filtered total ({data.length} {data.length === 1 ? "block" : "blocks"})
+                </span>
+                <span className="text-foreground font-mono font-semibold tabular-nums">
+                  {formatHoursValue(totalHours)}h
+                </span>
+              </div>
+            </td>
+          </tr>
+        }
       />
     </GlassCard>
   );

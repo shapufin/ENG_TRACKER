@@ -6,6 +6,9 @@ interface UseHoursLogQueryCallbacksOptions {
   setRejectOpen: (v: boolean) => void;
   setRejectingId: (v: number | null) => void;
   setRejectReason: (v: string) => void;
+  consumeAddAnother?: () => boolean;
+  clearAddAnother?: () => void;
+  onAddAnotherReset?: () => void;
 }
 
 export const useHoursLogQueryCallbacks = ({
@@ -16,12 +19,23 @@ export const useHoursLogQueryCallbacks = ({
   setRejectOpen,
   setRejectingId,
   setRejectReason,
+  consumeAddAnother,
+  clearAddAnother,
+  onAddAnotherReset,
 }: UseHoursLogQueryCallbacksOptions) => ({
   onCreateSuccess: () => {
+    if (consumeAddAnother?.() && onAddAnotherReset) {
+      onAddAnotherReset();
+      return;
+    }
     setFormOpen(false);
     resetForm();
   },
+  onCreateError: () => {
+    clearAddAnother?.();
+  },
   onUpdateSuccess: () => {
+    consumeAddAnother?.();
     setFormOpen(false);
     resetForm();
   },

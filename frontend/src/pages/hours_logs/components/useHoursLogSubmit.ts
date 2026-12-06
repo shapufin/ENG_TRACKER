@@ -11,6 +11,7 @@ interface UseHoursLogSubmitOptions<T extends { id: number }> {
   updateMutation: { mutate: (args: { id: number; payload: any }) => void };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   createMutation: { mutate: (payload: any) => void };
+  onValidationFail?: () => void;
 }
 
 export const useHoursLogSubmit =
@@ -22,11 +23,15 @@ export const useHoursLogSubmit =
     isAdmin,
     updateMutation,
     createMutation,
+    onValidationFail,
   }: UseHoursLogSubmitOptions<T>) =>
   // fallow-ignore-next-line complexity
   (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      onValidationFail?.();
+      return;
+    }
     const payload = buildPayload();
     if (editing) updateMutation.mutate({ id: editing.id, payload });
     else {

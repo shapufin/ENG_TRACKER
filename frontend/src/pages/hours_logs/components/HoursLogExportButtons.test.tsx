@@ -95,4 +95,32 @@ describe("HoursLogExportButtons", () => {
     expect(actionRow).toBeInTheDocument();
     expect(actionRow?.className).toContain("flex-wrap");
   });
+
+  it("renders a single Export menu trigger across all viewports when variant='menu'", async () => {
+    const onExportCsv = vi.fn().mockResolvedValue(undefined);
+    const onFetchAll = vi.fn().mockResolvedValue(logs);
+    render(
+      <HoursLogExportButtons
+        logs={logs}
+        filename="ot"
+        variant="menu"
+        onFetchAll={onFetchAll}
+        onExportCsv={onExportCsv}
+      />
+    );
+
+    const trigger = screen.getByRole("button", { name: "Export" });
+    expect(trigger).not.toHaveClass("md:hidden");
+    expect(screen.queryByText("Export CSV")).not.toBeInTheDocument();
+
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /CSV/i }));
+    await waitFor(() => expect(onExportCsv).toHaveBeenCalled());
+    expect(exportData).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /JSON/i }));
+    await waitFor(() => expect(onFetchAll).toHaveBeenCalled());
+    expect(exportData).toHaveBeenCalledWith(logs, "ot", "json");
+  });
 });

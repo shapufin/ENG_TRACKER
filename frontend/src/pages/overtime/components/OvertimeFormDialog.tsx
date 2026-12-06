@@ -15,6 +15,8 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import { TimeHoursGrid } from "@/components/ui/TimeHoursGrid";
 import { UserSelectField } from "@/components/common/forms/UserSelectField";
 import { useFormFieldUpdater } from "@/components/common/forms/useFormFieldUpdater";
+import { HoursLogDurationControls } from "@/pages/hours_logs/components/HoursLogDurationControls";
+import { findOverlappingHoursLog } from "@/pages/hours_logs/components/hoursLogTimeUtils";
 import { usePlugins } from "@/context/PluginContext";
 import { usePluginPermissions } from "@/hooks/usePluginPermissions";
 import { getPluginComponent } from "@/plugins";
@@ -45,6 +47,9 @@ interface OvertimeFormDialogProps {
   previewNote?: string;
   isSubmitting: boolean;
   onSubmit: (e: React.FormEvent) => void;
+  onSaveAndAddAnother?: () => void;
+  loadedLogs?: OvertimeLog[];
+  currentUserId?: number;
   onFormChange: (form: {
     user: string;
     client: string;
@@ -79,6 +84,9 @@ export const OvertimeFormDialog: React.FC<OvertimeFormDialogProps> = ({
   previewNote,
   isSubmitting,
   onSubmit,
+  onSaveAndAddAnother,
+  loadedLogs = [],
+  currentUserId,
   onFormChange,
   onFormErrorsChange,
   editingLog,
@@ -130,6 +138,37 @@ export const OvertimeFormDialog: React.FC<OvertimeFormDialogProps> = ({
     return options;
   }, [clients, editing, editingLog]);
 
+  const overlap = useMemo(
+    () =>
+      findOverlappingHoursLog(loadedLogs, {
+        date: form.date,
+        startTime: form.start_time,
+        endTime: form.end_time,
+        editingId: editingLog?.id ?? null,
+        userId: isAdmin && form.user ? Number(form.user) : (editingLog?.user ?? currentUserId),
+      }),
+    [
+      loadedLogs,
+      form.date,
+      form.start_time,
+      form.end_time,
+      editingLog,
+      isAdmin,
+      form.user,
+      currentUserId,
+    ]
+  );
+
+  const overlapWarning = overlap
+    ? `Overlaps with loaded entry (${overlap.start_time?.slice(0, 5) ?? "--"}–${overlap.end_time?.slice(0, 5) ?? "--"}). Overlap check covers loaded entries only.`
+    : null;
+
+  const payrollLabel =
+    editing && editingLog
+      ? (editingLog.requested_period_label ??
+        (editingLog.is_carried_over ? "Next month" : "Same month"))
+      : "Assigned when submitted";
+
   return (
     <FormDialog
       mobileSheet
@@ -139,6 +178,18 @@ export const OvertimeFormDialog: React.FC<OvertimeFormDialogProps> = ({
       description="Record the overtime hours and supporting details."
       onSubmit={onSubmit}
       isSubmitting={isSubmitting}
+      extraFooterActions={
+        !editing && onSaveAndAddAnother ? (
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={onSaveAndAddAnother}
+          >
+            Save &amp; add another
+          </Button>
+        ) : undefined
+      }
     >
       <ModalSection title="Shift & client" columns={2}>
         {!editing && isAdmin && (
@@ -185,6 +236,16 @@ export const OvertimeFormDialog: React.FC<OvertimeFormDialogProps> = ({
         onStartTimeChange={(v) => updateField("start_time", v)}
         onEndTimeChange={(v) => updateField("end_time", v)}
       />
+      <HoursLogDurationControls
+        startTime={form.start_time}
+        endTime={form.end_time}
+        onEndTimeChange={(v) => updateField("end_time", v)}
+        overlapWarning={overlapWarning}
+      />
+      <div className="border-border/70 bg-muted/30 flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
+        <span className="text-muted-foreground font-medium">Payroll period</span>
+        <span className="text-foreground font-medium">{payrollLabel}</span>
+      </div>
       <ModalSection title="Evidence & notes" columns={1}>
         <div className="space-y-2">
           <Label>Evidence type</Label>

@@ -122,6 +122,25 @@ interface DataTableProps<TData extends RowData> {
   columnsMenuProps?: Partial<
     Pick<ColumnVisibilityMenuProps<RowData>, "size" | "icon" | "className">
   >;
+  /** Opt-in custom toolbar renderer receiving the Columns menu node. */
+  renderToolbar?: (columnsMenu: React.ReactNode) => React.ReactNode;
+  /** Opt-in table footer (`<tfoot>`) rendered below `<tbody>` when rows exist. */
+  tableFooter?: React.ReactNode;
+  /** Called after the user changes page (e.g. to clear page-scoped selection). */
+  onPageChange?: (pageIndex: number) => void;
+  /** Opt-in grouped-by-day presentation (collapses multi-row groups with flat singletons). */
+  grouped?: {
+    getGroupKey: (row: TData) => string;
+    isGroupDefaultExpanded?: (rows: AppRow<TData>[]) => boolean;
+    renderGroupRow: (ctx: {
+      key: string;
+      rows: AppRow<TData>[];
+      isExpanded: boolean;
+      toggle: () => void;
+      colSpan: number;
+      checkboxCell: React.ReactNode;
+    }) => React.ReactNode;
+  };
 }
 
 // fallow-ignore-next-line complexity
@@ -155,6 +174,10 @@ export const DataTable = function DataTable<TData extends RowData>({
   showColumnsMenu: showColumnsMenuProp = true,
   enableSorting = true,
   columnsMenuProps,
+  renderToolbar,
+  tableFooter,
+  onPageChange,
+  grouped,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = React.useState(initialSearch ?? "");
@@ -326,11 +349,58 @@ export const DataTable = function DataTable<TData extends RowData>({
     initialState: { pagination: { pageIndex: 0, pageSize } },
   });
 
+  const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({});
+  const toggleGroup = React.useCallback((key: string, defaultExpanded = false) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [key]: !(prev[key] ?? defaultExpanded),
+    }));
+  }, []);
+
   React.useEffect(() => {
     if (table.state.pagination.pageSize !== pageSize) table.setPageSize(pageSize);
   }, [table, pageSize]);
 
-  const rows = table.getRowModel().rows;
+  const sortedRowsForGrouping = grouped ? table.getSortedRowModel().rows : null;
+  const groupedPages = useMemo(() => {
+    if (!grouped || !sortedRowsForGrouping) return null;
+    const map = new Map<string, AppRow<TData>[]>();
+    for (const row of sortedRowsForGrouping) {
+      const k = grouped.getGroupKey(row.original);
+      const bucket = map.get(k);
+      if (bucket) bucket.push(row);
+      else map.set(k, [row]);
+    }
+    const groups = Array.from(map.entries()).map(([key, groupRows]) => ({
+      key,
+      rows: groupRows,
+    }));
+    const limit = Math.max(1, pageSize);
+    const pages: { key: string; rows: AppRow<TData>[] }[][] = [];
+    let cur: { key: string; rows: AppRow<TData>[] }[] = [];
+    let curCount = 0;
+    for (const g of groups) {
+      if (cur.length > 0 && curCount + g.rows.length > limit) {
+        pages.push(cur);
+        cur = [g];
+        curCount = g.rows.length;
+      } else {
+        cur.push(g);
+        curCount += g.rows.length;
+      }
+    }
+    if (cur.length > 0) pages.push(cur);
+    return pages;
+  }, [grouped, sortedRowsForGrouping, pageSize]);
+
+  const rawPageIndex = server ? server.page - 1 : table.state.pagination.pageIndex;
+  const clampedGroupedPageIndex = groupedPages
+    ? Math.min(rawPageIndex, Math.max(0, groupedPages.length - 1))
+    : rawPageIndex;
+  const currentPageGroups = groupedPages ? (groupedPages[clampedGroupedPageIndex] ?? []) : null;
+  const rows = currentPageGroups
+    ? currentPageGroups.flatMap((g) => g.rows)
+    : table.getRowModel().rows;
 
   // Entry-anchored like the mockup, clamped to the table's scroll container
   // (which clips the pill BEFORE the viewport — the card edge is ~50px inside
@@ -362,123 +432,150 @@ export const DataTable = function DataTable<TData extends RowData>({
   // The exhaustive-deps linter falsely flags these as "unnecessary" because it
   // cannot see through TanStack's row.getIsSelected() / row.getVisibleCells()
   // closures.
+  const totalCols = columns.length + (enableRowSelection ? 1 : 0);
+
+  const renderLeafRow = (row: AppRow<TData>, isChild = false) => {
+    const isSelected = enableRowSelection ? row.getIsSelected() : false;
+    return (
+      <tr
+        key={row.id}
+        data-state={isSelected ? "selected" : undefined}
+        className={cn(
+          "group/row focus-visible:ring-ring/60 transition-colors focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
+          isChild && "bg-muted/20",
+          isSelected && "bg-primary/10",
+          onRowClick && "cursor-pointer",
+          getRowClassName ? getRowClassName(row.original) : "hover:bg-table-hover"
+        )}
+        tabIndex={onRowClick ? 0 : undefined}
+        onMouseEnter={(event) => {
+          if (actionsInPill) {
+            pillEntryRef.current = { row: event.currentTarget, clientX: event.clientX };
+            applyPillOffset(event.currentTarget, event.clientX);
+          }
+          onRowMouseEnter?.(row.original);
+        }}
+        onMouseLeave={() => {
+          pillEntryRef.current = null;
+          onRowMouseLeave?.(row.original);
+        }}
+        onClick={() => onRowClick?.(row.original)}
+        onKeyDown={(event) => {
+          // Keys pressed on a checkbox or action button bubble here; only the row itself activates.
+          if (event.target !== event.currentTarget) return;
+          if (onRowClick && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            onRowClick(row.original);
+          }
+        }}
+      >
+        {enableRowSelection && (
+          <td className="w-10 px-4 py-3 text-center align-middle">
+            <Checkbox
+              checked={isSelected}
+              onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
+              aria-label="Select row"
+              disabled={rowSelectionDisabled}
+            />
+          </td>
+        )}
+        {row.getVisibleCells().map((cell) =>
+          cell.column.id === "actions" && actionsInPill ? (
+            <td key={cell.id} className="relative w-0 px-0 py-0 align-middle">
+              <RowActionsPill>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </RowActionsPill>
+            </td>
+          ) : (
+            <td
+              key={cell.id}
+              className={cn(
+                TABLE_BODY_CELL_CLASS,
+                cell.column.id === "actions" ? TABLE_ACTIONS_CELL_CLASS : TABLE_CELL_FIT_PX_CLASS
+              )}
+              title={cell.column.columnDef.meta?.truncate ? cellTitle(cell.getValue()) : undefined}
+              style={
+                cell.column.columnDef.size
+                  ? cell.column.id === "actions"
+                    ? { width: cell.column.columnDef.size }
+                    : isFlexColumn(cell.column.id, cell.column.columnDef.meta?.flex)
+                      ? { minWidth: cell.column.columnDef.size }
+                      : {
+                          width: cell.column.columnDef.size,
+                          maxWidth: cell.column.columnDef.size,
+                        }
+                  : undefined
+              }
+            >
+              {cell.column.columnDef.meta?.truncate ? (
+                <span
+                  className="block truncate"
+                  style={{ maxWidth: cell.column.columnDef.size ?? DEFAULT_COLUMN_SIZE }}
+                >
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </span>
+              ) : (
+                flexRender(cell.column.columnDef.cell, cell.getContext())
+              )}
+            </td>
+          )
+        )}
+      </tr>
+    );
+  };
+
   /* eslint-disable react-hooks/exhaustive-deps */
   const renderedRows = useMemo(() => {
-    return rows.map((row) => {
-      const isSelected = enableRowSelection ? row.getIsSelected() : false;
-      return (
-        <tr
-          key={row.id}
-          data-state={isSelected ? "selected" : undefined}
-          className={cn(
-            "group/row focus-visible:ring-ring/60 transition-colors focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
-            isSelected && "bg-primary/10",
-            onRowClick && "cursor-pointer",
-            getRowClassName ? getRowClassName(row.original) : "hover:bg-table-hover"
-          )}
-          tabIndex={onRowClick ? 0 : undefined}
-          onMouseEnter={(event) => {
-            if (actionsInPill) {
-              pillEntryRef.current = { row: event.currentTarget, clientX: event.clientX };
-              applyPillOffset(event.currentTarget, event.clientX);
-            }
-            onRowMouseEnter?.(row.original);
-          }}
-          onMouseLeave={() => {
-            pillEntryRef.current = null;
-            onRowMouseLeave?.(row.original);
-          }}
-          onClick={() => onRowClick?.(row.original)}
-          onKeyDown={(event) => {
-            // Keys pressed on a checkbox or action button bubble here; only the row itself activates.
-            if (event.target !== event.currentTarget) return;
-            if (onRowClick && (event.key === "Enter" || event.key === " ")) {
-              event.preventDefault();
-              onRowClick(row.original);
-            }
-          }}
-        >
-          {enableRowSelection && (
-            <td className="w-10 px-4 py-3 text-center align-middle">
-              <Checkbox
-                checked={isSelected}
-                onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
-                aria-label="Select row"
-                disabled={rowSelectionDisabled}
-              />
-            </td>
-          )}
-          {row.getVisibleCells().map((cell) =>
-            cell.column.id === "actions" && actionsInPill ? (
-              <td key={cell.id} className="relative w-0 px-0 py-0 align-middle">
-                <RowActionsPill>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </RowActionsPill>
-              </td>
-            ) : (
-              <td
-                key={cell.id}
-                className={cn(
-                  TABLE_BODY_CELL_CLASS,
-                  cell.column.id === "actions" ? TABLE_ACTIONS_CELL_CLASS : TABLE_CELL_FIT_PX_CLASS
-                )}
-                title={
-                  cell.column.columnDef.meta?.truncate ? cellTitle(cell.getValue()) : undefined
-                }
-                // The actions column is content-sized. `maxWidth` must stay off
-                // it: TanStack's default 150px cap made a decision column
-                // (`meta.actionsDisplay: "column"`, e.g. Approve/Reject or
-                // View/Approve/Reject) narrower than its own buttons, which then
-                // overflowed — left onto the Status badge, or right out of the
-                // card and clipped. Every other column keeps the cap so long
-                // text cannot stretch its column.
-                style={
-                  cell.column.columnDef.size
-                    ? cell.column.id === "actions"
-                      ? { width: cell.column.columnDef.size }
-                      : isFlexColumn(cell.column.id, cell.column.columnDef.meta?.flex)
-                        ? { minWidth: cell.column.columnDef.size }
-                        : {
-                            width: cell.column.columnDef.size,
-                            maxWidth: cell.column.columnDef.size,
-                          }
-                    : undefined
-                }
-              >
-                {cell.column.columnDef.meta?.truncate ? (
-                  // Under `table-auto` a td's max-width is not a hard cap, but a
-                  // block child's max-width caps its min-content contribution, so
-                  // long text ellipsises at the size hint instead of widening the table.
-                  <span
-                    className="block truncate"
-                    style={{ maxWidth: cell.column.columnDef.size ?? DEFAULT_COLUMN_SIZE }}
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </span>
-                ) : (
-                  flexRender(cell.column.columnDef.cell, cell.getContext())
-                )}
-              </td>
-            )
-          )}
-        </tr>
-      );
-    });
+    if (grouped && currentPageGroups) {
+      return currentPageGroups.flatMap((group) => {
+        if (group.rows.length === 1) {
+          return [renderLeafRow(group.rows[0])];
+        }
+        const defaultExpanded = grouped.isGroupDefaultExpanded
+          ? grouped.isGroupDefaultExpanded(group.rows)
+          : false;
+        const isExpanded = expandedGroups[group.key] ?? defaultExpanded;
+        const selectedCount = enableRowSelection
+          ? group.rows.filter((r) => r.getIsSelected()).length
+          : 0;
+        const allGroupSelected = selectedCount > 0 && selectedCount === group.rows.length;
+        const someGroupSelected = selectedCount > 0 && selectedCount < group.rows.length;
+        const checkboxCell = enableRowSelection ? (
+          <td className="w-10 px-4 py-3 text-center align-middle">
+            <Checkbox
+              checked={allGroupSelected ? true : someGroupSelected ? "indeterminate" : false}
+              onCheckedChange={(value) => {
+                const next = Boolean(value);
+                for (const r of group.rows) r.toggleSelected(next);
+              }}
+              aria-label={`Select all entries in group ${group.key}`}
+              disabled={rowSelectionDisabled}
+            />
+          </td>
+        ) : null;
+
+        const summary = grouped.renderGroupRow({
+          key: group.key,
+          rows: group.rows,
+          isExpanded,
+          toggle: () => toggleGroup(group.key, defaultExpanded),
+          colSpan: totalCols - (enableRowSelection ? 1 : 0),
+          checkboxCell,
+        });
+
+        return isExpanded ? [summary, ...group.rows.map((r) => renderLeafRow(r, true))] : [summary];
+      });
+    }
+    return rows.map((row) => renderLeafRow(row));
   }, [
     rows,
-    // rowSelection is required: the `rows` array reference is stable across
-    // pure selection changes, but row.getIsSelected() returns a new value.
-    // Without this dep, checkboxes and row highlights stay stale after toggle.
+    grouped,
+    currentPageGroups,
+    expandedGroups,
+    toggleGroup,
     rowSelection,
     rowSelectionDisabled,
-    // columnVisibility is required: the `rows` array reference is stable across
-    // pure visibility toggles, but row.getVisibleCells() returns a new set.
-    // Without this dep, hidden columns stay visible until a page refresh.
     columnVisibility,
-    // columns is required: when column cell functions change (e.g. async data
-    // loads into a closure captured by useUserColumns), the `rows` reference
-    // stays the same but flexRender must re-execute with the new cell fns.
-    // Without this dep, cells render stale content from the old closure.
     columns,
     getRowClassName,
     onRowMouseEnter,
@@ -487,6 +584,7 @@ export const DataTable = function DataTable<TData extends RowData>({
     enableRowSelection,
     actionsInPill,
     applyPillOffset,
+    totalCols,
   ]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
@@ -514,44 +612,62 @@ export const DataTable = function DataTable<TData extends RowData>({
     };
   }, [updateScrollShadows]);
 
-  const totalCols = columns.length + (enableRowSelection ? 1 : 0);
-
   const showColumnsMenu = showColumnsMenuProp && (enableColumnVisibility || fitsToWidth);
 
   const totalRows = server ? server.total : table.getFilteredRowModel().rows.length;
-  const pageCount = server ? Math.max(1, Math.ceil(server.total / pageSize)) : table.getPageCount();
-  const pageIndex = server ? server.page - 1 : table.state.pagination.pageIndex;
+  const pageCount = groupedPages
+    ? Math.max(1, groupedPages.length)
+    : server
+      ? Math.max(1, Math.ceil(server.total / pageSize))
+      : table.getPageCount();
+  const pageIndex = groupedPages ? clampedGroupedPageIndex : rawPageIndex;
   const canPrevious = pageIndex > 0;
   const canNext = pageIndex < pageCount - 1;
-  const goToPage = (index: number) =>
-    server ? server.onPageChange(index + 1) : table.setPageIndex(index);
+  const goToPage = (index: number) => {
+    if (server) server.onPageChange(index + 1);
+    else table.setPageIndex(index);
+    onPageChange?.(index);
+  };
+
+  const columnsMenuNode = showColumnsMenu ? (
+    <ColumnVisibilityMenu
+      columns={columns}
+      visibility={columnVisibility}
+      onVisibilityChange={(v) => handleColumnVisibilityChange(v)}
+      onReset={resetColumnVisibility}
+      {...columnsMenuProps}
+    />
+  ) : null;
+
+  const allPageRowsSelected = rows.length > 0 && rows.every((r) => r.getIsSelected());
+  const toggleAllCurrentPageRows = (value: boolean) => {
+    if (grouped) {
+      for (const r of rows) r.toggleSelected(value);
+    } else {
+      table.toggleAllPageRowsSelected(value);
+    }
+  };
 
   return (
     <div className="space-y-4">
-      {(searchPaths.length > 0 || showColumnsMenu || toolbarActions) && (
-        <FilterToolbar className={cn("pb-1", embedded && "px-4 pt-3")}>
-          {searchPaths.length > 0 && (
-            <FilterToolbar.Search>
-              <SearchField
-                placeholder={searchPlaceholder}
-                value={server ? server.search : globalFilter}
-                onChange={server ? server.onSearchChange : setGlobalFilter}
-                aria-label={searchPlaceholder.replace(/[.…\s]+$/, "")}
-              />
-            </FilterToolbar.Search>
+      {renderToolbar
+        ? renderToolbar(columnsMenuNode)
+        : (searchPaths.length > 0 || showColumnsMenu || toolbarActions) && (
+            <FilterToolbar className={cn("pb-1", embedded && "px-4 pt-3")}>
+              {searchPaths.length > 0 && (
+                <FilterToolbar.Search>
+                  <SearchField
+                    placeholder={searchPlaceholder}
+                    value={server ? server.search : globalFilter}
+                    onChange={server ? server.onSearchChange : setGlobalFilter}
+                    aria-label={searchPlaceholder.replace(/[.…\s]+$/, "")}
+                  />
+                </FilterToolbar.Search>
+              )}
+              {toolbarActions}
+              {columnsMenuNode}
+            </FilterToolbar>
           )}
-          {toolbarActions}
-          {showColumnsMenu && (
-            <ColumnVisibilityMenu
-              columns={columns}
-              visibility={columnVisibility}
-              onVisibilityChange={(v) => handleColumnVisibilityChange(v)}
-              onReset={resetColumnVisibility}
-              {...columnsMenuProps}
-            />
-          )}
-        </FilterToolbar>
-      )}
 
       {/* Bordered table card: scroll region + attached result footer, so the
       count never floats detached below the table. */}
@@ -570,8 +686,8 @@ export const DataTable = function DataTable<TData extends RowData>({
             emptyStateAction={emptyStateAction}
             enableRowSelection={enableRowSelection}
             rowSelectionDisabled={rowSelectionDisabled}
-            allSelected={table.getIsAllPageRowsSelected()}
-            onToggleAll={(value) => table.toggleAllPageRowsSelected(value)}
+            allSelected={allPageRowsSelected}
+            onToggleAll={toggleAllCurrentPageRows}
             onRowClick={onRowClick}
           />
         ) : (
@@ -592,10 +708,8 @@ export const DataTable = function DataTable<TData extends RowData>({
                     {enableRowSelection && (
                       <th className={TABLE_HEAD_CELL_CHECKBOX_CLASS}>
                         <Checkbox
-                          checked={table.getIsAllPageRowsSelected()}
-                          onCheckedChange={(value) =>
-                            table.toggleAllPageRowsSelected(Boolean(value))
-                          }
+                          checked={allPageRowsSelected}
+                          onCheckedChange={(value) => toggleAllCurrentPageRows(Boolean(value))}
                           aria-label="Select all rows on this page"
                           disabled={rowSelectionDisabled}
                         />
@@ -686,6 +800,9 @@ export const DataTable = function DataTable<TData extends RowData>({
                     </tr>
                   )}
                 </tbody>
+                {rows.length > 0 && tableFooter && (
+                  <tfoot className="border-border/70 bg-muted/30 border-t">{tableFooter}</tfoot>
+                )}
               </table>
             </div>
           </div>

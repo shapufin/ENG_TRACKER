@@ -1,10 +1,11 @@
 /**
  * DateRangeHistoryButton — date-range filter using the unified
- * DateRangePicker. Replaces the old "Show History" toggle.
+ * DateRangePicker with Europe/Tirane current-business-month presets.
  */
-import React from "react";
-import { Button } from "@/components/ui/button";
+import React, { useMemo } from "react";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
+import { currentBusinessMonthKey } from "@/lib/date-format-utils";
+import { DEFAULT_QUICK_RANGES, type QuickRangePreset } from "@/lib/quickDateRanges";
 import type { CustomDateRange } from "./useHoursLogPageState";
 
 interface DateRangeHistoryButtonProps {
@@ -12,28 +13,57 @@ interface DateRangeHistoryButtonProps {
   onApply: (range: CustomDateRange | null) => void;
 }
 
+/** Return the [from, to] ISO bounds for the current Europe/Tirane business month. */
+function getCurrentBusinessMonthRange(): CustomDateRange {
+  const monthKey = currentBusinessMonthKey();
+  const [yearStr, monthStr] = monthKey.split("-");
+  const lastDay = new Date(Date.UTC(Number(yearStr), Number(monthStr), 0)).getUTCDate();
+  return {
+    from: `${monthKey}-01`,
+    to: `${monthKey}-${String(lastDay).padStart(2, "0")}`,
+  };
+}
+
 export const DateRangeHistoryButton: React.FC<DateRangeHistoryButtonProps> = ({
   customDateRange,
   onApply,
 }) => {
+  const currentMonthRange = getCurrentBusinessMonthRange();
+
+  const presets = useMemo<QuickRangePreset[]>(() => {
+    const rest = DEFAULT_QUICK_RANGES.filter((p) => p.label !== "This month");
+    return [
+      {
+        label: "Current Month",
+        getRange: getCurrentBusinessMonthRange,
+      },
+      ...rest,
+    ];
+  }, []);
+
   const handleChange = ({ from, to }: { from: string; to: string }) => {
-    onApply(from && to ? { from, to } : null);
+    if (!from || !to) {
+      onApply(null);
+      return;
+    }
+    if (from === currentMonthRange.from && to === currentMonthRange.to) {
+      onApply(null);
+      return;
+    }
+    onApply({ from, to });
   };
 
+  const displayRange = customDateRange ?? currentMonthRange;
+
   return (
-    <div className="flex items-center gap-2">
-      <DateRangePicker
-        from={customDateRange?.from ?? ""}
-        to={customDateRange?.to ?? ""}
-        onChange={handleChange}
-        placeholder="Filter Date"
-        className="w-auto min-w-[220px]"
-      />
-      {customDateRange && (
-        <Button variant="outline" size="sm" onClick={() => onApply(null)}>
-          Current Month
-        </Button>
-      )}
-    </div>
+    <DateRangePicker
+      from={displayRange.from}
+      to={displayRange.to}
+      onChange={handleChange}
+      presets={presets}
+      ariaLabel="Reporting period"
+      placeholder="Filter Date"
+      className="w-auto min-w-[220px]"
+    />
   );
 };
