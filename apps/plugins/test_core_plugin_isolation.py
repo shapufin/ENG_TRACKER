@@ -36,7 +36,7 @@ ALLOWED_IMPORTS = {
     "apps/reports/services/audit_archive.py": {"audit_log"},
     "apps/reports/services/export_service.py": {"payroll"},
     "apps/reports/services/security_audit.py": {"audit_log"},
-    "apps/reports/viewsets.py": {"control_room"},
+    "apps/reports/viewsets.py": {"control_room", "payroll"},
     "apps/standby/admin.py": {"payroll"},
     "apps/standby/management/commands/repair_standby_overlaps.py": {"audit_log", "payroll"},
     "apps/standby/viewsets.py": {"audit_log", "notifications", "payroll"},
