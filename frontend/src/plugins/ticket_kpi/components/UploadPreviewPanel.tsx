@@ -80,7 +80,53 @@ export const UploadPreviewPanel: React.FC<UploadPreviewPanelProps> = ({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {preview.has_existing_upload && (
+        {preview.import_mode === "multi" && (preview.months?.length ?? 0) > 0 && (
+          <div className="border-border bg-muted/40 space-y-2 rounded-md border p-3 text-sm">
+            <div className="font-medium">
+              Multi-month export detected ({preview.months?.length} months)
+            </div>
+            <p className="text-muted-foreground text-xs">
+              Rows are grouped by their opening date month. Months that already have an import
+              will be skipped automatically.
+            </p>
+            <ul className="space-y-1 text-xs">
+              {preview.months?.map((m) => (
+                <li key={m.month} className="flex items-center justify-between gap-2">
+                  <span className="font-medium tabular-nums">{m.month.slice(0, 7)}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground">{m.row_count} tickets</span>
+                    {m.status === "ready" ? (
+                      <Badge
+                        variant="outline"
+                        className="border-tone-success-border bg-tone-success-surface text-tone-success-text"
+                      >
+                        Ready to import
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text"
+                      >
+                        {m.status === "reviewed"
+                          ? "Reviewed (will skip)"
+                          : "Already imported (will skip)"}
+                      </Badge>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {(preview.unassigned_row_count ?? 0) > 0 && (
+              <p className="text-tone-warning-text text-xs">
+                {preview.unassigned_row_count} row
+                {preview.unassigned_row_count === 1 ? "" : "s"} have no usable opening date and
+                will be skipped.
+              </p>
+            )}
+          </div>
+        )}
+
+        {preview.import_mode !== "multi" && preview.has_existing_upload && (
           <div className="border-tone-warning-border bg-tone-warning-surface flex items-center gap-2 rounded-md border p-3 text-sm">
             <AlertTriangle className="text-tone-warning-text h-4 w-4" />
             <span>
@@ -254,21 +300,37 @@ export const UploadPreviewPanel: React.FC<UploadPreviewPanelProps> = ({
         </div>
 
         <div className="flex gap-2">
-          <Button
-            onClick={() => onImport(false)}
-            disabled={isImporting || preview.errors.length > 0}
-            className="flex-1"
-          >
-            {isImporting ? "Importing..." : "Import"}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => onImport(true)}
-            disabled={isImporting || !preview.has_existing_upload}
-            className="flex-1"
-          >
-            Override
-          </Button>
+          {preview.import_mode === "multi" ? (
+            <Button
+              onClick={() => onImport(false)}
+              disabled={
+                isImporting ||
+                preview.errors.length > 0 ||
+                !(preview.months ?? []).some((m) => m.status === "ready")
+              }
+              className="flex-1"
+            >
+              {isImporting ? "Importing..." : "Import Ready Months"}
+            </Button>
+          ) : (
+            <>
+              <Button
+                onClick={() => onImport(false)}
+                disabled={isImporting || preview.errors.length > 0}
+                className="flex-1"
+              >
+                {isImporting ? "Importing..." : "Import"}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => onImport(true)}
+                disabled={isImporting || !preview.has_existing_upload}
+                className="flex-1"
+              >
+                Override
+              </Button>
+            </>
+          )}
         </div>
       </CardContent>
     </Card>

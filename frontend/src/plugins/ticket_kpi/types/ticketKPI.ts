@@ -113,6 +113,32 @@ export interface MonthlyKPIComparison {
   sla_compliance_delta?: number | null;
 }
 
+export interface PreviewMonthSummary {
+  month: string;
+  row_count: number;
+  status: "ready" | "existing" | "reviewed";
+}
+
+export interface ImportBatchResponse {
+  batch_id?: number;
+  record_count?: number;
+  month?: string;
+  import_mode?: "single" | "multi";
+  imported_months?: Array<{
+    month: string;
+    batch_id: number;
+    record_count: number;
+  }>;
+  skipped_months?: Array<{
+    month: string;
+    row_count: number;
+    reason: "existing" | "reviewed";
+  }>;
+  unassigned_row_count?: number;
+  unassigned_rows?: string[];
+  parse_errors: string[];
+}
+
 export interface UploadPreview {
   total_records: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -126,6 +152,11 @@ export interface UploadPreview {
   errors: string[];
   has_existing_upload?: boolean;
   existing_record_count?: number;
+  can_override?: boolean;
+  import_mode?: "single" | "multi";
+  unassigned_row_count?: number;
+  unassigned_rows?: string[];
+  months?: PreviewMonthSummary[];
   profile_id?: number;
   /** The field_mapping actually used to build this preview — the profile's
    *  saved mapping merged with any field_mapping_overrides sent for this call. */
@@ -143,6 +174,8 @@ export interface AnalyzeResponse {
   };
   /** YYYY-MM-01, the majority month across the file's own detected dates. */
   suggested_month?: string;
+  detected_months?: Array<{ month: string; row_count: number }>;
+  unassigned_row_count?: number;
   /** Why a team export format was not recognised (sent only when no profile matched). */
   profile_hints?: { profile: string; reason: string }[];
 }
@@ -221,6 +254,7 @@ export interface TicketRecord {
   category: string;
   time_to_resolution_hours: number | null;
   sla_breached: boolean | null;
+  is_standby?: boolean | null;
   /** open / closed / cancelled / other, decided by the server from the status wording. */
   status_group?: "open" | "closed" | "cancelled" | "other";
   /** Source column mapped to business_duration (seconds) on the import batch, if any. */
@@ -264,6 +298,7 @@ export interface TicketQueryFilters {
   requester?: string;
   search?: string;
   sla_breached?: boolean;
+  is_standby?: boolean;
   /** Dynamic field filters keyed by raw_data column name. */
   dynamicFields?: Record<string, string>;
 }

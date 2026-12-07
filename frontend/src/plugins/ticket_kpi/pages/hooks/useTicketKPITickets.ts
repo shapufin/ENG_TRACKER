@@ -50,6 +50,7 @@ export const useTicketKPITickets = ({
       filters.requester ?? "",
       filters.search ?? "",
       filters.sla_breached === undefined ? "" : String(filters.sla_breached),
+      filters.is_standby === undefined ? "" : String(filters.is_standby),
       JSON.stringify(filters.dynamicFields ?? {}),
     ],
     [timeKey, userId, page, pageSize, filters]

@@ -21,6 +21,7 @@ const ticket = {
   resolved_at: null,
   time_to_resolution_hours: 2.5,
   sla_breached: true,
+  is_standby: true,
   raw_data: {},
 };
 
@@ -59,6 +60,8 @@ describe("MemberTicketRecordsTable on phones", () => {
     expect(screen.getByText("Closed")).toBeInTheDocument();
     expect(screen.getByText("Breached")).toBeInTheDocument();
     expect(screen.getByText("2.5h")).toBeInTheDocument();
+    expect(screen.getAllByText("Standby")).toHaveLength(2);
+    expect(screen.getByLabelText("Filter by standby")).toBeInTheDocument();
   });
 
   it("shows the empty message without a table", () => {

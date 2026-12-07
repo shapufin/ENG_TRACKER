@@ -44,6 +44,7 @@ const STANDARD_FIELDS = [
   "resolved_at",
   "time_to_resolution_hours",
   "sla_breached",
+  "is_standby",
 ] as const;
 
 const FIELD_LABELS: Record<string, string> = {
@@ -58,6 +59,7 @@ const FIELD_LABELS: Record<string, string> = {
   resolved_at: "Resolved",
   time_to_resolution_hours: "Resolution (h)",
   sla_breached: "SLA",
+  is_standby: "Standby",
 };
 
 /** Fields with dedicated filter dropdowns (not rendered as dynamic filters). */
@@ -114,6 +116,20 @@ const renderSlaCell = (row: TicketRecord): React.ReactNode => {
   );
 };
 
+const renderStandbyCell = (row: TicketRecord): React.ReactNode => {
+  if (row.is_standby === null || row.is_standby === undefined) return "—";
+  return row.is_standby ? (
+    <Badge
+      variant="outline"
+      className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text"
+    >
+      Standby
+    </Badge>
+  ) : (
+    "No"
+  );
+};
+
 const renderDefaultCell = (field: string, row: TicketRecord): React.ReactNode => {
   if (STANDARD_FIELDS.includes(field as (typeof STANDARD_FIELDS)[number])) {
     const value = row[field as keyof TicketRecord];
@@ -133,6 +149,8 @@ const renderCell = (field: string, row: TicketRecord): React.ReactNode => {
       return renderStatusCell(row);
     case "sla_breached":
       return renderSlaCell(row);
+    case "is_standby":
+      return renderStandbyCell(row);
     case "created_at":
     case "resolved_at":
       return formatDateTime(row[field]);
@@ -222,6 +240,19 @@ const TicketRecordsFilterBar: React.FC<FilterBarProps> = ({
         <SelectItem value={ALL}>All SLA</SelectItem>
         <SelectItem value="true">SLA breached</SelectItem>
         <SelectItem value="false">Within SLA</SelectItem>
+      </SelectContent>
+    </Select>
+    <Select
+      value={filters.is_standby === undefined ? ALL : String(filters.is_standby)}
+      onValueChange={(v) => updateFilter("is_standby", v === ALL ? undefined : v === "true")}
+    >
+      <SelectTrigger aria-label="Filter by standby" className="w-[150px]">
+        <SelectValue placeholder="Standby" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>All Standby</SelectItem>
+        <SelectItem value="true">Standby</SelectItem>
+        <SelectItem value="false">Non-standby</SelectItem>
       </SelectContent>
     </Select>
     {/* Dynamic field filters (e.g. operatore, caller, etc.) */}
@@ -473,6 +504,7 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
     filters.requester ||
     filters.search ||
     filters.sla_breached !== undefined ||
+    filters.is_standby !== undefined ||
     (filters.dynamicFields && Object.values(filters.dynamicFields).some((v) => v))
   );
 

@@ -7,6 +7,7 @@ import type {
   BulkReviewResult,
   UploadPreview,
   AnalyzeResponse,
+  ImportBatchResponse,
   MonthlyKPI,
   YearlyReport,
   KPIEvidence,
@@ -63,6 +64,9 @@ const addTicketFilterParams = (
   if (filters.sla_breached !== undefined) {
     query.sla_breached = String(filters.sla_breached);
   }
+  if (filters.is_standby !== undefined) {
+    query.is_standby = String(filters.is_standby);
+  }
   for (const [field, value] of Object.entries(filters.dynamicFields ?? {})) {
     addDefinedParam(query, `field_${field}`, value);
   }
@@ -116,7 +120,7 @@ export const ticketKPIService = {
   previewUpload: (
     file: File,
     profileId: number,
-    month: string,
+    month?: string,
     fieldMappingOverrides?: Record<string, string>,
     statusOverrides?: Record<string, string>,
     targetUserId?: number
@@ -124,7 +128,7 @@ export const ticketKPIService = {
     const form = new FormData();
     form.append("file", file);
     form.append("profile_id", String(profileId));
-    form.append("month", month);
+    if (month) form.append("month", month);
     if (fieldMappingOverrides && Object.keys(fieldMappingOverrides).length > 0) {
       form.append("field_mapping_overrides", JSON.stringify(fieldMappingOverrides));
     }
@@ -139,8 +143,8 @@ export const ticketKPIService = {
   commitUpload: (
     file: File,
     profileId: number,
-    month: string,
-    override: boolean,
+    month?: string,
+    override: boolean = false,
     clientIds?: number[],
     fieldMappingOverrides?: Record<string, string>,
     saveMappingOverrides?: boolean,
@@ -150,7 +154,7 @@ export const ticketKPIService = {
     const form = new FormData();
     form.append("file", file);
     form.append("profile_id", String(profileId));
-    form.append("month", month);
+    if (month) form.append("month", month);
     form.append("override", String(override));
     if (clientIds && clientIds.length > 0) {
       form.append("client_ids", clientIds.join(","));
@@ -165,12 +169,7 @@ export const ticketKPIService = {
       form.append("save_mapping_overrides", "true");
     }
     if (targetUserId) form.append("target_user_id", String(targetUserId));
-    return api.post<{
-      batch_id: number;
-      record_count: number;
-      month: string;
-      parse_errors: string[];
-    }>("/plugins/ticket_kpi/upload/import_batch/", form, {
+    return api.post<ImportBatchResponse>("/plugins/ticket_kpi/upload/import_batch/", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
