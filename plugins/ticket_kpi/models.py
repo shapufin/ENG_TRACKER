@@ -245,6 +245,12 @@ class NormalizedTicket(models.Model):
         blank=True,
         help_text="True if SLA was breached (from export column or computed)"
     )
+    is_standby = models.BooleanField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="True if opened during an approved standby turn for the batch owner"
+    )
 
     # PRIMARY SOURCE OF TRUTH: every column from the uploaded file is stored here.
     # Standard fields above are extracted for fast filtering/indexing when auto-detected.

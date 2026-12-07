@@ -17,6 +17,7 @@ import mimetypes
 
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import transaction, IntegrityError
 from django.db.models import Q
 
@@ -34,7 +35,8 @@ from rest_framework.response import Response
 from django.http import FileResponse
 
 from core.mixins.permissions import HrOnlyBlockedMixin, PluginPermissionMixin
-from core.utils.timezone_local import business_today
+from core.utils.timezone_local import business_today, business_tz
+from .import_months import prepare_upload_import
 
 from .models import (
     ExportProfile,
@@ -494,12 +496,14 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
 
             # A rejected team format means the generic reader would misread its day-first
             # dates, so no month is guessed then.
-            suggested_month = (
-                None if (hints and not best_profile)
-                else mapper.suggest_month(df, detected.get('created_at'))
-            )
-            if suggested_month:
-                response_data['suggested_month'] = suggested_month
+            if not (hints and not best_profile):
+                scan = mapper.scan_opening_months(
+                    df, detected.get('created_at'), default_tz=business_tz()
+                )
+                if scan['suggested_month']:
+                    response_data['suggested_month'] = scan['suggested_month']
+                response_data['detected_months'] = scan['detected_months']
+                response_data['unassigned_row_count'] = scan['unassigned_row_count']
 
             if best_profile:
                 response_data['suggested_profile'] = {
@@ -589,13 +593,19 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
             effective_mapping = _resolve_profile_mapping(
                 mapper, profile, list(df.columns), overrides
             )
-            records, errors = mapper.apply_mapping(
-                df,
-                effective_mapping,
-                effective_transforms,
+            prep = prepare_upload_import(
+                mapper=mapper,
+                df=df,
+                effective_mapping=effective_mapping,
+                effective_transforms=effective_transforms,
                 compute_resolution=profile.compute_resolution_time,
-                compute_sla=profile.compute_sla
+                compute_sla=profile.compute_sla,
+                tz=business_tz(),
+                owner=target.owner,
+                client_ids=[],
             )
+            records = prep['records']
+            errors = prep['errors']
 
             # Check for existing upload (months stored as first-of-month only)
             month = None
@@ -604,7 +614,7 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 if err:
                     return err
             existing = None
-            if month:
+            if prep['import_mode'] == 'single' and month:
                 existing = TicketImportBatch.objects.filter(
                     user=target.owner, month=month, is_overridden=False
                 ).first()
@@ -615,8 +625,22 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 business_duration_column=effective_mapping.get('business_duration'),
             )
             preview['errors'] = errors[:MAX_PREVIEW_ERRORS]
-            preview['has_existing_upload'] = existing is not None
-            preview['existing_record_count'] = existing.record_count if existing else 0
+            preview['import_mode'] = prep['import_mode']
+            preview['unassigned_row_count'] = prep['unassigned_row_count']
+            preview['unassigned_rows'] = prep['unassigned_rows']
+            preview['months'] = prep['months']
+            if prep['import_mode'] == 'multi':
+                preview['has_existing_upload'] = any(
+                    m['status'] != 'ready' for m in prep['months']
+                )
+                preview['existing_record_count'] = 0
+                preview['can_override'] = False
+            else:
+                preview['has_existing_upload'] = existing is not None
+                preview['existing_record_count'] = existing.record_count if existing else 0
+                preview['can_override'] = bool(
+                    existing and may_replace_existing(target, existing)
+                )
             preview['effective_field_mapping'] = effective_mapping
 
             return Response(preview, status=status.HTTP_200_OK)
@@ -662,9 +686,9 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        if not all([file_obj, profile_id, month_str]):
+        if not all([file_obj, profile_id]):
             return Response(
-                {'error': 'file, profile_id, and month are required'},
+                {'error': 'file and profile_id are required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -684,9 +708,11 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        month, err = _parse_month_param(month_str)
-        if err:
-            return err
+        month = None
+        if month_str:
+            month, err = _parse_month_param(month_str)
+            if err:
+                return err
 
         overrides, override_error = _parse_mapping_overrides(
             request.data.get('field_mapping_overrides')
@@ -759,13 +785,19 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
             effective_mapping = _resolve_profile_mapping(
                 mapper, profile, list(df.columns), overrides
             )
-            records, errors = mapper.apply_mapping(
-                df,
-                effective_mapping,
-                effective_transforms,
+            prep = prepare_upload_import(
+                mapper=mapper,
+                df=df,
+                effective_mapping=effective_mapping,
+                effective_transforms=effective_transforms,
                 compute_resolution=profile.compute_resolution_time,
-                compute_sla=profile.compute_sla
+                compute_sla=profile.compute_sla,
+                tz=business_tz(),
+                owner=target.owner,
+                client_ids=client_ids,
             )
+            records = prep['records']
+            errors = prep['errors']
 
             if not records:
                 return Response(
@@ -780,6 +812,141 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 {'error': 'Could not read this file with the selected profile.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        if prep['import_mode'] == 'multi':
+            if override:
+                return _error_response(
+                    'Multi-month imports skip existing months and do not support override=true.',
+                    status.HTTP_400_BAD_REQUEST,
+                )
+            if errors:
+                return Response(
+                    {
+                        'error': 'Fix row normalization errors before importing a multi-month file.',
+                        'parse_errors': errors[:MAX_PREVIEW_ERRORS],
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            buckets = prep['buckets']
+            sorted_months = sorted(buckets.keys())
+            month_dates = [datetime.strptime(m, '%Y-%m-%d').date() for m in sorted_months]
+            created_batches = []
+            imported_months = []
+            skipped_months = []
+            saved_raw_path = None
+
+            try:
+                with transaction.atomic():
+                    User.objects.select_for_update().get(pk=target.owner.pk)
+                    existing_map = {
+                        b.month.strftime('%Y-%m-%d'): b
+                        for b in TicketImportBatch.objects.select_for_update().filter(
+                            user=target.owner, month__in=month_dates, is_overridden=False
+                        )
+                    }
+                    for m_str, m_date in zip(sorted_months, month_dates):
+                        bucket = buckets[m_str]
+                        existing = existing_map.get(m_str)
+                        if existing is not None:
+                            skipped_months.append({
+                                'month': m_str,
+                                'row_count': len(bucket),
+                                'reason': 'reviewed' if existing.reviewed_by_id is not None else 'existing',
+                            })
+                            continue
+
+                        raw_arg = (
+                            ContentFile(file_bytes, name=file_obj.name)
+                            if saved_raw_path is None
+                            else saved_raw_path
+                        )
+                        batch = TicketImportBatch.objects.create(
+                            user=target.owner,
+                            uploaded_by=request.user,
+                            month=m_date,
+                            profile=profile,
+                            detected_columns=[str(c) for c in df.columns],
+                            detected_field_map=effective_mapping,
+                            raw_file=raw_arg,
+                            record_count=len(bucket),
+                        )
+                        if saved_raw_path is None:
+                            saved_raw_path = batch.raw_file.name
+                        if client_ids:
+                            batch.clients.set(client_ids)
+                        NormalizedTicket.objects.bulk_create([
+                            NormalizedTicket(batch=batch, **record)
+                            for record in bucket
+                        ])
+                        compute_monthly_kpi(batch.user, batch.month)
+                        created_batches.append(batch)
+                        imported_months.append({
+                            'month': m_str,
+                            'batch_id': batch.id,
+                            'record_count': batch.record_count,
+                        })
+
+                    if created_batches and save_mapping_overrides:
+                        profile.field_mapping = _merge_mapping_overrides(profile.field_mapping, overrides)
+                        profile.value_transforms = effective_transforms
+                        profile.save(update_fields=['field_mapping', 'value_transforms', 'updated_at'])
+            except IntegrityError:
+                if saved_raw_path:
+                    try:
+                        default_storage.delete(saved_raw_path)
+                    except Exception:  # noqa: BLE001
+                        logger.warning(
+                            "Failed to delete orphaned upload %s after IntegrityError",
+                            saved_raw_path,
+                            exc_info=True,
+                        )
+                return Response(
+                    {'error': 'Upload already exists for one of these months (concurrent conflict)'},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            except Exception:
+                if saved_raw_path:
+                    try:
+                        default_storage.delete(saved_raw_path)
+                    except Exception:  # noqa: BLE001
+                        logger.warning(
+                            "Failed to delete orphaned upload %s after rollback",
+                            saved_raw_path,
+                            exc_info=True,
+                        )
+                raise
+
+            for b in created_batches:
+                logger.info(
+                    "User %s imported batch %d for %s (month=%s, records=%d, profile=%s)",
+                    request.user.username, b.id, target.owner.username,
+                    b.month.strftime('%Y-%m'), b.record_count, b.profile.name,
+                )
+                if target.on_behalf:
+                    _audit_batch_import(request.user, b)
+
+            return Response(
+                {
+                    'import_mode': 'multi',
+                    'imported_months': imported_months,
+                    'skipped_months': skipped_months,
+                    'unassigned_row_count': prep['unassigned_row_count'],
+                    'unassigned_rows': prep['unassigned_rows'],
+                    'parse_errors': errors[:MAX_PREVIEW_ERRORS],
+                },
+                status=status.HTTP_201_CREATED if imported_months else status.HTTP_200_OK,
+            )
+
+        if month is None:
+            suggested = prep['scan'].get('suggested_month')
+            if suggested:
+                month = datetime.strptime(suggested, '%Y-%m-%d').date()
+            else:
+                return Response(
+                    {'error': 'file, profile_id, and month are required'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         # Atomic check-and-create: lock the existing-batch row (if any) so two
         # concurrent uploads for the same user/month cannot both pass the
@@ -1635,6 +1802,13 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         sla_filter = request.query_params.get('sla_breached')
         if sla_filter is not None and sla_filter != '':
             qs = qs.filter(sla_breached=(sla_filter.lower() == 'true'))
+        standby_filter = request.query_params.get('is_standby')
+        if standby_filter is not None and standby_filter != '':
+            if standby_filter.lower() not in ('true', 'false'):
+                return _error_response(
+                    'is_standby must be true or false', status.HTTP_400_BAD_REQUEST
+                )
+            qs = qs.filter(is_standby=(standby_filter.lower() == 'true'))
         search = request.query_params.get('search')
         if search:
             qs = qs.filter(

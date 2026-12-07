@@ -268,33 +268,57 @@ class ColumnMapper:
 
         return effective
 
-    def suggest_month(self, df: pd.DataFrame, created_at_column: Optional[str]) -> Optional[str]:
-        """Guess the upload's target month from its own dates.
+    def suggest_month(
+        self,
+        df: pd.DataFrame,
+        created_at_column: Optional[str],
+        default_tz: Optional[Any] = None,
+    ) -> Optional[str]:
+        """Guess the upload's target month from its own dates."""
+        scan = self.scan_opening_months(df, created_at_column, default_tz=default_tz)
+        return scan['suggested_month']
 
-        The upload form otherwise requires the user to type the month before
-        they can even see what is in the file — a manual step that is both
-        unnecessary (the file already says) and a source of "picked the wrong
-        month" mistakes. Returns the most common ``YYYY-MM-01`` across every
-        parseable ``created_at`` value, or ``None`` if no such column was
-        detected or nothing in it parses as a date.
-        """
+    def scan_opening_months(
+        self,
+        df: pd.DataFrame,
+        created_at_column: Optional[str],
+        default_tz: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Scan every row's opening date and return ascending month buckets."""
+        total_rows = len(df)
         if not created_at_column or created_at_column not in df.columns:
-            return None
+            return {
+                'detected_months': [],
+                'unassigned_row_count': total_rows,
+                'suggested_month': None,
+            }
         months: Dict[str, int] = {}
+        unassigned = 0
         for raw in df[created_at_column]:
             if pd.isna(raw):
+                unassigned += 1
                 continue
             try:
-                parsed = self._parse_datetime(raw)
+                parsed = self._parse_datetime(raw, default_tz=default_tz)
             except ValueError:
+                unassigned += 1
                 continue
             if parsed is None:
+                unassigned += 1
                 continue
-            key = parsed.strftime('%Y-%m-01')
+            local_dt = parsed.astimezone(default_tz) if default_tz is not None else parsed
+            key = local_dt.strftime('%Y-%m-01')
             months[key] = months.get(key, 0) + 1
-        if not months:
-            return None
-        return max(months.items(), key=lambda item: item[1])[0]
+        detected_months = [
+            {'month': m, 'row_count': months[m]}
+            for m in sorted(months.keys())
+        ]
+        suggested = max(months.items(), key=lambda item: item[1])[0] if months else None
+        return {
+            'detected_months': detected_months,
+            'unassigned_row_count': unassigned,
+            'suggested_month': suggested,
+        }
 
     def read_file(self, file_bytes: bytes, filename: str = '') -> pd.DataFrame:
         """
@@ -315,7 +339,8 @@ class ColumnMapper:
         field_mapping: Optional[Dict[str, str]] = None,
         value_transforms: Optional[Dict[str, Dict[str, str]]] = None,
         compute_resolution: bool = True,
-        compute_sla: bool = False
+        compute_sla: bool = False,
+        default_tz: Optional[Any] = None,
     ) -> Tuple[List[Dict[str, Any]], List[str], Dict[str, str]]:
         """
         Dynamic schema processing.
@@ -339,16 +364,18 @@ class ColumnMapper:
         # Build value transform lookup (profile-specific + defaults)
         transforms = value_transforms or {}
 
-        for idx, row in df.iterrows():
+        for pos, (idx, row) in enumerate(df.iterrows()):
             try:
                 record = self._process_row_dynamic(
                     row, df_columns, resolved_mapping, transforms,
                     compute_resolution=compute_resolution,
-                    compute_sla=compute_sla
+                    compute_sla=compute_sla,
+                    default_tz=default_tz,
                 )
+                record['row_index'] = pos + 1
                 records.append(record)
             except Exception as e:
-                errors.append(f"Row {idx + 1}: {str(e)}")
+                errors.append(f"Row {pos + 1}: {str(e)}")
 
         return records, errors, resolved_mapping
 
@@ -358,7 +385,8 @@ class ColumnMapper:
         field_mapping: Dict[str, str],
         value_transforms: Optional[Dict[str, Dict[str, str]]] = None,
         compute_resolution: bool = True,
-        compute_sla: bool = False
+        compute_sla: bool = False,
+        default_tz: Optional[Any] = None,
     ) -> Tuple[List[Dict[str, Any]], List[str]]:
         """
         Legacy method for profile-driven mapping.
@@ -366,7 +394,8 @@ class ColumnMapper:
         """
         records, errors, _ = self.process_file(
             df, field_mapping, value_transforms,
-            compute_resolution, compute_sla
+            compute_resolution, compute_sla,
+            default_tz=default_tz,
         )
         return records, errors
 
@@ -396,7 +425,8 @@ class ColumnMapper:
         mapping: Dict[str, str],
         transforms: Dict[str, Dict[str, str]],
         compute_resolution: bool,
-        compute_sla: bool
+        compute_sla: bool,
+        default_tz: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """
         Process a single DataFrame row into a dynamic ticket dict.
@@ -440,13 +470,17 @@ class ColumnMapper:
         # created_at
         created_val = self._get_value(row, mapping.get('created_at'))
         if pd.notna(created_val):
-            record['created_at'] = self._parse_datetime(created_val, strict=True)
+            record['created_at'] = self._parse_datetime(
+                created_val, strict=True, default_tz=default_tz
+            )
 
         # resolved_at
         if 'resolved_at' in mapping:
             val = self._get_value(row, mapping['resolved_at'])
             if pd.notna(val):
-                record['resolved_at'] = self._parse_datetime(val, strict=True)
+                record['resolved_at'] = self._parse_datetime(
+                    val, strict=True, default_tz=default_tz
+                )
 
         # assignee
         if 'assignee' in mapping:
@@ -502,7 +536,32 @@ class ColumnMapper:
         """Safely get a value from a DataFrame row."""
         return _shared_get_value(row, column, default=default)
 
-    def _parse_datetime(self, value: Any, strict: bool = False) -> Optional[datetime]:
+    @staticmethod
+    def has_explicit_time(value: Any) -> bool:
+        """Return True when ``value`` carries a time component (not date-only).
+
+        Excel date-only cells arrive via pandas as midnight ``datetime`` objects
+        (00:00:00), so a ``datetime`` only counts as having an explicit time when
+        at least one time component is non-zero; text values must include
+        ``HH:MM`` or ISO ``T`` + hour.
+        """
+        if value is None or (isinstance(value, float) and pd.isna(value)):
+            return False
+        if isinstance(value, datetime):
+            return any((value.hour, value.minute, value.second, value.microsecond))
+        if isinstance(value, str):
+            text = value.strip()
+            if not text:
+                return False
+            return bool(re.search(r'(\d{1,2}:\d{2}|T\d{2})', text))
+        return False
+
+    def _parse_datetime(
+        self,
+        value: Any,
+        strict: bool = False,
+        default_tz: Optional[Any] = None,
+    ) -> Optional[datetime]:
         """Parse various datetime formats into a timezone-aware datetime.
 
         A profile with a ``date_format`` reads text dates with exactly that format
@@ -513,9 +572,11 @@ class ColumnMapper:
         if value is None or (isinstance(value, float) and pd.isna(value)):
             return None
 
+        tz_target = default_tz if default_tz is not None else timezone.get_current_timezone()
+
         if isinstance(value, datetime):
             if timezone.is_naive(value):
-                return timezone.make_aware(value)
+                return timezone.make_aware(value, timezone=tz_target)
             return value
 
         if isinstance(value, str):
@@ -531,12 +592,12 @@ class ColumnMapper:
                 if strict:
                     raise ValueError(f"Unreadable date '{value}' (expected {fmt})") from None
                 return None
-            return timezone.make_aware(dt) if timezone.is_naive(dt) else dt
+            return timezone.make_aware(dt, timezone=tz_target) if timezone.is_naive(dt) else dt
 
         try:
             dt = date_parser.parse(str(value))
             if timezone.is_naive(dt):
-                dt = timezone.make_aware(dt)
+                dt = timezone.make_aware(dt, timezone=tz_target)
             return dt
         except Exception:
             return None

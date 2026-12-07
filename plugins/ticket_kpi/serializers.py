@@ -175,7 +175,7 @@ class NormalizedTicketSerializer(serializers.ModelSerializer):
             'ticket_id', 'title', 'status',
             'created_at', 'resolved_at',
             'assignee', 'requester', 'priority', 'category',
-            'time_to_resolution_hours', 'sla_breached',
+            'time_to_resolution_hours', 'sla_breached', 'is_standby',
             'raw_data', 'status_group', 'business_duration_column',
         ]
 
