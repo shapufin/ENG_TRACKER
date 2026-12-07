@@ -150,7 +150,7 @@ export const useTicketKPIDashboard = () => {
 
   // The member's name for the filtered view header (a leader cannot read the
   // user record directly, so this goes through the squad list).
-  const { name: viewUserDisplayName } = useMemberIdentity(viewUserId);
+  const { name: viewUserDisplayName, squadMembers } = useMemberIdentity(viewUserId);
 
   const hasData = monthlyKPI?.has_data || (trendData && trendData.length > 0);
 
@@ -168,6 +168,7 @@ export const useTicketKPIDashboard = () => {
     isFilteredView,
     viewUserId,
     viewUserDisplayName,
+    squadMembers,
     monthlyKPI,
     kpiLoading,
     trendData,

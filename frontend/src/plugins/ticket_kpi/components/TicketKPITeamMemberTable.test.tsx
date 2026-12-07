@@ -4,16 +4,17 @@ import { TicketKPITeamMemberTable } from "./TicketKPITeamMemberTable";
 import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
 import type { TeamMemberRow } from "../utils/teamCSVExport";
 
-const members = [
+const members: TeamMemberRow[] = [
   {
-    id: 7,
+    user_id: 7,
+    username: "alice",
     name: "Alice Doe",
     total_tickets: 12,
     avg_resolution_hours: 3.5,
-    sla_compliance_pct: 91,
+    sla_compliance_pct: 0,
     fields_populated: [],
   },
-] as unknown as TeamMemberRow[];
+];
 
 const phone = () => {
   vi.stubGlobal(
@@ -44,7 +45,7 @@ describe("TicketKPITeamMemberTable", () => {
     render(
       <TicketKPITeamMemberTable
         members={members}
-        selectedMonth="2026-11"
+        membersWithData={1}
         onMemberClick={onMemberClick}
       />
     );
@@ -54,9 +55,75 @@ describe("TicketKPITeamMemberTable", () => {
     expect(within(card).getByText("Alice Doe")).toBeInTheDocument();
     expect(within(card).getByText("12")).toBeInTheDocument();
     expect(within(card).getByText("3.5h")).toBeInTheDocument();
-    expect(within(card).getByText("91%")).toBeInTheDocument();
+    expect(within(card).getByText("0%")).toBeInTheDocument();
 
-    fireEvent.click(card);
+    expect(within(card).getByText("Profile")).toBeVisible();
+    fireEvent.click(within(card).getByText("View profile"));
+    expect(onMemberClick).toHaveBeenCalledTimes(1);
     expect(onMemberClick).toHaveBeenCalledWith(members[0]);
+  });
+  it("combines member search with data/SLA availability scopes and opens one profile on activation", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+    );
+    const extraMembers = Array.from({ length: 11 }, (_, index) => ({
+      user_id: 100 + index,
+      username: "member-" + index,
+      name: "Additional member " + index,
+      total_tickets: 1,
+    }));
+    const rows: TeamMemberRow[] = [
+      ...members,
+      { user_id: 8, username: "bob", name: "Bob", total_tickets: 5, sla_compliance_pct: 96 },
+      {
+        user_id: 9,
+        username: "casey",
+        name: "Casey",
+        total_tickets: 0,
+        sla_compliance_pct: null as unknown as number,
+      },
+      ...extraMembers,
+    ];
+    const onMemberClick = vi.fn();
+    render(
+      <TicketKPITeamMemberTable members={rows} membersWithData={13} onMemberClick={onMemberClick} />
+    );
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    const scope = screen.getByRole("combobox", { name: "Member scope" });
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText(/Page 2 of 2/)).toBeInTheDocument();
+    fireEvent.click(scope);
+    fireEvent.click(screen.getByRole("option", { name: "With data" }));
+    expect(await screen.findByText(/Page 1 of 2/)).toBeInTheDocument();
+    expect(screen.queryByText("Casey")).toBeNull();
+    fireEvent.click(scope);
+    fireEvent.click(screen.getByRole("option", { name: "SLA available" }));
+    expect(screen.getByText("0%")).toBeVisible();
+    expect(screen.queryByText("Casey")).toBeNull();
+    const search = screen.getByRole("searchbox", { name: "Search member" });
+    fireEvent.change(search, { target: { value: "Bob" } });
+    expect(await screen.findByText("Bob")).toBeVisible();
+    expect(await screen.findByRole("button", { name: "View profile for Bob" })).toBeVisible();
+    fireEvent.click(scope);
+    fireEvent.click(screen.getByRole("option", { name: "With data" }));
+    expect(search).toHaveValue("Bob");
+    expect(screen.queryByRole("button", { name: "View profile for Alice Doe" })).toBeNull();
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(await screen.findByRole("button", { name: "View profile for Alice Doe" }));
+    expect(onMemberClick).toHaveBeenCalledExactlyOnceWith(rows[0]);
   });
 });

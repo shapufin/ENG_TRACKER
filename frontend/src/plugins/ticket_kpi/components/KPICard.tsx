@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { toneSurfaceClass } from "@/components/ui/tone";
 
 interface KPICardProps {
+  embedded?: boolean;
   title: string;
   value: string | number;
   subtitle: string;
@@ -27,6 +28,7 @@ interface KPICardProps {
 }
 
 export const KPICard: React.FC<KPICardProps> = ({
+  embedded = false,
   title,
   value,
   subtitle,
@@ -62,6 +64,22 @@ export const KPICard: React.FC<KPICardProps> = ({
       {Number.isInteger(delta) ? delta : delta!.toFixed(1)}
     </span>
   ) : null;
+
+  if (embedded) {
+    return (
+      <div className="min-w-0 space-y-1">
+        <div className="text-foreground flex items-center gap-2 text-sm font-medium">
+          <Icon className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
+          {title}
+        </div>
+        <div className="text-xl font-semibold break-words tabular-nums">{value}</div>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+          <span>{subtitle}</span>
+          {deltaContent}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <StatCard

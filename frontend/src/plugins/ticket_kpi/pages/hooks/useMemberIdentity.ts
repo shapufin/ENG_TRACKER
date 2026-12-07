@@ -2,6 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { userService } from "@/services/userService";
 
+const displayName = (person: { first_name: string; last_name: string; username: string }) =>
+  `${person.first_name} ${person.last_name}`.trim() || person.username;
+
 /**
  * Name and assigned clients of a member a leader is looking at.
  *
@@ -27,8 +30,11 @@ export const useMemberIdentity = (memberId: number | undefined) => {
 
   const profile = squad?.find((p) => p.user.id === memberId);
   const person = profile?.user ?? detail;
-  const name = person
-    ? `${person.first_name} ${person.last_name}`.trim() || person.username
-    : undefined;
-  return { name, clientIds: profile?.clients, squadLoaded: squad !== undefined, isAdmin };
+  return {
+    name: person ? displayName(person) : undefined,
+    clientIds: profile?.clients,
+    squadLoaded: squad !== undefined,
+    isAdmin,
+    squadMembers: squad?.map(({ user: member }) => ({ id: member.id, name: displayName(member) })),
+  };
 };

@@ -1,36 +1,47 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { DataTable } from "@/components/ui/DataTable";
-import { Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import type { TeamMemberRow } from "../utils/teamCSVExport";
 import { FieldsPopulatedBadges } from "./FieldsPopulatedBadges";
 
 interface TicketKPITeamMemberTableProps {
   members: TeamMemberRow[];
-  selectedMonth: string;
+  membersWithData: number;
   onMemberClick?: (member: TeamMemberRow) => void;
 }
 
+type MemberScope = "all" | "with-data" | "sla-known";
+
 export const TicketKPITeamMemberTable: React.FC<TicketKPITeamMemberTableProps> = ({
   members,
+  membersWithData,
   onMemberClick,
 }) => {
-  const membersWithData = useMemo(
-    () => members.filter((m) => m.total_tickets > 0).length,
-    [members]
-  );
+  const [scope, setScope] = useState<MemberScope>("all");
+  const isPhone = useMediaQuery(MOBILE_CARD_QUERY);
+  const visibleMembers = useMemo(() => {
+    if (scope === "with-data") return members.filter((member) => member.total_tickets > 0);
+    if (scope === "sla-known")
+      return members.filter((member) => Number.isFinite(member.sla_compliance_pct));
+    return members;
+  }, [members, scope]);
 
-  const columns = useMemo<AppColumnDef<TeamMemberRow>[]>(
-    () => [
+  const columns = useMemo<AppColumnDef<TeamMemberRow>[]>(() => {
+    const memberColumns: AppColumnDef<TeamMemberRow>[] = [
       {
         accessorKey: "name",
         header: "Name",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2 font-medium">
-            {row.original.name}
-            <Eye className="text-muted-foreground h-3.5 w-3.5 opacity-60 transition-opacity group-hover:opacity-100" />
-          </div>
-        ),
+        cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
       },
       { accessorKey: "total_tickets", header: "Tickets" },
       {
@@ -52,32 +63,76 @@ export const TicketKPITeamMemberTable: React.FC<TicketKPITeamMemberTableProps> =
         header: "Fields",
         cell: ({ row }) => <FieldsPopulatedBadges fields={row.original.fields_populated} />,
       },
-    ],
-    []
-  );
+    ];
+    if (onMemberClick) {
+      memberColumns.push({
+        id: "profile",
+        header: "Profile",
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) =>
+          isPhone ? (
+            <span>View profile</span>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`View profile for ${row.original.name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onMemberClick(row.original);
+              }}
+            >
+              View profile
+            </Button>
+          ),
+      });
+    }
+    return memberColumns;
+  }, [onMemberClick, isPhone]);
 
-  if (members.length === 0)
-    return <p className="text-muted-foreground text-sm">No member data for this month.</p>;
+  if (members.length === 0) {
+    return (
+      <p className="text-muted-foreground px-6 pb-6 text-sm">No member data for this month.</p>
+    );
+  }
 
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-xs">
-        {members.length} member{members.length !== 1 ? "s" : ""} · {membersWithData} with data this
-        month
+      <p className="text-muted-foreground px-4 text-xs tabular-nums">
+        {members.length} returned member{members.length !== 1 ? "s" : ""} · {membersWithData} with
+        data this month
       </p>
       <DataTable
         columns={columns}
-        data={members}
+        data={visibleMembers}
         searchColumn="name"
         searchPlaceholder="Search member..."
         pageSize={10}
-        getRowClassName={() => "cursor-pointer group"}
-        onRowClick={(row) => onMemberClick?.(row)}
-        emptyMessage="No member data for this month."
+        onRowClick={onMemberClick}
+        emptyMessage="No members match your filters."
+        embedded
+        toolbarActions={
+          <Select value={scope} onValueChange={(value) => setScope(value as MemberScope)}>
+            <SelectTrigger aria-label="Member scope" className="w-full sm:w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All members</SelectItem>
+              <SelectItem value="with-data">With data</SelectItem>
+              <SelectItem value="sla-known">SLA available</SelectItem>
+            </SelectContent>
+          </Select>
+        }
         mobileCard={{
           title: "name",
           hero: "total_tickets",
-          meta: ["avg_resolution_hours", "sla_compliance_pct", "fields_populated"],
+          meta: [
+            "avg_resolution_hours",
+            "sla_compliance_pct",
+            "fields_populated",
+            ...(onMemberClick ? ["profile"] : []),
+          ],
         }}
       />
     </div>
