@@ -99,6 +99,8 @@ describe("HoursLogDataTable", () => {
     for (const cell of childCells) {
       expect(cell.closest("tr")).toHaveAttribute("data-group-child", "true");
     }
+    expect(childCells[0].closest("tr")).not.toHaveAttribute("data-group-last");
+    expect(childCells[1].closest("tr")).toHaveAttribute("data-group-last", "true");
   });
 
   it("auto-expands multi-block groups that contain a pending entry", () => {
