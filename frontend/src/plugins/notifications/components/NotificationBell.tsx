@@ -54,7 +54,11 @@ const NotificationBell: React.FC = () => {
   };
 
   const handleNotificationClick = (notification: NotificationRecord) => {
+    if (!notification.is_read) {
+      void handleMarkRead(notification.id);
+    }
     if (notification.link) {
+      setOpen(false);
       navigate(notification.link);
     }
   };
@@ -145,7 +149,10 @@ const NotificationBell: React.FC = () => {
             variant="ghost"
             size="sm"
             className="w-full text-xs"
-            onClick={() => navigate("/notifications")}
+            onClick={() => {
+              setOpen(false);
+              navigate("/notifications");
+            }}
           >
             View all notifications
           </Button>

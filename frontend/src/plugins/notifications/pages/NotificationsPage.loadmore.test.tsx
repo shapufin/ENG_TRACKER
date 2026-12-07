@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NotificationsPage } from "./NotificationsPage";
 import { notificationService, type NotificationRecord } from "../service";
 
@@ -29,10 +30,13 @@ describe("NotificationsPage load more", () => {
       .mockResolvedValueOnce({ results: [make(2, "Newer one")], hasMore: true })
       .mockResolvedValueOnce({ results: [make(1, "Older one")], hasMore: false });
 
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <MemoryRouter>
-        <NotificationsPage />
-      </MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <NotificationsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
 
     await screen.findByText("Newer one");

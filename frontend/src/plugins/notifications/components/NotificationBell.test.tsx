@@ -104,13 +104,30 @@ describe("NotificationBell", () => {
     expect(notificationService.markAllAsRead).toHaveBeenCalled();
   });
 
-  it("navigates when clicking a notification with link", async () => {
+  it("navigates and marks as read when clicking an unread notification with link", async () => {
     vi.mocked(notificationService.getNotifications).mockResolvedValue([baseNotification]);
     vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 1 });
+    vi.mocked(notificationService.markAsRead).mockResolvedValue(undefined);
+    renderBell();
+    fireEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(screen.getByText("Test")).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByText("Test"));
+    });
+    expect(notificationService.markAsRead).toHaveBeenCalledWith(1);
+    expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("does not re-mark an already-read notification when clicked", async () => {
+    vi.mocked(notificationService.getNotifications).mockResolvedValue([
+      { ...baseNotification, is_read: true },
+    ]);
+    vi.mocked(notificationService.getUnreadCount).mockResolvedValue({ count: 0 });
     renderBell();
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(screen.getByText("Test")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Test"));
+    expect(notificationService.markAsRead).not.toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
   });
 
