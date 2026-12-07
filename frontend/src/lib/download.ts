@@ -84,5 +84,8 @@ export const paginatedFetchAll = async <T>(
     if (!data.next) break;
     page += 1;
   }
+  if (page > maxPages) {
+    throw new Error(`Pagination exceeded the maximum of ${maxPages} pages`);
+  }
   return results;
 };

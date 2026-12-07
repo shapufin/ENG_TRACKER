@@ -58,15 +58,15 @@ describe("overtimeService.downloadAllLogs — paginated fetch loop", () => {
     expect(mockGet).toHaveBeenCalledTimes(1);
   });
 
-  it("hits the 100-page safety valve if next never becomes null", async () => {
+  it("fails visibly when the 100-page safety valve is reached", async () => {
     const mockGet = vi.mocked(api.get);
     mockGet.mockResolvedValue({
       data: { results: [{ id: 1, user: 5 }], next: "never-null", count: 999 },
     });
 
-    const result = await overtimeService.downloadAllLogs();
-    // 100 pages × 1 row = 100 rows (safety valve prevents infinite loop).
-    expect(result).toHaveLength(100);
+    await expect(overtimeService.downloadAllLogs()).rejects.toThrow(
+      "Pagination exceeded the maximum of 100 pages"
+    );
     expect(mockGet).toHaveBeenCalledTimes(100);
   });
 });

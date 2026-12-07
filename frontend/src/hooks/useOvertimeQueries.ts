@@ -47,16 +47,14 @@ export const useOvertimeQueries = (options: UseOvertimeQueriesOptions) => {
 
   const { data, isLoading } = useQuery({
     queryKey: logsQueryKey,
-    queryFn: () => overtimeService.getLogs(dateParams),
+    queryFn: () => overtimeService.downloadAllLogs(dateParams),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: false,
     enabled: !!options.userId,
   });
 
-  const myLogs = options.userId
-    ? data?.results?.filter((l) => l.user === options.userId) || []
-    : [];
+  const myLogs = options.userId ? data?.filter((l) => l.user === options.userId) || [] : [];
 
   const { data: summary } = useQuery({
     queryKey: summaryQueryKey,

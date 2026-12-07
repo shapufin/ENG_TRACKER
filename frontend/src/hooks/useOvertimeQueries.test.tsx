@@ -9,6 +9,7 @@ import { createWrapper } from "@/test/hookTestUtils";
 vi.mock("@/services/overtimeService", () => ({
   overtimeService: {
     getLogs: vi.fn(),
+    downloadAllLogs: vi.fn(),
     getSummary: vi.fn(),
     getActiveClients: vi.fn(),
     createLog: vi.fn(),
@@ -59,8 +60,22 @@ vi.mock("./useMutationHandlers", () => ({
 }));
 
 describe("useOvertimeQueries", () => {
+  it("loads every overtime page before exposing logs", async () => {
+    vi.mocked(overtimeService.downloadAllLogs).mockResolvedValue(
+      Array.from({ length: 51 }, (_, i) => ({ id: i + 1, user: 5 })) as any
+    );
+    vi.mocked(overtimeService.getSummary).mockResolvedValue({ total: 10 } as any);
+    vi.mocked(overtimeService.getActiveClients).mockResolvedValue([] as any);
+
+    const { result } = renderHook(() => useOvertimeQueries({ userId: 5 }), {
+      wrapper: createWrapper(new QueryClient()),
+    });
+    await waitFor(() => expect(result.current.logs).toHaveLength(51));
+    expect(overtimeService.downloadAllLogs).toHaveBeenCalledWith({});
+  });
+
   it("loads data and exposes mutations for user", async () => {
-    vi.mocked(overtimeService.getLogs).mockResolvedValue({ results: [{ id: 1, user: 5 }] } as any);
+    vi.mocked(overtimeService.downloadAllLogs).mockResolvedValue([{ id: 1, user: 5 }] as any);
     vi.mocked(overtimeService.getSummary).mockResolvedValue({ total: 10 } as any);
     vi.mocked(overtimeService.getActiveClients).mockResolvedValue([] as any);
     vi.mocked(userService.getUsers).mockResolvedValue({ results: [] } as any);
@@ -75,7 +90,7 @@ describe("useOvertimeQueries", () => {
   });
 
   it("feeds the client picker from the active-clients query, not the admin list", async () => {
-    vi.mocked(overtimeService.getLogs).mockResolvedValue({ results: [] } as any);
+    vi.mocked(overtimeService.downloadAllLogs).mockResolvedValue([] as any);
     vi.mocked(overtimeService.getSummary).mockResolvedValue({} as any);
     vi.mocked(overtimeService.getActiveClients).mockResolvedValue([
       { id: 1, name: "Active" },
@@ -102,7 +117,7 @@ describe("useOvertimeQueries", () => {
   });
 
   it("calls mutations", async () => {
-    vi.mocked(overtimeService.getLogs).mockResolvedValue({ results: [] } as any);
+    vi.mocked(overtimeService.downloadAllLogs).mockResolvedValue([] as any);
     vi.mocked(overtimeService.getSummary).mockResolvedValue({} as any);
     vi.mocked(overtimeService.getActiveClients).mockResolvedValue([] as any);
 

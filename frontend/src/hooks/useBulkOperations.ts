@@ -3,14 +3,17 @@ import { toast } from "sonner";
 
 interface BulkApproveResult {
   approved_count: number;
+  failed_ids?: number[];
   [key: string]: unknown;
 }
 interface BulkRejectResult {
   rejected_count: number;
+  failed_ids?: number[];
   [key: string]: unknown;
 }
 interface BulkDeleteResult {
   deleted_count: number;
+  failed_ids?: number[];
   failed_users?: Array<{ id: number; reason: string }>;
   total_requested: number;
 }
@@ -34,10 +37,28 @@ export const useBulkOperations = ({
 }: BulkOperationOptions) => {
   const qc = useQueryClient();
 
+  const reportOutcome = (verb: string, count: number, failedIds: number[] = []) => {
+    if (failedIds.length > 0) {
+      toast.warning(
+        `${verb} ${count} ${entityName}; ${failedIds.length} failed. Refresh to review the remaining entries.`
+      );
+    } else {
+      toast.success(`${verb} ${count} ${entityName}`);
+    }
+  };
+
   const handleSuccess = (message: string, res: unknown) => {
     qc.refetchQueries({ queryKey });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
-    toast.success(message);
+    const result = res as {
+      approved_count?: number;
+      rejected_count?: number;
+      failed_ids?: number[];
+    };
+    const count = result.approved_count ?? result.rejected_count;
+    if (result.failed_ids?.length)
+      reportOutcome(message.split(" ")[0], count ?? 0, result.failed_ids);
+    else toast.success(message);
     if (onSuccess) onSuccess(res);
   };
 
@@ -60,11 +81,13 @@ export const useBulkOperations = ({
       qc.refetchQueries({ queryKey });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
 
-      if (res.failed_users && res.failed_users.length > 0) {
-        const failedCount = res.failed_users.length;
+      const failedCount = res.failed_ids?.length ?? res.failed_users?.length ?? 0;
+      if (failedCount > 0) {
         const deletedCount = res.deleted_count;
-        const reasons = res.failed_users.map((f) => `ID ${f.id}: ${f.reason}`).join("; ");
-        toast.warning(`Deleted ${deletedCount} ${entityName}, ${failedCount} failed (${reasons})`);
+        const reasons = res.failed_users?.map((f) => `ID ${f.id}: ${f.reason}`).join("; ");
+        toast.warning(
+          `Deleted ${deletedCount} ${entityName}; ${failedCount} failed.${reasons ? ` ${reasons}` : " Refresh to review the remaining entries."}`
+        );
       } else {
         toast.success(`Deleted ${res.deleted_count} ${entityName}`);
       }

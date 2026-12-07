@@ -3,6 +3,9 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StandbyPage } from "./StandbyPage";
 import { standbyService } from "@/services/standbyService";
+import { toast } from "sonner";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
 beforeAll(() => {
   if (typeof globalThis.ResizeObserver === "undefined") {
@@ -19,7 +22,9 @@ const mockRefetchStandbyData = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("@/services/standbyService", () => ({
   standbyService: {
-    bulkApprove: vi.fn().mockResolvedValue({}),
+    bulkApprove: vi
+      .fn()
+      .mockResolvedValue({ approved_count: 1, failed_ids: [41], total_requested: 2 }),
     bulkReject: vi.fn().mockResolvedValue({}),
     bulkDelete: vi.fn().mockResolvedValue({}),
     downloadAllLogs: vi.fn().mockResolvedValue([]),
@@ -112,5 +117,13 @@ describe("StandbyPage grouped and filtered actions", () => {
     // Leaf approve targets exact segment ID 41
     fireEvent.click(screen.getByRole("button", { name: "Approve 41" }));
     expect(mockApproveMutate).toHaveBeenCalledWith(41);
+  });
+
+  it("announces partial success from a grouped day action", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /approve day/i }));
+    await vi.waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("1 failed"))
+    );
   });
 });

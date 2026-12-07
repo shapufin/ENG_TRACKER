@@ -10,6 +10,8 @@ import { toast } from "sonner";
 vi.mock("@/services/standbyService", () => ({
   standbyService: {
     getLogs: vi.fn(),
+    downloadAllLogs: vi.fn(),
+    getActiveClients: vi.fn(),
     createLog: vi.fn(),
     updateLog: vi.fn(),
     deleteLog: vi.fn(),
@@ -59,8 +61,20 @@ vi.mock("./useMutationHandlers", () => ({
 }));
 
 describe("useStandbyQueries", () => {
+  it("loads every standby page before exposing logs", async () => {
+    vi.mocked(standbyService.downloadAllLogs).mockResolvedValue(
+      Array.from({ length: 51 }, (_, i) => ({ id: i + 1, user: 5 })) as any
+    );
+
+    const { result } = renderHook(() => useStandbyQueries({ userId: 5 }), {
+      wrapper: createWrapper(new QueryClient()),
+    });
+    await waitFor(() => expect(result.current.logs).toHaveLength(51));
+    expect(standbyService.downloadAllLogs).toHaveBeenCalledWith({});
+  });
+
   it("loads data and exposes mutations", async () => {
-    vi.mocked(standbyService.getLogs).mockResolvedValue({ results: [{ id: 1, user: 5 }] } as any);
+    vi.mocked(standbyService.downloadAllLogs).mockResolvedValue([{ id: 1, user: 5 }] as any);
     vi.mocked(userService.getUsers).mockResolvedValue({ results: [] } as any);
 
     const queryClient = new QueryClient();
@@ -72,7 +86,7 @@ describe("useStandbyQueries", () => {
   });
 
   it("calls all mutations and weekly create", async () => {
-    vi.mocked(standbyService.getLogs).mockResolvedValue({ results: [] } as any);
+    vi.mocked(standbyService.downloadAllLogs).mockResolvedValue([] as any);
     vi.mocked(standbyService.createLog).mockResolvedValue({} as any);
 
     const queryClient = new QueryClient();
