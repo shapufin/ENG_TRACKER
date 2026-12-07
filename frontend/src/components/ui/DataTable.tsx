@@ -436,16 +436,18 @@ export const DataTable = function DataTable<TData extends RowData>({
   // closures.
   const totalCols = columns.length + (enableRowSelection ? 1 : 0);
 
-  const renderLeafRow = (row: AppRow<TData>, isChild = false) => {
+  const renderLeafRow = (row: AppRow<TData>, isChild = false, isLastChild = false) => {
     const isSelected = enableRowSelection ? row.getIsSelected() : false;
     return (
       <tr
         key={row.id}
         data-state={isSelected ? "selected" : undefined}
         data-group-child={isChild ? "true" : undefined}
+        data-group-last={isChild && isLastChild ? "true" : undefined}
         className={cn(
           "group/row focus-visible:ring-ring/60 transition-colors focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
-          isChild && "bg-muted/30",
+          isChild && "bg-muted/25",
+          isChild && isLastChild && "border-border border-b",
           isSelected && "bg-primary/10",
           onRowClick && "cursor-pointer",
           getRowClassName ? getRowClassName(row.original) : "hover:bg-table-hover"
@@ -473,7 +475,12 @@ export const DataTable = function DataTable<TData extends RowData>({
         }}
       >
         {enableRowSelection && (
-          <td className="w-10 px-4 py-3 text-center align-middle">
+          <td
+            className={cn(
+              "w-10 px-4 py-3 text-center align-middle",
+              isChild && "border-l-primary/40 border-l-2"
+            )}
+          >
             <Checkbox
               checked={isSelected}
               onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
@@ -509,7 +516,11 @@ export const DataTable = function DataTable<TData extends RowData>({
               key={cell.id}
               className={cn(
                 TABLE_BODY_CELL_CLASS,
-                cell.column.id === "actions" ? TABLE_ACTIONS_CELL_CLASS : TABLE_CELL_FIT_PX_CLASS
+                cell.column.id === "actions" ? TABLE_ACTIONS_CELL_CLASS : TABLE_CELL_FIT_PX_CLASS,
+                isChild &&
+                  !enableRowSelection &&
+                  cellIndex === 0 &&
+                  "border-l-primary/40 border-l-2"
               )}
               title={cell.column.columnDef.meta?.truncate ? cellTitle(cell.getValue()) : undefined}
               style={
@@ -526,9 +537,9 @@ export const DataTable = function DataTable<TData extends RowData>({
               }
             >
               {isChild && cellIndex === 0 ? (
-                <div className="flex min-w-0 items-center gap-2 pl-2">
+                <div className="flex min-w-0 items-center gap-2 pl-4">
                   <CornerDownRight
-                    className="text-muted-foreground/60 h-3.5 w-3.5 shrink-0"
+                    className="text-primary/65 h-3.5 w-3.5 shrink-0"
                     aria-hidden="true"
                   />
                   {renderedContent}
@@ -561,7 +572,12 @@ export const DataTable = function DataTable<TData extends RowData>({
         const someGroupSelected = selectedCount > 0 && selectedCount < group.rows.length;
         const groupLabel = grouped.getGroupLabel ? grouped.getGroupLabel(group.rows) : group.key;
         const checkboxCell = enableRowSelection ? (
-          <td className="w-10 px-4 py-3 text-center align-middle">
+          <td
+            className={cn(
+              "w-10 px-4 py-3 text-center align-middle",
+              isExpanded && "border-l-primary/60 border-l-2"
+            )}
+          >
             <Checkbox
               checked={allGroupSelected ? true : someGroupSelected ? "indeterminate" : false}
               onCheckedChange={(value) => {
@@ -583,7 +599,12 @@ export const DataTable = function DataTable<TData extends RowData>({
           checkboxCell,
         });
 
-        return isExpanded ? [summary, ...group.rows.map((r) => renderLeafRow(r, true))] : [summary];
+        return isExpanded
+          ? [
+              summary,
+              ...group.rows.map((r, idx) => renderLeafRow(r, true, idx === group.rows.length - 1)),
+            ]
+          : [summary];
       });
     }
     return rows.map((row) => renderLeafRow(row));
