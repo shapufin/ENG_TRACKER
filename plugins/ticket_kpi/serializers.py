@@ -155,9 +155,18 @@ class NormalizedTicketSerializer(serializers.ModelSerializer):
     # open / closed / cancelled / other, decided once in status_groups so the UI
     # colours "Closed Satisfaction Verified" like "Closed" without its own word list.
     status_group = serializers.SerializerMethodField()
+    business_duration_column = serializers.SerializerMethodField()
 
     def get_status_group(self, obj):
         return status_group(obj.status)
+
+    def get_business_duration_column(self, obj):
+        batch = getattr(obj, 'batch', None)
+        if not batch:
+            return None
+        field_map = batch.detected_field_map or {}
+        col = field_map.get('business_duration')
+        return col or None
 
     class Meta:
         model = NormalizedTicket
@@ -167,7 +176,7 @@ class NormalizedTicketSerializer(serializers.ModelSerializer):
             'created_at', 'resolved_at',
             'assignee', 'requester', 'priority', 'category',
             'time_to_resolution_hours', 'sla_breached',
-            'raw_data', 'status_group',
+            'raw_data', 'status_group', 'business_duration_column',
         ]
 
 

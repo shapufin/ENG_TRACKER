@@ -16,7 +16,7 @@ import {
 import { AlertTriangle, Eye, Wrench } from "lucide-react";
 import { FieldMappingGrid } from "./FieldMappingGrid";
 import { OUR_FIELDS } from "../constants/fields";
-import { previewCell, previewColumns } from "./previewTable";
+import { previewCellForColumn, previewColumns } from "./previewTable";
 import type { UploadPreview } from "../types/ticketKPI";
 
 interface UploadPreviewPanelProps {
@@ -225,7 +225,7 @@ export const UploadPreviewPanel: React.FC<UploadPreviewPanelProps> = ({
                   <tr key={i}>
                     {previewColumns(preview.preview_rows[0]).map((k, j) => (
                       <td key={j} className="px-3 py-2">
-                        {previewCell((row as Record<string, unknown>)[k])}
+                        {previewCellForColumn(k, (row as Record<string, unknown>)[k])}
                       </td>
                     ))}
                   </tr>

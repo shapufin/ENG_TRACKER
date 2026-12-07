@@ -13,6 +13,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/badge";
 import { RotateCcw, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatBusinessDuration } from "./previewTable";
 import { TABLE_HEAD_CELL_CLASS, TABLE_HEAD_ROW_CLASS } from "@/components/ui/tableStyles";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
@@ -119,6 +120,9 @@ const renderDefaultCell = (field: string, row: TicketRecord): React.ReactNode =>
     return value === "" || value == null ? "—" : String(value);
   }
   const raw = row.raw_data?.[field];
+  if (row.business_duration_column && field === row.business_duration_column) {
+    return formatBusinessDuration(raw);
+  }
   if (raw === null || raw === undefined || raw === "") return "—";
   return typeof raw === "object" ? JSON.stringify(raw) : String(raw);
 };

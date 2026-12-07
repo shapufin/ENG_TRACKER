@@ -132,16 +132,10 @@ def _error_response(message: str, status_code: int, detail: str | None = None) -
     return Response(payload, status=status_code)
 
 
-def _apply_mapping_overrides(base_mapping: dict, raw_overrides) -> tuple:
-    """Merge ``field_mapping_overrides`` onto a profile's saved mapping.
-
-    ``raw_overrides`` arrives as a JSON string (multipart form field) or may
-    be absent. Returns ``(effective_mapping, error_response)`` — exactly one
-    is non-empty/None. An override always wins over the saved mapping for
-    that field; fields not mentioned keep the profile's own value.
-    """
+def _parse_mapping_overrides(raw_overrides) -> tuple:
+    """Parse and validate ``field_mapping_overrides`` from JSON or dict."""
     if not raw_overrides:
-        return dict(base_mapping), None
+        return {}, None
     try:
         overrides = json.loads(raw_overrides) if isinstance(raw_overrides, str) else raw_overrides
     except (TypeError, ValueError):
@@ -155,9 +149,40 @@ def _apply_mapping_overrides(base_mapping: dict, raw_overrides) -> tuple:
             'field_mapping_overrides must be a JSON object of string field -> string column.',
             status.HTTP_400_BAD_REQUEST,
         )
+    return overrides, None
+
+
+def _merge_mapping_overrides(base_mapping: dict, overrides: dict) -> dict:
+    """Apply validated ``overrides`` onto ``base_mapping`` (blank clears a field)."""
     merged = dict(base_mapping)
-    merged.update(overrides)
-    return merged, None
+    for k, v in (overrides or {}).items():
+        if not v.strip():
+            merged.pop(k, None)
+        else:
+            merged[k] = v
+    return merged
+
+
+def _resolve_profile_mapping(
+    mapper: ColumnMapper,
+    profile: ExportProfile,
+    df_columns: list,
+    overrides: dict,
+) -> dict:
+    """Resolve effective mapping for a profile against an uploaded file's columns.
+
+    Team formats with ``keep_columns`` keep their explicit profile mapping
+    (plus any upload overrides). Generic profiles resolve saved columns present
+    in the file, auto-detect missing/renamed columns, and apply upload overrides.
+    """
+    if profile.keep_columns:
+        return _merge_mapping_overrides(profile.field_mapping, overrides)
+    return mapper.resolve_effective_mapping(
+        df_columns,
+        base_mapping=profile.field_mapping,
+        overrides=overrides,
+        allow_autodetect=True,
+    )
 
 
 # ============================================================================
@@ -236,16 +261,24 @@ class ExportProfileViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.M
                 max_rows=policy_for("mapping_test")["max_rows"],
                 max_columns=policy_for("mapping_test")["max_columns"],
             )
+            effective_mapping = _resolve_profile_mapping(
+                mapper, profile, list(df.columns), {}
+            )
             records, errors = mapper.apply_mapping(
                 df,
-                profile.field_mapping,
+                effective_mapping,
                 profile.value_transforms,
                 compute_resolution=profile.compute_resolution_time,
                 compute_sla=profile.compute_sla
             )
 
-            preview = mapper.validate_preview(records)
+            preview = mapper.validate_preview(
+                records,
+                mapped_fields=set(effective_mapping) if profile.keep_columns else None,
+                business_duration_column=effective_mapping.get('business_duration'),
+            )
             preview['errors'] = errors[:MAX_PREVIEW_ERRORS]  # Limit errors
+            preview['effective_field_mapping'] = effective_mapping
 
             return Response(preview, status=status.HTTP_200_OK)
 
@@ -429,6 +462,26 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                     best_score = score
                     best_profile = profile
 
+            # When no profile matched by saved English/custom column names, fall back
+            # to the seeded ServiceNow Default profile if alias detection found the
+            # core ticket fields (e.g., Italian or renamed ServiceNow exports).
+            if not best_profile:
+                servicenow_default = next(
+                    (p for p in profiles if not p.keep_columns and p.name == 'ServiceNow Default'),
+                    None,
+                )
+                if servicenow_default and {'ticket_id', 'title', 'status', 'created_at'} <= set(detected):
+                    best_profile = servicenow_default
+                    best_score = len(detected)
+
+            if best_profile and not best_profile.keep_columns:
+                mapper = ColumnMapper(profile=best_profile)
+                detected = mapper.resolve_effective_mapping(
+                    list(df.columns),
+                    base_mapping=best_profile.field_mapping,
+                    allow_autodetect=True,
+                )
+
             # A profile is suggested only when it really fits the file (audit
             # B6): a silent fallback to the newest profile proposes a wrong
             # mapping. With no fit the user picks one by hand.
@@ -512,8 +565,8 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        effective_mapping, override_error = _apply_mapping_overrides(
-            profile.field_mapping, request.data.get('field_mapping_overrides')
+        overrides, override_error = _parse_mapping_overrides(
+            request.data.get('field_mapping_overrides')
         )
         if override_error:
             return override_error
@@ -532,6 +585,9 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 df,
                 max_rows=policy_for("ticket_import")["max_rows"],
                 max_columns=policy_for("ticket_import")["max_columns"],
+            )
+            effective_mapping = _resolve_profile_mapping(
+                mapper, profile, list(df.columns), overrides
             )
             records, errors = mapper.apply_mapping(
                 df,
@@ -556,6 +612,7 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
             preview = mapper.validate_preview(
                 records,
                 mapped_fields=set(effective_mapping) if profile.keep_columns else None,
+                business_duration_column=effective_mapping.get('business_duration'),
             )
             preview['errors'] = errors[:MAX_PREVIEW_ERRORS]
             preview['has_existing_upload'] = existing is not None
@@ -631,8 +688,8 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
         if err:
             return err
 
-        effective_mapping, override_error = _apply_mapping_overrides(
-            profile.field_mapping, request.data.get('field_mapping_overrides')
+        overrides, override_error = _parse_mapping_overrides(
+            request.data.get('field_mapping_overrides')
         )
         if override_error:
             return override_error
@@ -698,6 +755,9 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 df,
                 max_rows=policy_for("ticket_import")["max_rows"],
                 max_columns=policy_for("ticket_import")["max_columns"],
+            )
+            effective_mapping = _resolve_profile_mapping(
+                mapper, profile, list(df.columns), overrides
             )
             records, errors = mapper.apply_mapping(
                 df,
@@ -766,6 +826,8 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                     uploaded_by=request.user,
                     month=month,
                     profile=profile,
+                    detected_columns=[str(c) for c in df.columns],
+                    detected_field_map=effective_mapping,
                     raw_file=ContentFile(file_bytes, name=file_obj.name),
                     record_count=len(records),
                 )
@@ -793,7 +855,7 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 compute_monthly_kpi(batch.user, batch.month)
 
                 if save_mapping_overrides:
-                    profile.field_mapping = effective_mapping
+                    profile.field_mapping = _merge_mapping_overrides(profile.field_mapping, overrides)
                     profile.value_transforms = effective_transforms
                     profile.save(update_fields=['field_mapping', 'value_transforms', 'updated_at'])
         except IntegrityError:
@@ -1507,7 +1569,7 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
             batch__user=target_user,
             batch__is_overridden=False,
             **time_filter,
-        ).order_by('-created_at', '-id')
+        ).select_related('batch').order_by('-created_at', '-id')
 
         # ---- Dynamic field discovery + filter options ----
         # Read from the pre-computed MonthlyKPI.field_breakdowns instead of
@@ -1538,6 +1600,14 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                 field_values.setdefault(field_name, set()).update(counts.keys())
 
         extra_fields = {name for name in field_values if name not in standard_set}
+        for field_map in (
+            TicketImportBatch.objects.filter(
+                user=target_user, is_overridden=False, **kpi_time_filter
+            ).values_list('detected_field_map', flat=True)
+        ):
+            duration_col = (field_map or {}).get('business_duration')
+            if duration_col and duration_col not in standard_set:
+                extra_fields.add(duration_col)
         available_fields = standard_fields + sorted(extra_fields)
         filter_options = {
             fname: sorted(values) for fname, values in field_values.items()
