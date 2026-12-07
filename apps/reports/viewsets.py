@@ -677,6 +677,100 @@ class ExportExcelView(HbprBlockedMixin, APIView):
             )
 
 
+def _next_month_first(day):
+    if day.month == 12:
+        return day.replace(year=day.year + 1, month=1, day=1)
+    return day.replace(month=day.month + 1, day=1)
+
+
+def _payroll_period_in_range(period, period_start, end_date):
+    return (period_start is None or period >= period_start) and (end_date is None or period <= end_date)
+
+
+def _payroll_period_context(period_start, end_date):
+    """Return finalized payroll periods, carried requested periods in range, and draft entry IDs.
+
+    Mirrors ``plugins.payroll.services.payroll_service._source_queryset`` so
+    unresolved entries whose ``requested_processing_period`` is already finalized
+    appear in the next open payroll month even before that run is finalized.
+    """
+    try:
+        from plugins.payroll.models import PayrollRun, PayrollRunEntry
+    except ImportError:
+        return set(), set(), {}
+
+    from datetime import date as _date
+    finalized_periods = {
+        _date(run.year, run.month, 1)
+        for run in PayrollRun.objects.filter(status='finalized').only('year', 'month')
+    }
+    carried_in_range = set()
+    for fp in finalized_periods:
+        target = _next_month_first(fp)
+        while target in finalized_periods:
+            target = _next_month_first(target)
+        if _payroll_period_in_range(target, period_start, end_date):
+            carried_in_range.add(fp)
+
+    draft_by_kind = {}
+    for kind, source_id, resolved_period in PayrollRunEntry.objects.filter(
+        status='draft',
+        run__status='draft',
+    ).values_list('source_kind', 'source_id', 'resolved_period'):
+        in_ids, out_ids = draft_by_kind.setdefault(kind, (set(), set()))
+        if _payroll_period_in_range(resolved_period, period_start, end_date):
+            in_ids.add(source_id)
+        else:
+            out_ids.add(source_id)
+
+    return finalized_periods, carried_in_range, draft_by_kind
+
+
+def _filter_by_payroll_period(queryset, source_kind, start_date, end_date, context=None):
+    """Filter OT/standby queryset by effective payroll period.
+
+    Uses ``resolved_settlement_period`` once finalized in a payroll run.
+    For unresolved entries (``resolved_settlement_period__isnull=True``), uses
+    any draft ``PayrollRunEntry.resolved_period`` first, then carries entries
+    whose ``requested_processing_period`` is already finalized forward to the
+    next open month, and otherwise falls back to ``requested_processing_period``.
+    """
+    if not start_date and not end_date:
+        return queryset
+
+    # Periods are stored as the 1st of their month: floor the start so a
+    # mid-month start still includes that month's period.
+    period_start = start_date.replace(day=1) if start_date else None
+    if context is None:
+        context = _payroll_period_context(period_start, end_date)
+    finalized_periods, carried_in_range, draft_by_kind = context
+    draft_in_ids, draft_out_ids = draft_by_kind.get(source_kind, (set(), set()))
+
+    settled_q = Q(resolved_settlement_period__isnull=False)
+    if period_start:
+        settled_q &= Q(resolved_settlement_period__gte=period_start)
+    if end_date:
+        settled_q &= Q(resolved_settlement_period__lte=end_date)
+
+    req_q = Q()
+    if period_start:
+        req_q &= Q(requested_processing_period__gte=period_start)
+    if end_date:
+        req_q &= Q(requested_processing_period__lte=end_date)
+    if finalized_periods:
+        req_q &= ~Q(requested_processing_period__in=finalized_periods)
+    if carried_in_range:
+        req_q |= Q(requested_processing_period__in=carried_in_range)
+
+    if draft_out_ids:
+        req_q &= ~Q(id__in=draft_out_ids)
+    if draft_in_ids:
+        req_q |= Q(id__in=draft_in_ids)
+
+    unresolved_q = Q(resolved_settlement_period__isnull=True) & req_q
+    return queryset.filter(settled_q | unresolved_q)
+
+
 @extend_schema(
     summary="Export Overtime and Standby Records",
     description="Export detailed OT and Standby records with per-Manager sheet separation. Defaults to approved entries; pass status=pending to export pending records instead.",
@@ -717,7 +811,7 @@ class ExportOTStandbyView(HbprBlockedMixin, APIView):
             if status_filter not in ('approved', 'pending'):
                 status_filter = 'approved'
             # date_mode: 'work_date' (default, current behavior) or 'processing_period'
-            # (payroll-aligned: filter OT/standby by requested_processing_period)
+            # (payroll-aligned: filter OT/standby by effective payroll period)
             date_mode = request.query_params.get('date_mode', 'work_date')
             if date_mode not in ('work_date', 'processing_period'):
                 date_mode = 'work_date'
@@ -750,14 +844,15 @@ class ExportOTStandbyView(HbprBlockedMixin, APIView):
                 else None
             )
 
+            payroll_ctx = (
+                _payroll_period_context(start_date.replace(day=1) if start_date else None, end_date)
+                if processing_period_mode and (start_date or end_date)
+                else None
+            )
+
             ot_qs = OvertimeLog.objects.filter(**base_filters)
             if processing_period_mode:
-                if start_date:
-                    # Periods are stored as the 1st of their month: floor the start so a
-                    # mid-month start still includes that month's period.
-                    ot_qs = ot_qs.filter(requested_processing_period__gte=start_date.replace(day=1))
-                if end_date:
-                    ot_qs = ot_qs.filter(requested_processing_period__lte=end_date)
+                ot_qs = _filter_by_payroll_period(ot_qs, 'overtime', start_date, end_date, payroll_ctx)
             else:
                 if start_date:
                     ot_qs = ot_qs.filter(date__gte=start_date)
@@ -777,12 +872,7 @@ class ExportOTStandbyView(HbprBlockedMixin, APIView):
             # Filter StandbyLog by status (approved by default, pending when requested)
             sb_qs = StandbyLog.objects.filter(**base_filters)
             if processing_period_mode:
-                if start_date:
-                    # Periods are stored as the 1st of their month: floor the start so a
-                    # mid-month start still includes that month's period.
-                    sb_qs = sb_qs.filter(requested_processing_period__gte=start_date.replace(day=1))
-                if end_date:
-                    sb_qs = sb_qs.filter(requested_processing_period__lte=end_date)
+                sb_qs = _filter_by_payroll_period(sb_qs, 'standby', start_date, end_date, payroll_ctx)
             else:
                 if start_date:
                     sb_qs = sb_qs.filter(date__gte=start_date)

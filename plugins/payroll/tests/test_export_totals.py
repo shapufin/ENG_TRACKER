@@ -222,9 +222,9 @@ class CarriedOverEntriesTests(TestCase):
         generate_draft_run(july, [self.user])
         self.assertEqual(PayrollLine.objects.get(run=july).overtime_hours, Decimal('0'))
 
-    def test_the_payroll_period_exports_list_each_entry_once_under_its_requested_period(self):
-        # date_mode=processing_period filters by the REQUESTED period (documented): the late May entry is in
-        # May's export and is not repeated in June's.
+    def test_the_payroll_period_exports_list_each_entry_once_under_its_settlement_period(self):
+        # date_mode=processing_period filters by effective payroll period (resolved_settlement_period
+        # when settled): the late May entries carried to June appear once in June's export, not May's.
         from apps.reports.test_export_integrity import _sheet_rows, _workbook
 
         def rows(month_start, month_end):
@@ -233,7 +233,5 @@ class CarriedOverEntriesTests(TestCase):
             })
             return [r for rs in _sheet_rows(_workbook(response)).values() for r in rs]
         may, june = rows('2026-05-01', '2026-05-31'), rows('2026-06-01', '2026-06-30')
-        self.assertEqual(sorted(r[1] for r in may), ['05/05/2026', '29/05/2026', '30/05/2026'])
-        self.assertEqual(sorted(r[1] for r in june), ['09/06/2026'])
-        # (where it was paid is in the payroll Excel's Carryover Detail, not in this file: the settlement is
-        # only used to keep paid-block bundling from merging rows across settlements)
+        self.assertEqual(sorted(r[1] for r in may), ['05/05/2026'])
+        self.assertEqual(sorted(r[1] for r in june), ['09/06/2026', '29/05/2026', '30/05/2026'])
