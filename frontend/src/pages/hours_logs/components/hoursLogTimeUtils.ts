@@ -9,7 +9,7 @@ export function parseTimeMinutes(time: string): number | null {
   return hh * 60 + mm;
 }
 
-export function formatMinutesAsHHMM(totalMinutes: number): string {
+function formatMinutesAsHHMM(totalMinutes: number): string {
   const wrapped = ((totalMinutes % 1440) + 1440) % 1440;
   const hh = String(Math.floor(wrapped / 60)).padStart(2, "0");
   const mm = String(wrapped % 60).padStart(2, "0");
