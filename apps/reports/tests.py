@@ -15,6 +15,7 @@ from rest_framework import status
 
 from apps.leave_management.models import LeaveRequest, count_business_days
 from apps.overtime.models import Client, OvertimeLog
+from apps.standby.models import StandbyLog
 from apps.users.models import Team, TeamMembership
 from apps.reports.models.core import AuditLog
 from apps.reports.services.export_service import export_service
@@ -980,6 +981,141 @@ class PayrollPeriodExportTests(TestCase):
             for removed in ('Processing Period', 'Carried Over', 'Payroll settlement', 'Code'):
                 self.assertNotIn(removed, headers, mode)
             self.assertEqual(headers[-1], 'Status')
+
+    def test_processing_period_mode_uses_resolved_settlement_period_for_finalized_carryover(self):
+        """Entries carried over via target_finalized keep requested_processing_period in the
+        earlier finalized month while resolved_settlement_period moves to the paid month.
+        processing_period export must include them in the settlement month and exclude them
+        from the requested month for both OvertimeLog and StandbyLog."""
+        ot_carried = OvertimeLog.objects.create(
+            user=self.employee, client=self.client_model,
+            date=date(2026, 10, 28), hours=3, status='approved',
+        )
+        ot_carried.requested_processing_period = date(2026, 10, 1)
+        ot_carried.resolved_settlement_period = date(2026, 11, 1)
+        ot_carried.save(update_fields=['requested_processing_period', 'resolved_settlement_period'])
+
+        sb_carried = StandbyLog.objects.create(
+            user=self.employee,
+            date=date(2026, 10, 29), hours=8, status='approved',
+        )
+        sb_carried.requested_processing_period = date(2026, 10, 1)
+        sb_carried.resolved_settlement_period = date(2026, 11, 1)
+        sb_carried.save(update_fields=['requested_processing_period', 'resolved_settlement_period'])
+
+        self.client.force_authenticate(user=self.staff)
+
+        nov_resp = self.client.get(
+            '/api/reports/export-ot-standby/',
+            {'start_date': '2026-11-01', 'end_date': '2026-11-30',
+             'date_mode': 'processing_period'},
+        )
+        self.assertEqual(nov_resp.status_code, status.HTTP_200_OK, nov_resp.content)
+        nov_ws = openpyxl.load_workbook(io.BytesIO(nov_resp.content)).active
+        nov_dates = [nov_ws.cell(row=r, column=2).value for r in range(2, nov_ws.max_row + 1)]
+        nov_dates = [d for d in nov_dates if d]
+        self.assertEqual(len(nov_dates), 2)
+        self.assertTrue(any('28/10/2026' in d for d in nov_dates))
+        self.assertTrue(any('29/10/2026' in d for d in nov_dates))
+
+        oct_resp = self.client.get(
+            '/api/reports/export-ot-standby/',
+            {'start_date': '2026-10-01', 'end_date': '2026-10-31',
+             'date_mode': 'processing_period'},
+        )
+        self.assertEqual(oct_resp.status_code, status.HTTP_200_OK, oct_resp.content)
+        oct_ws = openpyxl.load_workbook(io.BytesIO(oct_resp.content)).active
+        oct_dates = [oct_ws.cell(row=r, column=2).value for r in range(2, oct_ws.max_row + 1)]
+        oct_dates = [d for d in oct_dates if d]
+        self.assertEqual(oct_dates, [])
+
+    def _export_dates(self, **params):
+        self.client.force_authenticate(user=self.staff)
+        query = {'date_mode': 'processing_period', **params}
+        response = self.client.get('/api/reports/export-ot-standby/', query)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        ws = openpyxl.load_workbook(io.BytesIO(response.content)).active
+        return [
+            d for d in (ws.cell(row=r, column=2).value for r in range(2, ws.max_row + 1))
+            if d
+        ]
+
+    def test_processing_period_mode_carries_over_when_requested_month_is_finalized_before_next_run_finalizes(self):
+        """When October is finalized, unresolved entries with requested=Oct must
+        appear in November (and not October) both before November's run exists
+        and while November's run is still in draft."""
+        from plugins.payroll.models import PayrollLine, PayrollRuleSet, PayrollRun, PayrollRunEntry
+
+        rule_set = PayrollRuleSet.objects.create(
+            code='TEST_2026', name='Test 2026', effective_from=date(2026, 1, 1), is_active=True,
+        )
+        PayrollRun.objects.create(
+            year=2026, month=10, status='finalized', rule_set=rule_set, created_by=self.staff,
+        )
+
+        settled_oct = OvertimeLog.objects.create(
+            user=self.employee, client=self.client_model,
+            date=date(2026, 10, 10), hours=2, status='approved',
+        )
+        settled_oct.requested_processing_period = date(2026, 10, 1)
+        settled_oct.resolved_settlement_period = date(2026, 10, 1)
+        settled_oct.save(update_fields=['requested_processing_period', 'resolved_settlement_period'])
+
+        ot_pending_nov = OvertimeLog.objects.create(
+            user=self.employee, client=self.client_model,
+            date=date(2026, 10, 28), hours=3, status='approved',
+        )
+        ot_pending_nov.requested_processing_period = date(2026, 10, 1)
+        ot_pending_nov.save(update_fields=['requested_processing_period'])
+
+        sb_pending_nov = StandbyLog.objects.create(
+            user=self.employee,
+            date=date(2026, 10, 29), hours=8, status='approved',
+        )
+        sb_pending_nov.requested_processing_period = date(2026, 10, 1)
+        sb_pending_nov.save(update_fields=['requested_processing_period'])
+
+        # 1. Before November run exists
+        nov_dates = self._export_dates(start_date='2026-11-01', end_date='2026-11-30')
+        self.assertEqual(len(nov_dates), 2)
+        self.assertTrue(any('28/10/2026' in d for d in nov_dates))
+        self.assertTrue(any('29/10/2026' in d for d in nov_dates))
+
+        oct_dates = self._export_dates(start_date='2026-10-01', end_date='2026-10-31')
+        self.assertEqual(len(oct_dates), 1)
+        self.assertIn('10/10/2026', oct_dates[0])
+
+        # 2. With November run in draft
+        nov_run = PayrollRun.objects.create(
+            year=2026, month=11, status='draft', rule_set=rule_set, created_by=self.staff,
+        )
+        nov_line = PayrollLine.objects.create(run=nov_run, user=self.employee)
+        for kind, log in (('overtime', ot_pending_nov), ('standby', sb_pending_nov)):
+            PayrollRunEntry.objects.create(
+                run=nov_run, line=nov_line, source_kind=kind, source_id=log.id,
+                user=self.employee, work_date=log.date,
+                requested_period=date(2026, 10, 1), resolved_period=date(2026, 11, 1),
+                hours=log.hours, status='draft', resolution_reason='target_finalized',
+            )
+
+        nov_draft_dates = self._export_dates(start_date='2026-11-01', end_date='2026-11-30')
+        self.assertEqual(len(nov_draft_dates), 2)
+        self.assertTrue(any('28/10/2026' in d for d in nov_draft_dates))
+        self.assertTrue(any('29/10/2026' in d for d in nov_draft_dates))
+
+        oct_draft_dates = self._export_dates(start_date='2026-10-01', end_date='2026-10-31')
+        self.assertEqual(len(oct_draft_dates), 1)
+        self.assertIn('10/10/2026', oct_draft_dates[0])
+
+    def test_processing_period_mode_start_only_and_end_only_filters(self):
+        """Start-only and end-only date bounds filter processing_period exports cleanly."""
+        start_only = self._export_dates(start_date='2026-06-01')
+        self.assertEqual(len(start_only), 1)
+        self.assertIn('30/05/2026', start_only[0])
+
+        end_only = self._export_dates(end_date='2026-05-31')
+        self.assertEqual(len(end_only), 1)
+        self.assertIn('15/05/2026', end_only[0])
 
 
 class PayrollSettlementColumnTests(TestCase):
