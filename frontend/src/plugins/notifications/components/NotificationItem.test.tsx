@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { NotificationItem } from "./NotificationItem";
 import type { NotificationRecord } from "../service";
@@ -40,5 +40,30 @@ describe("NotificationItem", () => {
   it("does not treat every error notification as urgent", () => {
     renderItem({ ...base, notification_type: "error", dedupe_key: null });
     expect(screen.queryByText("Urgent action")).not.toBeInTheDocument();
+  });
+
+  it("marks an unread notification as read when clicked", () => {
+    const onMarkRead = vi.fn();
+    render(
+      <MemoryRouter>
+        <NotificationItem notification={{ ...base, link: "/overtime" }} onMarkRead={onMarkRead} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByText("Month closed"));
+    expect(onMarkRead).toHaveBeenCalledWith(1);
+  });
+
+  it("does not call onMarkRead when clicking an already-read notification", () => {
+    const onMarkRead = vi.fn();
+    render(
+      <MemoryRouter>
+        <NotificationItem
+          notification={{ ...base, is_read: true, link: "/overtime" }}
+          onMarkRead={onMarkRead}
+        />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByText("Month closed"));
+    expect(onMarkRead).not.toHaveBeenCalled();
   });
 });

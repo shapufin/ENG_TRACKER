@@ -30,6 +30,9 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({ notification
   const navigate = useNavigate();
 
   const handleClick = () => {
+    if (!notification.is_read) {
+      onMarkRead(notification.id);
+    }
     if (notification.link) navigate(notification.link);
   };
 
