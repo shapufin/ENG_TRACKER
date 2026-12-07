@@ -26,6 +26,7 @@ interface KPITrendChartProps {
   data: TrendDataPoint[];
   /** Kept for existing callers; the bars need no gradient. */
   gradientId?: string;
+  showValues?: boolean;
 }
 
 const MONTH_LABELS: Record<string, string> = {
@@ -63,7 +64,11 @@ const hasValue = (data: TrendDataPoint[], key: "p50" | "p90") =>
  * them: an average hides a few very slow tickets. Months without data are gaps,
  * not zeros. A text summary under the chart carries the same numbers.
  */
-export const KPITrendChart: React.FC<KPITrendChartProps> = ({ title, data }) => {
+export const KPITrendChart: React.FC<KPITrendChartProps> = ({
+  title,
+  data,
+  showValues = false,
+}) => {
   const showPercentiles = hasValue(data, "p50") || hasValue(data, "p90");
   const hours = (label: string, value: number | null | undefined) =>
     value === null || value === undefined ? "" : `, ${label} ${Math.round(value * 10) / 10} hours`;
@@ -116,11 +121,17 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({ title, data }) => 
                   color: "hsl(var(--popover-foreground))",
                   borderRadius: "var(--radius)",
                 }}
+                itemStyle={showValues ? { color: "hsl(var(--popover-foreground))" } : undefined}
                 labelFormatter={(label) => formatMonthTick(String(label))}
               />
               <Legend
                 wrapperStyle={{ fontSize: 12, color: "hsl(var(--foreground))" }}
                 iconType="plainline"
+                formatter={
+                  showValues
+                    ? (value) => <span className="text-foreground">{value}</span>
+                    : undefined
+                }
               />
               <Bar
                 yAxisId="left"
@@ -171,6 +182,14 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({ title, data }) => 
           </ResponsiveContainer>
         </div>
         <p className="sr-only">{summary}</p>
+        {showValues && summary && (
+          <details className="text-foreground mt-3 text-sm">
+            <summary className="focus-visible:ring-focus min-h-11 cursor-pointer rounded-md py-3 font-medium focus-visible:ring-2 focus-visible:outline-hidden">
+              Trend data
+            </summary>
+            <p className="text-muted-foreground pt-2 text-sm break-words tabular-nums">{summary}</p>
+          </details>
+        )}
       </CardContent>
     </Card>
   );

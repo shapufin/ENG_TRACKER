@@ -32,7 +32,11 @@ describe("BreakdownSection", () => {
     render(
       <BreakdownSection
         {...baseProps}
-        data={{ ...data, by_priority: { Unspecified: 82 }, by_category: { Incident: 78, Change: 4 } }}
+        data={{
+          ...data,
+          by_priority: { Unspecified: 82 },
+          by_category: { Incident: 78, Change: 4 },
+        }}
       />
     );
     expect(screen.queryByText("Priority")).not.toBeInTheDocument();
@@ -70,5 +74,30 @@ describe("BreakdownSection", () => {
       />
     );
     expect(screen.getAllByText("No tickets with this filter.")).toHaveLength(3);
+  });
+  it("drills through a raw breakdown value and leaves blank and folded labels static", () => {
+    const onRecordFilter = vi.fn();
+    render(
+      <BreakdownSection
+        {...baseProps}
+        onRecordFilter={onRecordFilter}
+        data={{
+          ...data,
+          by_status: Object.fromEntries(Array.from({ length: 10 }, (_, i) => ["Status " + i, 1])),
+          by_priority: { High: 3, Unspecified: 1 },
+          by_category: { Incident: 3, Uncategorized: 1 },
+        }}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Filter ticket records by Priority: High" })
+    );
+    expect(onRecordFilter).toHaveBeenCalledExactlyOnceWith("priority", "High");
+    for (const label of ["Unspecified", "Uncategorized", "Other"]) {
+      expect(screen.getByText(label, { selector: "[title]" })).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: new RegExp("Filter ticket records.*" + label) })
+      ).toBeNull();
+    }
   });
 });

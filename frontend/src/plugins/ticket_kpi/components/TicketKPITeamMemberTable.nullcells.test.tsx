@@ -14,7 +14,8 @@ vi.stubGlobal(
 
 const member = (overrides: Record<string, unknown>) =>
   ({
-    id: 1,
+    user_id: 1,
+    username: "alice",
     name: "Alice Doe",
     total_tickets: 0,
     fields_populated: [],
@@ -26,7 +27,7 @@ describe("TicketKPITeamMemberTable empty metrics", () => {
     render(
       <TicketKPITeamMemberTable
         members={[member({ avg_resolution_hours: null, sla_compliance_pct: null })]}
-        selectedMonth="2026-11"
+        membersWithData={0}
       />
     );
 
@@ -38,7 +39,7 @@ describe("TicketKPITeamMemberTable empty metrics", () => {
     render(
       <TicketKPITeamMemberTable
         members={[member({ avg_resolution_hours: 3.5, sla_compliance_pct: 91 })]}
-        selectedMonth="2026-11"
+        membersWithData={0}
       />
     );
 

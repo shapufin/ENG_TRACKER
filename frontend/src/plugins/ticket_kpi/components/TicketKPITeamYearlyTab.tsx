@@ -3,10 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
-import { KPICard } from "./KPICard";
+import { TeamPerformanceKpis, TeamSlaStandings } from "./TeamPerformanceSummary";
 import { KPITrendChart } from "./KPITrendChart";
 import { FieldsPopulatedBadges } from "./FieldsPopulatedBadges";
-import { Ticket, Users, Clock, CheckCircle } from "lucide-react";
+import { formatHours, formatPct } from "./previewTable";
 import type { YearlyMemberRow, YearlySummary } from "../pages/hooks/useTicketKPITeamPage";
 
 interface TicketKPITeamYearlyTabProps {
@@ -30,27 +30,31 @@ export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
   const columns = useMemo<AppColumnDef<YearlyMemberRow>[]>(
     () => [
       { accessorKey: "name", header: "Name" },
-      { accessorKey: "total_tickets", header: "Total Tickets" },
+      {
+        accessorKey: "total_tickets",
+        header: "Total Tickets",
+        cell: ({ row }) => <span className="tabular-nums">{row.original.total_tickets}</span>,
+      },
       {
         accessorKey: "months_with_data",
         header: "Months",
-        cell: ({ row }) => row.original.months_with_data ?? 0,
+        cell: ({ row }) => (
+          <span className="tabular-nums">{row.original.months_with_data ?? 0}</span>
+        ),
       },
       {
         accessorKey: "avg_resolution_hours",
         header: "Avg Resolution",
-        cell: ({ row }) =>
-          row.original.avg_resolution_hours !== undefined
-            ? `${row.original.avg_resolution_hours}h`
-            : "N/A",
+        cell: ({ row }) => (
+          <span className="tabular-nums">{formatHours(row.original.avg_resolution_hours)}</span>
+        ),
       },
       {
         accessorKey: "sla_compliance_pct",
         header: "SLA %",
-        cell: ({ row }) =>
-          row.original.sla_compliance_pct !== undefined
-            ? `${row.original.sla_compliance_pct}%`
-            : "N/A",
+        cell: ({ row }) => (
+          <span className="tabular-nums">{formatPct(row.original.sla_compliance_pct)}</span>
+        ),
       },
       {
         id: "fields_populated",
@@ -78,45 +82,23 @@ export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <KPICard
-          title="Total Tickets"
-          value={yearlyStats.total}
-          subtitle="Full year"
-          icon={Ticket}
+    <div className="space-y-5">
+      <TeamPerformanceKpis stats={yearlyStats} period="year" />
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <KPITrendChart
+          title="Monthly Trend"
+          data={yearlyTrendChartData}
+          gradientId="yearlyTeamGrad"
+          showValues
         />
-        <KPICard
-          title="Members with Data"
-          value={yearlyStats.members}
-          subtitle="Uploaded this year"
-          icon={Users}
-        />
-        <KPICard
-          title="Avg Resolution"
-          value={yearlyStats.avgRes != null ? `${yearlyStats.avgRes}h` : "N/A"}
-          subtitle="Per ticket"
-          icon={Clock}
-        />
-        <KPICard
-          title="SLA Compliance"
-          value={yearlyStats.sla != null ? `${yearlyStats.sla}%` : "N/A"}
-          subtitle="Team average"
-          icon={CheckCircle}
-        />
+        <TeamSlaStandings members={members} />
       </div>
-
-      <KPITrendChart
-        title="Monthly Trend"
-        data={yearlyTrendChartData}
-        gradientId="yearlyTeamGrad"
-      />
 
       <Card>
         <CardHeader>
           <CardTitle>Per-Member Yearly Summary</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className={members.length ? "px-0 pb-0" : undefined}>
           {members.length === 0 ? (
             <p className="text-muted-foreground text-sm">No member data for this year.</p>
           ) : (
@@ -126,6 +108,17 @@ export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
               searchColumn="name"
               searchPlaceholder="Search member..."
               pageSize={10}
+              embedded
+              mobileCard={{
+                title: "name",
+                hero: "total_tickets",
+                meta: [
+                  "months_with_data",
+                  "avg_resolution_hours",
+                  "sla_compliance_pct",
+                  "fields_populated",
+                ],
+              }}
               emptyMessage="No member data for this year."
             />
           )}

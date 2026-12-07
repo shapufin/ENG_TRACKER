@@ -1,4 +1,5 @@
 import React from "react";
+import { GlassCard } from "@/components/ui/GlassCard";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { RankedBars } from "./RankedBars";
 
@@ -12,12 +13,15 @@ export interface BreakdownData {
   clients: { id: number; name: string }[];
 }
 
+type RecordField = "status" | "priority" | "category";
+
 interface BreakdownSectionProps {
   data: BreakdownData | undefined;
   group: StatusGroupFilter | null;
   clientId: number | null;
   onGroupChange: (group: StatusGroupFilter | null) => void;
   onClientChange: (clientId: number | null) => void;
+  onRecordFilter?: (field: RecordField, value: string) => void;
 }
 
 /** A breakdown whose only value is "Unspecified" says nothing (the export has no such column). */
@@ -44,61 +48,69 @@ export const BreakdownSection: React.FC<BreakdownSectionProps> = ({
   clientId,
   onGroupChange,
   onClientChange,
+  onRecordFilter,
 }) => {
   const clients = data?.clients ?? [];
   const filtered = group !== null || clientId !== null;
   return (
-    <section aria-labelledby="ticket-breakdown-title" className="@container space-y-4">
-      <div className="space-y-2">
-        <div>
-          <h3 id="ticket-breakdown-title" className="text-lg font-semibold">
-            Where the tickets went
-          </h3>
-          <p className="text-muted-foreground text-xs">
-            {filtered
-              ? "Filtered. The totals above still cover the whole month."
-              : "Every ticket of the month, grouped three ways."}
-          </p>
+    <section aria-labelledby="ticket-breakdown-title">
+      <GlassCard className="@container" animateOnMount={false}>
+        <div className="space-y-2 p-4">
+          <div>
+            <h3 id="ticket-breakdown-title" className="text-lg font-semibold">
+              Where the tickets went
+            </h3>
+            <p className="text-muted-foreground text-xs">
+              {filtered
+                ? "Filtered. The totals above still cover the whole month."
+                : "Every ticket of the month, grouped three ways."}
+            </p>
+          </div>
+          <FilterChipRow<StatusGroupFilter>
+            label="Status"
+            options={GROUPS}
+            selected={group ? [group] : []}
+            onToggle={(value) => onGroupChange(value === group ? null : value)}
+          />
+          {clients.length > 1 && (
+            <FilterChipRow<string>
+              label="Client"
+              options={clients.map((c) => ({ value: String(c.id), label: c.name }))}
+              selected={clientId !== null ? [String(clientId)] : []}
+              onToggle={(value) =>
+                onClientChange(Number(value) === clientId ? null : Number(value))
+              }
+            />
+          )}
         </div>
-        <FilterChipRow<StatusGroupFilter>
-          label="Status"
-          options={GROUPS}
-          selected={group ? [group] : []}
-          onToggle={(value) => onGroupChange(value === group ? null : value)}
-        />
-        {clients.length > 1 && (
-          <FilterChipRow<string>
-            label="Client"
-            options={clients.map((c) => ({ value: String(c.id), label: c.name }))}
-            selected={clientId !== null ? [String(clientId)] : []}
-            onToggle={(value) => onClientChange(Number(value) === clientId ? null : Number(value))}
-          />
-        )}
-      </div>
-      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
-        <RankedBars
-          title="Status"
-          data={data?.by_status ?? {}}
-          tone={1}
-          emptyText="No tickets with this filter."
-        />
-        {!isUnspecifiedOnly(data?.by_priority) && (
+        <div className="bg-border grid grid-cols-1 gap-px @xl:grid-cols-2 @4xl:grid-cols-3">
           <RankedBars
-            title="Priority"
-            data={data?.by_priority ?? {}}
-            tone={3}
+            title="Status"
+            onValueSelect={onRecordFilter && ((value) => onRecordFilter("status", value))}
+            data={data?.by_status ?? {}}
+            tone={1}
             emptyText="No tickets with this filter."
           />
-        )}
-        {!isUnspecifiedOnly(data?.by_category) && (
-          <RankedBars
-            title="Category"
-            data={data?.by_category ?? {}}
-            tone={2}
-            emptyText="No tickets with this filter."
-          />
-        )}
-      </div>
+          {!isUnspecifiedOnly(data?.by_priority) && (
+            <RankedBars
+              title="Priority"
+              onValueSelect={onRecordFilter && ((value) => onRecordFilter("priority", value))}
+              data={data?.by_priority ?? {}}
+              tone={3}
+              emptyText="No tickets with this filter."
+            />
+          )}
+          {!isUnspecifiedOnly(data?.by_category) && (
+            <RankedBars
+              title="Category"
+              onValueSelect={onRecordFilter && ((value) => onRecordFilter("category", value))}
+              data={data?.by_category ?? {}}
+              tone={2}
+              emptyText="No tickets with this filter."
+            />
+          )}
+        </div>
+      </GlassCard>
     </section>
   );
 };

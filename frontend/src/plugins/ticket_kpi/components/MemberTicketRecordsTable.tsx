@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import {
   Select,
   SelectContent,
@@ -20,7 +20,17 @@ import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
 import { useTicketKPITickets } from "../pages/hooks/useTicketKPITickets";
 import type { TicketQueryFilters, TicketRecord } from "../types/ticketKPI";
 
+export interface TicketRecordsFilterRequest {
+  field: "status" | "priority" | "category";
+  value: string;
+  month: string;
+  userId: number;
+}
+
 interface MemberTicketRecordsTableProps {
+  showHeading?: boolean;
+  requestedFilter?: TicketRecordsFilterRequest;
+  onFilterRequestConsumed?: () => void;
   /** Single month (YYYY-MM-DD). Mutually exclusive with `year`. */
   month?: string;
   /** Full year (YYYY). Mutually exclusive with `month`. */
@@ -178,11 +188,12 @@ const FilterSelect: React.FC<{
   onChange: (v: string) => void;
 }> = ({ label, value, options, onChange }) => (
   <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? "" : v)}>
-    <SelectTrigger className="w-[150px]">
+    <SelectTrigger aria-label={`Filter by ${label}`} className="w-[150px]">
       <SelectValue placeholder={label} />
     </SelectTrigger>
     <SelectContent>
       <SelectItem value={ALL}>All {label}</SelectItem>
+      {value && !options.includes(value) && <SelectItem value={value}>{value}</SelectItem>}
       {options.map((opt) => (
         <SelectItem key={opt} value={opt}>
           {opt}
@@ -456,6 +467,9 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
   year,
   userId,
   enabled = true,
+  showHeading = true,
+  requestedFilter,
+  onFilterRequestConsumed,
 }) => {
   const {
     data,
@@ -476,6 +490,21 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
     totalCount,
     totalPages,
   } = useTicketKPITickets({ month, year, userId, enabled });
+
+  const lastConsumed = useRef<TicketRecordsFilterRequest>(undefined);
+  useEffect(() => {
+    if (!requestedFilter || lastConsumed.current === requestedFilter) return;
+    lastConsumed.current = requestedFilter;
+    if (
+      enabled &&
+      year === undefined &&
+      requestedFilter.month === month &&
+      requestedFilter.userId === userId
+    ) {
+      updateFilter(requestedFilter.field, requestedFilter.value);
+    }
+    onFilterRequestConsumed?.();
+  }, [enabled, month, year, userId, requestedFilter, updateFilter, onFilterRequestConsumed]);
 
   // Order columns: standard fields first (in canonical order), then extras.
   const columns = useMemo(() => {
@@ -514,10 +543,10 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-lg font-semibold">Ticket Records</h3>
+        {showHeading && <h3 className="text-lg font-semibold">Ticket Records</h3>}
         <p className="text-muted-foreground text-xs">
-          Every uploaded ticket for this month. Columns are discovered automatically from the
-          uploaded file. Filter, search, and paginate server-side.
+          Every uploaded ticket for the selected period. Columns are discovered automatically from
+          the uploaded file. Filter, search, and paginate server-side.
         </p>
       </div>
 
