@@ -223,6 +223,8 @@ export interface TicketRecord {
   sla_breached: boolean | null;
   /** open / closed / cancelled / other, decided by the server from the status wording. */
   status_group?: "open" | "closed" | "cancelled" | "other";
+  /** Source column mapped to business_duration (seconds) on the import batch, if any. */
+  business_duration_column?: string | null;
   /** Complete row data from the uploaded file (all columns). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   raw_data: Record<string, any>;
