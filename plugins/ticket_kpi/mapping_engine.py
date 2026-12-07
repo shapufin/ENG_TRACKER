@@ -16,6 +16,7 @@ Handles:
 """
 
 import re
+import unicodedata
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -26,10 +27,17 @@ from .status_groups import status_group
 from .export_reader import read_export
 from core.utils.tabular_file import (
     read_tabular_file,
-    suggest_mapping,
+    normalize_columns,
     resolve_mapping,
     get_value as _shared_get_value,
 )
+
+
+def _fold_accents(text: str) -> str:
+    """Return lowercase, whitespace-normalized, accent-folded text."""
+    normalized = unicodedata.normalize('NFKD', str(text))
+    stripped = ''.join(ch for ch in normalized if not unicodedata.combining(ch))
+    return ' '.join(stripped.lower().split())
 
 
 class ColumnMapper:
@@ -39,58 +47,62 @@ class ColumnMapper:
     extracted when auto-detection succeeds.
     """
 
-    # Heuristic aliases for auto-detection
+    # Heuristic aliases for auto-detection (ordered by precedence per field)
     KNOWN_ALIASES = {
         'ticket_id': [
-            'number', 'ticket', 'id', 'ticket_id', 'issue key', 'case id',
-            'ticket number', 'ticket_id', 'incident number', 'request number',
+            'number', 'numero', 'ticket', 'id', 'ticket_id', 'issue key', 'case id',
+            'ticket number', 'incident number', 'request number',
             'task number', 'work item id', 'sys_id', 'ticket #', '#',
             'ticket id', 'incident id', 'case number', 'sr number',
         ],
         'title': [
-            'short description', 'summary', 'subject', 'title', 'description',
-            'ticket title', 'issue summary', 'problem statement', 'heading',
-            'short_description', 'short desc', 'detailed description',
-            'issue description', 'request description', 'task title',
+            'short description', 'breve descrizione', 'summary', 'subject', 'title',
+            'oggetto', 'description', 'descrizione', 'ticket title', 'issue summary',
+            'problem statement', 'heading', 'short_description', 'short desc',
+            'detailed description', 'issue description', 'request description', 'task title',
         ],
         'status': [
-            'state', 'status', 'stage', 'ticket state', 'incident state',
+            'state', 'stato', 'status', 'stage', 'ticket state', 'incident state',
             'ticket status', 'current state', 'work status', 'condition',
             'resolution state', 'task status', 'case status',
         ],
         'created_at': [
-            'opened', 'created', 'submitted', 'date opened', 'created at',
-            'date created', 'opened at', 'ticket created', 'start date',
-            'date submitted', 'open date', 'submission date',
-            'created date', 'opened date', 'reported date', 'opened on',
+            'opened', 'created', 'creato', 'aperto', 'submitted', 'date opened',
+            'created at', 'date created', 'opened at', 'ticket created', 'start date',
+            'date submitted', 'open date', 'submission date', 'data apertura',
+            'data creazione', 'created date', 'opened date', 'reported date', 'opened on',
         ],
         'resolved_at': [
-            'resolved', 'closed', 'date resolved', 'closed at', 'resolved at',
-            'date closed', 'resolution date', 'end date', 'completion date',
-            'resolved date', 'closed date', 'finish date', 'resolved on',
-            'date resolved', 'solved date', 'solved at',
+            'resolved', 'risolto', 'risolta', 'closed', 'chiuso', 'chiusa',
+            'date resolved', 'closed at', 'resolved at', 'date closed',
+            'resolution date', 'data risoluzione', 'data chiusura', 'end date',
+            'completion date', 'resolved date', 'closed date', 'finish date',
+            'resolved on', 'solved date', 'solved at',
         ],
         'assignee': [
             'assigned to', 'assignee', 'owner', 'technician', 'engineer',
-            'assigned', 'handler', 'resolver', 'support engineer',
-            'assigned_to', 'assigned user', 'it owner', 'support owner',
+            'operatore', 'assegnato a', 'assigned', 'handler', 'resolver',
+            'support engineer', 'assigned_to', 'assigned user', 'it owner', 'support owner',
         ],
         'requester': [
-            'caller', 'requester', 'reporter', 'customer', 'submitter',
-            'requestor', 'end user', 'affected user', 'contact',
+            'caller', 'requester', 'richiedente', 'reporter', 'customer', 'submitter',
+            'requestor', 'end user', 'affected user', 'contact', 'utente',
             'caller_id', 'requester_id', 'opened by', 'reported by',
             'created by', 'customer name', 'user name',
         ],
         'priority': [
-            'priority', 'urgency', 'impact', 'severity', 'ticket priority',
-            'priority level', 'urgency level', 'business priority',
-            'ticket urgency', 'impact level',
+            'priority', 'priorita', 'urgency', 'urgenza', 'impact', 'impatto',
+            'severity', 'ticket priority', 'priority level', 'urgency level',
+            'business priority', 'ticket urgency', 'impact level',
         ],
         'category': [
-            'category', 'type', 'issue type', 'service', 'topic',
-            'ticket category', 'classification', 'service category',
+            'category', 'categoria', 'tipo di compito', 'type', 'tipo', 'issue type',
+            'service', 'topic', 'ticket category', 'classification', 'service category',
             'request type', 'incident category', 'area', 'subcategory',
             'service type', 'product', 'module', 'component',
+        ],
+        'business_duration': [
+            'durata del business', 'business duration', 'business_duration',
         ],
     }
 
@@ -115,6 +127,26 @@ class ColumnMapper:
         'pending': 'open',
         'work in progress': 'open',
         'awaiting assignment': 'open',
+        'aperto': 'open',
+        'aperta': 'open',
+        'nuovo': 'open',
+        'nuova': 'open',
+        'in corso': 'open',
+        'in attesa': 'open',
+        'riaperto': 'open',
+        'riaperta': 'open',
+        'risolto': 'closed',
+        'risolta': 'closed',
+        'chiuso': 'closed',
+        'chiusa': 'closed',
+        'completato': 'closed',
+        'completata': 'closed',
+        'annullato': 'cancelled',
+        'annullata': 'cancelled',
+        'rigettato': 'cancelled',
+        'rigettata': 'cancelled',
+        'rifiutato': 'cancelled',
+        'rifiutata': 'cancelled',
     }
 
     # Default priority transforms
@@ -122,16 +154,21 @@ class ColumnMapper:
         'p1 - critical': 'critical',
         'p1': 'critical',
         'critical': 'critical',
+        'critica': 'critical',
         'p2 - high': 'high',
         'p2': 'high',
         'high': 'high',
+        'alta': 'high',
         'p3 - moderate': 'medium',
         'p3': 'medium',
         'moderate': 'medium',
+        'moderata': 'medium',
         'medium': 'medium',
+        'media': 'medium',
         'p4 - low': 'low',
         'p4': 'low',
         'low': 'low',
+        'bassa': 'low',
         'p5 - planning': 'low',
         'p5': 'low',
         'planning': 'low',
@@ -140,12 +177,96 @@ class ColumnMapper:
     def __init__(self, profile: Optional[Any] = None):
         self.profile = profile
 
+    @staticmethod
+    def _build_column_lookups(
+        df_columns: List[str],
+    ) -> Tuple[Dict[str, str], Dict[str, str], Dict[str, str]]:
+        """Build exact, normalized, and unambiguous accent-folded column lookups."""
+        cols = [str(c) for c in df_columns]
+        exact = {c: c for c in cols}
+        normalized = normalize_columns(cols)
+        folded_buckets: Dict[str, List[str]] = {}
+        for c in cols:
+            folded_buckets.setdefault(_fold_accents(c), []).append(c)
+        folded = {
+            key: bucket[0]
+            for key, bucket in folded_buckets.items()
+            if key and len(bucket) == 1
+        }
+        return exact, normalized, folded
+
+    @classmethod
+    def _match_column(
+        cls,
+        target: str,
+        exact: Dict[str, str],
+        normalized: Dict[str, str],
+        folded: Dict[str, str],
+    ) -> Optional[str]:
+        """Match a target column name against exact, normalized, then accent-folded headers."""
+        if not target:
+            return None
+        if target in exact:
+            return exact[target]
+        norm_key = target.lower().strip()
+        if norm_key in normalized:
+            return normalized[norm_key]
+        return folded.get(_fold_accents(target))
+
     def auto_detect_columns(self, df_columns: List[str]) -> Dict[str, str]:
         """
         Auto-detect mapping from detected columns to our normalized fields.
+        Evaluates aliases in priority order, matching exact/normalized headers
+        before accent-folded headers for each alias.
         Returns: {our_field: their_column}
         """
-        return suggest_mapping(df_columns, self.KNOWN_ALIASES)
+        cols = [str(c) for c in df_columns]
+        exact, normalized, folded = self._build_column_lookups(cols)
+        detected: Dict[str, str] = {}
+        for our_field, aliases in self.KNOWN_ALIASES.items():
+            for alias in aliases:
+                matched = self._match_column(alias, exact, normalized, folded)
+                if matched is not None:
+                    detected[our_field] = matched
+                    break
+        return detected
+
+    def resolve_effective_mapping(
+        self,
+        df_columns: List[str],
+        base_mapping: Optional[Dict[str, str]] = None,
+        overrides: Optional[Dict[str, str]] = None,
+        allow_autodetect: bool = True,
+    ) -> Dict[str, str]:
+        """Resolve an upload's effective mapping for generic profiles.
+
+        Order of precedence:
+        1. Explicit upload overrides (blank clears the field; non-blank missing stays unmapped).
+        2. Saved profile mappings whose source column exists in ``df_columns``.
+        3. Alias auto-detection for any remaining fields (when ``allow_autodetect`` is True).
+        """
+        cols = [str(c) for c in df_columns]
+        exact, normalized, folded = self._build_column_lookups(cols)
+        effective: Dict[str, str] = {}
+
+        for field, their_col in (base_mapping or {}).items():
+            matched = self._match_column(str(their_col or ''), exact, normalized, folded)
+            if matched is not None:
+                effective[field] = matched
+
+        if allow_autodetect:
+            for field, detected_col in self.auto_detect_columns(cols).items():
+                effective.setdefault(field, detected_col)
+
+        for field, override_col in (overrides or {}).items():
+            text = '' if override_col is None else str(override_col).strip()
+            if not text:
+                effective.pop(field, None)
+            else:
+                matched = self._match_column(text, exact, normalized, folded)
+                effective[field] = matched if matched is not None else text
+
+        return effective
 
     def suggest_month(self, df: pd.DataFrame, created_at_column: Optional[str]) -> Optional[str]:
         """Guess the upload's target month from its own dates.
@@ -254,8 +375,19 @@ class ColumnMapper:
         mapping: Dict[str, str],
         df_columns: List[str]
     ) -> Dict[str, str]:
-        """Resolve mapping with case-insensitive column matching."""
-        return resolve_mapping(mapping, df_columns)
+        """Resolve mapping with case-insensitive and accent-folded column matching."""
+        resolved = resolve_mapping(mapping, df_columns)
+        if len(resolved) == len(mapping):
+            return resolved
+        cols = [str(c) for c in df_columns]
+        exact, normalized, folded = self._build_column_lookups(cols)
+        for our_field, their_field in mapping.items():
+            if our_field in resolved:
+                continue
+            matched = self._match_column(str(their_field or ''), exact, normalized, folded)
+            if matched is not None:
+                resolved[our_field] = matched
+        return resolved
 
     def _process_row_dynamic(
         self,
@@ -510,6 +642,7 @@ class ColumnMapper:
         records: List[Dict],
         max_rows: int = 5,
         mapped_fields: Optional[Any] = None,
+        business_duration_column: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Generate a preview summary from parsed records.
@@ -520,7 +653,14 @@ class ColumnMapper:
         about priority). None checks every standard field.
         """
         total = len(records)
-        preview_rows = records[:max_rows]
+        preview_rows = []
+        for r in records[:max_rows]:
+            row_copy = dict(r)
+            if business_duration_column:
+                row_copy['business_duration'] = row_copy.get('raw_data', {}).get(
+                    business_duration_column, ''
+                )
+            preview_rows.append(row_copy)
 
         # Gather all field names present in raw_data across records
         all_fields = set()

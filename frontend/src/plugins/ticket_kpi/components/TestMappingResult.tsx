@@ -1,7 +1,7 @@
 import React from "react";
 import { TABLE_HEAD_CELL_CLASS, TABLE_HEAD_ROW_CLASS } from "@/components/ui/tableStyles";
 import { cn } from "@/lib/utils";
-import { previewCell, previewColumns } from "./previewTable";
+import { previewCellForColumn, previewColumns } from "./previewTable";
 import type { UploadPreview } from "../types/ticketKPI";
 
 interface TestMappingResultProps {
@@ -46,7 +46,7 @@ export const TestMappingResult: React.FC<TestMappingResultProps> = ({ result }) 
               <tr key={i}>
                 {previewColumns(result.preview_rows[0]).map((k, j) => (
                   <td key={j} className="px-2 py-1">
-                    {previewCell((row as Record<string, unknown>)[k])}
+                    {previewCellForColumn(k, (row as Record<string, unknown>)[k])}
                   </td>
                 ))}
               </tr>

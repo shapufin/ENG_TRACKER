@@ -119,10 +119,16 @@ export const HoursLogDataTable = <
           <tr
             key={key}
             data-group-expanded={isExpanded ? "true" : "false"}
-            className={cn("bg-muted/45", TABLE_ROW_HOVER_CLASS)}
+            className={cn(isExpanded ? "bg-muted/50" : "bg-muted/35", TABLE_ROW_HOVER_CLASS)}
           >
             {checkboxCell}
-            <td colSpan={colSpan} className="px-4 py-2">
+            <td
+              colSpan={colSpan}
+              className={cn(
+                "px-4 py-2",
+                !checkboxCell && isExpanded && "border-l-primary/60 border-l-2"
+              )}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-3">
                   <button
