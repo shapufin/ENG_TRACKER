@@ -18,6 +18,7 @@ import {
   MemberTicketRecordsTable,
   type TicketRecordsFilterRequest,
 } from "../components/MemberTicketRecordsTable";
+import { YearPackDialog } from "../components/YearPackDialog";
 import { useTicketKPIDashboard } from "./hooks/useTicketKPIDashboard";
 import { dropRepeatedBreakdowns } from "../utils/rankBreakdown";
 
@@ -208,29 +209,40 @@ export const TicketKPIDashboardPage: React.FC = () => {
       : "Member Performance"
     : "My Performance";
 
+  const handleUpload = () =>
+    navigate(isFilteredView ? `/ticket-kpi/upload?for=${viewUserId}` : "/ticket-kpi/upload");
+
   return (
     <PageShell
       title={pageTitle}
       actions={
-        <TicketKPIHeader
-          isFilteredView={isFilteredView}
-          selectedMonth={selectedMonth}
-          onMonthChange={setSelectedMonth}
-          viewMode={viewMode}
-          selectedYear={selectedYear}
-          onViewModeChange={setViewMode}
-          onYearChange={setSelectedYear}
-          onUpload={() =>
-            navigate(isFilteredView ? `/ticket-kpi/upload?for=${viewUserId}` : "/ticket-kpi/upload")
-          }
-          canImportForMember={isLeaderOrAdmin}
-          onBack={() => navigate("/ticket-kpi/team")}
-          memberName={viewUserDisplayName}
-          memberId={viewUserId}
-          viewerId={user?.id}
-          members={members}
-          onMemberChange={openMember}
-        />
+        <>
+          <TicketKPIHeader
+            isFilteredView={isFilteredView}
+            selectedMonth={selectedMonth}
+            onMonthChange={setSelectedMonth}
+            viewMode={viewMode}
+            selectedYear={selectedYear}
+            onViewModeChange={setViewMode}
+            onYearChange={setSelectedYear}
+            onBack={() => navigate("/ticket-kpi/team")}
+            memberName={viewUserDisplayName}
+            memberId={viewUserId}
+            members={members}
+            onMemberChange={openMember}
+          />
+          <YearPackDialog
+            memberId={isFilteredView ? viewUserId : undefined}
+            viewerId={user?.id}
+            memberName={isFilteredView ? viewUserDisplayName : undefined}
+          />
+          {(!isFilteredView || isLeaderOrAdmin) && (
+            <Button variant="outline" size="sm" onClick={handleUpload}>
+              <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+              {isFilteredView ? "Import for member" : "Import Tickets"}
+            </Button>
+          )}
+        </>
       }
     >
       {kpiLoading ? (
