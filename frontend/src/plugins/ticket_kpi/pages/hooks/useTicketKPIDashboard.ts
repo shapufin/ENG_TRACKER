@@ -24,9 +24,11 @@ export const useTicketKPIDashboard = () => {
   const selectedMonth = useMemo(() => getInitialMonth(queryMonth), [queryMonth]);
   const [months] = useState(12);
 
-  // View mode for the ticket records table: "month" (default) or "year"
+  // The active period is shared by the dashboard and records workspace.
   const viewMode: "month" | "year" = queryViewMode === "year" ? "year" : "month";
-  const selectedYear = queryYear ? Number(queryYear) : currentBusinessYear();
+  const yearParam = Number(queryYear);
+  const selectedYear =
+    /^\d{4}$/.test(queryYear ?? "") && yearParam > 0 ? yearParam : currentBusinessYear();
 
   const setSelectedMonth = useCallback(
     (month: string) => {
@@ -76,23 +78,38 @@ export const useTicketKPIDashboard = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
   }, [selectedMonth]);
 
-  const { data: monthlyKPI, isLoading: kpiLoading } = useQuery({
+  const period = viewMode === "year" ? selectedYear : selectedMonth;
+  const {
+    data: periodKPI,
+    isLoading: kpiLoading,
+    isError: kpiError,
+  } = useQuery({
     queryKey: [
       "ticket_kpi",
       "monthly_summary",
-      selectedMonth,
-      compareMonth,
+      period,
+      viewMode === "month" ? compareMonth : null,
       viewUserId ?? user?.id,
     ],
-    queryFn: () =>
-      ticketKPIService
-        .getMonthlySummary(selectedMonth, viewUserId, compareMonth)
-        .then((r) => r.data),
+    queryFn: async () => {
+      if (typeof period === "number") {
+        return (await ticketKPIService.getDashboardYearSummary(period, viewUserId)).data;
+      }
+      return (await ticketKPIService.getMonthlySummary(period, viewUserId, compareMonth)).data;
+    },
   });
 
   const { data: trendData } = useQuery({
-    queryKey: ["ticket_kpi", "trend", months, viewUserId ?? user?.id],
-    queryFn: () => ticketKPIService.getTrend(months, viewUserId),
+    queryKey: ["ticket_kpi", "trend", period, viewUserId ?? user?.id],
+    queryFn: async () => {
+      if (typeof period === "number") return ticketKPIService.getTrend(months, viewUserId, period);
+      const [year, month] = period.split("-").map(Number);
+      const [current, previous] = await Promise.all([
+        ticketKPIService.getTrend(months, viewUserId, year),
+        month === 12 ? [] : ticketKPIService.getTrend(months, viewUserId, year - 1),
+      ]);
+      return [...previous.slice(month), ...current.slice(0, month)];
+    },
   });
 
   // Filters for the breakdown lists only (not the totals); kept in the URL so a
@@ -128,14 +145,14 @@ export const useTicketKPIDashboard = () => {
     queryKey: [
       "ticket_kpi",
       "categories",
-      selectedMonth,
+      period,
       viewUserId ?? user?.id,
       breakdownClient,
       breakdownGroup,
     ],
     queryFn: () =>
       ticketKPIService
-        .getCategories(selectedMonth, viewUserId, {
+        .getCategories(period, viewUserId, {
           clientId: breakdownClient,
           statusGroup: breakdownGroup,
         })
@@ -152,9 +169,9 @@ export const useTicketKPIDashboard = () => {
   // user record directly, so this goes through the squad list).
   const { name: viewUserDisplayName, squadMembers } = useMemberIdentity(viewUserId);
 
-  const hasData = monthlyKPI?.has_data || (trendData && trendData.length > 0);
+  const hasData = Boolean(periodKPI?.has_data);
 
-  const stats = buildStats(monthlyKPI);
+  const stats = buildStats(periodKPI);
   const trendChartData = buildTrendChartData(trendData);
 
   return {
@@ -169,8 +186,9 @@ export const useTicketKPIDashboard = () => {
     viewUserId,
     viewUserDisplayName,
     squadMembers,
-    monthlyKPI,
+    periodKPI,
     kpiLoading,
+    kpiError,
     trendData,
     categoryData,
     batches,
@@ -181,6 +199,6 @@ export const useTicketKPIDashboard = () => {
     breakdownClient,
     setBreakdownGroup,
     setBreakdownClient,
-    fieldBreakdowns: monthlyKPI?.field_breakdowns || {},
+    fieldBreakdowns: periodKPI?.field_breakdowns || {},
   };
 };

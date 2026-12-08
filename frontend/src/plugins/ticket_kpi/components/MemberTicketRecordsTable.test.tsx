@@ -1,13 +1,25 @@
-import React, { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MemberTicketRecordsTable } from "./MemberTicketRecordsTable";
 import { useTicketKPITickets } from "../pages/hooks/useTicketKPITickets";
 
 vi.mock("../pages/hooks/useTicketKPITickets", () => ({
   useTicketKPITickets: vi.fn(),
 }));
+
+beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+});
+afterAll(() => vi.unstubAllGlobals());
 
 const hookState = (page: number) => ({
   data: { results: [], count: 20 },
@@ -36,8 +48,9 @@ const hookState = (page: number) => ({
 });
 
 describe("MemberTicketRecordsTable pager", () => {
-  it("names the previous/next page buttons for assistive technology", () => {
-    vi.mocked(useTicketKPITickets).mockReturnValue(hookState(1) as never);
+  it("pages through the server results from a single desktop footer", () => {
+    const state = hookState(1);
+    vi.mocked(useTicketKPITickets).mockReturnValue(state as never);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -45,48 +58,31 @@ describe("MemberTicketRecordsTable pager", () => {
       </QueryClientProvider>
     );
 
-    expect(screen.getByRole("button", { name: "Previous page" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next page" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    expect(screen.getByText(/20 results.*page 1 of 2/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(state.setPage).toHaveBeenCalledExactlyOnceWith(2);
+    expect(screen.getByRole("combobox", { name: "Tickets per page" })).toBeInTheDocument();
   });
-  it("applies a matching breakdown filter once and ignores a different member or year", () => {
-    const base = hookState(2);
-    const updateFilter = vi.fn();
-    function useRecordsFixture() {
-      const [priority, setPriority] = useState<string>();
-      return {
-        ...base,
-        filters: { is_standby: true, priority },
-        updateFilter: (field: string, value: string) => {
-          updateFilter(field, value);
-          if (field === "priority") setPriority(value);
-        },
-      } as unknown as ReturnType<typeof useTicketKPITickets>;
-    }
-    vi.mocked(useTicketKPITickets).mockImplementation(useRecordsFixture);
-    const consumed = vi.fn();
-    const request = { field: "priority" as const, value: "High", month: "2024-06-01", userId: 7 };
-    const props = { month: request.month, onFilterRequestConsumed: consumed };
-    const { rerender } = render(
-      <MemberTicketRecordsTable {...props} userId={7} requestedFilter={request} />
+  it("shows advanced filters in a popover and allows removing active filters", () => {
+    const state = {
+      ...hookState(1),
+      filters: { assignee: "Ana", dynamicFields: { queue: "Helpdesk" } },
+      filterOptions: { assignee: ["Ana"], requester: ["Jordan"], queue: ["Helpdesk"] },
+    };
+    vi.mocked(useTicketKPITickets).mockReturnValue(state as never);
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <MemberTicketRecordsTable year={2026} userId={1} />
+      </QueryClientProvider>
     );
-    expect(updateFilter).toHaveBeenCalledExactlyOnceWith("priority", "High");
-    expect(screen.getByRole("combobox", { name: "Filter by priority" })).toHaveTextContent("High");
-    expect(screen.getByRole("combobox", { name: "Filter by standby" })).toHaveTextContent(
-      "Standby"
-    );
-    expect(consumed).toHaveBeenCalledTimes(1);
-    rerender(<MemberTicketRecordsTable {...props} userId={7} requestedFilter={request} />);
-    rerender(<MemberTicketRecordsTable {...props} userId={8} requestedFilter={{ ...request }} />);
-    rerender(
-      <MemberTicketRecordsTable
-        {...props}
-        year={2024}
-        userId={7}
-        requestedFilter={{ ...request }}
-      />
-    );
-    expect(updateFilter).toHaveBeenCalledTimes(1);
-    rerender(<MemberTicketRecordsTable {...props} userId={7} requestedFilter={{ ...request }} />);
-    expect(updateFilter).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("combobox", { name: "Assignee" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Assignee filter: Ana" }));
+    expect(state.updateFilter).toHaveBeenCalledWith("assignee", "");
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.getByRole("combobox", { name: "Assignee" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Requester" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Queue" })).toBeVisible();
   });
 });

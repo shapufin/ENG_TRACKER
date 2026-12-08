@@ -17,12 +17,16 @@ Handles:
 
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, tzinfo
+from decimal import Decimal
+from math import ceil
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 from django.utils import timezone
 from dateutil import parser as date_parser
+from apps.dashboard.models.calendar import PublicHoliday
+from core.utils.timezone_local import business_tz
 from .status_groups import status_group
 from .export_reader import read_export
 from core.utils.tabular_file import (
@@ -31,6 +35,48 @@ from core.utils.tabular_file import (
     resolve_mapping,
     get_value as _shared_get_value,
 )
+
+INC_SLA_SECONDS = 8 * 60 * 60
+MAX_DURATION_SECONDS = 2_147_483_647
+OPENED_AT_ALIASES = ('opened', 'opened at', 'opened_at', 'date opened', 'open date', 'opened date', 'opened on')
+
+
+def parse_business_duration(value, unit):
+    """Parse elapsed time to whole seconds, preserving the SLA boundary."""
+    value = str(value).strip().lower()
+    elapsed = re.fullmatch(r'([0-9]{1,10}):([0-5][0-9])(?::([0-5][0-9]))?', value)
+    if elapsed:
+        hours, minutes, seconds = elapsed.groups()
+        duration = int(hours) * 3600 + int(minutes) * 60 + int(seconds or 0)
+    elif re.fullmatch(r'(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]{1,4})?s?', value):
+        duration = Decimal(value.removesuffix('s'))
+        if unit == 'minutes' and not value.endswith('s'):
+            duration *= 60
+    else:
+        return None
+    return ceil(duration) if duration <= MAX_DURATION_SECONDS else None
+
+
+def tag_standby_tickets(records):
+    tz = business_tz()
+    opened = [
+        (record, timezone.localtime(record['opened_at'], tz))
+        for record in records if record.get('opened_at') is not None
+    ]
+    if not opened:
+        return
+    # A calendar-less holiday applies to every account (same scope as vacation).
+    holiday_dates = set(PublicHoliday.objects.filter(
+        is_deleted=False, calendar__isnull=True, date__in={local.date() for _, local in opened},
+    ).order_by().values_list('date', flat=True))
+    for record, local in opened:
+        reasons = []
+        if local.date() in holiday_dates:
+            reasons.append('holiday')
+        if local.hour >= 18:
+            reasons.append('after_hours')
+        record['standby_reasons'] = reasons
+        record['standby_tagged'] = bool(reasons)
 
 
 def _fold_accents(text: str) -> str:
@@ -72,6 +118,8 @@ class ColumnMapper:
             'date submitted', 'open date', 'submission date', 'data apertura',
             'data creazione', 'created date', 'opened date', 'reported date', 'opened on',
         ],
+        'opened_at': OPENED_AT_ALIASES,
+        'business_duration': ['durata del business', 'business duration', 'business_duration'],
         'resolved_at': [
             'resolved', 'risolto', 'risolta', 'closed', 'chiuso', 'chiusa',
             'date resolved', 'closed at', 'resolved at', 'date closed',
@@ -100,9 +148,6 @@ class ColumnMapper:
             'service', 'topic', 'ticket category', 'classification', 'service category',
             'request type', 'incident category', 'area', 'subcategory',
             'service type', 'product', 'module', 'component',
-        ],
-        'business_duration': [
-            'durata del business', 'business duration', 'business_duration',
         ],
     }
 
@@ -341,6 +386,7 @@ class ColumnMapper:
         compute_resolution: bool = True,
         compute_sla: bool = False,
         default_tz: Optional[Any] = None,
+        tag_standby: bool = False,
     ) -> Tuple[List[Dict[str, Any]], List[str], Dict[str, str]]:
         """
         Dynamic schema processing.
@@ -360,6 +406,17 @@ class ColumnMapper:
 
         # Resolve case-insensitive mapping
         resolved_mapping = self._resolve_mapping(detected, df_columns)
+        if 'opened_at' not in resolved_mapping:
+            opened_col = next(
+                (c for c in df_columns if self._normalized_header(c) in OPENED_AT_ALIASES),
+                None,
+            )
+            if opened_col:
+                resolved_mapping['opened_at'] = opened_col
+        type_is_mapped = bool(detected.get('ticket_type'))
+        explicit_sla = bool(detected.get('sla_breached')) or any(
+            self._normalized_header(col) in self.SLA_IMPLICIT_HEADERS for col in df_columns
+        )
 
         # Build value transform lookup (profile-specific + defaults)
         transforms = value_transforms or {}
@@ -371,12 +428,16 @@ class ColumnMapper:
                     compute_resolution=compute_resolution,
                     compute_sla=compute_sla,
                     default_tz=default_tz,
+                    type_is_mapped=type_is_mapped,
+                    explicit_sla=explicit_sla,
                 )
                 record['row_index'] = pos + 1
                 records.append(record)
             except Exception as e:
                 errors.append(f"Row {pos + 1}: {str(e)}")
 
+        if tag_standby:
+            tag_standby_tickets(records)
         return records, errors, resolved_mapping
 
     def apply_mapping(
@@ -387,6 +448,7 @@ class ColumnMapper:
         compute_resolution: bool = True,
         compute_sla: bool = False,
         default_tz: Optional[Any] = None,
+        tag_standby: bool = False,
     ) -> Tuple[List[Dict[str, Any]], List[str]]:
         """
         Legacy method for profile-driven mapping.
@@ -396,6 +458,7 @@ class ColumnMapper:
             df, field_mapping, value_transforms,
             compute_resolution, compute_sla,
             default_tz=default_tz,
+            tag_standby=tag_standby,
         )
         return records, errors
 
@@ -427,6 +490,8 @@ class ColumnMapper:
         compute_resolution: bool,
         compute_sla: bool,
         default_tz: Optional[Any] = None,
+        type_is_mapped: bool = False,
+        explicit_sla: bool = False,
     ) -> Dict[str, Any]:
         """
         Process a single DataFrame row into a dynamic ticket dict.
@@ -474,6 +539,10 @@ class ColumnMapper:
                 created_val, strict=True, default_tz=default_tz
             )
 
+        if 'opened_at' in mapping:
+            opened_val = self._get_value(row, mapping['opened_at'], None)
+            record['opened_at'] = self._parse_datetime(opened_val, naive_tz=business_tz())
+
         # resolved_at
         if 'resolved_at' in mapping:
             val = self._get_value(row, mapping['resolved_at'])
@@ -508,10 +577,27 @@ class ColumnMapper:
             if delta.total_seconds() >= 0:
                 record['time_to_resolution_hours'] = round(delta.total_seconds() / 3600, 2)
 
-        # An SLA verdict needs evidence in the file. No column, or a value we cannot
-        # read, leaves it None (shown as N/A): a guess here corrupts the KPI.
+        duration = parse_business_duration(
+            self._get_value(row, mapping.get('business_duration')),
+            getattr(self.profile, 'business_duration_unit', 'seconds'),
+        )
+        if duration is not None:
+            record['business_duration_seconds'] = duration
+
+        # An explicit verdict column is authoritative, even with blank or invalid cells.
         if compute_sla:
-            sla_val = self._find_sla_value(row, mapping, transforms.get('sla_breached') or {})
+            sla_val = None
+            if explicit_sla:
+                sla_val = self._find_sla_value(row, mapping, transforms.get('sla_breached') or {})
+            elif duration is not None:
+                if type_is_mapped:
+                    raw_type = self._get_value(row, mapping.get('ticket_type'))
+                    normalized_type = self._transform_value('ticket_type', raw_type, transforms)
+                    is_incident = str(normalized_type).strip().upper() == 'INC'
+                else:
+                    is_incident = record['ticket_id'].upper().startswith('INC')
+                if is_incident:
+                    sla_val = duration > INC_SLA_SECONDS
             if sla_val is not None:
                 record['sla_breached'] = sla_val
 
@@ -561,6 +647,8 @@ class ColumnMapper:
         value: Any,
         strict: bool = False,
         default_tz: Optional[Any] = None,
+        *,
+        naive_tz: tzinfo | None = None,
     ) -> Optional[datetime]:
         """Parse various datetime formats into a timezone-aware datetime.
 
@@ -572,7 +660,11 @@ class ColumnMapper:
         if value is None or (isinstance(value, float) and pd.isna(value)):
             return None
 
-        tz_target = default_tz if default_tz is not None else timezone.get_current_timezone()
+        tz_target = (
+            naive_tz
+            if naive_tz is not None
+            else (default_tz if default_tz is not None else timezone.get_current_timezone())
+        )
 
         if isinstance(value, datetime):
             if timezone.is_naive(value):
@@ -692,11 +784,15 @@ class ColumnMapper:
         if mapped and mapped in row.index:
             return self._read_sla_cell(row[mapped], mapped, transform)
         for col in row.index:
-            if ' '.join(re.findall(r'[a-z]+', str(col).lower())) in self.SLA_IMPLICIT_HEADERS:
+            if self._normalized_header(col) in self.SLA_IMPLICIT_HEADERS:
                 verdict = self._read_sla_cell(row[col], str(col), transform)
                 if verdict is not None:
                     return verdict
         return None
+
+    @staticmethod
+    def _normalized_header(header: str) -> str:
+        return ' '.join(re.findall(r'[a-z]+', str(header).lower()))
 
     def validate_preview(
         self,

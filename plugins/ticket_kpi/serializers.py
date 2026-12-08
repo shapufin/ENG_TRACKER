@@ -2,12 +2,14 @@
 Serializers for the Ticket KPI plugin — Dynamic Schema Edition.
 """
 
-from datetime import timedelta
+from calendar import monthrange
 
 from rest_framework import serializers
 from .status_groups import status_group
 from apps.overtime.models.core import Client
 from apps.overtime.services.client_lifecycle import archived_client_error
+from apps.standby.models import StandbyLog
+from .link_matching import log_client_ids
 from .models import (
     ExportProfile,
     TicketImportBatch,
@@ -15,6 +17,7 @@ from .models import (
     MonthlyKPI,
     KPIEvidence,
     TicketOvertimeLink,
+    TicketStandbyLink,
 )
 
 
@@ -50,7 +53,7 @@ class ExportProfileSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'description', 'is_active',
             'field_mapping', 'value_transforms', 'required_fields',
-            'compute_resolution_time', 'compute_sla',
+            'compute_resolution_time', 'compute_sla', 'business_duration_unit',
             'is_global', 'assigned_client_ids',
             'created_by', 'created_by_username',
             'created_at', 'updated_at',
@@ -173,23 +176,15 @@ class NormalizedTicketSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'batch', 'row_index',
             'ticket_id', 'title', 'status',
-            'created_at', 'resolved_at',
+            'created_at', 'opened_at', 'resolved_at',
             'assignee', 'requester', 'priority', 'category',
             'time_to_resolution_hours', 'sla_breached', 'is_standby',
+            'business_duration_seconds', 'standby_tagged', 'standby_reasons',
             'raw_data', 'status_group', 'business_duration_column',
         ]
 
 
-class TicketOvertimeLinkSerializer(serializers.ModelSerializer):
-    """Serialize and validate links between overtime and KPI tickets."""
-    overtime_user = serializers.SerializerMethodField()
-    overtime_date = serializers.DateField(source='overtime_log.date', read_only=True)
-    overtime_hours = serializers.DecimalField(
-        source='overtime_log.hours', max_digits=5, decimal_places=2, read_only=True
-    )
-    overtime_client_name = serializers.CharField(
-        source='overtime_log.client.name', read_only=True
-    )
+class _TicketLinkSerializer(serializers.ModelSerializer):
     ticket_id = serializers.CharField(source='normalized_ticket.ticket_id', read_only=True)
     ticket_title = serializers.CharField(source='normalized_ticket.title', read_only=True)
     ticket_status = serializers.CharField(source='normalized_ticket.status', read_only=True)
@@ -199,13 +194,11 @@ class TicketOvertimeLinkSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
-        model = TicketOvertimeLink
         fields = [
-            'id', 'overtime_log', 'normalized_ticket',
+            'id', 'normalized_ticket',
             'linked_by', 'linked_by_username', 'linked_at',
             'link_method', 'review_status', 'reviewed_by', 'reviewed_at',
-            'note', 'overtime_user', 'overtime_date', 'overtime_hours',
-            'overtime_client_name', 'ticket_id', 'ticket_title',
+            'note', 'ticket_id', 'ticket_title',
             'ticket_status', 'batch_month',
         ]
         read_only_fields = [
@@ -213,30 +206,60 @@ class TicketOvertimeLinkSerializer(serializers.ModelSerializer):
             'reviewed_by', 'reviewed_at',
         ]
 
-    def get_overtime_user(self, obj):
-        return obj.overtime_log.user.username
-
     def validate(self, attrs):
         """Validate client/month scope for create and partial updates."""
-        overtime_log = attrs.get('overtime_log') or self.instance.overtime_log
+        log = attrs.get(self.log_field) or getattr(self.instance, self.log_field)
         ticket = attrs.get('normalized_ticket') or self.instance.normalized_ticket
         batch = ticket.batch
         batch_client_ids = set(batch.clients.values_list('id', flat=True))
-        if batch_client_ids and overtime_log.client_id not in batch_client_ids:
+        if batch_client_ids and log_client_ids(log).isdisjoint(batch_client_ids):
             raise serializers.ValidationError(
-                "Overtime client does not match the KPI batch's clients."
+                f"{self.log_name} client does not match the KPI batch's clients."
             )
 
         month_start = batch.month
-        month_end = (
-            month_start.replace(day=28) + timedelta(days=4)
-        ).replace(day=1) - timedelta(days=1)
-        if not (month_start <= overtime_log.date <= month_end):
+        month_end = month_start.replace(day=monthrange(month_start.year, month_start.month)[1])
+        if not (month_start <= log.date <= month_end):
             raise serializers.ValidationError(
-                f"Overtime date {overtime_log.date} is outside the KPI batch "
+                f"{self.log_name} date {log.date} is outside the KPI batch "
                 f"month {month_start:%Y-%m}."
             )
         return attrs
+
+
+class TicketOvertimeLinkSerializer(_TicketLinkSerializer):
+    log_field = 'overtime_log'
+    log_name = 'Overtime'
+    overtime_user = serializers.CharField(source='overtime_log.user.username', read_only=True)
+    overtime_date = serializers.DateField(source='overtime_log.date', read_only=True)
+    overtime_hours = serializers.DecimalField(
+        source='overtime_log.hours', max_digits=5, decimal_places=2, read_only=True,
+    )
+    overtime_client_name = serializers.CharField(source='overtime_log.client.name', read_only=True)
+
+    class Meta(_TicketLinkSerializer.Meta):
+        model = TicketOvertimeLink
+        fields = _TicketLinkSerializer.Meta.fields + [
+            'overtime_log', 'overtime_user', 'overtime_date', 'overtime_hours', 'overtime_client_name',
+        ]
+
+
+class TicketStandbyLinkSerializer(_TicketLinkSerializer):
+    log_field = 'standby_log'
+    log_name = 'Standby'
+    standby_log = serializers.PrimaryKeyRelatedField(queryset=StandbyLog.objects.filter(is_deleted=False))
+    standby_user = serializers.CharField(source='standby_log.user.username', read_only=True)
+    standby_date = serializers.DateField(source='standby_log.date', read_only=True)
+    standby_hours = serializers.DecimalField(
+        source='standby_log.hours', max_digits=5, decimal_places=2, read_only=True,
+    )
+    standby_clients = ClientMiniSerializer(source='standby_log.clients', many=True, read_only=True)
+
+    class Meta(_TicketLinkSerializer.Meta):
+        model = TicketStandbyLink
+        fields = _TicketLinkSerializer.Meta.fields + [
+            'standby_log', 'standby_user', 'standby_date', 'standby_hours', 'standby_clients',
+        ]
 
 
 class MonthlyKPISerializer(serializers.ModelSerializer):

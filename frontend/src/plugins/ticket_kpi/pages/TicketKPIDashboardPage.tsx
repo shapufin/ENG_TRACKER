@@ -4,16 +4,8 @@ import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
-import { FilterToolbar } from "@/components/ui/FilterToolbar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState as SharedEmptyState } from "@/components/ui/EmptyState";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Ticket, Upload, ArrowLeft } from "lucide-react";
 import { KPITrendChart } from "../components/KPITrendChart";
 import { BreakdownSection } from "../components/BreakdownSection";
@@ -28,7 +20,6 @@ import {
 } from "../components/MemberTicketRecordsTable";
 import { useTicketKPIDashboard } from "./hooks/useTicketKPIDashboard";
 import { dropRepeatedBreakdowns } from "../utils/rankBreakdown";
-import { currentBusinessYear } from "@/lib/date-format-utils";
 
 const SHOWN_ABOVE = new Set(["status", "priority", "category"]);
 const EXTRA_STANDARD = ["assignee", "requester"];
@@ -36,16 +27,7 @@ const EXTRA_STANDARD = ["assignee", "requester"];
 const pick = <T,>(source: Record<string, T>, keys: string[]): Record<string, T> =>
   Object.fromEntries(keys.map((key) => [key, source[key]]));
 
-const generateYearOptions = (): number[] => {
-  const currentYear = currentBusinessYear();
-  const years: number[] = [];
-  for (let y = currentYear; y >= currentYear - 5; y--) {
-    years.push(y);
-  }
-  return years;
-};
-
-const LoadingState = () => (
+const LoadingState: React.FC = () => (
   <div className="space-y-6" aria-busy="true">
     <span className="sr-only">Loading...</span>
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -90,8 +72,6 @@ function DashboardWorkspace({
   selectedMonth,
   selectedYear,
   viewMode,
-  setViewMode,
-  setSelectedYear,
   batches,
   isFilteredView,
   viewUserId,
@@ -101,7 +81,6 @@ function DashboardWorkspace({
   const [activeTab, setActiveTab] = useState("records");
   const [requestedFilter, setRequestedFilter] = useState<TicketRecordsFilterRequest>();
   const recordsPanel = useRef<HTMLDivElement>(null);
-  const yearOptions = React.useMemo(() => generateYearOptions(), []);
   const canDrill =
     viewMode === "month" &&
     breakdownGroup === null &&
@@ -151,41 +130,6 @@ function DashboardWorkspace({
           className="scroll-mt-20 space-y-4 data-[state=inactive]:hidden"
         >
           <h2 className="sr-only">Ticket Records</h2>
-          <FilterToolbar role="group" aria-label="Ticket records period">
-            <Button
-              variant={viewMode === "month" ? "default" : "outline"}
-              size="sm"
-              aria-pressed={viewMode === "month"}
-              onClick={() => setViewMode("month")}
-            >
-              Monthly records
-            </Button>
-            <Button
-              variant={viewMode === "year" ? "default" : "outline"}
-              size="sm"
-              aria-pressed={viewMode === "year"}
-              onClick={() => setViewMode("year")}
-            >
-              Yearly records
-            </Button>
-            {viewMode === "year" && (
-              <Select
-                value={String(selectedYear)}
-                onValueChange={(value) => setSelectedYear(Number(value))}
-              >
-                <SelectTrigger aria-label="Records year" className="w-32">
-                  <SelectValue>{String(selectedYear)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {yearOptions.map((year) => (
-                    <SelectItem key={year} value={String(year)}>
-                      {year}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </FilterToolbar>
           <MemberTicketRecordsTable
             month={viewMode === "month" ? selectedMonth : undefined}
             year={viewMode === "year" ? selectedYear : undefined}
@@ -215,11 +159,16 @@ export const TicketKPIDashboardPage: React.FC = () => {
   const {
     selectedMonth,
     setSelectedMonth,
+    viewMode,
+    setViewMode,
+    selectedYear,
+    setSelectedYear,
     isFilteredView,
     viewUserId,
     viewUserDisplayName,
     squadMembers,
     kpiLoading,
+    kpiError,
     hasData,
     stats,
     trendChartData,
@@ -253,7 +202,6 @@ export const TicketKPIDashboardPage: React.FC = () => {
       navigate(`/ticket-kpi/dashboard?user_id=${id}&month=${selectedMonth}`);
     }
   };
-
   const pageTitle = isFilteredView
     ? viewUserDisplayName
       ? `${viewUserDisplayName} — Performance`
@@ -268,6 +216,10 @@ export const TicketKPIDashboardPage: React.FC = () => {
           isFilteredView={isFilteredView}
           selectedMonth={selectedMonth}
           onMonthChange={setSelectedMonth}
+          viewMode={viewMode}
+          selectedYear={selectedYear}
+          onViewModeChange={setViewMode}
+          onYearChange={setSelectedYear}
           onUpload={() =>
             navigate(isFilteredView ? `/ticket-kpi/upload?for=${viewUserId}` : "/ticket-kpi/upload")
           }
@@ -281,8 +233,12 @@ export const TicketKPIDashboardPage: React.FC = () => {
         />
       }
     >
-      {kpiLoading && !hasData ? (
+      {kpiLoading ? (
         <LoadingState />
+      ) : kpiError ? (
+        <p role="alert" className="text-muted-foreground">
+          Failed to load ticket performance.
+        </p>
       ) : !hasData ? (
         <>
           <SharedEmptyState
@@ -292,8 +248,8 @@ export const TicketKPIDashboardPage: React.FC = () => {
             }
             description={
               isFilteredView
-                ? "This member has no ticket data for the selected month. Try a different month or check back after they import."
-                : "Import your ticket data to see KPIs, trends, and analytics on this dashboard."
+                ? "This member has no ticket KPI data for the selected period. Choose another month or year."
+                : "Choose another month or year, or import tickets for this period."
             }
             action={
               isFilteredView ? (
@@ -318,7 +274,7 @@ export const TicketKPIDashboardPage: React.FC = () => {
         <>
           <TicketKPIStats {...stats} />
           <KPITrendChart
-            title="12-Month Trend"
+            title={viewMode === "year" ? `${selectedYear} Ticket Trend` : "12-Month Trend"}
             data={trendChartData}
             gradientId="ticketsGrad"
             showValues

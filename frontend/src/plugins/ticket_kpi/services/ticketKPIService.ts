@@ -9,6 +9,8 @@ import type {
   AnalyzeResponse,
   ImportBatchResponse,
   MonthlyKPI,
+  YearlyKPI,
+  TicketStandbyLink,
   YearlyReport,
   KPIEvidence,
   TicketListResponse,
@@ -17,6 +19,24 @@ import type {
   TicketOvertimeLink,
 } from "../types/ticketKPI";
 import type { BreakdownData } from "../components/BreakdownSection";
+
+// Page through the server-scoped collection and keep only the selected normalized ticket.
+async function listLinksForTicket<T extends { normalized_ticket: number }>(
+  endpoint: "links" | "standby-links",
+  ticketId: number,
+  signal?: AbortSignal
+): Promise<T[]> {
+  const url = "/plugins/ticket_kpi/" + endpoint + "/";
+  const links: T[] = [];
+  for (let page = 1; ; page += 1) {
+    const { data } = await api.get<T[] | PaginatedResponse<T>>(url, {
+      params: { page, normalized_ticket: ticketId },
+      signal,
+    });
+    links.push(...normalizeList(data).filter((link) => link.normalized_ticket === ticketId));
+    if (Array.isArray(data) || !data.next) return links;
+  }
+}
 
 type TicketQueryParams = {
   month?: string;
@@ -180,11 +200,15 @@ export const ticketKPIService = {
     return normalizeList(data);
   },
   async getTeamBatches(month?: string): Promise<TicketImportBatch[]> {
-    const { data } = await api.get<TicketImportBatch[] | PaginatedResponse<TicketImportBatch>>(
-      "/plugins/ticket_kpi/upload/team_batches/",
-      { params: month ? { month } : undefined }
-    );
-    return normalizeList(data);
+    const batches: TicketImportBatch[] = [];
+    for (let page = 1; ; page++) {
+      const { data } = await api.get<TicketImportBatch[] | PaginatedResponse<TicketImportBatch>>(
+        "/plugins/ticket_kpi/upload/team_batches/",
+        { params: page === 1 ? (month ? { month } : undefined) : { month, page } }
+      );
+      batches.push(...normalizeList(data));
+      if (Array.isArray(data) || !data.next) return batches;
+    }
   },
   deleteBatch: (id: number) => api.delete(`/plugins/ticket_kpi/upload/${id}/delete_batch/`),
   deleteTeamBatch: (id: number) =>
@@ -209,23 +233,30 @@ export const ticketKPIService = {
         ...(compareMonth ? { compare_month: compareMonth } : {}),
       },
     }),
-  async getTrend(months: number = 12, userId?: number): Promise<MonthlyKPI[]> {
+  getDashboardYearSummary: (year: number, userId?: number) =>
+    api.get<YearlyKPI>("/plugins/ticket_kpi/dashboard/monthly_summary/", {
+      params: { year, ...(userId ? { user_id: userId } : {}) },
+    }),
+  async getTrend(months: number = 12, userId?: number, year?: number): Promise<MonthlyKPI[]> {
     const { data } = await api.get<MonthlyKPI[] | PaginatedResponse<MonthlyKPI>>(
       "/plugins/ticket_kpi/dashboard/trend/",
       {
-        params: { months, ...(userId ? { user_id: userId } : {}) },
+        params: {
+          ...(year === undefined ? { months } : { year }),
+          ...(userId ? { user_id: userId } : {}),
+        },
       }
     );
     return normalizeList(data);
   },
   getCategories: (
-    month: string,
+    period: string | number,
     userId?: number,
     filters?: { clientId?: number | null; statusGroup?: string | null }
   ) =>
     api.get<BreakdownData>("/plugins/ticket_kpi/dashboard/categories/", {
       params: {
-        month,
+        ...(typeof period === "number" ? { year: period } : { month: period }),
         ...(userId ? { user_id: userId } : {}),
         ...(filters?.clientId ? { client_id: filters.clientId } : {}),
         ...(filters?.statusGroup ? { status_group: filters.statusGroup } : {}),
@@ -398,9 +429,14 @@ export const ticketKPIService = {
   },
 
   // Ticket-overtime links
-  async searchTickets(query: string): Promise<{ results: TicketSearchResult[] }> {
+  async searchTickets(
+    query: string,
+    kind: "overtime" | "standby" = "overtime"
+  ): Promise<{ results: TicketSearchResult[] }> {
     const { data } = await api.get<{ results: TicketSearchResult[] }>(
-      "/plugins/ticket_kpi/links/search_tickets/",
+      kind === "standby"
+        ? "/plugins/ticket_kpi/standby-links/search_tickets/"
+        : "/plugins/ticket_kpi/links/search_tickets/",
       { params: { q: query } }
     );
     return data;
@@ -445,6 +481,45 @@ export const ticketKPIService = {
       { decision }
     );
     return data;
+  },
+
+  async getStandbyLinks(standbyLogId: number): Promise<{ results: TicketStandbyLink[] }> {
+    const { data } = await api.get<{ results: TicketStandbyLink[] }>(
+      "/plugins/ticket_kpi/standby-links/standby_links/",
+      { params: { standby_log_id: standbyLogId } }
+    );
+    return data;
+  },
+  async listStandbyLinks(params?: { review_status?: TicketStandbyLink["review_status"] }) {
+    const { data } = await api.get<TicketStandbyLink[] | PaginatedResponse<TicketStandbyLink>>(
+      "/plugins/ticket_kpi/standby-links/",
+      { params }
+    );
+    return normalizeList(data);
+  },
+  async createStandbyLink(standbyLogId: number, normalizedTicketId: number, note = "") {
+    const { data } = await api.post<TicketStandbyLink>("/plugins/ticket_kpi/standby-links/", {
+      standby_log: standbyLogId,
+      normalized_ticket: normalizedTicketId,
+      note,
+    });
+    return data;
+  },
+  async deleteStandbyLink(linkId: number): Promise<void> {
+    await api.delete("/plugins/ticket_kpi/standby-links/" + linkId + "/");
+  },
+  async reviewStandbyLink(linkId: number, decision: "confirmed" | "rejected") {
+    const { data } = await api.post<TicketStandbyLink>(
+      "/plugins/ticket_kpi/standby-links/" + linkId + "/review/",
+      { decision }
+    );
+    return data;
+  },
+  getLinksForTicket(ticketId: number, signal?: AbortSignal) {
+    return Promise.allSettled([
+      listLinksForTicket<TicketOvertimeLink>("links", ticketId, signal),
+      listLinksForTicket<TicketStandbyLink>("standby-links", ticketId, signal),
+    ]);
   },
 
   // Ticket records (detailed view with dynamic fields + server-side filters)
