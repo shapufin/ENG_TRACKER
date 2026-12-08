@@ -75,11 +75,18 @@ class EngagementPlugin(BasePlugin):
         return metadata
 
     def ready(self):
+        from core.utils import export_sections
+
         from . import signals
+        from .export_sections import leader_summary_rows
 
         signals.connect()
+        export_sections.register('engagement', leader_summary_rows)
 
     def disable(self):
+        from core.utils import export_sections
+
         from . import signals
 
         signals.disconnect()
+        export_sections.unregister('engagement')

@@ -104,7 +104,7 @@ def _print_setup(ws, title_rows=None):
         ws.repeat_rows(*title_rows)
 
 
-def _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted=True, epr=None):
+def _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted=True, epr=None, extra_rows=()):
     ws = wb.add_worksheet("Summary")
     ws.hide_gridlines(2)
     _print_setup(ws, (3, 3))
@@ -127,7 +127,7 @@ def _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted=Tr
     for col, label in enumerate(["Area", "Metric", "Value", "Target", "Status"]):
         ws.write(3, col, label, fmt.header)
 
-    items = kpi_rows(scorecard, include_restricted=include_restricted)
+    items = kpi_rows(scorecard, include_restricted=include_restricted, extra_rows=extra_rows)
     for offset, item in enumerate(items):
         r = 4 + offset
         ws.write(r, 0, item["area"], fmt.area)
@@ -429,11 +429,12 @@ def _build_hbpr_evidence_sheet(wb, fmt, evidence):
 
 
 def build_workbook_bytes(scorecard, governance, period_label, hbpr_evidence=None, trend=None,
-                         include_restricted=True, epr=None):
+                         include_restricted=True, epr=None, extra_rows=()):
     """Build the tl_scorecard summary workbook and return raw .xlsx bytes.
 
     ``trend`` (optional) is the list of scorecard points, oldest first, with the
     same one-on-one masking the Summary gets. It adds the Trend sheet.
+    ``extra_rows`` are Summary rows another plugin contributed.
     """
     buffer = io.BytesIO()
     # Free text (absence reasons, names) must never become a formula or link.
@@ -448,7 +449,7 @@ def build_workbook_bytes(scorecard, governance, period_label, hbpr_evidence=None
         "comments": "Generated live from tl_scorecard data.",
     })
     fmt = _Formats(wb)
-    _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted, epr=epr)
+    _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted, epr=epr, extra_rows=extra_rows)
     if trend:
         _build_trend_sheet(wb, fmt, trend, include_restricted=include_restricted)
     _build_governance_sheet(wb, fmt, governance, include_restricted=include_restricted)

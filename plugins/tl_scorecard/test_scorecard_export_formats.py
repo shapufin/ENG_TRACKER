@@ -228,25 +228,92 @@ class SummaryExportFormatTests(TestCase):
                 self.assertEqual(months, 6)
                 self.assertIn('tl_scorecard_leader_formats_2026-09.xlsx', resp['Content-Disposition'])
 
-    def test_year_scope_covers_january_through_the_selected_month(self):
+    def test_year_scope_covers_the_full_calendar_year(self):
         for file_format in ('xlsx', 'pdf'):
             with self.subTest(file_format=file_format):
                 resp, months = self._trend_months(
                     {'month': '2026-09-15', 'scope': 'year', 'file_format': file_format}
                 )
-                self.assertEqual(months, 9)
+                self.assertEqual(months, 12)
                 self.assertIn(
                     f'tl_scorecard_year_leader_formats_2026.{file_format}', resp['Content-Disposition']
                 )
 
         wb = load_workbook(io.BytesIO(self._get({'month': '2026-09-15', 'scope': 'year'}).content))
         months = [row[0] for row in wb['Trend'].iter_rows(min_row=5, values_only=True) if row[0]]
-        self.assertEqual(len(months), 9)
+        self.assertEqual(len(months), 12)
+
+    def test_year_scope_summary_uses_the_full_year_targets_and_label(self):
+        wb = load_workbook(io.BytesIO(self._get({'month': '2026-09-15', 'scope': 'year'}).content))
+        row = _find_row(wb['Summary'], 'Management reviews (YTD, pro-rata of 12/year)')
+        self.assertEqual(row[3].value, 12)
+        self.assertIn('Full year 2026', _pdf_text(self._get({'month': '2026-09-15', 'scope': 'year', 'file_format': 'pdf'}).content))
+
+    def test_contributed_rows_appear_in_both_formats_for_the_leader(self):
+        from core.utils import export_sections
+
+        def contributor(leader, month, scope):
+            return [{'area': 'Engagement', 'metric': 'Contributed metric', 'value': 7,
+                     'kind': 'count', 'target': None, 'status': '—'}]
+
+        export_sections.register('contributor_test', contributor)
+        try:
+            wb = load_workbook(io.BytesIO(self._get({'file_format': 'xlsx'}).content))
+            self.assertEqual(_find_row(wb['Summary'], 'Contributed metric')[2].value, 7)
+            self.assertIn('Contributed metric', _pdf_text(self._get({'file_format': 'pdf'}).content))
+        finally:
+            export_sections.unregister('contributor_test')
 
     def test_unknown_scope_is_rejected(self):
         resp = self._get({'scope': 'quarter'})
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.data, {'error': 'scope must be "month" or "year"'})
+
+
+def _month_point(month, *, leave, ot, one_on_one, syncs=0, pending=0, onboarding=(0, 0)):
+    return {
+        'month': month,
+        'leave': {'decided_count': leave[0], 'within_2_days': leave[1],
+                  'pct_within_2_days': None, 'pending_at_month_end': pending},
+        'overtime': {'decided_count': ot[0], 'within_sla': ot[1], 'avg_turnaround_days': ot[2],
+                     'pct_within_sla': None},
+        'meetings': {'one_on_one_compliant': one_on_one[0], 'one_on_one_eligible': one_on_one[1],
+                     'one_on_one_compliance_pct': None, 'tl_sync_count': syncs,
+                     'team_meetings_held': 0, 'team_meetings_with_hrbp': 0,
+                     'team_meeting_notes_within_24h': 0,
+                     'onboarding_due': onboarding[0], 'onboarding_done': onboarding[1],
+                     'onboarding_pct': None},
+        'review_deliveries_ytd': 0, 'tl_sync_ytd': 0,
+    }
+
+
+class YearSummaryTests(SimpleTestCase):
+    def test_counts_are_summed_and_percentages_recomputed(self):
+        from .report_kpis import year_summary
+
+        points = [
+            _month_point('2026-01-01', leave=(4, 3), ot=(2, 1, 1.0), one_on_one=(3, 4), syncs=1),
+            _month_point('2026-02-01', leave=(2, 1), ot=(2, 2, 3.0), one_on_one=(1, 4), syncs=2),
+        ]
+        summary = year_summary(points)
+        self.assertEqual(summary['leave']['decided_count'], 6)
+        self.assertEqual(summary['leave']['pct_within_2_days'], 66.7)
+        self.assertEqual(summary['overtime']['pct_within_sla'], 75.0)
+        self.assertEqual(summary['overtime']['avg_turnaround_days'], 2.0)
+        self.assertEqual(summary['meetings']['one_on_one_compliance_pct'], 50.0)
+        self.assertEqual(summary['meetings']['tl_sync_count'], 3)
+
+    def test_point_in_time_values_come_from_the_last_month(self):
+        from .report_kpis import year_summary
+
+        points = [
+            _month_point('2026-01-01', leave=(0, 0), ot=(0, 0, None), one_on_one=(0, 0), pending=5),
+            _month_point('2026-12-01', leave=(0, 0), ot=(0, 0, None), one_on_one=(0, 0), pending=1),
+        ]
+        summary = year_summary(points)
+        self.assertEqual(summary['leave']['pending_at_month_end'], 1)
+        self.assertEqual(summary['month'], '2026-12-01')
+        self.assertIsNone(summary['leave']['pct_within_2_days'])
 
 
 class WorkbookFormulaSafetyTests(TestCase):

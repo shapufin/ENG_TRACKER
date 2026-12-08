@@ -48,6 +48,7 @@ export const ExportButton: React.FC<ExportButtonProps> = ({
     try {
       const response = await tlScorecardService.exportSummary(month, leaderId, fileFormat, scope);
       const period = (month ?? new Date().toISOString()).slice(0, 7);
+      // A year export names the calendar year, not the month it was opened on.
       const fallback =
         scope === "year"
           ? `tl-scorecard-year-${period.slice(0, 4)}.${fileFormat}`

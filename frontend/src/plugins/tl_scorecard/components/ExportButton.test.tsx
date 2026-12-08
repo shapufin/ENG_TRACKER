@@ -45,7 +45,7 @@ describe("ExportButton", () => {
   it.each([
     ["Excel — full year", "xlsx"],
     ["PDF report — full year", "pdf"],
-  ])("exports %s from January through the viewed month", async (label, format) => {
+  ])("exports %s for the whole year of the viewed month", async (label, format) => {
     exportSummary.mockResolvedValue({ data: new Blob() } as never);
     render(<ExportButton month="2026-10-01" leaderId={7} />);
     openTrigger(screen.getByRole("button", { name: "Export Summary" }));

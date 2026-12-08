@@ -15,6 +15,8 @@ from core.mixins.permissions import PluginPermissionMixin, is_hbpr_only
 
 from ..excel_export import build_workbook_bytes
 from ..pdf_export import build_scorecard_pdf
+from core.utils import export_sections
+from ..report_kpis import year_summary
 
 from ..scope import scoreable_member_ids
 from ..snapshots import epr_roster, frozen_member_ids
@@ -421,8 +423,8 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
     def export(self, request):
         """Download the summary: ?file_format=xlsx (default) or pdf. ?month=YYYY-MM-DD.
 
-        ?scope=month (default) trends the last 6 months; ?scope=year trends
-        January through the selected month.
+        ?scope=month (default) trends the last 6 months; ?scope=year summarises
+        January to December of the selected month's year.
         """
         file_format = request.query_params.get('file_format', 'xlsx')
         if file_format not in ('xlsx', 'pdf'):
@@ -441,20 +443,23 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
                              status=status.HTTP_400_BAD_REQUEST)
 
         month = month or business_today()
-        # The newest trend point is the requested month's scorecard; building it
-        # again would repeat every query of the trend's last month.
-        trend = scorecard_trend(leader, month.month if scope == 'year' else 6, month)
-        scorecard = trend[-1]
+        full_year = scope == 'year'
+        # A year export covers January to December of the selected year.
+        trend_end = date(month.year, 12, 1) if full_year else month
+        trend = scorecard_trend(leader, 12 if full_year else 6, trend_end)
         self._mask_one_on_one(request, leader, *trend)
         # The builders read the leave/overtime blocks themselves (and skip them
         # via include_restricted); only the escalation count needs recounting.
         self._mask_hbpr_only(request, leader, *trend, drop_blocks=False)
+        # The newest trend point is the requested month's scorecard; a year export
+        # summarises every point of the year instead.
+        scorecard = year_summary(trend) if full_year else trend[-1]
         team_member_ids = scoreable_member_ids(leader)
         subject_ids = None
         if not is_staff_user(request.user) and leader.id != request.user.id:
-            scope = get_hbpr_scope(request.user)
-            if scope is not None:
-                subject_ids = set(team_member_ids) & scope.user_ids
+            hbpr_scope = get_hbpr_scope(request.user)
+            if hbpr_scope is not None:
+                subject_ids = set(team_member_ids) & hbpr_scope.user_ids
         include_restricted = not is_hbpr_only(request.user)
         month_roster = frozen_member_ids(leader, month, team_member_ids)
         governance = governance_records(
@@ -465,7 +470,10 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
         # only (the _mask_one_on_one rule), never by role mix (an HBPR who is also HR).
         if is_staff_user(request.user) or leader.id == request.user.id:
             governance['onboarding'] = onboarding_joiners(leader, month, month_roster)
-        period_label = date.fromisoformat(scorecard['month']).strftime('%B %Y')
+        period_label = (
+            f'Full year {month.year}' if full_year
+            else date.fromisoformat(scorecard['month']).strftime('%B %Y')
+        )
 
         # HBPR ↔ Line Manager governance evidence for this leader (the Line Manager authors
         # it; employee one-on-ones are never part of this data set).
@@ -493,6 +501,10 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
         # export omits those KPI rows.
         include_restricted = not is_hbpr_only(request.user)
         epr = epr_metrics(epr_roster(leader, month.year, team_member_ids), month.year)
+        # Engagement is the Line Manager's own data: never HBPR-only viewers, and only the
+        # leader or staff. It arrives through the export_sections hook, not an import.
+        may_see_engagement = include_restricted and (is_staff_user(request.user) or leader.id == request.user.id)
+        engagement_rows = export_sections.rows_for(leader, month, scope) if may_see_engagement else []
         if file_format == 'pdf':
             body = build_scorecard_pdf(
                 scorecard, trend, governance, epr, period_label,
@@ -500,6 +512,7 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
                 generated_by=request.user.get_full_name() or request.user.username,
                 hbpr_evidence=evidence_rows,
                 include_restricted=include_restricted,
+                extra_rows=engagement_rows,
             )
             content_type = 'application/pdf'
             extension = 'pdf'
@@ -508,11 +521,12 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
                 scorecard, governance, period_label,
                 hbpr_evidence=evidence_rows, trend=trend,
                 include_restricted=include_restricted, epr=epr,
+                extra_rows=engagement_rows,
             )
             content_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             extension = 'xlsx'
 
-        if scope == 'year':
+        if full_year:
             filename = f'tl_scorecard_year_{leader.username}_{month.year}.{extension}'
         else:
             filename = f'tl_scorecard_{leader.username}_{scorecard["month"][:7]}.{extension}'

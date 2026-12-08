@@ -242,9 +242,10 @@ def _partnership_section(story, hbpr_evidence):
 
 
 def build_scorecard_pdf(scorecard, trend, governance, epr, period_label, leader_name,
-                        generated_by, hbpr_evidence=None, include_restricted=True) -> bytes:
+                        generated_by, hbpr_evidence=None, include_restricted=True, extra_rows=()) -> bytes:
     """The TL scorecard PDF. `trend` and `scorecard` are already one-on-one masked
-    for the viewer; `epr` is `services.epr_metrics` for the same team and year."""
+    for the viewer; `epr` is `services.epr_metrics` for the same team and year.
+    `extra_rows` are Summary rows another plugin contributed."""
     buffer = io.BytesIO()
     doc, story, _styles = pdf.new_report(
         buffer,
@@ -253,7 +254,7 @@ def build_scorecard_pdf(scorecard, trend, governance, epr, period_label, leader_
         generated_by=generated_by,
         period_label=period_label,
     )
-    rows = kpi_rows(scorecard, include_restricted=include_restricted)
+    rows = kpi_rows(scorecard, include_restricted=include_restricted, extra_rows=extra_rows)
     _cover(story, scorecard, leader_name, period_label, rows, include_restricted=include_restricted)
     _meetings_section(story, trend, include_restricted=include_restricted)
     _epr_section(story, scorecard, epr)
