@@ -24,11 +24,19 @@ export const useTicketKPIEvidence = ({ month, userId, squad }: UseTicketKPIEvide
 
   const canReview = isAdmin || isSuperuser || isTeamLeader;
 
+  const [formMonth, setFormMonth] = useState(month);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [selectedType, setSelectedType] = useState<EvidenceType>("document");
   const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [selectedClientIds, setSelectedClientIds] = useState<number[]>([]);
+  if (formMonth !== month) {
+    setFormMonth(month);
+    setSelectedType("document");
+    setDescription("");
+    setFile(null);
+    setSelectedClientIds([]);
+  }
 
   const {
     data: evidence = [],

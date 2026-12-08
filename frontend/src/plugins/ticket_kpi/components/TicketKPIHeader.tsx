@@ -7,10 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Upload, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { generateMonthOptions, formatMonthLabel } from "@/lib/monthOptions";
 import { currentBusinessYear } from "@/lib/date-format-utils";
-import { YearPackDialog } from "./YearPackDialog";
 
 interface TicketKPIHeaderProps {
   isFilteredView: boolean;
@@ -20,16 +19,12 @@ interface TicketKPIHeaderProps {
   onViewModeChange: (mode: "month" | "year") => void;
   onYearChange: (year: number) => void;
   onMonthChange: (month: string) => void;
-  onUpload: () => void;
   onBack: () => void;
   memberName?: string;
   /** The member whose page is open; omit on the caller's own page. */
   memberId?: number;
   members?: readonly { id: number; name: string }[];
   onMemberChange?: (id: number) => void;
-  viewerId?: number;
-  /** A leader (or admin) viewing a member may import that member's tickets. */
-  canImportForMember?: boolean;
 }
 
 export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
@@ -40,14 +35,11 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
   onViewModeChange,
   onYearChange,
   onMonthChange,
-  onUpload,
   onBack,
   memberName,
   memberId,
   members,
   onMemberChange,
-  viewerId,
-  canImportForMember = false,
 }) => {
   const monthOptions = generateMonthOptions();
   const memberIndex = members?.findIndex((member) => member.id === memberId) ?? -1;
@@ -64,6 +56,9 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> Back to Team
         </Button>
+      )}
+      {isFilteredView && memberName && !(members && memberIndex >= 0 && onMemberChange) && (
+        <span className="text-foreground text-sm font-semibold">{memberName}</span>
       )}
       {isFilteredView && members && memberIndex >= 0 && onMemberChange && (
         <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
@@ -152,17 +147,6 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
             ))}
         </SelectContent>
       </Select>
-      <YearPackDialog
-        memberId={isFilteredView ? memberId : undefined}
-        viewerId={viewerId}
-        memberName={isFilteredView ? memberName : undefined}
-      />
-      {(!isFilteredView || canImportForMember) && (
-        <Button variant="outline" size="sm" onClick={onUpload}>
-          <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
-          {isFilteredView ? "Import for member" : "Import Tickets"}
-        </Button>
-      )}
     </div>
   );
 };

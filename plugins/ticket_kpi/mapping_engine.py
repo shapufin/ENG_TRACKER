@@ -120,6 +120,7 @@ class ColumnMapper:
         ],
         'opened_at': OPENED_AT_ALIASES,
         'business_duration': ['durata del business', 'business duration', 'business_duration'],
+        'ticket_type': ['ticket type', 'ticket_type', 'task type', 'tipo di compito', 'tipo'],
         'resolved_at': [
             'resolved', 'risolto', 'risolta', 'closed', 'chiuso', 'chiusa',
             'date resolved', 'closed at', 'resolved at', 'date closed',
@@ -144,10 +145,11 @@ class ColumnMapper:
             'business priority', 'ticket urgency', 'impact level',
         ],
         'category': [
-            'category', 'categoria', 'tipo di compito', 'type', 'tipo', 'issue type',
+            'category', 'categoria', 'type', 'issue type',
             'service', 'topic', 'ticket category', 'classification', 'service category',
             'request type', 'incident category', 'area', 'subcategory',
             'service type', 'product', 'module', 'component',
+            'ci interessato',
         ],
     }
 
@@ -217,6 +219,11 @@ class ColumnMapper:
         'p5 - planning': 'low',
         'p5': 'low',
         'planning': 'low',
+    }
+
+    DEFAULT_TICKET_TYPE_TRANSFORMS = {
+        'inc': 'INC',
+        'incidente': 'INC',
     }
 
     def __init__(self, profile: Optional[Any] = None):
@@ -572,17 +579,20 @@ class ColumnMapper:
             record['category'] = str(val).strip()
 
         # --- Computed fields ---
-        if compute_resolution and record.get('resolved_at') and record.get('created_at'):
-            delta = record['resolved_at'] - record['created_at']
-            if delta.total_seconds() >= 0:
-                record['time_to_resolution_hours'] = round(delta.total_seconds() / 3600, 2)
-
         duration = parse_business_duration(
             self._get_value(row, mapping.get('business_duration')),
             getattr(self.profile, 'business_duration_unit', 'seconds'),
         )
         if duration is not None:
             record['business_duration_seconds'] = duration
+
+        if compute_resolution:
+            if record.get('resolved_at') and record.get('created_at'):
+                delta = record['resolved_at'] - record['created_at']
+                if delta.total_seconds() >= 0:
+                    record['time_to_resolution_hours'] = round(delta.total_seconds() / 3600, 2)
+            elif duration is not None and status_group(record.get('status')) == 'closed':
+                record['time_to_resolution_hours'] = round(duration / 3600, 2)
 
         # An explicit verdict column is authoritative, even with blank or invalid cells.
         if compute_sla:
@@ -716,6 +726,9 @@ class ColumnMapper:
 
         if field == 'priority' and str_value in self.DEFAULT_PRIORITY_TRANSFORMS:
             return self.DEFAULT_PRIORITY_TRANSFORMS[str_value]
+
+        if field == 'ticket_type' and str_value in self.DEFAULT_TICKET_TYPE_TRANSFORMS:
+            return self.DEFAULT_TICKET_TYPE_TRANSFORMS[str_value]
 
         return str(value).strip()
 

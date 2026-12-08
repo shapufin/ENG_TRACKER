@@ -210,7 +210,11 @@ export const TicketUploadPage: React.FC = () => {
       toast.success("Mapping updated");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
-      toast.error(err.response?.data?.error || err.response?.data?.detail || "Could not re-preview with this mapping");
+      toast.error(
+        err.response?.data?.error ||
+          err.response?.data?.detail ||
+          "Could not re-preview with this mapping"
+      );
     } finally {
       setIsRemapping(false);
     }
@@ -263,6 +267,7 @@ export const TicketUploadPage: React.FC = () => {
       qc.invalidateQueries({ queryKey: ["ticket_kpi", "team_batches"] });
       qc.invalidateQueries({ queryKey: ["ticket_kpi", "monthly_summary"] });
       qc.invalidateQueries({ queryKey: ["ticket_kpi", "tickets"] });
+      qc.invalidateQueries({ queryKey: ["ticket_kpi", "links"] });
       if (forUserId && data.import_mode !== "multi" && monthDate) {
         navigate(`/ticket-kpi/dashboard?user_id=${forUserId}&month=${monthDate}`);
       }

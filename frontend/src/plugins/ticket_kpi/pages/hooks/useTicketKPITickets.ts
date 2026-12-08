@@ -32,7 +32,12 @@ export const useTicketKPITickets = ({
   const timeKey = month ?? (year ? "year-" + year : "none");
   const scopeKey = JSON.stringify([timeKey, userId]);
   const [pagination, setPagination] = useState({ scopeKey, page: 1 });
-  if (pagination.scopeKey !== scopeKey) setPagination({ scopeKey, page: 1 });
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [filters, setFilters] = useState<TicketQueryFilters>({});
+  if (pagination.scopeKey !== scopeKey) {
+    setPagination({ scopeKey, page: 1 });
+    setFilters({});
+  }
   const page = pagination.scopeKey === scopeKey ? pagination.page : 1;
   const setPage = useCallback(
     (nextPage: number) => {
@@ -40,8 +45,6 @@ export const useTicketKPITickets = ({
     },
     [scopeKey]
   );
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [filters, setFilters] = useState<TicketQueryFilters>({});
 
   const queryKey = useMemo(
     () => [

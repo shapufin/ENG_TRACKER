@@ -113,7 +113,11 @@ function LinkedLogs({
   );
 }
 
-const renderDate = (date: string | null) => (date ? new Date(date).toLocaleString() : null);
+const renderDate = (date: string | null) => {
+  if (!date) return null;
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleString();
+};
 
 export function TicketRecordDetail({
   ticket,
@@ -124,10 +128,16 @@ export function TicketRecordDetail({
   onClose: () => void;
   trigger: HTMLButtonElement;
 }) {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["ticket_kpi", "links", "ticket", ticket.id],
     queryFn: ({ signal }) => ticketKPIService.getLinksForTicket(ticket.id, signal),
   });
+  const overtimeResult = isError
+    ? ({ status: "rejected", reason: new Error("Failed to load") } as const)
+    : data?.[0];
+  const standbyResult = isError
+    ? ({ status: "rejected", reason: new Error("Failed to load") } as const)
+    : data?.[1];
   return (
     <Dialog
       open
@@ -193,8 +203,8 @@ export function TicketRecordDetail({
               ))}
             </div>
           )}
-          <LinkedLogs name="Overtime" result={data?.[0]} />
-          <LinkedLogs name="Standby" result={data?.[1]} />
+          <LinkedLogs name="Overtime" result={overtimeResult} />
+          <LinkedLogs name="Standby" result={standbyResult} />
           {Object.keys(ticket.raw_data ?? {}).length > 0 && (
             <section>
               <h4 className="mb-2 text-sm font-semibold">Imported fields</h4>

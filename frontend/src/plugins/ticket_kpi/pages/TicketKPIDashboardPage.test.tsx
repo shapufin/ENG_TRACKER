@@ -156,5 +156,16 @@ describe("TicketKPIDashboardPage", () => {
       </MemoryRouter>
     );
     expect(screen.getByText("Alice Smith — Performance")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /import/i })).not.toBeInTheDocument();
+  });
+
+  it("offers Import Tickets in PageShell actions on own dashboard", () => {
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({ ...baseHook } as any);
+    render(
+      <MemoryRouter>
+        <TicketKPIDashboardPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("button", { name: /import tickets/i })).toBeInTheDocument();
   });
 });
