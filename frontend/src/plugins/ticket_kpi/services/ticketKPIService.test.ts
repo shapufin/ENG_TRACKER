@@ -28,6 +28,18 @@ describe("getEvidence pagination", () => {
 });
 
 describe("ticketKPIService URL contracts", () => {
+  it("loads every team batch page for the selected month", async () => {
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({ data: { next: "page=2", results: [{ id: 1 }] } })
+      .mockResolvedValueOnce({ data: { next: null, results: [{ id: 2 }] } });
+    const month = "2026-03-01";
+    const batches = await ticketKPIService.getTeamBatches(month);
+    expect(batches.map((batch) => batch.id)).toEqual([1, 2]);
+    expect(api.get).toHaveBeenLastCalledWith(`${BASE}/upload/team_batches/`, {
+      params: { month, page: 2 },
+    });
+  });
+
   it("getProfiles calls /plugins/ticket_kpi/profiles/", async () => {
     vi.mocked(api.get).mockResolvedValue({ data: [] } as any);
     await ticketKPIService.getProfiles();
@@ -40,6 +52,36 @@ describe("ticketKPIService URL contracts", () => {
     expect(api.get).toHaveBeenCalledWith(`${BASE}/dashboard/monthly_summary/`, {
       params: { month: "2026-01-01" },
     });
+  });
+
+  it("sends the year and member to each dashboard endpoint", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [] });
+    await ticketKPIService.getDashboardYearSummary(2025, 21);
+    await ticketKPIService.getTrend(12, 21, 2025);
+    await ticketKPIService.getCategories(2025, 21, { clientId: 2, statusGroup: "closed" });
+    expect(api.get).toHaveBeenNthCalledWith(1, BASE + "/dashboard/monthly_summary/", {
+      params: { year: 2025, user_id: 21 },
+    });
+    expect(api.get).toHaveBeenNthCalledWith(2, BASE + "/dashboard/trend/", {
+      params: { year: 2025, user_id: 21 },
+    });
+    expect(api.get).toHaveBeenNthCalledWith(3, BASE + "/dashboard/categories/", {
+      params: { year: 2025, user_id: 21, client_id: 2, status_group: "closed" },
+    });
+  });
+
+  it("returns only the selected ticket's links, including matches on later pages", async () => {
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({
+        data: { next: "page=2", results: [{ id: 1, normalized_ticket: 51 }] },
+      })
+      .mockResolvedValueOnce({ data: [{ id: 2, normalized_ticket: 42 }] })
+      .mockResolvedValueOnce({ data: { next: null, results: [{ id: 3, normalized_ticket: 42 }] } });
+    const links = await ticketKPIService.getLinksForTicket(42);
+    expect(links).toEqual([
+      { status: "fulfilled", value: [{ id: 3, normalized_ticket: 42 }] },
+      { status: "fulfilled", value: [{ id: 2, normalized_ticket: 42 }] },
+    ]);
   });
 
   it("getEvidence calls /plugins/ticket_kpi/evidence/", async () => {

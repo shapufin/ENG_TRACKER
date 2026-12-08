@@ -70,6 +70,36 @@ class UnreviewBatchTests(TestCase):
         self.assertEqual(self.call(self.admin).status_code, 200)
         self.assertFalse(self.reviewed())
 
+    def test_bulk_review_preserves_an_admins_review_and_reviews_pending_batches(self):
+        TicketImportBatch.objects.filter(pk=self.batch.pk).update(reviewed_by=self.admin)
+        reviewed_at = self.batch.reviewed_at
+        pending = TicketImportBatch.objects.create(
+            user=self.member, month=date(2026, 4, 1), raw_file='ticket_imports/pending.csv',
+            record_count=2,
+        )
+        request = factory.post(
+            '/upload/bulk_review_batches/', {'batch_ids': [self.batch.pk, pending.pk]}, format='json',
+        )
+        force_authenticate(request, self.lm)
+        response = TicketUploadViewSet.as_view({'post': 'bulk_review_batches'})(request)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['reviewed'], [pending.pk])
+        self.assertEqual(response.data['skipped'], [
+            {'batch_id': self.batch.pk, 'reason': 'This upload is already reviewed.'},
+        ])
+        self.batch.refresh_from_db()
+        pending.refresh_from_db()
+        self.assertEqual(self.batch.reviewed_by_id, self.admin.pk)
+        self.assertEqual(self.batch.reviewed_at, reviewed_at)
+        self.assertEqual(pending.reviewed_by_id, self.lm.pk)
+        self.assertEqual(self.call(self.lm).status_code, 403)
+
+    def test_single_review_of_an_already_reviewed_batch_returns_conflict(self):
+        response = self.call(self.admin, 'review_batch')
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['error'], 'This upload is already reviewed.')
+
     def test_another_leader_cannot(self):
         self.assertEqual(self.call(self.other_lm).status_code, 403)
         self.assertTrue(self.reviewed())

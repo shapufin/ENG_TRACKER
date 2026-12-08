@@ -11,6 +11,7 @@ from .viewsets import (
     TicketKPIReportViewSet,
     KPIEvidenceViewSet,
     TicketOvertimeLinkViewSet,
+    TicketStandbyLinkViewSet,
 )
 
 router = DefaultRouter()
@@ -20,6 +21,7 @@ router.register(r'dashboard', TicketKPIDashboardViewSet, basename='ticket-kpi-da
 router.register(r'reports', TicketKPIReportViewSet, basename='ticket-kpi-report')
 router.register(r'evidence', KPIEvidenceViewSet, basename='ticket-kpi-evidence')
 router.register(r'links', TicketOvertimeLinkViewSet, basename='ticket-kpi-link')
+router.register(r'standby-links', TicketStandbyLinkViewSet, basename='ticket-kpi-standby-link')
 
 urlpatterns = [
     path('', include(router.urls)),

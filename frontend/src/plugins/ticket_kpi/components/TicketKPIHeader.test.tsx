@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { TicketKPIHeader } from "./TicketKPIHeader";
 
 const baseProps = {
+  viewMode: "month" as const,
+  selectedYear: 2026,
+  onViewModeChange: vi.fn(),
+  onYearChange: vi.fn(),
   selectedMonth: "2026-03-01",
   onMonthChange: vi.fn(),
   onUpload: vi.fn(),

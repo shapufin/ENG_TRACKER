@@ -5,13 +5,6 @@ import { usePermissions } from "@/context/PermissionContext";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
 import { EmptyState as SharedEmptyState } from "@/components/ui/EmptyState";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Ticket, Upload, ArrowLeft } from "lucide-react";
 import { KPITrendChart } from "../components/KPITrendChart";
 import { BreakdownSection } from "../components/BreakdownSection";
@@ -23,7 +16,6 @@ import { TicketKPIEvidenceSection } from "../components/evidence/TicketKPIEviden
 import { MemberTicketRecordsTable } from "../components/MemberTicketRecordsTable";
 import { useTicketKPIDashboard } from "./hooks/useTicketKPIDashboard";
 import { dropRepeatedBreakdowns } from "../utils/rankBreakdown";
-import { currentBusinessYear } from "@/lib/date-format-utils";
 
 const SHOWN_ABOVE = new Set(["status", "priority", "category"]);
 const EXTRA_STANDARD = ["assignee", "requester"];
@@ -31,31 +23,20 @@ const EXTRA_STANDARD = ["assignee", "requester"];
 const pick = <T,>(source: Record<string, T>, keys: string[]): Record<string, T> =>
   Object.fromEntries(keys.map((key) => [key, source[key]]));
 
-const generateYearOptions = (): number[] => {
-  const currentYear = currentBusinessYear();
-  const years: number[] = [];
-  for (let y = currentYear; y >= currentYear - 5; y--) {
-    years.push(y);
-  }
-  return years;
-};
-
-const LoadingState: React.FC<{ title: string }> = ({ title }) => (
-  <PageShell title={title}>
-    <div className="space-y-6" aria-busy="true">
-      <span className="sr-only">Loading...</span>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="bg-muted/40 h-28 animate-pulse rounded-lg border" />
-        ))}
-      </div>
-      <div className="bg-muted/40 h-80 animate-pulse rounded-lg border" />
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="bg-muted/40 h-64 animate-pulse rounded-lg border" />
-        <div className="bg-muted/40 h-64 animate-pulse rounded-lg border" />
-      </div>
+const LoadingState: React.FC = () => (
+  <div className="space-y-6" aria-busy="true">
+    <span className="sr-only">Loading...</span>
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="bg-muted/40 h-28 animate-pulse rounded-lg border" />
+      ))}
     </div>
-  </PageShell>
+    <div className="bg-muted/40 h-80 animate-pulse rounded-lg border" />
+    <div className="grid gap-6 md:grid-cols-2">
+      <div className="bg-muted/40 h-64 animate-pulse rounded-lg border" />
+      <div className="bg-muted/40 h-64 animate-pulse rounded-lg border" />
+    </div>
+  </div>
 );
 
 export const TicketKPIDashboardPage: React.FC = () => {
@@ -72,6 +53,7 @@ export const TicketKPIDashboardPage: React.FC = () => {
     viewUserId,
     viewUserDisplayName,
     kpiLoading,
+    kpiError,
     hasData,
     stats,
     trendChartData,
@@ -101,15 +83,11 @@ export const TicketKPIDashboardPage: React.FC = () => {
   const { isTeamLeader } = usePermissions();
   const isLeaderOrAdmin = Boolean(isTeamLeader || user?.is_staff || user?.is_superuser);
 
-  const yearOptions = React.useMemo(() => generateYearOptions(), []);
-
   const pageTitle = isFilteredView
     ? viewUserDisplayName
       ? `${viewUserDisplayName} — Performance`
       : "Member Performance"
     : "My Performance";
-
-  if (kpiLoading && !hasData) return <LoadingState title={pageTitle} />;
 
   return (
     <PageShell title={pageTitle}>
@@ -118,6 +96,10 @@ export const TicketKPIDashboardPage: React.FC = () => {
           isFilteredView={isFilteredView}
           selectedMonth={selectedMonth}
           onMonthChange={setSelectedMonth}
+          viewMode={viewMode}
+          selectedYear={selectedYear}
+          onViewModeChange={setViewMode}
+          onYearChange={setSelectedYear}
           onUpload={() =>
             navigate(isFilteredView ? `/ticket-kpi/upload?for=${viewUserId}` : "/ticket-kpi/upload")
           }
@@ -128,14 +110,20 @@ export const TicketKPIDashboardPage: React.FC = () => {
           viewerId={user?.id}
         />
 
-        {!hasData ? (
+        {kpiLoading ? (
+          <LoadingState />
+        ) : kpiError ? (
+          <p role="alert" className="text-muted-foreground">
+            Failed to load ticket performance.
+          </p>
+        ) : !hasData ? (
           <SharedEmptyState
             icon={Ticket}
             title={isFilteredView ? "No KPI data for this member" : "No ticket data imported yet"}
             description={
               isFilteredView
-                ? "This member has no ticket KPI data for the selected month. Try a different month or check back after they import."
-                : "Import your ticket data to see KPIs, trends, and analytics on this dashboard."
+                ? "This member has no ticket KPI data for the selected period. Choose another month or year."
+                : "Choose another month or year, or import tickets for this period."
             }
             action={
               isFilteredView ? (
@@ -162,7 +150,13 @@ export const TicketKPIDashboardPage: React.FC = () => {
               comparison={stats.comparison}
             />
 
-            <KPITrendChart title="12-Month Trend" data={trendChartData} gradientId="ticketsGrad" />
+            <KPITrendChart
+              title={
+                viewMode === "year" ? String(selectedYear) + " Ticket Trend" : "12-Month Trend"
+              }
+              data={trendChartData}
+              gradientId="ticketsGrad"
+            />
 
             <BreakdownSection
               data={categoryData}
@@ -175,41 +169,6 @@ export const TicketKPIDashboardPage: React.FC = () => {
             {!isFilteredView && <TicketKPIRecentUploads batches={batches} />}
 
             <TicketKPIFieldBreakdowns breakdowns={extraBreakdowns} />
-
-            {/* Month/Year toggle for ticket records */}
-            <div className="flex items-center gap-2">
-              <Button
-                variant={viewMode === "month" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setViewMode("month")}
-              >
-                Monthly
-              </Button>
-              <Button
-                variant={viewMode === "year" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setViewMode("year")}
-              >
-                Yearly
-              </Button>
-              {viewMode === "year" && (
-                <Select
-                  value={String(selectedYear)}
-                  onValueChange={(v) => setSelectedYear(Number(v))}
-                >
-                  <SelectTrigger className="w-[120px]">
-                    <SelectValue>{String(selectedYear)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {yearOptions.map((y) => (
-                      <SelectItem key={y} value={String(y)}>
-                        {y}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
 
             <MemberTicketRecordsTable
               month={viewMode === "month" ? selectedMonth : undefined}

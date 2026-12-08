@@ -3,12 +3,16 @@ Signals for the Ticket KPI plugin.
 Auto-computes MonthlyKPI when a TicketImportBatch is saved or deleted.
 """
 
-from datetime import timedelta
+from functools import partial
 
-from django.db import IntegrityError, transaction
-from django.db.models.signals import post_save, post_delete
+from django.db import transaction
+from django.db.models.signals import m2m_changed, post_save, post_delete
 from django.dispatch import receiver
 
+from apps.overtime.models.core import OvertimeLog
+from apps.standby.models import StandbyLog
+
+from .link_matching import match_imported_batch, match_saved_log
 from .models import TicketImportBatch
 
 
@@ -67,84 +71,48 @@ def auto_match_links_on_batch_import(sender, instance, created, **kwargs):
     if kwargs.get('raw') or not created or instance.is_overridden:
         return
 
-    def _match():
-        from apps.overtime.models.core import OvertimeLog
-        from .models import NormalizedTicket, TicketOvertimeLink
-        from .utils.ticket_match import evidence_tokens, normalize_ticket_id
+    transaction.on_commit(partial(match_imported_batch, instance.pk), using=kwargs.get('using'))
 
-        month_start = instance.month
-        month_end = (
-            month_start.replace(day=28) + timedelta(days=4)
-        ).replace(day=1) - timedelta(days=1)
-        batch_client_ids = set(instance.clients.values_list('id', flat=True))
-        tickets = NormalizedTicket.objects.filter(batch=instance).only(
-            'id', 'ticket_id', 'batch_id'
-        )
-        candidates = OvertimeLog.objects.filter(
-            user_id=instance.user_id,
-            date__gte=month_start,
-            date__lte=month_end,
-        ).only(
-            'id', 'client_id', 'evidence', 'ticket_references'
-        )
 
-        candidate_tokens = {}
-        for overtime in candidates:
-            structured = {
-                normalize_ticket_id(reference)
-                for reference in (overtime.ticket_references or [])
-            }
-            candidate_tokens[overtime.id] = (
-                overtime,
-                structured,
-                set(evidence_tokens(overtime.evidence)),
-            )
-        for ticket in tickets:
-            normalized_id = normalize_ticket_id(ticket.ticket_id)
-            if not normalized_id:
-                continue
-            for overtime, structured_tokens, evidence_token_set in candidate_tokens.values():
-                if batch_client_ids and overtime.client_id not in batch_client_ids:
-                    continue
-                tokens = structured_tokens or evidence_token_set
-                if not tokens:
-                    continue
-                if normalized_id not in tokens:
-                    continue
-                try:
-                    TicketOvertimeLink.objects.get_or_create(
-                        overtime_log_id=overtime.id,
-                        normalized_ticket_id=ticket.id,
-                        defaults={
-                            'linked_by_id': instance.user_id,
-                            'link_method': 'auto',
-                            'review_status': 'pending',
-                        },
-                    )
-                except IntegrityError:
-                    # A manual link or concurrent matcher won the race.
-                    continue
+def auto_match_links_on_log_save(sender, instance, update_fields=None, **kwargs):
+    """Find existing tickets when reference or match scope changes on a live log."""
+    if kwargs.get('raw') or instance.is_deleted:
+        return
+    match_fields = {'evidence', 'date', 'user', 'user_id', 'is_deleted'}
+    if sender is OvertimeLog:
+        match_fields.update({'ticket_references', 'client', 'client_id'})
+    if update_fields is not None and match_fields.isdisjoint(update_fields):
+        return
+    if instance.evidence or (sender is OvertimeLog and instance.ticket_references):
+        transaction.on_commit(partial(match_saved_log, sender, instance.pk), using=kwargs.get('using'))
 
-    transaction.on_commit(_match)
+
+def auto_match_links_on_standby_clients(sender, instance, action, reverse, pk_set, using, **kwargs):
+    if action != 'post_add' or not pk_set:
+        return
+    if reverse:
+        for log_id in pk_set:
+            transaction.on_commit(partial(match_saved_log, StandbyLog, log_id), using=using)
+    elif instance.evidence:
+        transaction.on_commit(partial(match_saved_log, StandbyLog, instance.pk), using=using)
 
 
 _RECEIVERS = (
-    (post_save, compute_kpi_on_import),
-    (post_delete, delete_kpi_on_batch_remove),
-    (post_save, auto_match_links_on_batch_import),
+    (post_save, compute_kpi_on_import, TicketImportBatch),
+    (post_delete, delete_kpi_on_batch_remove, TicketImportBatch),
+    (post_save, auto_match_links_on_batch_import, TicketImportBatch),
+    (post_save, auto_match_links_on_log_save, OvertimeLog),
+    (post_save, auto_match_links_on_log_save, StandbyLog),
+    (m2m_changed, auto_match_links_on_standby_clients, StandbyLog.clients.through),
 )
 
 
 def connect():
-    """Connect every receiver. Idempotent: Django keys a receiver by function and sender.
-
-    The ``@receiver`` decorators connect on first import only, so ``plugin.ready()`` calls
-    this to reconnect after ``disable()`` (re-enabling the plugin without a restart).
-    """
-    for signal, handler in _RECEIVERS:
-        signal.connect(handler, sender=TicketImportBatch)
+    """Connect each receiver, including after a plugin re-enable."""
+    for signal, handler, sender in _RECEIVERS:
+        signal.connect(handler, sender=sender)
 
 
 def disconnect():
-    for signal, handler in _RECEIVERS:
-        signal.disconnect(handler, sender=TicketImportBatch)
+    for signal, handler, sender in _RECEIVERS:
+        signal.disconnect(handler, sender=sender)
