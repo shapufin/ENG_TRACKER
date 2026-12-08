@@ -30,7 +30,7 @@ describe("AutoMatchReview", () => {
 
   it("allows a TL to confirm or reject a pending match", () => {
     const mutate = vi.fn();
-    queryHook.mockReturnValue({
+    queryHook.mockReturnValueOnce({
       data: [
         {
           id: 3,
@@ -46,7 +46,27 @@ describe("AutoMatchReview", () => {
 
     render(<AutoMatchReview />);
     expect(screen.getByText("Pending KPI ticket matches")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm match INC-3" }));
-    expect(mutate).toHaveBeenCalledWith({ id: 3, decision: "confirmed" });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm overtime match INC-3" }));
+    expect(mutate).toHaveBeenCalledWith({
+      link: expect.objectContaining({ id: 3 }),
+      decision: "confirmed",
+    });
+  });
+  it("allows rejecting a standby match with the same ID as an overtime match", () => {
+    const mutate = vi.fn();
+    queryHook
+      .mockReturnValueOnce({
+        data: [{ id: 3, overtime_log: 2, ticket_id: "INC-3", overtime_hours: "2.00" }],
+      })
+      .mockReturnValueOnce({
+        data: [{ id: 3, standby_log: 4, ticket_id: "INC-3", standby_hours: "1.00" }],
+      });
+    mutationHook.mockReturnValue({ mutate, isPending: false });
+    render(<AutoMatchReview />);
+    fireEvent.click(screen.getByRole("button", { name: "Reject standby match INC-3" }));
+    expect(mutate).toHaveBeenCalledWith({
+      link: expect.objectContaining({ id: 3, standby_log: 4 }),
+      decision: "rejected",
+    });
   });
 });

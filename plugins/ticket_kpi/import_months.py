@@ -41,6 +41,7 @@ def prepare_upload_import(
         compute_resolution=compute_resolution,
         compute_sla=compute_sla,
         default_tz=tz,
+        tag_standby=True,
     )
 
     resolved_created_col = resolved_mapping.get('created_at')
