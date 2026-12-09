@@ -1,0 +1,6 @@
+{
+  "name": "Team Overview",
+  "description": "Streamlined team workforce dashboard for managing overtime, standby, and leave requests with bulk operations and slide-over inspection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
