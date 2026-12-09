@@ -24,6 +24,8 @@ vi.mock("../services/ticketKPIService", () => ({
     bulkReviewBatches: vi.fn(),
     reviewBatch: vi.fn(),
     unreviewBatch: vi.fn(),
+    getLinks: vi.fn().mockResolvedValue([]),
+    listStandbyLinks: vi.fn().mockResolvedValue([]),
   },
 }));
 

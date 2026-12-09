@@ -317,6 +317,35 @@ class TicketOvertimeLinkTests(TestCase):
         response = TicketOvertimeLinkViewSet.as_view({'post': 'review'})(request, pk=link.id)
         self.assertEqual(response.status_code, 403)
 
+    def test_tl_can_review_own_auto_match(self):
+        tl_ot = OvertimeLog.objects.create(
+            user=self.tl,
+            client=self.link_client,
+            date=date(2026, 3, 16),
+            hours=1,
+            description='Work on INC-LINK-001',
+        )
+        tl_batch = TicketImportBatch.objects.create(user=self.tl, month=date(2026, 3, 1))
+        tl_batch.clients.add(self.link_client)
+        tl_ticket = NormalizedTicket.objects.create(
+            batch=tl_batch,
+            ticket_id='INC-LINK-001',
+            title='Own ticket',
+            status='closed',
+        )
+        link = TicketOvertimeLink.objects.create(
+            overtime_log=tl_ot,
+            normalized_ticket=tl_ticket,
+            linked_by=self.tl,
+            link_method='auto',
+            review_status='pending',
+        )
+        request = self._request('post', self.tl, {'decision': 'confirmed'}, pk=link.id)
+        response = TicketOvertimeLinkViewSet.as_view({'post': 'review'})(request, pk=link.id)
+        self.assertEqual(response.status_code, 200)
+        link.refresh_from_db()
+        self.assertEqual(link.review_status, 'confirmed')
+
     def test_tl_can_reject_pending_link(self):
         link = TicketOvertimeLink.objects.create(
             overtime_log=self.ot,

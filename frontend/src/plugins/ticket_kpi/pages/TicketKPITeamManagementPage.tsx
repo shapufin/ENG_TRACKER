@@ -11,6 +11,7 @@ import { useTicketKPITeamManagement } from "./hooks/useTicketKPITeamManagement";
 import { TicketKPITeamControls } from "../components/TicketKPITeamControls";
 import { TicketKPITeamStats } from "../components/TicketKPITeamStats";
 import { TicketKPITeamBatchesTable } from "../components/TicketKPITeamBatchesTable";
+import { AutoMatchReview } from "../components/links/AutoMatchReview";
 import { formatMonthLabel } from "@/lib/monthOptions";
 
 export const TicketKPITeamManagementPage: React.FC = () => {
@@ -64,6 +65,7 @@ export const TicketKPITeamManagementPage: React.FC = () => {
       subtitle="Review and manage your team members' ticket imports."
     >
       <div className="space-y-6">
+        <AutoMatchReview />
         <TicketKPITeamStats
           totalRecords={stats.totalRecords}
           uniqueUsers={stats.uniqueUsers}
