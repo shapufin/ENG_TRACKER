@@ -106,25 +106,27 @@ export default function TLScorecardReportPrint({ payload }: PrintBodyProps) {
         rows={data.kpis}
         rowKey={(row) => `${row.area}:${row.metric}`}
         columns={[
-          { id: "area", label: "Area", cell: (row) => row.area },
-          { id: "metric", label: "Metric", cell: (row) => row.metric },
+          { id: "area", label: "Area", width: "16%", cell: (row) => row.area },
+          { id: "metric", label: "Metric", width: "46%", cell: (row) => row.metric },
           {
             id: "value",
             label: "Value",
             numeric: true,
+            width: "11%",
             cell: (row) => valueText(row.value, row.kind),
           },
           {
             id: "target",
             label: "Target",
             numeric: true,
+            width: "11%",
             cell: (row) => valueText(row.target, row.kind),
           },
-          { id: "status", label: "Status", cell: (row) => row.status },
+          { id: "status", label: "Status", width: "16%", cell: (row) => row.status },
         ]}
       />
       <ScorecardPrintCharts data={data} />
-      <section className="print-section">
+      <section>
         <h2>Governance records</h2>
         <RecordTable
           title="Open PIPs"

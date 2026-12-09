@@ -22,7 +22,7 @@ function RunCover({ data, cover }: { data: PayrollRunPayload; cover: PayrollCove
       }`
     : "Finalized";
   return (
-    <>
+    <div className="print-run-cover">
       <PrintCover
         title="Payroll run"
         subject={data.organization}
@@ -49,7 +49,7 @@ function RunCover({ data, cover }: { data: PayrollRunPayload; cover: PayrollCove
           },
         ]}
       />
-      <figure className="print-card space-y-2" aria-label="Composition of gross pay">
+      <figure className="print-card space-y-1" aria-label="Composition of gross pay">
         <figcaption className="font-semibold">Composition of gross pay</figcaption>
         <div className="flex h-3 w-full" role="presentation">
           {cover.composition.map(({ label, share }, index) => (
@@ -60,9 +60,9 @@ function RunCover({ data, cover }: { data: PayrollRunPayload; cover: PayrollCove
             />
           ))}
         </div>
-        <ul className="flex gap-6 text-[8pt]">
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-[8pt]">
           {cover.composition.map(({ label, amount, share }, index) => (
-            <li key={label} className="flex items-center gap-1">
+            <li key={label} className="flex items-center gap-1 whitespace-nowrap">
               <span
                 className={`inline-block size-2 ${toneFillClass[COMPOSITION_TONES[index % COMPOSITION_TONES.length]]}`}
                 aria-hidden="true"
@@ -70,7 +70,7 @@ function RunCover({ data, cover }: { data: PayrollRunPayload; cover: PayrollCove
               {label} {share}% · <PrintMoney amount={amount} currency={currency} />
             </li>
           ))}
-          <li>
+          <li className="whitespace-nowrap">
             Employee deductions {cover.deductions_share.share}% of gross ·{" "}
             <PrintMoney amount={cover.deductions_share.amount} currency={currency} />
           </li>
@@ -123,7 +123,7 @@ function RunCover({ data, cover }: { data: PayrollRunPayload; cover: PayrollCove
           },
         ]}
       />
-    </>
+    </div>
   );
 }
 

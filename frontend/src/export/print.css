@@ -290,3 +290,44 @@
   display: grid;
   align-items: end;
 }
+
+/* Payroll run cover: tighter rhythm so cover, KPIs, composition and both tables share page 1. */
+.print-run-cover .print-cover {
+  padding: 9mm 8mm 5mm;
+  margin-block-end: 3mm;
+}
+
+.print-run-cover .print-cover h1 {
+  font-size: 24pt;
+}
+
+.print-run-cover .print-kpi-strip {
+  margin-block: 2mm;
+}
+
+.print-run-cover .print-kpi {
+  padding: 2mm;
+}
+
+.print-run-cover .print-note {
+  margin-block: 2mm;
+  padding: 2mm;
+}
+
+.print-run-cover .print-table :is(th, td) {
+  padding-block: 1mm;
+}
+
+.print-run-cover .print-table {
+  margin-block-end: 3mm;
+}
+
+/* Payslip: a standard payslip fits one A4 page. */
+.payslip-sheet .print-table :is(th, td) {
+  padding-block: 1mm;
+}
+
+.payslip-sheet .print-note {
+  margin-block: 2mm;
+  padding: 2mm;
+}

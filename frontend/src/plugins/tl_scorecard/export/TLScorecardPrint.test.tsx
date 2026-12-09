@@ -46,10 +46,33 @@ it("places EPR goals in a prose column and leaves masked 1:1 data off the charts
 });
 
 it("marks review pace and renders horizontal risk labels", () => {
-  render(<TLScorecardVisualPrint payload={data} />);
+  const risky = { ...scorecard, absences: { open_count: 1, breached_5_day_sla: 1 } };
+  render(<TLScorecardVisualPrint payload={{ ...data, scorecard: risky }} />);
   expect(screen.getByRole("heading", { name: "TL Scorecard Visual Report" })).toBeVisible();
   expect(screen.getByText("-2 vs pro-rata target at the end of the trend")).toBeVisible();
   expect(screen.getByText("Absences past 5-day SLA")).toBeVisible();
+});
+
+it("gives the KPI metric column most of the width and flows governance without a forced break", () => {
+  const { container } = render(<TLScorecardReportPrint payload={{
+    ...data,
+    kpis: [{ area: "Meetings", metric: "Team meeting notes within 24 hours", kind: "pct", value: 50, target: 90, status: "off" }],
+    governance: { epr_cycles: [], epr_stage_evidence: [], open_pips: [], open_absences: [], pending_promotions: [] },
+    hbpr_evidence: [],
+  }} />);
+  const kpi = screen.getByRole("table", { name: "KPI summary" });
+  const widths = Array.from(kpi.querySelectorAll("col")).map((col) => col.style.width);
+  expect(widths[1]).toBe("46%");
+  expect(container.querySelector("section.print-section")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Governance records" })).toBeVisible();
+});
+
+it("prints compact notes instead of empty risk and seniority charts", () => {
+  const empty = { ...scorecard, seniority: { junior: 0, mid: 0, senior: 0, unset: 0 } };
+  render(<TLScorecardVisualPrint payload={{ ...data, scorecard: empty }} />);
+  expect(screen.getByText("No active risks recorded.")).toBeVisible();
+  expect(screen.getByText("No seniority levels recorded.")).toBeVisible();
+  expect(screen.queryByText("Absences past 5-day SLA")).not.toBeInTheDocument();
 });
 
 it("includes held and expected counts and employee attendance in the evidence pack", () => {
