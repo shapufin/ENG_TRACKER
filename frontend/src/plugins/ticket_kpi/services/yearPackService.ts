@@ -16,6 +16,8 @@ export type YearPackResult = {
 
 /** A ZIP carries a year of documents, far beyond the client's default request timeout. */
 const YEAR_PACK_TIMEOUT_MS = 300_000;
+/** A PDF is one render, bounded by the server's 45 s renderer timeout. */
+const YEAR_PACK_PDF_TIMEOUT_MS = 60_000;
 
 function readResponse(error: unknown): ExportErrorResponse | undefined {
   if (typeof error !== "object" || error === null || !("response" in error)) return undefined;
@@ -28,6 +30,8 @@ function readResponse(error: unknown): ExportErrorResponse | undefined {
 /** Return a useful message for refused, bounded and unauthenticated downloads. */
 export async function yearPackErrorMessage(error: unknown): Promise<string> {
   const response = readResponse(error);
+  if (response?.status === 502 || response?.status === 503 || response?.status === 504)
+    return "PDF service is busy or unavailable, try again in a minute";
   if (response?.status === 429) return "You have started too many downloads. Try again later.";
   if (response?.status === 401) return "Your session has expired. Sign in again to download.";
   if (response?.status === 403)
@@ -64,7 +68,7 @@ export async function downloadYearPack(
   const response = await api.get<Blob>("/plugins/ticket_kpi/reports/year-pack/", {
     params: { year, file, ...(userId ? { user_id: userId } : {}) },
     responseType: "blob",
-    timeout: YEAR_PACK_TIMEOUT_MS,
+    timeout: file === "pdf" ? YEAR_PACK_PDF_TIMEOUT_MS : YEAR_PACK_TIMEOUT_MS,
   });
   downloadBlobResponse(
     response.data,

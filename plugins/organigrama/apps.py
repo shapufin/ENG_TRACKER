@@ -11,4 +11,8 @@ class OrganigramaConfig(AppConfig):
         # AppConfig.ready() runs on every Django startup regardless of the
         # plugin's enabled/disabled state; connecting here would re-activate
         # signals for a disabled plugin after a server restart.
-        pass
+        # The export kind is not a signal: the mint and fetch views refuse it
+        # while the plugin is disabled.
+        from .export_kinds import register
+
+        register()

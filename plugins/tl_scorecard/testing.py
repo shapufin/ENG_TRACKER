@@ -9,3 +9,17 @@ def make_user(username, **kwargs):
     user = User.objects.create_user(username=username, password='testpass123', **kwargs)
     UserProfile.objects.get_or_create(user=user)
     return user
+
+
+def report_payload(user, **params):
+    """The data the PDF renderer receives for `tl_scorecard.report`, validated as the export kind does."""
+    from .export_kinds import _ReportParams, _report_payload, _validate
+
+    return _report_payload(user, _validate(_ReportParams, params))
+
+
+def payload_text(payload):
+    """Every string in a report payload as one text, for content assertions."""
+    import json
+
+    return json.dumps(payload, default=str, ensure_ascii=False)

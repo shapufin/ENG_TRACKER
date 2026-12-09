@@ -60,6 +60,7 @@ describe("DateRangeHistoryButton", () => {
   });
 
   it("calls onApply with the chosen range when another preset is applied", () => {
+    vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
     const onApply = vi.fn();
     render(<DateRangeHistoryButton customDateRange={null} onApply={onApply} />);
 

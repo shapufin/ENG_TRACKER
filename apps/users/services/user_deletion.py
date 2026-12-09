@@ -28,6 +28,7 @@ HOUSEKEEPING_MODELS = frozenset({
     'notifications.PushSubscription',
     'permissions.UserGroup',
     'permissions.UserRole',
+    'reports.ExportRenderTicket',
     'users.MFABackupCode',
     'users.PairedPhone',
     'users.PhoneLoginRequest',

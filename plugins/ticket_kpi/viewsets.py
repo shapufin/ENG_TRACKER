@@ -17,6 +17,7 @@ import mimetypes
 
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import transaction, IntegrityError
 from django.db.models import Q
 
@@ -34,7 +35,8 @@ from rest_framework.response import Response
 from django.http import FileResponse
 
 from core.mixins.permissions import HrOnlyBlockedMixin, PluginPermissionMixin
-from core.utils.timezone_local import business_today
+from core.utils.timezone_local import business_today, business_tz
+from .import_months import prepare_upload_import
 
 from .models import (
     ExportProfile,
@@ -43,6 +45,7 @@ from .models import (
     MonthlyKPI,
     KPIEvidence,
     TicketOvertimeLink,
+    TicketStandbyLink,
 )
 from .serializers import (
     ExportProfileSerializer,
@@ -52,6 +55,7 @@ from .serializers import (
     MonthlyKPISerializer,
     KPIEvidenceSerializer,
     TicketOvertimeLinkSerializer,
+    TicketStandbyLinkSerializer,
 )
 from .mapping_engine import ColumnMapper
 from .export_reader import ExportFormatError, read_export
@@ -64,8 +68,10 @@ from .upload_validation import (
 )
 from .upload_scope import client_access_error, may_replace_existing, resolve_import_target
 from .analytics import (
+    active_tickets,
     compute_monthly_kpi,
     get_breakdown,
+    get_dashboard_year,
     get_user_monthly_summary,
     get_team_monthly_summary,
     compute_yearly_summary,
@@ -85,10 +91,14 @@ def _audit(user, action, description, obj):
 
 
 def _audit_link_action(user, action, link):
+    if isinstance(link, TicketStandbyLink):
+        description = f"Ticket-standby link {action}: Standby#{link.standby_log_id} ↔ Ticket#{link.normalized_ticket_id}"
+    else:
+        description = f"Ticket-overtime link {action}: OT#{link.overtime_log_id} ↔ Ticket#{link.normalized_ticket_id}"
     _audit(
         user,
         action,
-        f"Ticket-overtime link {action}: OT#{link.overtime_log_id} ↔ Ticket#{link.normalized_ticket_id}",
+        description,
         link,
     )
 
@@ -269,7 +279,8 @@ class ExportProfileViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.M
                 effective_mapping,
                 profile.value_transforms,
                 compute_resolution=profile.compute_resolution_time,
-                compute_sla=profile.compute_sla
+                compute_sla=profile.compute_sla,
+                tag_standby=True,
             )
 
             preview = mapper.validate_preview(
@@ -494,12 +505,14 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
 
             # A rejected team format means the generic reader would misread its day-first
             # dates, so no month is guessed then.
-            suggested_month = (
-                None if (hints and not best_profile)
-                else mapper.suggest_month(df, detected.get('created_at'))
-            )
-            if suggested_month:
-                response_data['suggested_month'] = suggested_month
+            if not (hints and not best_profile):
+                scan = mapper.scan_opening_months(
+                    df, detected.get('created_at'), default_tz=business_tz()
+                )
+                if scan['suggested_month']:
+                    response_data['suggested_month'] = scan['suggested_month']
+                response_data['detected_months'] = scan['detected_months']
+                response_data['unassigned_row_count'] = scan['unassigned_row_count']
 
             if best_profile:
                 response_data['suggested_profile'] = {
@@ -589,13 +602,19 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
             effective_mapping = _resolve_profile_mapping(
                 mapper, profile, list(df.columns), overrides
             )
-            records, errors = mapper.apply_mapping(
-                df,
-                effective_mapping,
-                effective_transforms,
+            prep = prepare_upload_import(
+                mapper=mapper,
+                df=df,
+                effective_mapping=effective_mapping,
+                effective_transforms=effective_transforms,
                 compute_resolution=profile.compute_resolution_time,
-                compute_sla=profile.compute_sla
+                compute_sla=profile.compute_sla,
+                tz=business_tz(),
+                owner=target.owner,
+                client_ids=[],
             )
+            records = prep['records']
+            errors = prep['errors']
 
             # Check for existing upload (months stored as first-of-month only)
             month = None
@@ -604,7 +623,7 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 if err:
                     return err
             existing = None
-            if month:
+            if prep['import_mode'] == 'single' and month:
                 existing = TicketImportBatch.objects.filter(
                     user=target.owner, month=month, is_overridden=False
                 ).first()
@@ -615,8 +634,22 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 business_duration_column=effective_mapping.get('business_duration'),
             )
             preview['errors'] = errors[:MAX_PREVIEW_ERRORS]
-            preview['has_existing_upload'] = existing is not None
-            preview['existing_record_count'] = existing.record_count if existing else 0
+            preview['import_mode'] = prep['import_mode']
+            preview['unassigned_row_count'] = prep['unassigned_row_count']
+            preview['unassigned_rows'] = prep['unassigned_rows']
+            preview['months'] = prep['months']
+            if prep['import_mode'] == 'multi':
+                preview['has_existing_upload'] = any(
+                    m['status'] != 'ready' for m in prep['months']
+                )
+                preview['existing_record_count'] = 0
+                preview['can_override'] = False
+            else:
+                preview['has_existing_upload'] = existing is not None
+                preview['existing_record_count'] = existing.record_count if existing else 0
+                preview['can_override'] = bool(
+                    existing and may_replace_existing(target, existing)
+                )
             preview['effective_field_mapping'] = effective_mapping
 
             return Response(preview, status=status.HTTP_200_OK)
@@ -662,9 +695,9 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        if not all([file_obj, profile_id, month_str]):
+        if not all([file_obj, profile_id]):
             return Response(
-                {'error': 'file, profile_id, and month are required'},
+                {'error': 'file and profile_id are required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -684,9 +717,11 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        month, err = _parse_month_param(month_str)
-        if err:
-            return err
+        month = None
+        if month_str:
+            month, err = _parse_month_param(month_str)
+            if err:
+                return err
 
         overrides, override_error = _parse_mapping_overrides(
             request.data.get('field_mapping_overrides')
@@ -744,7 +779,7 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 'Client archived', status.HTTP_400_BAD_REQUEST, detail=archived_message,
             )
 
-        # Parse the file first (CPU-bound, no DB work) so we don't hold a
+        # Parse the file first so we don't hold a
         # database transaction open during file I/O.
         try:
             validate_upload(file_obj, "ticket_import")
@@ -759,13 +794,19 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
             effective_mapping = _resolve_profile_mapping(
                 mapper, profile, list(df.columns), overrides
             )
-            records, errors = mapper.apply_mapping(
-                df,
-                effective_mapping,
-                effective_transforms,
+            prep = prepare_upload_import(
+                mapper=mapper,
+                df=df,
+                effective_mapping=effective_mapping,
+                effective_transforms=effective_transforms,
                 compute_resolution=profile.compute_resolution_time,
-                compute_sla=profile.compute_sla
+                compute_sla=profile.compute_sla,
+                tz=business_tz(),
+                owner=target.owner,
+                client_ids=client_ids,
             )
+            records = prep['records']
+            errors = prep['errors']
 
             if not records:
                 return Response(
@@ -780,6 +821,141 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 {'error': 'Could not read this file with the selected profile.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        if prep['import_mode'] == 'multi':
+            if override:
+                return _error_response(
+                    'Multi-month imports skip existing months and do not support override=true.',
+                    status.HTTP_400_BAD_REQUEST,
+                )
+            if errors:
+                return Response(
+                    {
+                        'error': 'Fix row normalization errors before importing a multi-month file.',
+                        'parse_errors': errors[:MAX_PREVIEW_ERRORS],
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            buckets = prep['buckets']
+            sorted_months = sorted(buckets.keys())
+            month_dates = [datetime.strptime(m, '%Y-%m-%d').date() for m in sorted_months]
+            created_batches = []
+            imported_months = []
+            skipped_months = []
+            saved_raw_path = None
+
+            try:
+                with transaction.atomic():
+                    User.objects.select_for_update().get(pk=target.owner.pk)
+                    existing_map = {
+                        b.month.strftime('%Y-%m-%d'): b
+                        for b in TicketImportBatch.objects.select_for_update().filter(
+                            user=target.owner, month__in=month_dates, is_overridden=False
+                        )
+                    }
+                    for m_str, m_date in zip(sorted_months, month_dates):
+                        bucket = buckets[m_str]
+                        existing = existing_map.get(m_str)
+                        if existing is not None:
+                            skipped_months.append({
+                                'month': m_str,
+                                'row_count': len(bucket),
+                                'reason': 'reviewed' if existing.reviewed_by_id is not None else 'existing',
+                            })
+                            continue
+
+                        raw_arg = (
+                            ContentFile(file_bytes, name=file_obj.name)
+                            if saved_raw_path is None
+                            else saved_raw_path
+                        )
+                        batch = TicketImportBatch.objects.create(
+                            user=target.owner,
+                            uploaded_by=request.user,
+                            month=m_date,
+                            profile=profile,
+                            detected_columns=[str(c) for c in df.columns],
+                            detected_field_map=effective_mapping,
+                            raw_file=raw_arg,
+                            record_count=len(bucket),
+                        )
+                        if saved_raw_path is None:
+                            saved_raw_path = batch.raw_file.name
+                        if client_ids:
+                            batch.clients.set(client_ids)
+                        NormalizedTicket.objects.bulk_create([
+                            NormalizedTicket(batch=batch, **record)
+                            for record in bucket
+                        ])
+                        compute_monthly_kpi(batch.user, batch.month)
+                        created_batches.append(batch)
+                        imported_months.append({
+                            'month': m_str,
+                            'batch_id': batch.id,
+                            'record_count': batch.record_count,
+                        })
+
+                    if created_batches and save_mapping_overrides:
+                        profile.field_mapping = _merge_mapping_overrides(profile.field_mapping, overrides)
+                        profile.value_transforms = effective_transforms
+                        profile.save(update_fields=['field_mapping', 'value_transforms', 'updated_at'])
+            except IntegrityError:
+                if saved_raw_path:
+                    try:
+                        default_storage.delete(saved_raw_path)
+                    except Exception:  # noqa: BLE001
+                        logger.warning(
+                            "Failed to delete orphaned upload %s after IntegrityError",
+                            saved_raw_path,
+                            exc_info=True,
+                        )
+                return Response(
+                    {'error': 'Upload already exists for one of these months (concurrent conflict)'},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            except Exception:
+                if saved_raw_path:
+                    try:
+                        default_storage.delete(saved_raw_path)
+                    except Exception:  # noqa: BLE001
+                        logger.warning(
+                            "Failed to delete orphaned upload %s after rollback",
+                            saved_raw_path,
+                            exc_info=True,
+                        )
+                raise
+
+            for b in created_batches:
+                logger.info(
+                    "User %s imported batch %d for %s (month=%s, records=%d, profile=%s)",
+                    request.user.username, b.id, target.owner.username,
+                    b.month.strftime('%Y-%m'), b.record_count, b.profile.name,
+                )
+                if target.on_behalf:
+                    _audit_batch_import(request.user, b)
+
+            return Response(
+                {
+                    'import_mode': 'multi',
+                    'imported_months': imported_months,
+                    'skipped_months': skipped_months,
+                    'unassigned_row_count': prep['unassigned_row_count'],
+                    'unassigned_rows': prep['unassigned_rows'],
+                    'parse_errors': errors[:MAX_PREVIEW_ERRORS],
+                },
+                status=status.HTTP_201_CREATED if imported_months else status.HTTP_200_OK,
+            )
+
+        if month is None:
+            suggested = prep['scan'].get('suggested_month')
+            if suggested:
+                month = datetime.strptime(suggested, '%Y-%m-%d').date()
+            else:
+                return Response(
+                    {'error': 'file, profile_id, and month are required'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         # Atomic check-and-create: lock the existing-batch row (if any) so two
         # concurrent uploads for the same user/month cannot both pass the
@@ -954,7 +1130,9 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
         queryset = TicketImportBatch.objects.filter(is_overridden=False)
         if not is_admin:
             queryset = queryset.filter(user__in=team_members)
-        queryset = queryset.select_related('profile', 'user', 'reviewed_by').order_by('-month', 'user__username')
+        queryset = queryset.select_related('profile', 'user', 'reviewed_by').order_by(
+            '-month', 'user__username', 'pk',
+        )
 
         if month_str:
             month, err = _parse_month_param(month_str)
@@ -1017,7 +1195,10 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
 
         reason = _review_batch_or_reason(batch, request.user, timezone.now())
         if reason:
-            return Response({'error': reason}, status=status.HTTP_403_FORBIDDEN)
+            response_status = (
+                status.HTTP_409_CONFLICT if reason == ALREADY_REVIEWED else status.HTTP_403_FORBIDDEN
+            )
+            return Response({'error': reason}, status=response_status)
 
         logger.info(
             "User %s reviewed batch %d (user=%s, month=%s)",
@@ -1052,7 +1233,7 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
 
         user = request.user
         is_admin = user.is_staff or user.is_superuser
-        own_review = batch.reviewed_by_id == user.id and _is_tl_for_user(user, batch.user)
+        own_review = batch.reviewed_by_id == user.id and _can_tl_review_for_user(user, batch.user)
         if not (is_admin or own_review):
             return Response(
                 {'error': 'Only an administrator, or the team leader who reviewed this upload, '
@@ -1074,9 +1255,9 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
         """Review several batches in one call (TL/Admin).
 
         Each batch is checked against the same permission rule as
-        ``review_batch`` — one batch outside the caller's team, or already
-        gone, is reported in ``skipped`` with a reason rather than failing
-        the whole request, so a TL reviewing 8 team members' March uploads
+        ``review_batch`` — one batch outside the caller's team, already
+        reviewed, or already gone is reported in ``skipped`` with a reason.
+        A TL reviewing 8 team members' March uploads
         does not lose the other 7 because one was deleted meanwhile.
         """
         batch_ids = request.data.get('batch_ids')
@@ -1141,9 +1322,16 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         """
         month_str = request.query_params.get('month')
         compare_month_str = request.query_params.get('compare_month')
-        target_user_id = request.query_params.get('user_id')
 
         if not month_str:
+            if request.query_params.get('year'):
+                year, err = _parse_dashboard_year(request.query_params['year'])
+                if err:
+                    return err
+                target_user, err = _dashboard_target(request)
+                if err:
+                    return err
+                return Response({**get_dashboard_year(target_user, year), 'comparison': None})
             return Response(
                 {'error': 'month parameter required (YYYY-MM-DD)'},
                 status=status.HTTP_400_BAD_REQUEST
@@ -1159,15 +1347,9 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
             if err:
                 return err
 
-        # Determine target user
-        target_user = request.user
-        if target_user_id:
-            target_user_id, err = _safe_int(target_user_id, 'user_id')
-            if err:
-                return err
-            target_user, err = _check_cross_user_access(request, target_user_id)
-            if err:
-                return err
+        target_user, err = _dashboard_target(request)
+        if err:
+            return err
 
         kpi = None
         try:
@@ -1258,50 +1440,49 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
     @action(detail=False, methods=['get'])
     def trend(self, request):
         """Get trend data for last N months."""
+        if request.query_params.get('year'):
+            year, err = _parse_dashboard_year(request.query_params['year'])
+            if err:
+                return err
+            target_user, err = _dashboard_target(request)
+            if err:
+                return err
+            return Response(get_dashboard_year(target_user, year)['monthly_breakdown'])
+
         months, err = _safe_months(request.query_params.get('months', 6))
         if err:
             return err
-        target_user_id = request.query_params.get('user_id')
-
-        target_user = request.user
-        if target_user_id:
-            target_user_id, err = _safe_int(target_user_id, 'user_id')
-            if err:
-                return err
-            target_user, err = _check_cross_user_access(request, target_user_id)
-            if err:
-                return err
+        target_user, err = _dashboard_target(request)
+        if err:
+            return err
 
         data = get_user_monthly_summary(target_user, months=months)
         return Response(data)
 
     @action(detail=False, methods=['get'])
     def categories(self, request):
-        """Category, priority and status breakdown for a month, optionally for one client or status group.
+        """Category, priority and status breakdown for a month or year, with optional filters.
 
         Supports user_id for TL/HR/Admin drill-down."""
         month_str = request.query_params.get('month')
-        target_user_id = request.query_params.get('user_id')
+        year_str = request.query_params.get('year')
 
-        if not month_str:
+        if not month_str and not year_str:
             return Response(
                 {'error': 'month parameter required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        month, err = _parse_month_param(month_str)
+        if month_str:
+            month, err = _parse_month_param(month_str)
+        else:
+            year, err = _parse_dashboard_year(year_str)
         if err:
             return err
 
-        # Determine target user
-        target_user = request.user
-        if target_user_id:
-            target_user_id, err = _safe_int(target_user_id, 'user_id')
-            if err:
-                return err
-            target_user, err = _check_cross_user_access(request, target_user_id)
-            if err:
-                return err
+        target_user, err = _dashboard_target(request)
+        if err:
+            return err
 
         client_id = None
         raw_client = request.query_params.get('client_id')
@@ -1315,7 +1496,15 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                 {'error': 'status_group must be open, closed, cancelled or other'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        return Response(get_breakdown(target_user, month, client_id, group))
+        if month_str:
+            return Response(get_breakdown(target_user, month, client_id, group))
+
+        clients = Client.objects.filter(
+            ticket_import_batches__user=target_user,
+            ticket_import_batches__month__year=year,
+            ticket_import_batches__is_overridden=False,
+        ).distinct().order_by('name').values('id', 'name')
+        return Response({**get_dashboard_year(target_user, year, client_id, group), 'clients': list(clients)})
 
     @action(detail=False, methods=['get'])
     def team_summary(self, request):
@@ -1546,30 +1735,15 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                 return err
             time_filter = {'batch__month': month}
         else:
-            try:
-                year = int(year_str)
-            except (ValueError, TypeError):
-                return Response(
-                    {'error': 'Invalid year format. Use YYYY'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+            year, err = _parse_dashboard_year(year_str)
+            if err:
+                return err
             time_filter = {'batch__month__year': year}
 
-        target_user_id = request.query_params.get('user_id')
-        target_user = request.user
-        if target_user_id:
-            target_user_id, err = _safe_int(target_user_id, 'user_id')
-            if err:
-                return err
-            target_user, err = _check_cross_user_access(request, target_user_id)
-            if err:
-                return err
-
-        base_qs = NormalizedTicket.objects.filter(
-            batch__user=target_user,
-            batch__is_overridden=False,
-            **time_filter,
-        ).select_related('batch').order_by('-created_at', '-id')
+        target_user, err = _dashboard_target(request)
+        if err:
+            return err
+        base_qs = active_tickets(target_user, **time_filter).order_by('-created_at', '-id')
 
         # ---- Dynamic field discovery + filter options ----
         # Read from the pre-computed MonthlyKPI.field_breakdowns instead of
@@ -1635,6 +1809,13 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         sla_filter = request.query_params.get('sla_breached')
         if sla_filter is not None and sla_filter != '':
             qs = qs.filter(sla_breached=(sla_filter.lower() == 'true'))
+        standby_filter = request.query_params.get('is_standby')
+        if standby_filter is not None and standby_filter != '':
+            if standby_filter.lower() not in ('true', 'false'):
+                return _error_response(
+                    'is_standby must be true or false', status.HTTP_400_BAD_REQUEST
+                )
+            qs = qs.filter(is_standby=(standby_filter.lower() == 'true'))
         search = request.query_params.get('search')
         if search:
             qs = qs.filter(
@@ -1739,20 +1920,36 @@ def _is_tl_for_user(tl_user, target_user):
     )
 
 
+def _can_tl_review_for_user(reviewer, target_user):
+    """Return True if reviewer is a team leader who may review target_user's items (including self)."""
+    if not hasattr(reviewer, 'profile') or not reviewer.profile.is_team_leader:
+        return False
+    if reviewer == target_user:
+        return True
+    return _is_tl_for_user(reviewer, target_user)
+
+
+ALREADY_REVIEWED = 'This upload is already reviewed.'
+
+
 def _review_batch_or_reason(batch, user, reviewed_at) -> Optional[str]:
     """Stamp ``batch`` reviewed by ``user``, or return a reason it can't be.
 
     Shared by ``review_batch`` and ``bulk_review_batches`` so the permission
     rule and the save can't drift between the single and bulk paths. Returns
     ``None`` on success (batch is already saved); a non-empty string means
-    the caller lacks permission and nothing was written.
+    nothing was written.
     """
     is_admin = user.is_staff or user.is_superuser
-    if not is_admin and not _is_tl_for_user(user, batch.user):
+    if not is_admin and not _can_tl_review_for_user(user, batch.user):
         return "Only administrators or the user's team leader can review this upload."
-    batch.reviewed_by = user
+    # A concurrent single or bulk review may have stamped the row since it was read.
+    updated = TicketImportBatch.objects.filter(pk=batch.pk, reviewed_by__isnull=True).update(
+        reviewed_by=user, reviewed_at=reviewed_at,
+    )
+    if not updated:
+        return ALREADY_REVIEWED
     batch.reviewed_at = reviewed_at
-    batch.save(update_fields=['reviewed_by', 'reviewed_at'])
     return None
 
 
@@ -1795,6 +1992,21 @@ def _check_cross_user_access(request, target_user_id):
         )
 
     return target_user, None
+
+
+def _dashboard_target(request):
+    user_id = request.query_params.get('user_id')
+    if not user_id:
+        return request.user, None
+    user_id, err = _safe_int(user_id, 'user_id')
+    return (None, err) if err else _check_cross_user_access(request, user_id)
+
+
+def _parse_dashboard_year(value):
+    year, err = _safe_int(value, 'year')
+    if err or not 1 <= year <= 9999:
+        return None, _error_response('Invalid year format. Use YYYY', status.HTTP_400_BAD_REQUEST)
+    return year, None
 
 
 def _safe_int(value, field_name='parameter'):
@@ -1891,7 +2103,7 @@ class TicketKPIReportViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets
         if error:
             return error
         response = subject_year_pack_response(request.user, subject, year, fmt, today)
-        if subject.id != request.user.id:
+        if subject.id != request.user.id and response.status_code == status.HTTP_200_OK:
             _audit(request.user, 'export', f"Year pack {year} ({fmt}) exported for user #{subject.id}", subject)
         return response
 
@@ -2358,7 +2570,7 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
             )
 
         user = request.user
-        if not (user.is_staff or user.is_superuser or _is_tl_for_user(user, evidence.user)):
+        if not (user.is_staff or user.is_superuser or _can_tl_review_for_user(user, evidence.user)):
             raise PermissionDenied("Only administrators or the user's team leader can review documents.")
 
         evidence.status = new_status
@@ -2380,7 +2592,7 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
         """Reset evidence to pending (Admin/TL only)."""
         evidence = self.get_object()
         user = request.user
-        if not (user.is_staff or user.is_superuser or _is_tl_for_user(user, evidence.user)):
+        if not (user.is_staff or user.is_superuser or _can_tl_review_for_user(user, evidence.user)):
             raise PermissionDenied("Only administrators or the user's team leader can unreview documents.")
 
         evidence.status = 'pending'
@@ -2456,8 +2668,8 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
         return response
 
 
-class TicketOvertimeLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.ModelViewSet):
-    """CRUD and search endpoints for manual KPI/overtime links."""
+class _TicketLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.ModelViewSet):
+    """Shared scope and review rules for ticket links to work logs."""
     plugin_name = 'ticket_kpi'
     permission_classes = [permissions.IsAuthenticated]
     permission_action_map = {
@@ -2470,13 +2682,8 @@ class TicketOvertimeLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         'retrieve': 'view',
         'search_tickets': 'view',
         'overtime_links': 'view',
+        'standby_links': 'view',
     }
-    serializer_class = TicketOvertimeLinkSerializer
-    queryset = TicketOvertimeLink.objects.select_related(
-        'overtime_log', 'overtime_log__user', 'overtime_log__client',
-        'normalized_ticket', 'normalized_ticket__batch',
-        'linked_by', 'reviewed_by',
-    )
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -2487,40 +2694,40 @@ class TicketOvertimeLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                 _get_tl_team_members(user).values_list('id', flat=True)
             )
             qs = qs.filter(
-                Q(overtime_log__user=user) |
-                Q(overtime_log__user_id__in=team_member_ids)
+                Q(**{f'{self.log_field}__user': user}) |
+                Q(**{f'{self.log_field}__user_id__in': team_member_ids})
             )
         review_status = self.request.query_params.get('review_status')
         if review_status in {'pending', 'confirmed', 'rejected'}:
             qs = qs.filter(review_status=review_status)
         return qs
 
-    def _check_link_mutation_permission(self, overtime_user):
+    def _check_link_mutation_permission(self, owner):
         user = self.request.user
-        if user.is_staff or user.is_superuser or user == overtime_user:
+        if user.is_staff or user.is_superuser or user == owner:
             return
-        if _is_tl_for_user(user, overtime_user):
+        if _is_tl_for_user(user, owner):
             return
         raise PermissionDenied(
-            "Only the overtime owner, their team leader, or an administrator "
-            "can modify ticket-overtime links."
+            f"Only the {self.log_name} owner, their team leader, or an administrator "
+            f"can modify ticket-{self.log_name} links."
         )
 
-    def _validate_link_target(self, overtime_log, ticket):
-        self._check_link_mutation_permission(overtime_log.user)
+    def _validate_link_target(self, log, ticket):
+        self._check_link_mutation_permission(log.user)
         if ticket.batch.is_overridden:
             raise serializers.ValidationError(
                 'Cannot link a ticket from an overridden batch.'
             )
-        if ticket.batch.user_id != overtime_log.user_id:
+        if ticket.batch.user_id != log.user_id:
             raise serializers.ValidationError(
-                'The KPI batch owner must match the overtime entry owner.'
+                f'The KPI batch owner must match the {self.log_name} entry owner.'
             )
 
     def perform_create(self, serializer):
-        overtime_log = serializer.validated_data['overtime_log']
+        log = serializer.validated_data[self.log_field]
         ticket = serializer.validated_data['normalized_ticket']
-        self._validate_link_target(overtime_log, ticket)
+        self._validate_link_target(log, ticket)
         instance = serializer.save(
             linked_by=self.request.user,
             link_method='manual',
@@ -2529,19 +2736,18 @@ class TicketOvertimeLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         _audit_link_action(self.request.user, 'create', instance)
 
     def perform_update(self, serializer):
-        overtime_log = serializer.validated_data.get(
-            'overtime_log', serializer.instance.overtime_log
-        )
+        current_log = getattr(serializer.instance, self.log_field)
+        log = serializer.validated_data.get(self.log_field, current_log)
         ticket = serializer.validated_data.get(
             'normalized_ticket', serializer.instance.normalized_ticket
         )
-        self._check_link_mutation_permission(serializer.instance.overtime_log.user)
-        self._validate_link_target(overtime_log, ticket)
+        self._check_link_mutation_permission(current_log.user)
+        self._validate_link_target(log, ticket)
         instance = serializer.save()
         _audit_link_action(self.request.user, 'update', instance)
 
     def perform_destroy(self, instance):
-        self._check_link_mutation_permission(instance.overtime_log.user)
+        self._check_link_mutation_permission(getattr(instance, self.log_field).user)
         _audit_link_action(self.request.user, 'delete', instance)
         instance.delete()
 
@@ -2589,15 +2795,12 @@ class TicketOvertimeLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
             for ticket in tickets
         ]})
 
-    @action(detail=False, methods=['get'])
-    def overtime_links(self, request):
-        ot_id, err = _safe_int(
-            request.query_params.get('overtime_log_id'),
-            'overtime_log_id',
-        )
+    def _links_for_log(self, request):
+        field = f'{self.log_field}_id'
+        log_id, err = _safe_int(request.query_params.get(field), field)
         if err:
             return err
-        links = self.get_queryset().filter(overtime_log_id=ot_id)
+        links = self.get_queryset().filter(**{field: log_id})
         return Response({'results': self.get_serializer(links, many=True).data})
 
     @action(detail=True, methods=['post'])
@@ -2613,10 +2816,10 @@ class TicketOvertimeLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         if not (
             user.is_staff
             or user.is_superuser
-            or _is_tl_for_user(user, link.overtime_log.user)
+            or _can_tl_review_for_user(user, getattr(link, self.log_field).user)
         ):
             raise PermissionDenied(
-                "Only an administrator or the overtime owner's team leader "
+                f"Only an administrator or the {self.log_name} owner's team leader "
                 "can review an auto-matched link."
             )
         link.review_status = decision
@@ -2625,3 +2828,33 @@ class TicketOvertimeLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         link.save(update_fields=['review_status', 'reviewed_by', 'reviewed_at'])
         _audit_link_action(request.user, f'review_{decision}', link)
         return Response(self.get_serializer(link).data)
+
+
+class TicketOvertimeLinkViewSet(_TicketLinkViewSet):
+    """CRUD, search and review for overtime links."""
+    log_field = 'overtime_log'
+    log_name = 'overtime'
+    serializer_class = TicketOvertimeLinkSerializer
+    queryset = TicketOvertimeLink.objects.select_related(
+        'overtime_log', 'overtime_log__user', 'overtime_log__client',
+        'normalized_ticket', 'normalized_ticket__batch', 'linked_by', 'reviewed_by',
+    )
+
+    @action(detail=False, methods=['get'])
+    def overtime_links(self, request):
+        return self._links_for_log(request)
+
+
+class TicketStandbyLinkViewSet(_TicketLinkViewSet):
+    """CRUD, search and review for standby links."""
+    log_field = 'standby_log'
+    log_name = 'standby'
+    serializer_class = TicketStandbyLinkSerializer
+    queryset = TicketStandbyLink.objects.filter(standby_log__is_deleted=False).select_related(
+        'standby_log', 'standby_log__user', 'normalized_ticket', 'normalized_ticket__batch',
+        'linked_by', 'reviewed_by',
+    ).prefetch_related('standby_log__clients')
+
+    @action(detail=False, methods=['get'])
+    def standby_links(self, request):
+        return self._links_for_log(request)

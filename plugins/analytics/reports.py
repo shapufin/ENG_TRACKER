@@ -578,28 +578,27 @@ class AnalyticsReportGenerator:
         return output.getvalue()
 
     @classmethod
-    def generate_pdf_report(cls, period='month', date_from=None, date_to=None,
-                            teams=None, users=None, statuses=None, categories=None):
-        (start_date, end_date, leave_data, overtime_data, standby_data,
-         include_leave, include_overtime, include_standby) = cls._build_filtered_data(
-            period, date_from, date_to, teams, users, statuses, categories)
+    def generate_pdf_report(cls, scheduled_report_id):
+        """A scheduled report as a browser-rendered PDF; bytes, or one of the renderer's typed errors.
 
+        Runs on a system ticket; the report's own stored preset is the only filter source.
+        Interactive downloads go through ``render_pdf_export`` instead. There is no fallback.
+        """
+        from urllib.parse import urlencode
+
+        from django.conf import settings
+
+        from apps.reports.export_registry import get_export_kind
+        from core.utils.export_token import delete_ticket_safe, mint_system_ticket
+        from core.utils.pdf_render import render_url_to_pdf
+
+        title = 'Analytics Report'
+        ticket, token = mint_system_ticket('analytics.report', {'scheduled_report_id': scheduled_report_id})
         try:
-            from reportlab.lib.pagesizes import letter
-            from reportlab.pdfgen import canvas
-
-            output = io.BytesIO()
-            p = canvas.Canvas(output, pagesize=letter)
-            p.drawString(100, 750, f"Analytics Report ({period})")
-            p.drawString(100, 735, f"Date Range: {date_from} to {date_to}")
-            p.drawString(100, 720, f"Leave Records: {leave_data.count()}")
-            p.drawString(100, 705, f"Overtime Records: {overtime_data.count()}")
-            p.drawString(100, 690, f"Standby Records: {standby_data.count()}")
-            p.drawString(100, 675, "Full enterprise PDF generation requires additional layout configuration.")
-            p.showPage()
-            p.save()
-
-            output.seek(0)
-            return output.getvalue()
-        except ImportError:
-            return b"PDF generation requires reportlab library. Please install it with: pip install reportlab"
+            origin = settings.PDF_RENDER_ORIGIN.rstrip('/')
+            url = f'{origin}/export/{get_export_kind("analytics.report").route}?{urlencode({"token": token})}'
+            return render_url_to_pdf(
+                url, title=title, expected_marker=title, timeout=settings.PDF_BATCH_RENDER_TIMEOUT_SECONDS,
+            )
+        finally:
+            delete_ticket_safe(ticket.pk)

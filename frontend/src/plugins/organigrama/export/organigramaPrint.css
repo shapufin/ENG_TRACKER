@@ -1,0 +1,66 @@
+.org-tree,
+.org-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-tree > li + li {
+  margin-block-start: 8mm;
+}
+
+.org-card {
+  display: grid;
+  gap: 0.5mm;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  padding: 1.5mm 3mm;
+  overflow-wrap: anywhere;
+}
+
+.org-card strong {
+  font-weight: 650;
+}
+
+.org-card span,
+.org-card small {
+  font-size: 8pt;
+  color: hsl(var(--muted-foreground));
+}
+
+.org-root > .org-card {
+  border-color: hsl(var(--primary));
+  border-width: 2px;
+  width: fit-content;
+  margin-inline: auto;
+  text-align: center;
+}
+
+/* Managers' direct reports sit side by side; everything below them reads as an indented list. */
+.org-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 5mm;
+  margin-block-start: 5mm;
+}
+
+.org-row > li {
+  min-width: 52mm;
+  max-width: 78mm;
+  flex: 0 1 auto;
+}
+
+.org-stack {
+  display: grid;
+  gap: 1.5mm;
+  margin-block-start: 2mm;
+  margin-inline-start: 4mm;
+  padding-inline-start: 3mm;
+  border-inline-start: 1px solid hsl(var(--border));
+}
+
+.org-branch {
+  break-inside: auto;
+}

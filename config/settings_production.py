@@ -2,6 +2,7 @@
 Production settings for Engineering Time Tracker
 """
 import os
+from urllib.parse import urlsplit
 
 from .settings import *  # noqa: F403
 
@@ -28,6 +29,16 @@ if not os.getenv('MFA_ENCRYPTION_KEYS', '').strip():
         "print(Fernet.generate_key().decode())\"). Keep it with SECRET_KEY: losing it "
         "locks out every user who enrolled a second factor."
     )
+
+PDF_RENDERER_URL = os.getenv('PDF_RENDERER_URL', 'http://pdf-renderer:3000')
+PDF_RENDER_ORIGIN = os.getenv('PDF_RENDER_ORIGIN', 'http://frontend:8080')
+_pdf_origin = urlsplit(PDF_RENDER_ORIGIN)
+if _pdf_origin.scheme not in {'http', 'https'} or not _pdf_origin.hostname or any((
+    _pdf_origin.path not in {'', '/'}, _pdf_origin.query, _pdf_origin.fragment, _pdf_origin.username is not None,
+)):
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured('PDF_RENDER_ORIGIN must be an HTTP or HTTPS origin.')
+ALLOWED_HOSTS.append(_pdf_origin.hostname)
 
 # Passkeys: unset disables them (TOTP keeps working); a wrong value refuses to boot
 # because a wrong RP ID would silently lock every passkey out.
@@ -96,7 +107,8 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # so they must be exempt from the SSL redirect — otherwise the middleware
 # returns 301 before the view runs and curl -f treats 3xx as success,
 # masking real 503 failures (P0-7).
-SECURE_REDIRECT_EXEMPT = [r'^api/health/']
+# Chromium reaches the one-time data endpoint over the private Compose network.
+SECURE_REDIRECT_EXEMPT = [r'^api/health/', r'^api/exports/data/$']
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 # P2-7: session cookie hardening
@@ -146,6 +158,7 @@ REST_FRAMEWORK = {
         'phone_poll': '240/min',  # the PC polls phone-collect every 2 s (item 90)
         'upload': '120/hour',
         'export': '20/hour',
+        'export_render': '120/min',
         'evidence_upload': '60/hour',
         'control_room': '120/hour',
         'health': '60/min',

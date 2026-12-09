@@ -124,4 +124,26 @@ describe("UploadPreviewPanel", () => {
     fireEvent.click(screen.getByTestId("save-mapping-checkbox"));
     expect(onSaveMappingOverridesChange).toHaveBeenCalledWith(true);
   });
+
+  it("renders multi-month breakdown and Import Ready Months button", () => {
+    render(
+      <UploadPreviewPanel
+        {...baseProps}
+        preview={{
+          ...basePreview,
+          import_mode: "multi",
+          unassigned_row_count: 1,
+          months: [
+            { month: "2026-10-01", row_count: 3, status: "existing" },
+            { month: "2026-11-01", row_count: 5, status: "ready" },
+          ],
+        }}
+      />
+    );
+    expect(screen.getByText(/Multi-month export detected/)).toBeInTheDocument();
+    expect(screen.getByText("Already imported (will skip)")).toBeInTheDocument();
+    expect(screen.getByText("Ready to import")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import Ready Months" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Override" })).not.toBeInTheDocument();
+  });
 });

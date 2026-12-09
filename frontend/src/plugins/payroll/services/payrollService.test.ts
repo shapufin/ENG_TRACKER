@@ -4,6 +4,7 @@ import { payrollService } from "./payrollService";
 
 vi.mock("@/lib/api", () => ({
   default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), put: vi.fn() },
+  getErrorStatus: (error: any) => error?.response?.status ?? null,
 }));
 
 vi.mock("@/lib/download", () => ({ downloadBlobResponse: vi.fn() }));
@@ -82,5 +83,25 @@ describe("payrollService URL contracts", () => {
   it("never uses /api/ prefix", () => {
     expect(BASE).not.toContain("/api/");
     expect(BASE).toBe("/plugins/payroll");
+  });
+});
+
+describe("PDF export error mapping", () => {
+  const unavailable = "PDF service is busy or unavailable, try again in a minute";
+
+  it.each([502, 503, 504])("exportRunPdf maps a %i to the retry message", async (status) => {
+    vi.mocked(api.get).mockRejectedValue({ response: { status } });
+    await expect(payrollService.exportRunPdf(7)).rejects.toThrow(unavailable);
+  });
+
+  it.each([502, 503, 504])("downloadPayslip maps a %i to the retry message", async (status) => {
+    vi.mocked(api.get).mockRejectedValue({ response: { status } });
+    await expect(payrollService.downloadPayslip(7, 3)).rejects.toThrow(unavailable);
+  });
+
+  it("exportRunPdf rethrows other failures unchanged", async () => {
+    const failure = { response: { status: 403 } };
+    vi.mocked(api.get).mockRejectedValue(failure);
+    await expect(payrollService.exportRunPdf(7)).rejects.toBe(failure);
   });
 });

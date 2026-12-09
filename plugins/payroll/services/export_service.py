@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import io
 import logging
+import math
+import random
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from decimal import Decimal, InvalidOperation
-from xml.sax.saxutils import escape
 
 from core.utils.csv_safe import xlsx_safe
 
@@ -42,12 +45,6 @@ def _excel_text(value: str) -> str:
 def _employee_code(user) -> str:
     profile = getattr(user, 'profile', None)
     return (profile.code if profile is not None else None) or ''
-
-
-def _md(value) -> str:
-    """Escape free text for a ReportLab ``Paragraph`` (which parses markup:
-    a stray ``<`` crashes the whole document and ``<img src>`` is fetched)."""
-    return escape(str(value or ''))
 
 
 def run_branding(run) -> tuple[str, str]:
@@ -519,446 +516,204 @@ def generate_payroll_excel(run) -> io.BytesIO:
 
 
 # ---------------------------------------------------------------------------
-# Payslip / consolidated payroll PDF
+# PDF: the browser prints the React route; see plugins/payroll/export_kinds.py
 # ---------------------------------------------------------------------------
 
-_PDF_PRIMARY = '#1e3a8a'
-_PDF_WARN = '#f59e0b'
-_PDF_WARN_BG = '#fef3c7'
-_PDF_DANGER = '#ef4444'
-_PDF_DANGER_BG = '#fee2e2'
-_PDF_SUCCESS = '#22c55e'
-_PDF_TOTAL_BG = '#e0e7ff'
-_PDF_INFO_BG = '#f1f5f9'
-_PDF_MARGIN_MM = 18
-_PDF_TOP_BOTTOM_MM = 13
+RUN_PDF_CHUNK_SIZE = 50
+# All chunks of one interactive run PDF must finish inside this, below gunicorn's 120 s worker timeout.
+PDF_INTERACTIVE_TOTAL_DEADLINE_SECONDS = 90
 
 
 def _money(value) -> str:
-    return f'{Decimal(value):,.0f}'
+    """The exact two-decimal string the print payload carries; the browser only formats it."""
+    return f'{Decimal(value):.2f}'
 
 
-def _check_reportlab_available() -> None:
+def run_pdf_title(period_label: str) -> str:
+    return f'Payroll run {period_label}'
+
+
+def payslip_pdf_title(period_label: str) -> str:
+    return f'Payslip {period_label}'
+
+
+def run_pdf_chunk_count(run) -> int:
+    """Renders needed for ``run``: the cover plus every payslip, ``RUN_PDF_CHUNK_SIZE`` payslips each."""
+    return max(1, -(-run.lines.count() // RUN_PDF_CHUNK_SIZE))
+
+
+def merge_pdfs(parts: list[bytes], title: str) -> bytes:
+    """Concatenate validated renders; the page count of the result must equal the sum of the parts."""
+    from pypdf import PdfReader, PdfWriter
+
+    from core.utils.pdf_render import RenderFailed
+
+    writer = PdfWriter()
+    expected = 0
     try:
-        import reportlab  # noqa: F401
-    except ImportError:
-        logger.error('ReportLab is not installed. PDF generation requires: pip install reportlab')
-        raise ImportError(
-            'PDF generation requires the reportlab library. '
-            'Install it with: pip install reportlab'
+        for part in parts:
+            pages = PdfReader(io.BytesIO(part), strict=False).pages
+            expected += len(pages)
+            for page in pages:
+                writer.add_page(page)
+        writer.add_metadata({'/Title': title, '/Producer': 'Engineering Tracker', '/Creator': 'Engineering Tracker'})
+        merged = io.BytesIO()
+        writer.write(merged)
+        data = merged.getvalue()
+        if len(PdfReader(io.BytesIO(data), strict=False).pages) != expected:
+            raise RenderFailed('The merged PDF lost pages.')
+    except RenderFailed:
+        raise
+    except Exception:
+        # pypdf raises parser and stream errors of many types on malformed input.
+        raise RenderFailed('The rendered PDFs could not be merged.') from None
+    return data
+
+
+def _render_system_pdf(kind: str, params: dict, *, title: str, marker: str, timeout: int | None = None) -> bytes:
+    """One validated render for a batch caller: system ticket, no request, no JWT."""
+    from urllib.parse import urlencode
+
+    from django.conf import settings
+
+    from apps.reports.export_registry import get_export_kind
+    from core.utils.export_token import delete_ticket_safe, mint_system_ticket
+    from core.utils.pdf_render import render_url_to_pdf
+
+    ticket, token = mint_system_ticket(kind, params)
+    try:
+        origin = settings.PDF_RENDER_ORIGIN.rstrip('/')
+        url = f'{origin}/export/{get_export_kind(kind).route}?{urlencode({"token": token})}'
+        return render_url_to_pdf(
+            url, title=title, expected_marker=marker,
+            timeout=settings.PDF_BATCH_RENDER_TIMEOUT_SECONDS if timeout is None else timeout,
         )
-
-
-def _payslip_styles() -> dict:
-    """Paragraph styles shared by the single payslip and the consolidated
-    run PDF, so both look identical wherever they overlap."""
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.lib import colors
-
-    base = getSampleStyleSheet()
-    return {
-        'title': ParagraphStyle('PayslipTitle', parent=base['Title'], fontSize=18, spaceAfter=2, textColor=colors.HexColor(_PDF_PRIMARY)),
-        'cover_title': ParagraphStyle('CoverTitle', parent=base['Title'], fontSize=20, spaceAfter=4, textColor=colors.HexColor(_PDF_PRIMARY)),
-        'org': ParagraphStyle('Org', parent=base['Normal'], fontSize=12, fontName='Helvetica-Bold'),
-        'label': ParagraphStyle('Label', parent=base['Normal'], fontSize=8, textColor=colors.grey),
-        'normal': base['Normal'],
-        'section_title': ParagraphStyle('SectionTitle', parent=base['Normal'], fontSize=10, fontName='Helvetica-Bold', spaceBefore=6, spaceAfter=3),
-        'warn': ParagraphStyle('Warn', parent=base['Normal'], fontSize=8.5, textColor=colors.HexColor('#92400e')),
-    }
-
-
-def _base_table_style(header_color: str, total_bg: str | None = None):
-    from reportlab.platypus import TableStyle
-    from reportlab.lib import colors
-
-    style = [
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor(header_color)),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 8.5),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
-        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
-        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('TOPPADDING', (0, 0), (-1, -1), 3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-    ]
-    if total_bg:
-        style += [
-            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor(total_bg)),
-            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-        ]
-    return TableStyle(style)
-
-
-def _validation_warning_flowable(rule_set, styles):
-    """Amber banner for a non-'official' rule set; ``None`` when official."""
-    if rule_set.validation_status == 'official':
-        return None
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, Table, TableStyle
-    from reportlab.lib import colors
-
-    warn_table = Table(
-        [[Paragraph(
-            f"⚠ Calculated using a '{_md(rule_set.validation_status)}' rule set "
-            f"({_md(rule_set.name)} v{_md(rule_set.version)}) — verify against official "
-            f"figures before relying on this document.",
-            styles['warn'],
-        )]],
-        colWidths=[170 * mm],
-    )
-    warn_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor(_PDF_WARN_BG)),
-        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor(_PDF_WARN)),
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-    ]))
-    return warn_table
-
-
-def _draw_page_number(canvas, doc_) -> None:
-    from reportlab.lib.units import mm
-    from reportlab.lib import colors
-
-    canvas.saveState()
-    canvas.setFont('Helvetica', 8)
-    canvas.setFillColor(colors.grey)
-    canvas.drawRightString(
-        doc_.pagesize[0] - _PDF_MARGIN_MM * mm, 10 * mm, f'Page {doc_.page}',
-    )
-    canvas.restoreState()
-
-
-def _new_payslip_doc(output: io.BytesIO):
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.units import mm
-    from reportlab.platypus import SimpleDocTemplate
-
-    return SimpleDocTemplate(
-        output, pagesize=A4,
-        leftMargin=_PDF_MARGIN_MM * mm, rightMargin=_PDF_MARGIN_MM * mm,
-        topMargin=_PDF_TOP_BOTTOM_MM * mm, bottomMargin=_PDF_TOP_BOTTOM_MM * mm,
-    )
-
-
-def _build_payslip_flowables(line, styles: dict) -> list:
-    """One employee's full payslip content (letterhead through rule-set
-    footer). Used both for the single-payslip PDF and, once per employee,
-    inside the consolidated run PDF.
-    """
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
-    from reportlab.lib import colors
-
-    from django.utils import timezone
-
-    run = line.run
-    rule_set = run.rule_set
-    user = line.user
-    full_name = f'{user.first_name} {user.last_name}'.strip() or user.username
-    org, footer = run_branding(run)
-    total_gross = line.total_gross
-    trace = line.calculation_trace or {}
-
-    story: list = []
-
-    # --- Letterhead ---
-    if org:
-        story.append(Paragraph(_md(org), styles['org']))
-    story.append(Paragraph('PAYSLIP', styles['title']))
-    story.append(Paragraph(
-        f'Period: {run.year}-{run.month:02d}  •  Generated: {timezone.now().strftime("%Y-%m-%d %H:%M")}',
-        styles['label'],
-    ))
-    story.append(Spacer(1, 3 * mm))
-
-    warn_flowable = _validation_warning_flowable(rule_set, styles)
-    if warn_flowable:
-        story.append(warn_flowable)
-        story.append(Spacer(1, 3 * mm))
-
-    # --- Employee info ---
-    info_rows = [['Employee', f'{full_name} ({user.username})']]
-    code = _employee_code(user)
-    if code:
-        info_rows.append(['Employee Code', code])
-    info_rows.append(['Rule Set', f'{rule_set.name} v{rule_set.version}'])
-    info_table = Table(
-        info_rows,
-        colWidths=[35 * mm, 95 * mm],
-    )
-    info_table.setStyle(TableStyle([
-        ('FONTSIZE', (0, 0), (-1, -1), 9),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor(_PDF_INFO_BG)),
-        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
-        ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
-        ('TOPPADDING', (0, 0), (-1, -1), 3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-    ]))
-    story.append(info_table)
-    story.append(Spacer(1, 4 * mm))
-
-    # --- Earnings ---
-    story.append(Paragraph('Earnings', styles['section_title']))
-    earnings_data = [['Item', 'Hours', 'Rate', 'Amount (Lek)', '% of Gross']]
-    earnings_data.append([
-        'Base Monthly Wage', '—', '—', _money(line.gross_monthly_wage),
-        f'{_pct(line.gross_monthly_wage, total_gross):.1f}%',
-    ])
-    for ot in _overtime_rows(line):
-        earnings_data.append([
-            f"Overtime — {ot['label']}", f"{ot['hours']:.2f} h", f"{ot['multiplier_pct']:.0f}%",
-            _money(ot['amount']), f"{ot['pct_of_gross']:.1f}%",
-        ])
-    if line.overtime_amount:
-        earnings_data.append([
-            'Total Overtime', f'{line.overtime_hours:,.2f} h', '—',
-            _money(line.overtime_amount), f'{_pct(line.overtime_amount, total_gross):.1f}%',
-        ])
-    for sb in _standby_rows(line):
-        earnings_data.append([
-            sb['label'], f"{sb['hours']:.2f} h", _money(sb['rate']),
-            _money(sb['amount']), f"{sb['pct_of_gross']:.1f}%",
-        ])
-    earnings_data.append(['Total Gross', '—', '—', _money(total_gross), '100.0%'])
-    earnings_table = Table(earnings_data, colWidths=[55 * mm, 25 * mm, 20 * mm, 35 * mm, 25 * mm])
-    earnings_table.setStyle(_base_table_style(_PDF_PRIMARY, total_bg=_PDF_TOTAL_BG))
-    story.append(earnings_table)
-    story.append(Spacer(1, 4 * mm))
-
-    # --- Overtime entries: every worked time range and its reference ---
-    block_rows = _overtime_block_rows(line.source_entries.filter(source_kind='overtime'))
-    if block_rows:
-        story.append(Paragraph('Overtime Entries', styles['section_title']))
-        cell_style = styles['normal']
-        entries_data = [['Date', 'Paid window', 'Entries (time, reference)', 'Hours']]
-        for block in block_rows:
-            entries_data.append([
-                block['date'].isoformat(), block['window'],
-                Paragraph('<br/>'.join(_md(e) for e in block['entries']), cell_style),
-                f"{block['hours']:.2f} h",
-            ])
-        entries_table = Table(entries_data, colWidths=[24 * mm, 28 * mm, 90 * mm, 18 * mm])
-        entries_table.setStyle(_base_table_style(_PDF_PRIMARY))
-        story.append(entries_table)
-        story.append(Spacer(1, 4 * mm))
-
-    # --- Carryover ---
-    carryover_items = (line.carryover_breakdown or {}).get('carried_over', [])
-    if carryover_items:
-        story.append(Paragraph('Carried Over From Prior Periods', styles['section_title']))
-        carryover_data = [['Period', 'OT Hours', 'OT Amount', 'SB Hours', 'SB Amount']]
-        for item in carryover_items:
-            from_label = item.get('from_period', '')
-            resolved_label = item.get('resolved_period', '')
-            reason = item.get('resolution_reason', 'normal')
-            suffix = f' ({reason})' if reason != 'normal' else ''
-            carryover_data.append([
-                f'{from_label} → {resolved_label}{suffix}',
-                f"{item.get('overtime_hours', '0')}", _money(item.get('overtime_amount', 0)),
-                f"{item.get('standby_hours', '0')}", _money(item.get('standby_amount', 0)),
-            ])
-        carryover_table = Table(carryover_data, colWidths=[55 * mm, 25 * mm, 25 * mm, 25 * mm, 25 * mm])
-        carryover_table.setStyle(_base_table_style(_PDF_WARN))
-        story.append(carryover_table)
-        story.append(Spacer(1, 4 * mm))
-
-    # --- Employee deductions ---
-    story.append(Paragraph('Employee Deductions', styles['section_title']))
-    emp_soc_base, emp_soc_rate, emp_soc_amt = _trace_amount_rate_base(trace, 'employee_social')
-    emp_health_base, emp_health_rate, emp_health_amt = _trace_amount_rate_base(trace, 'employee_health')
-    deductions_data = [
-        ['Item', 'Base', 'Rate', 'Amount (Lek)'],
-        ['Social Security (Sig. Shoq.)', _money(emp_soc_base), f'{emp_soc_rate * 100:.1f}%', _money(emp_soc_amt)],
-        ['Health Insurance (Sig. Shend.)', _money(emp_health_base), f'{emp_health_rate * 100:.1f}%', _money(emp_health_amt)],
-    ]
-    tax_info = trace.get('income_tax') or {}
-    tax_base = _dec(tax_info.get('tax_base'))
-    deductions_data.append([
-        'Income Tax (Tatimi)', _money(tax_base),
-        f'{_pct(line.income_tax, tax_base) if tax_base else 0:.1f}% eff.', _money(line.income_tax),
-    ])
-    deductions_data.append([
-        'Total Employee Deductions', '—', f'{_pct(line.total_employee_deductions, total_gross):.1f}% of gross',
-        _money(line.total_employee_deductions),
-    ])
-    deductions_table = Table(deductions_data, colWidths=[60 * mm, 35 * mm, 35 * mm, 30 * mm])
-    deductions_table.setStyle(_base_table_style(_PDF_DANGER, total_bg=_PDF_DANGER_BG))
-    story.append(deductions_table)
-
-    brackets = tax_info.get('brackets') or []
-    if brackets:
-        story.append(Spacer(1, 2 * mm))
-        bracket_text = '; '.join(_format_bracket(b) for b in brackets)
-        story.append(Paragraph(f'Tax brackets applied: {bracket_text}', styles['label']))
-    story.append(Spacer(1, 4 * mm))
-
-    # --- Employer contributions (informational) ---
-    story.append(Paragraph('Employer Contributions (informational — not deducted from your pay)', styles['section_title']))
-    er_soc_base, er_soc_rate, er_soc_amt = _trace_amount_rate_base(trace, 'employer_social')
-    er_health_base, er_health_rate, er_health_amt = _trace_amount_rate_base(trace, 'employer_health')
-    employer_data = [
-        ['Item', 'Base', 'Rate', 'Amount (Lek)'],
-        ['Employer Social Security', _money(er_soc_base), f'{er_soc_rate * 100:.1f}%', _money(er_soc_amt)],
-        ['Employer Health Insurance', _money(er_health_base), f'{er_health_rate * 100:.1f}%', _money(er_health_amt)],
-        ['Total Employer Cost', '—', f'{_pct(line.total_employer_cost - total_gross, total_gross):.1f}% overhead', _money(line.total_employer_cost)],
-    ]
-    employer_table = Table(employer_data, colWidths=[60 * mm, 35 * mm, 35 * mm, 30 * mm])
-    employer_table.setStyle(_base_table_style('#64748b', total_bg='#e2e8f0'))
-    story.append(employer_table)
-    story.append(Spacer(1, 4 * mm))
-
-    # --- Net pay ---
-    net_data = [
-        ['Net Pay', f'{_money(line.net_pay)} Lek', f'{_pct(line.net_pay, total_gross):.1f}% of gross'],
-    ]
-    net_table = Table(net_data, colWidths=[50 * mm, 60 * mm, 50 * mm])
-    net_table.setStyle(TableStyle([
-        ('FONTSIZE', (0, 0), (-1, -1), 12),
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
-        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor(_PDF_SUCCESS)),
-        ('TEXTCOLOR', (0, 0), (-1, -1), colors.white),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-    ]))
-    story.append(net_table)
-
-    # Footer
-    if footer:
-        story.append(Spacer(1, 5 * mm))
-        story.append(Paragraph(_md(footer), styles['label']))
-
-    # Warnings
-    if line.warnings:
-        story.append(Spacer(1, 4 * mm))
-        story.append(Paragraph('<b>Warnings:</b>', styles['normal']))
-        for w in line.warnings:
-            story.append(Paragraph(f'• {_md(w)}', styles['label']))
-
-    # Rule set info
-    story.append(Spacer(1, 4 * mm))
-    story.append(Paragraph(
-        f'Rule Set: {_md(rule_set.name)} v{_md(rule_set.version)} ({_md(rule_set.validation_status)})',
-        styles['label'],
-    ))
-
-    return story
-
-
-def _build_cover_flowables(run, lines: list, styles: dict) -> list:
-    """Run-level summary page for the consolidated PDF: totals, derived
-    percentages (mirrors the Excel Summary sheet via ``_run_summary_metrics``),
-    and an employee roster."""
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, Spacer, Table
-
-    from django.utils import timezone
-
-    org, _footer = run_branding(run)
-    rule_set = run.rule_set
-
-    story: list = []
-    if org:
-        story.append(Paragraph(_md(org), styles['org']))
-    story.append(Paragraph('PAYROLL RUN SUMMARY', styles['cover_title']))
-    story.append(Paragraph(
-        f'Period: {run.year}-{run.month:02d}  •  Status: {run.status}  •  '
-        f'Generated: {timezone.now().strftime("%Y-%m-%d %H:%M")}',
-        styles['label'],
-    ))
-    story.append(Spacer(1, 3 * mm))
-
-    warn_flowable = _validation_warning_flowable(rule_set, styles)
-    if warn_flowable:
-        story.append(warn_flowable)
-        story.append(Spacer(1, 3 * mm))
-
-    story.append(Paragraph(
-        f'Rule Set: {_md(rule_set.name)} v{_md(rule_set.version)} ({_md(rule_set.validation_status)})  •  '
-        f'Employees included: {len(lines)}',
-        styles['normal'],
-    ))
-    story.append(Spacer(1, 4 * mm))
-
-    story.append(Paragraph('Run Totals', styles['section_title']))
-    metric_formatters = {
-        'amount': lambda v: f'{v:,.0f} Lek',
-        'count': lambda v: f'{int(v)}',
-        'pct': lambda v: f'{v:.2f}%',
-    }
-    metrics_data = [['Metric', 'Value']]
-    for label, value, kind in _run_summary_metrics(run, lines):
-        metrics_data.append([label, metric_formatters[kind](value)])
-    metrics_table = Table(metrics_data, colWidths=[100 * mm, 60 * mm])
-    metrics_table.setStyle(_base_table_style(_PDF_PRIMARY))
-    story.append(metrics_table)
-    story.append(Spacer(1, 4 * mm))
-
-    story.append(Paragraph('Employees in This Run', styles['section_title']))
-    roster_data = [['Employee', 'Net Pay (Lek)']]
-    for line in lines:
-        full_name = f'{line.user.first_name} {line.user.last_name}'.strip() or line.user.username
-        roster_data.append([full_name, f'{line.net_pay:,.0f}'])
-    roster_table = Table(roster_data, colWidths=[100 * mm, 60 * mm])
-    roster_table.setStyle(_base_table_style('#64748b'))
-    story.append(roster_table)
-
-    return story
+    finally:
+        delete_ticket_safe(ticket.pk)
 
 
 def generate_payslip_pdf(line) -> io.BytesIO:
-    """Generate a single-employee payslip PDF.
+    """One employee's payslip of a finalized run, rendered through a system ticket.
 
-    Returns a ``BytesIO`` stream positioned at 0, suitable for
-    ``FileResponse`` streaming.
-
-    Sections: letterhead (with a validation-status warning banner when the
-    rule set isn't yet marked "official"), employee info, earnings (base wage
-    + per-category overtime + standby, each broken out with hours/rate/%),
-    employee deductions (social/health/tax with rates, bases, and the
-    applicable tax bracket schedule), employer contributions (informational —
-    not deducted from pay), net pay, carryover detail, warnings, and a
-    rule-set/footer block with page numbers.
+    Returns a ``BytesIO`` positioned at 0. Raises the typed renderer errors of
+    ``core.utils.pdf_render``; there is no fallback generator.
     """
-    _check_reportlab_available()
-    styles = _payslip_styles()
-    output = io.BytesIO()
-    doc = _new_payslip_doc(output)
-    story = _build_payslip_flowables(line, styles)
-    doc.build(story, onFirstPage=_draw_page_number, onLaterPages=_draw_page_number)
-    output.seek(0)
-    return output
-
-
-def generate_payroll_pdf(run) -> io.BytesIO:
-    """Generate a single consolidated PDF for an entire payroll run.
-
-    Page 1 is a run-level summary — the same totals and derived percentages
-    as the Excel Summary sheet, plus an employee roster. Every employee then
-    gets their own full payslip (identical layout to ``generate_payslip_pdf``),
-    each starting on a new page. Returns a ``BytesIO`` stream positioned at 0,
-    suitable for ``FileResponse`` streaming.
-    """
-    _check_reportlab_available()
-    from reportlab.platypus import PageBreak
-
-    lines = list(
-        run.lines.all().select_related('user', 'run', 'run__rule_set').order_by('user__username')
+    run = line.run
+    data = _render_system_pdf(
+        'payroll.payslip', {'run_id': run.pk, 'line_id': line.pk},
+        title=payslip_pdf_title(run.period_label), marker=run.period_label,
     )
-    styles = _payslip_styles()
-    output = io.BytesIO()
-    doc = _new_payslip_doc(output)
+    return io.BytesIO(data)
 
-    story: list = _build_cover_flowables(run, lines, styles)
-    for line in lines:
-        story.append(PageBreak())
-        story.extend(_build_payslip_flowables(line, styles))
 
-    doc.build(story, onFirstPage=_draw_page_number, onLaterPages=_draw_page_number)
-    output.seek(0)
-    return output
+class YearCloseRenderError(Exception):
+    """A payslip could not be rendered for a Year Close bundle; ``line_id`` is ``None`` for run-level failures."""
+
+    def __init__(self, line_id, reason: str):
+        self.line_id = line_id
+        self.reason = reason
+        super().__init__(f'Payslip line {line_id}: {reason}' if line_id is not None else reason)
+
+
+# Wait before retry 1, retry 2, ...; a renderer that is busy or restarting needs seconds, not milliseconds.
+RENDER_RETRY_BACKOFF_SECONDS = (2, 8)
+
+
+def _render_system_pdf_with_retries(kind, params, *, title, marker, line_id, sleep) -> bytes:
+    """One system render, retrying only transient renderer errors with a fresh ticket each time."""
+    from django.conf import settings
+
+    from core.utils.pdf_render import RenderFailed, RendererBusy, RendererTimeout, RendererUnavailable
+
+    retries = settings.PDF_RENDER_RETRIES
+    attempt = 0
+    while True:
+        try:
+            return _render_system_pdf(kind, params, title=title, marker=marker)
+        except (RendererBusy, RendererUnavailable, RendererTimeout) as exc:
+            if attempt >= retries:
+                raise YearCloseRenderError(
+                    line_id, f'{type(exc).__name__} after {attempt + 1} attempts: {exc}',
+                ) from exc
+            backoff = RENDER_RETRY_BACKOFF_SECONDS[min(attempt, len(RENDER_RETRY_BACKOFF_SECONDS) - 1)]
+            sleep(backoff + random.uniform(0, 0.5))
+            attempt += 1
+        except RenderFailed as exc:
+            # A page error, invalid PDF or wrong marker is a data or code bug: never retried.
+            raise YearCloseRenderError(line_id, f'RenderFailed: {exc}') from exc
+
+
+def _render_payslip_with_retries(line, sleep) -> bytes:
+    """Pool worker: render one payslip, then release this thread's database connections.
+
+    ``close_old_connections`` keeps a connection that is younger than ``CONN_MAX_AGE`` (60 s in
+    production), so every batch thread would leak one; ``close_all`` closes the thread's own.
+    """
+    from django.db import connections
+
+    run = line.run
+    try:
+        return _render_system_pdf_with_retries(
+            'payroll.payslip', {'run_id': run.pk, 'line_id': line.pk},
+            title=payslip_pdf_title(run.period_label), marker=run.period_label, line_id=line.pk, sleep=sleep,
+        )
+    finally:
+        connections.close_all()
+
+
+def generate_payslip_pdfs(lines, *, sleep=None) -> dict[int, bytes]:
+    """Render every payslip in ``lines`` on a bounded pool; the result is ordered by line id.
+
+    The first hard failure (or exhausted retries) cancels the pending renders and raises
+    ``YearCloseRenderError``, so no partial set ever reaches a checksummed archive.
+    """
+    from django.conf import settings
+
+    sleep = sleep or time.sleep
+    lines = sorted(lines, key=lambda line: line.pk)
+    if not lines:
+        return {}
+    executor = ThreadPoolExecutor(max_workers=max(1, settings.EXPORT_RENDER_CONCURRENCY))
+    try:
+        futures = {executor.submit(_render_payslip_with_retries, line, sleep): line.pk for line in lines}
+        results: dict[int, bytes] = {}
+        for future in as_completed(futures):
+            results[futures[future]] = future.result()
+    except BaseException:
+        executor.shutdown(wait=True, cancel_futures=True)
+        raise
+    executor.shutdown(wait=True)
+    return {line.pk: results[line.pk] for line in lines}
+
+
+def generate_payroll_pdf(run, *, retry=False, sleep=None) -> io.BytesIO:
+    """One consolidated PDF for a finalized run: the cover, then every payslip on its own page.
+
+    Runs over ``RUN_PDF_CHUNK_SIZE`` payslips render in chunks that are merged. ``retry=True``
+    (batch callers such as Year Close) retries transient renderer errors like the payslips do and
+    raises ``YearCloseRenderError``; interactive requests keep the single attempt.
+    Returns a ``BytesIO`` positioned at 0.
+    """
+    from django.conf import settings
+
+    from core.utils.pdf_render import RendererTimeout
+
+    title = run_pdf_title(run.period_label)
+    sleep = sleep or time.sleep
+    parts = []
+    deadline = time.monotonic() + PDF_INTERACTIVE_TOTAL_DEADLINE_SECONDS
+    for chunk in range(run_pdf_chunk_count(run)):
+        params = {'run_id': run.pk, 'chunk': chunk}
+        if retry:
+            parts.append(_render_system_pdf_with_retries(
+                'payroll.run', params, title=title, marker=run.period_label, line_id=None, sleep=sleep,
+            ))
+        else:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RendererTimeout('The payroll PDF took too long to render.')
+            parts.append(_render_system_pdf(
+                'payroll.run', params, title=title, marker=run.period_label,
+                timeout=min(settings.PDF_BATCH_RENDER_TIMEOUT_SECONDS, math.ceil(remaining)),
+            ))
+    return io.BytesIO(parts[0] if len(parts) == 1 else merge_pdfs(parts, title))

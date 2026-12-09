@@ -80,4 +80,21 @@ describe("TicketKPITeamBatchesTable review actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo review for bob" }));
     expect(props.onUnreview).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
   });
+
+  it("keeps review decisions in the actions column before hover on a fine pointer", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: fine)",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    setup();
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
+    for (const name of ["Review upload for alice", "Undo review for bob"]) {
+      const action = screen.getByRole("button", { name });
+      expect(action.closest("td")).toBeInTheDocument();
+      expect(action.closest('[class*="opacity-0"]')).toBeNull();
+    }
+    expect(screen.getByRole("status", { name: "Not reviewed" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "lead" })).toBeInTheDocument();
+  });
 });

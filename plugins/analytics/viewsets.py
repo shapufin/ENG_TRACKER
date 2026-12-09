@@ -10,6 +10,8 @@ from django.http import HttpResponse, FileResponse
 from datetime import timedelta, datetime
 
 from django.contrib.auth.models import User
+from apps.reports.export_views import _RENDER_ERRORS, render_pdf_export
+from core.utils.pdf_render import RendererBusy, RendererTimeout, RendererUnavailable, RenderFailed
 from core.utils import get_client_ip
 from .models import AnalyticsSnapshot, AnalyticsMetric, AnalyticsConfiguration, ScheduledReport, ReportTemplate, ExportJob
 from .serializers import (
@@ -620,10 +622,11 @@ class AnalyticsMetricViewSet(PluginPermissionMixin,
             return response
 
         elif format_type == 'pdf':
-            data = AnalyticsReportGenerator.generate_pdf_report(period, date_from, date_to, teams, users, statuses, categories)
-            response = HttpResponse(data, content_type='application/pdf')
-            response['Content-Disposition'] = f'attachment; filename="{filename_base}.pdf"'
-            return response
+            # Rendered in the browser through a single-use ticket; a renderer failure is a 502/503/504, never a stub file.
+            return render_pdf_export(request.user, 'analytics.report', {
+                'period': period, 'date_from': date_from, 'date_to': date_to, 'teams': teams,
+                'users': users, 'statuses': statuses, 'categories': categories,
+            })
 
         return Response({'error': 'Unsupported format'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -878,6 +881,11 @@ class ScheduledReportViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
             return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
         report = self.get_object()
 
+        if not report.is_active:
+            return Response(
+                {'error': 'Inactive scheduled reports cannot be sent.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if not report.recipients:
             return Response(
                 {'error': 'No recipients configured for this report.'},
@@ -915,9 +923,7 @@ class ScheduledReportViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
                 file_ext = 'csv'
             elif report.report_format == 'pdf':
                 # A-02: same PDF branch as run_scheduled_reports.
-                report_data = AnalyticsReportGenerator.generate_pdf_report(
-                    period, date_from, date_to, teams, users, statuses, categories
-                )
+                report_data = AnalyticsReportGenerator.generate_pdf_report(scheduled_report_id=report.pk)
                 content_type = 'application/pdf'
                 file_ext = 'pdf'
 
@@ -946,6 +952,10 @@ class ScheduledReportViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
             report.next_run_at = next_run_after(report.schedule_type, report.last_run_at) or report.next_run_at
             report.save()
             return Response({'detail': f'Report "{report.name}" sent successfully to {len(report.recipients)} recipient(s).'})
+        except (RendererUnavailable, RendererBusy, RendererTimeout, RenderFailed) as exc:
+            code, outcome, detail, retry_after = _RENDER_ERRORS[type(exc)]
+            headers = {'Retry-After': retry_after} if retry_after else None
+            return Response({'detail': detail, 'code': outcome}, status=code, headers=headers)
         except Exception as e:
             return Response({'error': f'Failed to send report: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 

@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -11,16 +11,32 @@ import { SearchField } from "@/components/ui/SearchField";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/badge";
-import { RotateCcw, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatBusinessDuration } from "./previewTable";
-import { TABLE_HEAD_CELL_CLASS, TABLE_HEAD_ROW_CLASS } from "@/components/ui/tableStyles";
+import { DataTable } from "@/components/ui/DataTable";
+import type { AppColumnDef } from "@/components/ui/tableTypes";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { toneSurfaceClass, type Tone } from "@/components/ui/tone";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Chip } from "@/components/ui/Chip";
+import { TicketRecordDetail } from "./TicketRecordDetail";
+import { formatBusinessDuration } from "../utils/formatBusinessDuration";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
 import { useTicketKPITickets } from "../pages/hooks/useTicketKPITickets";
 import type { TicketQueryFilters, TicketRecord } from "../types/ticketKPI";
 
+export interface TicketRecordsFilterRequest {
+  field: "status" | "priority" | "category";
+  value: string;
+  month: string;
+  userId: number;
+}
+
 interface MemberTicketRecordsTableProps {
+  showHeading?: boolean;
+  requestedFilter?: TicketRecordsFilterRequest;
+  onFilterRequestConsumed?: () => void;
   /** Single month (YYYY-MM-DD). Mutually exclusive with `year`. */
   month?: string;
   /** Full year (YYYY). Mutually exclusive with `month`. */
@@ -40,10 +56,13 @@ const STANDARD_FIELDS = [
   "category",
   "assignee",
   "requester",
+  "opened_at",
   "created_at",
   "resolved_at",
   "time_to_resolution_hours",
+  "business_duration_seconds",
   "sla_breached",
+  "standby_tagged",
 ] as const;
 
 const FIELD_LABELS: Record<string, string> = {
@@ -54,65 +73,89 @@ const FIELD_LABELS: Record<string, string> = {
   category: "Category",
   assignee: "Assignee",
   requester: "Requester",
+  opened_at: "Opened",
   created_at: "Created",
   resolved_at: "Resolved",
   time_to_resolution_hours: "Resolution (h)",
   sla_breached: "SLA",
+  standby_tagged: "Tags",
+  business_duration_seconds: "Business duration",
 };
 
 /** Fields with dedicated filter dropdowns (not rendered as dynamic filters). */
-const STANDARD_FILTER_KEYS = new Set(["status", "priority", "category", "assignee", "requester"]);
+const STANDARD_FILTERS = ["status", "priority", "category", "assignee", "requester"] as const;
+const STANDARD_FILTER_KEYS = new Set<string>(STANDARD_FILTERS);
 
 const labelFor = (field: string): string =>
   FIELD_LABELS[field] ?? field.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
+const ticketDateTime = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
 const formatDateTime = (value: string | null): string => {
   if (!value) return "—";
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? value : ticketDateTime.format(d);
 };
 
-const STATUS_BADGE_CLASS: Record<string, string> = {
-  closed: "bg-tone-success-surface text-tone-success-text border-tone-success-border",
-  open: "bg-tone-info-surface text-tone-info-text border-tone-info-border",
-  approved: "bg-tone-success-surface text-tone-success-text border-tone-success-border",
-  rejected: "bg-tone-danger-surface text-tone-danger-text border-tone-danger-border",
-  cancelled: "bg-tone-neutral-surface text-tone-neutral-text border-tone-neutral-border",
+const STATUS_TONES: Record<string, Tone> = {
+  closed: "success",
+  open: "info",
+  approved: "success",
+  rejected: "danger",
+  cancelled: "neutral",
 };
 
-const renderStatusCell = (row: TicketRecord): React.ReactNode => {
-  // The server's group first: "Closed Satisfaction Verified" is closed, whatever its wording.
-  const cls =
-    STATUS_BADGE_CLASS[row.status_group ?? ""] ??
-    STATUS_BADGE_CLASS[row.status?.toLowerCase()] ??
-    "bg-muted text-muted-foreground border-border";
-  return row.status ? (
-    <Badge variant="outline" className={cn("font-medium", cls)}>
+const renderStatusCell = (row: TicketRecord): React.ReactNode =>
+  row.status ? (
+    <Badge
+      variant="outline"
+      className={cn(
+        "max-w-full truncate font-medium",
+        toneSurfaceClass[
+          STATUS_TONES[row.status_group ?? ""] ??
+            STATUS_TONES[row.status.toLowerCase()] ??
+            "neutral"
+        ]
+      )}
+      title={row.status}
+    >
       {row.status}
     </Badge>
   ) : (
     "—"
   );
-};
 
-const renderSlaCell = (row: TicketRecord): React.ReactNode => {
-  if (row.sla_breached === null || row.sla_breached === undefined) return "—";
-  return row.sla_breached ? (
-    <Badge
-      variant="outline"
-      className="border-tone-danger-border bg-tone-danger-surface text-tone-danger-text"
-    >
-      Breached
-    </Badge>
+const renderSlaCell = (row: TicketRecord): React.ReactNode =>
+  row.sla_breached == null ? (
+    "—"
   ) : (
-    <Badge
-      variant="outline"
-      className="border-tone-success-border bg-tone-success-surface text-tone-success-text"
-    >
-      OK
-    </Badge>
+    <StatusBadge
+      variant={row.sla_breached ? "rejected" : "approved"}
+      label={row.sla_breached ? "Breached" : "Within SLA"}
+      isShowIcon={false}
+      isCompact
+    />
   );
-};
+
+const renderTags = (row: TicketRecord) => (
+  <div className="flex flex-wrap gap-1">
+    {row.standby_tagged && (
+      <Badge variant="outline" className={toneSurfaceClass.warning}>
+        Standby
+      </Badge>
+    )}
+    {row.standby_reasons?.includes("holiday") && (
+      <Badge variant="outline" className={toneSurfaceClass.info}>
+        Holiday
+      </Badge>
+    )}
+  </div>
+);
+
+const mono = (value: React.ReactNode) => <span className="font-mono tabular-nums">{value}</span>;
 
 const renderDefaultCell = (field: string, row: TicketRecord): React.ReactNode => {
   if (STANDARD_FIELDS.includes(field as (typeof STANDARD_FIELDS)[number])) {
@@ -133,9 +176,16 @@ const renderCell = (field: string, row: TicketRecord): React.ReactNode => {
       return renderStatusCell(row);
     case "sla_breached":
       return renderSlaCell(row);
+    case "opened_at":
     case "created_at":
     case "resolved_at":
-      return formatDateTime(row[field]);
+      return mono(formatDateTime(row[field]));
+    case "ticket_id":
+      return mono(renderDefaultCell(field, row));
+    case "business_duration_seconds":
+      return mono(formatBusinessDuration(row.business_duration_seconds));
+    case "standby_tagged":
+      return row.standby_tagged ? renderTags(row) : "—";
     case "time_to_resolution_hours":
       return row.time_to_resolution_hours != null
         ? `${row.time_to_resolution_hours.toFixed(1)}h`
@@ -160,11 +210,12 @@ const FilterSelect: React.FC<{
   onChange: (v: string) => void;
 }> = ({ label, value, options, onChange }) => (
   <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? "" : v)}>
-    <SelectTrigger className="w-[150px]">
+    <SelectTrigger aria-label={label} className="w-full min-w-0">
       <SelectValue placeholder={label} />
     </SelectTrigger>
     <SelectContent>
       <SelectItem value={ALL}>All {label}</SelectItem>
+      {value && !options.includes(value) && <SelectItem value={value}>{value}</SelectItem>}
       {options.map((opt) => (
         <SelectItem key={opt} value={opt}>
           {opt}
@@ -175,148 +226,151 @@ const FilterSelect: React.FC<{
 );
 
 type FilterBarProps = {
+  pageSizeControl?: React.ReactNode;
   filters: TicketQueryFilters;
   filterOptions: Record<string, string[]>;
   dynamicFilterKeys: string[];
-  hasActiveFilters: boolean;
   updateFilter: <K extends keyof TicketQueryFilters>(key: K, value: TicketQueryFilters[K]) => void;
   updateDynamicField: (field: string, value: string) => void;
   resetFilters: () => void;
 };
 
 const TicketRecordsFilterBar: React.FC<FilterBarProps> = ({
+  pageSizeControl,
   filters,
   filterOptions,
   dynamicFilterKeys,
-  hasActiveFilters,
   updateFilter,
   updateDynamicField,
   resetFilters,
-}) => (
-  <FilterToolbar>
-    <FilterToolbar.Search className="max-w-xs">
-      <SearchField
-        placeholder="Search tickets…"
-        aria-label="Search tickets"
-        value={filters.search ?? ""}
-        onChange={(v) => updateFilter("search", v)}
-      />
-    </FilterToolbar.Search>
-    {(["status", "priority", "category", "assignee", "requester"] as const).map((field) => (
-      <FilterSelect
-        key={field}
-        label={field}
-        value={filters[field] ?? ""}
-        options={filterOptions[field] ?? []}
-        onChange={(v) => updateFilter(field, v)}
-      />
-    ))}
-    <Select
-      value={filters.sla_breached === undefined ? ALL : String(filters.sla_breached)}
-      onValueChange={(v) => updateFilter("sla_breached", v === ALL ? undefined : v === "true")}
-    >
-      <SelectTrigger className="w-[150px]">
-        <SelectValue placeholder="SLA" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>All SLA</SelectItem>
-        <SelectItem value="true">SLA breached</SelectItem>
-        <SelectItem value="false">Within SLA</SelectItem>
-      </SelectContent>
-    </Select>
-    {/* Dynamic field filters (e.g. operatore, caller, etc.) */}
-    {dynamicFilterKeys.map((field) => (
-      <FilterSelect
-        key={field}
-        label={field.replace(/_/g, " ")}
-        value={filters.dynamicFields?.[field] ?? ""}
-        options={filterOptions[field] ?? []}
-        onChange={(v) => updateDynamicField(field, v)}
-      />
-    ))}
-    {hasActiveFilters && (
-      <Button variant="ghost" size="control" onClick={resetFilters}>
-        <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset
-      </Button>
-    )}
-  </FilterToolbar>
-);
+}) => {
+  const selectFilters = [
+    ...STANDARD_FILTERS.map((field) => ({
+      field,
+      value: filters[field] ?? "",
+      onChange: (value: string) => updateFilter(field, value),
+    })),
+    ...dynamicFilterKeys.map((field) => ({
+      field,
+      value: filters.dynamicFields?.[field] ?? "",
+      onChange: (value: string) => updateDynamicField(field, value),
+    })),
+  ];
+  const slaValue =
+    filters.sla_breached === undefined ? "" : filters.sla_breached ? "Breached" : "Within SLA";
+  const activeFilters = [
+    { field: "search", value: filters.search ?? "", onChange: () => updateFilter("search", "") },
+    ...selectFilters,
+    {
+      field: "sla_breached",
+      value: slaValue,
+      onChange: () => updateFilter("sla_breached", undefined),
+    },
+  ].filter(({ value }) => value);
 
-type TableBodyProps = {
-  columns: string[];
-  results: TicketRecord[];
-  isLoading: boolean;
-  isError: boolean;
-  hasActiveFilters: boolean;
+  return (
+    <div className="space-y-2">
+      <FilterToolbar>
+        <FilterToolbar.Search className="max-w-xs min-w-0">
+          <SearchField
+            placeholder="Search tickets…"
+            aria-label="Search tickets"
+            value={filters.search ?? ""}
+            onChange={(value) => updateFilter("search", value)}
+          />
+        </FilterToolbar.Search>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="control" className="gap-2">
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              Filters
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="grid max-h-[min(60vh,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-2rem)] gap-3 overflow-y-auto"
+          >
+            {selectFilters.map(({ field, value, onChange }) => (
+              <div key={field} className="grid min-w-0 gap-1">
+                <span className="text-sm font-medium">{labelFor(field)}</span>
+                <FilterSelect
+                  label={labelFor(field)}
+                  value={value}
+                  options={filterOptions[field] ?? []}
+                  onChange={onChange}
+                />
+              </div>
+            ))}
+            <div className="grid gap-1">
+              <span className="text-sm font-medium">SLA</span>
+              <Select
+                value={filters.sla_breached === undefined ? ALL : String(filters.sla_breached)}
+                onValueChange={(value) =>
+                  updateFilter("sla_breached", value === ALL ? undefined : value === "true")
+                }
+              >
+                <SelectTrigger aria-label="SLA" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>All SLA</SelectItem>
+                  <SelectItem value="true">Breached</SelectItem>
+                  <SelectItem value="false">Within SLA</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </PopoverContent>
+        </Popover>
+        {pageSizeControl && <FilterToolbar.Group>{pageSizeControl}</FilterToolbar.Group>}
+      </FilterToolbar>
+      {activeFilters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Active filters">
+          {activeFilters.map(({ field, value, onChange }) => (
+            <Chip
+              key={field}
+              pressed
+              className="max-w-full"
+              onClick={() => onChange("")}
+              aria-label={"Remove " + labelFor(field) + " filter: " + value}
+            >
+              <span className="truncate">
+                {labelFor(field)}: {value}
+              </span>
+              <span aria-hidden="true">×</span>
+            </Chip>
+          ))}
+          <Button variant="ghost" size="control-sm" onClick={resetFilters}>
+            Reset all filters
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 };
 
-const TicketRecordsTableBody: React.FC<TableBodyProps> = ({
-  columns,
-  results,
-  isLoading,
-  isError,
-  hasActiveFilters,
-}) => (
-  <tbody className="divide-border/30 divide-y">
-    {isLoading ? (
-      <tr>
-        <td colSpan={columns.length} className="text-muted-foreground px-4 py-10 text-center">
-          Loading tickets…
-        </td>
-      </tr>
-    ) : isError ? (
-      <tr>
-        <td colSpan={columns.length} className="text-muted-foreground px-4 py-10 text-center">
-          Failed to load ticket records. Try adjusting filters or reloading.
-        </td>
-      </tr>
-    ) : results.length === 0 ? (
-      <tr>
-        <td colSpan={columns.length} className="px-4 py-12 text-center">
-          <div className="text-muted-foreground flex flex-col items-center gap-2">
-            <Inbox className="h-8 w-8 opacity-30" />
-            <p className="text-sm">
-              {hasActiveFilters
-                ? "No tickets match the current filters."
-                : "No ticket records for this month."}
-            </p>
-          </div>
-        </td>
-      </tr>
-    ) : (
-      results.map((row) => (
-        <tr key={row.id} className="hover:bg-muted/25 transition-colors">
-          {columns.map((field) => (
-            <td key={field} className="px-4 py-3 align-middle">
-              {renderCell(field, row)}
-            </td>
-          ))}
-        </tr>
-      ))
-    )}
-  </tbody>
+interface CardsProps {
+  columns: string[];
+  results: TicketRecord[];
+  message: string;
+  onOpen: (row: TicketRecord, trigger: HTMLButtonElement) => void;
+}
+
+const TicketOpenAction = ({ row, onOpen }: { row: TicketRecord; onOpen: CardsProps["onOpen"] }) => (
+  <Button
+    variant="ghost"
+    size="control-sm"
+    aria-label={"Open ticket " + (row.ticket_id || row.id)}
+    onClick={(event) => onOpen(row, event.currentTarget)}
+  >
+    <Eye className="size-4" aria-hidden="true" />
+  </Button>
 );
 
-type CardsProps = TableBodyProps;
-
-const CARD_HEADLINE = new Set(["ticket_id", "title", "status", "sla_breached"]);
+const CARD_HEADLINE = new Set(["ticket_id", "title", "status", "sla_breached", "standby_tagged"]);
 
 /** Phone layout: one card per ticket, same cell renderers as the table. */
-const TicketRecordCards: React.FC<CardsProps> = ({
-  columns,
-  results,
-  isLoading,
-  isError,
-  hasActiveFilters,
-}) => {
-  if (isLoading || isError || results.length === 0) {
-    const message = isLoading
-      ? "Loading tickets…"
-      : isError
-        ? "Failed to load ticket records. Try adjusting filters or reloading."
-        : hasActiveFilters
-          ? "No tickets match the current filters."
-          : "No ticket records for this month.";
+const TicketRecordCards: React.FC<CardsProps> = ({ columns, results, message, onOpen }) => {
+  if (message) {
     return <p className="text-muted-foreground px-4 py-10 text-center text-sm">{message}</p>;
   }
   const details = columns.filter((f) => !CARD_HEADLINE.has(f));
@@ -326,14 +380,16 @@ const TicketRecordCards: React.FC<CardsProps> = ({
         <li key={row.id} className="space-y-2 px-4 py-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-muted-foreground text-xs tabular-nums">
+              <p className="text-muted-foreground font-mono text-xs tabular-nums">
                 {renderCell("ticket_id", row)}
               </p>
               <p className="text-sm font-medium break-words">{row.title || "—"}</p>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1">
               {renderCell("status", row)}
-              {row.sla_breached != null && renderCell("sla_breached", row)}
+              {row.sla_breached != null && renderSlaCell(row)}
+              {renderTags(row)}
+              <TicketOpenAction row={row} onOpen={onOpen} />
             </div>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
@@ -352,8 +408,7 @@ const TicketRecordCards: React.FC<CardsProps> = ({
 
 type PaginationProps = {
   page: number;
-  pageSize: number;
-  pageSizeOptions: number[];
+  pageSizeControl: React.ReactNode;
   totalCount: number;
   totalPages: number;
   rangeStart: number;
@@ -361,13 +416,11 @@ type PaginationProps = {
   isFetching: boolean;
   isLoading: boolean;
   setPage: (page: number) => void;
-  setPageSize: (size: number) => void;
 };
 
 const TicketRecordsPagination: React.FC<PaginationProps> = ({
   page,
-  pageSize,
-  pageSizeOptions,
+  pageSizeControl,
   totalCount,
   totalPages,
   rangeStart,
@@ -375,26 +428,14 @@ const TicketRecordsPagination: React.FC<PaginationProps> = ({
   isFetching,
   isLoading,
   setPage,
-  setPageSize,
 }) => (
-  <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-    <p className="text-muted-foreground text-xs">
+  <div className="border-border flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
+    <p className="text-muted-foreground font-mono text-xs tabular-nums">
       {totalCount === 0 ? "0 results" : `Showing ${rangeStart}–${rangeEnd} of ${totalCount}`}
       {isFetching && !isLoading && " · updating…"}
     </p>
     <div className="flex items-center gap-2">
-      <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
-        <SelectTrigger controlSize="sm" className="w-[110px]">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {pageSizeOptions.map((size) => (
-            <SelectItem key={size} value={String(size)}>
-              {size} / page
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {pageSizeControl}
       <Button
         variant="outline"
         size="control-sm"
@@ -404,7 +445,7 @@ const TicketRecordsPagination: React.FC<PaginationProps> = ({
       >
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
       </Button>
-      <span className="text-muted-foreground text-xs tabular-nums">
+      <span className="text-muted-foreground font-mono text-xs tabular-nums">
         Page {page} of {totalPages}
       </span>
       <Button
@@ -420,11 +461,25 @@ const TicketRecordsPagination: React.FC<PaginationProps> = ({
   </div>
 );
 
+const COLUMN_LAYOUT: Record<string, { size: number; priority: 1 | 2 | 3 }> = {
+  ticket_id: { size: 116, priority: 1 },
+  title: { size: 240, priority: 1 },
+  status: { size: 116, priority: 2 },
+  priority: { size: 96, priority: 3 },
+  opened_at: { size: 170, priority: 2 },
+  sla_breached: { size: 108, priority: 1 },
+  standby_tagged: { size: 154, priority: 2 },
+  business_duration_seconds: { size: 148, priority: 2 },
+};
+
 export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> = ({
   month,
   year,
   userId,
   enabled = true,
+  showHeading = true,
+  requestedFilter,
+  onFilterRequestConsumed,
 }) => {
   const {
     data,
@@ -446,6 +501,21 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
     totalPages,
   } = useTicketKPITickets({ month, year, userId, enabled });
 
+  const lastConsumed = useRef<TicketRecordsFilterRequest>(undefined);
+  useEffect(() => {
+    if (!requestedFilter || lastConsumed.current === requestedFilter) return;
+    lastConsumed.current = requestedFilter;
+    if (
+      enabled &&
+      year === undefined &&
+      requestedFilter.month === month &&
+      requestedFilter.userId === userId
+    ) {
+      updateFilter(requestedFilter.field, requestedFilter.value);
+    }
+    onFilterRequestConsumed?.();
+  }, [enabled, month, year, userId, requestedFilter, updateFilter, onFilterRequestConsumed]);
+
   // Order columns: standard fields first (in canonical order), then extras.
   const columns = useMemo(() => {
     const extras = availableFields.filter(
@@ -457,14 +527,52 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
   // Dynamic field filters: keys in filterOptions that aren't standard filter fields
   const dynamicFilterKeys = useMemo(
     () =>
-      Object.keys(filterOptions).filter(
-        (k) => !STANDARD_FILTER_KEYS.has(k) && filterOptions[k] && filterOptions[k].length > 0
+      [
+        ...new Set([...Object.keys(filterOptions), ...Object.keys(filters.dynamicFields ?? {})]),
+      ].filter(
+        (key) =>
+          !STANDARD_FILTER_KEYS.has(key) &&
+          (filterOptions[key]?.length || filters.dynamicFields?.[key])
       ),
-    [filterOptions]
+    [filterOptions, filters.dynamicFields]
   );
 
   const isPhone = useMediaQuery(MOBILE_CARD_QUERY);
   const results = data?.results ?? [];
+  const scope = JSON.stringify([month, year, userId]);
+  const [detail, setDetail] = useState<{
+    row: TicketRecord;
+    trigger: HTMLButtonElement;
+    scope: string;
+  }>();
+  if (detail && detail.scope !== scope) setDetail(undefined);
+  const openTicket = React.useCallback<CardsProps["onOpen"]>(
+    (row, trigger) => {
+      setDetail({ row, trigger, scope });
+    },
+    [scope]
+  );
+  const desktopColumns = useMemo<AppColumnDef<TicketRecord>[]>(
+    () => [
+      ...columns.map((field): AppColumnDef<TicketRecord> => {
+        const layout = COLUMN_LAYOUT[field] ?? { size: 144, priority: 3 };
+        return {
+          id: field,
+          header: labelFor(field),
+          size: layout.size,
+          meta: { priority: layout.priority, truncate: true },
+          cell: ({ row }) => renderCell(field, row.original),
+        };
+      }),
+      {
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        size: 48,
+        cell: ({ row }) => <TicketOpenAction row={row.original} onOpen={openTicket} />,
+      },
+    ],
+    [columns, openTicket]
+  );
   const hasActiveFilters = !!(
     filters.status ||
     filters.priority ||
@@ -473,81 +581,113 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
     filters.requester ||
     filters.search ||
     filters.sla_breached !== undefined ||
+    filters.is_standby !== undefined ||
     (filters.dynamicFields && Object.values(filters.dynamicFields).some((v) => v))
   );
 
   const rangeStart = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const rangeEnd = Math.min(page * pageSize, totalCount);
 
+  const emptyMessage = hasActiveFilters
+    ? "No tickets match the current filters."
+    : year
+      ? "No ticket records for this year."
+      : "No ticket records for this month.";
+  const message = isLoading
+    ? "Loading tickets…"
+    : isError
+      ? "Failed to load ticket records. Try adjusting filters or reloading."
+      : results.length === 0
+        ? emptyMessage
+        : "";
+
+  const pageSizeControl = (
+    <Select value={String(pageSize)} onValueChange={(value) => setPageSize(Number(value))}>
+      <SelectTrigger
+        aria-label="Tickets per page"
+        controlSize={isPhone ? "sm" : undefined}
+        className="w-28 font-mono tabular-nums"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {pageSizeOptions.map((size) => (
+          <SelectItem key={size} value={String(size)}>
+            {size} / page
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const filterBar = (
+    <TicketRecordsFilterBar
+      pageSizeControl={isPhone ? undefined : pageSizeControl}
+      filters={filters}
+      filterOptions={filterOptions}
+      dynamicFilterKeys={dynamicFilterKeys}
+      updateFilter={updateFilter}
+      updateDynamicField={updateDynamicField}
+      resetFilters={resetFilters}
+    />
+  );
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-1">
-        <h3 className="text-lg font-semibold">Ticket Records</h3>
-        <p className="text-muted-foreground text-xs">
-          Every uploaded ticket for this month. Columns are discovered automatically from the
-          uploaded file. Filter, search, and paginate server-side.
-        </p>
-      </div>
-
-      {/* Filter bar */}
-      <TicketRecordsFilterBar
-        filters={filters}
-        filterOptions={filterOptions}
-        dynamicFilterKeys={dynamicFilterKeys}
-        hasActiveFilters={hasActiveFilters}
-        updateFilter={updateFilter}
-        updateDynamicField={updateDynamicField}
-        resetFilters={resetFilters}
-      />
-
-      {/* Table */}
-      <GlassCard className="p-0">
+    <section aria-label="Ticket Records" className="min-w-0 space-y-3">
+      {showHeading && <h3 className="text-lg font-semibold">Ticket Records</h3>}
+      <GlassCard className="min-w-0 p-0" aria-busy={isFetching}>
         {isPhone ? (
-          <TicketRecordCards
-            columns={columns}
-            results={results}
-            isLoading={isLoading}
-            isError={isError}
-            hasActiveFilters={hasActiveFilters}
-          />
+          <>
+            <div className="border-border border-b px-4 py-3">{filterBar}</div>
+            <TicketRecordCards
+              columns={columns}
+              results={results}
+              message={message}
+              onOpen={openTicket}
+            />
+            <TicketRecordsPagination
+              page={page}
+              pageSizeControl={pageSizeControl}
+              totalCount={totalCount}
+              totalPages={totalPages}
+              rangeStart={rangeStart}
+              rangeEnd={rangeEnd}
+              isFetching={isFetching}
+              isLoading={isLoading}
+              setPage={setPage}
+            />
+          </>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-max text-sm">
-              <thead>
-                <tr className={TABLE_HEAD_ROW_CLASS}>
-                  {columns.map((field) => (
-                    <th key={field} className={TABLE_HEAD_CELL_CLASS}>
-                      {labelFor(field)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <TicketRecordsTableBody
-                columns={columns}
-                results={results}
-                isLoading={isLoading}
-                isError={isError}
-                hasActiveFilters={hasActiveFilters}
-              />
-            </table>
+          <div className="[&_[data-filter-toolbar]:has(>[data-ticket-records-filters])]:border-border [&_[data-filter-toolbar]:has(>[data-ticket-records-filters])]:mb-0! [&_[data-filter-toolbar]:has(>[data-ticket-records-filters])]:items-start [&_[data-filter-toolbar]:has(>[data-ticket-records-filters])]:border-b [&_[data-filter-toolbar]:has(>[data-ticket-records-filters])]:pb-3">
+            <DataTable
+              columns={desktopColumns}
+              data={isError ? [] : results}
+              getRowId={(row) => String(row.id)}
+              embedded
+              enableSorting={false}
+              pageSize={pageSize}
+              server={{
+                search: filters.search ?? "",
+                onSearchChange: (value) => updateFilter("search", value),
+                page,
+                total: totalCount,
+                onPageChange: setPage,
+              }}
+              toolbarActions={
+                <div className="min-w-0 flex-1" data-ticket-records-filters="">
+                  {filterBar}
+                </div>
+              }
+              emptyMessage={message || emptyMessage}
+            />
           </div>
         )}
       </GlassCard>
-
-      {/* Server-side pagination */}
-      <TicketRecordsPagination
-        page={page}
-        pageSize={pageSize}
-        pageSizeOptions={pageSizeOptions}
-        totalCount={totalCount}
-        totalPages={totalPages}
-        rangeStart={rangeStart}
-        rangeEnd={rangeEnd}
-        isFetching={isFetching}
-        isLoading={isLoading}
-        setPage={setPage}
-        setPageSize={setPageSize}
-      />
-    </div>
+      {detail?.scope === scope && (
+        <TicketRecordDetail
+          ticket={detail.row}
+          onClose={() => setDetail(undefined)}
+          trigger={detail.trigger}
+        />
+      )}
+    </section>
   );
 };

@@ -1,9 +1,9 @@
 /**
  * Payroll plugin API service.
  */
-import api from "@/lib/api";
+import api, { getErrorStatus } from "@/lib/api";
 import { normalizeList } from "@/lib/api-utils";
-import { downloadBlobResponse } from "@/lib/download";
+import { downloadBlobResponse, parseFilenameFromDisposition } from "@/lib/download";
 import type { PaginatedResponse } from "@/types";
 import type {
   PayrollConfiguration,
@@ -29,6 +29,17 @@ import type {
 import type { PayrollRunAccess, PayrollRunYears } from "../types";
 
 const BASE = "/plugins/payroll";
+
+/** A renderer outage is a retryable condition, not a failure of the user's request. */
+function mapPdfServiceError(error: unknown): unknown {
+  const status = getErrorStatus(error);
+  if (status === 502 || status === 503 || status === 504) {
+    return new Error("PDF service is busy or unavailable, try again in a minute", {
+      cause: error,
+    });
+  }
+  return error;
+}
 
 export interface SkippedUser {
   user_id: number;
@@ -370,18 +381,35 @@ export const payrollService = {
     downloadBlobResponse(response.data, `payroll_run_${id}.xlsx`);
   },
 
+  // A run of more than 50 payslips renders in parts that only the server can merge, so the whole-run
+  // download stays on the run endpoint, which mints the same `payroll.run` tickets part by part.
   async exportRunPdf(id: number): Promise<void> {
-    const response = await api.get(`${BASE}/runs/${id}/export_pdf/`, {
-      responseType: "blob",
-    });
-    downloadBlobResponse(response.data, `payroll_run_${id}.pdf`);
+    try {
+      const response = await api.get(`${BASE}/runs/${id}/export_pdf/`, {
+        responseType: "blob",
+        timeout: 120_000,
+      });
+      downloadBlobResponse(response.data, `payroll_run_${id}.pdf`);
+    } catch (error) {
+      throw mapPdfServiceError(error);
+    }
   },
 
+  // Stays on the run endpoint (not POST /exports/pdf/) so the server writes its `payroll_payslip_pdf` audit row.
   async downloadPayslip(runId: number, lineId: number): Promise<void> {
-    const response = await api.get(`${BASE}/runs/${runId}/payslip/`, {
-      params: { line_id: lineId },
-      responseType: "blob",
-    });
-    downloadBlobResponse(response.data, `payslip_${lineId}.pdf`);
+    try {
+      const response = await api.get(`${BASE}/runs/${runId}/payslip/`, {
+        params: { line_id: lineId },
+        responseType: "blob",
+        timeout: 60_000,
+      });
+      const filename = parseFilenameFromDisposition(
+        response.headers["content-disposition"],
+        `payslip_${lineId}.pdf`
+      );
+      downloadBlobResponse(response.data, filename);
+    } catch (error) {
+      throw mapPdfServiceError(error);
+    }
   },
 };

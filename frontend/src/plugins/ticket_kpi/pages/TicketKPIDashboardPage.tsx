@@ -1,17 +1,11 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState as SharedEmptyState } from "@/components/ui/EmptyState";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Ticket, Upload, ArrowLeft } from "lucide-react";
 import { KPITrendChart } from "../components/KPITrendChart";
 import { BreakdownSection } from "../components/BreakdownSection";
@@ -20,10 +14,13 @@ import { TicketKPIStats } from "../components/TicketKPIStats";
 import { TicketKPIRecentUploads } from "../components/TicketKPIRecentUploads";
 import { TicketKPIFieldBreakdowns } from "../components/TicketKPIFieldBreakdowns";
 import { TicketKPIEvidenceSection } from "../components/evidence/TicketKPIEvidenceSection";
-import { MemberTicketRecordsTable } from "../components/MemberTicketRecordsTable";
+import {
+  MemberTicketRecordsTable,
+  type TicketRecordsFilterRequest,
+} from "../components/MemberTicketRecordsTable";
+import { YearPackDialog } from "../components/YearPackDialog";
 import { useTicketKPIDashboard } from "./hooks/useTicketKPIDashboard";
 import { dropRepeatedBreakdowns } from "../utils/rankBreakdown";
-import { currentBusinessYear } from "@/lib/date-format-utils";
 
 const SHOWN_ABOVE = new Set(["status", "priority", "category"]);
 const EXTRA_STANDARD = ["assignee", "requester"];
@@ -31,58 +28,153 @@ const EXTRA_STANDARD = ["assignee", "requester"];
 const pick = <T,>(source: Record<string, T>, keys: string[]): Record<string, T> =>
   Object.fromEntries(keys.map((key) => [key, source[key]]));
 
-const generateYearOptions = (): number[] => {
-  const currentYear = currentBusinessYear();
-  const years: number[] = [];
-  for (let y = currentYear; y >= currentYear - 5; y--) {
-    years.push(y);
-  }
-  return years;
+const LoadingState: React.FC = () => (
+  <div className="space-y-6" aria-busy="true">
+    <span className="sr-only">Loading...</span>
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="bg-muted/40 h-28 animate-pulse rounded-lg border" />
+      ))}
+    </div>
+    <div className="bg-muted/40 h-80 animate-pulse rounded-lg border" />
+    <div className="grid gap-6 md:grid-cols-2">
+      <div className="bg-muted/40 h-64 animate-pulse rounded-lg border" />
+      <div className="bg-muted/40 h-64 animate-pulse rounded-lg border" />
+    </div>
+  </div>
+);
+
+type DashboardWorkspaceProps = Pick<
+  ReturnType<typeof useTicketKPIDashboard>,
+  | "categoryData"
+  | "breakdownGroup"
+  | "breakdownClient"
+  | "setBreakdownGroup"
+  | "setBreakdownClient"
+  | "selectedMonth"
+  | "selectedYear"
+  | "viewMode"
+  | "setViewMode"
+  | "setSelectedYear"
+  | "batches"
+  | "isFilteredView"
+  | "viewUserId"
+> & {
+  effectiveUserId?: number;
+  extraBreakdowns: Record<string, Record<string, number>>;
 };
 
-const LoadingState: React.FC<{ title: string }> = ({ title }) => (
-  <PageShell title={title}>
-    <div className="space-y-6" aria-busy="true">
-      <span className="sr-only">Loading...</span>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="bg-muted/40 h-28 animate-pulse rounded-lg border" />
-        ))}
-      </div>
-      <div className="bg-muted/40 h-80 animate-pulse rounded-lg border" />
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="bg-muted/40 h-64 animate-pulse rounded-lg border" />
-        <div className="bg-muted/40 h-64 animate-pulse rounded-lg border" />
-      </div>
-    </div>
-  </PageShell>
-);
+function DashboardWorkspace({
+  categoryData,
+  breakdownGroup,
+  breakdownClient,
+  setBreakdownGroup,
+  setBreakdownClient,
+  selectedMonth,
+  selectedYear,
+  viewMode,
+  batches,
+  isFilteredView,
+  viewUserId,
+  effectiveUserId,
+  extraBreakdowns,
+}: DashboardWorkspaceProps) {
+  const [activeTab, setActiveTab] = useState("records");
+  const [requestedFilter, setRequestedFilter] = useState<TicketRecordsFilterRequest>();
+  const recordsPanel = useRef<HTMLDivElement>(null);
+  const canDrill =
+    viewMode === "month" &&
+    breakdownGroup === null &&
+    breakdownClient === null &&
+    effectiveUserId !== undefined;
+
+  useEffect(() => {
+    const panel = recordsPanel.current;
+    if (requestedFilter && activeTab === "records" && panel) {
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "start" });
+    }
+  }, [activeTab, requestedFilter]);
+
+  return (
+    <>
+      <BreakdownSection
+        data={categoryData}
+        group={breakdownGroup}
+        clientId={breakdownClient}
+        onGroupChange={setBreakdownGroup}
+        onClientChange={setBreakdownClient}
+        onRecordFilter={
+          canDrill
+            ? (field, value) => {
+                setActiveTab("records");
+                setRequestedFilter({ field, value, month: selectedMonth, userId: effectiveUserId });
+              }
+            : undefined
+        }
+      />
+      <TicketKPIFieldBreakdowns breakdowns={extraBreakdowns} />
+      {!isFilteredView && <TicketKPIRecentUploads batches={batches} />}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList aria-label="Member performance details">
+          <TabsTrigger value="records" density="compact">
+            Ticket Records
+          </TabsTrigger>
+          <TabsTrigger value="documents" density="compact">
+            Documents
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent
+          ref={recordsPanel}
+          value="records"
+          forceMount
+          className="scroll-mt-20 space-y-4 data-[state=inactive]:hidden"
+        >
+          <h2 className="sr-only">Ticket Records</h2>
+          <MemberTicketRecordsTable
+            month={viewMode === "month" ? selectedMonth : undefined}
+            year={viewMode === "year" ? selectedYear : undefined}
+            userId={effectiveUserId}
+            showHeading={false}
+            requestedFilter={requestedFilter}
+            onFilterRequestConsumed={() => {
+              setRequestedFilter((pending) => (pending === requestedFilter ? undefined : pending));
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="documents" forceMount className="data-[state=inactive]:hidden">
+          <TicketKPIEvidenceSection
+            month={selectedMonth}
+            userId={isFilteredView ? viewUserId : undefined}
+          />
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}
 
 export const TicketKPIDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const dashboard = useTicketKPIDashboard();
   const {
     selectedMonth,
     setSelectedMonth,
     viewMode,
-    selectedYear,
     setViewMode,
+    selectedYear,
     setSelectedYear,
     isFilteredView,
     viewUserId,
     viewUserDisplayName,
+    squadMembers,
     kpiLoading,
+    kpiError,
     hasData,
     stats,
     trendChartData,
-    categoryData,
-    breakdownGroup,
-    breakdownClient,
-    setBreakdownGroup,
-    setBreakdownClient,
-    batches,
     fieldBreakdowns,
-  } = useTicketKPIDashboard();
+  } = dashboard;
 
   // Status, priority and category already have their own section above. A column
   // that repeats one of those, or an earlier chart, is not charted again. The
@@ -101,41 +193,75 @@ export const TicketKPIDashboardPage: React.FC = () => {
   const { isTeamLeader } = usePermissions();
   const isLeaderOrAdmin = Boolean(isTeamLeader || user?.is_staff || user?.is_superuser);
 
-  const yearOptions = React.useMemo(() => generateYearOptions(), []);
-
+  const members =
+    isFilteredView && isTeamLeader && squadMembers?.some((member) => member.id === viewUserId)
+      ? squadMembers
+      : undefined;
+  const effectiveUserId = isFilteredView ? viewUserId : user?.id;
+  const openMember = (id: number) => {
+    if (id !== viewUserId && members?.some((member) => member.id === id)) {
+      navigate(`/ticket-kpi/dashboard?user_id=${id}&month=${selectedMonth}`);
+    }
+  };
   const pageTitle = isFilteredView
     ? viewUserDisplayName
       ? `${viewUserDisplayName} — Performance`
       : "Member Performance"
     : "My Performance";
 
-  if (kpiLoading && !hasData) return <LoadingState title={pageTitle} />;
+  const handleUpload = () =>
+    navigate(isFilteredView ? `/ticket-kpi/upload?for=${viewUserId}` : "/ticket-kpi/upload");
 
   return (
-    <PageShell title={pageTitle}>
-      <div className="space-y-6">
-        <TicketKPIHeader
-          isFilteredView={isFilteredView}
-          selectedMonth={selectedMonth}
-          onMonthChange={setSelectedMonth}
-          onUpload={() =>
-            navigate(isFilteredView ? `/ticket-kpi/upload?for=${viewUserId}` : "/ticket-kpi/upload")
-          }
-          canImportForMember={isLeaderOrAdmin}
-          onBack={() => navigate("/ticket-kpi/team")}
-          memberName={viewUserDisplayName}
-          memberId={viewUserId}
-          viewerId={user?.id}
-        />
-
-        {!hasData ? (
+    <PageShell
+      title={pageTitle}
+      actions={
+        <>
+          <TicketKPIHeader
+            isFilteredView={isFilteredView}
+            selectedMonth={selectedMonth}
+            onMonthChange={setSelectedMonth}
+            viewMode={viewMode}
+            selectedYear={selectedYear}
+            onViewModeChange={setViewMode}
+            onYearChange={setSelectedYear}
+            onBack={() => navigate("/ticket-kpi/team")}
+            memberName={viewUserDisplayName}
+            memberId={viewUserId}
+            members={members}
+            onMemberChange={openMember}
+          />
+          <YearPackDialog
+            memberId={isFilteredView ? viewUserId : undefined}
+            viewerId={user?.id}
+            memberName={isFilteredView ? viewUserDisplayName : undefined}
+          />
+          {(!isFilteredView || isLeaderOrAdmin) && (
+            <Button variant="outline" size="sm" onClick={handleUpload}>
+              <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+              {isFilteredView ? "Import for member" : "Import Tickets"}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {kpiLoading ? (
+        <LoadingState />
+      ) : kpiError ? (
+        <p role="alert" className="text-muted-foreground">
+          Failed to load ticket performance.
+        </p>
+      ) : !hasData ? (
+        <>
           <SharedEmptyState
             icon={Ticket}
-            title={isFilteredView ? "No KPI data for this member" : "No ticket data imported yet"}
+            title={
+              isFilteredView ? "No ticket data for this member" : "No ticket data imported yet"
+            }
             description={
               isFilteredView
-                ? "This member has no ticket KPI data for the selected month. Try a different month or check back after they import."
-                : "Import your ticket data to see KPIs, trends, and analytics on this dashboard."
+                ? "This member has no ticket KPI data for the selected period. Choose another month or year."
+                : "Choose another month or year, or import tickets for this period."
             }
             action={
               isFilteredView ? (
@@ -150,80 +276,29 @@ export const TicketKPIDashboardPage: React.FC = () => {
               )
             }
           />
-        ) : (
-          <>
-            <TicketKPIStats
-              total={stats.total}
-              closed={stats.closed}
-              avgRes={stats.avgRes}
-              sla={stats.sla}
-              p50={stats.p50}
-              p90={stats.p90}
-              comparison={stats.comparison}
-            />
-
-            <KPITrendChart title="12-Month Trend" data={trendChartData} gradientId="ticketsGrad" />
-
-            <BreakdownSection
-              data={categoryData}
-              group={breakdownGroup}
-              clientId={breakdownClient}
-              onGroupChange={setBreakdownGroup}
-              onClientChange={setBreakdownClient}
-            />
-
-            {!isFilteredView && <TicketKPIRecentUploads batches={batches} />}
-
-            <TicketKPIFieldBreakdowns breakdowns={extraBreakdowns} />
-
-            {/* Month/Year toggle for ticket records */}
-            <div className="flex items-center gap-2">
-              <Button
-                variant={viewMode === "month" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setViewMode("month")}
-              >
-                Monthly
-              </Button>
-              <Button
-                variant={viewMode === "year" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setViewMode("year")}
-              >
-                Yearly
-              </Button>
-              {viewMode === "year" && (
-                <Select
-                  value={String(selectedYear)}
-                  onValueChange={(v) => setSelectedYear(Number(v))}
-                >
-                  <SelectTrigger className="w-[120px]">
-                    <SelectValue>{String(selectedYear)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {yearOptions.map((y) => (
-                      <SelectItem key={y} value={String(y)}>
-                        {y}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-
-            <MemberTicketRecordsTable
-              month={viewMode === "month" ? selectedMonth : undefined}
-              year={viewMode === "year" ? selectedYear : undefined}
-              userId={isFilteredView ? viewUserId : user?.id}
-            />
-          </>
-        )}
-
-        <TicketKPIEvidenceSection
-          month={selectedMonth}
-          userId={isFilteredView ? viewUserId : undefined}
-        />
-      </div>
+          <TicketKPIEvidenceSection
+            key={effectiveUserId}
+            month={selectedMonth}
+            userId={isFilteredView ? viewUserId : undefined}
+          />
+        </>
+      ) : (
+        <>
+          <TicketKPIStats {...stats} />
+          <KPITrendChart
+            title={viewMode === "year" ? `${selectedYear} Ticket Trend` : "12-Month Trend"}
+            data={trendChartData}
+            gradientId="ticketsGrad"
+            showValues
+          />
+          <DashboardWorkspace
+            key={effectiveUserId}
+            {...dashboard}
+            effectiveUserId={effectiveUserId}
+            extraBreakdowns={extraBreakdowns}
+          />
+        </>
+      )}
     </PageShell>
   );
 };

@@ -38,7 +38,7 @@ export interface UseHoursLogWorkspaceOptions<T> {
   onScopeReset?: () => void;
 }
 
-export function roundHours(value: number): number {
+function roundHours(value: number): number {
   return Math.round(value * 100) / 100;
 }
 

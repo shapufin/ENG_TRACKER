@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { downloadBlobResponse } from "@/lib/download";
-import { downloadYearPack } from "./yearPackService";
+import { downloadYearPack, yearPackErrorMessage } from "./yearPackService";
 
 vi.mock("@/lib/api", () => ({ default: { get: vi.fn() } }));
 vi.mock("@/lib/download", async (importOriginal) => ({
@@ -46,5 +46,25 @@ describe("downloadYearPack", () => {
     await downloadYearPack(2025, "pdf");
 
     expect(vi.mocked(api.get).mock.calls[0][1]?.params).toEqual({ year: 2025, file: "pdf" });
+  });
+
+  it("gives a standalone PDF one render's timeout, not the archive's", async () => {
+    await downloadYearPack(2025, "pdf");
+
+    expect(vi.mocked(api.get).mock.calls[0][1]?.timeout).toBe(60_000);
+  });
+});
+
+describe("yearPackErrorMessage", () => {
+  it.each([502, 503, 504])("tells the user to retry when the PDF service answers %i", async (status) => {
+    await expect(yearPackErrorMessage({ response: { status } })).resolves.toBe(
+      "PDF service is busy or unavailable, try again in a minute"
+    );
+  });
+
+  it("keeps the generic message for other failures", async () => {
+    await expect(yearPackErrorMessage({ response: { status: 500 } })).resolves.toMatch(
+      /couldn't prepare your download/
+    );
   });
 });

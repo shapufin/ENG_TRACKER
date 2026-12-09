@@ -155,15 +155,21 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
             raise ValidationError({
                 'detail': 'Query params assignment and year are required integers.',
             })
+        assignment = self._pack_assignment(request.user, assignment_id)
+        return Response(self._pack_data(assignment, year))
+
+    @staticmethod
+    def _pack_assignment(user, assignment_id):
         try:
             assignment = HbprAlbanianTlAssignment.objects.select_related(
                 'hbpr', 'albanian_tl').get(pk=assignment_id)
         except HbprAlbanianTlAssignment.DoesNotExist:
             raise PermissionDenied('You cannot read this evidence pack.')
-        user = request.user
         if not is_staff_user(user) and user.id not in (
             assignment.hbpr_id, assignment.albanian_tl_id
         ):
             raise PermissionDenied('You cannot read this evidence pack.')
-        return Response(
-            build_year_end_pack(assignment, year, self._scoped_queryset()))
+        return assignment
+
+    def _pack_data(self, assignment, year):
+        return build_year_end_pack(assignment, year, self._scoped_queryset())

@@ -4,9 +4,9 @@ from datetime import date
 from unittest import mock
 
 from django.core.management import call_command
+from django.http import HttpResponse
 from django.test import SimpleTestCase, TestCase
 from openpyxl import load_workbook
-from pypdf import PdfReader
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.permissions.models import Role, UserRole
@@ -18,8 +18,9 @@ from .report_kpis import kpi_rows, status_for
 from .models import Absence, PIPRecord
 from .services import build_scorecard
 from .test_tl_scorecard_hbpr import HbprScorecardBase
-from .testing import make_user as _make_user
+from .testing import make_user as _make_user, payload_text, report_payload
 from .viewsets import TLScorecardViewSet
+from .viewsets import scorecard as scorecard_views
 
 XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 SHEETS = ['Summary', 'Trend', 'Governance', 'HBPR partnership log']
@@ -28,10 +29,6 @@ SHEETS = ['Summary', 'Trend', 'Governance', 'HBPR partnership log']
 def _assign_tl_role(user, code='italian_tl'):
     role, _ = Role.objects.get_or_create(code=code, defaults={'name': code})
     UserRole.objects.get_or_create(user=user, role=role, defaults={'is_active': True})
-
-
-def _pdf_text(content):
-    return ' '.join(page.extract_text() for page in PdfReader(io.BytesIO(content)).pages)
 
 
 def _find_row(ws, label, column=2):
@@ -58,16 +55,26 @@ class SummaryExportFormatTests(TestCase):
         force_authenticate(request, user=self.leader)
         return TLScorecardViewSet.as_view({'get': 'export'})(request)
 
-    def test_pdf_branch_returns_a_pdf_attachment(self):
-        resp = self._get({'file_format': 'pdf'})
+    def _pdf_response(self, params):
+        # The adapter hands the PDF branch to the shared renderer; capture what it asks for.
+        pdf = HttpResponse(b'%PDF-1.7', content_type='application/pdf')
+        with mock.patch.object(scorecard_views, 'render_pdf_export', return_value=pdf) as render:
+            return self._get({'file_format': 'pdf', **params}), render
+
+    def test_pdf_branch_delegates_to_the_shared_renderer(self):
+        resp, render = self._pdf_response({'month': '2026-09-15'})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp['Content-Type'], 'application/pdf')
         self.assertTrue(resp.content.startswith(b'%PDF'))
-        month = date.today().strftime('%Y-%m')
-        self.assertIn(
-            f'attachment; filename="tl_scorecard_leader_formats_{month}.pdf"',
-            resp['Content-Disposition'],
+        render.assert_called_once_with(
+            self.leader, 'tl_scorecard.report',
+            {'month': '2026-09-01', 'scope': 'month', 'leader_id': None},
         )
+
+    def test_pdf_branch_passes_an_empty_leader_id_as_unset(self):
+        resp, render = self._pdf_response({'leader_id': ''})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(render.call_args.args[2]['leader_id'])
 
     def test_xlsx_is_the_default_and_the_explicit_choice(self):
         for params in ({}, {'file_format': 'xlsx'}):
@@ -199,12 +206,10 @@ class SummaryExportFormatTests(TestCase):
         self.assertEqual(missed_row[1], '—')
         self.assertEqual(missed_row[2], '—')
 
-    def test_pdf_export_contains_meetings_column_header_and_cover_phrase(self):
-        resp = self._get({'file_format': 'pdf'})
-        self.assertEqual(resp.status_code, 200)
-        text = _pdf_text(resp.content)
-        self.assertIn('onboarding 1-on-1s within 14 days', text)
-        self.assertIn('Onboarding 1-on-1s', text)
+    def test_pdf_payload_carries_the_onboarding_kpi_and_trend_column(self):
+        payload = report_payload(self.leader)
+        self.assertIn('Onboarding 1-on-1s within 14 days', [row['metric'] for row in payload['kpis']])
+        self.assertIn('onboarding_pct', payload['scorecard']['meetings'])
 
     def test_unknown_file_format_is_rejected(self):
         resp = self._get({'file_format': 'docx'})
@@ -228,25 +233,104 @@ class SummaryExportFormatTests(TestCase):
                 self.assertEqual(months, 6)
                 self.assertIn('tl_scorecard_leader_formats_2026-09.xlsx', resp['Content-Disposition'])
 
-    def test_year_scope_covers_january_through_the_selected_month(self):
+    def test_year_scope_covers_the_full_calendar_year(self):
         for file_format in ('xlsx', 'pdf'):
             with self.subTest(file_format=file_format):
+                if file_format == 'pdf':
+                    with mock.patch.object(
+                        scorecard_views, 'scorecard_trend', wraps=scorecard_views.scorecard_trend
+                    ) as trend:
+                        payload = report_payload(self.leader, month='2026-09-15', scope='year')
+                    self.assertEqual(trend.call_args.args[1], 12)
+                    self.assertEqual(len(payload['trend']), 12)
+                    continue
                 resp, months = self._trend_months(
                     {'month': '2026-09-15', 'scope': 'year', 'file_format': file_format}
                 )
-                self.assertEqual(months, 9)
+                self.assertEqual(months, 12)
                 self.assertIn(
                     f'tl_scorecard_year_leader_formats_2026.{file_format}', resp['Content-Disposition']
                 )
 
         wb = load_workbook(io.BytesIO(self._get({'month': '2026-09-15', 'scope': 'year'}).content))
         months = [row[0] for row in wb['Trend'].iter_rows(min_row=5, values_only=True) if row[0]]
-        self.assertEqual(len(months), 9)
+        self.assertEqual(len(months), 12)
+
+    def test_year_scope_summary_uses_the_full_year_targets_and_label(self):
+        wb = load_workbook(io.BytesIO(self._get({'month': '2026-09-15', 'scope': 'year'}).content))
+        row = _find_row(wb['Summary'], 'Management reviews (YTD, pro-rata of 12/year)')
+        self.assertEqual(row[3].value, 12)
+        payload = report_payload(self.leader, month='2026-09-15', scope='year')
+        self.assertIn('Full year 2026', payload['period'])
+        self.assertEqual(
+            next(r for r in payload['kpis'] if r['metric'].startswith('Management reviews'))['target'], 12,
+        )
+
+    def test_contributed_rows_appear_in_both_formats_for_the_leader(self):
+        from core.utils import export_sections
+
+        def contributor(leader, month, scope):
+            return [{'area': 'Engagement', 'metric': 'Contributed metric', 'value': 7,
+                     'kind': 'count', 'target': None, 'status': '—'}]
+
+        export_sections.register('contributor_test', contributor)
+        try:
+            wb = load_workbook(io.BytesIO(self._get({'file_format': 'xlsx'}).content))
+            self.assertEqual(_find_row(wb['Summary'], 'Contributed metric')[2].value, 7)
+            self.assertIn('Contributed metric', [row['metric'] for row in report_payload(self.leader)['kpis']])
+        finally:
+            export_sections.unregister('contributor_test')
 
     def test_unknown_scope_is_rejected(self):
         resp = self._get({'scope': 'quarter'})
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.data, {'error': 'scope must be "month" or "year"'})
+
+
+def _month_point(month, *, leave, ot, one_on_one, syncs=0, pending=0, onboarding=(0, 0)):
+    return {
+        'month': month,
+        'leave': {'decided_count': leave[0], 'within_2_days': leave[1],
+                  'pct_within_2_days': None, 'pending_at_month_end': pending},
+        'overtime': {'decided_count': ot[0], 'within_sla': ot[1], 'avg_turnaround_days': ot[2],
+                     'pct_within_sla': None},
+        'meetings': {'one_on_one_compliant': one_on_one[0], 'one_on_one_eligible': one_on_one[1],
+                     'one_on_one_compliance_pct': None, 'tl_sync_count': syncs,
+                     'team_meetings_held': 0, 'team_meetings_with_hrbp': 0,
+                     'team_meeting_notes_within_24h': 0,
+                     'onboarding_due': onboarding[0], 'onboarding_done': onboarding[1],
+                     'onboarding_pct': None},
+        'review_deliveries_ytd': 0, 'tl_sync_ytd': 0,
+    }
+
+
+class YearSummaryTests(SimpleTestCase):
+    def test_counts_are_summed_and_percentages_recomputed(self):
+        from .report_kpis import year_summary
+
+        points = [
+            _month_point('2026-01-01', leave=(4, 3), ot=(2, 1, 1.0), one_on_one=(3, 4), syncs=1),
+            _month_point('2026-02-01', leave=(2, 1), ot=(2, 2, 3.0), one_on_one=(1, 4), syncs=2),
+        ]
+        summary = year_summary(points)
+        self.assertEqual(summary['leave']['decided_count'], 6)
+        self.assertEqual(summary['leave']['pct_within_2_days'], 66.7)
+        self.assertEqual(summary['overtime']['pct_within_sla'], 75.0)
+        self.assertEqual(summary['overtime']['avg_turnaround_days'], 2.0)
+        self.assertEqual(summary['meetings']['one_on_one_compliance_pct'], 50.0)
+        self.assertEqual(summary['meetings']['tl_sync_count'], 3)
+
+    def test_point_in_time_values_come_from_the_last_month(self):
+        from .report_kpis import year_summary
+
+        points = [
+            _month_point('2026-01-01', leave=(0, 0), ot=(0, 0, None), one_on_one=(0, 0), pending=5),
+            _month_point('2026-12-01', leave=(0, 0), ot=(0, 0, None), one_on_one=(0, 0), pending=1),
+        ]
+        summary = year_summary(points)
+        self.assertEqual(summary['leave']['pending_at_month_end'], 1)
+        self.assertEqual(summary['month'], '2026-12-01')
+        self.assertIsNone(summary['leave']['pct_within_2_days'])
 
 
 class WorkbookFormulaSafetyTests(TestCase):
@@ -331,12 +415,18 @@ class HbprExportFormatTests(HbprScorecardBase):
         ]
         self.assertFalse(any('!$B$' in f for f in refs), f'Masked col B plotted: {refs}')
 
+    def _payload(self, user=None):
+        return report_payload(user or self.hbpr, leader_id=self.tl.id)
+
     def test_pdf_never_contains_the_leaders_one_to_one_percentage(self):
-        resp = self._export('pdf')
-        self.assertEqual(resp.status_code, 200)
-        text = _pdf_text(resp.content)
-        self.assertIn('Meetings & reviews', text)
-        self.assertNotIn(f'{self.expected_pct}%', text)
+        payload = self._payload()
+        rows = {row['metric']: row for row in payload['kpis']}
+        self.assertIn('1:1 compliance', rows)
+        self.assertIsNone(payload['scorecard']['meetings']['one_on_one_compliance_pct'])
+        self.assertIsNone(rows['1:1 compliance']['value'])
+        for point in payload['trend']:
+            self.assertIsNone(point['meetings']['one_on_one_compliance_pct'])
+        self.assertNotIn(f'{self.expected_pct}', payload_text(payload).replace('"one_on_one_compliance_pct": null', ''))
 
     def test_governance_is_limited_to_hbpr_scoped_subjects(self):
         ex_member = _make_user('ex_member_formats', first_name='Former', last_name='Colleague')
@@ -350,24 +440,23 @@ class HbprExportFormatTests(HbprScorecardBase):
         self.assertNotIn('ex_member_formats', governance_text)
         self.assertIn(self.member.username, governance_text)
 
-        pdf_text = _pdf_text(self._export('pdf').content)
+        pdf_text = payload_text(self._payload()['governance'])
         self.assertNotIn('ex_member_formats', pdf_text)
         self.assertIn(self.member.username, pdf_text)
 
     def test_hbpr_export_has_no_onboarding_text_anywhere(self):
-        for fmt in ('xlsx', 'pdf'):
-            resp = self._export(fmt)
-            self.assertEqual(resp.status_code, 200)
-            if fmt == 'xlsx':
-                wb = load_workbook(io.BytesIO(resp.content))
-                for name in wb.sheetnames:
-                    for row in wb[name].iter_rows(values_only=True):
-                        for cell in row:
-                            if cell:
-                                self.assertNotIn('onboarding', str(cell).lower())
-            else:
-                text = _pdf_text(resp.content)
-                self.assertNotIn('onboarding', text.lower())
+        resp = self._export('xlsx')
+        self.assertEqual(resp.status_code, 200)
+        wb = load_workbook(io.BytesIO(resp.content))
+        for name in wb.sheetnames:
+            for row in wb[name].iter_rows(values_only=True):
+                for cell in row:
+                    if cell:
+                        self.assertNotIn('onboarding', str(cell).lower())
+        # The PDF renders from this payload; it must not carry any onboarding data either.
+        payload = self._payload()
+        self.assertNotIn('onboarding', ' '.join(row['metric'] for row in payload['kpis']).lower())
+        self.assertNotIn('onboarding', payload_text(payload['governance']).lower())
 
 
 class ReportKpiStatusTests(SimpleTestCase):
@@ -490,6 +579,9 @@ class PipSharedNotesAndPdfEvidenceTests(HbprScorecardBase):
         force_authenticate(request, user=user)
         return TLScorecardViewSet.as_view({'get': 'export'})(request)
 
+    def _payload_text(self, user):
+        return payload_text(report_payload(user, leader_id=self.tl.id))
+
     def test_shared_pip_notes_reach_leader_and_hbpr_xlsx_but_private_notes_never(self):
         for user in (self.tl, self.hbpr):
             wb = load_workbook(io.BytesIO(self._export(user, 'xlsx').content))
@@ -500,13 +592,13 @@ class PipSharedNotesAndPdfEvidenceTests(HbprScorecardBase):
 
     def test_leader_pdf_prints_full_stage_summary_and_goal_titles(self):
         # The summary wraps inside its cell, so compare on whitespace-normalised text.
-        text = ' '.join(_pdf_text(self._export(self.tl, 'pdf').content).split())
+        text = self._payload_text(self.tl)
         self.assertIn('Agreed review summary text', text)
         self.assertIn('Reduce backlog', text)
         self.assertIn('Shared target', text)
 
     def test_hbpr_pdf_never_prints_stage_summary_or_private_notes(self):
-        text = _pdf_text(self._export(self.hbpr, 'pdf').content)
+        text = self._payload_text(self.hbpr)
         self.assertNotIn('Agreed review summary text', text)
         self.assertNotIn('Private PIP evidence', text)
 
@@ -524,8 +616,12 @@ class PipSharedNotesAndPdfEvidenceTests(HbprScorecardBase):
         self.assertIn('Team meetings held', headers)
         self.assertIn('Pro-rata target', headers)
 
-    def test_pdf_export_contains_redesigned_chart_titles(self):
-        text = ' '.join(_pdf_text(self._export(self.tl, 'pdf').content).split())
-        self.assertIn('Monthly Meeting Cadence', text)
-        self.assertIn('Management Reviews (YTD) vs Pro-rata Target', text)
-        self.assertIn('Seniority Mix', text)
+    def test_pdf_payload_feeds_the_redesigned_charts(self):
+        # Chart titles are the print page's own text (frontend/src/export); the payload
+        # must carry the series they plot: meetings per month, reviews vs target, seniority.
+        payload = report_payload(self.tl, leader_id=self.tl.id)
+        self.assertEqual(len(payload['review_targets']), len(payload['trend']))
+        for point in payload['trend']:
+            self.assertIn('team_meetings_held', point['meetings'])
+            self.assertIn('review_deliveries_ytd', point)
+        self.assertIn('seniority', payload_text(payload['scorecard']).lower())

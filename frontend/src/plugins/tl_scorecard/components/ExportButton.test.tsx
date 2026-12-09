@@ -3,10 +3,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ExportButton } from "./ExportButton";
 import { tlScorecardService } from "../services/tlScorecardService";
 import { downloadBlobResponse } from "@/lib/download";
+import { exportService } from "@/services/exportService";
 
 vi.mock("../services/tlScorecardService", () => ({
   tlScorecardService: { exportSummary: vi.fn() },
 }));
+vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: vi.fn() } }));
 
 vi.mock("@/lib/download", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/download")>()),
@@ -33,50 +35,75 @@ describe("ExportButton", () => {
   });
 
   it("exports the PDF report from the menu", async () => {
-    exportSummary.mockResolvedValue({ data: new Blob() } as never);
+    vi.mocked(exportService.renderPdf).mockResolvedValue({
+      blob: new Blob(),
+      filename: "month.pdf",
+    });
     render(<ExportButton month="2026-10-01" leaderId={7} />);
     openTrigger(screen.getByRole("button", { name: "Export Summary" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "PDF report — this month" }));
     await waitFor(() =>
-      expect(exportSummary).toHaveBeenCalledWith("2026-10-01", 7, "pdf", "month")
+      expect(exportService.renderPdf).toHaveBeenCalledWith("tl_scorecard.report", {
+        month: "2026-10-01",
+        leader_id: 7,
+        scope: "month",
+      })
     );
   });
 
   it.each([
     ["Excel — full year", "xlsx"],
     ["PDF report — full year", "pdf"],
-  ])("exports %s from January through the viewed month", async (label, format) => {
+  ])("exports %s for the whole year of the viewed month", async (label, format) => {
     exportSummary.mockResolvedValue({ data: new Blob() } as never);
+    vi.mocked(exportService.renderPdf).mockResolvedValue({
+      blob: new Blob(),
+      filename: "tl-scorecard-year-2026.pdf",
+    });
     render(<ExportButton month="2026-10-01" leaderId={7} />);
     openTrigger(screen.getByRole("button", { name: "Export Summary" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: label }));
-    await waitFor(() =>
-      expect(exportSummary).toHaveBeenCalledWith("2026-10-01", 7, format, "year")
-    );
-    // Without a readable Content-Disposition the fallback names the year, not the month.
-    expect(downloadBlobResponse).toHaveBeenCalledWith(
-      expect.anything(),
-      `tl-scorecard-year-2026.${format}`
-    );
+    await waitFor(() => {
+      if (format === "pdf") {
+        expect(exportService.renderPdf).toHaveBeenCalledWith("tl_scorecard.report", {
+          month: "2026-10-01",
+          leader_id: 7,
+          scope: "year",
+        });
+      } else {
+        expect(exportSummary).toHaveBeenCalledWith("2026-10-01", 7, format, "year");
+      }
+      expect(downloadBlobResponse).toHaveBeenCalledWith(
+        expect.anything(),
+        `tl-scorecard-year-2026.${format}`
+      );
+    });
   });
 
   it("renders an icon-only toolbar button that opens the same menu", async () => {
-    exportSummary.mockResolvedValue({ data: new Blob() } as never);
+    vi.mocked(exportService.renderPdf).mockResolvedValue({
+      blob: new Blob(),
+      filename: "month.pdf",
+    });
     render(<ExportButton month="2026-10-01" iconOnly />);
     const button = screen.getByRole("button", { name: "Export summary" });
     expect(button).toHaveAttribute("title", "Export summary");
     openTrigger(button);
     fireEvent.click(await screen.findByRole("menuitem", { name: "PDF report — this month" }));
     await waitFor(() =>
-      expect(exportSummary).toHaveBeenCalledWith("2026-10-01", undefined, "pdf", "month")
+      expect(exportService.renderPdf).toHaveBeenCalledWith("tl_scorecard.report", {
+        month: "2026-10-01",
+        leader_id: undefined,
+        scope: "month",
+      })
     );
   });
 
   it("names the download after the server's Content-Disposition filename", async () => {
-    exportSummary.mockResolvedValue({
-      data: new Blob(),
-      headers: { "content-disposition": 'attachment; filename="tl_scorecard_lead_2026-10.pdf"' },
-    } as never);
+    vi.mocked(exportService.renderPdf).mockResolvedValue({
+      blob: new Blob(),
+      filename: "tl_scorecard_lead_2026-10.pdf",
+    });
     render(<ExportButton month="2026-10-01" />);
     openTrigger(screen.getByRole("button", { name: "Export Summary" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "PDF report — this month" }));

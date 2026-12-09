@@ -21,6 +21,7 @@ describe("KPITrendChart", () => {
   it("renders title and chart", () => {
     const { container } = render(<KPITrendChart title="Trend" data={data} gradientId="myGrad" />);
     expect(screen.getByText("Trend")).toBeInTheDocument();
+    expect(screen.queryByText("Trend data")).toBeNull();
     expect(container.querySelector('[class*="h-80"]')).toBeInTheDocument();
   });
 
@@ -43,5 +44,18 @@ describe("KPITrendChart", () => {
   it("renders empty chart", () => {
     render(<KPITrendChart title="Empty" data={[]} />);
     expect(screen.getByText("Empty")).toBeInTheDocument();
+  });
+  it("offers the same trend data as a keyboard-accessible disclosure when opted in", () => {
+    const { container } = render(
+      <KPITrendChart
+        title="Trend"
+        data={[{ month: "2026-04", tickets: 4, avgHours: 2 }]}
+        showValues
+      />
+    );
+    const toggle = screen.getByText("Trend data", { selector: "summary" });
+    const summary = "Apr '26: 4 tickets, average 2 hours";
+    expect(toggle.closest("details")).toHaveTextContent(summary);
+    expect(container.querySelector("p.sr-only")).toHaveTextContent(summary);
   });
 });

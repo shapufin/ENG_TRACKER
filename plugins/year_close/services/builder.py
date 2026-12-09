@@ -386,10 +386,14 @@ def _payslip_name(line) -> str:
 def _write_zip(target: Path, members: dict[str, bytes]) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_suffix(target.suffix + '.part')
-    with zipfile.ZipFile(part, 'w', zipfile.ZIP_DEFLATED) as archive:
-        for name, payload in members.items():
-            archive.writestr(name, payload)
-    part.replace(target)
+    try:
+        with zipfile.ZipFile(part, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for name, payload in members.items():
+                archive.writestr(name, payload)
+        part.replace(target)
+    finally:
+        # A write that raised leaves a half-written .part; after a successful rename it is gone already.
+        part.unlink(missing_ok=True)
 
 
 def _manifest_payload(year: int, files: dict[str, bytes], warnings: list[str], extra: dict) -> bytes:
@@ -409,6 +413,15 @@ def _manifest_payload(year: int, files: dict[str, bytes], warnings: list[str], e
         },
     }
     return json.dumps(manifest, indent=2, sort_keys=True).encode('utf-8')
+
+
+def _require_renderer() -> None:
+    """Fail the file fast when the PDF renderer is down, before any render is attempted."""
+    from core.utils.pdf_render import renderer_healthy
+    from plugins.payroll.services.export_service import YearCloseRenderError
+
+    if not renderer_healthy():
+        raise YearCloseRenderError(None, 'The PDF renderer is unavailable; payslips cannot be rendered.')
 
 
 def build_bundle(year: int, bundle: dict, warnings: list[str]) -> tuple[Path, dict]:
@@ -433,15 +446,17 @@ def build_bundle(year: int, bundle: dict, warnings: list[str]) -> tuple[Path, di
     from .readiness import payroll_available
 
     if payroll_available():
-        from plugins.payroll.services.export_service import generate_payslip_pdf
+        from plugins.payroll.services.export_service import generate_payslip_pdfs
 
-        for line in _finalized_lines(year, bundle['member_ids']):
-            stream = generate_payslip_pdf(line)
-            name = _payslip_name(line)
-            if name in files:
-                raise ValueError(f'Two payslips would share the name {name}.')
-            files[name] = stream.read() if hasattr(stream, 'read') else bytes(stream)
-            payslips += 1
+        lines = _finalized_lines(year, bundle['member_ids'])
+        names = {line.pk: _payslip_name(line) for line in lines}
+        if len(set(names.values())) != len(lines):
+            raise ValueError('Two payslips would share one file name.')
+        if lines:
+            _require_renderer()
+            for line_id, pdf in generate_payslip_pdfs(lines).items():
+                files[names[line_id]] = pdf
+                payslips += 1
     counts['payslips'] = payslips
 
     files['MANIFEST.json'] = _manifest_payload(
@@ -477,9 +492,12 @@ def build_company(year: int, warnings: list[str]) -> tuple[Path, dict]:
         )
 
     if PayrollRun is not None:
-        for run in PayrollRun.objects.filter(year=year, status='finalized').order_by('month'):
+        runs = list(PayrollRun.objects.filter(year=year, status='finalized').order_by('month'))
+        if runs:
+            _require_renderer()
+        for run in runs:
             files[f'payroll/{run.month:02d}_payroll.xlsx'] = generate_payroll_excel(run).read()
-            files[f'payroll/{run.month:02d}_payroll.pdf'] = generate_payroll_pdf(run).read()
+            files[f'payroll/{run.month:02d}_payroll.pdf'] = generate_payroll_pdf(run, retry=True).read()
             months += 1
 
     files['year_summary.xlsx'] = _year_summary(year)

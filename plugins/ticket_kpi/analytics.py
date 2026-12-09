@@ -33,6 +33,92 @@ FIELD_BREAKDOWN_MAX_DISTINCT = 200
 STANDARD_BREAKDOWN_FIELDS = ('status', 'priority', 'category', 'assignee', 'requester')
 
 
+def active_tickets(user, **period):
+    return NormalizedTicket.objects.filter(batch__user=user, batch__is_overridden=False, **period)
+
+
+def _resolution_percentiles(sorted_hours):
+    size = len(sorted_hours)
+    return {
+        f'p{percentile}_resolution_hours': (
+            round(sorted_hours[min(size * percentile // 100, size - 1)], 2) if size else None
+        )
+        for percentile in (50, 75, 90)
+    }
+
+
+class _PeriodTotals:
+    def __init__(self):
+        self.total = 0
+        self.statuses = Counter()
+        self.categories = Counter()
+        self.priorities = Counter()
+        self.resolution_hours = []
+        self.known_sla = 0
+        self.breaches = 0
+
+    def add(self, status, category, priority, resolution_hours, sla_breached):
+        self.total += 1
+        if status:
+            self.statuses[status] += 1
+        self.categories[category or 'Uncategorized'] += 1
+        self.priorities[priority or 'Unspecified'] += 1
+        if resolution_hours is not None:
+            self.resolution_hours.append(resolution_hours)
+        if sla_breached is not None:
+            self.known_sla += 1
+            self.breaches += int(sla_breached)
+
+    def as_dict(self):
+        hours = sorted(self.resolution_hours)
+        grouped = Counter()
+        for status, count in self.statuses.items():
+            grouped[status_group(status)] += count
+        return {
+            'has_data': self.total > 0,
+            'total_tickets': self.total,
+            'closed_tickets': grouped['closed'],
+            'open_tickets': grouped['open'],
+            'avg_resolution_hours': round(sum(hours) / len(hours), 2) if hours else None,
+            'min_resolution_hours': round(hours[0], 2) if hours else None,
+            'max_resolution_hours': round(hours[-1], 2) if hours else None,
+            **_resolution_percentiles(hours),
+            'sla_compliance_pct': (
+                round(100 * (self.known_sla - self.breaches) / self.known_sla, 1)
+                if self.known_sla else None
+            ),
+            'sla_breached_count': self.breaches,
+            'by_category': dict(self.categories),
+            'by_priority': dict(self.priorities),
+            'by_status': dict(self.statuses),
+        }
+
+
+def get_dashboard_year(user, year, client_id=None, group=None):
+    """Compute a full calendar year from active-batch tickets, with zero-filled months."""
+    tickets = active_tickets(user, batch__month__year=year)
+    if client_id is not None:
+        tickets = tickets.filter(batch__clients=client_id)
+    rows = tickets.order_by('batch__month').values_list(
+        'batch__month', 'status', 'category', 'priority', 'time_to_resolution_hours', 'sla_breached',
+    ).iterator(chunk_size=2000)
+    annual = _PeriodTotals()
+    monthly = [_PeriodTotals() for _ in range(12)]
+    for month, status, category, priority, hours, sla_breached in rows:
+        if group is None or status_group(status) == group:
+            monthly[month.month - 1].add(status, category, priority, hours, sla_breached)
+            annual.add(status, category, priority, hours, sla_breached)
+
+    return {
+        'year': year,
+        **annual.as_dict(),
+        'monthly_breakdown': [
+            {'month': f'{year:04d}-{month:02d}', **total.as_dict()}
+            for month, total in enumerate(monthly, start=1)
+        ],
+    }
+
+
 def _build_field_breakdowns(tickets) -> Dict[str, Dict[str, int]]:
     """
     Build dynamic breakdowns for all fields found in raw_data + standard fields.
@@ -141,10 +227,10 @@ def compute_monthly_kpi(user: User, month: datetime.date) -> Optional[MonthlyKPI
         resolution_values = sorted(
             resolved_tickets.values_list('time_to_resolution_hours', flat=True)
         )
-        n = len(resolution_values)
-        p50_resolution = round(resolution_values[int(n * 0.50)], 2)
-        p75_resolution = round(resolution_values[int(n * 0.75)], 2)
-        p90_resolution = round(resolution_values[min(int(n * 0.90), n - 1)], 2)
+        percentiles = _resolution_percentiles(resolution_values)
+        p50_resolution = percentiles['p50_resolution_hours']
+        p75_resolution = percentiles['p75_resolution_hours']
+        p90_resolution = percentiles['p90_resolution_hours']
 
     # SLA stats
     sla_known = tickets.filter(sla_breached__isnull=False)

@@ -24,26 +24,37 @@ export interface TicketSearchResult {
   batch_month: string;
 }
 
-export interface TicketOvertimeLink {
+interface TicketLink {
   id: number;
-  overtime_log: number;
   normalized_ticket: number;
   linked_by: number | null;
-  linked_by_username: string;
+  linked_by_username: string | null;
   linked_at: string;
   link_method: "manual" | "auto";
   review_status: "confirmed" | "pending" | "rejected";
   reviewed_by: number | null;
   reviewed_at: string | null;
   note: string;
-  overtime_user: string;
-  overtime_date: string;
-  overtime_hours: string;
-  overtime_client_name: string;
   ticket_id: string;
   ticket_title: string;
   ticket_status: string;
   batch_month: string;
+}
+
+export interface TicketOvertimeLink extends TicketLink {
+  overtime_log: number;
+  overtime_user: string;
+  overtime_date: string;
+  overtime_hours: string;
+  overtime_client_name: string;
+}
+
+export interface TicketStandbyLink extends TicketLink {
+  standby_log: number;
+  standby_user: string;
+  standby_date: string;
+  standby_hours: string;
+  standby_clients: { id: number; name: string; code: string }[];
 }
 
 export interface TicketImportBatch {
@@ -72,26 +83,34 @@ export interface BulkReviewResult {
   skipped: { batch_id: number; reason: string }[];
 }
 
-export interface MonthlyKPI {
-  id?: number;
+export interface PeriodKPI {
   has_data?: boolean;
-  month: string;
   total_tickets: number;
   closed_tickets: number;
   open_tickets: number;
-  avg_resolution_hours?: number;
-  min_resolution_hours?: number;
-  max_resolution_hours?: number;
-  p50_resolution_hours?: number;
-  p75_resolution_hours?: number;
-  p90_resolution_hours?: number;
-  sla_compliance_pct?: number;
+  avg_resolution_hours?: number | null;
+  min_resolution_hours?: number | null;
+  max_resolution_hours?: number | null;
+  p50_resolution_hours?: number | null;
+  p75_resolution_hours?: number | null;
+  p90_resolution_hours?: number | null;
+  sla_compliance_pct?: number | null;
   sla_breached_count: number;
   by_category: Record<string, number>;
   by_priority: Record<string, number>;
   by_status: Record<string, number>;
   field_breakdowns?: Record<string, Record<string, number>>;
   comparison?: MonthlyKPIComparison | null;
+}
+
+export interface MonthlyKPI extends PeriodKPI {
+  id?: number;
+  month: string;
+}
+
+export interface YearlyKPI extends PeriodKPI {
+  year: number;
+  monthly_breakdown: MonthlyKPI[];
 }
 
 /** Period-over-period comparison payload from the `compare_month` param. */
@@ -113,6 +132,32 @@ export interface MonthlyKPIComparison {
   sla_compliance_delta?: number | null;
 }
 
+export interface PreviewMonthSummary {
+  month: string;
+  row_count: number;
+  status: "ready" | "existing" | "reviewed";
+}
+
+export interface ImportBatchResponse {
+  batch_id?: number;
+  record_count?: number;
+  month?: string;
+  import_mode?: "single" | "multi";
+  imported_months?: Array<{
+    month: string;
+    batch_id: number;
+    record_count: number;
+  }>;
+  skipped_months?: Array<{
+    month: string;
+    row_count: number;
+    reason: "existing" | "reviewed";
+  }>;
+  unassigned_row_count?: number;
+  unassigned_rows?: string[];
+  parse_errors: string[];
+}
+
 export interface UploadPreview {
   total_records: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -126,6 +171,11 @@ export interface UploadPreview {
   errors: string[];
   has_existing_upload?: boolean;
   existing_record_count?: number;
+  can_override?: boolean;
+  import_mode?: "single" | "multi";
+  unassigned_row_count?: number;
+  unassigned_rows?: string[];
+  months?: PreviewMonthSummary[];
   profile_id?: number;
   /** The field_mapping actually used to build this preview — the profile's
    *  saved mapping merged with any field_mapping_overrides sent for this call. */
@@ -143,6 +193,8 @@ export interface AnalyzeResponse {
   };
   /** YYYY-MM-01, the majority month across the file's own detected dates. */
   suggested_month?: string;
+  detected_months?: Array<{ month: string; row_count: number }>;
+  unassigned_row_count?: number;
   /** Why a team export format was not recognised (sent only when no profile matched). */
   profile_hints?: { profile: string; reason: string }[];
 }
@@ -214,6 +266,7 @@ export interface TicketRecord {
   title: string;
   status: string;
   created_at: string | null;
+  opened_at: string | null;
   resolved_at: string | null;
   assignee: string;
   requester: string;
@@ -221,6 +274,10 @@ export interface TicketRecord {
   category: string;
   time_to_resolution_hours: number | null;
   sla_breached: boolean | null;
+  is_standby?: boolean | null;
+  business_duration_seconds: number | null;
+  standby_tagged: boolean;
+  standby_reasons: ("holiday" | "after_hours")[];
   /** open / closed / cancelled / other, decided by the server from the status wording. */
   status_group?: "open" | "closed" | "cancelled" | "other";
   /** Source column mapped to business_duration (seconds) on the import batch, if any. */
@@ -264,6 +321,7 @@ export interface TicketQueryFilters {
   requester?: string;
   search?: string;
   sla_breached?: boolean;
+  is_standby?: boolean;
   /** Dynamic field filters keyed by raw_data column name. */
   dynamicFields?: Record<string, string>;
 }

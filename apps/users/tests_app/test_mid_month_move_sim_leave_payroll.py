@@ -36,6 +36,7 @@ from apps.overtime.models import Client, OvertimeLog
 from apps.permissions.models import Role, UserRole
 from apps.plugins.models import PluginPermission
 from apps.standby.models import StandbyLog
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 from apps.users.models import ApprovalPeriodCloseMember, Team
 from apps.users.services.approval_periods import (
     clear_closed_year_cache,
@@ -810,8 +811,9 @@ class PayrollMoveTests(PayrollSimBase):
         net_before = line.net_pay
         self.move_lm(self.new_lm)
         self.assertEqual(self.get(f'{RUNS}{run.id}/payslip/', self.old_lm, line_id=line.id).status_code, 404)
-        self.assertEqual(self.get(f'{RUNS}{run.id}/payslip/', self.new_lm, line_id=line.id).status_code, 200)
-        self.assertEqual(self.get(f'{RUNS}{run.id}/payslip/', self.hr, line_id=line.id).status_code, 200)
+        with capture_pdf_renders():  # Chromium stand-in: the payslip is printed by the renderer
+            self.assertEqual(self.get(f'{RUNS}{run.id}/payslip/', self.new_lm, line_id=line.id).status_code, 200)
+            self.assertEqual(self.get(f'{RUNS}{run.id}/payslip/', self.hr, line_id=line.id).status_code, 200)
         # frozen: no way to regenerate, change or delete a finalized line
         self.assertEqual(self.post(f'{RUNS}{run.id}/generate_line/', self.new_lm, {'user_id': self.emp.id}).status_code, 400)
         self.assertEqual(self.post(f'{RUNS}{run.id}/generate/', self.staff, {}).status_code, 400)

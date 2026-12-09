@@ -64,7 +64,7 @@ def reviews_target(month: str | None, targets: dict | None = None) -> int:
     return per_year * date.fromisoformat(month).month // 12
 
 
-def kpi_rows(scorecard, *, include_restricted=True) -> list[dict]:
+def kpi_rows(scorecard, *, include_restricted=True, extra_rows=()) -> list[dict]:
     """Area | Metric | Value | Target | Status rows, in display order.
 
     ``kind`` tells the builders how to format ``value`` and ``target``:
@@ -72,6 +72,8 @@ def kpi_rows(scorecard, *, include_restricted=True) -> list[dict]:
     Rows without a target carry ``target=None`` and status ``—``.
     ``include_restricted=False`` drops the Leave, Overtime and Onboarding rows for a
     viewer those surfaces are denied to (HBPR-only).
+    ``extra_rows`` are rows another plugin contributed (see ``core.utils.export_sections``),
+    appended after the TL scorecard's own rows.
     """
     leave = scorecard['leave']
     meetings = scorecard['meetings']
@@ -117,13 +119,72 @@ def kpi_rows(scorecard, *, include_restricted=True) -> list[dict]:
             targets['promotion_pct']),
         row('Risk', 'Escalation risks', escalations, 'count', TARGETS['escalations']),
     ]
-    if include_restricted:
-        return rows
-    return [
-        r for r in rows
-        if r['area'] not in ('Leave', 'Overtime')
-        and r['metric'] != 'Onboarding 1-on-1s within 14 days'
-    ]
+    if not include_restricted:
+        rows = [
+            r for r in rows
+            if r['area'] not in ('Leave', 'Overtime')
+            and r['metric'] != 'Onboarding 1-on-1s within 14 days'
+        ]
+    return rows + list(extra_rows)
+
+
+def _year_total(points, block: str, key: str):
+    """Sum one count over the year's points; None when any point is masked."""
+    values = [point[block][key] for point in points]
+    return None if any(value is None for value in values) else sum(values)
+
+
+def _share(part, whole):
+    return round(part / whole * 100, 1) if whole else None
+
+
+def year_summary(points: list[dict]) -> dict:
+    """One scorecard for the full year: counts summed over the points (oldest
+    first), percentages recomputed from those sums, point-in-time values
+    (pending leave, YTD reviews, live governance) taken from the last point.
+    ``month`` stays the last point's, so the year reads as a full-year target."""
+    last = points[-1]
+    leave_decided = _year_total(points, 'leave', 'decided_count')
+    leave_within = _year_total(points, 'leave', 'within_2_days')
+    ot_decided = _year_total(points, 'overtime', 'decided_count')
+    ot_within = _year_total(points, 'overtime', 'within_sla')
+    ot_days = None if ot_decided is None else sum(
+        point['overtime']['avg_turnaround_days'] * point['overtime']['decided_count']
+        for point in points if point['overtime']['decided_count']
+    )
+    one_on_one = _year_total(points, 'meetings', 'one_on_one_compliant')
+    one_on_one_eligible = _year_total(points, 'meetings', 'one_on_one_eligible')
+    onboarding_due = _year_total(points, 'meetings', 'onboarding_due')
+    onboarding_done = _year_total(points, 'meetings', 'onboarding_done')
+    return {
+        **last,
+        'leave': {
+            **last['leave'],
+            'decided_count': leave_decided,
+            'within_2_days': leave_within,
+            'pct_within_2_days': None if leave_decided is None else _share(leave_within, leave_decided),
+        },
+        'overtime': {
+            **last['overtime'],
+            'decided_count': ot_decided,
+            'within_sla': ot_within,
+            'pct_within_sla': None if ot_decided is None else _share(ot_within, ot_decided),
+            'avg_turnaround_days': None if not ot_decided else round(ot_days / ot_decided, 1),
+        },
+        'meetings': {
+            **last['meetings'],
+            'one_on_one_compliant': one_on_one,
+            'one_on_one_eligible': one_on_one_eligible,
+            'one_on_one_compliance_pct': None if one_on_one is None else _share(one_on_one, one_on_one_eligible),
+            'tl_sync_count': _year_total(points, 'meetings', 'tl_sync_count'),
+            'team_meetings_held': _year_total(points, 'meetings', 'team_meetings_held'),
+            'team_meetings_with_hrbp': _year_total(points, 'meetings', 'team_meetings_with_hrbp'),
+            'team_meeting_notes_within_24h': _year_total(points, 'meetings', 'team_meeting_notes_within_24h'),
+            'onboarding_due': onboarding_due,
+            'onboarding_done': onboarding_done,
+            'onboarding_pct': None if onboarding_due is None else _share(onboarding_done, onboarding_due),
+        },
+    }
 
 
 def format_value(value, kind) -> str:

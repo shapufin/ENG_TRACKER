@@ -7,4 +7,6 @@ class EngagementConfig(AppConfig):
     verbose_name = 'TL Engagement Metrics Plugin'
 
     def ready(self):
-        pass
+        from .export_kinds import register
+
+        register()

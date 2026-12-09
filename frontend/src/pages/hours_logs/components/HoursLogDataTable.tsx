@@ -16,7 +16,7 @@ import {
   type HoursLogViewMode,
 } from "./useHoursLogWorkspace";
 
-export interface HoursLogWorkspaceToolbarConfig {
+interface HoursLogWorkspaceToolbarConfig {
   viewMode: HoursLogViewMode;
   onViewModeChange: (mode: HoursLogViewMode) => void;
   groupedCount: number;

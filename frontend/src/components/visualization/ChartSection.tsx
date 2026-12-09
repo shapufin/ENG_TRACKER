@@ -18,7 +18,7 @@ interface ChartSectionProps {
 }
 
 /** Capture anchor + card chrome for one chart in a visualization gallery.
- * `data-chart-section` is what `pdfExport.captureChartsToPdf` queries for.
+ * `data-chart-section` identifies the chart section (tests and e2e hooks).
  * The entrance animation lives on THIS wrapper (via the parent's
  * `staggerContainer`), so `GlassCard`'s own mount fade is turned off —
  * otherwise the two independent animations stack into a double-fade. */

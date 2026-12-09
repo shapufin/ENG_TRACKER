@@ -1,5 +1,5 @@
 import { currentBusinessYear } from "@/lib/date-format-utils";
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -47,7 +47,8 @@ import {
 } from "@/components/visualization/chart";
 import { ChartSection } from "@/components/visualization/ChartSection";
 import { usePermissions } from "@/context/PermissionContext";
-import { useAuth } from "@/hooks/useAuth";
+import { downloadBlobResponse } from "@/lib/download";
+import { exportService } from "@/services/exportService";
 import { staggerContainer } from "@/lib/motion";
 import { formatMonthTick } from "@/lib/monthOptions";
 import type { Scorecard } from "../types/tlScorecard";
@@ -118,30 +119,15 @@ const TLScorecardVisualization: React.FC = () => {
   });
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const galleryRef = useRef<HTMLDivElement>(null);
-  const { user } = useAuth();
 
   const handleExportPdf = async () => {
-    if (!galleryRef.current) return;
     setIsExporting(true);
     setExportError(null);
     try {
-      // Dynamic import: html2canvas + jspdf (via pdfExport) are a ~660KB
-      // chunk (2026-09-27 audit) — only fetched when the user actually
-      // exports, not on every visit to this page.
-      const { captureChartsToPdf } = await import("@/components/visualization/pdfExport");
-      const points = trendQuery.data ?? [];
-      const periodLabel = points.length
-        ? `${formatMonthTick(points[0].month)} – ${formatMonthTick(points[points.length - 1].month)}`
-        : undefined;
-      await captureChartsToPdf(galleryRef.current, {
-        title: "TL Scorecard — Visual Report",
-        filename: "tl-scorecard-visual.pdf",
-        generatedBy: user?.full_name,
-        periodLabel,
-      });
-    } catch {
-      setExportError("Couldn't generate the PDF. Check your connection and try again.");
+      const { blob, filename } = await exportService.renderPdf("tl_scorecard.visual", { year });
+      downloadBlobResponse(blob, filename);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Couldn't generate the PDF.");
     } finally {
       setIsExporting(false);
     }
@@ -256,7 +242,6 @@ const TLScorecardVisualization: React.FC = () => {
       }
     >
       <motion.div
-        ref={galleryRef}
         initial="hidden"
         animate="visible"
         variants={staggerContainer}

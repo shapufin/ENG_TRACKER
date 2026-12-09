@@ -80,6 +80,15 @@ def check_year_readiness(year: int) -> dict:
                 f'{draft_runs} draft payroll run(s) of {year} must be finalized or cancelled.'
             )
 
+        if PayrollRun.objects.filter(year=year, status='finalized').exists():
+            from core.utils.pdf_render import renderer_healthy
+
+            if not renderer_healthy():
+                blockers.append(
+                    f'The PDF renderer is unavailable (pdf_renderer_unavailable): the {year} payslips and '
+                    f'payroll PDFs cannot be rendered until the pdf-renderer service is healthy.'
+                )
+
         unpaid_rows: list[tuple[str, int, date]] = []
         for model, kind in ((OvertimeLog, 'overtime'), (StandbyLog, 'standby')):
             for user_id, day, period in model.objects.filter(

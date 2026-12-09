@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -27,7 +27,8 @@ import {
   type ChartConfig,
 } from "@/components/visualization/chart";
 import { ChartSection } from "@/components/visualization/ChartSection";
-import { useAuth } from "@/hooks/useAuth";
+import { downloadBlobResponse } from "@/lib/download";
+import { exportService } from "@/services/exportService";
 import { ScoreCompositionTrendChart } from "../components/ScoreCompositionTrendChart";
 import { RequestVolumeChart } from "../components/RequestVolumeChart";
 import { TeamComparisonChart } from "../components/TeamComparisonChart";
@@ -82,8 +83,6 @@ export const EngagementVisualizationPage: React.FC = () => {
     useEngagementMetrics(month);
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const galleryRef = useRef<HTMLDivElement>(null);
-  const { user } = useAuth();
 
   const scoreDelta = useMemo(() => {
     const scored = trend.filter((t) => t.engagement_score !== null);
@@ -94,23 +93,15 @@ export const EngagementVisualizationPage: React.FC = () => {
   }, [trend]);
 
   const handleExportPdf = async () => {
-    if (!galleryRef.current) return;
     setIsExporting(true);
     setExportError(null);
     try {
-      // Dynamic import: html2canvas + jspdf (via pdfExport) are a ~660KB
-      // chunk (2026-09-27 audit) — only fetched when the user actually
-      // exports, not on every visit to this page.
-      const { captureChartsToPdf } = await import("@/components/visualization/pdfExport");
-      const period = summary?.month ?? "latest";
-      await captureChartsToPdf(galleryRef.current, {
-        title: `TL Engagement — Visual Report (${period})`,
-        filename: `engagement_visual_${period}.pdf`,
-        generatedBy: user?.full_name,
-        periodLabel: period,
+      const { blob, filename } = await exportService.renderPdf("engagement.visual", {
+        month: summary?.month ?? month,
       });
-    } catch {
-      setExportError("Couldn't generate the PDF. Check your connection and try again.");
+      downloadBlobResponse(blob, filename);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Couldn't generate the PDF.");
     } finally {
       setIsExporting(false);
     }
@@ -193,7 +184,6 @@ export const EngagementVisualizationPage: React.FC = () => {
       }
     >
       <motion.div
-        ref={galleryRef}
         initial="hidden"
         animate="visible"
         variants={staggerContainer}

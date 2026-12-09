@@ -1,6 +1,6 @@
 import React from "react";
 import { KPICard } from "./KPICard";
-import { toneSurfaceClass, toneTextClass } from "@/components/ui/tone";
+import { GlassCard } from "@/components/ui/GlassCard";
 import { Ticket, Clock, CheckCircle, TrendingUp, Gauge } from "lucide-react";
 import type { MonthlyKPIComparison } from "../types/ticketKPI";
 
@@ -28,69 +28,73 @@ export const TicketKPIStats: React.FC<TicketKPIStatsProps> = ({
   p90,
   comparison,
 }) => (
-  <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
-    <KPICard
-      title="Total Tickets"
-      value={total}
-      subtitle="This month"
-      icon={Ticket}
-      iconWellClass={`border ${toneSurfaceClass.info}`}
-      iconColorClass={toneTextClass.info}
-      delta={comparison?.total_tickets_delta}
-      deltaLabel={`vs ${comparison?.month ?? "last month"}`}
-    />
-    <KPICard
-      title="Avg Resolution"
-      value={fmtHours(avgRes)}
-      subtitle="Per ticket"
-      icon={Clock}
-      iconWellClass={`border ${toneSurfaceClass.info}`}
-      iconColorClass={toneTextClass.info}
-      delta={comparison?.avg_resolution_delta}
-      deltaLabel={`vs ${comparison?.month ?? "last month"}`}
-      lowerIsBetter
-    />
-    <KPICard
-      title="Median (p50)"
-      value={fmtHours(p50)}
-      subtitle="Typical resolution"
-      icon={Gauge}
-      iconWellClass={`border ${toneSurfaceClass.accent}`}
-      iconColorClass={toneTextClass.accent}
-      delta={comparison?.p50_resolution_delta}
-      deltaLabel={`vs ${comparison?.month ?? "last month"}`}
-      lowerIsBetter
-    />
-    <KPICard
-      title="90th Percentile"
-      value={fmtHours(p90)}
-      subtitle="Worst-case tail"
-      icon={Gauge}
-      iconWellClass={`border ${toneSurfaceClass.accent}`}
-      iconColorClass={toneTextClass.accent}
-      delta={comparison?.p90_resolution_delta}
-      deltaLabel={`vs ${comparison?.month ?? "last month"}`}
-      lowerIsBetter
-    />
-    <KPICard
-      title="SLA Compliance"
-      value={fmtPct(sla)}
-      subtitle="On target"
-      icon={CheckCircle}
-      iconWellClass={`border ${toneSurfaceClass.success}`}
-      iconColorClass={toneTextClass.success}
-      delta={comparison?.sla_compliance_delta}
-      deltaLabel={`vs ${comparison?.month ?? "last month"}`}
-    />
-    <KPICard
-      title="Tickets Closed"
-      value={closed}
-      subtitle="This month"
-      icon={TrendingUp}
-      iconWellClass={`border ${toneSurfaceClass.success}`}
-      iconColorClass={toneTextClass.success}
-      delta={comparison?.closed_tickets_delta}
-      deltaLabel={`vs ${comparison?.month ?? "last month"}`}
-    />
-  </div>
+  <GlassCard className="@container" animateOnMount={false}>
+    <div className="bg-border grid grid-cols-1 gap-px @sm:grid-cols-2 @4xl:grid-cols-4">
+      <div className="bg-card min-w-0 space-y-3 p-4">
+        <KPICard
+          embedded
+          title="Total Tickets"
+          value={total}
+          subtitle="This month"
+          icon={Ticket}
+          delta={comparison?.total_tickets_delta}
+          deltaLabel={`vs ${comparison?.month ?? "last month"}`}
+        />
+        <KPICard
+          embedded
+          title="Tickets Closed"
+          value={closed}
+          subtitle="This month"
+          icon={TrendingUp}
+          delta={comparison?.closed_tickets_delta}
+          deltaLabel={`vs ${comparison?.month ?? "last month"}`}
+        />
+      </div>
+      <div className="bg-card min-w-0 p-4">
+        <KPICard
+          embedded
+          title="Avg Resolution"
+          value={fmtHours(avgRes)}
+          subtitle="Per ticket"
+          icon={Clock}
+          delta={comparison?.avg_resolution_delta}
+          deltaLabel={`vs ${comparison?.month ?? "last month"}`}
+          lowerIsBetter
+        />
+      </div>
+      <div className="bg-card min-w-0 space-y-3 p-4">
+        <KPICard
+          embedded
+          title="Median (p50)"
+          value={fmtHours(p50)}
+          subtitle="Typical resolution"
+          icon={Gauge}
+          delta={comparison?.p50_resolution_delta}
+          deltaLabel={`vs ${comparison?.month ?? "last month"}`}
+          lowerIsBetter
+        />
+        <KPICard
+          embedded
+          title="90th Percentile"
+          value={fmtHours(p90)}
+          subtitle="Worst-case tail"
+          icon={Gauge}
+          delta={comparison?.p90_resolution_delta}
+          deltaLabel={`vs ${comparison?.month ?? "last month"}`}
+          lowerIsBetter
+        />
+      </div>
+      <div className="bg-card min-w-0 p-4">
+        <KPICard
+          embedded
+          title="SLA Compliance"
+          value={fmtPct(sla)}
+          subtitle="On target"
+          icon={CheckCircle}
+          delta={comparison?.sla_compliance_delta}
+          deltaLabel={`vs ${comparison?.month ?? "last month"}`}
+        />
+      </div>
+    </div>
+  </GlassCard>
 );

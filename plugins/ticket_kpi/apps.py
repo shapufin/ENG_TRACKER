@@ -20,3 +20,7 @@ class TicketKPIConfig(AppConfig):
 
         overrides = settings.SPECTACULAR_SETTINGS.setdefault('ENUM_NAME_OVERRIDES', {})
         overrides['KPIEvidenceTypeEnum'] = f'{self.name}.models.KPIEvidence.EVIDENCE_TYPES'
+
+        from .export_kinds import register
+
+        register()

@@ -167,6 +167,7 @@ class Heartbeat(threading.Thread):
 # Housekeeping that belongs to no plugin (audit M9): it must run whichever plugins are on.
 CORE_JOBS = [
     ScheduledJob('core.flush_expired_tokens', 86400, 'core.plugins.housekeeping.flush_expired_tokens'),
+    ScheduledJob('core.prune_export_tickets', 86400, 'core.plugins.housekeeping.prune_export_tickets'),
 ]
 
 

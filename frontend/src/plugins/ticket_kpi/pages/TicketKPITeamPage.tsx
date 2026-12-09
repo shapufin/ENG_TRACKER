@@ -1,7 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { PageShell } from "@/components/layout/PageShell";
-import { toneFillClass } from "@/components/ui/tone";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,17 +14,16 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { LAYOUT_ID } from "@/lib/motion";
-import { KPICard } from "../components/KPICard";
+import { TeamPerformanceKpis, TeamSlaStandings } from "../components/TeamPerformanceSummary";
 import { KPITrendChart } from "../components/KPITrendChart";
 import { TicketKPITeamMemberTable } from "../components/TicketKPITeamMemberTable";
 import { TicketKPITeamYearlyTab } from "../components/TicketKPITeamYearlyTab";
-import { AutoMatchReview } from "../components/links/AutoMatchReview";
 import { formatMonthLabel } from "@/lib/monthOptions";
-import { downloadTeamCSV } from "../utils/teamCSVExport";
+import { downloadTeamCSV, type TeamMemberRow } from "../utils/teamCSVExport";
 import { useTicketKPITeamPage } from "./hooks/useTicketKPITeamPage";
 import { usePermissions } from "@/context/PermissionContext";
 import { TeamDocumentsPanel } from "../components/evidence/TeamDocumentsPanel";
-import { Users, Clock, Ticket, CheckCircle, Calendar, Download, ShieldAlert } from "lucide-react";
+import { Download, ShieldAlert } from "lucide-react";
 
 export const TicketKPITeamPage: React.FC = () => {
   const navigate = useNavigate();
@@ -70,149 +68,107 @@ export const TicketKPITeamPage: React.FC = () => {
     );
   }
 
-  if (summaryLoading && !teamSummary && activeTab === "monthly") {
-    return (
-      <PageShell title="Team Performance">
-        <div className="text-muted-foreground flex h-96 items-center justify-center">
-          Loading...
-        </div>
-      </PageShell>
-    );
-  }
+  const openMember = (member: TeamMemberRow) =>
+    navigate(`/ticket-kpi/dashboard?user_id=${member.user_id}&month=${selectedMonth}`);
+  const isYearly = activeTab === "yearly";
 
   return (
-    <PageShell
-      title="Team Performance"
-      subtitle="Review ticket performance and export reports for your team."
-      actions={
-        activeTab === "monthly" ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => downloadTeamCSV(selectedMonth, teamSummary)}
-            disabled={!teamSummary || members.length === 0}
-          >
-            <Download className="mr-2 h-4 w-4" /> Export CSV
-          </Button>
-        ) : undefined
-      }
+    <Tabs
+      value={activeTab}
+      layoutId={LAYOUT_ID.ticketKpiTeamTabs}
+      onValueChange={(value) => setActiveTab(value as typeof activeTab)}
     >
-      <AutoMatchReview />
-      <Tabs
-        value={activeTab}
-        layoutId={LAYOUT_ID.ticketKpiTeamTabs}
-        onValueChange={(v) => setActiveTab(v as typeof activeTab)}
-      >
-        <TabsList>
-          <TabsTrigger value="monthly" density="compact">
-            Monthly
-          </TabsTrigger>
-          <TabsTrigger value="yearly" density="compact">
-            Yearly
-          </TabsTrigger>
-          <TabsTrigger value="documents" density="compact">
-            Documents
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="monthly" className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <Calendar className="text-muted-foreground h-5 w-5" />
-              <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                <SelectTrigger className="w-full sm:w-[200px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {monthOptions.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {formatMonthLabel(m)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <KPICard
-              title="Total Tickets"
-              value={stats.total}
-              subtitle="This month"
-              icon={Ticket}
-              progressPercent={stats.total > 0 ? 100 : 0}
-              progressColorClass={toneFillClass.accent}
-            />
-            <KPICard
-              title="Members with Data"
-              value={stats.members}
-              subtitle="Imported this month"
-              icon={Users}
-              progressPercent={stats.members > 0 ? 100 : 0}
-              progressColorClass={toneFillClass.neutral}
-            />
-            <KPICard
-              title="Avg Resolution"
-              value={stats.avgRes != null ? `${stats.avgRes}h` : "N/A"}
-              subtitle="Per ticket"
-              icon={Clock}
-              progressPercent={stats.avgRes != null && stats.avgRes > 0 ? 100 : 0}
-              progressColorClass={toneFillClass.info}
-            />
-            <KPICard
-              title="SLA Compliance"
-              value={stats.sla != null ? `${stats.sla}%` : "N/A"}
-              subtitle="Team average"
-              icon={CheckCircle}
-              progressPercent={stats.sla ?? undefined}
-              progressColorClass={toneFillClass.success}
-            />
-          </div>
-
-          <KPITrendChart
-            title="6-Month Team Trend"
-            data={trendChartData}
-            gradientId="teamTicketsGrad"
-          />
-
-          <GlassCard>
-            <CardHeader>
-              <CardTitle>Member Breakdown</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <TicketKPITeamMemberTable
-                members={members}
-                selectedMonth={selectedMonth}
-                onMemberClick={(m) =>
-                  navigate(`/ticket-kpi/dashboard?user_id=${m.user_id}&month=${selectedMonth}`)
-                }
-              />
-            </CardContent>
-          </GlassCard>
-        </TabsContent>
-
-        <TabsContent value="yearly" className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <Calendar className="text-muted-foreground h-5 w-5" />
-              <Select
-                value={String(selectedYear)}
-                onValueChange={(v) => setSelectedYear(Number(v))}
+      <PageShell
+        title="Team Performance"
+        actions={
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
+            <TabsList aria-label="Team performance view">
+              <TabsTrigger value="monthly" density="compact">
+                Monthly
+              </TabsTrigger>
+              <TabsTrigger value="yearly" density="compact">
+                Yearly
+              </TabsTrigger>
+              <TabsTrigger value="documents" density="compact">
+                Documents
+              </TabsTrigger>
+            </TabsList>
+            <Select
+              value={isYearly ? String(selectedYear) : selectedMonth}
+              onValueChange={
+                isYearly ? (value) => setSelectedYear(Number(value)) : setSelectedMonth
+              }
+            >
+              <SelectTrigger
+                aria-label={isYearly ? "Reporting year" : "Reporting month"}
+                className="w-full sm:w-44"
               >
-                <SelectTrigger className="w-full sm:w-[140px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {yearOptions.map((y) => (
-                    <SelectItem key={y} value={String(y)}>
-                      {y}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {isYearly
+                  ? yearOptions.map((year) => (
+                      <SelectItem key={year} value={String(year)}>
+                        {year}
+                      </SelectItem>
+                    ))
+                  : monthOptions.map((month) => (
+                      <SelectItem key={month} value={month}>
+                        {formatMonthLabel(month)}
+                      </SelectItem>
+                    ))}
+              </SelectContent>
+            </Select>
+            {activeTab === "monthly" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => downloadTeamCSV(selectedMonth, teamSummary)}
+                disabled={!teamSummary || members.length === 0}
+              >
+                <Download className="mr-2 h-4 w-4" aria-hidden="true" /> Export CSV
+              </Button>
+            )}
           </div>
-
+        }
+      >
+        <TabsContent value="monthly" className="space-y-5">
+          {summaryLoading && !teamSummary ? (
+            <div
+              className="text-muted-foreground flex h-96 items-center justify-center"
+              aria-busy="true"
+            >
+              Loading...
+            </div>
+          ) : (
+            <>
+              <TeamPerformanceKpis stats={stats} period="month" />
+              <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <KPITrendChart
+                  title="6-Month Team Trend"
+                  data={trendChartData}
+                  gradientId="teamTicketsGrad"
+                  showValues
+                />
+                <TeamSlaStandings members={members} onMemberClick={openMember} />
+              </div>
+              <GlassCard>
+                <CardHeader>
+                  <CardTitle>Member Breakdown</CardTitle>
+                </CardHeader>
+                <CardContent className="px-0 pb-0">
+                  <TicketKPITeamMemberTable
+                    key={selectedMonth}
+                    members={members}
+                    membersWithData={stats.members}
+                    onMemberClick={openMember}
+                  />
+                </CardContent>
+              </GlassCard>
+            </>
+          )}
+        </TabsContent>
+        <TabsContent value="yearly" className="space-y-5">
           <TicketKPITeamYearlyTab
             yearlySummary={yearlySummary}
             yearlyStats={yearlyStats}
@@ -220,25 +176,10 @@ export const TicketKPITeamPage: React.FC = () => {
             loading={yearlyLoading}
           />
         </TabsContent>
-        <TabsContent value="documents" className="space-y-6">
-          <div className="flex items-center gap-3">
-            <Calendar className="text-muted-foreground h-5 w-5" />
-            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-full sm:w-[200px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {monthOptions.map((m) => (
-                  <SelectItem key={m} value={m}>
-                    {formatMonthLabel(m)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <TabsContent value="documents" className="space-y-5">
           <TeamDocumentsPanel month={selectedMonth} />
         </TabsContent>
-      </Tabs>
-    </PageShell>
+      </PageShell>
+    </Tabs>
   );
 };

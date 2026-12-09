@@ -162,10 +162,49 @@ class ScheduledReportValidationTests(TestCase):
             name='PDF R', recipients=['a@example.com'], report_format='pdf',
             schedule_type='daily',
         )
-        r = self.client.post(f'{self.URL}{report.id}/run_now/')
+        from unittest import mock
+        with mock.patch('core.utils.pdf_render.render_url_to_pdf', return_value=b'%PDF-1.4\n%%EOF\n'):
+            r = self.client.post(f'{self.URL}{report.id}/run_now/')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(len(mail.outbox), 1)
         self.assertTrue(mail.outbox[0].attachments[0][0].endswith('.pdf'))
+
+    def test_run_now_inactive_report_is_400_and_sends_nothing(self):
+        report = ScheduledReport.objects.create(
+            name='Off', recipients=['a@example.com'], report_format='pdf', is_active=False,
+        )
+        r = self.client.post(f'{self.URL}{report.id}/run_now/')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.data['error'], 'Inactive scheduled reports cannot be sent.')
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_run_now_renderer_errors_map_to_503_504_502(self):
+        from unittest import mock
+
+        from core.utils.pdf_render import RendererTimeout, RendererUnavailable, RenderFailed
+        report = ScheduledReport.objects.create(
+            name='PDF R', recipients=['a@example.com'], report_format='pdf', schedule_type='daily',
+        )
+        for exc, code in ((RendererUnavailable, 503), (RendererTimeout, 504), (RenderFailed, 502)):
+            with self.subTest(exc=exc.__name__), mock.patch(
+                'core.utils.pdf_render.render_url_to_pdf', side_effect=exc('x'),
+            ):
+                r = self.client.post(f'{self.URL}{report.id}/run_now/')
+            self.assertEqual(r.status_code, code)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_run_now_busy_renderer_is_503_with_retry_after(self):
+        from unittest import mock
+
+        from core.utils.pdf_render import RendererBusy
+        report = ScheduledReport.objects.create(
+            name='PDF R', recipients=['a@example.com'], report_format='pdf', schedule_type='daily',
+        )
+        with mock.patch('core.utils.pdf_render.render_url_to_pdf', side_effect=RendererBusy('x')):
+            r = self.client.post(f'{self.URL}{report.id}/run_now/')
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r['Retry-After'], '10')
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_run_now_failure_does_not_advance_next_run(self):
         from unittest import mock

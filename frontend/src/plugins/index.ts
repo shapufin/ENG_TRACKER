@@ -3,8 +3,10 @@ import React, { lazy } from "react";
 // This file serves as a registry for all frontend plugin components.
 // When a plugin is implemented, its components should be registered here.
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const PLUGIN_COMPONENTS: Record<string, Record<string, React.LazyExoticComponent<any>>> = {
+const PLUGIN_COMPONENTS: Partial<
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Record<string, Partial<Record<string, React.LazyExoticComponent<any>>>>
+> = {
   notifications: {
     NotificationBell: lazy(() => import("./notifications/components/NotificationBell")),
     NotificationsPage: lazy(() =>
@@ -22,6 +24,7 @@ const PLUGIN_COMPONENTS: Record<string, Record<string, React.LazyExoticComponent
     ),
   },
   analytics: {
+    AnalyticsReportPrint: lazy(() => import("./analytics/export/AnalyticsReportPrint")),
     AnalyticsPage: lazy(() =>
       import("@/pages/analytics/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage }))
     ),
@@ -39,6 +42,7 @@ const PLUGIN_COMPONENTS: Record<string, Record<string, React.LazyExoticComponent
     AuditLogSidebarItem: lazy(() => import("./audit_log/components/AuditLogSidebarItem")),
   },
   ticket_kpi: {
+    YearPackPrint: lazy(() => import("./ticket_kpi/export/YearPackPrint")),
     TicketUploadPage: lazy(() =>
       import("./ticket_kpi/pages/TicketUploadPage").then((m) => ({ default: m.TicketUploadPage }))
     ),
@@ -129,6 +133,8 @@ const PLUGIN_COMPONENTS: Record<string, Record<string, React.LazyExoticComponent
     ),
   },
   payroll: {
+    PayrollRunPrint: lazy(() => import("./payroll/export/PayrollRunPrint")),
+    PayslipPrint: lazy(() => import("./payroll/export/PayslipPrint")),
     PayrollRunsPage: lazy(() =>
       import("./payroll/pages/PayrollRunsPage").then((m) => ({ default: m.PayrollRunsPage }))
     ),
@@ -152,6 +158,7 @@ const PLUGIN_COMPONENTS: Record<string, Record<string, React.LazyExoticComponent
     ),
   },
   organigrama: {
+    OrganigramaPrint: lazy(() => import("./organigrama/export/OrganigramaPrint")),
     OrganigramaPage: lazy(() =>
       import("./organigrama/pages/OrganigramaPage").then((m) => ({ default: m.OrganigramaPage }))
     ),
@@ -205,6 +212,8 @@ const PLUGIN_COMPONENTS: Record<string, Record<string, React.LazyExoticComponent
     BackupSidebarItem: lazy(() => import("./site_backup/components/BackupSidebarItem")),
   },
   engagement: {
+    EngagementReportPrint: lazy(() => import("./engagement/export/EngagementReportPrint")),
+    EngagementVisualPrint: lazy(() => import("./engagement/export/EngagementVisualPrint")),
     EngagementMetricsPage: lazy(() =>
       import("./engagement/pages/EngagementMetricsPage").then((m) => ({
         default: m.EngagementMetricsPage,
@@ -237,11 +246,12 @@ const PLUGIN_COMPONENTS: Record<string, Record<string, React.LazyExoticComponent
         default: m.ArchivesPage,
       }))
     ),
-    ArchivesSidebarItem: lazy(
-      () => import("./year_close/components/ArchivesSidebarItem")
-    ),
+    ArchivesSidebarItem: lazy(() => import("./year_close/components/ArchivesSidebarItem")),
   },
   tl_scorecard: {
+    TLScorecardReportPrint: lazy(() => import("./tl_scorecard/export/TLScorecardReportPrint")),
+    TLScorecardVisualPrint: lazy(() => import("./tl_scorecard/export/TLScorecardVisualPrint")),
+    EvidencePackPrint: lazy(() => import("./tl_scorecard/export/EvidencePackPrint")),
     TLScorecardPage: lazy(() =>
       import("./tl_scorecard/pages/TLScorecardPage").then((m) => ({ default: m.TLScorecardPage }))
     ),

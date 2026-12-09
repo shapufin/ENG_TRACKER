@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { downloadBlobResponse, parseFilenameFromDisposition } from "@/lib/download";
+import { exportService } from "@/services/exportService";
 import {
   tlScorecardService,
   type SummaryFileFormat,
@@ -46,8 +47,18 @@ export const ExportButton: React.FC<ExportButtonProps> = ({
     setIsExporting(true);
     setError(null);
     try {
+      if (fileFormat === "pdf") {
+        const { blob, filename } = await exportService.renderPdf("tl_scorecard.report", {
+          month,
+          leader_id: leaderId,
+          scope,
+        });
+        downloadBlobResponse(blob, filename);
+        return;
+      }
       const response = await tlScorecardService.exportSummary(month, leaderId, fileFormat, scope);
       const period = (month ?? new Date().toISOString()).slice(0, 7);
+      // A year export names the calendar year, not the month it was opened on.
       const fallback =
         scope === "year"
           ? `tl-scorecard-year-${period.slice(0, 4)}.${fileFormat}`
@@ -58,9 +69,12 @@ export const ExportButton: React.FC<ExportButtonProps> = ({
       );
     } catch (e) {
       const forbidden = (e as { response?: { status?: number } } | null)?.response?.status === 403;
-      const message = forbidden
-        ? "You do not have permission to export this report."
-        : "The report could not be exported. Try again.";
+      const message =
+        fileFormat === "pdf" && e instanceof Error
+          ? e.message
+          : forbidden
+            ? "You do not have permission to export this report."
+            : "The report could not be exported. Try again.";
       setError(message);
       toast.error(message);
     } finally {

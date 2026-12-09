@@ -15,6 +15,11 @@ geo $realip_remote_addr $trusted_ingress {
     ${INGRESS_TRUSTED_CIDR} 1;
 }
 
+map $trusted_ingress $api_forwarded_proto {
+    default "http";
+    1 $http_x_forwarded_proto;
+}
+
 # P1-3: admin login brute-force rate limit, keyed on $remote_addr — already
 # the real_ip-resolved client IP by the time any request reaches a location
 # block below (real_ip_module rewrites it for trusted cloudflared
@@ -27,6 +32,19 @@ limit_req_zone $binary_remote_addr zone=admin_login:10m rate=5r/m;
 # throttles (auth, upload, export, ...) still apply behind it. Exceeding it
 # returns 429 (limit_req_status in the location), not nginx's default 503.
 limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
+
+# Keep a sync Gunicorn worker free for Chromium's callback.
+limit_conn_zone $server_name zone=export_inflight:1m;
+
+map $request_uri $spa_cache_control {
+    default "no-cache";
+    ~^/export/ "no-store";
+}
+
+map $request_uri $spa_referrer_policy {
+    default "strict-origin-when-cross-origin";
+    ~^/export/ "no-referrer";
+}
 
 server {
     listen 8080;
@@ -138,12 +156,12 @@ server {
         # index.html must always revalidate: it references hashed /assets/
         # filenames, so a stale cached index.html serves a stale bundle
         # even though the assets themselves are correctly immutable-cached.
-        add_header Cache-Control "no-cache" always;
+        add_header Cache-Control $spa_cache_control always;
         # Security headers (P0-1 CSP, P2-6 referrer, P2-8 XSS, P2-9 no dupes)
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-XSS-Protection "1; mode=block" always;
-        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Referrer-Policy $spa_referrer_policy always;
         add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
         # CSP, enforcing (flipped from report-only 2026-09-27 after a clean
@@ -169,6 +187,13 @@ server {
         # once a browser sweep shows zero violations here.
         add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' ${ONLYOFFICE_ORIGIN}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://fcm.googleapis.com https://push.services.mozilla.com https://updates.push.services.mozilla.com https://web.push.apple.com https://*.push.apple.com https://*.notify.windows.com ${ONLYOFFICE_ORIGIN}; frame-src 'self' ${ONLYOFFICE_ORIGIN}; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" always;
         try_files $uri $uri/ /index.html;
+
+        location ^~ /export/ {
+            access_log off;
+            error_log /dev/null;
+            # Serve the SPA without an internal redirect that would re-enable logs.
+            try_files /index.html =404;
+        }
     }
 
     # Proxy API requests to backend
@@ -208,13 +233,48 @@ server {
         # the 127.0.0.1-bound port directly, bypassing cloudflared — falls
         # back to "http", the fail-closed default, instead of trusting
         # whatever scheme that connection claims.
-        set $forwarded_proto "http";
-        if ($trusted_ingress = 1) {
-            set $forwarded_proto $http_x_forwarded_proto;
-        }
-        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header X-Forwarded-Proto $api_forwarded_proto;
         proxy_read_timeout 120s;
         proxy_connect_timeout 10s;
+
+        location = /api/exports/data/ {
+            proxy_pass http://backend:8000;
+            access_log off;
+            error_log /dev/null;
+            # Apply the same protections to nginx-generated errors and upstream responses.
+            proxy_hide_header Cache-Control;
+            proxy_hide_header Referrer-Policy;
+            proxy_hide_header X-Frame-Options;
+            proxy_hide_header X-Content-Type-Options;
+            proxy_hide_header Strict-Transport-Security;
+            proxy_hide_header Permissions-Policy;
+            add_header Cache-Control "no-store" always;
+            add_header Referrer-Policy "no-referrer" always;
+            add_header X-Frame-Options "DENY" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+            add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+        }
+
+        location ~ ^/api/exports/(pdf|png)/$ {
+            proxy_pass http://backend:8000;
+            proxy_ignore_client_abort on;
+            limit_conn export_inflight 2;
+            limit_conn_status 503;
+            error_page 503 = @export_busy;
+        }
+    }
+
+    location @export_busy {
+        default_type application/json;
+        add_header Retry-After 10 always;
+        add_header Cache-Control "no-store" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+        return 503 '{"detail":"The export renderer is busy.","code":"pdf_renderer_busy"}';
     }
 
     # Proxy media files to backend (Django serves media in dev; in prod

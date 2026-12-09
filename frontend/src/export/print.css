@@ -1,0 +1,292 @@
+@page {
+  size: A4;
+  margin: 14mm 12mm 16mm;
+}
+
+@page :first {
+  margin-top: 0;
+}
+
+@page landscape {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+:root:has(.print-doc) {
+  color-scheme: light;
+}
+
+:root:has(.print-doc) body {
+  background: #ffffff; /* ds-allow-hardcode: body is outside .print-doc, which pins the tokens */
+  color: #0f172a; /* ds-allow-hardcode: same */
+}
+
+.print-doc {
+  /* Light values from src/index.css, pinned independently of the app theme. */
+  --background: 220 20% 96.5%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 230 80% 55%;
+  --primary-foreground: 210 40% 98%;
+  --primary-hover: 232 74% 49%;
+  --primary-text: 230 80% 55%;
+  --secondary: 220 18% 95%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 220 16% 93%;
+  --muted-foreground: 220 10% 36%;
+  --accent: 220 16% 92%;
+  --accent-foreground: 222 47% 11%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 214 20% 81%;
+  --input: 215 16% 58%;
+  --ring: 230 80% 55%;
+  --success: 150 60% 45%;
+  --success-foreground: 0 0% 100%;
+  --warning: 38 92% 50%;
+  --warning-foreground: 0 0% 100%;
+  --card-raised: 0 0% 100%;
+  --surface-sunken: 220 20% 94%;
+  --line-subtle: 220 18% 90%;
+  --table-hover: 220 25% 95%;
+  --input-bg: 0 0% 100%;
+  --border-focus: 230 70% 66%;
+  --focus: 230 80% 55%;
+  --info: 201 96% 32%;
+  --info-foreground: 0 0% 100%;
+  --glass-bg: 220 20% 98% / 0.6;
+  --glass-border: 220 13% 85% / 0.4;
+  --chart-1: 230 80% 55%;
+  --chart-2: 160 60% 45%;
+  --chart-3: 38 92% 50%;
+  --chart-4: 0 72% 51%;
+  --chart-5: 280 65% 60%;
+  --icon-vacation: 160 84% 39%;
+  --icon-sick: 38 92% 50%;
+  --icon-balance: 350 89% 60%;
+  --accent-red: 0 84% 60%;
+  --accent-orange: 25 95% 53%;
+  --accent-yellow: 48 96% 53%;
+  --accent-violet: 262 83% 58%;
+  --accent-violet-hover: 262 83% 52%;
+  --accent-emerald: 150 60% 45%;
+  --radius-control: 0.5rem;
+  --radius-surface: 1rem;
+  --radius-dialog: 1.5rem;
+  --overlay: 222 47% 11% / 0.6;
+  --tone-success-surface: 150 60% 45% / 0.15;
+  --tone-success-border: 150 60% 45% / 0.3;
+  --tone-success-text: 163 94% 22%;
+  --tone-warning-surface: 38 92% 50% / 0.15;
+  --tone-warning-border: 38 92% 50% / 0.3;
+  --tone-warning-text: 26 90% 34%;
+  --tone-danger-surface: 0 72% 51% / 0.15;
+  --tone-danger-border: 0 72% 51% / 0.3;
+  --tone-danger-text: 0 74% 42%;
+  --tone-info-surface: 199 98% 39% / 0.12;
+  --tone-info-border: 199 98% 39% / 0.3;
+  --tone-info-text: 201 90% 27%;
+  --tone-accent-surface: 262 83% 58% / 0.15;
+  --tone-accent-border: 262 83% 58% / 0.3;
+  --tone-accent-text: 263 70% 50%;
+  --tone-neutral-surface: 220 14% 95% / 0.6;
+  --tone-neutral-border: 220 14% 88%;
+  --tone-neutral-text: 220 9% 43%;
+  --control-edge: 214 16% 72%;
+  --control-edge-hover: 214 16% 62%;
+  --field-bg: 220 25% 98.5%;
+  --control-h-sm: 2rem;
+  --control-h: 2.25rem;
+  --control-h-lg: 2.5rem;
+  --control-radius: var(--radius-control);
+  --shadow-card: none;
+  --shadow-lift: none;
+  --shadow-pop: none;
+  --glass-shadow: none;
+
+  color-scheme: light;
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  font-size: 10pt;
+  line-height: 1.5;
+  max-width: 186mm;
+  margin-inline: auto;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-landscape {
+  page: landscape;
+  max-width: 273mm;
+}
+
+.print-doc *,
+.print-doc *::before,
+.print-doc *::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+}
+
+.print-doc .surface-lift {
+  box-shadow: none;
+  transform: none;
+}
+
+.print-doc .surface-lift::after {
+  content: none;
+}
+
+.print-doc .admin-canvas {
+  background-image: none;
+}
+
+.print-doc :is(.bg-clip-text, .text-transparent) {
+  background: none;
+  color: var(--print-solid-text, hsl(var(--foreground)));
+  -webkit-text-fill-color: currentColor;
+}
+
+.print-doc [class*="drop-shadow"] {
+  filter: none;
+}
+
+.print-doc :is([class*="overflow-"], .recharts-wrapper) {
+  overflow: visible;
+}
+
+.print-doc table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.print-doc thead {
+  display: table-header-group;
+}
+
+.print-doc :is(caption, thead) {
+  break-after: avoid;
+}
+
+.print-doc :is(tr, .print-card, figure, .payslip-block) {
+  break-inside: avoid;
+}
+
+.print-doc h2 {
+  break-after: avoid;
+  font-size: 13pt;
+  font-weight: 650;
+}
+
+.print-section {
+  break-before: page;
+}
+
+.print-cover {
+  padding: 13mm 8mm 8mm;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  margin-block-end: 7mm;
+  break-inside: avoid;
+}
+
+.print-cover h1 {
+  font-size: 28pt;
+  font-weight: 700;
+  line-height: 1.15;
+  margin-block: 2mm;
+}
+
+.print-wordmark {
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.print-cover-meta {
+  margin-block-start: 2mm;
+  font-size: 8pt;
+}
+
+.print-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3mm;
+  margin-block: 4mm;
+}
+
+.print-kpi {
+  border: 1px solid hsl(var(--border));
+  padding: 3mm;
+}
+
+.print-kpi-accent {
+  height: 3px;
+  width: 9mm;
+  margin-block-end: 2mm;
+}
+
+.print-kpi dt,
+.print-kpi-delta,
+.print-figure figcaption p {
+  font-size: 8pt;
+  color: hsl(var(--muted-foreground));
+}
+
+.print-kpi-value {
+  font-size: 22pt;
+  line-height: 1.25;
+}
+
+.print-kpi-strip-compact .print-kpi-value {
+  font-size: 12pt;
+  line-height: 1.6;
+}
+
+.print-figure {
+  margin-block: 5mm;
+}
+
+.print-figure figcaption {
+  margin-block-end: 2mm;
+}
+
+.print-figure > [data-chart] {
+  aspect-ratio: auto;
+}
+
+.print-table caption {
+  text-align: start;
+  font-weight: 650;
+}
+
+.print-table :is(th, td) {
+  padding: 2mm;
+  vertical-align: top;
+}
+
+.print-note {
+  margin-block: 4mm;
+  padding: 3mm;
+  background: hsl(var(--muted));
+}
+
+.print-signatures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(42mm, 1fr));
+  gap: 6mm;
+  margin-block: 8mm 3mm;
+}
+
+.print-signature-line {
+  border-bottom: 1px solid hsl(var(--border));
+  min-height: 9mm;
+  display: grid;
+  align-items: end;
+}

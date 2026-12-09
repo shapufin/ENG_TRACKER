@@ -59,7 +59,12 @@ class ExportProfile(models.Model):
     )
     compute_sla = models.BooleanField(
         default=False,
-        help_text="Auto-determine sla_breached from SLA column or resolution time"
+        help_text="Read the export's SLA verdict or derive it from mapped incident business duration"
+    )
+    business_duration_unit = models.CharField(
+        max_length=7,
+        choices=[('seconds', 'Seconds'), ('minutes', 'Minutes')],
+        default='seconds',
     )
 
     # Assignment
@@ -228,6 +233,7 @@ class NormalizedTicket(models.Model):
     title = models.TextField(blank=True)
     status = models.CharField(max_length=100, blank=True, db_index=True)
     created_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    opened_at = models.DateTimeField(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True, db_index=True)
     assignee = models.CharField(max_length=200, blank=True, db_index=True)
     requester = models.CharField(max_length=200, blank=True)
@@ -245,6 +251,15 @@ class NormalizedTicket(models.Model):
         blank=True,
         help_text="True if SLA was breached (from export column or computed)"
     )
+    is_standby = models.BooleanField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="True if opened during an approved standby turn for the batch owner"
+    )
+    business_duration_seconds = models.PositiveIntegerField(null=True, blank=True)
+    standby_tagged = models.BooleanField(default=False)
+    standby_reasons = models.JSONField(default=list, blank=True)
 
     # PRIMARY SOURCE OF TRUTH: every column from the uploaded file is stored here.
     # Standard fields above are extracted for fast filtering/indexing when auto-detected.
@@ -266,6 +281,12 @@ class NormalizedTicket(models.Model):
 
     def __str__(self):
         return f"{self.ticket_id}: {self.title[:50]}"
+
+
+LINK_METHODS = [('manual', 'Manual'), ('auto', 'Auto')]
+LINK_REVIEW_STATUSES = [
+    ('confirmed', 'Confirmed'), ('pending', 'Pending'), ('rejected', 'Rejected'),
+]
 
 
 class TicketOvertimeLink(models.Model):
@@ -294,16 +315,12 @@ class TicketOvertimeLink(models.Model):
     linked_at = models.DateTimeField(auto_now_add=True)
     link_method = models.CharField(
         max_length=10,
-        choices=[('manual', 'Manual'), ('auto', 'Auto')],
+        choices=LINK_METHODS,
         default='manual',
     )
     review_status = models.CharField(
         max_length=10,
-        choices=[
-            ('confirmed', 'Confirmed'),
-            ('pending', 'Pending'),
-            ('rejected', 'Rejected'),
-        ],
+        choices=LINK_REVIEW_STATUSES,
         default='confirmed',
     )
     reviewed_by = models.ForeignKey(
@@ -332,6 +349,41 @@ class TicketOvertimeLink(models.Model):
 
     def __str__(self):
         return f"OT#{self.overtime_log_id} ↔ Ticket#{self.normalized_ticket_id}"
+
+
+class TicketStandbyLink(models.Model):
+    """Reviewable ticket evidence for a standby entry, separate from its approval."""
+
+    standby_log = models.ForeignKey(
+        'standby.StandbyLog', on_delete=models.CASCADE, related_name='ticket_links',
+    )
+    normalized_ticket = models.ForeignKey(
+        NormalizedTicket, on_delete=models.CASCADE, related_name='standby_links',
+    )
+    linked_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name='standby_ticket_links_created',
+    )
+    linked_at = models.DateTimeField(auto_now_add=True)
+    link_method = models.CharField(max_length=10, choices=LINK_METHODS, default='manual')
+    review_status = models.CharField(max_length=10, choices=LINK_REVIEW_STATUSES, default='confirmed')
+    reviewed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='standby_ticket_links_reviewed',
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    note = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'ticket_kpi_standby_links'
+        ordering = ['-linked_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['standby_log', 'normalized_ticket'], name='unique_ticket_standby_link',
+            ),
+        ]
+
+    def __str__(self):
+        return f"Standby#{self.standby_log_id} ↔ Ticket#{self.normalized_ticket_id}"
 
 
 class MonthlyKPI(models.Model):

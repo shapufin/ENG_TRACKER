@@ -8,7 +8,9 @@ import { currentBusinessMonthKey, getMonthEndISO, toLocalISODate } from "@/lib/d
 
 import { handleApiError } from "@/lib/error-handler";
 import { HRReportFilters } from "./components/HRReportFilters";
-import { HRReportActionBar } from "./components/HRReportActionBar";
+import { HRReportActionBar, type HRExportType } from "./components/HRReportActionBar";
+import { downloadBlobResponse } from "@/lib/download";
+import { exportService } from "@/services/exportService";
 import { HRReportResults } from "./components/HRReportResults";
 import { buildTrendData } from "./trendData";
 
@@ -22,7 +24,7 @@ export const HRReportsPage: React.FC = () => {
   const [selectedWorkspace, setSelectedWorkspace] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
-  const [exportType, setExportType] = useState<"ot-standby" | "leave" | "payroll">("ot-standby");
+  const [exportType, setExportType] = useState<HRExportType>("ot-standby");
   const [exportStatus, setExportStatus] = useState<"approved" | "pending">("approved");
   const [exportLoading, setExportLoading] = useState(false);
 
@@ -70,10 +72,7 @@ export const HRReportsPage: React.FC = () => {
   }, []);
 
   // fallow-ignore-next-line complexity
-  const downloadDetailedExport = async (
-    type: "ot-standby" | "leave" | "payroll",
-    status: "approved" | "pending"
-  ) => {
+  const downloadDetailedExport = async (type: HRExportType, status: "approved" | "pending") => {
     try {
       setExportLoading(true);
       const params = {
@@ -90,6 +89,12 @@ export const HRReportsPage: React.FC = () => {
         workspace_ids: selectedWorkspace === "all" ? undefined : selectedWorkspace,
         team_ids: selectedTeam === "all" ? undefined : selectedTeam,
       };
+      if (type === "pdf") {
+        const { blob: pdf, filename } = await exportService.renderPdf("hr.report", params);
+        downloadBlobResponse(pdf, filename);
+        setExportDialogOpen(false);
+        return;
+      }
       const blob =
         type === "ot-standby"
           ? await reportService.exportOTStandby({ ...params, status })

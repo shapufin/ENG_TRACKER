@@ -8,6 +8,7 @@ export const OUR_FIELDS = [
   { key: "requester", label: "Requester", required: false },
   { key: "priority", label: "Priority", required: false },
   { key: "category", label: "Category", required: false },
+  { key: "ticket_type", label: "Ticket Type", required: false },
   { key: "business_duration", label: "Business duration (seconds)", required: false },
   { key: "sla_breached", label: "SLA breached (column)", required: false },
 ];

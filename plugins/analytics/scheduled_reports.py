@@ -17,6 +17,8 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from core.utils.pdf_render import RendererBusy, RendererTimeout, RendererUnavailable, RenderFailed
+
 from .models import ScheduledReport
 from .reports import AnalyticsReportGenerator
 
@@ -43,17 +45,24 @@ def next_run_after(schedule_type: str, now):
 
 
 def _render(report: ScheduledReport):
-    """(bytes, content_type, extension) for the report's own filter preset, or None."""
+    """(bytes, content_type, extension) for the report's own filter preset, or None.
+
+    The PDF is rendered from the stored report through a system ticket, so it never reads
+    filters from anywhere but the preset; a renderer failure raises and the run is retried.
+    """
     spec = _FORMATS.get(report.report_format)
     if spec is None:
         return None
     method, content_type, extension = spec
-    preset = report.filter_preset or {}
-    data = getattr(AnalyticsReportGenerator, method)(
-        preset.get('period', 'month'), preset.get('date_from'), preset.get('date_to'),
-        preset.get('teams', []), preset.get('users', []),
-        preset.get('statuses', []), preset.get('categories', []),
-    )
+    if report.report_format == 'pdf':
+        data = AnalyticsReportGenerator.generate_pdf_report(scheduled_report_id=report.pk)
+    else:
+        preset = report.filter_preset or {}
+        data = getattr(AnalyticsReportGenerator, method)(
+            preset.get('period', 'month'), preset.get('date_from'), preset.get('date_to'),
+            preset.get('teams', []), preset.get('users', []),
+            preset.get('statuses', []), preset.get('categories', []),
+        )
     return (data, content_type, extension) if data else None
 
 
@@ -67,17 +76,22 @@ def run_due_reports(now=None) -> int:
     sent = 0
     for report_id in list(ScheduledReport.objects.filter(_due(now)).values_list('pk', flat=True)):
         try:
+            report = ScheduledReport.objects.filter(_due(now), pk=report_id).first()
+            if report is None or not report.recipients:
+                continue
+            # Rendered outside the claim below: the renderer fetches a PDF's data over a second
+            # connection, which cannot see a ticket written inside an open transaction.
+            rendered = _render(report)
+            if rendered is None:
+                logger.warning('Scheduled report %s produced no file; nothing sent.', report.pk)
+                continue
+            data, content_type, extension = rendered
             with transaction.atomic():
                 report = ScheduledReport.objects.select_for_update(skip_locked=True).filter(
                     _due(now), pk=report_id
                 ).first()
-                if report is None or not report.recipients:
+                if report is None or not report.recipients:  # another run sent it while this one rendered
                     continue
-                rendered = _render(report)
-                if rendered is None:
-                    logger.warning('Scheduled report %s produced no file; nothing sent.', report.pk)
-                    continue
-                data, content_type, extension = rendered
                 email = EmailMessage(
                     f'Scheduled Analytics Report: {report.name}',
                     f'Please find attached the scheduled analytics report: {report.name}\n\n'
@@ -91,6 +105,9 @@ def run_due_reports(now=None) -> int:
                 report.next_run_at = next_run_after(report.schedule_type, now)
                 report.save(update_fields=['last_run_at', 'next_run_at'])
                 sent += 1
+        except (RendererUnavailable, RendererBusy, RendererTimeout, RenderFailed) as exc:
+            # Not sent and next_run_at untouched: the report is still due and is retried next tick.
+            logger.error('Scheduled report %s was not sent, the PDF renderer failed: %s', report_id, exc)
         except Exception:  # one broken report must not stop the others; it stays due and retries next tick
             logger.exception('Scheduled report %s failed', report_id)
     return sent
