@@ -154,7 +154,8 @@ describe("TLScorecardPage", () => {
 
     await waitFor(() => expect(screen.getByText("66.7%")).toBeInTheDocument());
     expect(screen.getByText(/average 1\.5d/)).toBeInTheDocument();
-    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Team/i })).toHaveTextContent("4");
+    expect(screen.getAllByText("4").length).toBeGreaterThanOrEqual(2);
   });
 
   describe("HBPR cadence banner on the overview", () => {
@@ -244,7 +245,7 @@ describe("TLScorecardPage", () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText("8.7/10")).toBeInTheDocument());
-    expect(screen.getByText(/3 response\(s\)/)).toBeInTheDocument();
+    expect(screen.getByText(/3 responses/)).toBeInTheDocument();
   });
 
   it("shows the 1-on-1 fraction, the YTD sync pace and the leave count behind the percentages", async () => {
@@ -370,13 +371,13 @@ describe("TLScorecardPage", () => {
     expect(screen.getByRole("tab", { name: /pips/i })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("shows the records description and current-quarter pill", async () => {
+  it("shows the records description without the removed quarter badge", async () => {
     mockDefaults();
     (tlScorecardService.listPIPRecords as ReturnType<typeof vi.fn>).mockResolvedValue([]);
     renderPage("/tl-scorecard?tab=records&kind=pips");
 
     expect(await screen.findByText(/Historical activity log/i)).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: /Q[1-4] Active/i })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: /Q[1-4] Active/i })).not.toBeInTheDocument();
   });
 
   it("shows the HBPR partnership with its cadence state", async () => {

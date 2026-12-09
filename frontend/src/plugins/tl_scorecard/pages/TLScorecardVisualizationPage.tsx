@@ -36,7 +36,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { InfoCallout } from "@/components/ui/InfoCallout";
-import { StatCard } from "@/components/ui/StatCard";
+import { MetricTile, ProgressRing } from "../components/scorecard/primitives";
 import {
   ChartContainer,
   ChartLegend,
@@ -228,14 +228,19 @@ const TLScorecardVisualization: React.FC = () => {
       subtitle="Governance charts across the last 6 months, for review and evidence"
       actions={
         <>
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="control-sm" asChild>
             <Link to="/tl-scorecard">
-              <ArrowLeft className="mr-2 h-4 w-4" />
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
               Back to scorecard
             </Link>
           </Button>
-          <Button variant="outline" size="sm" onClick={handleExportPdf} disabled={isExporting}>
-            <Download className="mr-2 h-4 w-4" />
+          <Button
+            variant="outline"
+            size="control-sm"
+            onClick={handleExportPdf}
+            disabled={isExporting}
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             {isExporting ? "Exporting…" : "Export PDF"}
           </Button>
         </>
@@ -258,44 +263,59 @@ const TLScorecardVisualization: React.FC = () => {
         <ChartSection id="viz-kpis" title="This month at a glance">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {latest.meetings.one_on_one_compliance_pct !== null && (
-              <StatCard
+              <MetricTile
                 label="1:1 compliance (individual meetings)"
                 value={`${latest.meetings.one_on_one_compliance_pct}%`}
-                icon={CalendarCheck}
-                iconTone="info"
+                tone="info"
+                icon={<CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                trailing={
+                  <ProgressRing
+                    percent={latest.meetings.one_on_one_compliance_pct}
+                    tone="info"
+                    label={`${latest.meetings.one_on_one_compliance_pct}%`}
+                    ariaLabel="1:1 compliance"
+                  />
+                }
               />
             )}
             {latest.meetings.onboarding_pct != null && (
-              <StatCard
+              <MetricTile
                 label="Onboarding 1-on-1s within 14 days"
                 value={`${latest.meetings.onboarding_pct}%`}
-                icon={UserPlus}
-                iconTone="info"
+                tone="info"
+                icon={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
               />
             )}
-            <StatCard
+            <MetricTile
               label="Team meetings held"
               value={latest.meetings.team_meetings_held}
-              icon={Users}
-              iconTone="accent"
-              footer={`${latest.meetings.team_meetings_with_hrbp} with HRBP`}
+              tone="accent"
+              icon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
+              subtext={`${latest.meetings.team_meetings_with_hrbp} with HRBP`}
             />
-            <StatCard
+            <MetricTile
               label="Reviews delivered YTD"
               value={`${latest.review_deliveries_ytd} / ${REVIEW_TARGET_YEAR}`}
-              icon={ClipboardCheck}
-              iconTone="success"
-              progressPercent={Math.min(
-                100,
-                Math.round((latest.review_deliveries_ytd / REVIEW_TARGET_YEAR) * 100)
-              )}
+              tone="success"
+              icon={<ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+              trailing={
+                <ProgressRing
+                  percent={Math.min(
+                    100,
+                    Math.round((latest.review_deliveries_ytd / REVIEW_TARGET_YEAR) * 100)
+                  )}
+                  tone="success"
+                  label={`${latest.review_deliveries_ytd}`}
+                  ariaLabel="Reviews delivered YTD"
+                />
+              }
             />
-            <StatCard
+            <MetricTile
               label="Promotion rate"
               value={percentOrDash(latest.promotion.promoted_pct)}
-              icon={TrendingUp}
-              iconTone="warning"
-              trend={`Target ${latest.promotion.target_pct}%`}
+              tone="warning"
+              icon={<TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />}
+              subtext={`Target ${latest.promotion.target_pct}%`}
             />
           </div>
         </ChartSection>

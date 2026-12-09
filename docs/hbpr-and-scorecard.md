@@ -187,17 +187,24 @@ assignment, never a global fan-out; generic copy; one-on-ones never notify):
   evidence viewset's DRF `page` plus `period_year` and `leader` filters. `kind` is
   required (the mixed "all types" view was dropped).
 - `/tl-scorecard` is the Line Manager authoring workspace (`components/scorecard/*`); an
-  HBPR-only viewer is redirected to `/hbpr` before any query fires. The page is
-  four URL-backed tabs — `?tab=` overview (default: scorecard metrics +
-  governance actions) / team / records / evidence — and each tab's queries are
-  `enabled`-gated on it, so no fetch fires for a surface that isn't rendered.
+  HBPR-only viewer is redirected to `/hbpr` before any query fires. The page renders a
+  single `TLScorecardHeader` shell across four URL-backed tabs — `?tab=` `overview`
+  (default: 4 `SectionBand`s of `MetricTile`, `ProgressRing`, and `DonutBreakdown`
+  primitives in `components/scorecard/primitives/*`) / `team` / `records` / `evidence`
+  (labeled `"Partnership log"`) — inside `AppShell`'s sole `<main>` landmark. Month
+  pickers render only on `overview`, year pickers only on `overview` and `evidence`, and
+  each tab's queries are `enabled`-gated on it so no fetch fires for a surface that isn't
+  rendered. `MetricTile` renders HBPR-masked (`null`) values as `"—"` and omits
+  `ProgressRing` when `null`.
   The scorecard header has a 'How the scorecard is measured' guide that renders its
   numbers from the scorecard payload's targets, so editing a target needs no copy
   change; HBPR-only viewers never reach the page.
-  The **Evidence** tab owns the HBPR partnership surface: the "HBPR
-  partnership" section reads `GET /api/plugins/tl_scorecard/partnership/`; its
-  **Evidence pack** button opens `EvidencePackDialog`, which fetches
-  `year-end-pack` on open. In the EPR section a stage button opens
+  The **Partnership log** (`evidence`) tab owns the HBPR partnership surface: the "HBPR
+  partnership" hero card reads `GET /api/plugins/tl_scorecard/partnership/`, computes its
+  cadence ring target from `assignment.cadence` (`weekly: 52`, `biweekly: 26`,
+  `monthly: 12`; hidden when `null`), and gates all authoring/schedule controls on
+  `canAuthor` / `can_edit_cadence`; its **Year-end summary** button opens
+  `EvidencePackDialog`, which fetches `year-end-pack` on open. In the EPR section a stage button opens
   `CompleteEprStageDialog` (summary required, optional reference link and
   "Share with employee"). Goal Setting and Mid-year additionally expose a
   Workday PDF preview plus editable goal rows; Final Review exposes neither.
@@ -218,9 +225,11 @@ assignment, never a global fan-out; generic copy; one-on-ones never notify):
   `POST .../idle-status-updates/` (one entry per flag per week, server-enforced; the 400
   is surfaced verbatim). Meeting attendees remain **read-only** here — there is no
   TL-scoped member picker, so the UI never offers creating one.
-- `?tab=team` (`components/team/TeamTab`, `TeamMemberDetailPanel`): one row per
-  scoreable team member from `GET /api/plugins/tl_scorecard/team-members/`
-  (`team_member_summaries`): current wage, leave, EPR and governance figures. Opening a
+- `?tab=team` (`components/team/TeamTab`, `TeamMemberDetailPanel`): Team Snapshot
+  strip plus `DataTable` with one row per scoreable team member from
+  `GET /api/plugins/tl_scorecard/team-members/` (`team_member_summaries`): read-only
+  `seniority_level` badge, current wage (masked as `••••••` by default with an unsaved
+  `Show wages` `aria-pressed` toggle), leave, EPR and governance figures. Opening a
   row uses the loaded data and fires no request. **Wage visibility (decision D1,
   2026-10-11):** a TL sees the current wage of their own scoreable team through this
   endpoint only. Payroll `view` stays HR-only, and an HBPR-only account is refused with

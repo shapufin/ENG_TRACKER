@@ -36,6 +36,7 @@ A page has only two surfaces: the **page** and the **card** (`GlassCard`, flat: 
 no blur, hover lift only with `interactive`). A filter or chip panel is never a third grey card: it is the
 header strip of the card that holds the table (`border-b border-line-subtle`), or a borderless row on the page.
 A toolbar and the table it filters live in ONE card (example: `UsersPageTable` + `UsersPageFilters`).
+Scoped exception (`tl_scorecard`, D2): tinted card header strips (`SCORECARD_TINTED_HEADER_CLASS`) and recessed sub-panel wells (`SCORECARD_WELL_CLASS`) using `bg-muted/50` inside a `bg-card` container count as part of that card, not a third surface.
 
 ## Admin page chrome
 

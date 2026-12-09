@@ -405,7 +405,7 @@ describe("RecordsTab panels", () => {
     await screen.findByText("Idle flag");
     expect(screen.getByText("Needs attention")).toBeInTheDocument();
     expect(screen.getAllByText("Completed")).toHaveLength(2);
-    expect(screen.getByTestId("stat-card-progress-fill")).toHaveStyle({ width: "0%" });
+    expect(screen.getByRole("img", { name: "Completed 0%" })).toBeInTheDocument();
   });
 
   it("filters the visible rows by search text", async () => {

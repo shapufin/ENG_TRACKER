@@ -93,8 +93,8 @@ export const ExportButton: React.FC<ExportButtonProps> = ({
       <Download className="h-4 w-4" aria-hidden="true" />
     </Button>
   ) : (
-    <Button variant="outline" size="sm" disabled={isExporting}>
-      <Download className="mr-2 h-4 w-4" />
+    <Button variant="outline" size="control-sm" disabled={isExporting}>
+      <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
       {isExporting ? "Exporting…" : label}
     </Button>
   );

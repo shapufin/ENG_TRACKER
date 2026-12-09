@@ -1,14 +1,15 @@
 import React, { useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import { currentBusinessMonthKey, currentBusinessYear } from "@/lib/date-format-utils";
+import { DURATION, EASE, useMotionTransition } from "@/lib/motion";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { usePermissions } from "@/context/PermissionContext";
 import { EvidenceExportSection } from "../components/scorecard/EvidenceExportSection";
 import { HbprCadenceDialog } from "../components/scorecard/HbprCadenceDialog";
 import { HbprCadenceMissingBanner } from "../components/scorecard/HbprCadenceMissingBanner";
-import { ReportingYearSelect } from "../components/scorecard/ReportingYearSelect";
 import { HbprPartnershipSection } from "../components/scorecard/HbprPartnershipSection";
 import { ScorecardOverview } from "../components/scorecard/ScorecardOverview";
 import { TeamGovernanceSection } from "../components/scorecard/TeamGovernanceSection";
@@ -337,175 +338,176 @@ const TLScorecardAuthoring: React.FC = () => {
     </>
   );
 
-  // The Team tab fetches its own roster (mounted only on this tab).
-  if (tab === "team") {
-    return (
-      <TLScorecardHeader
-        subtitle="Your team's leave, EPR, governance and pay at a glance."
-        tab={tab}
-        onTabChange={setTab}
-        targets={scorecardQuery.data?.targets}
-      >
-        <TeamTab />
-      </TLScorecardHeader>
-    );
-  }
+  const tabTransition = useMotionTransition({
+    duration: DURATION.fast,
+    ease: EASE.out,
+  });
 
-  if (tab === "records") {
-    return (
-      <TLScorecardHeader
-        subtitle="Historical activity log, compliance benchmarks, and employee touchpoints recorded by team leaders."
-        tab={tab}
-        onTabChange={setTab}
-        targets={scorecardQuery.data?.targets}
-      >
-        <RecordsTab onCreateRecord={openCreateDialog} />
-        {createDialogs}
-      </TLScorecardHeader>
-    );
-  }
+  const scorecard = scorecardQuery.data as Scorecard | undefined;
+  const monthLabel = scorecard
+    ? new Date(`${scorecard.month}T00:00:00`).toLocaleDateString(undefined, {
+        month: "long",
+        year: "numeric",
+      })
+    : undefined;
 
-  // The Evidence tab owns the HBPR partnership surface — the cadence state,
-  // evidence timeline and the workbook the TL hands to their manager. Its
-  // queries only fire here (gated above), and it doesn't wait on scorecard.
-  if (tab === "evidence") {
-    const assignment = partnershipQuery.data?.assignment ?? null;
-    const partnershipEvidence = evidenceForYear(evidenceQuery.data ?? [], year).filter(
-      (row) => row.assignment === assignment?.id
-    );
-    return (
-      <TLScorecardHeader
-        subtitle="Cadence meetings, EPR participation and the year-end summary for your HBPR partnership."
-        tab={tab}
-        onTabChange={setTab}
-        targets={scorecardQuery.data?.targets}
-      >
-        <ReportingYearSelect year={year} onYearChange={setYear} />
-        <HbprPartnershipSection
-          partnership={partnershipQuery.data}
-          evidence={partnershipEvidence}
-          year={year}
-          isLoading={partnershipQuery.isLoading}
-          isError={partnershipQuery.isError}
-          onRetry={() => void partnershipQuery.refetch()}
-          canAuthor={isTeamLeader || isStaff}
-          onCreate={async (data) => {
-            await createEvidenceMutation.mutateAsync(data);
-          }}
-          onUpdate={async (id, data) => {
-            await updateEvidenceMutation.mutateAsync({ id, data });
-          }}
-          onUpdateCadence={async (data) => {
-            await updateCadenceMutation.mutateAsync(data);
-          }}
-          loadEvidencePack={async (assignmentId, packYear) =>
-            (await tlScorecardService.getEvidencePack(assignmentId, packYear)).data
-          }
-        />
-        <EvidenceExportSection />
-      </TLScorecardHeader>
-    );
-  }
+  const subtitleByTab: Record<TLScorecardTab, string | undefined> = {
+    overview:
+      scorecard && monthLabel ? `${monthLabel} · ${scorecard.team_size} team member(s)` : undefined,
+    team: "Your team's leave, EPR, governance and pay at a glance.",
+    records:
+      "Historical activity log, compliance benchmarks, and employee touchpoints recorded by team leaders.",
+    evidence:
+      "Cadence meetings, EPR participation and the year-end summary for your HBPR partnership.",
+  };
 
-  if (scorecardQuery.isLoading) {
-    return (
-      <TLScorecardHeader
-        tab={tab}
-        onTabChange={setTab}
-        targets={(scorecardQuery.data as Scorecard | undefined)?.targets}
-      >
-        <Skeleton />
-      </TLScorecardHeader>
-    );
-  }
+  const renderTabBody = () => {
+    if (tab === "team") {
+      return <TeamTab />;
+    }
 
-  if (scorecardQuery.isError || !scorecardQuery.data) {
-    return (
-      <TLScorecardHeader
-        tab={tab}
-        onTabChange={setTab}
-        targets={(scorecardQuery.data as Scorecard | undefined)?.targets}
-      >
+    if (tab === "records") {
+      return (
+        <>
+          <RecordsTab onCreateRecord={openCreateDialog} />
+          {createDialogs}
+        </>
+      );
+    }
+
+    if (tab === "evidence") {
+      const assignment = partnershipQuery.data?.assignment ?? null;
+      const partnershipEvidence = evidenceForYear(evidenceQuery.data ?? [], year).filter(
+        (row) => row.assignment === assignment?.id
+      );
+      return (
+        <>
+          <HbprPartnershipSection
+            partnership={partnershipQuery.data}
+            evidence={partnershipEvidence}
+            year={year}
+            isLoading={partnershipQuery.isLoading}
+            isError={partnershipQuery.isError}
+            onRetry={() => void partnershipQuery.refetch()}
+            canAuthor={isTeamLeader || isStaff}
+            onCreate={async (data) => {
+              await createEvidenceMutation.mutateAsync(data);
+            }}
+            onUpdate={async (id, data) => {
+              await updateEvidenceMutation.mutateAsync({ id, data });
+            }}
+            onUpdateCadence={async (data) => {
+              await updateCadenceMutation.mutateAsync(data);
+            }}
+            loadEvidencePack={async (assignmentId, packYear) =>
+              (await tlScorecardService.getEvidencePack(assignmentId, packYear)).data
+            }
+          />
+          <EvidenceExportSection />
+        </>
+      );
+    }
+
+    if (scorecardQuery.isLoading) {
+      return <Skeleton />;
+    }
+
+    if (scorecardQuery.isError || !scorecard) {
+      return (
         <ErrorCard
           title="Couldn't load your scorecard"
           message="Check your connection and try again."
           onRetry={() => scorecardQuery.refetch()}
         />
-      </TLScorecardHeader>
-    );
-  }
+      );
+    }
 
-  const scorecard = scorecardQuery.data;
-  const monthLabel = new Date(`${scorecard.month}T00:00:00`).toLocaleDateString(undefined, {
-    month: "long",
-    year: "numeric",
-  });
+    return (
+      <div className="space-y-6">
+        <HbprCadenceMissingBanner
+          assignment={scorecard.hbpr_cadence}
+          onSetUp={() => setCadenceDialogOpen(true)}
+        />
+        {scorecard.hbpr_cadence?.can_edit_cadence && cadenceDialogOpen && (
+          <HbprCadenceDialog
+            open
+            onOpenChange={setCadenceDialogOpen}
+            assignment={{ cadence: null, cadence_day_of_week: null, cadence_nth_week: null }}
+            onSave={async (data) => {
+              await updateCadenceMutation.mutateAsync(data);
+            }}
+          />
+        )}
+        <ScorecardOverview
+          scorecard={scorecard}
+          engagement={engagementQuery.data}
+          survey={surveyQuery.data}
+          onOpenTeam={() => setTab("team")}
+        />
+
+        <TeamGovernanceSection
+          scorecard={scorecard}
+          escalations={escalationsQuery.data}
+          pipRecords={pipRecordsQuery.data}
+          eprCycles={eprCyclesQuery.data}
+          eprProgress={eprProgressQuery.data}
+          eprYear={year}
+          canApprovePip={isStaff}
+          isApprovingPip={approvePIPMutation.isPending}
+          onApprovePip={(id) => approvePIPMutation.mutate(id)}
+          onParseGoals={async (cycleId, stage, file) => {
+            const response = await parseEPRGoalPdfMutation.mutateAsync({ cycleId, stage, file });
+            return response.data.goal_titles;
+          }}
+          onCompleteStage={async (cycleId, data) => {
+            await completeEPRStageMutation.mutateAsync({ cycleId, data });
+          }}
+          onLogMeeting={() => setMeetingDialogOpen(true)}
+          onLogReview={() => setReviewDialogOpen(true)}
+          onFlagIdle={() => setIdleDialogOpen(true)}
+          onFlagAbsence={() => setAbsenceDialogOpen(true)}
+          onNominatePromotion={() => setPromotionDialogOpen(true)}
+          onOpenPip={() => setPipDialogOpen(true)}
+          onStartEprCycle={() => setEprDialogOpen(true)}
+        />
+
+        {createDialogs}
+        <StartEPRCycleDialog
+          open={eprDialogOpen}
+          onOpenChange={setEprDialogOpen}
+          onCreate={async (data) => {
+            await createEPRCycleMutation.mutateAsync(data);
+          }}
+        />
+      </div>
+    );
+  };
 
   return (
     <TLScorecardHeader
-      subtitle={`${monthLabel} · ${scorecard.team_size} team member(s)${scorecard.frozen ? " · Frozen" : ""}`}
+      subtitle={subtitleByTab[tab]}
       tab={tab}
       onTabChange={setTab}
-      month={month}
-      year={year}
+      month={tab === "overview" ? month : undefined}
+      year={tab === "overview" || tab === "evidence" ? year : undefined}
       onMonthChange={setMonth}
       onYearChange={setYear}
-      targets={scorecardQuery.data?.targets}
+      frozen={scorecard?.frozen}
+      teamSize={scorecard?.team_size}
+      partnershipCount={partnershipQuery.data?.assignment?.evidence_count}
+      targets={scorecard?.targets}
     >
-      <HbprCadenceMissingBanner
-        assignment={scorecard.hbpr_cadence}
-        onSetUp={() => setCadenceDialogOpen(true)}
-      />
-      {scorecard.hbpr_cadence?.can_edit_cadence && cadenceDialogOpen && (
-        <HbprCadenceDialog
-          open
-          onOpenChange={setCadenceDialogOpen}
-          assignment={{ cadence: null, cadence_day_of_week: null, cadence_nth_week: null }}
-          onSave={async (data) => {
-            await updateCadenceMutation.mutateAsync(data);
-          }}
-        />
-      )}
-      <ScorecardOverview
-        scorecard={scorecard}
-        engagement={engagementQuery.data}
-        survey={surveyQuery.data}
-      />
-
-      <TeamGovernanceSection
-        scorecard={scorecard}
-        escalations={escalationsQuery.data}
-        pipRecords={pipRecordsQuery.data}
-        eprCycles={eprCyclesQuery.data}
-        eprProgress={eprProgressQuery.data}
-        eprYear={year}
-        canApprovePip={isStaff}
-        isApprovingPip={approvePIPMutation.isPending}
-        onApprovePip={(id) => approvePIPMutation.mutate(id)}
-        onParseGoals={async (cycleId, stage, file) => {
-          const response = await parseEPRGoalPdfMutation.mutateAsync({ cycleId, stage, file });
-          return response.data.goal_titles;
-        }}
-        onCompleteStage={async (cycleId, data) => {
-          await completeEPRStageMutation.mutateAsync({ cycleId, data });
-        }}
-        onLogMeeting={() => setMeetingDialogOpen(true)}
-        onLogReview={() => setReviewDialogOpen(true)}
-        onFlagIdle={() => setIdleDialogOpen(true)}
-        onFlagAbsence={() => setAbsenceDialogOpen(true)}
-        onNominatePromotion={() => setPromotionDialogOpen(true)}
-        onOpenPip={() => setPipDialogOpen(true)}
-        onStartEprCycle={() => setEprDialogOpen(true)}
-      />
-
-      {createDialogs}
-      <StartEPRCycleDialog
-        open={eprDialogOpen}
-        onOpenChange={setEprDialogOpen}
-        onCreate={async (data) => {
-          await createEPRCycleMutation.mutateAsync(data);
-        }}
-      />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={tabTransition}
+        >
+          {renderTabBody()}
+        </motion.div>
+      </AnimatePresence>
     </TLScorecardHeader>
   );
 };

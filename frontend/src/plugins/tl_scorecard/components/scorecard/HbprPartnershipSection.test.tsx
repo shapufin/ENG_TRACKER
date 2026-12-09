@@ -387,4 +387,25 @@ describe("HbprPartnershipSection", () => {
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
     expect(screen.getByText("HBPR on leave")).toBeInTheDocument();
   });
+
+  it("uses 52 as annual target for weekly cadence", () => {
+    renderSection({ evidence: [EVIDENCE] });
+    expect(screen.getByRole("img", { name: "Cadence sessions 1 of 52" })).toBeInTheDocument();
+  });
+
+  it("hides the cadence ring when cadence is null", () => {
+    renderSection({
+      evidence: [EVIDENCE],
+      partnership: {
+        ...PARTNERSHIP,
+        assignment: {
+          ...PARTNERSHIP.assignment!,
+          cadence: null,
+          cadence_display: undefined,
+          cadence_status: "cadence_not_set",
+        },
+      },
+    });
+    expect(screen.queryByRole("img", { name: /Cadence sessions/ })).not.toBeInTheDocument();
+  });
 });
