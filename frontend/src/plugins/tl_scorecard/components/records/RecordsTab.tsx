@@ -34,6 +34,12 @@ import { useRecordActions } from "./useRecordActions";
 import { RecordListPanel } from "./RecordListPanel";
 import { RecordStrip } from "./RecordStrip";
 import { recordsToCsv } from "./recordsCsv";
+import {
+  ProgressRing,
+  SCORECARD_CARD_CLASS,
+  SCORECARD_TINTED_HEADER_CLASS,
+} from "../scorecard/primitives";
+import { cn } from "@/lib/utils";
 
 const RECORDS_PAGE_SIZE = 8;
 
@@ -345,59 +351,70 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                 </SelectContent>
               </Select>
             </div>
-            <GlassCard animateOnMount={false} className="hidden p-3 lg:block">
-              <p className="text-muted-foreground px-3 py-2 text-xs font-bold tracking-wider uppercase">
-                Record Categories
-              </p>
-              <TabsList
-                aria-label="Record categories"
-                className="flex h-auto flex-col items-stretch gap-1.5 bg-transparent p-0"
+            <div className={cn(SCORECARD_CARD_CLASS, "hidden overflow-hidden lg:block")}>
+              <div
+                className={cn(SCORECARD_TINTED_HEADER_CLASS, "flex items-center justify-between")}
               >
-                {RECORD_CONFIGS.map((config, index) => {
-                  const Icon = KIND_ICONS[config.key].icon;
-                  const tone = KIND_ICONS[config.key].tone;
-                  const count = baseRows(index)?.length ?? 0;
-                  return (
-                    <TabsTrigger
-                      key={config.key}
-                      value={config.key}
-                      className="group data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-muted/60 data-[state=inactive]:hover:text-foreground flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm data-[state=active]:font-semibold data-[state=active]:shadow-sm"
-                    >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${toneTextClass[tone]}`}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{config.label}</span>
-                      <span className="bg-muted text-muted-foreground group-data-[state=active]:bg-background/20 group-data-[state=active]:text-background ml-auto rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums">
-                        {count}
-                      </span>
-                    </TabsTrigger>
-                  );
-                })}
-              </TabsList>
-              <div className="border-line-subtle mt-4 border-t px-2 pt-4">
-                <div className="text-muted-foreground flex items-center justify-between text-xs">
-                  <span>Resolved</span>
-                  <span className="text-foreground font-semibold tabular-nums">{summary.pct}%</span>
-                </div>
+                <p className="text-foreground text-xs font-semibold tracking-wide uppercase">
+                  Record Categories
+                </p>
                 <div
-                  className="bg-muted mt-2 h-1.5 overflow-hidden rounded-full"
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={summary.pct}
                   aria-label="Resolved records"
                 >
-                  <div
-                    className="bg-primary h-full rounded-full"
-                    style={{ width: `${summary.pct}%` }}
+                  <ProgressRing
+                    percent={summary.pct}
+                    size={34}
+                    strokeWidth={3.5}
+                    tone="success"
+                    label={`${summary.pct}%`}
+                    ariaLabel="Resolved records"
                   />
                 </div>
-                <p className="text-muted-foreground mt-2 text-xs">
-                  Share of completed records across all categories.
-                </p>
               </div>
-            </GlassCard>
+              <div className="p-2.5">
+                <TabsList
+                  aria-label="Record categories"
+                  className="flex h-auto flex-col items-stretch gap-1 bg-transparent p-0"
+                >
+                  {RECORD_CONFIGS.map((config, index) => {
+                    const Icon = KIND_ICONS[config.key].icon;
+                    const tone = KIND_ICONS[config.key].tone;
+                    const count = baseRows(index)?.length ?? 0;
+                    return (
+                      <TabsTrigger
+                        key={config.key}
+                        value={config.key}
+                        className="group data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-muted/60 data-[state=inactive]:hover:text-foreground flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs data-[state=active]:font-semibold data-[state=active]:shadow-sm"
+                      >
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${toneTextClass[tone]}`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{config.label}</span>
+                        <span className="bg-muted text-muted-foreground group-data-[state=active]:bg-background/20 group-data-[state=active]:text-background ml-auto rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums">
+                          {count}
+                        </span>
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+                <div className="border-line-subtle mt-3 border-t px-2 pt-3">
+                  <div className="text-muted-foreground flex items-center justify-between text-xs">
+                    <span>Resolved</span>
+                    <span className="text-foreground font-semibold tabular-nums">
+                      {summary.pct}%
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    Share of completed records across all categories.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="min-w-0 space-y-4 lg:col-span-9">

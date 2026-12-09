@@ -1,9 +1,8 @@
 import React from "react";
 import { CheckCircle2, ClipboardList, Clock } from "lucide-react";
-import { StatCard } from "@/components/ui/StatCard";
-import { toneTextClass } from "@/components/ui/tone";
-import { recordStripStats } from "./recordStripStats";
+import { MetricTile, ProgressRing } from "../scorecard/primitives";
 import type { KindConfig, RecordRow } from "./recordKinds";
+import { recordStripStats } from "./recordStripStats";
 
 interface RecordStripProps {
   config: KindConfig<RecordRow>;
@@ -18,20 +17,33 @@ export const RecordStrip: React.FC<RecordStripProps> = ({ config, rows, totalTre
   const stats = recordStripStats(config, rows);
   return (
     <div className="grid gap-3 sm:grid-cols-3">
-      <StatCard label="Total" value={stats.total} icon={ClipboardList} trend={totalTrend} />
-      <StatCard
+      <MetricTile
+        label="Total"
+        value={stats.total}
+        tone="info"
+        icon={<ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />}
+        subtext={totalTrend}
+      />
+      <MetricTile
         label="Needs attention"
         value={stats.attention}
-        icon={Clock}
-        iconColorClass={toneTextClass.warning}
-        trend={stats.attention === 0 ? "All clear" : "Open or overdue"}
+        tone={stats.attention === 0 ? "success" : "warning"}
+        icon={<Clock className="h-3.5 w-3.5" aria-hidden="true" />}
+        subtext={stats.attention === 0 ? "All clear" : "Open or overdue"}
       />
-      <StatCard
+      <MetricTile
         label="Completed"
         value={stats.done}
-        icon={CheckCircle2}
-        iconColorClass={toneTextClass.success}
-        progressPercent={stats.donePct}
+        tone="success"
+        icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+        trailing={
+          <ProgressRing
+            percent={stats.donePct}
+            tone="success"
+            label={`${stats.donePct}%`}
+            ariaLabel={`Completed ${stats.donePct}%`}
+          />
+        }
       />
     </div>
   );

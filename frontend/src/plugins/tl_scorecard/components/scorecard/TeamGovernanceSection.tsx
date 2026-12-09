@@ -1,11 +1,7 @@
 import React from "react";
 import {
-  Activity,
   Award,
-  CheckCircle2,
   ClipboardList,
-  Inbox,
-  Handshake,
   PhoneCall,
   Plus,
   ShieldAlert,
@@ -14,60 +10,22 @@ import {
   UsersRound,
   UserX,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StatCard } from "@/components/ui/StatCard";
-import { toneSurfaceClass, toneTextClass } from "@/components/ui/tone";
+import type { Tone } from "@/components/ui/tone";
 import { currentBusinessMonthKey } from "@/lib/date-format-utils";
-import { EPRSection } from "../EPRSection";
-import { EscalationsPanel } from "../EscalationsPanel";
-import { PIPListPanel } from "../PIPListPanel";
-import { slaBar, slaTone, slaWell } from "./scorecardMeta";
-
-/** Uppercase micro-label shared by every scorecard metric card. */
-const MICRO_LABEL = "font-semibold uppercase tracking-wider";
-
-/** Section heading style for the scorecard workspace. */
-const SECTION_HEADING = "text-foreground text-base font-bold tracking-tight";
-
-const CADENCE_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
-const STAT_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4";
-const SUB_HEADING = `text-muted-foreground text-xs ${MICRO_LABEL}`;
-
-/** Module header: icon well + title/description, actions wrap beneath on narrow screens. */
-const ModuleHeader: React.FC<{
-  id: string;
-  icon: LucideIcon;
-  title: string;
-  description: string;
-  children?: React.ReactNode;
-}> = ({ id, icon: Icon, title, description, children }) => (
-  <div className="flex flex-wrap items-center justify-between gap-3">
-    <div className="flex items-center gap-3">
-      <div
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${toneSurfaceClass.info}`}
-      >
-        <Icon className={`h-5 w-5 ${toneTextClass.info}`} aria-hidden="true" />
-      </div>
-      <div>
-        <h2 id={id} className={SECTION_HEADING}>
-          {title}
-        </h2>
-        <p className="text-muted-foreground text-xs">{description}</p>
-      </div>
-    </div>
-    {children && <div className="flex flex-wrap gap-2">{children}</div>}
-  </div>
-);
 import type {
-  EprProgress,
   CompleteEprStagePayload,
   EPRCycle,
   EPRStage,
+  EprProgress,
   EscalationCandidate,
   PIPRecord,
   Scorecard,
 } from "../../types/tlScorecard";
+import { EPRSection } from "../EPRSection";
+import { EscalationsPanel } from "../EscalationsPanel";
+import { PIPListPanel } from "../PIPListPanel";
+import { MetricTile, ProgressRing, SectionBand } from "./primitives";
 
 interface TeamGovernanceSectionProps {
   scorecard: Scorecard;
@@ -91,11 +49,18 @@ interface TeamGovernanceSectionProps {
   onStartEprCycle: () => void;
 }
 
+const pctTone = (pct: number | null | undefined, target = 100): Tone => {
+  if (pct == null) return "neutral";
+  if (pct >= target) return "success";
+  if (pct >= 80) return "warning";
+  return "danger";
+};
+
 /**
- * The team-level governance the Line Manager owns: communication cadence, idle
- * risk, and the governance/risk records (absence, PIP, promotion, EPR).
- * Employee one-on-ones and employee EPR stay TL-authorable here. The HBPR
- * never sees them.
+ * Bands 2–4 of the TL Scorecard Overview:
+ * - Band 2: Cadence & Team Syncs
+ * - Band 3: Risk & Flagging Radar
+ * - Band 4: Action Queues (Escalations, PIPs, EPR Cycles)
  */
 export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
   scorecard,
@@ -118,16 +83,9 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
   onStartEprCycle,
 }) => {
   const { meetings, idle, absences, pip, promotion, targets } = scorecard;
-  // A month that has not started has no meetings to judge: "0%" and a pace gap
-  // would read as a failure, so the two cadence cards show a dash instead.
   const notStarted = scorecard.month.slice(0, 7) > currentBusinessMonthKey();
   const NOT_STARTED = "Month has not started";
-  const oneOnOnePct = notStarted ? null : meetings.one_on_one_compliance_pct;
-  const oneOnOneTarget = targets ? `Target: ${targets.one_on_one_pct}%` : undefined;
-  const oneOnOneFraction =
-    meetings.one_on_one_compliant != null && meetings.one_on_one_eligible != null
-      ? `${meetings.one_on_one_compliant} of ${meetings.one_on_one_eligible} met`
-      : undefined;
+
   const syncYtd = scorecard.tl_sync_ytd;
   const syncExpected = scorecard.tl_sync_expected_ytd;
   const syncTarget = targets?.tl_sync_per_year;
@@ -150,77 +108,59 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
     return `${meetings.onboarding_done} of ${meetings.onboarding_due} joiners met · Target: 100%`;
   })();
 
+  const escalationCount = escalations?.length ?? scorecard.escalation_count;
+
   return (
-    <>
-      <section aria-labelledby="tl-cadence" className="space-y-4">
-        <ModuleHeader
-          id="tl-cadence"
-          icon={PhoneCall}
-          title="Cadence & Team Syncs"
-          description="One-on-ones, syncs and monthly management reviews to Ops/GM"
-        >
-          <Button variant="outline" size="sm" onClick={onLogMeeting}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Log meeting
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onLogReview}
-            title="Record a monthly management review you delivered to Ops/GM. It only logs that it happened and counts toward the 12-per-year target."
-          >
-            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Log monthly management review
-          </Button>
-        </ModuleHeader>
-        <div className={CADENCE_GRID}>
-          <StatCard
-            label="1-on-1 compliance (individual meetings)"
-            labelClassName={MICRO_LABEL}
-            value={oneOnOnePct !== null ? `${oneOnOnePct}%` : "—"}
-            icon={Handshake}
-            iconWellClass={slaWell(oneOnOnePct, targets?.one_on_one_pct)}
-            iconColorClass={slaTone(oneOnOnePct, targets?.one_on_one_pct) ?? toneTextClass.neutral}
-            valueColorClass={
-              slaTone(oneOnOnePct, targets?.one_on_one_pct) ?? "text-muted-foreground font-normal"
-            }
-            trend={
-              notStarted
-                ? NOT_STARTED
-                : [oneOnOneFraction, oneOnOneTarget].filter(Boolean).join(" · ")
-            }
-            footer={
-              <span className="text-muted-foreground">
-                Excused: approved leave for the whole month, or a skip with a reason
-              </span>
-            }
-            progressPercent={oneOnOnePct ?? undefined}
-          />
-          <StatCard
+    <div className="space-y-6">
+      {/* BAND 2: CADENCE & TEAM SYNCS */}
+      <SectionBand
+        divider
+        title="Cadence & Team Syncs"
+        description="Onboarding touchpoints, manager syncs, HRBP meetings, and monthly reviews to Ops/GM"
+        actions={
+          <>
+            <Button variant="outline" size="control-sm" onClick={onLogMeeting}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Log meeting
+            </Button>
+            <Button
+              variant="outline"
+              size="control-sm"
+              onClick={onLogReview}
+              title="Record a monthly management review you delivered to Ops/GM. It only logs that it happened and counts toward the 12-per-year target."
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Log monthly management review
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricTile
             label="Onboarding 1-on-1s within 14 days"
-            labelClassName={MICRO_LABEL}
             value={meetings.onboarding_pct != null ? `${meetings.onboarding_pct}%` : "—"}
-            icon={UserPlus}
-            iconWellClass={slaWell(meetings.onboarding_pct ?? null)}
-            iconColorClass={slaTone(meetings.onboarding_pct ?? null) ?? toneTextClass.neutral}
-            valueColorClass={
-              slaTone(meetings.onboarding_pct ?? null) ?? "text-muted-foreground font-normal"
+            tone={pctTone(meetings.onboarding_pct)}
+            icon={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={onboardingTrend}
+            secondaryLine="Counted in the month a joiner's 14 days end"
+            trailing={
+              meetings.onboarding_pct != null ? (
+                <ProgressRing
+                  percent={meetings.onboarding_pct}
+                  tone={pctTone(meetings.onboarding_pct)}
+                  label={`${meetings.onboarding_pct}%`}
+                  ariaLabel="Onboarding 1-on-1 compliance"
+                />
+              ) : undefined
             }
-            trend={onboardingTrend}
-            footer={
-              <span className="text-muted-foreground">
-                Counted in the month a joiner's 14 days end
-              </span>
-            }
-            progressPercent={meetings.onboarding_pct ?? undefined}
-            progressColorClass={slaBar(meetings.onboarding_pct ?? null)}
           />
-          <StatCard
+
+          <MetricTile
             label="Manager syncs"
-            labelClassName={MICRO_LABEL}
             value={notStarted ? "—" : meetings.tl_sync_count}
-            icon={PhoneCall}
-            iconWellClass={`border ${toneSurfaceClass.info}`}
-            iconColorClass={toneTextClass.info}
-            trend={
+            tone="info"
+            icon={<PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={
               notStarted
                 ? NOT_STARTED
                 : syncYtd != null && syncExpected != null && syncTarget != null
@@ -229,200 +169,162 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
                     }`
                   : "This month"
             }
-            footer={
-              syncTarget != null ? (
-                <span className="text-muted-foreground">
-                  {syncFullTarget != null
-                    ? `Target ${syncTarget} (biweekly) or ${syncFullTarget} (weekly) — either counts`
-                    : `Annual target ${syncTarget} · about ${Math.round(syncTarget / 12)} a month`}
-                </span>
+            secondaryLine={
+              syncTarget != null
+                ? syncFullTarget != null
+                  ? `Target ${syncTarget} (biweekly) or ${syncFullTarget} (weekly) — either counts`
+                  : `Annual target ${syncTarget} · about ${Math.round(syncTarget / 12)} a month`
+                : undefined
+            }
+          />
+
+          <MetricTile
+            label="Team meetings with HRBP"
+            value={`${meetings.team_meetings_with_hrbp}/${meetings.team_meetings_held}`}
+            tone="accent"
+            icon={<UsersRound className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={`${meetings.team_meeting_notes_within_24h} notes sent within 24h`}
+          />
+
+          <MetricTile
+            label="Management reviews (YTD)"
+            value={scorecard.review_deliveries_ytd}
+            tone="info"
+            icon={<ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={reviewTarget != null ? `Target: ≥${reviewTarget}/year` : undefined}
+          />
+        </div>
+      </SectionBand>
+
+      {/* BAND 3: RISK & FLAGGING RADAR */}
+      <SectionBand
+        divider
+        title="Risk & Flagging Radar"
+        description="Idle risk, absences, PIPs, promotions, and escalations"
+        actions={
+          <>
+            <Button variant="outline" size="control-sm" onClick={onFlagIdle}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Flag idle risk
+            </Button>
+            <Button variant="outline" size="control-sm" onClick={onFlagAbsence}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Flag absence
+            </Button>
+            <Button variant="outline" size="control-sm" onClick={onNominatePromotion}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Nominate promotion
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <MetricTile
+            label="Open idle flags"
+            value={idle.open_count}
+            tone={idle.open_count === 0 ? "success" : "warning"}
+            icon={<UserX className="h-3.5 w-3.5" aria-hidden="true" />}
+            secondaryLine={`${idle.resolved_count} resolved`}
+          />
+
+          <MetricTile
+            label="Absences unaddressed >5 days"
+            value={absences.breached_5_day_sla}
+            tone={absences.breached_5_day_sla === 0 ? "success" : "danger"}
+            icon={<UserMinus className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={`${absences.open_count} open total`}
+          />
+
+          <MetricTile
+            label="Active PIPs"
+            value={pip.active_count}
+            tone={pip.pending_approval_count === 0 ? "neutral" : "warning"}
+            icon={<ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
+            secondaryLine={`${pip.pending_approval_count} pending HR approval`}
+          />
+
+          <MetricTile
+            label="Promotion ratio"
+            value={promotion.promoted_pct !== null ? `${promotion.promoted_pct}%` : "—"}
+            tone="accent"
+            icon={<Award className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={`Target: ${promotion.target_pct}%/year · ${promotion.promoted_count} promoted`}
+            trailing={
+              promotion.promoted_pct !== null ? (
+                <ProgressRing
+                  percent={promotion.promoted_pct}
+                  tone="accent"
+                  label={`${promotion.promoted_pct}%`}
+                  ariaLabel="Promotion ratio"
+                />
               ) : undefined
             }
           />
-          <StatCard
-            label="Team meetings with HRBP"
-            labelClassName={MICRO_LABEL}
-            value={`${meetings.team_meetings_with_hrbp}/${meetings.team_meetings_held}`}
-            icon={UsersRound}
-            iconWellClass={`border ${toneSurfaceClass.accent}`}
-            iconColorClass={toneTextClass.accent}
-            trend={`${meetings.team_meeting_notes_within_24h} notes sent within 24h`}
-          />
-          <StatCard
-            label="Management reviews (YTD)"
-            labelClassName={MICRO_LABEL}
-            value={scorecard.review_deliveries_ytd}
-            icon={ClipboardList}
-            iconWellClass={`border ${toneSurfaceClass.info}`}
-            iconColorClass={toneTextClass.info}
-            trend={reviewTarget != null ? `Target: ≥${reviewTarget}/year` : undefined}
-          />
-        </div>
-      </section>
 
-      <section aria-labelledby="tl-risk-radar" className="space-y-4">
-        <ModuleHeader
-          id="tl-risk-radar"
-          icon={Activity}
-          title="Risk & Flagging Radar"
-          description="Idle risk, absences, promotions and escalations"
-        >
-          <Button variant="outline" size="sm" onClick={onFlagIdle}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Flag idle risk
-          </Button>
-          <Button variant="outline" size="sm" onClick={onFlagAbsence}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Flag absence
-          </Button>
-          <Button variant="outline" size="sm" onClick={onNominatePromotion}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Nominate promotion
-          </Button>
-        </ModuleHeader>
-        <p className={SUB_HEADING}>Idle management</p>
-        <div className={STAT_GRID}>
-          <StatCard
-            label="Open idle flags"
-            labelClassName={MICRO_LABEL}
-            value={idle.open_count}
-            icon={UserX}
-            iconWellClass={
-              idle.open_count === 0
-                ? `border ${toneSurfaceClass.success}`
-                : `border ${toneSurfaceClass.warning}`
-            }
-            iconColorClass={idle.open_count === 0 ? toneTextClass.success : toneTextClass.warning}
-            valueColorClass={idle.open_count === 0 ? toneTextClass.success : toneTextClass.warning}
-          />
-          <StatCard
-            label="Resolved idle flags"
-            labelClassName={MICRO_LABEL}
-            value={idle.resolved_count}
-            icon={CheckCircle2}
-            iconWellClass={`border ${toneSurfaceClass.success}`}
-            iconColorClass={toneTextClass.success}
-          />
-        </div>
-        <p className={SUB_HEADING}>Governance &amp; risk</p>
-        <div className={STAT_GRID}>
-          <StatCard
-            label="Absences unaddressed >5 days"
-            labelClassName={MICRO_LABEL}
-            value={absences.breached_5_day_sla}
-            icon={UserMinus}
-            iconWellClass={
-              absences.breached_5_day_sla === 0
-                ? `border ${toneSurfaceClass.success}`
-                : `border ${toneSurfaceClass.danger}`
-            }
-            iconColorClass={
-              absences.breached_5_day_sla === 0 ? toneTextClass.success : toneTextClass.danger
-            }
-            valueColorClass={
-              absences.breached_5_day_sla === 0 ? toneTextClass.success : toneTextClass.danger
-            }
-            trend={`${absences.open_count} open total`}
-          />
-          <StatCard
-            label="PIPs pending HR approval"
-            labelClassName={MICRO_LABEL}
-            value={pip.pending_approval_count}
-            icon={ShieldAlert}
-            iconWellClass={
-              pip.pending_approval_count === 0
-                ? `border ${toneSurfaceClass.success}`
-                : `border ${toneSurfaceClass.warning}`
-            }
-            iconColorClass={
-              pip.pending_approval_count === 0 ? toneTextClass.success : toneTextClass.warning
-            }
-            valueColorClass={
-              pip.pending_approval_count === 0 ? toneTextClass.success : toneTextClass.warning
-            }
-            trend={`${pip.active_count} active`}
-          />
-          <StatCard
-            label="Promotion ratio"
-            labelClassName={MICRO_LABEL}
-            value={promotion.promoted_pct !== null ? `${promotion.promoted_pct}%` : "—"}
-            icon={Award}
-            iconWellClass={`border ${toneSurfaceClass.accent}`}
-            iconColorClass={toneTextClass.accent}
-            valueColorClass={
-              promotion.promoted_pct !== null ? undefined : "text-muted-foreground font-normal"
-            }
-            trend={`Target: ${promotion.target_pct}%/year · ${promotion.promoted_count} promoted`}
-            progressPercent={promotion.promoted_pct ?? undefined}
-          />
-          <StatCard
+          <MetricTile
             label="Escalation risks"
-            labelClassName={MICRO_LABEL}
-            value={escalations?.length ?? scorecard.escalation_count}
-            icon={ShieldAlert}
-            iconWellClass={
-              (escalations?.length ?? scorecard.escalation_count) === 0
-                ? `border ${toneSurfaceClass.success}`
-                : `border ${toneSurfaceClass.danger}`
-            }
-            iconColorClass={
-              (escalations?.length ?? scorecard.escalation_count) === 0
-                ? toneTextClass.success
-                : toneTextClass.danger
-            }
-            valueColorClass={
-              (escalations?.length ?? scorecard.escalation_count) === 0
-                ? toneTextClass.success
-                : toneTextClass.danger
-            }
-            trend="Target: 0"
+            value={escalationCount}
+            tone={escalationCount === 0 ? "success" : "danger"}
+            icon={<ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext="Target: 0"
           />
         </div>
-      </section>
+      </SectionBand>
 
-      <section aria-labelledby="tl-action-queues" className="space-y-4">
-        <ModuleHeader
-          id="tl-action-queues"
-          icon={Inbox}
-          title="Action Queues"
-          description="Escalations, performance plans and EPR cycles awaiting action"
-        >
-          <Button variant="outline" size="sm" onClick={onOpenPip}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Open PIP
-          </Button>
-          <Button variant="outline" size="sm" onClick={onStartEprCycle}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Start EPR cycle
-          </Button>
-        </ModuleHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+      {/* BAND 4: ACTION QUEUES */}
+      <SectionBand
+        divider
+        title="Action Queues"
+        description="Escalations, performance plans, and EPR cycles awaiting action"
+        actions={
+          <>
+            <Button variant="outline" size="control-sm" onClick={onOpenPip}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Open PIP
+            </Button>
+            <Button variant="outline" size="control-sm" onClick={onStartEprCycle}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Start EPR cycle
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-4 lg:grid-cols-12">
           {escalations && (
-            <div className="sm:col-span-2">
+            <div className="lg:col-span-12">
               <EscalationsPanel candidates={escalations} />
             </div>
           )}
           {pipRecords && (
-            <PIPListPanel
-              records={pipRecords}
-              canApprove={canApprovePip}
-              isApproving={isApprovingPip}
-              onApprove={onApprovePip}
-            />
+            <div className="lg:col-span-5">
+              <PIPListPanel
+                records={pipRecords}
+                canApprove={canApprovePip}
+                isApproving={isApprovingPip}
+                onApprove={onApprovePip}
+              />
+            </div>
           )}
           {eprCycles && (
-            <EPRSection
-              cycles={eprCycles}
-              teamSize={scorecard.team_size}
-              year={eprYear}
-              dueDates={
-                eprProgress && {
-                  goal_setting: eprProgress.stages.goal_setting.due_date,
-                  mid_year: eprProgress.stages.mid_year.due_date,
-                  final_review: eprProgress.stages.final_review.due_date,
+            <div className={pipRecords ? "lg:col-span-7" : "lg:col-span-12"}>
+              <EPRSection
+                cycles={eprCycles}
+                teamSize={scorecard.team_size}
+                year={eprYear}
+                dueDates={
+                  eprProgress && {
+                    goal_setting: eprProgress.stages.goal_setting.due_date,
+                    mid_year: eprProgress.stages.mid_year.due_date,
+                    final_review: eprProgress.stages.final_review.due_date,
+                  }
                 }
-              }
-              onParseGoals={onParseGoals}
-              onCompleteStage={onCompleteStage}
-            />
+                onParseGoals={onParseGoals}
+                onCompleteStage={onCompleteStage}
+              />
+            </div>
           )}
         </div>
-      </section>
-    </>
+      </SectionBand>
+    </div>
   );
 };

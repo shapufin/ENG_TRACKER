@@ -208,6 +208,17 @@ describe("TeamTab", () => {
     expect(await screen.findByText("No team members yet")).toBeInTheDocument();
   });
 
+  it("hides wages by default and reveals them when toggled", async () => {
+    renderTab();
+    await screen.findByText("Bora Zeta");
+
+    expect(screen.getByText("••••••")).toBeInTheDocument();
+    expect(screen.queryByText(/150\s000\sLek/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show wages" }));
+    expect(screen.getByText(/150\s000\sLek/)).toBeInTheDocument();
+  });
+
   it("shows a retryable error when the team cannot load", async () => {
     (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockRejectedValue(
       new Error("boom")

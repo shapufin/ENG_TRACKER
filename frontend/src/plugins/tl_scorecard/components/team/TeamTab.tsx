@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { NotebookPen, Repeat, ShieldAlert, Target, UserMinus, Users } from "lucide-react";
+import { Eye, EyeOff, NotebookPen, Repeat, ShieldAlert, Target, Users } from "lucide-react";
 import { UserCell } from "@/components/admin/UserCell";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -11,9 +11,14 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/badge";
-import { StatCard } from "@/components/ui/StatCard";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
+import {
+  MetricTile,
+  ProgressRing,
+  SCORECARD_CARD_CLASS,
+  SectionBand,
+} from "../scorecard/primitives";
 import { toDays } from "@/pages/admin/hooks/leaveBalanceFilters";
 import { cn } from "@/lib/utils";
 import { tlScorecardService } from "../../services/tlScorecardService";
@@ -109,7 +114,8 @@ const TEAM_CARD: DataTableCardSpec = {
 };
 
 const buildColumns = (
-  onLogMeeting: (member: TeamMemberSummary) => void
+  onLogMeeting: (member: TeamMemberSummary) => void,
+  showWages: boolean
 ): AppColumnDef<TeamMemberSummary>[] => [
   {
     id: "full_name",
@@ -129,6 +135,22 @@ const buildColumns = (
           .join(" · ")}
       />
     ),
+  },
+  {
+    id: "seniority_level",
+    size: 100,
+    header: "Seniority",
+    meta: { priority: 2 },
+    cell: ({ row }) => {
+      const level = row.original.seniority_level;
+      return level ? (
+        <Badge variant="outline" className={cn("text-xs font-normal", toneSurfaceClass.info)}>
+          {SENIORITY_LABELS[level] ?? level}
+        </Badge>
+      ) : (
+        <span className="text-muted-foreground text-xs">Unset</span>
+      );
+    },
   },
   {
     id: "leave_available",
@@ -164,9 +186,22 @@ const buildColumns = (
     cell: ({ row }) => {
       const text = formatWage(row.original.wage.gross_monthly);
       const reason = wageUnavailableReason(row.original.wage.status);
-      if (text) return <span className="font-mono tabular-nums">{text}</span>;
+      if (text) {
+        return (
+          <span className="tabular-nums">
+            {showWages ? (
+              text
+            ) : (
+              <>
+                <span aria-hidden="true">••••••</span>
+                <span className="sr-only">Hidden</span>
+              </>
+            )}
+          </span>
+        );
+      }
       return (
-        <span className="text-muted-foreground font-mono" title={reason ?? undefined}>
+        <span className="text-muted-foreground tabular-nums" title={reason ?? undefined}>
           —{reason && <span className="sr-only"> {reason}</span>}
         </span>
       );
@@ -209,11 +244,12 @@ export const TeamTab: React.FC = () => {
   const [logFor, setLogFor] = useState<TeamMemberSummary | null>(null);
   const [skipFor, setSkipFor] = useState<TeamMemberSummary | null>(null);
   const [clearFor, setClearFor] = useState<TeamMemberSummary | null>(null);
+  const [showWages, setShowWages] = useState(false);
   const teamQuery = useQuery({
     queryKey: ["tl-scorecard", "team-members", "self"],
     queryFn: async () => (await tlScorecardService.getTeamMembers()).data,
   });
-  const columns = useMemo(() => buildColumns(setLogFor), []);
+  const columns = useMemo(() => buildColumns(setLogFor, showWages), [showWages]);
   const selected = teamQuery.data?.find((m) => m.id === selectedId) ?? null;
 
   const refresh = () => {
@@ -295,44 +331,94 @@ export const TeamTab: React.FC = () => {
   const openPips = members.filter((m) => m.governance.open_pip).length;
   const openAbsences = members.reduce((sum, m) => sum + m.governance.open_absences, 0);
   const eprDone = members.filter((m) => m.epr.goal_setting_done).length;
+  const finalDone = members.filter((m) => m.epr.final_review_done).length;
+  const eprPct = Math.round((finalDone / Math.max(1, members.length)) * 100);
+  const openGovernance = openPips + openAbsences;
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Members" value={members.length} icon={Users} iconTone="info" />
-        <StatCard label="Open PIPs" value={openPips} icon={ShieldAlert} iconTone="danger" />
-        <StatCard label="Open absences" value={openAbsences} icon={UserMinus} iconTone="warning" />
-        <StatCard
-          label="EPR goal setting done"
-          value={`${eprDone}/${members.length}`}
-          icon={Target}
-          iconTone="success"
-        />
-      </div>
+      <SectionBand
+        title="Team Snapshot"
+        description="Direct reports, EPR cycle progress, and active governance items"
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="control-sm"
+            onClick={() => setScheduleIds(members.map((m) => m.id))}
+          >
+            <Repeat className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            Set recurring 1-on-1
+          </Button>
+        }
+      >
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <MetricTile
+            label="Direct reports"
+            value={members.length}
+            tone="info"
+            icon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext="Active scoreable team"
+          />
+          <MetricTile
+            label="EPR goal setting done"
+            value={`${eprDone}/${members.length}`}
+            tone="success"
+            icon={<Target className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={`${finalDone}/${members.length} final reviews done`}
+            trailing={
+              <ProgressRing
+                percent={eprPct}
+                tone="success"
+                label={`${eprPct}%`}
+                ariaLabel="EPR final review progress"
+              />
+            }
+          />
+          <MetricTile
+            label="Open governance"
+            value={openGovernance}
+            tone={openGovernance === 0 ? "success" : "warning"}
+            icon={<ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={`${openPips} PIPs · ${openAbsences} absences`}
+          />
+        </div>
+      </SectionBand>
 
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          size="control"
-          onClick={() => setScheduleIds(members.map((m) => m.id))}
-        >
-          <Repeat className="mr-2 h-4 w-4" aria-hidden="true" />
-          Set recurring 1-on-1
-        </Button>
-      </div>
-
-      <GlassCard animateOnMount={false} className="overflow-hidden p-0">
-        <DataTable
-          columns={columns}
-          data={members}
-          searchColumn="full_name"
-          searchPlaceholder="Search team members"
-          getRowId={(row) => String(row.id)}
-          onRowClick={(member) => setSelectedId(member.id)}
-          mobileCard={TEAM_CARD}
-          emptyMessage="No team members match your search."
-        />
-      </GlassCard>
+      <SectionBand
+        divider
+        title="Direct Reports Roster"
+        description="Click a row to inspect leave, EPR, 1-on-1 cadence, and compensation"
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="control-sm"
+            aria-pressed={showWages}
+            onClick={() => setShowWages((prev) => !prev)}
+          >
+            {showWages ? (
+              <EyeOff className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            Show wages
+          </Button>
+        }
+      >
+        <div className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0")}>
+          <DataTable
+            columns={columns}
+            data={members}
+            searchColumn="full_name"
+            searchPlaceholder="Search team members"
+            getRowId={(row) => String(row.id)}
+            onRowClick={(member) => setSelectedId(member.id)}
+            mobileCard={TEAM_CARD}
+            emptyMessage="No team members match your search."
+          />
+        </div>
+      </SectionBand>
 
       <TeamMemberDetailPanel
         member={selected}
