@@ -24,7 +24,6 @@ const AdminDashboardContent: React.FC = () => {
   const { isSuperuser } = usePermissions();
   const { layout, updateLayout, isLoading, saveStatus, retrySave } = useDashboard();
   const [editing, setEditing] = useState(false);
-  const widgetsRef = useRef<HTMLDivElement>(null);
   const editToggleRef = useRef<HTMLButtonElement>(null);
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -111,7 +110,6 @@ const AdminDashboardContent: React.FC = () => {
             onRetry={() => void retrySave()}
           />
           <DashboardActionsMenu
-            containerRef={widgetsRef}
             availableWidgets={AVAILABLE_WIDGETS}
             isSuperuser={isSuperuser}
             disabled={isLoading}
@@ -136,7 +134,7 @@ const AdminDashboardContent: React.FC = () => {
           ))}
         </TabsList>
       </Tabs>
-      <div ref={widgetsRef} className="space-y-6">
+      <div className="space-y-6">
         <AdminDashboardWidgets
           isWidgetActive={isWidgetActive}
           totalUsers={totalUsers}

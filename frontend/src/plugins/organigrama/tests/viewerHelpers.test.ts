@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   getInitials,
   COLOR_ACCENT_CLASSES,
@@ -8,7 +8,15 @@ import {
   filterHierarchy,
   collectAlbanianTls,
   filterByAlbanianTl,
+  downloadChartExport,
+  chartExportErrorMessage,
 } from "../components/viewerHelpers";
+const h = vi.hoisted(() => ({ renderPng: vi.fn(), renderPdf: vi.fn(), download: vi.fn() }));
+vi.mock("@/services/exportService", () => ({
+  exportService: { renderPng: h.renderPng, renderPdf: h.renderPdf },
+}));
+vi.mock("@/lib/download", () => ({ downloadBlobResponse: h.download }));
+
 import type { OrgChartNode, OrgChartEdge, TreeNode } from "../types";
 
 describe("viewerHelpers getInitials", () => {
@@ -144,5 +152,42 @@ describe("viewerHelpers Line Manager filter", () => {
 
   it("drops a Manager with no chosen branch", () => {
     expect(filterByAlbanianTl(roots, 99)).toEqual([]);
+  });
+});
+
+describe("downloadChartExport", () => {
+  const blob = new Blob(["x"]);
+
+  beforeEach(() => {
+    h.renderPng.mockReset().mockResolvedValue({ blob, filename: "company-organigrama.png" });
+    h.renderPdf.mockReset().mockResolvedValue({ blob, filename: "company-organigrama.pdf" });
+    h.download.mockReset();
+  });
+
+  it("renders the PNG on the organigrama.chart kind and downloads the server's file", async () => {
+    await downloadChartExport("png", { source: "live" });
+
+    expect(h.renderPng).toHaveBeenCalledWith("organigrama.chart", { source: "live" });
+    expect(h.renderPdf).not.toHaveBeenCalled();
+    expect(h.download).toHaveBeenCalledWith(blob, "company-organigrama.png");
+  });
+
+  it("renders the PDF of a draft by chart id", async () => {
+    await downloadChartExport("pdf", { source: "draft", chart_id: 7 });
+
+    expect(h.renderPdf).toHaveBeenCalledWith("organigrama.chart", { source: "draft", chart_id: 7 });
+    expect(h.download).toHaveBeenCalledWith(blob, "company-organigrama.pdf");
+  });
+
+  it("rejects without downloading when the renderer fails", async () => {
+    h.renderPng.mockRejectedValue(new Error("PDF service is busy or unavailable, try again in a minute"));
+
+    await expect(downloadChartExport("png", { source: "live" })).rejects.toThrow(/busy or unavailable/);
+    expect(h.download).not.toHaveBeenCalled();
+  });
+
+  it("shows the service message, else the fallback", () => {
+    expect(chartExportErrorMessage(new Error("Narrow it"), "fallback")).toBe("Narrow it");
+    expect(chartExportErrorMessage("boom", "fallback")).toBe("fallback");
   });
 });

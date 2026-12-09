@@ -29,14 +29,16 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from rest_framework import viewsets, status, permissions, filters
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
+from apps.reports.export_views import render_pdf_export
 from core.mixins.permissions import PluginPermissionMixin
+from core.utils.pdf_render import RenderFailed
 
 from .models import (
     PayrollConfiguration,
@@ -100,6 +102,23 @@ def _allowed_payroll_user_ids(user):
             return None
         allowed.update(profile.get_team_member_ids())
     return allowed
+
+
+def scoped_lines(user, run):
+    """Payroll lines in ``run`` visible to ``user``.
+
+    A payroll run is company-wide (every team's lines in one run), but
+    ``get_queryset()`` only scopes *which runs* a plain team leader can
+    reach (any run containing at least one of their own team's lines) —
+    it does not scope *which lines within that run*. Re-apply the same
+    ``_allowed_payroll_user_ids`` scope here so a TL can't see/download
+    another team's salary data just because they share a run.
+    """
+    lines = run.lines.all().select_related('user', 'user__profile')
+    allowed_ids = _allowed_payroll_user_ids(user)
+    if allowed_ids is not None:
+        lines = lines.filter(user_id__in=allowed_ids)
+    return lines
 
 
 def can_mutate_runs(user) -> bool:
@@ -1348,20 +1367,8 @@ class PayrollRunViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
         return Response(PayrollRunSerializer(run).data)
 
     def _scoped_lines(self, run):
-        """Payroll lines in ``run`` visible to the current request's user.
-
-        A payroll run is company-wide (every team's lines in one run), but
-        ``get_queryset()`` only scopes *which runs* a plain team leader can
-        reach (any run containing at least one of their own team's lines) —
-        it does not scope *which lines within that run*. Re-apply the same
-        ``_allowed_payroll_user_ids`` scope here so a TL can't see/download
-        another team's salary data just because they share a run.
-        """
-        lines = run.lines.all().select_related('user', 'user__profile')
-        allowed_ids = _allowed_payroll_user_ids(self.request.user)
-        if allowed_ids is not None:
-            lines = lines.filter(user_id__in=allowed_ids)
-        return lines
+        """Payroll lines in ``run`` visible to the current request's user."""
+        return scoped_lines(self.request.user, run)
 
     @action(detail=True, methods=['get'])
     def lines(self, request, pk=None):
@@ -1489,22 +1496,28 @@ class PayrollRunViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
                 {'detail': 'Payroll exports are available only for finalized runs.'},
                 status=status.HTTP_409_CONFLICT,
             )
-        from .services.export_service import generate_payroll_pdf
-        try:
-            data = generate_payroll_pdf(run)
-            response = FileResponse(data, content_type='application/pdf')
-            response['Content-Disposition'] = (
-                f'attachment; filename="payroll_{run.year}-{run.month:02d}.pdf"'
-            )
-            _log_audit(request.user, 'payroll_export_pdf',
-                        f'Exported payroll run {run.period_label} as PDF')
-            return response
-        except Exception as e:
-            logger.error('PDF export failed: %s', e, exc_info=True)
-            return Response(
-                {'detail': 'Payroll export failed. Please try again.'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        from .services.export_service import merge_pdfs, run_pdf_chunk_count, run_pdf_title
+        chunk_count = run_pdf_chunk_count(run)
+        parts = []
+        for chunk in range(chunk_count):
+            response = render_pdf_export(request.user, 'payroll.run', {'run_id': run.pk, 'chunk': chunk})
+            if response.status_code != status.HTTP_200_OK:
+                return response
+            parts.append(response.content)
+        if chunk_count > 1:
+            try:
+                data = merge_pdfs(parts, run_pdf_title(run.period_label))
+            except RenderFailed:
+                logger.error('Payroll run PDF merge failed for run %s', run.pk, exc_info=True)
+                return Response(
+                    {'detail': 'The export could not be rendered.', 'code': 'pdf_render_failed'},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+            response = HttpResponse(data, content_type='application/pdf')
+            response['Content-Disposition'] = f'attachment; filename="payroll_{run.period_label}.pdf"'
+        _log_audit(request.user, 'payroll_export_pdf',
+                    f'Exported payroll run {run.period_label} as PDF')
+        return response
 
     @action(detail=True, methods=['get'])
     def payslip(self, request, pk=None):
@@ -1534,19 +1547,8 @@ class PayrollRunViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
             return Response({'detail': 'Payroll line not found in this run.'},
                             status=status.HTTP_404_NOT_FOUND)
 
-        from .services.export_service import generate_payslip_pdf
-        try:
-            data = generate_payslip_pdf(line)
-            response = FileResponse(data, content_type='application/pdf')
-            response['Content-Disposition'] = (
-                f'attachment; filename="payslip_{line.user.username}_{run.period_label}.pdf"'
-            )
+        response = render_pdf_export(request.user, 'payroll.payslip', {'run_id': run.pk, 'line_id': line.pk})
+        if response.status_code == status.HTTP_200_OK:
             _log_audit(request.user, 'payroll_payslip_pdf',
                         f'Downloaded payslip for {line.user.username} ({run.period_label})')
-            return response
-        except Exception as e:
-            logger.error('Payslip PDF failed: %s', e, exc_info=True)
-            return Response(
-                {'detail': 'Payslip generation failed. Please try again.'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        return response

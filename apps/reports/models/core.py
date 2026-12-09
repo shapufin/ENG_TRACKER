@@ -4,9 +4,38 @@ Reports app core models.
 This module contains models for report generation and storage.
 """
 
+import uuid
+
+from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import User
 from core.models.abstract import BaseModel
+
+
+class ExportRenderTicket(models.Model):
+    """Short-lived authorization for one print data request."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='export_render_tickets',
+    )
+    system = models.BooleanField(default=False)
+    kind = models.CharField(max_length=80, db_index=True)
+    params = models.JSONField(default=dict, blank=True)
+    nonce = models.CharField(max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(system=True, user__isnull=True)
+                | models.Q(system=False, user__isnull=False),
+                name='reports_export_ticket_system_user_xor',
+            ),
+        ]
 
 
 class ReportTemplate(BaseModel):

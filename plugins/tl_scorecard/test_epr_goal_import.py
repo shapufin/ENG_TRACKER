@@ -4,9 +4,8 @@ from io import BytesIO
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase
-from reportlab.lib.pagesizes import letter
-from reportlab.pdfgen import canvas
 from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.permissions.models import Role, UserRole
@@ -21,6 +20,52 @@ from .epr_goal_import import (
 from .models import EPRCycle, EPRGoal, EPRStageRecord
 from .testing import make_user as _make_user
 from .viewsets import EPRCycleViewSet
+
+LETTER = (612, 792)
+
+
+class _Pdf:
+    """One-page text PDF built with pypdf and a raw content stream (fixture only)."""
+
+    def __init__(self):
+        self.buffer = BytesIO()
+        self._ops = []
+        self._font = ('Helvetica', 12)
+        self._color = (0, 0, 0)
+
+    def setFillColorRGB(self, red, green, blue):
+        self._color = (red, green, blue)
+
+    def setFont(self, name, size):
+        self._font = (name, size)
+
+    def drawString(self, x, y, text):
+        escaped = text.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
+        red, green, blue = self._color
+        self._ops.append(
+            f'BT /F1 {self._font[1]} Tf {red} {green} {blue} rg {x} {y} Td ({escaped}) Tj ET')
+
+    def save(self):
+        writer = PdfWriter()
+        page = writer.add_blank_page(width=LETTER[0], height=LETTER[1])
+        if self._ops:
+            font = DictionaryObject({
+                NameObject('/Type'): NameObject('/Font'),
+                NameObject('/Subtype'): NameObject('/Type1'),
+                NameObject('/BaseFont'): NameObject('/Helvetica'),
+                NameObject('/Encoding'): NameObject('/WinAnsiEncoding'),
+            })
+            page[NameObject('/Resources')] = DictionaryObject({
+                NameObject('/Font'): DictionaryObject({NameObject('/F1'): writer._add_object(font)}),
+            })
+            stream = DecodedStreamObject()
+            stream.set_data('\n'.join(self._ops).encode('latin-1'))
+            page[NameObject('/Contents')] = writer._add_object(stream)
+        writer.write(self.buffer)
+
+
+def _new_pdf():
+    return _Pdf()
 
 
 EXPECTED_TITLES = [
@@ -38,8 +83,7 @@ def _assign_tl_role(user):
 
 
 def _workday_pdf(titles=EXPECTED_TITLES):
-    buffer = BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=letter)
+    pdf = _new_pdf()
     y = 750
     pdf.drawString(72, y, 'Employee Name')
     y -= 30
@@ -60,7 +104,7 @@ def _workday_pdf(titles=EXPECTED_TITLES):
         y -= 25
         pdf.drawString(100, y, f'Weight: {index * 10}')
     pdf.save()
-    return buffer.getvalue()
+    return pdf.buffer.getvalue()
 
 
 def _pdf_upload(name='workday-goals.pdf', content=None):
@@ -68,14 +112,13 @@ def _pdf_upload(name='workday-goals.pdf', content=None):
 
 
 def _pdf_with_lines(lines):
-    buffer = BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=letter)
+    pdf = _new_pdf()
     y = 750
     for line in lines:
         pdf.drawString(72, y, line)
         y -= 25
     pdf.save()
-    return buffer.getvalue()
+    return pdf.buffer.getvalue()
 
 
 class ExtractGoalTitlesTests(TestCase):
@@ -321,8 +364,7 @@ class ParseGoalPdfEndpointTests(TestCase):
     def test_uses_workday_heading_color_to_isolate_mid_year_goals(self):
         """Colored Workday headings cleanly separate titles from unpunctuated
         descriptions, filled evaluation comments, and trailing Behaviours."""
-        buffer = BytesIO()
-        pdf = canvas.Canvas(buffer, pagesize=letter)
+        pdf = _new_pdf()
         pdf.setFillColorRGB(0.102, 0.227, 0.404)
         pdf.setFont('Helvetica', 15)
         pdf.drawString(72, 750, 'Mid Year Check - In 2026')
@@ -367,7 +409,7 @@ class ParseGoalPdfEndpointTests(TestCase):
 
         resp = self._parse(
             stage='mid_year',
-            upload=_pdf_upload(name='mid-year.pdf', content=buffer.getvalue()),
+            upload=_pdf_upload(name='mid-year.pdf', content=pdf.buffer.getvalue()),
         )
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['goal_titles'], EXPECTED_TITLES)
@@ -396,17 +438,16 @@ class ParseGoalPdfEndpointTests(TestCase):
         self.assertIn('file', resp.data)
 
     def test_rejects_blank_pdf(self):
-        buffer = BytesIO()
-        pdf = canvas.Canvas(buffer, pagesize=letter)
+        pdf = _new_pdf()
         pdf.save()
-        resp = self._parse(upload=_pdf_upload(content=buffer.getvalue()))
+        resp = self._parse(upload=_pdf_upload(content=pdf.buffer.getvalue()))
         self.assertEqual(resp.status_code, 400)
         self.assertIn('file', resp.data)
 
     def test_rejects_encrypted_pdf(self):
         buffer = BytesIO()
         writer = PdfWriter()
-        writer.add_blank_page(width=letter[0], height=letter[1])
+        writer.add_blank_page(width=LETTER[0], height=LETTER[1])
         writer.encrypt('secret')
         writer.write(buffer)
         resp = self._parse(upload=_pdf_upload(content=buffer.getvalue()))

@@ -153,7 +153,6 @@ class PayslipNamingTests(YearCloseFixture):
     """One payslip per person per month, never one per person (audit 2026-11-17 H1)."""
 
     def test_every_monthly_payslip_of_a_person_is_kept(self):
-        import io
         import zipfile
         from unittest.mock import Mock
 
@@ -170,9 +169,9 @@ class PayslipNamingTests(YearCloseFixture):
             'leader_id': self.tl.id, 'team_id': self.team.id,
         }
         with patch.object(builder, '_finalized_lines', return_value=lines), patch(
-            'plugins.payroll.services.export_service.generate_payslip_pdf',
-            side_effect=lambda line: io.BytesIO(f'pdf-{line.run.month}'.encode()),
-        ):
+            'plugins.payroll.services.export_service.generate_payslip_pdfs',
+            side_effect=lambda lines: {line.pk: f'pdf-{line.run.month}'.encode() for line in lines},
+        ), patch('core.utils.pdf_render.renderer_healthy', return_value=True):
             path, counts = builder.build_bundle(self.year, bundle, [])
         with zipfile.ZipFile(path) as archive:
             names = sorted(n for n in archive.namelist() if n.startswith('payslips/'))
@@ -608,3 +607,199 @@ class YearCloseDressRehearsalTests(YearCloseFixture):
         second = close_year(self.year)
         self.assertEqual((second.status, second.version), ('ready', 2))
         self.assertTrue(ClosedYear.objects.filter(year=self.year).exists())
+
+
+RENDER = 'plugins.payroll.services.export_service._render_system_pdf'
+HEALTHY = 'core.utils.pdf_render.renderer_healthy'
+
+
+class BatchPayslipRenderTests(YearCloseFixture):
+    """Payslips render through the bounded batch path; a failed render fails the file, never the ZIP (plan §5)."""
+
+    def setUp(self):
+        super().setUp()
+        self.add_overtime(status='rejected')  # gives the team a bundle to build
+
+    def lines(self, count=5):
+        from unittest.mock import Mock
+
+        lines = []
+        for number in range(1, count + 1):
+            line = Mock()
+            line.pk = number
+            line.user.username = 'yc_member'
+            line.run.pk = 100 + number
+            line.run.year, line.run.month = self.year, number
+            line.run.period_label = f'{self.year}-{number:02d}'
+            lines.append(line)
+        return lines
+
+    def finalized_lines(self, lines):
+        """Only the team bundle of ``self.member`` has payslips."""
+        return lambda year, member_ids: lines if self.member.id in member_ids else []
+
+    def team_bundle(self):
+        return {
+            'kind': 'team', 'leader_name': 'yc_tl', 'team_name': 'YCT',
+            'member_ids': [self.member.id], 'ot_ids': {'overtime': [], 'standby': []},
+            'leader_id': self.tl.id, 'team_id': self.team.id,
+        }
+
+    @staticmethod
+    def pdf(params):
+        return f'%PDF-line-{params["line_id"]}'.encode()
+
+    def test_a_succeeding_batch_hashes_the_exact_member_bytes(self):
+        import hashlib
+        import zipfile
+
+        with patch.object(builder, '_finalized_lines', self.finalized_lines(self.lines())), patch(
+            RENDER, side_effect=lambda kind, params, **kw: self.pdf(params),
+        ), patch(HEALTHY, return_value=True):
+            path, counts = builder.build_bundle(self.year, self.team_bundle(), [])
+        self.assertEqual(counts['payslips'], 5)
+        with zipfile.ZipFile(path) as archive:
+            manifest = json.loads(archive.read('MANIFEST.json'))
+            pdf_members = [name for name in archive.namelist() if name.startswith('payslips/')]
+            self.assertEqual(len(pdf_members), 5)
+            for name in pdf_members:
+                self.assertEqual(
+                    manifest['files'][name]['sha256'], hashlib.sha256(archive.read(name)).hexdigest(), name,
+                )
+
+    def test_a_busy_renderer_is_retried_twice_with_a_fresh_ticket_each_time(self):
+        calls, sleeps = [], []
+
+        def flaky(kind, params, **kw):
+            calls.append(params['line_id'])
+            if len(calls) <= 2:
+                from core.utils.pdf_render import RendererBusy
+
+                raise RendererBusy('queue full')
+            return self.pdf(params)
+
+        with patch.object(builder, '_finalized_lines', self.finalized_lines(self.lines(1))), patch(
+            RENDER, side_effect=flaky,
+        ), patch(HEALTHY, return_value=True), patch('time.sleep', side_effect=sleeps.append):
+            snapshot = close_year(self.year)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(sleeps), 2)
+        self.assertTrue(2 <= sleeps[0] < 3 and 8 <= sleeps[1] < 9, sleeps)
+        self.assertEqual(snapshot.files.filter(kind='team', status='ready').count(), 1)
+
+    def test_an_exhausted_retry_fails_the_file(self):
+        from core.utils.pdf_render import RendererTimeout
+
+        calls = []
+
+        def always_late(kind, params, **kw):
+            calls.append(1)
+            raise RendererTimeout('slow')
+
+        with patch.object(builder, '_finalized_lines', self.finalized_lines(self.lines(1))), patch(
+            RENDER, side_effect=always_late,
+        ), patch(HEALTHY, return_value=True), patch('time.sleep'):
+            snapshot = close_year(self.year)
+        self.assertEqual(len(calls), 3, 'one try plus PDF_RENDER_RETRIES retries')
+        self.assertEqual(snapshot.status, 'failed')
+
+    def fail_on_third_line(self):
+        from core.utils.pdf_render import RenderFailed
+
+        def render(kind, params, **kw):
+            if params['line_id'] == 3 and not self.healed:
+                raise RenderFailed('wrong marker')
+            self.rendered.append(params['line_id'])
+            return self.pdf(params)
+
+        return render
+
+    def test_a_hard_failure_fails_only_that_file_and_leaves_no_zip_part_or_lock(self):
+        self.healed, self.rendered = False, []
+        with patch.object(builder, '_finalized_lines', self.finalized_lines(self.lines())), patch(
+            RENDER, side_effect=self.fail_on_third_line(),
+        ), patch(HEALTHY, return_value=True), patch('time.sleep') as sleep:
+            snapshot = close_year(self.year)
+        sleep.assert_not_called()  # RenderFailed is never retried
+        self.assertEqual(snapshot.status, 'failed')
+        failed = snapshot.files.get(status='failed')
+        self.assertEqual(failed.kind, 'team')
+        self.assertIn('RenderFailed', failed.error)
+        self.assertFalse(list(self.root.rglob('yc_tl__YCT*')), 'no ZIP and no .part for the failed bundle')
+        self.assertFalse(ClosedYear.objects.filter(year=self.year).exists())
+        self.assertTrue(snapshot.files.filter(kind='company', status='ready').exists())
+
+    def test_retry_rebuilds_only_the_failed_render_file(self):
+        self.healed, self.rendered = False, []
+        real_company = builder.build_company
+        with patch.object(builder, '_finalized_lines', self.finalized_lines(self.lines())), patch(
+            RENDER, side_effect=self.fail_on_third_line(),
+        ), patch(HEALTHY, return_value=True), patch('time.sleep'):
+            close_year(self.year)
+            self.healed = True
+            with patch.object(builder, 'build_company', side_effect=real_company) as company:
+                retried = close_year(self.year, retry=True)
+        company.assert_not_called()
+        self.assertEqual(retried.status, 'ready', [(r.relative_path, r.error) for r in retried.files.all()])
+        self.assertTrue(list(self.root.rglob('yc_tl__YCT*.zip')))
+        self.assertFalse(list(self.root.rglob('*.part')))
+        self.assertTrue(ClosedYear.objects.filter(year=self.year).exists())
+
+    def test_an_unhealthy_renderer_blocks_the_year(self):
+        from plugins.payroll.models import PayrollRuleSet, PayrollRun
+
+        rule_set = PayrollRuleSet.objects.create(name='YC rules', effective_from=date(self.year, 1, 1))
+        PayrollRun.objects.create(year=self.year, month=6, status='finalized', rule_set=rule_set)
+        with patch(HEALTHY, return_value=False):
+            blockers = check_year_readiness(self.year)['blockers']
+        self.assertTrue(any('pdf_renderer_unavailable' in blocker for blocker in blockers), blockers)
+        with patch(HEALTHY, return_value=True):
+            blockers = check_year_readiness(self.year)['blockers']
+        self.assertFalse(any('pdf_renderer_unavailable' in blocker for blocker in blockers), blockers)
+
+    def test_a_year_without_payroll_needs_no_renderer(self):
+        with patch(HEALTHY, return_value=False):
+            blockers = check_year_readiness(self.year)['blockers']
+        self.assertFalse(any('pdf_renderer_unavailable' in blocker for blocker in blockers))
+
+    def test_a_renderer_that_dies_before_a_bundle_fails_that_bundle_fast(self):
+        with patch.object(builder, '_finalized_lines', self.finalized_lines(self.lines())), patch(
+            RENDER,
+        ) as render, patch(HEALTHY, return_value=False):
+            snapshot = close_year(self.year)
+        render.assert_not_called()
+        self.assertEqual(snapshot.files.get(kind='team').status, 'failed')
+
+    def test_a_failed_zip_write_leaves_no_part_file(self):
+        target = self.root / 'x' / 'broken.zip'
+
+        with patch('zipfile.ZipFile.writestr', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                builder._write_zip(target, {'a.txt': b'a'})
+        self.assertFalse(target.exists())
+        self.assertFalse(list(target.parent.glob('*.part')))
+
+    def test_completion_order_never_changes_the_member_order(self):
+        import time
+        import zipfile
+
+        def build(delay_for):
+            def render(kind, params, **kw):
+                time.sleep(delay_for(params['line_id']))
+                return self.pdf(params)
+
+            with patch.object(builder, '_finalized_lines', self.finalized_lines(self.lines())), patch(
+                RENDER, side_effect=render,
+            ), patch(HEALTHY, return_value=True):
+                path, _ = builder.build_bundle(self.year, self.team_bundle(), [])
+            with zipfile.ZipFile(path) as archive:
+                return archive.namelist(), list(json.loads(archive.read('MANIFEST.json'))['files'])
+
+        with override_settings(EXPORT_RENDER_CONCURRENCY=3):
+            forward = build(lambda n: 0.01 * n)
+            reverse = build(lambda n: 0.01 * (6 - n))
+        self.assertEqual(forward, reverse)
+        self.assertEqual(
+            [name for name in forward[0] if name.startswith('payslips/')],
+            [f'payslips/yc_member/{self.year}-{month:02d}.pdf' for month in range(1, 6)],
+        )

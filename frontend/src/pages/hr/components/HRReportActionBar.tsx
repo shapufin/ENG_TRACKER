@@ -17,15 +17,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FileSpreadsheet, Calendar, Clock, Wallet, Download, ChevronDown } from "lucide-react";
+import {
+  FileSpreadsheet,
+  FileText,
+  Calendar,
+  Clock,
+  Wallet,
+  Download,
+  ChevronDown,
+} from "lucide-react";
 import { toneTextClass } from "@/components/ui/tone";
 import type { TeamLeaderOption } from "@/hooks/useHRReportManagement";
+
+export type HRExportType = "ot-standby" | "leave" | "payroll" | "pdf";
 
 interface HRReportActionBarProps {
   exportDialogOpen: boolean;
   onExportDialogOpenChange: (open: boolean) => void;
-  exportType: "ot-standby" | "leave" | "payroll";
-  onExportTypeChange: (v: "ot-standby" | "leave" | "payroll") => void;
+  exportType: HRExportType;
+  onExportTypeChange: (v: HRExportType) => void;
   exportStatus: "approved" | "pending";
   onExportStatusChange: (v: "approved" | "pending") => void;
   exportLoading: boolean;
@@ -69,29 +79,33 @@ export const HRReportActionBar: React.FC<HRReportActionBarProps> = ({
   italianTLs,
   albanianTLs,
 }) => {
-  const openExport = (type: "ot-standby" | "leave" | "payroll", status: "approved" | "pending") => {
+  const openExport = (type: HRExportType, status: "approved" | "pending") => {
     onExportTypeChange(type);
     onExportStatusChange(status);
     onExportDialogOpenChange(true);
   };
 
   const dialogTitle =
-    exportType === "leave"
-      ? "Export Leave"
-      : exportType === "payroll"
-        ? "Export by Payroll Period"
-        : exportStatus === "pending"
-          ? "Export Pending (by Work Date)"
-          : "Export by Work Date";
+    exportType === "pdf"
+      ? "Export PDF report"
+      : exportType === "leave"
+        ? "Export Leave"
+        : exportType === "payroll"
+          ? "Export by Payroll Period"
+          : exportStatus === "pending"
+            ? "Export Pending (by Work Date)"
+            : "Export by Work Date";
 
   const dialogDescription =
-    exportType === "leave"
-      ? "Leave records with per-Manager sheet separation."
-      : exportType === "payroll"
-        ? "Approved OT & Standby filtered by processing period (not work date). Includes carryover entries and processing-period columns. Use this for HR-to-Payroll reconciliation."
-        : exportStatus === "pending"
-          ? "Pending Overtime and Standby records with per-Manager sheet separation."
-          : "Approved Overtime and Standby records with per-Manager sheet separation.";
+    exportType === "pdf"
+      ? "A printable summary of the figures on this page: totals, monthly trend, insights, Top Managers and the leave list."
+      : exportType === "leave"
+        ? "Leave records with per-Manager sheet separation."
+        : exportType === "payroll"
+          ? "Approved OT & Standby filtered by processing period (not work date). Includes carryover entries and processing-period columns. Use this for HR-to-Payroll reconciliation."
+          : exportStatus === "pending"
+            ? "Pending Overtime and Standby records with per-Manager sheet separation."
+            : "Approved Overtime and Standby records with per-Manager sheet separation.";
 
   const workspaceName =
     selectedWorkspace === "all"
@@ -151,6 +165,20 @@ export const HRReportActionBar: React.FC<HRReportActionBarProps> = ({
             <div className="min-w-0">
               <div className="text-sm font-medium">Export Leave</div>
               <div className="text-muted-foreground text-xs">Approved absences</div>
+            </div>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
+            Export PDF
+          </DropdownMenuLabel>
+          <DropdownMenuItem
+            onSelect={() => openExport("pdf", "approved")}
+            className="flex items-start gap-2.5 py-2"
+          >
+            <FileText className={`${toneTextClass.info} mt-0.5 h-4 w-4 shrink-0`} />
+            <div className="min-w-0">
+              <div className="text-sm font-medium">PDF report</div>
+              <div className="text-muted-foreground text-xs">Summary, trend and rankings</div>
             </div>
           </DropdownMenuItem>
         </DropdownMenuContent>

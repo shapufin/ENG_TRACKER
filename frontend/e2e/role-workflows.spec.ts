@@ -544,7 +544,7 @@ test.describe.serial("E: overtime lifecycle, cross-team isolation and the monthl
   });
 });
 
-// ------------------------- F: payroll PDFs (reportlab 5) + superuser-only backup
+// ------------------------- F: payroll PDFs (Gotenberg-rendered) + superuser-only backup
 
 test.describe.serial("F: payroll run, real PDF/Excel downloads, and who may reach them", () => {
   test.describe.configure({ timeout: 180_000 });

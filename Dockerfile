@@ -85,8 +85,8 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
 
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 # P3-10: --max-requests recycles workers periodically to release memory
-# leaked by long-running prod workloads (pandas, Excel parsing, reportlab
-# may not fully release memory). Jitter avoids all workers recycling
+# leaked by long-running prod workloads (pandas, Excel parsing, pypdf
+# merging of Gotenberg-rendered PDFs may not fully release memory). Jitter avoids all workers recycling
 # simultaneously.
 #
 # DEP-13: the worker count is env-driven (GUNICORN_WORKERS, default 3), so the

@@ -40,6 +40,16 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+x-pdf-environment: &pdf-environment
+  PDF_RENDERER_URL: ${PDF_RENDERER_URL:-http://pdf-renderer:3000}
+  PDF_RENDER_ORIGIN: ${PDF_RENDER_ORIGIN:-http://frontend:8080}
+  PDF_RENDER_TIMEOUT_SECONDS: ${PDF_RENDER_TIMEOUT_SECONDS:-45}
+  PDF_BATCH_RENDER_TIMEOUT_SECONDS: ${PDF_BATCH_RENDER_TIMEOUT_SECONDS:-90}
+  EXPORT_TICKET_MAX_AGE: ${EXPORT_TICKET_MAX_AGE:-60}
+  EXPORT_SYSTEM_TICKET_MAX_AGE: ${EXPORT_SYSTEM_TICKET_MAX_AGE:-180}
+  EXPORT_RENDER_CONCURRENCY: ${EXPORT_RENDER_CONCURRENCY:-2}
+  PDF_RENDER_RETRIES: ${PDF_RENDER_RETRIES:-2}
+
 services:
   db:
     image: postgres:16
@@ -107,7 +117,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      pdf-renderer:
+        condition: service_healthy
     environment:
+      <<: *pdf-environment
       DJANGO_SETTINGS_MODULE: config.settings_production
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:?ALLOWED_HOSTS is required}
@@ -141,6 +154,8 @@ services:
       DB_CONN_MAX_AGE: ${DB_CONN_MAX_AGE:-60}
       # DEP-13: sync gunicorn workers; the Dockerfile CMD reads this.
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
+      # Export data URLs carry a single-use credential in their query string.
+      GUNICORN_CMD_ARGS: '--access-logformat "%(h)s %(t)s %(m)s %(U)s %(s)s %(b)s"'
       # DEP-06: set to 0 on every backend replica except the one that migrates.
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-1}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
@@ -203,8 +218,11 @@ services:
         condition: service_healthy
       backend:
         condition: service_healthy
+      pdf-renderer:
+        condition: service_healthy
     command: ["python", "manage.py", "run_scheduler"]
     environment:
+      <<: *pdf-environment
       DJANGO_SETTINGS_MODULE: config.settings_production
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:?ALLOWED_HOSTS is required}
@@ -277,6 +295,44 @@ services:
       timeout: 5s
       retries: 3
       start_period: 90s
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
+  pdf-renderer:
+    image: gotenberg/gotenberg:8@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - gotenberg
+      - --api-timeout=90s
+      - --chromium-allow-list=^http://frontend:8080/.*
+      - --chromium-deny-private-ips
+      - --chromium-deny-public-ips
+      - --chromium-max-queue-size=6
+      - --chromium-restart-after=50
+      - --chromium-auto-start
+      - --log-level=warn
+    environment:
+      XDG_CONFIG_HOME: /tmp/xdg-config
+      XDG_CACHE_HOME: /tmp/xdg-cache
+      XDG_DATA_HOME: /tmp/xdg-data
+    networks:
+      - frontend_net
+      - backend_net
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     deploy:
       resources:
         limits:

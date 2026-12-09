@@ -22,7 +22,7 @@ export default defineConfig({
   // open tab then 504s ("Outdated Optimize Dep") on its old ?v= hash, which
   // breaks every lazy page that needs them. Pre-bundle them up front.
   optimizeDeps: {
-    include: ['dompurify', 'jspdf', 'html2canvas-pro'],
+    include: ['dompurify'],
   },
   build: {
     chunkSizeWarningLimit: 1000,

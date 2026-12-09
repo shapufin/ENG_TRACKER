@@ -17,12 +17,16 @@ import type {
   YearEndEvidencePack,
 } from "../../types/tlScorecard";
 import { cadenceLabel, formatDate } from "../hbpr/hbprMeta";
+import { downloadBlobResponse } from "@/lib/download";
+import { exportService } from "@/services/exportService";
 
 interface EvidencePackDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Fetches the pack for the assignment+year (the section wires the service). */
   load: () => Promise<YearEndEvidencePack>;
+  assignmentId: number;
+  year: number;
 }
 
 type PackState =
@@ -233,25 +237,57 @@ export const EvidencePackDialog: React.FC<EvidencePackDialogProps> = ({
   open,
   onOpenChange,
   load,
-}) => (
-  <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent size="lg" aria-describedby={undefined}>
-      <DialogHeader>
-        <DialogTitle>Year-end summary</DialogTitle>
-        <DialogDescription>
-          Held-vs-expected cadence and EPR participation for this assignment — the summary to hand
-          over at year-end review.
-        </DialogDescription>
-      </DialogHeader>
-      <DialogBody>
-        <PackContent load={load} />
-      </DialogBody>
-      <DialogFooter>
-        <Button variant="outline" onClick={() => onOpenChange(false)}>
-          Close
-        </Button>
-        <Button onClick={() => window.print()}>Print</Button>
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
-);
+  assignmentId,
+  year,
+}) => {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function downloadPdf() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const { blob, filename } = await exportService.renderPdf("tl_scorecard.evidence", {
+        assignment: assignmentId,
+        year,
+      });
+      downloadBlobResponse(blob, filename);
+    } catch (error) {
+      setExportError(
+        error instanceof Error ? error.message : "Could not download the evidence pack."
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="lg" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>Year-end summary</DialogTitle>
+          <DialogDescription>
+            Held-vs-expected cadence and EPR participation for this assignment — the summary to hand
+            over at year-end review.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <PackContent load={load} />
+          {exportError && (
+            <p role="alert" className="text-tone-danger-text mt-2 text-sm">
+              {exportError}
+            </p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Close
+          </Button>
+          <Button onClick={downloadPdf} disabled={exporting}>
+            {exporting ? "Downloading…" : "Download PDF"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};

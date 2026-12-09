@@ -13,3 +13,7 @@ class AnalyticsConfig(AppConfig):
 
         overrides = settings.SPECTACULAR_SETTINGS.setdefault('ENUM_NAME_OVERRIDES', {})
         overrides['SnapshotFrequencyEnum'] = f'{self.name}.models.AnalyticsSnapshot.SNAPSHOT_TYPES'
+
+        from .export_kinds import register
+
+        register()

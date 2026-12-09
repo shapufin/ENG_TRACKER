@@ -1,7 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { EvidencePackDialog } from "./EvidencePackDialog";
 import type { YearEndEvidencePack } from "../../types/tlScorecard";
+import { exportService } from "@/services/exportService";
+import { downloadBlobResponse } from "@/lib/download";
+
+vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: vi.fn() } }));
+vi.mock("@/lib/download", () => ({ downloadBlobResponse: vi.fn() }));
 
 const PACK: YearEndEvidencePack = {
   assignment: {
@@ -52,9 +57,33 @@ const PACK: YearEndEvidencePack = {
 };
 
 const renderDialog = (load = vi.fn().mockResolvedValue(PACK)) =>
-  render(<EvidencePackDialog open onOpenChange={vi.fn()} load={load} />);
+  render(
+    <EvidencePackDialog open onOpenChange={vi.fn()} load={load} assignmentId={11} year={2026} />
+  );
 
 describe("EvidencePackDialog", () => {
+  it("downloads the server-rendered pack for the displayed assignment and year", async () => {
+    const pdf = new Blob(["pdf"]);
+    vi.mocked(exportService.renderPdf).mockResolvedValueOnce({ blob: pdf, filename: "pack.pdf" });
+    renderDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
+    await waitFor(() => expect(downloadBlobResponse).toHaveBeenCalledWith(pdf, "pack.pdf"));
+    expect(exportService.renderPdf).toHaveBeenCalledWith("tl_scorecard.evidence", {
+      assignment: 11,
+      year: 2026,
+    });
+  });
+
+  it("shows the server's explanation when it refuses the download", async () => {
+    vi.mocked(exportService.renderPdf).mockRejectedValueOnce(
+      new Error("You cannot read this evidence pack.")
+    );
+    renderDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You cannot read this evidence pack."
+    );
+  });
   it("summarises held-vs-expected cadence with coverage", async () => {
     renderDialog();
     expect(await screen.findByText("2026 year-end summary")).toBeInTheDocument();
@@ -96,6 +125,8 @@ describe("EvidencePackDialog", () => {
       <EvidencePackDialog
         open
         onOpenChange={vi.fn()}
+        assignmentId={11}
+        year={2026}
         load={vi.fn().mockRejectedValue(new Error("denied"))}
       />
     );

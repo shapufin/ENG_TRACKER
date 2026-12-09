@@ -34,6 +34,15 @@ LOGS_DIR.mkdir(parents=True, exist_ok=True)
 # DEBUG and SECRET_KEY remain overridable via environment variables.
 DEBUG = os.getenv('DEBUG', '1').strip().lower() in {'1', 'true', 'yes', 'on'}
 
+PDF_RENDERER_URL = os.getenv('PDF_RENDERER_URL', 'http://localhost:3000')
+PDF_RENDER_ORIGIN = os.getenv('PDF_RENDER_ORIGIN', 'http://host.docker.internal:5173')
+PDF_RENDER_TIMEOUT_SECONDS = int(os.getenv('PDF_RENDER_TIMEOUT_SECONDS', '45'))
+PDF_BATCH_RENDER_TIMEOUT_SECONDS = int(os.getenv('PDF_BATCH_RENDER_TIMEOUT_SECONDS', '90'))
+EXPORT_TICKET_MAX_AGE = int(os.getenv('EXPORT_TICKET_MAX_AGE', '60'))
+EXPORT_SYSTEM_TICKET_MAX_AGE = int(os.getenv('EXPORT_SYSTEM_TICKET_MAX_AGE', '180'))
+EXPORT_RENDER_CONCURRENCY = int(os.getenv('EXPORT_RENDER_CONCURRENCY', '2'))
+PDF_RENDER_RETRIES = int(os.getenv('PDF_RENDER_RETRIES', '2'))
+
 # SECURITY WARNING: keep the secret key used in production secret!
 _INSECURE_DEV_KEY = 'django-insecure-#h&uhd_1pp-56h5&yl%f(3o($x5!-9v1dt4ov5@+alf+m7x+d)'
 SECRET_KEY = os.getenv('SECRET_KEY', _INSECURE_DEV_KEY)
@@ -284,6 +293,7 @@ REST_FRAMEWORK = {
         'upload': '120/hour' if not DEBUG else None,      # file parsing endpoints (analyze/preview/import)
         'export': '20/hour' if not DEBUG else None,       # report/export endpoints
         'evidence_upload': '60/hour' if not DEBUG else None,
+        'export_render': '120/min' if not DEBUG else None,
         'control_room': '120/hour' if not DEBUG else None,  # dashboard summary/trend/roster reads
         'health': '60/min' if not DEBUG else None,  # P2-11: readiness probe throttle
         # Public maintenance status: the SPA polls it every 30s while the site

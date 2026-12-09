@@ -1,5 +1,6 @@
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
+import { usePrintChart } from "@/components/charts/printMode";
 import { cn } from "@/lib/utils";
 
 const THEMES = { light: "", dark: ".dark" } as const;
@@ -8,7 +9,10 @@ export type ChartConfig = {
   [k: string]: {
     label?: React.ReactNode;
     icon?: React.ComponentType;
-  } & ({ color?: string; theme?: never } | { color?: never; theme: Record<keyof typeof THEMES, string> });
+  } & (
+    | { color?: string; theme?: never }
+    | { color?: never; theme: Record<keyof typeof THEMES, string> }
+  );
 };
 
 type ChartContextProps = { config: ChartConfig };
@@ -21,6 +25,33 @@ function useChart() {
     throw new Error("useChart must be used within a <ChartContainer />");
   }
   return context;
+}
+
+const animatedSeries = new Set<unknown>([
+  RechartsPrimitive.Area,
+  RechartsPrimitive.Bar,
+  RechartsPrimitive.Funnel,
+  RechartsPrimitive.Line,
+  RechartsPrimitive.Pie,
+  RechartsPrimitive.Radar,
+  RechartsPrimitive.RadialBar,
+  RechartsPrimitive.Scatter,
+  RechartsPrimitive.Treemap,
+]);
+
+function disableSeriesAnimation(node: React.ReactNode): React.ReactNode {
+  if (!React.isValidElement<{ children?: React.ReactNode; isAnimationActive?: boolean }>(node)) {
+    return node;
+  }
+  const props = animatedSeries.has(node.type) ? { isAnimationActive: false } : {};
+  if (node.props.children) {
+    return React.cloneElement(
+      node,
+      props,
+      React.Children.map(node.props.children, disableSeriesAnimation)
+    );
+  }
+  return React.cloneElement(node, props);
 }
 
 /** shadcn/ui's Recharts wrapper (copied in, not npm-installed — MIT, no new
@@ -36,6 +67,9 @@ const ChartContainer = React.forwardRef<
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId();
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`;
+  // Print sizing and animation overrides require a direct Recharts child; wrappers can read usePrintChart().
+  const print = usePrintChart();
+  const fixedSize = print.isPrintMode ? { width: print.width, height: print.height } : undefined;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -43,13 +77,21 @@ const ChartContainer = React.forwardRef<
         data-chart={chartId}
         ref={ref}
         className={cn(
-          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-sector]:outline-hidden [&_.recharts-surface]:outline-hidden",
+          "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className
         )}
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <RechartsPrimitive.ResponsiveContainer>{children}</RechartsPrimitive.ResponsiveContainer>
+        {fixedSize ? (
+          React.Children.map(children, (child) =>
+            React.isValidElement<typeof fixedSize>(child)
+              ? disableSeriesAnimation(React.cloneElement(child, fixedSize))
+              : child
+          )
+        ) : (
+          <RechartsPrimitive.ResponsiveContainer>{children}</RechartsPrimitive.ResponsiveContainer>
+        )}
       </div>
     </ChartContext.Provider>
   );
@@ -163,7 +205,7 @@ const ChartTooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps
       <div
         ref={ref}
         className={cn(
-          "grid min-w-[8rem] items-start gap-1.5 rounded-lg border border-border/50 bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-xl",
+          "border-border/50 bg-popover text-popover-foreground grid min-w-[8rem] items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl",
           className
         )}
       >
@@ -177,7 +219,7 @@ const ChartTooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps
             return (
               <div
                 key={item.dataKey ?? index}
-                className="flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground"
+                className="[&>svg]:text-muted-foreground flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5"
               >
                 {formatter && item.value !== undefined && item.name ? (
                   formatter(item.value, item.name, item, index, item.payload)
@@ -204,10 +246,12 @@ const ChartTooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps
                     >
                       <div className="grid gap-1.5">
                         {nestLabel ? tooltipLabel : null}
-                        <span className="text-muted-foreground">{itemConfig?.label || item.name}</span>
+                        <span className="text-muted-foreground">
+                          {itemConfig?.label || item.name}
+                        </span>
                       </div>
                       {item.value !== undefined && (
-                        <span className="font-mono font-medium tabular-nums text-foreground">
+                        <span className="text-foreground font-mono font-medium tabular-nums">
                           {item.value.toLocaleString()}
                         </span>
                       )}
@@ -261,10 +305,13 @@ const ChartLegendContent = React.forwardRef<
         return (
           <div
             key={item.value as string}
-            className="flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground"
+            className="[&>svg]:text-muted-foreground flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3"
           >
             {!hideIcon && (
-              <div className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: item.color }} />
+              <div
+                className="h-2 w-2 shrink-0 rounded-[2px]"
+                style={{ backgroundColor: item.color }}
+              />
             )}
             {itemConfig?.label}
           </div>
@@ -275,5 +322,6 @@ const ChartLegendContent = React.forwardRef<
 });
 ChartLegendContent.displayName = "ChartLegendContent";
 
+export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent };
 // eslint-disable-next-line react-refresh/only-export-components
-export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, useChart };
+export { useChart };

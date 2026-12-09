@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import { downloadBlobResponse, parseFilenameFromDisposition } from "@/lib/download";
+import { exportService } from "@/services/exportService";
 import {
   FileSpreadsheet,
   FileText,
@@ -147,14 +148,26 @@ export const EngagementMetricsPage: React.FC = () => {
     setIsExporting(true);
     setExportError(null);
     try {
+      if (fileFormat === "pdf") {
+        const { blob, filename } = await exportService.renderPdf("engagement.report", {
+          month: targetMonth,
+          scope,
+        });
+        downloadBlobResponse(blob, filename);
+        return;
+      }
       const response = await engagementService.exportReport(targetMonth, scope, fileFormat);
       const filename = parseFilenameFromDisposition(
         response.headers["content-disposition"],
         `engagement_${scope}_${targetMonth}.${fileFormat}`
       );
       downloadBlobResponse(response.data, filename);
-    } catch {
-      setExportError("Couldn't generate the report. Check your connection and try again.");
+    } catch (error) {
+      setExportError(
+        fileFormat === "pdf" && error instanceof Error
+          ? error.message
+          : "Couldn't generate the report. Check your connection and try again."
+      );
     } finally {
       setIsExporting(false);
     }
