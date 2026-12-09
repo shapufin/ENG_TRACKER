@@ -1,6 +1,7 @@
 import { PrintCover } from "@/export/components/PrintCover";
 import { PrintHorizontalBars } from "@/export/components/PrintHorizontalBars";
 import { PrintKpiStrip } from "@/export/components/PrintKpiStrip";
+import { PrintNote } from "@/export/components/PrintNote";
 import { PrintSeriesFigure } from "@/export/components/PrintSeriesFigure";
 import { PrintTable } from "@/export/components/PrintTable";
 import type { PrintBodyProps } from "@/export/printBodies";
@@ -170,8 +171,16 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
           { id: "eligible", label: "Eligible", numeric: true, cell: (row) => row.team_size },
         ]}
       />
-      <PrintHorizontalBars title="Current team risks" rows={[...risks]} benchmark={0} />
-      <PrintKpiStrip items={seniority.map(({ label, value }) => ({ label, value }))} />
+      {risks.some(({ value }) => value > 0) ? (
+        <PrintHorizontalBars title="Current team risks" rows={[...risks]} benchmark={0} />
+      ) : (
+        <PrintNote title="Current team risks">No active risks recorded.</PrintNote>
+      )}
+      {seniority.some(({ value }) => value > 0) ? (
+        <PrintKpiStrip items={seniority.map(({ label, value }) => ({ label, value }))} />
+      ) : (
+        <PrintNote title="Team seniority">No seniority levels recorded.</PrintNote>
+      )}
     </>
   );
 }

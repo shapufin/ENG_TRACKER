@@ -171,7 +171,7 @@ export default function HrReportPrint({ payload }: PrintBodyProps) {
         columns={[
           { id: "rank", label: "#", numeric: true, cell: (row) => row.rank, width: "8%" },
           { id: "name", label: "Manager", cell: (row) => row.name, width: "40%" },
-          { id: "team", label: "Team", cell: (row) => row.team_name ?? "None" },
+          { id: "team", label: "Team", cell: (row) => row.team_name || "—" },
           {
             id: "hours",
             label: "Approved hours",
@@ -187,13 +187,17 @@ export default function HrReportPrint({ payload }: PrintBodyProps) {
           rows={data.leave.rows}
           rowKey={(row) => row.id}
           columns={[
-            { id: "employee", label: "Employee", cell: (row) => row.employee, width: "30%" },
-            { id: "type", label: "Type", cell: (row) => row.type },
+            { id: "employee", label: "Employee", cell: (row) => row.employee, width: "24%" },
+            { id: "type", label: "Type", cell: (row) => row.type, width: "14%" },
             {
               id: "period",
               label: "Period",
-              cell: (row) =>
-                `${formatDateDDMMYYYY(row.start_date)} - ${formatDateDDMMYYYY(row.end_date)}`,
+              width: "28%",
+              cell: (row) => (
+                <span className="whitespace-nowrap tabular-nums">
+                  {formatDateDDMMYYYY(row.start_date)} - {formatDateDDMMYYYY(row.end_date)}
+                </span>
+              ),
             },
             { id: "days", label: "Days in range", numeric: true, cell: (row) => number(row.days) },
             {

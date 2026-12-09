@@ -19,8 +19,8 @@ export function PayslipSheet({ header, data }: { header: PayrollPrintHeader; dat
   const { currency, period_label: period } = header;
   const { employee } = data;
   return (
-    <article className="space-y-4 text-[9pt]">
-      <header className="flex items-end justify-between border-b-2 border-foreground pb-2">
+    <article className="space-y-2 text-[9pt] payslip-sheet">
+      <header className="flex items-end justify-between border-b-2 border-foreground pb-1">
         <p className="print-wordmark">{header.organization || "Engineering Tracker"}</p>
         <div className="text-right">
           <h2>Payslip</h2>
@@ -167,11 +167,11 @@ export function PayslipSheet({ header, data }: { header: PayrollPrintHeader; dat
           },
         ]}
       />
-      <div className="payslip-block print-card flex items-center gap-4 border border-border p-3">
+      <div className="payslip-block print-card flex items-center gap-4 border border-border px-3 py-1.5">
         <span className={`h-10 w-1 ${toneFillClass.success}`} aria-hidden="true" />
         <div className="flex-1">
           <p className="text-[8pt] text-muted-foreground">Net pay</p>
-          <p className="text-[26pt] font-bold leading-tight">
+          <p className="text-[22pt] font-bold leading-tight">
             <PrintMoney amount={data.net_pay} currency={currency} />
           </p>
         </div>

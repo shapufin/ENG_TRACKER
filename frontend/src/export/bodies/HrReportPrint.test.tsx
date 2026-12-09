@@ -77,13 +77,15 @@ it("ranks Managers, lists leave clipped to the range and says when the list was 
   render(<HrReportPrint payload={payload} />);
 
   const leaders = screen.getByRole("table", { name: "Top Managers by approved hours" });
-  expect(within(leaders).getByRole("row", { name: "1 Mara Lead None 16" })).toBeVisible();
+  expect(within(leaders).getByRole("row", { name: "1 Mara Lead — 16" })).toBeVisible();
   const leave = screen.getByRole("table", { name: "Leave requests in the range (1200)" });
   expect(
     within(leave).getByRole("row", {
       name: "Ana Test Sick Leave 29/05/2026 - 02/06/2026 2 approved",
     })
   ).toBeVisible();
+  expect(screen.queryByText("None")).not.toBeInTheDocument();
+  expect(screen.getByText("29/05/2026 - 02/06/2026")).toHaveClass("whitespace-nowrap");
   expect(screen.getByText(/Showing the first 1 of 1200 leave requests/)).toBeVisible();
 });
 
