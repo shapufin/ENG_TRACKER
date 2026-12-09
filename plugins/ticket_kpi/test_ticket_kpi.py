@@ -547,6 +547,28 @@ class TicketKPIViewSetTests(TestCase):
             self.assertEqual(batch.reviewed_by, self.tl)
             self.assertIsNotNone(batch.reviewed_at)
 
+    def test_tl_can_review_and_unreview_own_batch(self):
+        """A Line Manager can bulk-review, single-review, and unreview their own upload."""
+        own_response = self._upload_as(self.tl)
+        batch_id = own_response.data['batch_id']
+
+        bulk_req = self.factory.post(
+            '/upload/bulk_review_batches/', {'batch_ids': [batch_id]}, format='json'
+        )
+        force_authenticate(bulk_req, self.tl)
+        bulk_resp = TicketUploadViewSet.as_view({'post': 'bulk_review_batches'})(bulk_req)
+        self.assertEqual(bulk_resp.status_code, 200)
+        self.assertEqual(bulk_resp.data['reviewed'], [batch_id])
+        self.assertEqual(bulk_resp.data['skipped'], [])
+
+        unreview_req = self.factory.post(f'/upload/{batch_id}/unreview_batch/')
+        force_authenticate(unreview_req, self.tl)
+        unreview_resp = TicketUploadViewSet.as_view({'post': 'unreview_batch'})(
+            unreview_req, pk=batch_id
+        )
+        self.assertEqual(unreview_resp.status_code, 200)
+        self.assertIsNone(TicketImportBatch.objects.get(pk=batch_id).reviewed_by)
+
     def test_bulk_review_skips_batches_outside_the_tls_team_with_a_reason(self):
         """A batch a TL cannot review is reported as skipped, not silently
         dropped and not allowed to fail the whole request."""
@@ -1178,6 +1200,23 @@ class KPIEvidenceTests(TestCase):
         response = view(request, pk=evidence_id)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['status'], 'approved')
+
+    def test_tl_can_review_and_unreview_own_evidence(self):
+        response = self._create_evidence(self.tl, client_ids=[self.client_a.id])
+        evidence_id = response.data['id']
+        from plugins.ticket_kpi.viewsets import KPIEvidenceViewSet
+
+        req = self.factory.post(f'/evidence/{evidence_id}/review/', {'status': 'approved'})
+        force_authenticate(req, self.tl)
+        resp = KPIEvidenceViewSet.as_view({'post': 'review'})(req, pk=evidence_id)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['status'], 'approved')
+
+        unrev_req = self.factory.post(f'/evidence/{evidence_id}/unreview/')
+        force_authenticate(unrev_req, self.tl)
+        unrev_resp = KPIEvidenceViewSet.as_view({'post': 'unreview'})(unrev_req, pk=evidence_id)
+        self.assertEqual(unrev_resp.status_code, 200)
+        self.assertEqual(unrev_resp.data['status'], 'pending')
 
     def test_eml_parsing(self):
         eml = (

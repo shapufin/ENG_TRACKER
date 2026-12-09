@@ -18,7 +18,6 @@ import { TeamPerformanceKpis, TeamSlaStandings } from "../components/TeamPerform
 import { KPITrendChart } from "../components/KPITrendChart";
 import { TicketKPITeamMemberTable } from "../components/TicketKPITeamMemberTable";
 import { TicketKPITeamYearlyTab } from "../components/TicketKPITeamYearlyTab";
-import { AutoMatchReview } from "../components/links/AutoMatchReview";
 import { formatMonthLabel } from "@/lib/monthOptions";
 import { downloadTeamCSV, type TeamMemberRow } from "../utils/teamCSVExport";
 import { useTicketKPITeamPage } from "./hooks/useTicketKPITeamPage";
@@ -133,7 +132,6 @@ export const TicketKPITeamPage: React.FC = () => {
           </div>
         }
       >
-        <AutoMatchReview />
         <TabsContent value="monthly" className="space-y-5">
           {summaryLoading && !teamSummary ? (
             <div

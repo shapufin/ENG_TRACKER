@@ -30,9 +30,6 @@ vi.mock("../components/TicketKPITeamMemberTable", () => ({
 vi.mock("../components/TicketKPITeamYearlyTab", () => ({
   TicketKPITeamYearlyTab: () => <div data-testid="yearly-tab" />,
 }));
-vi.mock("../components/links/AutoMatchReview", () => ({
-  AutoMatchReview: () => null,
-}));
 vi.mock("../components/evidence/TeamDocumentsPanel", () => ({
   TeamDocumentsPanel: ({ month }: { month: string }) => (
     <div data-testid="team-documents">{month}</div>
