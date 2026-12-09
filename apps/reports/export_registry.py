@@ -7,12 +7,13 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ExportKindSpec:
-    """Permission checks raise on denial or return False. Validated params are JSON data."""
+    """``check_permission`` returns True to allow; False, None or a raised
+    exception denies (fail-closed). Validated params are JSON data."""
 
     kind: str
     route: str
     plugin: str | None
-    check_permission: Callable[..., bool | None]
+    check_permission: Callable[..., bool]
     validate_params: Callable[[dict], dict]
     build_payload: Callable[..., dict]
     filename: Callable[..., str]

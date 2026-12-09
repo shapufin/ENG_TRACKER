@@ -52,6 +52,7 @@ def _subject(user, params):
 
 def _check_permission(user, params):
     _subject(user, params)
+    return True
 
 
 def _build_payload(user, params):

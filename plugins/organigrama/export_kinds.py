@@ -75,6 +75,7 @@ def _check_permission(user, params):
         _live_access(user)
     else:
         _chart(user, params)
+    return True
 
 
 def _live_access(user):

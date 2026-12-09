@@ -65,18 +65,20 @@ def _check_report(user, params):
     view = _view(TLScorecardViewSet, user, params)
     view.check_plugin_permission(view.plugin_name, 'view')
     _leader(view)
+    return True
 
 
 def _check_visual(user, params):
     if is_hbpr_only(user):
         raise PermissionDenied('You cannot view the scorecard visualization.')
-    _check_report(user, params)
+    return _check_report(user, params)
 
 
 def _check_evidence(user, params):
     view = _view(HbprGovernanceEvidenceViewSet, user, params)
     view.check_plugin_permission(view.plugin_name, 'view')
     view._pack_assignment(user, params['assignment'])
+    return True
 
 
 def _metadata(user, subject, period):

@@ -9,6 +9,8 @@ from django.test import SimpleTestCase, override_settings
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.test import APIClient, APITestCase
 
+from apps.permissions.models import Role
+from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import Plugin
 from apps.reports.export_registry import ExportKindSpec, all_export_kinds, get_export_kind, register_export_kind
 from apps.reports.models import AuditLog, ExportRenderTicket
@@ -40,6 +42,7 @@ def check_permission(user, params):
     # Later phases supply real kind permissions. Exercise their shared enforcement here.
     if user.username != 'exporter' or params.get('restricted'):
         raise PermissionDenied()
+    return True
 
 
 def validate_params(params):
@@ -90,6 +93,17 @@ class ExportRenderTests(APITestCase):
         for name in ('Upper.report', '_private', 'report name', 'report/name', 'report\n'):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 register_export_kind(replace(self.spec, kind=name))
+
+    def test_permission_check_must_return_true(self):
+        # Fail-closed: a check that neither returns True nor raises denies.
+        for name, result in (('check.none', None), ('check.false', False)):
+            with self.subTest(result=result):
+                register_export_kind(replace(
+                    self.spec, kind=name,
+                    check_permission=lambda user, params, r=result: r,
+                ))
+                self.assertEqual(self.post(kind=name).status_code, 403)
+        self.assertFalse(ExportRenderTicket.objects.exists())
 
     def test_permissions_only_receive_validated_params(self):
         policy = self.spec.check_permission
@@ -278,6 +292,50 @@ class ExportRenderTests(APITestCase):
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()['code'], 'pdf_render_failed')
         self.assertFalse(ExportRenderTicket.objects.exists())
+
+
+class RegisteredExportKindDenialTests(APITestCase):
+    """Every kind registered at startup refuses a user outside its scope."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.regular = get_user_model().objects.create_user(username='kind_regular', password='x')
+        cls.inactive = get_user_model().objects.create_user(
+            username='kind_inactive', password='x', is_active=False,
+        )
+        Role.objects.get_or_create(code='hr', defaults={'name': 'HR'})
+        cls.hr_only = get_user_model().objects.create_user(username='kind_hr', password='x')
+        assign_role(cls.hr_only, 'hr')
+
+    # kind -> (params that pass validation, the user who must be refused). Kinds whose
+    # scope includes every active user (own-row logs, the live chart, the HR report)
+    # are exercised with an inactive user; the year pack refuses HR-only users.
+    CASES = {
+        'hours_log.report': (
+            {'source': 'overtime', 'date_from': '2026-01-01', 'date_to': '2026-01-31'}, 'inactive',
+        ),
+        'hr.report': ({'start_date': '2026-01-01', 'end_date': '2026-01-31'}, 'inactive'),
+        'admin_dashboard': ({}, 'regular'),
+        'analytics.report': ({}, 'regular'),
+        'engagement.report': ({'month': '2026-01-01'}, 'regular'),
+        'engagement.visual': ({}, 'regular'),
+        'organigrama.chart': ({'source': 'draft', 'chart_id': 1}, 'regular'),
+        'payroll.run': ({'run_id': 1}, 'regular'),
+        'payroll.payslip': ({'run_id': 1, 'line_id': 1}, 'regular'),
+        'ticket_kpi.year_pack': ({}, 'hr_only'),
+        'tl_scorecard.report': ({}, 'regular'),
+        'tl_scorecard.visual': ({}, 'regular'),
+        'tl_scorecard.evidence': ({'assignment': 1, 'year': 2026}, 'regular'),
+    }
+
+    def test_every_registered_kind_denies_an_unprivileged_user(self):
+        self.assertEqual({spec.kind for spec in all_export_kinds()}, set(self.CASES))
+        for kind, (params, who) in self.CASES.items():
+            with self.subTest(kind=kind):
+                client = APIClient()
+                client.force_authenticate(getattr(self, who))
+                response = client.post(PDF, {'kind': kind, 'params': params}, format='json')
+                self.assertEqual(response.status_code, 403)
 
 
 class ExportSettingsTests(SimpleTestCase):

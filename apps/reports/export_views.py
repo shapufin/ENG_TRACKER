@@ -44,7 +44,7 @@ def _check_plugin_enabled(spec):
 
 
 def _check_permission(spec, user, params):
-    if not user.is_active or spec.check_permission(user, params) is False:
+    if not user.is_active or spec.check_permission(user, params) is not True:
         raise PermissionDenied()
 
 

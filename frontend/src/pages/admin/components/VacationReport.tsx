@@ -2,9 +2,15 @@ import React from "react";
 import { CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
-import { CalendarDays, TrendingUp } from "lucide-react";
+import { toneSurfaceClass } from "@/components/ui/tone";
+import { cn } from "@/lib/utils";
+import { CalendarDays, CheckCircle2, Clock3, TrendingUp } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
 import { ChartAxisGrid } from "./ChartAxisGrid";
+
+/** Pill shape shared by the card status badges; the tone class carries the colours. */
+const statusPillClass =
+  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold";
 
 interface VacationReportProps {
   summaryData?: {
@@ -29,16 +35,21 @@ export const VacationReport: React.FC<VacationReportProps> = ({
   return (
     <div className="space-y-6">
       <div className="grid gap-6 md:grid-cols-3">
-        <GlassCard className="border-t-success overflow-hidden border-t-4 p-0 md:col-span-2">
+        <GlassCard className="overflow-hidden p-0 md:col-span-2">
           <CardHeader className="bg-success/5 pb-4">
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <CardTitle className="text-tone-success-text text-base">
                   Leave Utilization
                 </CardTitle>
                 <CardDescription>Aggregate leave request patterns</CardDescription>
+                {/* Icon + word: status is never carried by colour alone. */}
+                <span className={cn(statusPillClass, "mt-2", toneSurfaceClass.success)}>
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Approved
+                </span>
               </div>
-              <CalendarDays className="text-success h-5 w-5" />
+              <CalendarDays className="text-success h-5 w-5 shrink-0" aria-hidden="true" />
             </div>
           </CardHeader>
           <CardContent className="p-6">
@@ -65,11 +76,18 @@ export const VacationReport: React.FC<VacationReportProps> = ({
           </CardContent>
         </GlassCard>
 
-        <GlassCard className="border-l-warning flex flex-col justify-center border-l-4 p-6">
+        <GlassCard className="flex flex-col justify-center p-6">
           <div className="space-y-4">
             <div>
-              <p className="text-muted-foreground mb-1 text-sm font-medium">Queue Status</p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-muted-foreground text-sm font-medium">Queue Status</p>
+                {/* Icon + word: status is never carried by colour alone. */}
+                <span className={cn(statusPillClass, toneSurfaceClass.warning)}>
+                  <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Pending
+                </span>
+              </div>
+              <div className="mt-1 flex items-center gap-2">
                 <span className="text-tone-warning-text font-mono text-3xl font-bold tabular-nums">
                   {summaryData?.leave?.pending_count || 0}
                 </span>

@@ -6,7 +6,7 @@ vi.mock("@/components/ui/AnimatedNumber", () => ({
   AnimatedNumber: ({ value }: any) => <span>{value}</span>,
 }));
 vi.mock("@/components/ui/GlassCard", () => ({
-  GlassCard: ({ children }: any) => <div>{children}</div>,
+  GlassCard: ({ children, className }: any) => <div className={className}>{children}</div>,
 }));
 vi.mock("./ChartAxisGrid", () => ({ ChartAxisGrid: () => null }));
 vi.mock("recharts", () => ({
@@ -27,6 +27,24 @@ describe("VacationReport", () => {
     expect(screen.getByText("8")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
+  });
+
+  it("conveys status with labelled icon badges, never one-sided accent borders", () => {
+    const summaryData = {
+      leave: { total_days: 10, approved_days: 8, pending_count: 2, total_requests: 5 },
+    };
+    const { container } = render(
+      <VacationReport summaryData={summaryData} detailedData={{ leave: [] }} groupBy="month" />
+    );
+
+    // The banned accent bars: a coloured border on one side only.
+    expect(container.innerHTML).not.toMatch(/border-l-4|border-t-4/);
+
+    // Status is carried by icon + word, not by colour alone.
+    const approvedBadge = screen.getByText("Approved");
+    expect(approvedBadge.querySelector("svg")).not.toBeNull();
+    const pendingBadge = screen.getByText("Pending");
+    expect(pendingBadge.querySelector("svg")).not.toBeNull();
   });
 
   it("renders trend chart when groupBy is not user", () => {

@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import {
+  AlertTriangle,
   CalendarClock,
   CheckCircle2,
   FileClock,
@@ -119,13 +120,7 @@ export const HbprAttentionSummary: React.FC<HbprAttentionSummaryProps> = ({
         <ul className="grid gap-3 sm:grid-cols-2">
           {cards.map(({ key, icon: Icon, tone, count, title, action, to }) => (
             <li key={key}>
-              <GlassCard
-                animateOnMount={false}
-                className={cn(
-                  "flex h-full flex-col gap-3 border-l-4 p-4",
-                  key === "cadence_overdue" ? "border-l-tone-danger-text" : "border-l-transparent"
-                )}
-              >
+              <GlassCard animateOnMount={false} className="flex h-full flex-col gap-3 p-4">
                 <div className="flex items-start gap-3">
                   <span
                     aria-hidden="true"
@@ -138,7 +133,7 @@ export const HbprAttentionSummary: React.FC<HbprAttentionSummaryProps> = ({
                   >
                     <Icon className="h-5 w-5" />
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p
                       className={cn(
                         "font-mono text-2xl font-bold tabular-nums",
@@ -152,6 +147,18 @@ export const HbprAttentionSummary: React.FC<HbprAttentionSummaryProps> = ({
                       <p className="text-muted-foreground text-xs">
                         Recorded in the last {recentDays} days
                       </p>
+                    )}
+                    {key === "cadence_overdue" && (
+                      // Icon + word: the overdue status is never carried by colour alone.
+                      <span
+                        className={cn(
+                          "mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+                          toneSurfaceClass.danger
+                        )}
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Overdue
+                      </span>
                     )}
                   </div>
                 </div>
