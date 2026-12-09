@@ -100,6 +100,7 @@ def _check_run(user, params):
     if _allowed_payroll_user_ids(user) is not None:
         raise PermissionDenied('This whole-run action is limited to unrestricted payroll access.')
     _chunk_index(_get_run(user, params['run_id']), params)
+    return True
 
 
 def _check_payslip(user, params):
@@ -107,6 +108,7 @@ def _check_payslip(user, params):
     run = _get_run(user, params['run_id'])
     if not scoped_lines(user, run).filter(pk=params['line_id']).exists():
         raise NotFound('Payroll line not found in this run.')
+    return True
 
 
 def _period_label(params) -> str:

@@ -36,6 +36,7 @@ def _check_permission(user, params):
     view = TLEngagementMetricsViewSet()
     view.request = SimpleNamespace(user=user)
     view.check_plugin_permission(view.plugin_name, 'view')
+    return True
 
 
 def _metadata(user, rows, period):

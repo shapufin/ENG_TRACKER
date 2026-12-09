@@ -58,11 +58,12 @@ def _validate(params):
 def _check_permission(user, params):
     """``AnalyticsMetricViewSet.download_report``: staff, or the plugin's export grant."""
     if user.is_superuser or user.is_staff:
-        return
+        return True
     view = AnalyticsMetricViewSet()
     view.request = SimpleNamespace(user=user)
     if not view._has_plugin_permission(user, "analytics", "export"):
         raise PermissionDenied()
+    return True
 
 
 def _filters(user, params):
