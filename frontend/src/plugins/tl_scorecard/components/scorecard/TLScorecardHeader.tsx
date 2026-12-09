@@ -152,10 +152,10 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
                 )}
               </div>
               {subtitle && (
-                <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                   <span>{subtitle}</span>
                   <DirectReportStack />
-                </p>
+                </div>
               )}
             </div>
 
