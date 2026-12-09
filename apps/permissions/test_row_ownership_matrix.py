@@ -15,6 +15,7 @@ import importlib
 import json
 import re
 from collections import namedtuple
+from unittest.mock import patch
 from urllib.parse import urlsplit
 from datetime import timedelta
 
@@ -205,6 +206,10 @@ for _url in (
     '/api/plugins/ticket_kpi/evidence/', '/api/plugins/ticket_kpi/links/',
     '/api/plugins/ticket_kpi/links/overtime_links/',
     '/api/plugins/ticket_kpi/links/search_tickets/',
+    # Standby links share _TicketLinkViewSet with the overtime links above: own logs plus the
+    # leader's team, the whole company for staff/HR, and no rows for everyone else.
+    '/api/plugins/ticket_kpi/standby-links/', '/api/plugins/ticket_kpi/standby-links/standby_links/',
+    '/api/plugins/ticket_kpi/standby-links/search_tickets/',
     '/api/plugins/ticket_kpi/upload/my_batches/', '/api/plugins/ticket_kpi/upload/team_batches/',
     '/api/plugins/ticket_kpi/dashboard/categories/', '/api/plugins/ticket_kpi/dashboard/tickets/',
     '/api/plugins/ticket_kpi/dashboard/trend/', '/api/plugins/ticket_kpi/dashboard/team_trend/',
@@ -667,9 +672,11 @@ class RowOwnershipMatrixTests(TestCase):
         cls.users = {'A1': cls.a1, 'TL_A': cls.tl_a, 'HBPR': cls.hbpr, 'CR': cls.cr}
         cache.clear()
         cls.routes = walk_routes()
-        cls.observed = {
-            (route.url, role): observe(user, route.url, route_variants(cls, route.url))
-            for route in cls.routes for role, user in cls.users.items()}
+        # The year pack renders its summary through Chromium; stand in for it at the HTTP boundary.
+        with patch('apps.reports.export_views.render_url_to_pdf', return_value=b'%PDF-rendered'):
+            cls.observed = {
+                (route.url, role): observe(user, route.url, route_variants(cls, route.url))
+                for route in cls.routes for role, user in cls.users.items()}
 
     def _extra_ids(self, url, role):
         names = WIDENED_EXTRA.get(url, {}).get(role, ())

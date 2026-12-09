@@ -4,7 +4,8 @@ export default defineConfig({
   testDir: "./e2e",
   // Service-worker specs need a production build; `npm run test:e2e:pwa` runs them against
   // `vite preview` (playwright.pwa.config.ts). The dev server has no offline app shell.
-  testIgnore: ["**/pwa.spec.ts", "**/offline-data.spec.ts"],
+  // PDF downloads use playwright.pdf.config.ts to start the Chromium renderer.
+  testIgnore: ["**/pwa.spec.ts", "**/offline-data.spec.ts", "**/pdf-export.spec.ts"],
   fullyParallel: false,
   // One retry in CI: enough to absorb flakes, halves the worst-case timeout cost.
   retries: process.env.CI ? 1 : 0,
@@ -23,7 +24,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "python ../manage.py runserver 127.0.0.1:8000 --noreload --settings=config.settings_e2e",
+      command:
+        "python ../manage.py runserver 127.0.0.1:8000 --noreload --settings=config.settings_e2e",
       url: "http://127.0.0.1:8000/api/health/live/",
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

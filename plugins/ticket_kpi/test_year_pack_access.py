@@ -35,6 +35,9 @@ class YearPackAccessTests(TestCase):
         override = override_settings(MEDIA_ROOT=media)
         override.enable()
         self.addCleanup(override.disable)
+        render = patch("apps.reports.export_views.render_url_to_pdf", return_value=b"%PDF-1.4\n%%EOF\n")
+        render.start()
+        self.addCleanup(render.stop)
         self.api = APIClient()
         self.year = business_today().year - 1
         self.client_obj = Client.objects.create(name="Pack Client", code="PKC")

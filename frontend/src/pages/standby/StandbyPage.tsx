@@ -381,6 +381,11 @@ export const StandbyPage: React.FC = () => {
               const exportParams = userId ? { ...dateParams, user: String(userId) } : dateParams;
               await standbyService.exportCsv(exportParams);
             }}
+            pdfParams={{
+              source: "standby",
+              ...dateParams,
+              ...(userId ? { user: String(userId) } : {}),
+            }}
           />
           <Button
             variant="outline"

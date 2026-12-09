@@ -8,7 +8,6 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase
-from pypdf import PdfReader
 
 from apps.overtime.models import Client, OvertimeLog
 from plugins.payroll.models import PayrollConfiguration, PayrollRuleSet, PayrollRun, WageAssignment
@@ -18,6 +17,7 @@ from plugins.payroll.services.export_service import (
     generate_payslip_pdf,
 )
 from plugins.payroll.services.payroll_service import finalize_run, generate_draft_run
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 
 User = get_user_model()
 WORK_DAY = date(2026, 9, 14)
@@ -116,10 +116,16 @@ class OvertimeBlockPayrollTests(TestCase):
 
     def test_payslip_and_consolidated_pdf_show_the_overtime_entries(self):
         run = self._finalized_run()
-        slip = PdfReader(io.BytesIO(generate_payslip_pdf(run.lines.get(user=self.employee)).read()))
-        text = ''.join(page.extract_text() for page in slip.pages)
-        self.assertIn('Overtime Entries', text)
+        with capture_pdf_renders() as renders:
+            generate_payslip_pdf(run.lines.get(user=self.employee))
+            generate_payroll_pdf(run)
+        slip, everyone = renders.payloads
+        entries = slip['payslip']['overtime_entries']
+        text = ' '.join(entry for block in entries for entry in block['entries'])
         self.assertIn('INC-1', text)
         self.assertIn('08:00', text)
-        everyone = PdfReader(io.BytesIO(generate_payroll_pdf(run).read()))
-        self.assertIn('INC-2', ''.join(page.extract_text() for page in everyone.pages))
+        self.assertEqual(entries[0]['hours'], '1.00')
+        self.assertEqual(everyone['payslips'][0]['overtime_entries'], entries)
+        self.assertIn('INC-2', ' '.join(
+            entry for block in everyone['payslips'][0]['overtime_entries'] for entry in block['entries']
+        ))

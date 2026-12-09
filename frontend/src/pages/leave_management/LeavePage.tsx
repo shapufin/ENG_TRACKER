@@ -16,6 +16,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { LoadingCard } from "@/components/ui/LoadingCard";
 import { HoursLogExportButtons } from "@/pages/hours_logs/components/HoursLogExportButtons";
 import { exportData } from "@/utils/exportUtils";
+import { currentBusinessMonthKey } from "@/lib/date-format-utils";
 import { useLeaveForm } from "./hooks/useLeaveForm";
 import { getRemainingDays } from "./hooks/leaveBalanceUtils";
 import { useLeaveColumns } from "./hooks/useLeaveColumns";
@@ -107,6 +108,8 @@ export const LeavePage: React.FC = () => {
     setRejectOpen(true);
   };
 
+  // The leave page lists every request, so its PDF covers the business year (Europe/Tirane).
+  const businessYear = currentBusinessMonthKey().slice(0, 4);
   const pendingCount = requests.filter((r) => r.status === "pending").length;
   const approvedCount = requests.filter((r) => r.status === "approved").length;
   const rejectingRequest = requests.find((r) => r.id === rejectingId) ?? null;
@@ -149,6 +152,11 @@ export const LeavePage: React.FC = () => {
             logs={requests ?? []}
             filename="vacations"
             onExportCsv={handleExportCSV}
+            pdfParams={{
+              source: "leave",
+              date_from: `${businessYear}-01-01`,
+              date_to: `${businessYear}-12-31`,
+            }}
           />
           <Button size="sm" className="gap-1.5" onClick={openCreate}>
             <Plus className="h-3.5 w-3.5" /> New Request

@@ -19,8 +19,6 @@ import {
 import { useDashboardPdfExport } from "../hooks/useDashboardPdfExport";
 
 interface DashboardActionsMenuProps {
-  /** Element holding the dashboard widgets (PDF capture root). */
-  containerRef: React.RefObject<HTMLElement | null>;
   availableWidgets: { id: string; superuserOnly?: boolean }[];
   isSuperuser: boolean;
   /** The saved layout is still loading: nothing here can safely replace it yet. */
@@ -36,7 +34,6 @@ interface DashboardActionsMenuProps {
  * row stays calm. Presets and Reset replace the layout, so both ask before acting.
  */
 export const DashboardActionsMenu: React.FC<DashboardActionsMenuProps> = ({
-  containerRef,
   availableWidgets,
   isSuperuser,
   disabled = false,
@@ -46,7 +43,7 @@ export const DashboardActionsMenu: React.FC<DashboardActionsMenuProps> = ({
 }) => {
   const [pendingPreset, setPendingPreset] = useState<DashboardPreset | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const { exporting, exportPdf } = useDashboardPdfExport(containerRef);
+  const { exporting, exportPdf } = useDashboardPdfExport();
 
   return (
     <>

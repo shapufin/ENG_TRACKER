@@ -1,6 +1,6 @@
 /** Custom chart viewer — renders a published org chart for end users. */
 import { toast } from "sonner";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -50,7 +50,8 @@ import {
   SHAPE_GEOMETRY_CLASSES,
   BORDER_STYLE_CLASSES,
   buildParentMap,
-  exportCanvasToPng,
+  chartExportErrorMessage,
+  downloadChartExport,
 } from "./viewerHelpers";
 import type { OrgChart, DraftPayload, OrgChartNode, OrgChartEdge, ShapeType } from "../types";
 
@@ -587,11 +588,12 @@ function layoutGraph(nodes: OrgChartNode[], edges: OrgChartEdge[]) {
 }
 
 const CustomChartDesktopInner: React.FC<{
+  chartId: number;
   payload: DraftPayload;
   isLandscape?: boolean;
   isMobile?: boolean;
   onSwitchToList?: () => void;
-}> = ({ payload, isLandscape, isMobile, onSwitchToList }) => {
+}> = ({ chartId, payload, isLandscape, isMobile, onSwitchToList }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
     () => new Set(payload.nodes.map((n) => n.node_uuid))
@@ -697,18 +699,18 @@ const CustomChartDesktopInner: React.FC<{
   );
 
   const [is3D, setIs3D] = useState(false);
-  const canvasRef = useRef<HTMLDivElement | null>(null);
 
   const handleZoomIn = useCallback(() => reactFlow.zoomIn(), [reactFlow]);
   const handleZoomOut = useCallback(() => reactFlow.zoomOut(), [reactFlow]);
   const handleFitView = useCallback(() => reactFlow.fitView({ padding: 0.2 }), [reactFlow]);
 
   const handleExportPng = useCallback(async () => {
-    const success = await exportCanvasToPng(canvasRef.current, "custom-organigrama.png");
-    if (!success) {
-      toast.error("Failed to export image.");
+    try {
+      await downloadChartExport("png", { source: "published", chart_id: chartId });
+    } catch (error) {
+      toast.error(chartExportErrorMessage(error, "Failed to export image."));
     }
-  }, []);
+  }, [chartId]);
 
   return (
     <div className="space-y-2" aria-label="Custom organizational chart">
@@ -726,7 +728,6 @@ const CustomChartDesktopInner: React.FC<{
         onSwitchToList={onSwitchToList}
       />
       <div
-        ref={canvasRef}
         className={cn(
           "w-full overflow-hidden rounded-lg border [perspective:1400px]",
           isLandscape
@@ -767,14 +768,16 @@ const CustomChartDesktopInner: React.FC<{
 };
 
 const CustomChartDesktop: React.FC<{
+  chartId: number;
   payload: DraftPayload;
   isLandscape?: boolean;
   isMobile?: boolean;
   onSwitchToList?: () => void;
-}> = ({ payload, isLandscape, isMobile, onSwitchToList }) => {
+}> = ({ chartId, payload, isLandscape, isMobile, onSwitchToList }) => {
   return (
     <ReactFlowProvider>
       <CustomChartDesktopInner
+        chartId={chartId}
         payload={payload}
         isLandscape={isLandscape}
         isMobile={isMobile}
@@ -822,6 +825,7 @@ export const CustomChartViewer: React.FC<CustomChartViewerProps> = ({
       ) : (
         <CustomChartDesktop
           key={chart.id}
+          chartId={chart.id}
           payload={payload}
           isLandscape={isLandscape}
           isMobile={isSmallScreen}

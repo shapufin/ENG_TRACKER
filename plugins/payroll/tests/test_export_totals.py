@@ -13,6 +13,7 @@ from apps.overtime.models import Client, OvertimeLog
 from apps.standby.models import StandbyLog
 from plugins.payroll.models import PayrollConfiguration, PayrollLine, PayrollRun, PayrollRuleSet, WageAssignment
 from plugins.payroll.services.payroll_service import finalize_run, generate_draft_run
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 
 User = get_user_model()
 
@@ -128,29 +129,50 @@ class PayrollExportTotalsTests(TestCase):
                 self.assertAlmostEqual(detail_amount[name], row['Overtime Amount'], delta=1, msg=name)
 
     def test_the_pdf_export_is_a_pdf_for_a_finalized_run(self):
-        response = self.api.get(f'/api/plugins/payroll/runs/{self.payrun.pk}/export_pdf/')
+        with capture_pdf_renders():
+            response = self.api.get(f'/api/plugins/payroll/runs/{self.payrun.pk}/export_pdf/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/pdf')
-        self.assertTrue(b''.join(response.streaming_content).startswith(b'%PDF'))
+        self.assertTrue(response.content.startswith(b'%PDF'))
+
+    def test_the_run_pdf_payload_carries_the_run_totals_and_the_excel_figures(self):
+        """The PDF people are paid by carries the Excel figures (audit 2026-11-17, money)."""
+        with capture_pdf_renders() as renders:
+            self.api.get(f'/api/plugins/payroll/runs/{self.payrun.pk}/export_pdf/')
+        data = renders.payloads[0]
+        totals = self.payrun.totals
+        self.assertEqual(Decimal(data['cover']['kpis']['total_gross']), Decimal(totals['total_gross']))
+        self.assertEqual(Decimal(data['cover']['kpis']['total_net']), Decimal(totals['total_net']))
+        self.assertEqual(Decimal(data['cover']['kpis']['total_employer_cost']), Decimal(totals['total_employer_cost']))
+        self.assertEqual(data['cover']['kpis']['headcount'], len(self.users))
+        summary = {row[0]: row[1] for row in self._sheets()['Summary'][7:15] if row[0]}
+        metrics = {row['label']: row['value'] for row in data['cover']['metrics']}
+        for label in ('Total Gross', 'Total Net Pay', 'Total Overtime', 'Total Employee Deductions'):
+            self.assertAlmostEqual(float(metrics[label]), summary[label], delta=1, msg=label)
+        team_total = data['cover']['team_total']
+        lines = PayrollLine.objects.filter(run=self.payrun)
+        for key, field in (('gross', 'total_gross'), ('net', 'net_pay'), ('deductions', 'total_employee_deductions')):
+            self.assertEqual(Decimal(team_total[key]), sum(getattr(line, field) for line in lines), key)
+        self.assertEqual(sum(row['people'] for row in data['cover']['teams']), len(self.users))
 
     def test_each_payslip_prints_the_amounts_of_its_payroll_line(self):
-        """The PDF people are paid by carries the line's numbers (audit 2026-11-17, money)."""
-        from pypdf import PdfReader
-
         from plugins.payroll.services.export_service import _money, generate_payslip_pdf
 
         for line in PayrollLine.objects.filter(run=self.payrun).select_related('user', 'run'):
-            text = ' '.join(
-                page.extract_text() for page in PdfReader(generate_payslip_pdf(line)).pages
+            with capture_pdf_renders() as renders:
+                generate_payslip_pdf(line)
+            payslip = renders.payloads[0]['payslip']
+            earnings = {row['label']: row['amount'] for row in payslip['earnings']}
+            deductions = {row['label']: row['amount'] for row in payslip['deductions']}
+            self.assertEqual(earnings['Base monthly wage'], _money(line.gross_monthly_wage), line.user.username)
+            self.assertEqual(earnings['Total gross'], _money(line.total_gross), line.user.username)
+            self.assertEqual(deductions['Income tax'], _money(line.income_tax), line.user.username)
+            self.assertEqual(
+                deductions['Total employee deductions'], _money(line.total_employee_deductions), line.user.username,
             )
-            for label, amount in (
-                ('wage', line.gross_monthly_wage), ('gross', line.total_gross),
-                ('income tax', line.income_tax), ('deductions', line.total_employee_deductions),
-                ('net pay', line.net_pay),
-            ):
-                self.assertIn(_money(amount), text, f'{line.user.username}: {label}')
+            self.assertEqual(payslip['net_pay'], _money(line.net_pay), line.user.username)
             if line.overtime_amount:
-                self.assertIn(_money(line.overtime_amount), text, f'{line.user.username}: overtime')
+                self.assertEqual(earnings['Total overtime'], _money(line.overtime_amount), line.user.username)
             # Every field is rounded on its own (calculator step 10), so net pay can differ from the
             # printed gross minus deductions by one unit. Owner/accountant decision D4 (open).
             self.assertLessEqual(

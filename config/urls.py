@@ -169,6 +169,7 @@ urlpatterns += [
     path('api/leave-management/', include('apps.leave_management.urls')),
     path('api/permissions/', include('apps.permissions.urls')),
     path('api/reports/', include('apps.reports.urls')),
+    path('api/exports/', include('apps.reports.export_urls')),
     path('api/dashboard/', include('apps.dashboard.urls')),
     path('api/plugins/', include('apps.plugins.urls')),
 

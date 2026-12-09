@@ -795,7 +795,7 @@ class ProductionSettingsHardeningTests(SimpleTestCase):
     def test_allowed_hosts_are_trimmed(self):
         self.assertEqual(
             self._value('s.ALLOWED_HOSTS', ALLOWED_HOSTS='a.example.com, b.example.com'),
-            ['a.example.com', 'b.example.com'],
+            ['a.example.com', 'b.example.com', 'frontend'],  # frontend = host of PDF_RENDER_ORIGIN
         )
 
     def test_session_lifetime_is_eight_hours(self):
@@ -1046,7 +1046,7 @@ class SchedulerFoundationContractTests(SimpleTestCase):
     def test_scheduler_has_every_backend_environment_variable(self):
         backend = self._env_keys(ComposeContractTests._service('backend'))
         scheduler = self._env_keys(ComposeContractTests._service('scheduler'))
-        self.assertEqual(backend - scheduler - {'GUNICORN_WORKERS'}, set())
+        self.assertEqual(backend - scheduler - {'GUNICORN_WORKERS', 'GUNICORN_CMD_ARGS'}, set())
 
     def test_backend_and_scheduler_share_the_media_and_file_volumes(self):
         backend = ComposeContractTests._service('backend')

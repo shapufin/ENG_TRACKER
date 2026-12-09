@@ -3,7 +3,7 @@
 // Usage: node scripts/entry-chunk-audit.mjs
 import { readFileSync } from "node:fs";
 
-const HEAVY = ["vendor-recharts", "jspdf", "html2canvas"];
+const HEAVY = ["vendor-recharts"];
 const html = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8");
 const entryAssets = [...html.matchAll(/(?:href|src)="\/assets\/([^"]+\.js)"/g)].map((m) => m[1]);
 

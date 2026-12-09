@@ -338,7 +338,10 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
           )}
 
           <EvidencePackDialog
+            key={`${assignment.id}:${year}`}
             open={packOpen}
+            assignmentId={assignment.id}
+            year={year}
             onOpenChange={setPackOpen}
             load={() => loadEvidencePack(assignment.id, year)}
           />

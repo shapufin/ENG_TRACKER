@@ -9,12 +9,12 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from apps.reports.export_views import render_pdf_export
 from apps.users.models.hbpr import CADENCE_CHOICES, NTH_WEEK_CHOICES
 from apps.users.services.hbpr_scope import get_hbpr_scope, is_hbpr
 from core.mixins.permissions import PluginPermissionMixin, is_hbpr_only
 
 from ..excel_export import build_workbook_bytes
-from ..pdf_export import build_scorecard_pdf
 from core.utils import export_sections
 from ..report_kpis import year_summary
 
@@ -226,10 +226,13 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
             return Response({'error': 'This user has no profile to resolve a team from.'},
                              status=status.HTTP_400_BAD_REQUEST)
 
-        points = scorecard_trend(leader, months, month or business_today())
+        return Response(self._trend_data(request, leader, months, month or business_today()))
+
+    def _trend_data(self, request, leader, months, month):
+        points = scorecard_trend(leader, months, month)
         self._mask_one_on_one(request, leader, *points)
         self._mask_hbpr_only(request, leader, *points)
-        return Response(ScorecardSerializer(points, many=True).data)
+        return ScorecardSerializer(points, many=True).data
 
     @action(detail=False, methods=['get'], url_path='team-members')
     def team_members(self, request):
@@ -345,8 +348,12 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
             raise ValidationError({'year': 'year must be between 2000 and 2100.'})
 
         leader = self._resolve_leader(request)
+        return Response(self._epr_progress_data(leader, year))
+
+    @staticmethod
+    def _epr_progress_data(leader, year):
         roster = epr_roster(leader, year, scoreable_member_ids(leader))
-        return Response(EprProgressSerializer(epr_metrics(roster, year)).data)
+        return EprProgressSerializer(epr_metrics(roster, year)).data
 
     @action(detail=False, methods=['get'])
     def partnership(self, request):
@@ -443,6 +450,27 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
                              status=status.HTTP_400_BAD_REQUEST)
 
         month = month or business_today()
+        if file_format == 'pdf':
+            return render_pdf_export(request.user, 'tl_scorecard.report', {
+                'month': month.isoformat(), 'scope': scope,
+                'leader_id': request.query_params.get('leader_id') or None,
+            })
+
+        data = self._report_data(request, leader, month, scope)
+        body = build_workbook_bytes(
+            data['scorecard'], data['governance'], data['period_label'],
+            hbpr_evidence=data['hbpr_evidence'], trend=data['trend'],
+            include_restricted=data['include_restricted'], epr=data['epr'],
+            extra_rows=data['engagement_rows'],
+        )
+        filename = scorecard_report_filename(leader, month, scope, 'xlsx')
+        response = HttpResponse(
+            body, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+
+    def _report_data(self, request, leader, month, scope):
         full_year = scope == 'year'
         # A year export covers January to December of the selected year.
         trend_end = date(month.year, 12, 1) if full_year else month
@@ -499,37 +527,19 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
 
         # Leave and overtime are denied to HBPR-only viewers (CLAUDE.md), so their
         # export omits those KPI rows.
-        include_restricted = not is_hbpr_only(request.user)
         epr = epr_metrics(epr_roster(leader, month.year, team_member_ids), month.year)
         # Engagement is the Line Manager's own data: never HBPR-only viewers, and only the
         # leader or staff. It arrives through the export_sections hook, not an import.
         may_see_engagement = include_restricted and (is_staff_user(request.user) or leader.id == request.user.id)
         engagement_rows = export_sections.rows_for(leader, month, scope) if may_see_engagement else []
-        if file_format == 'pdf':
-            body = build_scorecard_pdf(
-                scorecard, trend, governance, epr, period_label,
-                leader_name=leader.get_full_name() or leader.username,
-                generated_by=request.user.get_full_name() or request.user.username,
-                hbpr_evidence=evidence_rows,
-                include_restricted=include_restricted,
-                extra_rows=engagement_rows,
-            )
-            content_type = 'application/pdf'
-            extension = 'pdf'
-        else:
-            body = build_workbook_bytes(
-                scorecard, governance, period_label,
-                hbpr_evidence=evidence_rows, trend=trend,
-                include_restricted=include_restricted, epr=epr,
-                extra_rows=engagement_rows,
-            )
-            content_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            extension = 'xlsx'
+        return {
+            'scorecard': scorecard, 'trend': trend, 'governance': governance,
+            'epr': epr, 'period_label': period_label, 'hbpr_evidence': evidence_rows,
+            'include_restricted': include_restricted, 'engagement_rows': engagement_rows,
+        }
 
-        if full_year:
-            filename = f'tl_scorecard_year_{leader.username}_{month.year}.{extension}'
-        else:
-            filename = f'tl_scorecard_{leader.username}_{scorecard["month"][:7]}.{extension}'
-        response = HttpResponse(body, content_type=content_type)
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        return response
+
+def scorecard_report_filename(leader, month, scope, extension):
+    if scope == 'year':
+        return f'tl_scorecard_year_{leader.username}_{month.year}.{extension}'
+    return f'tl_scorecard_{leader.username}_{month:%Y-%m}.{extension}'

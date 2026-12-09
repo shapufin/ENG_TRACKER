@@ -21,6 +21,7 @@ from plugins.payroll.services.export_service import (
     generate_payslip_pdf,
 )
 from plugins.payroll.services.payroll_service import generate_draft_run, finalize_run
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 from plugins.payroll.viewsets import PayrollConfigurationViewSet, PayrollRunViewSet
 
 from django.contrib.auth import get_user_model
@@ -152,16 +153,20 @@ class PayrollAdditionalRegressionTests(TestCase):
         run = self._new_run(9)
         run = finalize_run(run, self.admin)
         line = run.lines.get(user=self.employee)
-        payload = generate_payslip_pdf(line)
+        with capture_pdf_renders() as renders:
+            payload = generate_payslip_pdf(line)
         # generate_payslip_pdf returns a BytesIO stream
         self.assertTrue(payload.read(5).startswith(b'%PDF'))
+        self.assertEqual(renders.payloads[0]['payslip']['employee']['username'], self.employee.username)
 
     def test_payslip_pdf_renders_with_zero_overtime(self):
         run = self._new_run(1)
         run = finalize_run(run, self.admin)
         line = run.lines.get(user=self.employee)
-        payload = generate_payslip_pdf(line)
+        with capture_pdf_renders() as renders:
+            payload = generate_payslip_pdf(line)
         self.assertTrue(payload.read(5).startswith(b'%PDF'))
+        self.assertEqual(renders.payloads[0]['payslip']['overtime_entries'], [])
 
     def test_payslip_pdf_renders_with_non_official_rule_set(self):
         # Seeded rule set is validation_status='reference' by default — the
@@ -170,8 +175,10 @@ class PayrollAdditionalRegressionTests(TestCase):
         run = finalize_run(run, self.admin)
         self.assertNotEqual(run.rule_set.validation_status, 'official')
         line = run.lines.get(user=self.employee)
-        payload = generate_payslip_pdf(line)
+        with capture_pdf_renders() as renders:
+            payload = generate_payslip_pdf(line)
         self.assertTrue(payload.read(5).startswith(b'%PDF'))
+        self.assertIn('reference', renders.payloads[0]['warning'])
 
     def test_consolidated_payroll_pdf_renders_cover_and_all_payslips(self):
         second_employee = User.objects.create_user(
@@ -190,8 +197,12 @@ class PayrollAdditionalRegressionTests(TestCase):
         generate_draft_run(run, [self.employee, second_employee])
         run = finalize_run(run, self.admin)
 
-        payload = generate_payroll_pdf(run)
+        with capture_pdf_renders() as renders:
+            payload = generate_payroll_pdf(run)
         self.assertTrue(payload.read(5).startswith(b'%PDF'))
+        data = renders.payloads[0]
+        self.assertEqual(data['cover']['kpis']['headcount'], 2)
+        self.assertEqual(len(data['payslips']), 2)
 
     def test_consolidated_payroll_pdf_renders_with_no_lines(self):
         rule_set = PayrollRuleSet.objects.get(code='AL_2026_BOSHTI_REFERENCE')
@@ -199,8 +210,10 @@ class PayrollAdditionalRegressionTests(TestCase):
             year=2026, month=8, status='finalized', rule_set=rule_set,
             created_by=self.admin,
         )
-        payload = generate_payroll_pdf(run)
+        with capture_pdf_renders() as renders:
+            payload = generate_payroll_pdf(run)
         self.assertTrue(payload.read(5).startswith(b'%PDF'))
+        self.assertEqual((renders.payloads[0]['cover']['kpis']['headcount'], renders.payloads[0]['payslips']), (0, []))
 
     def test_excel_export_escapes_formula_like_employee_name(self):
         self.employee.first_name = '=1+1'
@@ -233,8 +246,10 @@ class PayrollAdditionalRegressionTests(TestCase):
         self.employee.profile.code = 'EMP-1 <b>'
         self.employee.profile.save()
         run = finalize_run(self._new_run(9), self.admin)
-        payload = generate_payslip_pdf(run.lines.get(user=self.employee))
+        with capture_pdf_renders() as renders:
+            payload = generate_payslip_pdf(run.lines.get(user=self.employee))
         self.assertTrue(payload.read(5).startswith(b'%PDF'))
+        self.assertEqual(renders.payloads[0]['payslip']['employee']['code'], 'EMP-1 <b>')
 
     def test_excel_export_neutralises_hyperlink_in_employee_name(self):
         self.employee.first_name = PAYLOAD

@@ -281,6 +281,11 @@ export const OvertimePage: React.FC = () => {
               const exportParams = userId ? { ...dateParams, user: String(userId) } : dateParams;
               await overtimeService.exportCsv(exportParams);
             }}
+            pdfParams={{
+              source: "overtime",
+              ...dateParams,
+              ...(userId ? { user: String(userId) } : {}),
+            }}
           />
           <Button size="control" onClick={openCreate}>
             <Plus className="mr-2 h-4 w-4" /> Add Entry

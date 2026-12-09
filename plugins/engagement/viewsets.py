@@ -10,7 +10,6 @@ only their own rows, staff see every TL.
 from datetime import date
 
 from dateutil.relativedelta import relativedelta
-from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.http import HttpResponse
 from core.utils.metrics_freeze import is_frozen
@@ -19,10 +18,10 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from core.mixins.permissions import PluginPermissionMixin
+from apps.reports.export_views import render_pdf_export
 
 from .excel_export import build_workbook_bytes
 from .models import TLApprovalMetric
-from .pdf_export import build_report_pdf
 from .serializers import TLApprovalMetricSerializer
 from .services import (
     leader_team_pairs,
@@ -230,14 +229,17 @@ class TLEngagementMetricsViewSet(PluginPermissionMixin, viewsets.ViewSet):
             months_back = _trend_months(request)
         except ValueError as exc:
             return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self._dashboard_data(request, month, months_back))
+
+    def _dashboard_data(self, request, month, months_back):
         base = self._base_queryset(request)
         rows, refreshed = self._refresh(list(self._latest_or_requested(base, month)))
         trend_rows = self._ensure_fresh(list(base.filter(month__gte=_trend_start(months_back))))
-        return Response({
+        return {
             'summary': self._summary_payload(rows, refreshed, month),
             'trend': self._trend_payload(trend_rows),
             'team_breakdown': self._breakdown_payload(rows),
-        })
+        }
 
     @action(detail=False, methods=['get'])
     def status(self, request):
@@ -272,6 +274,19 @@ class TLEngagementMetricsViewSet(PluginPermissionMixin, viewsets.ViewSet):
         if file_format not in ('xlsx', 'pdf'):
             return Response({'error': 'file_format must be "xlsx" or "pdf"'}, status=status.HTTP_400_BAD_REQUEST)
 
+        if file_format == 'pdf':
+            return render_pdf_export(request.user, 'engagement.report', {'month': month.isoformat(), 'scope': scope})
+
+        target_rows, trend_rows, period_label = self._report_data(request, month, scope)
+        body = build_workbook_bytes(target_rows, trend_rows, scope, period_label)
+        filename = engagement_report_filename(request.user, month, scope, file_format)
+        response = HttpResponse(
+            body, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+
+    def _report_data(self, request, month, scope):
         base_qs = self._base_queryset(request)
 
         if scope == 'year':
@@ -284,24 +299,9 @@ class TLEngagementMetricsViewSet(PluginPermissionMixin, viewsets.ViewSet):
             target_rows = [row for row in trend_rows if row.month == month]
             period_label = month.strftime('%B %Y')
 
-        user = request.user
-        generated_by = user.get_full_name() or user.username
-        filename_period = str(month.year) if scope == 'year' else month.strftime('%Y-%m')
-        filename = f'engagement_{scope}_{user.username}_{filename_period}.{file_format}'
-        if file_format == 'pdf':
-            leader_ids = {row.leader_id for row in target_rows}
-            if leader_ids == {user.pk}:
-                leader_name = generated_by
-            elif len(leader_ids) == 1:
-                leader = get_user_model().objects.get(pk=leader_ids.pop())
-                leader_name = leader.get_full_name() or leader.username
-            else:
-                leader_name = 'All team leaders in scope'
-            body = build_report_pdf(target_rows, trend_rows, scope, period_label, leader_name, generated_by)
-            content_type = 'application/pdf'
-        else:
-            body = build_workbook_bytes(target_rows, trend_rows, scope, period_label)
-            content_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        response = HttpResponse(body, content_type=content_type)
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        return response
+        return target_rows, trend_rows, period_label
+
+
+def engagement_report_filename(user, month, scope, extension):
+    period = str(month.year) if scope == 'year' else month.strftime('%Y-%m')
+    return f'engagement_{scope}_{user.username}_{period}.{extension}'

@@ -250,11 +250,11 @@ class HbprExportScopeTests(HbprScorecardBase):
         with zipfile.ZipFile(io.BytesIO(body)) as zf:
             return zf.read('xl/sharedStrings.xml').decode('utf-8')
 
-    @staticmethod
-    def _pdf_text(body):
-        import io
-        from pypdf import PdfReader
-        return '\n'.join(page.extract_text() for page in PdfReader(io.BytesIO(body)).pages)
+    def _pdf_payload(self, user):
+        from .testing import payload_text, report_payload
+
+        payload = report_payload(user, leader_id=self.tl.id)
+        return payload, payload_text(payload)
 
     def test_hbpr_xlsx_export_has_no_leave_or_overtime_kpis(self):
         text = self._xlsx_text(self._export_body(self.hbpr, 'xlsx'))
@@ -264,12 +264,14 @@ class HbprExportScopeTests(HbprScorecardBase):
         self.assertNotIn('OT approval turnaround', text)
 
     def test_hbpr_pdf_export_has_no_leave_or_overtime_kpis(self):
-        text = self._pdf_text(self._export_body(self.hbpr, 'pdf'))
-        self.assertIn('1:1 compliance', text)
-        self.assertNotIn('Leave decided within 2 business days', text)
-        self.assertNotIn('Pending leave at month-end', text)
-        # Case-insensitive: the cover's "Targets:" sentence must not name the overtime target either.
+        payload, text = self._pdf_payload(self.hbpr)
+        metrics = [row['metric'] for row in payload['kpis']]
+        self.assertIn('1:1 compliance', metrics)
+        self.assertNotIn('Leave decided within 2 business days', metrics)
+        self.assertNotIn('Pending leave at month-end', metrics)
+        # Neither the KPI rows nor any scorecard point may carry leave or overtime data.
         self.assertNotIn('overtime', text.lower())
+        self.assertNotIn('"leave"', text)
 
     def test_tl_xlsx_export_keeps_leave_and_overtime_kpis(self):
         text = self._xlsx_text(self._export_body(self.tl, 'xlsx'))
@@ -307,7 +309,7 @@ class HbprExportScopeTests(HbprScorecardBase):
     def test_hbpr_export_has_no_onboarding_row(self):
         xlsx_text = self._xlsx_text(self._export_body(self.hbpr, 'xlsx'))
         self.assertNotIn('Onboarding', xlsx_text)
-        pdf_text = self._pdf_text(self._export_body(self.hbpr, 'pdf'))
+        _, pdf_text = self._pdf_payload(self.hbpr)
         self.assertNotIn('Onboarding', pdf_text)
 
     def test_epr_cycles_are_limited_to_the_subject_scope(self):
@@ -325,9 +327,9 @@ class HbprExportScopeTests(HbprScorecardBase):
         self.assertEqual([row['employee'] for row in rows], [str(self.member)])
 
     def test_epr_table_is_not_labelled_in_progress_when_it_lists_all_cycles(self):
-        text = self._pdf_text(self._export_body(self.tl, 'pdf'))
+        payload, text = self._pdf_payload(self.tl)
         self.assertNotIn('EPR cycles in progress', text)
-        self.assertIn('EPR cycles', text)
+        self.assertIn('epr_cycles', payload['governance'])
 
 
 class HbprReadOnlyTests(HbprScorecardBase):

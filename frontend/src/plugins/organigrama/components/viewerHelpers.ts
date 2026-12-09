@@ -1,3 +1,5 @@
+import { downloadBlobResponse } from "@/lib/download";
+import { exportService } from "@/services/exportService";
 import type { OrgChartNode, OrgChartEdge, TreeNode } from "../types";
 
 /**
@@ -108,31 +110,24 @@ export const BORDER_STYLE_CLASSES: Record<string, string> = {
   glow: "border-solid ring-2 ring-primary/40 shadow-lg shadow-primary/20",
 };
 
-/**
- * Capture a React Flow canvas container viewport and download it as a high-DPI PNG image.
- */
-export async function exportCanvasToPng(
-  container: HTMLElement | null,
-  filename: string
-): Promise<boolean> {
-  if (!container) return false;
-  const viewport = container.querySelector(".react-flow__viewport") as HTMLElement | null;
-  if (!viewport) return false;
-  try {
-    const { default: html2canvas } = await import("html2canvas-pro");
-    const canvas = await html2canvas(viewport, {
-      backgroundColor: null,
-      scale: 2,
-      logging: false,
-    });
-    const link = document.createElement("a");
-    link.download = filename;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-    return true;
-  } catch {
-    return false;
-  }
+/** What the server prints: the live chart, a published custom chart, or a chart's saved draft. */
+export type ChartExportParams =
+  | { source: "live" }
+  | { source: "published" | "draft"; chart_id: number };
+
+/** Download the chart as a PNG or PDF printed by the server; rejects with a readable message on failure. */
+export async function downloadChartExport(
+  format: "png" | "pdf",
+  params: ChartExportParams
+): Promise<void> {
+  const render = format === "png" ? exportService.renderPng : exportService.renderPdf;
+  const { blob, filename } = await render("organigrama.chart", params);
+  downloadBlobResponse(blob, filename);
+}
+
+/** The toast text for a failed chart export. */
+export function chartExportErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 /** Distinct Line Managers in a live tree, sorted by name (a bridging TL repeats under several roots). */

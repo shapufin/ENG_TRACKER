@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { useRoutes, Navigate } from "react-router-dom";
+import { ReportErrorBoundary } from "@/export/ReportErrorBoundary";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SuperuserRoute } from "@/components/auth/SuperuserRoute";
 import { CRUserGuard } from "@/components/auth/CRUserGuard";
@@ -96,6 +97,27 @@ import { getPluginComponent } from "@/plugins";
 const PluginManagementPage = React.lazy(() =>
   import("@/pages/admin/PluginManagementPage").then((m) => ({ default: m.PluginManagementPage }))
 );
+const ExportRoute = React.lazy(() =>
+  import("@/export/ExportRoute").then((m) => ({ default: m.ExportRoute }))
+);
+
+export const EXPORT_ROUTE_PATH = "/export/:route";
+
+// Called outside the session providers and MaintenanceGate.
+export function PublicExportRoutes() {
+  return useRoutes([
+    {
+      path: EXPORT_ROUTE_PATH,
+      element: (
+        <ReportErrorBoundary>
+          <Suspense fallback={null}>
+            <ExportRoute />
+          </Suspense>
+        </ReportErrorBoundary>
+      ),
+    },
+  ]);
+}
 
 const withSuspense = (element: React.ReactNode) => (
   <ErrorBoundary>

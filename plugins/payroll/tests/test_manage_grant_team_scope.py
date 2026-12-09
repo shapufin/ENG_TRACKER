@@ -18,6 +18,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from plugins.payroll.models import PayrollConfiguration, PayrollLine, PayrollRun, PayrollRuleSet, WageAssignment
 from plugins.payroll.services.payroll_service import finalize_run, generate_draft_run
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 from plugins.payroll.viewsets import PayrollRunViewSet, WageAssignmentViewSet
 
 User = get_user_model()
@@ -157,12 +158,14 @@ class ManageGrantTeamScopeTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_tl_with_manage_grant_can_download_own_team_payslip(self):
-        response = self._run_call(
-            self.tl, 'get', 'payslip',
-            f'{RUNS}{self.finalized.id}/payslip/?line_id={self.finalized_own_line_id}',
-            self.finalized,
-        )
+        with capture_pdf_renders() as renders:
+            response = self._run_call(
+                self.tl, 'get', 'payslip',
+                f'{RUNS}{self.finalized.id}/payslip/?line_id={self.finalized_own_line_id}',
+                self.finalized,
+            )
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(renders.payloads[0]['payslip']['line_id'], self.finalized_own_line_id)
 
     def test_tl_with_manage_grant_wage_list_is_team_scoped(self):
         response = self._call(WageAssignmentViewSet, self.tl, 'get', 'list', '/api/plugins/payroll/wages/')
@@ -284,12 +287,14 @@ class ManageGrantTeamScopeTests(TestCase):
         )
 
     def test_hr_can_download_another_teams_payslip(self):
-        response = self._run_call(
-            self.hr, 'get', 'payslip',
-            f'{RUNS}{self.finalized.id}/payslip/?line_id={self.finalized_other_line_id}',
-            self.finalized,
-        )
+        with capture_pdf_renders() as renders:
+            response = self._run_call(
+                self.hr, 'get', 'payslip',
+                f'{RUNS}{self.finalized.id}/payslip/?line_id={self.finalized_other_line_id}',
+                self.finalized,
+            )
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(renders.payloads[0]['payslip']['line_id'], self.finalized_other_line_id)
 
     def test_hr_can_export_whole_run_excel(self):
         response = self._run_call(

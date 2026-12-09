@@ -19,6 +19,7 @@ from plugins.payroll.services.export_service import generate_payslip_pdf, run_br
 from plugins.payroll.services.payroll_service import (
     _snapshot_config, finalize_run, generate_draft_run,
 )
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 from plugins.payroll.viewsets import PayrollRunViewSet, WageAssignmentViewSet
 
 User = get_user_model()
@@ -187,10 +188,10 @@ class FinalizedBrandingIsSnapshotTests(_PayrollFixture):
 
 
 class PdfMarkupSafetyTests(_PayrollFixture):
-    """F-F: free text reaches ReportLab Paragraph, which parses markup. Broken
+    """F-F: free text reaches the print payload as data. React escapes it, so broken
     or hostile markup must neither crash every payslip nor be interpreted."""
 
-    def test_payslip_renders_with_markup_in_free_text(self):
+    def test_payslip_carries_markup_in_free_text_as_plain_data(self):
         PayrollConfiguration.objects.filter(pk=1).update(
             organization_name='R&D <unclosed',
             payslip_footer='<img src="file:///etc/passwd"/> <b>x',
@@ -199,8 +200,13 @@ class PdfMarkupSafetyTests(_PayrollFixture):
         run = self._draft()
         finalize_run(run, self.admin)
         line = run.lines.get(user=self.employee)
-        data = generate_payslip_pdf(line)
+        with capture_pdf_renders() as renders:
+            data = generate_payslip_pdf(line)
         self.assertTrue(data.read(4) == b'%PDF')
+        payload = renders.payloads[0]
+        self.assertEqual(payload['organization'], 'R&D <unclosed')
+        self.assertEqual(payload['footer'], '<img src="file:///etc/passwd"/> <b>x')
+        self.assertEqual(payload['rule_set']['name'], 'Rules <i>&')
 
 
 class DisabledPluginImportGateTests(_PayrollFixture):

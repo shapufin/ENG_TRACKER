@@ -1,38 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { createRef } from "react";
 import { toast } from "sonner";
 import { DashboardActionsMenu } from "./DashboardActionsMenu";
 import { AVAILABLE_WIDGETS } from "@/config/dashboardWidgets";
 
-const h = vi.hoisted(() => ({ factoryRuns: 0, capture: vi.fn() }));
+const h = vi.hoisted(() => ({ renderPdf: vi.fn(), download: vi.fn() }));
 
-vi.mock("@/components/visualization/pdfExport", () => {
-  h.factoryRuns++;
-  return { captureChartsToPdf: h.capture };
-});
-vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ user: { id: 1, username: "root", full_name: "Root Admin" } }),
-}));
+vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: h.renderPdf } }));
+vi.mock("@/lib/download", () => ({ downloadBlobResponse: h.download }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 
-const setup = (withSection = true) => {
-  const ref = createRef<HTMLDivElement>();
+const setup = () => {
   const handlers = { onApplyPreset: vi.fn(), onReset: vi.fn(), onCustomize: vi.fn() };
   render(
-    <>
-      <div ref={ref}>
-        {withSection ? <div data-chart-section="a">chart</div> : <div>skeleton</div>}
-      </div>
-      <DashboardActionsMenu
-        containerRef={ref}
-        availableWidgets={AVAILABLE_WIDGETS}
-        isSuperuser={false}
-        {...handlers}
-      />
-    </>
+    <DashboardActionsMenu
+      availableWidgets={AVAILABLE_WIDGETS}
+      isSuperuser={false}
+      {...handlers}
+    />
   );
-  return { ref, ...handlers };
+  return handlers;
 };
 
 const openMenu = () => {
@@ -41,8 +28,9 @@ const openMenu = () => {
 };
 
 beforeEach(() => {
-  h.capture.mockReset();
-  h.capture.mockResolvedValue(undefined);
+  h.renderPdf.mockReset();
+  h.renderPdf.mockResolvedValue({ blob: new Blob(["%PDF"]), filename: "admin-dashboard-2026-12-09.pdf" });
+  h.download.mockReset();
   vi.mocked(toast.info).mockReset();
   vi.mocked(toast.error).mockReset();
 });
@@ -135,39 +123,45 @@ describe("DashboardActionsMenu", () => {
     expect(onReset).not.toHaveBeenCalled();
   });
 
-  it("does not load the pdf library until Export PDF is chosen", () => {
+  it("does not call the renderer until Export PDF is chosen", () => {
     setup();
     openMenu();
-    expect(h.factoryRuns).toBe(0);
+    expect(h.renderPdf).not.toHaveBeenCalled();
   });
 
-  it("exports the container with title, dated filename and the user name", async () => {
-    const { ref } = setup();
+  it("asks the server for the admin_dashboard PDF and downloads it under the server's name", async () => {
+    setup();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /export pdf/i }));
-    await waitFor(() => expect(h.capture).toHaveBeenCalledTimes(1));
-    const [container, opts] = h.capture.mock.calls[0];
-    expect(container).toBe(ref.current);
-    expect(opts.title).toBe("Admin Dashboard");
-    expect(opts.filename).toMatch(/^admin-dashboard-\d{4}-\d{2}-\d{2}\.pdf$/);
-    expect(opts.generatedBy).toBe("Root Admin");
+    await waitFor(() => expect(h.download).toHaveBeenCalledTimes(1));
+    expect(h.renderPdf).toHaveBeenCalledTimes(1);
+    expect(h.renderPdf).toHaveBeenCalledWith("admin_dashboard", {});
+    expect(h.download.mock.calls[0][1]).toBe("admin-dashboard-2026-12-09.pdf");
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("tells the user when there is nothing to export", async () => {
-    setup(false);
+  it("shows the service's message when the renderer is unavailable", async () => {
+    h.renderPdf.mockRejectedValue(
+      new Error("PDF service is busy or unavailable, try again in a minute")
+    );
+    setup();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /export pdf/i }));
     await waitFor(() =>
-      expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(/nothing to export/i))
+      expect(toast.error).toHaveBeenCalledWith(
+        "PDF service is busy or unavailable, try again in a minute"
+      )
     );
-    expect(h.capture).not.toHaveBeenCalled();
+    expect(h.download).not.toHaveBeenCalled();
   });
 
-  it("reports a failed export", async () => {
-    h.capture.mockRejectedValue(new Error("boom"));
+  it("falls back to a generic message for an unknown failure", async () => {
+    h.renderPdf.mockRejectedValue("boom");
     setup();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /export pdf/i }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Could not create the PDF. Please try again.")
+    );
   });
 });

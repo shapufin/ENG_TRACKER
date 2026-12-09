@@ -7,5 +7,9 @@ class DashboardConfig(AppConfig):
     verbose_name = 'Dashboard'
 
     def ready(self):
-        """Import signals when app is ready."""
+        """Import signals and register the print kinds when app is ready."""
         import apps.dashboard.signals  # noqa: F401
+
+        from .export_kinds import register
+
+        register()

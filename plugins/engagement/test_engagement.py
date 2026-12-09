@@ -15,12 +15,13 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
-from pypdf import PdfReader
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.leave_management.models.core import LeaveRequest
 from apps.overtime.models.core import OvertimeLog, Client
 from apps.permissions.models import Role, UserRole
+from apps.reports.export_registry import get_export_kind
+from apps.reports.test_export_render import capture_pdf_payload
 from apps.users.models.core import Team, TeamMembership, UserProfile
 
 from plugins.engagement.models import TLApprovalMetric
@@ -534,13 +535,9 @@ class EngagementPdfExportTests(TestCase):
 
     _call = EngagementAPITests._call
 
-    @staticmethod
-    def _pdf_text(response):
-        reader = PdfReader(io.BytesIO(response.content))
-        return '\n'.join(page.extract_text() or '' for page in reader.pages)
-
     def test_export_month_scope_pdf(self):
-        resp = self._call('export', self.leader, month=self.july.isoformat(), scope='month', file_format='pdf')
+        with capture_pdf_payload(self):
+            resp = self._call('export', self.leader, month=self.july.isoformat(), scope='month', file_format='pdf')
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp['Content-Type'], 'application/pdf')
         self.assertEqual(
@@ -549,17 +546,18 @@ class EngagementPdfExportTests(TestCase):
         )
         self.assertTrue(resp.content.startswith(b'%PDF'))
 
-    def test_export_year_scope_pdf_has_month_sections(self):
-        resp = self._call('export', self.leader, month=self.july.isoformat(), scope='year', file_format='pdf')
+    def test_export_year_scope_pdf_has_every_observed_month(self):
+        with capture_pdf_payload(self) as payload:
+            resp = self._call('export', self.leader, month=self.july.isoformat(), scope='year', file_format='pdf')
         self.assertEqual(resp.status_code, 200)
-        text = self._pdf_text(resp)
         snapshot_months = (
             TLApprovalMetric.objects.filter(leader=self.leader, month__year=self.year)
             .values_list('month', flat=True).distinct()
         )
         self.assertTrue(snapshot_months)
-        for month in snapshot_months:
-            self.assertIn(month.strftime('%B'), text)
+        self.assertEqual({point['month'] for point in payload['trend']},
+                         {month.isoformat() for month in snapshot_months})
+        self.assertEqual(payload['scope'], 'year')
 
     def test_export_bad_file_format_400(self):
         resp = self._call('export', self.leader, month=self.july.isoformat(), scope='month', file_format='csv')
@@ -576,8 +574,16 @@ class EngagementPdfExportTests(TestCase):
         rows = list(TLApprovalMetric.objects.filter(leader=self.leader, month=self.july))
         expected = aggregate_rows(rows)['engagement_score']
         self.assertIsNotNone(expected)
-        resp = self._call('export', self.leader, month=self.july.isoformat(), scope='month', file_format='pdf')
-        self.assertIn(f'{expected:.1f}', self._pdf_text(resp))
+        with capture_pdf_payload(self) as payload:
+            self._call('export', self.leader, month=self.july.isoformat(), scope='month', file_format='pdf')
+        self.assertEqual(payload['summary']['engagement_score'], expected)
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(io.BytesIO(self._call(
+            'export', self.leader, month=self.july.isoformat(), scope='month',
+        ).content))
+        row = next(row for row in workbook['Summary'].values if row[0] == 'Engagement Score')
+        self.assertEqual(row[1], expected)
 
     def test_export_pdf_on_time_matches_the_aggregate(self):
         rows = list(TLApprovalMetric.objects.filter(leader=self.leader, month=self.july))
@@ -585,28 +591,35 @@ class EngagementPdfExportTests(TestCase):
         self.assertIsNotNone(agg['judgeable'])
         expected = agg['on_time_pct']
         self.assertEqual(expected, round(agg['on_time'] / agg['judgeable'] * 100, 1))
-        resp = self._call('export', self.leader, month=self.july.isoformat(), scope='month', file_format='pdf')
-        self.assertIn(f'{expected:.1f}%', self._pdf_text(resp))
+        with capture_pdf_payload(self) as payload:
+            self._call('export', self.leader, month=self.july.isoformat(), scope='month', file_format='pdf')
+        self.assertEqual(payload['summary']['on_time_pct'], expected)
 
     def test_year_pdf_uses_same_queries_as_year_xlsx(self):
         params = dict(month=self.july.isoformat(), scope='year')
-        self._call('export', self.leader, **params)  # settle any on-read refresh first
+        view = TLEngagementMetricsViewSet()
+        from types import SimpleNamespace
+        request = SimpleNamespace(user=self.leader)
+        view._report_data(request, self.july, 'year')  # Settle any on-read refresh first.
         with CaptureQueriesContext(connection) as xlsx:
-            self._call('export', self.leader, **params)
-        with CaptureQueriesContext(connection) as pdf:
-            self._call('export', self.leader, file_format='pdf', **params)
-        self.assertEqual(len(pdf.captured_queries), len(xlsx.captured_queries))
+            TLEngagementMetricsViewSet()._report_data(request, self.july, 'year')
+        # The payload builder adds only its own shaping; the data fetch it delegates to must
+        # cost exactly what the xlsx path's fetch costs.
+        data_queries = []
+        original = TLEngagementMetricsViewSet._report_data
 
-    def test_export_pdf_uses_unified_table_and_compact_year_pagination(self):
-        resp = self._call('export', self.leader, month=self.july.isoformat(), scope='year', file_format='pdf')
-        self.assertEqual(resp.status_code, 200)
-        reader = PdfReader(io.BytesIO(resp.content))
-        # Unified table + aging chart fits 1 month per page instead of 2 pages per month.
-        self.assertLessEqual(len(reader.pages), 5)
-        text = self._pdf_text(resp)
-        self.assertIn('Engagement Score & Approval Speed', text)
-        self.assertIn('Monthly Requests by Outcome vs Submitted Total', text)
-        self.assertIn('Metric', text)
+        def counting(view, request, month, scope):
+            with CaptureQueriesContext(connection) as captured:
+                result = original(view, request, month, scope)
+            data_queries.append(len(captured.captured_queries))
+            return result
+
+        with patch.object(TLEngagementMetricsViewSet, '_report_data', counting):
+            payload = get_export_kind('engagement.report').build_payload(
+                self.leader, {**params, 'scope': 'year'},
+            )
+        self.assertEqual(data_queries, [len(xlsx.captured_queries)])
+        self.assertEqual(payload['scope'], 'year')
 
     def test_export_xlsx_has_monthly_volume_and_linear_combo_trend(self):
         from openpyxl import load_workbook

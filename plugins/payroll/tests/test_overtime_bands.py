@@ -7,6 +7,7 @@ from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from plugins.payroll.models import PayrollRuleSet
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 from plugins.payroll.serializers import PayrollRuleSetCreateSerializer
 from plugins.payroll.viewsets import PayrollRuleSetViewSet
 
@@ -411,8 +412,13 @@ class BandedRunPersistenceTests(TestCase):
         finalize_run(run, self.admin)
         run.refresh_from_db()
         self.assertGreater(len(generate_payroll_excel(run).getvalue()), 1000)
-        self.assertGreater(len(generate_payroll_pdf(run).getvalue()), 1000)
-        self.assertGreater(len(generate_payslip_pdf(run.lines.get()).getvalue()), 1000)
+        with capture_pdf_renders() as renders:
+            generate_payroll_pdf(run)
+            generate_payslip_pdf(run.lines.get())
+        run_payload, slip_payload = renders.payloads
+        labels = {row['label'] for row in slip_payload['payslip']['earnings']}
+        self.assertTrue(any(label.startswith('Overtime:') for label in labels))
+        self.assertEqual(run_payload['payslips'][0]['earnings'], slip_payload['payslip']['earnings'])
 
     def test_category_mode_run_is_unchanged(self):
         run = self._generate(self.legacy)

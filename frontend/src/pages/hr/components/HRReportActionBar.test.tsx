@@ -36,6 +36,27 @@ describe("HRReportActionBar", () => {
     expect(screen.getByText("Export by Payroll Period")).toBeInTheDocument();
   });
 
+  it("lists the PDF report beside the Excel exports and selects it", () => {
+    const onExportTypeChange = vi.fn();
+    const onExportDialogOpenChange = vi.fn();
+    render(
+      <HRReportActionBar
+        {...baseProps}
+        onExportTypeChange={onExportTypeChange}
+        onExportDialogOpenChange={onExportDialogOpenChange}
+      />
+    );
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: /PDF report/ }));
+    expect(onExportTypeChange).toHaveBeenCalledWith("pdf");
+    expect(onExportDialogOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it("titles the dialog for the PDF report", () => {
+    render(<HRReportActionBar {...baseProps} exportDialogOpen={true} exportType="pdf" />);
+    expect(screen.getByRole("heading", { name: "Export PDF report" })).toBeInTheDocument();
+  });
+
   it("opens export dialog and exports", () => {
     const onExport = vi.fn();
     render(<HRReportActionBar {...baseProps} exportDialogOpen={true} onExport={onExport} />);

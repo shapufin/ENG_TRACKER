@@ -23,6 +23,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from plugins.payroll.models import PayrollConfiguration, PayrollRun, PayrollRuleSet, WageAssignment
 from plugins.payroll.services.payroll_service import finalize_run, generate_draft_run
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 from plugins.payroll.viewsets import PayrollRunViewSet
 
 User = get_user_model()
@@ -110,9 +111,11 @@ class PayrollRunLineScopeLeakTests(TestCase):
             {'line_id': self.subordinate_line_id},
         )
         force_authenticate(request, user=self.tl_user)
-        resp = PayrollRunViewSet.as_view({'get': 'payslip'})(request, pk=self.payroll_run.id)
+        with capture_pdf_renders() as renders:
+            resp = PayrollRunViewSet.as_view({'get': 'payslip'})(request, pk=self.payroll_run.id)
 
         self.assertEqual(resp.status_code, 200)
+        self.assertEqual(renders.payloads[0]['payslip']['line_id'], self.subordinate_line_id)
 
     def test_scoped_tl_cannot_export_whole_run_excel(self):
         request = self.factory.get(f'/api/plugins/payroll/runs/{self.payroll_run.id}/export_excel/')

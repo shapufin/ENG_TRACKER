@@ -27,6 +27,7 @@ from plugins.payroll.services.payroll_service import (
     regenerate_single_line,
 )
 from plugins.payroll.services.calculator import calculate_payroll
+from plugins.payroll.tests.pdf_capture import capture_pdf_renders
 from plugins.payroll.viewsets import (
     WageAssignmentViewSet,
     PayrollRunViewSet,
@@ -534,9 +535,12 @@ class PayrollViewSetTests(TestCase):
         request = self.factory.get(f'/api/plugins/payroll/runs/{run.id}/export_pdf/')
         force_authenticate(request, user=self.admin)
         view = PayrollRunViewSet.as_view({'get': 'export_pdf'})
-        resp = view(request, pk=run.id)
+        with capture_pdf_renders() as renders:
+            resp = view(request, pk=run.id)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertEqual(resp['Content-Disposition'], 'attachment; filename="payroll_2026-10.pdf"')
+        self.assertEqual(renders.payloads[0]['cover']['kpis']['headcount'], 1)
 
     def test_export_pdf_rejects_draft_run(self):
         rule_set = PayrollRuleSet.objects.get(code='AL_2026_BOSHTI_REFERENCE')

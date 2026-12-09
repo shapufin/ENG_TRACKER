@@ -68,7 +68,7 @@ import { useBuilderHistory } from "../hooks/useBuilderHistory";
 import { convertLiveTreeToGraph } from "../services/liveTreeConverter";
 import { organigramaService } from "../services/organigramaService";
 import { BuilderActionsContext } from "../components/BuilderActionsContext";
-import { exportCanvasToPng } from "../components/viewerHelpers";
+import { chartExportErrorMessage, downloadChartExport } from "../components/viewerHelpers";
 import type {
   BuilderNodeData,
   EdgeType,
@@ -296,7 +296,6 @@ const BuilderCanvas: React.FC = () => {
   const [confirmImportOpen, setConfirmImportOpen] = useState(false);
 
   const lastLoadedRevision = useRef<number | null>(null);
-  const canvasRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (draft && draft.revision_number !== lastLoadedRevision.current) {
@@ -424,41 +423,23 @@ const BuilderCanvas: React.FC = () => {
     [nodes, reactFlow, setLastSelectedId]
   );
 
-  const handleExportPng = useCallback(async () => {
-    const filename = `${chart?.name || "org-chart"}-export.png`;
-    const success = await exportCanvasToPng(canvasRef.current, filename);
-    if (!success) {
-      toast.error("Failed to export chart image.");
-    }
-  }, [chart]);
-
-  const handleExportPdf = useCallback(async () => {
-    if (!canvasRef.current) return;
-    const viewport = canvasRef.current.querySelector(".react-flow__viewport") as HTMLElement | null;
-    if (!viewport) return;
-    try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import("html2canvas-pro"),
-        import("jspdf"),
-      ]);
-      const canvas = await html2canvas(viewport, {
-        // ds-allow-hardcode: the PDF is printed on paper, so it stays white in both themes.
-        backgroundColor: "#ffffff",
-        scale: 2,
-        logging: false,
-      });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      pdf.setFontSize(16);
-      pdf.text(chart?.name || "Organizational Chart", 40, 40);
-      pdf.addImage(imgData, "PNG", 40, 60, pageWidth - 80, pageHeight - 100);
-      pdf.save(`${chart?.name || "org-chart"}.pdf`);
-    } catch {
-      toast.error("Failed to export PDF.");
-    }
-  }, [chart]);
+  const handleExport = useCallback(
+    async (format: "png" | "pdf") => {
+      try {
+        await downloadChartExport(format, { source: "draft", chart_id: id });
+      } catch (error) {
+        toast.error(
+          chartExportErrorMessage(
+            error,
+            format === "png" ? "Failed to export chart image." : "Failed to export PDF."
+          )
+        );
+      }
+    },
+    [id]
+  );
+  const handleExportPng = useCallback(() => handleExport("png"), [handleExport]);
+  const handleExportPdf = useCallback(() => handleExport("pdf"), [handleExport]);
 
   const handleSave = useCallback(() => {
     setSaveError(null);
@@ -682,7 +663,7 @@ const BuilderCanvas: React.FC = () => {
         </GlassCard>
 
         {/* Center Canvas */}
-        <GlassCard className="relative flex min-h-0 flex-col overflow-hidden p-0" ref={canvasRef}>
+        <GlassCard className="relative flex min-h-0 flex-col overflow-hidden p-0">
           {/* Quick Search Header Bar inside canvas */}
           <div className="absolute top-2 left-2 z-10 w-48">
             <SearchField

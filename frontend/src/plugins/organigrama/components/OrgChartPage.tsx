@@ -1,6 +1,6 @@
 /** Interactive org chart using React Flow + Dagre layout with 3D perspective mode and export. */
 import { toast } from "sonner";
-import React, { useMemo, useState, useCallback, useRef } from "react";
+import React, { useMemo, useState, useCallback } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -17,7 +17,7 @@ import dagre from "@dagrejs/dagre";
 import type { TreeNode } from "../types";
 import { OrgNode, type OrgNodeData } from "./OrgNode";
 import { OrgChartToolbar } from "./OrgChartToolbar";
-import { exportCanvasToPng } from "./viewerHelpers";
+import { chartExportErrorMessage, downloadChartExport } from "./viewerHelpers";
 import { cn } from "@/lib/utils";
 
 const nodeTypes: NodeTypes = { orgNode: OrgNode };
@@ -197,7 +197,6 @@ const OrgChartInner: React.FC<OrgChartPageProps> = ({
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [is3D, setIs3D] = useState(false);
-  const canvasRef = useRef<HTMLDivElement | null>(null);
   const reactFlow = useReactFlow();
 
   // Filter tree based on search
@@ -242,9 +241,10 @@ const OrgChartInner: React.FC<OrgChartPageProps> = ({
   const handleFitView = useCallback(() => reactFlow.fitView({ padding: 0.2 }), [reactFlow]);
 
   const handleExportPng = useCallback(async () => {
-    const success = await exportCanvasToPng(canvasRef.current, "company-organigrama.png");
-    if (!success) {
-      toast.error("Failed to export image.");
+    try {
+      await downloadChartExport("png", { source: "live" });
+    } catch (error) {
+      toast.error(chartExportErrorMessage(error, "Failed to export image."));
     }
   }, []);
 
@@ -264,7 +264,6 @@ const OrgChartInner: React.FC<OrgChartPageProps> = ({
         onSwitchToList={onSwitchToList}
       />
       <div
-        ref={canvasRef}
         className={cn(
           "w-full overflow-hidden rounded-lg border [perspective:1400px]",
           isLandscape

@@ -2103,7 +2103,7 @@ class TicketKPIReportViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets
         if error:
             return error
         response = subject_year_pack_response(request.user, subject, year, fmt, today)
-        if subject.id != request.user.id:
+        if subject.id != request.user.id and response.status_code == status.HTTP_200_OK:
             _audit(request.user, 'export', f"Year pack {year} ({fmt}) exported for user #{subject.id}", subject)
         return response
 

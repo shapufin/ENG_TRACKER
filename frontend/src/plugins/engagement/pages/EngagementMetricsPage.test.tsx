@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { EngagementMetricsPage } from "./EngagementMetricsPage";
 import * as useEngagementMetrics from "./hooks/useEngagementMetrics";
 import { engagementService } from "../services/engagementService";
+import { exportService } from "@/services/exportService";
 
 vi.mock("@/lib/download", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/download")>()),
@@ -331,6 +332,9 @@ describe("EngagementMetricsPage", () => {
       const exportReport = vi
         .spyOn(engagementService, "exportReport")
         .mockResolvedValue({ data: new Blob(["x"]), headers: {} } as never);
+      const renderPdf = vi.spyOn(exportService, "renderPdf").mockResolvedValue({
+        blob: new Blob(["pdf"]), filename: "engagement.pdf",
+      });
       vi.mocked(useEngagementMetrics.useEngagementMetrics).mockReturnValue({
         summary: baseSummary,
         trend: baseTrend,
@@ -348,9 +352,15 @@ describe("EngagementMetricsPage", () => {
       });
       fireEvent.click(await screen.findByRole("menuitem", { name: label }));
 
-      await waitFor(() =>
-        expect(exportReport).toHaveBeenCalledWith("2026-09-01", scope, fileFormat)
-      );
+      await waitFor(() => {
+        if (fileFormat === "pdf") {
+          expect(renderPdf).toHaveBeenCalledWith("engagement.report", { month: "2026-09-01", scope });
+          expect(exportReport).not.toHaveBeenCalled();
+        } else {
+          expect(exportReport).toHaveBeenCalledWith("2026-09-01", scope, fileFormat);
+          expect(renderPdf).not.toHaveBeenCalled();
+        }
+      });
     });
   });
 });

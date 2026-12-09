@@ -429,6 +429,34 @@ app: it never replaces it, and TOTP plus backup codes stay the fallback. Spec:
   can mean a cloned authenticator) and repeated `MFA_FAILED` rows with reason `verification_failed`.
 - Challenges expire after 120 s and are deleted lazily when the next one is created; there is no job to run.
 
+### Browser-rendered exports
+
+Compose starts the pinned Gotenberg 8 `pdf-renderer` service on the internal
+networks. From the backend, check it with
+`docker compose exec backend curl -fsS http://pdf-renderer:3000/health`.
+Expect the overall status and Chromium status to both read `up`.
+
+The backend and scheduler use `PDF_RENDERER_URL` to reach Gotenberg and
+`PDF_RENDER_ORIGIN` for the SPA that Chromium opens. Compose defaults to
+`http://pdf-renderer:3000` and `http://frontend:8080` respectively. Update the
+Chromium allowlist if the print origin changes. nginx reaches the print data
+endpoint over the private network. The public ingress must enforce HTTPS and
+omit query strings for `/export/` and `/api/exports/data/` in any request logs.
+nginx disables request logging on those routes and sends `no-store` and
+`no-referrer`. Keep the renderer port unpublished.
+
+The interactive timeout is 45 seconds and a user ticket lasts 60 seconds.
+Batch defaults are 90 seconds per attempt, a 180-second system ticket, two
+workers and two retries. The batch worker setting accepts one to four.
+Keep at least three sync Gunicorn workers. nginx allows two concurrent
+interactive renders so a worker can serve Chromium's data requests. Check
+`docker compose logs pdf-renderer` if renderer health is down or exports return
+503. The scheduler prunes tickets older than one day.
+
+For local Docker rendering, bind Vite to a network interface the renderer can
+reach and set `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=host.docker.internal`
+before starting it on port 5173.
+
 ## Year-start checklist (audit 2026-11-16 M4)
 
 Do this in November or December, before people book leave for the new year:
@@ -437,6 +465,8 @@ Do this in November or December, before people book leave for the new year:
 2. Add the holidays in HR > Holidays. A holiday added, moved or deleted later recounts open future vacation and its balances automatically; `python manage.py recount_leave_days --from <date> --to <date>` (dry run, add `--apply`) repairs a past change.
 3. Create the work calendar for the year and use *Generate* only after step 2: generation is refused (400) while the year has no holidays, it never invents them; `python manage.py sync_payroll_holidays` mirrors HR holidays into it. Payroll refuses a draft whose month has a holiday the calendar does not mark.
 4. Leave carry-over rolls over on the first leave read of the year; the year close and its retention notices run from the scheduler.
+5. Before enabling browser-rendered Year Close archives, verify that the scheduler can reach the healthy renderer and that Chromium can load the print SPA. Browser-rendered archives require both services.
+6. Year Close requires the `pdf-renderer` container to be healthy (`/health` reports Chromium up). While a finalized payroll run exists for the year and the renderer is down, the year stays `blocked` with `pdf_renderer_unavailable` and the scheduler retries each tick; a renderer that dies mid-build marks only the affected bundle `failed` (no partial ZIP is written), and `close_year --retry` rebuilds just that file. Payslips render 2 at a time (`EXPORT_RENDER_CONCURRENCY`), retrying busy, unavailable or timed-out renders twice (`PDF_RENDER_RETRIES`); a failed page render is never retried.
 
 ## Year-close checklist (audit 2026-11-17, workflow-invariants item 88)
 
