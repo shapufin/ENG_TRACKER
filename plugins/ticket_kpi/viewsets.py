@@ -1233,7 +1233,7 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
 
         user = request.user
         is_admin = user.is_staff or user.is_superuser
-        own_review = batch.reviewed_by_id == user.id and _is_tl_for_user(user, batch.user)
+        own_review = batch.reviewed_by_id == user.id and _can_tl_review_for_user(user, batch.user)
         if not (is_admin or own_review):
             return Response(
                 {'error': 'Only an administrator, or the team leader who reviewed this upload, '
@@ -1920,6 +1920,15 @@ def _is_tl_for_user(tl_user, target_user):
     )
 
 
+def _can_tl_review_for_user(reviewer, target_user):
+    """Return True if reviewer is a team leader who may review target_user's items (including self)."""
+    if not hasattr(reviewer, 'profile') or not reviewer.profile.is_team_leader:
+        return False
+    if reviewer == target_user:
+        return True
+    return _is_tl_for_user(reviewer, target_user)
+
+
 ALREADY_REVIEWED = 'This upload is already reviewed.'
 
 
@@ -1932,7 +1941,7 @@ def _review_batch_or_reason(batch, user, reviewed_at) -> Optional[str]:
     nothing was written.
     """
     is_admin = user.is_staff or user.is_superuser
-    if not is_admin and not _is_tl_for_user(user, batch.user):
+    if not is_admin and not _can_tl_review_for_user(user, batch.user):
         return "Only administrators or the user's team leader can review this upload."
     # A concurrent single or bulk review may have stamped the row since it was read.
     updated = TicketImportBatch.objects.filter(pk=batch.pk, reviewed_by__isnull=True).update(
@@ -2561,7 +2570,7 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
             )
 
         user = request.user
-        if not (user.is_staff or user.is_superuser or _is_tl_for_user(user, evidence.user)):
+        if not (user.is_staff or user.is_superuser or _can_tl_review_for_user(user, evidence.user)):
             raise PermissionDenied("Only administrators or the user's team leader can review documents.")
 
         evidence.status = new_status
@@ -2583,7 +2592,7 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
         """Reset evidence to pending (Admin/TL only)."""
         evidence = self.get_object()
         user = request.user
-        if not (user.is_staff or user.is_superuser or _is_tl_for_user(user, evidence.user)):
+        if not (user.is_staff or user.is_superuser or _can_tl_review_for_user(user, evidence.user)):
             raise PermissionDenied("Only administrators or the user's team leader can unreview documents.")
 
         evidence.status = 'pending'
@@ -2807,7 +2816,7 @@ class _TicketLinkViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
         if not (
             user.is_staff
             or user.is_superuser
-            or _is_tl_for_user(user, getattr(link, self.log_field).user)
+            or _can_tl_review_for_user(user, getattr(link, self.log_field).user)
         ):
             raise PermissionDenied(
                 f"Only an administrator or the {self.log_name} owner's team leader "
