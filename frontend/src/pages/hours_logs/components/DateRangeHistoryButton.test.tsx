@@ -69,4 +69,15 @@ describe("DateRangeHistoryButton", () => {
 
     expect(onApply).toHaveBeenCalledWith({ from: "2026-10-01", to: "2026-10-31" });
   });
+
+  it("uses the prior business year for Last month at the year boundary", () => {
+    vi.setSystemTime(new Date("2027-01-01T00:30:00Z"));
+    const onApply = vi.fn();
+    render(<DateRangeHistoryButton customDateRange={null} onApply={onApply} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /reporting period/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Last month" }));
+
+    expect(onApply).toHaveBeenCalledWith({ from: "2026-12-01", to: "2026-12-31" });
+  });
 });

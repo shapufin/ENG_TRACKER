@@ -150,7 +150,22 @@ export const StandbyPage: React.FC = () => {
     (request: Promise<unknown>, verb: string, onDone?: () => void) => {
       setDayMutationPending(true);
       request
-        .then(() => {
+        .then((response) => {
+          const result = response as {
+            approved_count?: number;
+            rejected_count?: number;
+            deleted_count?: number;
+            failed_ids?: number[];
+          };
+          const count = result.approved_count ?? result.rejected_count ?? result.deleted_count ?? 0;
+          const failedCount = result.failed_ids?.length ?? 0;
+          if (failedCount > 0) {
+            toast.warning(
+              `${verb[0].toUpperCase()}${verb.slice(1)} ${count} standby entries; ${failedCount} failed. Refresh to review the remaining entries.`
+            );
+          } else {
+            toast.success(`${verb[0].toUpperCase()}${verb.slice(1)} ${count} standby entries`);
+          }
           onDone?.();
           return refetchStandbyData();
         })

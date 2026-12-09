@@ -49,14 +49,14 @@ export const useStandbyQueries = (options: UseStandbyQueriesOptions) => {
 
   const { data, isLoading } = useQuery({
     queryKey: logsQueryKey,
-    queryFn: () => standbyService.getLogs(dateParams),
+    queryFn: () => standbyService.downloadAllLogs(dateParams),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: false,
     enabled: !!options.userId,
   });
 
-  const logs = options.userId ? data?.results?.filter((l) => l.user === options.userId) || [] : [];
+  const logs = options.userId ? data?.filter((l) => l.user === options.userId) || [] : [];
 
   const { data: users } = useQuery({
     queryKey: ["users"],

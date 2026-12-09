@@ -24,6 +24,20 @@ function getCurrentBusinessMonthRange(): CustomDateRange {
   };
 }
 
+/** Return the full month before the current Europe/Tirane business month. */
+function getPreviousBusinessMonthRange(): CustomDateRange {
+  const [yearStr, monthStr] = currentBusinessMonthKey().split("-");
+  const previousMonth = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 2, 1));
+  const monthKey = `${previousMonth.getUTCFullYear()}-${String(previousMonth.getUTCMonth() + 1).padStart(2, "0")}`;
+  const lastDay = new Date(
+    Date.UTC(previousMonth.getUTCFullYear(), previousMonth.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  return {
+    from: `${monthKey}-01`,
+    to: `${monthKey}-${String(lastDay).padStart(2, "0")}`,
+  };
+}
+
 export const DateRangeHistoryButton: React.FC<DateRangeHistoryButtonProps> = ({
   customDateRange,
   onApply,
@@ -31,7 +45,11 @@ export const DateRangeHistoryButton: React.FC<DateRangeHistoryButtonProps> = ({
   const currentMonthRange = getCurrentBusinessMonthRange();
 
   const presets = useMemo<QuickRangePreset[]>(() => {
-    const rest = DEFAULT_QUICK_RANGES.filter((p) => p.label !== "This month");
+    const rest = DEFAULT_QUICK_RANGES.filter((p) => p.label !== "This month").map((preset) =>
+      preset.label === "Last month"
+        ? { ...preset, getRange: getPreviousBusinessMonthRange }
+        : preset
+    );
     return [
       {
         label: "Current Month",
