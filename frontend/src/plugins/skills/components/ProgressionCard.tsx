@@ -189,5 +189,3 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
     </div>
   );
 };
-
-export default ProgressionCard;

@@ -7,7 +7,6 @@ import { currentBusinessMonthKey, currentBusinessYear } from "@/lib/date-format-
 import { DURATION, EASE, useMotionTransition } from "@/lib/motion";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { usePermissions } from "@/context/PermissionContext";
-import { PluginSlot } from "@/components/plugins/PluginSlot";
 import { useAuth } from "@/hooks/useAuth";
 import { EvidenceExportSection } from "../components/scorecard/EvidenceExportSection";
 import { HbprCadenceDialog } from "../components/scorecard/HbprCadenceDialog";
@@ -447,9 +446,7 @@ const TLScorecardAuthoring: React.FC = () => {
           survey={surveyQuery.data}
           onOpenTeam={() => setTab("team")}
           progression={
-            user ? (
-              <PluginSlot slot="tl-scorecard-progression" props={{ tlId: user.id, year }} />
-            ) : null
+            user && renderProgression ? renderProgression({ tlId: user.id, year }) : null
           }
         />
 
@@ -525,7 +522,12 @@ const TLScorecardAuthoring: React.FC = () => {
  * here, not inside the authoring component, so none of its queries fire for a
  * viewer the API would refuse anyway.
  */
-export const TLScorecardPage: React.FC = () => {
+interface TLScorecardPageProps {
+  /** Skill progression for the overview. Supplied by the plugin route wrapper. */
+  renderProgression?: (args: { tlId: number; year: number }) => React.ReactNode;
+}
+
+export const TLScorecardPage: React.FC<TLScorecardPageProps> = ({ renderProgression }) => {
   const { isHBPROnly } = usePermissions();
   if (isHBPROnly) return <Navigate to="/hbpr" replace />;
   return <TLScorecardAuthoring />;

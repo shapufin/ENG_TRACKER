@@ -5,20 +5,13 @@ import { getPluginComponent } from "@/plugins";
 interface PluginSlotProps {
   slot: string;
   /** Restrict to items declaring this nav section, or (when omitted) only
-   * items with no declared section. A section-scoped consumer and the
+   * items with no declared section — so a section-scoped consumer and the
    * generic fallback bucket never double-render the same item. */
   section?: string;
   fallback?: React.ReactNode;
-  /** Passed to every injected component. Omit for components that take none. */
-  props?: Record<string, unknown>;
 }
 
-export const PluginSlot: React.FC<PluginSlotProps> = ({
-  slot,
-  section,
-  fallback = null,
-  props,
-}) => {
+export const PluginSlot: React.FC<PluginSlotProps> = ({ slot, section, fallback = null }) => {
   const { getInjectedComponents } = usePlugins();
   const injected = getInjectedComponents(slot).filter((item) =>
     section ? item.section === section : !item.section
@@ -31,9 +24,7 @@ export const PluginSlot: React.FC<PluginSlotProps> = ({
   return (
     <>
       {injected.map(({ pluginName, componentName }) => {
-        const Component = getPluginComponent(pluginName, componentName) as React.ComponentType<
-          Record<string, unknown>
-        > | null;
+        const Component = getPluginComponent(pluginName, componentName);
         if (!Component) {
           console.warn(`Plugin component not found: ${pluginName}.${componentName}`);
           return null;
@@ -41,7 +32,7 @@ export const PluginSlot: React.FC<PluginSlotProps> = ({
 
         return (
           <Suspense key={`${pluginName}-${componentName}`} fallback={fallback}>
-            <Component {...(props ?? {})} />
+            <Component />
           </Suspense>
         );
       })}
