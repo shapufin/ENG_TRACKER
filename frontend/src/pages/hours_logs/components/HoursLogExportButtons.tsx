@@ -15,7 +15,7 @@ import { downloadBlobResponse } from "@/lib/download";
 import { exportService } from "@/services/exportService";
 
 /** The `hours_log.report` params: the page's current range and filters, scoped again by the server. */
-export type HoursLogPdfParams = {
+type HoursLogPdfParams = {
   source: "overtime" | "standby" | "leave";
   date_from: string;
   date_to: string;

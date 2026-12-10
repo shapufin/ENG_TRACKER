@@ -59,7 +59,9 @@ class ItalianServiceNowMapperTests(TestCase):
         self.assertEqual(detected['status'], 'Stato')
         self.assertEqual(detected['title'], 'Breve descrizione')
         self.assertEqual(detected['assignee'], 'Operatore')
-        self.assertEqual(detected['category'], 'Tipo di compito')
+        # 'Tipo di compito' is the ticket type; 'CI interessato' is the affected item (category).
+        self.assertEqual(detected['ticket_type'], 'Tipo di compito')
+        self.assertEqual(detected['category'], 'CI interessato')
         self.assertEqual(detected['created_at'], 'Creato')
         self.assertEqual(detected['business_duration'], 'Durata del business')
         self.assertNotIn('resolved_at', detected)

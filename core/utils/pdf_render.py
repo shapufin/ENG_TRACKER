@@ -37,10 +37,17 @@ def _renderer_url(path: str) -> str:
     return f'{settings.PDF_RENDERER_URL.rstrip("/")}{path}'
 
 
+def _open(request, timeout):
+    """Open a renderer request. Only http(s) is allowed; the URL comes from settings."""
+    if not request.full_url.startswith(('http://', 'https://')):
+        raise OSError('The PDF renderer URL must use http or https.')
+    return urlopen(request, timeout=timeout)  # nosec B310 - scheme checked above
+
+
 def renderer_healthy(timeout=3) -> bool:
     request = Request(_renderer_url('/health'))
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with _open(request, timeout) as response:
             if response.status != 200:
                 return False
             payload = json.load(response)
@@ -82,7 +89,7 @@ def _render(path, url, fields, *, timeout, footer=None):
         **fields,
     }, footer)
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with _open(request, timeout) as response:
             data = response.read(MAX_RENDER_BYTES + 1)
     except HTTPError as exc:
         exc.close()
