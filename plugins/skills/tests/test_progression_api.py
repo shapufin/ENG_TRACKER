@@ -115,3 +115,7 @@ class ProgressionApiTest(TestCase):
         resp = self.get(self.tl)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual([m["user_id"] for m in resp.data["members"]], [self.alice.id])
+
+    def test_years_outside_the_supported_range_are_rejected(self):
+        resp = self.get(self.tl, period_end="9999-12-31")
+        self.assertEqual(resp.status_code, 400)

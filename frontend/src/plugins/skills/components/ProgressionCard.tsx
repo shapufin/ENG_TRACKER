@@ -38,6 +38,12 @@ const yOf = (value: number) => SPARK_H - 4 - ((value - 1) / 4) * (SPARK_H - 8);
 
 const monthName = (iso: string) => MONTH_SHORT[Number(iso.slice(5, 7)) - 1] ?? iso;
 
+/** Current local year and month as "YYYY-MM". Future months are not described as observations. */
+const currentMonthKey = (): string => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
 /** Step line: horizontal, then vertical, between consecutive samples. A null month breaks the line. */
 const sparkPath = (levels: (number | null)[]): string => {
   const step = levels.length > 1 ? SPARK_W / (levels.length - 1) : 0;
@@ -66,21 +72,30 @@ const describeLevels = (levels: (number | null)[]): string => {
   return `levels ${Math.min(...rated)} to ${Math.max(...rated)}, last ${rated[rated.length - 1]}`;
 };
 
-const Sparkline: React.FC<{ levels: (number | null)[]; months: string[]; label: string }> = ({
-  levels,
-  months,
-  label,
-}) => {
-  const step = levels.length > 1 ? SPARK_W / (levels.length - 1) : 0;
-  const monthByMonth = levels
-    .map(
-      (value, index) => `${monthName(months[index] ?? "")} ${value === null ? "not rated" : value}`
-    )
+/** Month by month, up to the current month only. A gap reads "not rated". */
+const describeMonths = (levels: (number | null)[], months: string[]): string => {
+  const today = currentMonthKey();
+  return levels
+    .map((value, index) => ({ month: months[index] ?? "", value }))
+    .filter(({ month }) => month.slice(0, 7) <= today)
+    .map(({ month, value }) => `${monthName(month)} ${value === null ? "not rated" : value}`)
     .join(", ");
+};
+
+const Sparkline: React.FC<{
+  levels: (number | null)[];
+  months: string[];
+  label?: string;
+  decorative?: boolean;
+}> = ({ levels, months, label, decorative = false }) => {
+  const step = levels.length > 1 ? SPARK_W / (levels.length - 1) : 0;
+  const accessible = decorative
+    ? {}
+    : { role: "img", "aria-label": `${label}. ${describeMonths(levels, months)}` };
   return (
     <svg
-      role="img"
-      aria-label={`${label}. ${monthByMonth}`}
+      {...accessible}
+      aria-hidden={decorative ? "true" : undefined}
       viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
       className="h-10 w-full max-w-30"
       preserveAspectRatio="none"
@@ -124,6 +139,7 @@ const MemberRow: React.FC<{
   const [open, setOpen] = useState(false);
   const averages = member.monthly_average.map((m) => m.value);
   const name = member.name || `Member ${member.user_id}`;
+  const summary = `${name} average level in ${year}: ${describeLevels(averages)}. ${describeMonths(averages, months)}`;
   const historyStarts =
     member.first_rating_date !== null && member.first_rating_date > periodStart
       ? member.first_rating_date
@@ -143,12 +159,9 @@ const MemberRow: React.FC<{
             {historyStarts ? ` · History starts ${historyStarts}` : ""}
           </span>
         </span>
-        <Sparkline
-          levels={averages}
-          months={months}
-          label={`${name} average level in ${year}: ${describeLevels(averages)}`}
-        />
+        <Sparkline levels={averages} months={months} decorative />
       </button>
+      <p className="sr-only">{summary}</p>
       {open && (
         <ul className="mt-2 pl-0">
           {member.skills.length === 0 ? (
@@ -176,8 +189,12 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
   }
 
   const data = query.data;
+  // Gains or drops alone count as ratings: a rating can rise and be deleted before any month end.
   const hasRatings =
-    data?.members.some((m) => m.monthly_average.some((x) => x.value !== null)) ?? false;
+    data !== undefined &&
+    (data.summary.gains > 0 ||
+      data.summary.drops > 0 ||
+      data.members.some((m) => m.monthly_average.some((x) => x.value !== null)));
 
   return (
     <section className="border-line-subtle mt-4 flex flex-col gap-3 border-t pt-4">

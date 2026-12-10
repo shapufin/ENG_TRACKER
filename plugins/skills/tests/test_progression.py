@@ -147,11 +147,17 @@ class ProgressionTestCase(TestCase):
         self.assertEqual(result["summary"]["gains"], sum(m["gains"] for m in result["members"]))
 
     def test_query_count_does_not_grow_with_members(self):
+        self.rate(self.python, 2, utc(2026, 1, 5))
+        period = (date(2026, 1, 1), date(2026, 3, 31))
+        build_progression([self.user.id], *period, today=date(2026, 12, 10))  # warm caches
+        extra = []
+        for i in range(3):
+            other = User.objects.create_user(username=f"many{i}", password="x")
+            us = UserSkill.objects.create(user=other, skill=self.sql, level=3, last_updated_by=other)
+            SkillRatingHistory.objects.filter(user_skill=us).update(changed_at=utc(2026, 2, 1))
+            extra.append(other.id)
         with CaptureQueriesContext(connection) as one:
-            build_progression([self.user.id], date(2026, 1, 1), date(2026, 3, 31),
-                              today=date(2026, 12, 10))
-        extra = [User.objects.create_user(username=f"many{i}", password="x").id for i in range(3)]
+            build_progression([self.user.id], *period, today=date(2026, 12, 10))
         with CaptureQueriesContext(connection) as many:
-            build_progression([self.user.id, *extra], date(2026, 1, 1), date(2026, 3, 31),
-                              today=date(2026, 12, 10))
+            build_progression([self.user.id, *extra], *period, today=date(2026, 12, 10))
         self.assertEqual(len(one), len(many))

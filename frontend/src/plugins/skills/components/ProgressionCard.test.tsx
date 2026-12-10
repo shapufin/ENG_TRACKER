@@ -148,8 +148,29 @@ describe("ProgressionCard", () => {
     };
     useProgressionMock.mockReturnValue(ok(rising));
     renderCard();
-    const chart = screen.getByRole("img", { name: /levels 2 to 5, last 3/ });
-    expect(chart).toHaveAttribute("aria-label", expect.stringContaining("Mar not rated"));
-    expect(chart).toHaveAttribute("aria-label", expect.stringContaining("Feb 5"));
+    const summary = screen.getByText(/levels 2 to 5, last 3/);
+    expect(summary).toHaveTextContent("Mar not rated");
+    expect(summary).toHaveTextContent("Feb 5");
+  });
+
+  it("shows gains and drops even when no month was sampled", () => {
+    useProgressionMock.mockReturnValue(
+      ok({
+        ...payload,
+        summary: { gains: 1, drops: 0, certified: 0, member_count: 1 },
+        members: [
+          {
+            ...payload.members[0],
+            gains: 1,
+            drops: 0,
+            monthly_average: [{ month: "2026-01-01", value: null }],
+            skills: [],
+          },
+        ],
+      })
+    );
+    const { container } = renderCard();
+    expect(container.querySelector("p.text-4xl")).toHaveTextContent("1 gained, 0 dropped");
+    expect(screen.queryByText(/No skill ratings recorded/)).not.toBeInTheDocument();
   });
 });

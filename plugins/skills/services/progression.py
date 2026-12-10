@@ -8,7 +8,7 @@ and no later than today, so a later rating or a future month is never shown.
 """
 from calendar import monthrange
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 
 from django.utils import timezone
 
@@ -59,13 +59,13 @@ def build_progression(member_ids, start, end, today=None):
         raise ValueError(f"A period may span at most {MAX_MONTHS} months.")
     member_ids = list(member_ids)
     cap = min(end, today or business_today())
-    # Rows from the day after the period end are never needed.
-    end_exclusive = timezone.make_aware(
-        datetime.combine(end + timedelta(days=1), time.min), business_tz())
+    # A generous UTC bound. Rows after the period end are dropped by local day below.
+    load_before = timezone.make_aware(
+        datetime.combine(end + timedelta(days=2), time.min), dt_timezone.utc)
 
     history = (
         SkillRatingHistory.objects
-        .filter(user_id__in=member_ids, skill_id__isnull=False, changed_at__lt=end_exclusive)
+        .filter(user_id__in=member_ids, skill_id__isnull=False, changed_at__lt=load_before)
         .order_by("changed_at", "id")
         .values("user_id", "skill_id", "old_level", "new_level", "changed_at")
     )
@@ -76,6 +76,8 @@ def build_progression(member_ids, start, end, today=None):
     for row in history:
         user_id = row["user_id"]
         day = _local_day(row["changed_at"])
+        if day > end:
+            continue
         series[user_id][row["skill_id"]].append((day, row["new_level"]))
         if user_id not in first_day or day < first_day[user_id]:
             first_day[user_id] = day
