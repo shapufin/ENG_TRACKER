@@ -173,4 +173,31 @@ describe("ProgressionCard", () => {
     expect(container.querySelector("p.text-4xl")).toHaveTextContent("1 gained, 0 dropped");
     expect(screen.queryByText(/No skill ratings recorded/)).not.toBeInTheDocument();
   });
+
+  it("does not describe months after the server's current month", () => {
+    useProgressionMock.mockReturnValue(
+      ok({
+        ...payload,
+        months: ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01"],
+        today: "2026-02-15",
+        members: [
+          {
+            ...payload.members[0],
+            monthly_average: [
+              { month: "2026-01-01", value: 2 },
+              { month: "2026-02-01", value: 3 },
+              { month: "2026-03-01", value: 4 },
+              { month: "2026-04-01", value: 5 },
+            ],
+            skills: [],
+          },
+        ],
+      })
+    );
+    renderCard();
+    const summary = screen.getByText(/levels 2 to 3, last 3/);
+    expect(summary).toHaveTextContent("Feb 3");
+    expect(summary).not.toHaveTextContent("Mar");
+    expect(summary).not.toHaveTextContent("Apr");
+  });
 });

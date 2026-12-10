@@ -161,3 +161,13 @@ class ProgressionTestCase(TestCase):
         with CaptureQueriesContext(connection) as many:
             build_progression([self.user.id, *extra], *period, today=date(2026, 12, 10))
         self.assertEqual(len(one), len(many))
+
+    def test_first_rating_only_after_the_period_is_not_a_skill_of_the_period(self):
+        other = User.objects.create_user(username="late", password="x")
+        us = UserSkill.objects.create(user=other, skill=self.sql, level=2, last_updated_by=other)
+        row = SkillRatingHistory.objects.filter(user_skill=us).order_by("-id").first()
+        SkillRatingHistory.objects.filter(pk=row.pk).update(changed_at=utc(2026, 1, 31, 23))
+        result = build_progression([other.id], date(2026, 1, 1), date(2026, 1, 31),
+                                   today=date(2026, 12, 10))
+        self.assertEqual(result["members"][0]["skills"], [])
+        self.assertIsNone(result["members"][0]["first_rating_date"])

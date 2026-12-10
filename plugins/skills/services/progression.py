@@ -58,7 +58,8 @@ def build_progression(member_ids, start, end, today=None):
     if len(months) > MAX_MONTHS:
         raise ValueError(f"A period may span at most {MAX_MONTHS} months.")
     member_ids = list(member_ids)
-    cap = min(end, today or business_today())
+    today_day = today or business_today()
+    cap = min(end, today_day)
     # A generous UTC bound. Rows after the period end are dropped by local day below.
     load_before = timezone.make_aware(
         datetime.combine(end + timedelta(days=2), time.min), dt_timezone.utc)
@@ -129,6 +130,7 @@ def build_progression(member_ids, start, end, today=None):
 
     return {
         "months": [month.isoformat() for month in months],
+        "today": today_day.isoformat(),
         "summary": {
             "gains": sum(m["gains"] for m in members),
             "drops": sum(m["drops"] for m in members),

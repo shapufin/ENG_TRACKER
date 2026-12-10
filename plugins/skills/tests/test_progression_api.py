@@ -119,3 +119,7 @@ class ProgressionApiTest(TestCase):
     def test_years_outside_the_supported_range_are_rejected(self):
         resp = self.get(self.tl, period_end="9999-12-31")
         self.assertEqual(resp.status_code, 400)
+
+    def test_year_range_is_checked_even_for_a_short_period(self):
+        resp = self.get(self.tl, period_start="1999-01-01", period_end="1999-03-31")
+        self.assertEqual(resp.status_code, 400)
