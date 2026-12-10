@@ -1,5 +1,9 @@
 import React, { lazy } from "react";
 
+const ScorecardWorkspace = lazy(() =>
+  import("./tlScorecardRoute").then((m) => ({ default: m.TLScorecardRoute }))
+);
+
 // This file serves as a registry for all frontend plugin components.
 // When a plugin is implemented, its components should be registered here.
 
@@ -255,14 +259,8 @@ const PLUGIN_COMPONENTS: Partial<
     TLScorecardReportPrint: lazy(() => import("./tl_scorecard/export/TLScorecardReportPrint")),
     TLScorecardVisualPrint: lazy(() => import("./tl_scorecard/export/TLScorecardVisualPrint")),
     EvidencePackPrint: lazy(() => import("./tl_scorecard/export/EvidencePackPrint")),
-    TLScorecardPage: lazy(() =>
-      import("./tlScorecardRoute").then((m) => ({ default: m.TLScorecardRoute }))
-    ),
-    TLScorecardVisualizationPage: lazy(() =>
-      import("./tl_scorecard/pages/TLScorecardVisualizationPage").then((m) => ({
-        default: m.TLScorecardVisualizationPage,
-      }))
-    ),
+    TLScorecardPage: ScorecardWorkspace,
+    TLScorecardVisualizationPage: ScorecardWorkspace,
     TLScorecardSidebarLink: lazy(() => import("./tl_scorecard/components/TLScorecardSidebarLink")),
     MyRecordsPage: lazy(() =>
       import("./tl_scorecard/pages/MyRecordsPage").then((m) => ({ default: m.MyRecordsPage }))

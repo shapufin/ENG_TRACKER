@@ -293,3 +293,79 @@ class EngagementSurveyResponseAPITests(TestCase):
     def test_survey_period_must_be_year_month(self):
         resp = self._create(self.employee, {'period': 'sept-26', 'score': 9})
         self.assertEqual(resp.status_code, 400)
+
+
+class AnnualSurveyReadingTests(TestCase):
+    def setUp(self):
+        call_command('seed_plugin_permissions')
+        self.factory = APIRequestFactory()
+        self.leader = _make_user('annual_survey_leader')
+        _assign_tl_role(self.leader)
+        self.employee = _make_user('annual_survey_employee')
+        self.employee.profile.italian_tl = self.leader
+        self.employee.profile.save()
+
+    def _annual(self, year):
+        request = self.factory.get('/x/', {'year': year})
+        force_authenticate(request, user=self.leader)
+        return EngagementSurveyResponseViewSet.as_view({'get': 'team_year_average'})(request)
+
+    def test_annual_is_response_weighted_and_suppresses_a_small_month(self):
+        from datetime import date
+
+        from django.utils import timezone
+
+        from core.utils.timezone_local import business_today
+
+        from .models import ScorecardMonthSnapshot
+
+        year = business_today().year - 1
+        self.assertEqual(self._annual(year).data['state'], 'suppressed')
+        members = [self.employee]
+        for i in range(3):
+            person = _make_user(f'annual_survey_member_{i}')
+            person.profile.italian_tl = self.leader
+            person.profile.save()
+            members.append(person)
+        for month in (1, 2, 3, 12):
+            ScorecardMonthSnapshot.objects.create(
+                leader=self.leader, month=date(year, month, 1),
+                member_ids=[p.pk for p in members], computed_at=timezone.now(),
+            )
+        self.leader.refresh_from_db()
+        self.assertEqual(self._annual(year).data['state'], 'empty')
+        for month, people, score in ((1, members[:3], 2), (2, members, 8)):
+            for person in people:
+                EngagementSurveyResponse.objects.create(
+                    respondent=person, period=f'{year}-{month:02}', score=score,
+                )
+
+        result = self._annual(year)
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data, {
+            'year': year, 'state': 'available', 'average_score': 5.4, 'response_count': 7,
+        })
+        EngagementSurveyResponse.objects.create(
+            respondent=self.employee, period=f'{year}-03', score=5,
+        )
+        self.assertEqual(self._annual(year).data, {
+            'year': year, 'state': 'suppressed', 'average_score': None, 'response_count': None,
+        })
+
+        # A rollover or personnel move must not replace the previously fixed cohort.
+        EngagementSurveyResponse.objects.filter(period=f'{year}-03').delete()
+        moved = members[3]
+        moved.profile.italian_tl = None
+        moved.profile.save()
+        self.leader.refresh_from_db()
+        self.assertEqual(self._annual(year).data['state'], 'suppressed')
+
+    def test_unrelated_viewer_cannot_select_the_leaders_annual_cohort(self):
+        from core.utils.timezone_local import business_today
+
+        request = self.factory.get('/x/', {
+            'year': business_today().year - 1, 'leader_id': self.leader.pk,
+        })
+        force_authenticate(request, user=self.employee)
+        response = EngagementSurveyResponseViewSet.as_view({'get': 'team_year_average'})(request)
+        self.assertEqual(response.status_code, 403)

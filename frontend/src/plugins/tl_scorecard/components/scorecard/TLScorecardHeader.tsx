@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { Suspense, lazy, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -11,6 +11,19 @@ import {
   Lock,
   Users,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+const LazyVisualizationReport = lazy(() =>
+  import("../../pages/TLScorecardVisualizationPage").then((m) => ({
+    default: m.VisualizationReport,
+  }))
+);
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -117,6 +130,11 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
   children,
 }) => {
   const [guideOpen, setGuideOpen] = useState(false);
+  const { pathname, search, state } = useLocation();
+  const navigate = useNavigate();
+  const visualizeTrigger = useRef<HTMLAnchorElement>(null);
+  const visualizing =
+    pathname === "/tl-scorecard/visualize" && state?.backgroundPathname === "/tl-scorecard";
   const underlineTransition = useMotionTransition({
     duration: DURATION.base,
     ease: EASE.standard,
@@ -185,7 +203,12 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
               <div className="flex items-center gap-1.5">
                 <ExportButton month={month} />
                 <Button size="control-sm" asChild>
-                  <Link to="/tl-scorecard/visualize">
+                  <Link
+                    ref={visualizeTrigger}
+                    to={{ pathname: "/tl-scorecard/visualize", search }}
+                    state={{ backgroundPathname: "/tl-scorecard" }}
+                    aria-haspopup="dialog"
+                  >
                     <BarChart3 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     Visualize
                   </Link>
@@ -250,6 +273,41 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
       {targets && (
         <ScorecardGuideDialog open={guideOpen} onOpenChange={setGuideOpen} targets={targets} />
       )}
+      <Dialog
+        open={visualizing}
+        onOpenChange={(open) => {
+          if (!open) {
+            if (window.history.length > 1) navigate(-1);
+            else navigate({ pathname: "/tl-scorecard", search }, { replace: true });
+          }
+        }}
+      >
+        <DialogContent
+          size="xl"
+          className="min-w-0 rounded-xl sm:w-[700px] sm:rounded-xl"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            visualizeTrigger.current?.focus();
+          }}
+        >
+          <DialogHeader className="pr-12">
+            <DialogTitle>TL Scorecard Visualization</DialogTitle>
+          </DialogHeader>
+          <DialogBody className="min-w-0">
+            {visualizing && (
+              <Suspense
+                fallback={
+                  <div className="text-muted-foreground py-8 text-center text-sm">
+                    Loading visualization…
+                  </div>
+                }
+              >
+                <LazyVisualizationReport />
+              </Suspense>
+            )}
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

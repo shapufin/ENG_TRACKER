@@ -10,11 +10,12 @@ import {
 } from "lucide-react";
 import { InfoCallout } from "@/components/ui/InfoCallout";
 import { type Tone, toneTextClass } from "@/components/ui/tone";
-import { currentBusinessMonthKey } from "@/lib/date-format-utils";
+import { currentBusinessMonthKey, currentBusinessYear } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import type {
   ApprovalEngagementScore,
   EngagementSurveyTeamAverage,
+  EngagementSurveyTeamYearAverage,
   Scorecard,
 } from "../../types/tlScorecard";
 import {
@@ -31,6 +32,9 @@ interface ScorecardOverviewProps {
   scorecard: Scorecard;
   engagement: ApprovalEngagementScore | undefined;
   survey: EngagementSurveyTeamAverage | undefined;
+  surveyYear?: EngagementSurveyTeamYearAverage;
+  surveyYearLoading?: boolean;
+  surveyYearError?: boolean;
   onOpenTeam?: () => void;
   /** Skill progression, supplied by the page through the skills plugin slot. */
   progression?: React.ReactNode;
@@ -51,11 +55,16 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
   scorecard,
   engagement,
   survey,
+  surveyYear,
+  surveyYearLoading,
+  surveyYearError,
   onOpenTeam,
   progression,
 }) => {
   const navigate = useNavigate();
   const { leave, overtime, meetings, team_size, seniority, targets } = scorecard;
+  const selectedYear = Number(scorecard.month.slice(0, 4));
+  const isHistoricalYear = selectedYear < currentBusinessYear();
 
   const notStarted = scorecard.month.slice(0, 7) > currentBusinessMonthKey();
   const oneOnOnePct = notStarted ? null : meetings.one_on_one_compliance_pct;
@@ -235,6 +244,32 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
                 icon={<TriangleAlert className="h-4 w-4" aria-hidden="true" />}
               />
             )}
+
+            {isHistoricalYear &&
+              (surveyYearLoading ? (
+                <InfoCallout tone="neutral" label={`Loading ${selectedYear} annual pulse…`} />
+              ) : surveyYearError ? (
+                <InfoCallout
+                  tone="danger"
+                  label={`${selectedYear} annual pulse unavailable`}
+                  icon={<TriangleAlert className="h-4 w-4" aria-hidden="true" />}
+                />
+              ) : surveyYear?.state === "available" ? (
+                <InfoCallout
+                  tone={surveyYear.average_score >= 8.5 ? "success" : "warning"}
+                  label={`${selectedYear} annual pulse · ${surveyYear.response_count} ${
+                    surveyYear.response_count === 1 ? "response" : "responses"
+                  }`}
+                  value={`${surveyYear.average_score.toFixed(1)}/10`}
+                />
+              ) : surveyYear?.state === "suppressed" ? (
+                <InfoCallout
+                  tone="neutral"
+                  label={`${selectedYear} annual pulse withheld for privacy`}
+                />
+              ) : surveyYear?.state === "empty" ? (
+                <InfoCallout tone="neutral" label={`No ${selectedYear} annual pulse responses`} />
+              ) : null)}
 
             <div className="border-line-subtle border-t pt-2">
               <Link
