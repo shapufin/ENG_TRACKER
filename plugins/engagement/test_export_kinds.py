@@ -40,10 +40,12 @@ class EngagementExportKindTests(TestCase):
         self.assertEqual(self.payload['summary']['team_size'], 1)
         self.assertFalse(ExportRenderTicket.objects.exists())
 
-    def test_employee_and_hbpr_cannot_mint_engagement_reports(self):
+    def test_employee_hbpr_and_hr_cannot_mint_engagement_reports(self):
         hbpr = _make_user('hbpr_export')
         assign_role(hbpr, 'hbpr')
-        for user in (self.employee, hbpr):
+        hr = _make_user('hr_export')
+        assign_role(hr, 'hr')
+        for user in (self.employee, hbpr, hr):
             client = APIClient()
             client.force_authenticate(user)
             for kind in ('engagement.report', 'engagement.visual'):

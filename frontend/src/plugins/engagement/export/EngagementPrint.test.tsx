@@ -12,16 +12,38 @@ const payload = {
   scope: "month",
   year: 2026,
   summary: {
-    engagement_score: 88.5, avg_tta_hours: 2.4, approval_rate_pct: 90, breaches: 0,
-    on_time_pct: 95, team_size: 4, active_submitters: 3, resubmission_count: 0,
-    decisions_during_leave: 0, decisions_on_holidays: 0,
+    engagement_score: 88.5,
+    avg_tta_hours: 2.4,
+    approval_rate_pct: 90,
+    breaches: 0,
+    on_time_pct: 95,
+    team_size: 4,
+    active_submitters: 3,
+    resubmission_count: 0,
+    decisions_during_leave: 0,
+    decisions_on_holidays: 0,
   },
   trend: [{ month, engagement_score: 88.5, avg_tta_hours: 2.4 }],
-  team_breakdown: [{
-    id: 1, team_name: "A long Engineering and Coordination team name", engagement_score: null,
-    metrics: { leave: { submitted: 5, decided: 4, approved: 4, rejected: 0, judgeable: 5, on_time: 4,
-      breaches: 0, pending_past_deadline: 0, aging: { "<4h": 4 } } },
-  }],
+  team_breakdown: [
+    {
+      id: 1,
+      team_name: "A long Engineering and Coordination team name",
+      engagement_score: null,
+      metrics: {
+        leave: {
+          submitted: 5,
+          decided: 4,
+          approved: 4,
+          rejected: 0,
+          judgeable: 5,
+          on_time: 4,
+          breaches: 0,
+          pending_past_deadline: 0,
+          aging: { "<4h": 4 },
+        },
+      },
+    },
+  ],
 };
 
 it("renders a single four-column year summary and preserves the headline score", () => {
@@ -29,9 +51,11 @@ it("renders a single four-column year summary and preserves the headline score",
   expect(screen.getByRole("heading", { name: "TL Engagement Report" })).toBeVisible();
   expect(screen.getByText("88.5")).toHaveClass("print-kpi-value");
   const table = screen.getByRole("table", { name: "Full-year request breakdown" });
-  expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-    "Metric", "Leave", "Overtime", "Standby",
-  ]);
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent)
+  ).toEqual(["Metric", "Leave", "Overtime", "Standby"]);
   expect(within(table).getByRole("row", { name: "Submitted 5 0 0" })).toBeVisible();
   expect(screen.getAllByRole("figure")).toHaveLength(1);
 });

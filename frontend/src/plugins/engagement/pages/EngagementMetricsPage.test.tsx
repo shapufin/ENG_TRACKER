@@ -333,7 +333,8 @@ describe("EngagementMetricsPage", () => {
         .spyOn(engagementService, "exportReport")
         .mockResolvedValue({ data: new Blob(["x"]), headers: {} } as never);
       const renderPdf = vi.spyOn(exportService, "renderPdf").mockResolvedValue({
-        blob: new Blob(["pdf"]), filename: "engagement.pdf",
+        blob: new Blob(["pdf"]),
+        filename: "engagement.pdf",
       });
       vi.mocked(useEngagementMetrics.useEngagementMetrics).mockReturnValue({
         summary: baseSummary,
@@ -354,7 +355,10 @@ describe("EngagementMetricsPage", () => {
 
       await waitFor(() => {
         if (fileFormat === "pdf") {
-          expect(renderPdf).toHaveBeenCalledWith("engagement.report", { month: "2026-09-01", scope });
+          expect(renderPdf).toHaveBeenCalledWith("engagement.report", {
+            month: "2026-09-01",
+            scope,
+          });
           expect(exportReport).not.toHaveBeenCalled();
         } else {
           expect(exportReport).toHaveBeenCalledWith("2026-09-01", scope, fileFormat);

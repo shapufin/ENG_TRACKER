@@ -16,7 +16,9 @@ it("stays pending until the chart surface mounts inside its own figure", () => {
   const tree = (surface: boolean) => (
     <ReportReadyContext.Provider value={report}>
       <svg className="recharts-surface" />
-      <PrintChartFigure title="Chart">{surface && <svg className="recharts-surface" />}</PrintChartFigure>
+      <PrintChartFigure title="Chart">
+        {surface && <svg className="recharts-surface" />}
+      </PrintChartFigure>
     </ReportReadyContext.Provider>
   );
   const { rerender, unmount } = render(tree(false));
