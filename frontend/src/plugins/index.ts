@@ -202,6 +202,9 @@ const PLUGIN_COMPONENTS: Partial<
       }))
     ),
     SkillsSidebarItem: lazy(() => import("./skills/components/SkillsSidebarItem")),
+    ProgressionCard: lazy(() =>
+      import("./skills/components/ProgressionCard").then((m) => ({ default: m.ProgressionCard }))
+    ),
   },
   site_backup: {
     BackupRestorePage: lazy(() =>

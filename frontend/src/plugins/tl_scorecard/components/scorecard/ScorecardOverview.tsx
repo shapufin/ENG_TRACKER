@@ -32,6 +32,8 @@ interface ScorecardOverviewProps {
   engagement: ApprovalEngagementScore | undefined;
   survey: EngagementSurveyTeamAverage | undefined;
   onOpenTeam?: () => void;
+  /** Skill progression, supplied by the page through the skills plugin slot. */
+  progression?: React.ReactNode;
 }
 
 const pctToTone = (pct: number | null | undefined, target = 94): Tone => {
@@ -50,6 +52,7 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
   engagement,
   survey,
   onOpenTeam,
+  progression,
 }) => {
   const navigate = useNavigate();
   const { leave, overtime, meetings, team_size, seniority, targets } = scorecard;
@@ -296,14 +299,7 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
               </div>
             </div>
 
-            <div className="border-line-subtle border-t pt-2">
-              <Link
-                to="/skills"
-                className="text-primary inline-flex min-h-6 items-center text-xs font-medium hover:underline"
-              >
-                View Skills Matrix →
-              </Link>
-            </div>
+            {progression && <div className="border-line-subtle border-t pt-2">{progression}</div>}
           </div>
         </div>
       </div>

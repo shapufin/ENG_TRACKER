@@ -16,7 +16,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db import IntegrityError
 from django.db.models import Count, Q
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from core.mixins.permissions import PluginPermissionMixin, is_hr_only
 
@@ -51,6 +51,9 @@ from .services.matrix import (
     build_coverage_stats,
 )
 from .services.gap_report import build_gap_report
+from .services.progression import build_progression
+from apps.users.services.hbpr_scope import get_hbpr_scope, is_hbpr
+from django.contrib.auth.models import User
 from .services.export import export_matrix_csv, export_matrix_xlsx
 
 
@@ -464,6 +467,54 @@ class SkillRatingHistoryViewSet(PluginPermissionMixin, viewsets.ReadOnlyModelVie
 # ============================================================================
 # LEVEL LABELS: singleton configuration for proficiency level display names
 # ============================================================================
+
+class SkillProgressionViewSet(PluginPermissionMixin, viewsets.ViewSet):
+    """Skill progression for one team leader's team, scoped to the viewer.
+
+    The leader must be a team leader. The viewer must be staff, the leader
+    themself, or an HBPR assigned to that leader. Members are the leader's
+    team intersected with the viewer's matrix visibility (no Managers).
+    """
+    plugin_name = 'skills'
+    permission_classes = [permissions.IsAuthenticated]
+
+    def list(self, request):
+        leader_id = request.query_params.get('leader_id')
+        try:
+            leader_pk = int(leader_id)
+        except (TypeError, ValueError):
+            raise ValidationError({'leader_id': 'leader_id must be an integer.'})
+        try:
+            period_start = datetime.date.fromisoformat(request.query_params.get('period_start', ''))
+            period_end = datetime.date.fromisoformat(request.query_params.get('period_end', ''))
+        except ValueError:
+            raise ValidationError({'period': 'period_start and period_end must be YYYY-MM-DD dates.'})
+        if period_start > period_end:
+            raise ValidationError({'period': 'period_start must be on or before period_end.'})
+
+        viewer = request.user
+        if not (viewer.is_staff or viewer.is_superuser or viewer.pk == leader_pk):
+            scope = get_hbpr_scope(viewer) if is_hbpr(viewer) else None
+            if scope is None or not scope.has_tl(leader_pk):
+                raise PermissionDenied("You cannot view this team leader's skill progression.")
+        leader = User.objects.select_related('profile').filter(pk=leader_pk).first()
+        profile = getattr(leader, 'profile', None)
+        if profile is None or not profile.is_team_leader:
+            raise ValidationError({'leader_id': 'leader_id must belong to a team leader.'})
+
+        team_ids = profile.get_team_member_ids()
+        members = set(team_ids) & set(matrix_user_ids(viewer))
+        try:
+            payload = build_progression(sorted(members), period_start, period_end)
+        except ValueError as exc:
+            raise ValidationError({'period': str(exc)})
+        names = dict(User.objects.filter(pk__in=members).values_list(
+            'id', 'username'))
+        for member in payload['members']:
+            member['name'] = names.get(member['user_id'], '')
+        payload['leader_id'] = leader_pk
+        return Response(payload)
+
 
 class SkillLevelLabelsViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
     """Singleton configuration. Only one row (pk=1)."""

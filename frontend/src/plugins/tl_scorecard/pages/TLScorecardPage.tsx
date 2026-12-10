@@ -7,6 +7,8 @@ import { currentBusinessMonthKey, currentBusinessYear } from "@/lib/date-format-
 import { DURATION, EASE, useMotionTransition } from "@/lib/motion";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { usePermissions } from "@/context/PermissionContext";
+import { PluginSlot } from "@/components/plugins/PluginSlot";
+import { useAuth } from "@/hooks/useAuth";
 import { EvidenceExportSection } from "../components/scorecard/EvidenceExportSection";
 import { HbprCadenceDialog } from "../components/scorecard/HbprCadenceDialog";
 import { HbprCadenceMissingBanner } from "../components/scorecard/HbprCadenceMissingBanner";
@@ -53,6 +55,7 @@ const notifyError = (error: unknown) => toast.error(errorMessage(error));
 const TLScorecardAuthoring: React.FC = () => {
   const queryClient = useQueryClient();
   const { isAdmin, isSuperuser, isTeamLeader } = usePermissions();
+  const { user } = useAuth();
   // The API gates PIP approve/reject, promotion decide and evidence authoring on
   // `is_staff or is_superuser`; `isAdmin` is `is_staff` only.
   const isStaff = isAdmin || isSuperuser;
@@ -443,6 +446,11 @@ const TLScorecardAuthoring: React.FC = () => {
           engagement={engagementQuery.data}
           survey={surveyQuery.data}
           onOpenTeam={() => setTab("team")}
+        progression={
+          user ? (
+            <PluginSlot slot="tl-scorecard-progression" props={{ tlId: user.id, year }} />
+          ) : null
+        }
         />
 
         <TeamGovernanceSection
