@@ -7,6 +7,7 @@ import type {
   CompleteEprStagePayload,
   EprProgress,
   EngagementSurveyTeamAverage,
+  EngagementSurveyTeamYearAverage,
   EPRCycle,
   EPRStage,
   EPRStageRecord,
@@ -60,6 +61,12 @@ const listAllPages = async <T>(
 const listResource = <T>(resource: RecordResource): Promise<T[]> =>
   listAllPages<T>(`${BASE}/${resource}/`);
 
+interface SkillRatingChange {
+  changed_at: string;
+  old_level: number | null;
+  new_level: number | null;
+}
+
 interface HbprRecordsQuery {
   kind: string;
   leader?: number;
@@ -84,7 +91,8 @@ export const tlScorecardService = {
     return api.get<Scorecard>(`${BASE}/scorecard/`, { params });
   },
 
-  getTrend: (months = 6) => api.get<Scorecard[]>(`${BASE}/trend/`, { params: { months } }),
+  getTrend: (months = 6, month?: string) =>
+    api.get<Scorecard[]>(`${BASE}/trend/`, { params: { months, ...(month && { month }) } }),
 
   getEprProgress: (year: number) =>
     api.get<EprProgress>(`${BASE}/epr-progress/`, { params: { year } }),
@@ -97,6 +105,26 @@ export const tlScorecardService = {
       params: month ? { month } : undefined,
     }),
 
+  // Skills history applies its own API permissions. Restrict the request to each
+  // scoreable direct report, including when the viewer also has staff access.
+  getTeamSkillRatingChanges: async (memberIds: number[], dateFrom: string, dateTo: string) => {
+    const changes: SkillRatingChange[] = [];
+    for (const memberId of memberIds) {
+      const path = "/plugins/skills/history/";
+      let page = 1;
+      let hasNext: boolean;
+      do {
+        const { data } = await api.get<PaginatedResponse<SkillRatingChange>>(path, {
+          params: { user_id: memberId, date_from: dateFrom, date_to: dateTo, page },
+        });
+        changes.push(...data.results);
+        hasNext = Boolean(data.next);
+        page += 1;
+      } while (hasNext);
+    }
+    return changes;
+  },
+
   getEngagementSurveyTeamAverage: (period?: string) => {
     const params: Record<string, string> = {};
     if (period) params.period = period;
@@ -105,6 +133,12 @@ export const tlScorecardService = {
       { params }
     );
   },
+
+  getEngagementSurveyTeamYearAverage: (year: number) =>
+    api.get<EngagementSurveyTeamYearAverage>(
+      `${BASE}/engagement-survey-responses/team-year-average/`,
+      { params: { year } }
+    ),
 
   submitEngagementSurveyResponse: (data: { period: string; score: number }) =>
     api.post(`${BASE}/engagement-survey-responses/`, data),
@@ -271,7 +305,12 @@ export const tlScorecardService = {
     api.get<PaginatedResponse<HbprEvidence>>(`${BASE}/hbpr-evidence/`, { params }),
 
   listHbprEvidence: (
-    params: { year?: number; kind?: HbprEvidenceKind; assignment?: number } = {}
+    params: {
+      year?: number;
+      period_year?: number;
+      kind?: HbprEvidenceKind;
+      assignment?: number;
+    } = {}
   ) => listAllPages<HbprEvidence>(`${BASE}/hbpr-evidence/`, params),
 
   /** The Line Manager's own HBPR partnership (staff/HBPR must pass a leaderId). */

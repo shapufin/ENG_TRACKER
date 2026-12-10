@@ -14,7 +14,7 @@ import math
 from bisect import bisect_left
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from core.utils.timezone_local import business_tz
@@ -258,7 +258,10 @@ def ot_turnaround_metrics(leader_id: int, month: date, window: TrendWindow | Non
         )
     decided = [r for r in rows if r.status in ('approved', 'rejected') and r.approved_at]
     if not decided:
-        return {'decided_count': 0, 'avg_turnaround_days': None, 'within_sla': 0, 'pct_within_sla': None}
+        return {
+            'decided_count': 0, 'elapsed_workdays_total': 0,
+            'avg_turnaround_days': None, 'within_sla': 0, 'pct_within_sla': None,
+        }
 
     if window is not None:
         holidays = window.leave_holidays
@@ -269,9 +272,11 @@ def ot_turnaround_metrics(leader_id: int, month: date, window: TrendWindow | Non
         )
     decided_days = [_business_days_elapsed(r.submitted_at, r.approved_at, holidays) for r in decided]
     within = sum(1 for d in decided_days if d <= OT_SLA_WORKING_DAYS)
+    elapsed = sum(decided_days)
     return {
         'decided_count': len(decided),
-        'avg_turnaround_days': round(sum(decided_days) / len(decided), 1),
+        'elapsed_workdays_total': elapsed,
+        'avg_turnaround_days': round(elapsed / len(decided), 1),
         'within_sla': within,
         'pct_within_sla': round(within / len(decided) * 100, 1),
     }
@@ -495,15 +500,25 @@ def _pack_name(user):
     return user.get_full_name() or user.username
 
 
-def employee_epr_presence(leader, year: int) -> list[dict]:
-    """Per employee of ``leader``: when Mid-year and Final Review were held and
+def evidence_for_reporting_year(queryset, year: int):
+    """Match the reporting year independently of the assignment's occurrence dates."""
+    return queryset.filter(
+        Q(kind='cadence_meeting', occurred_on__year=year)
+        | Q(kind__in=('epr_mid_year', 'epr_year_end'), reporting_year=year),
+        Q(assignment__effective_to__isnull=True) | Q(occurred_on__lte=F('assignment__effective_to')),
+        occurred_on__gte=F('assignment__effective_from'),
+    )
+
+
+def employee_epr_presence(assignment, year: int) -> list[dict]:
+    """Per employee of the assigned Line Manager: when Mid-year and Final Review were held and
     whether the HBPR attended. Dates and the flag only, never the summary, so
     an HBPR can read it without seeing review content."""
     from django.contrib.auth.models import User
 
     from apps.users.services.team_leaders import albanian_tl_user_ids, italian_tl_user_ids
 
-    ids = leader.profile.get_team_member_ids()
+    ids = assignment.albanian_tl.profile.get_team_member_ids()
     ids = ids - albanian_tl_user_ids(among=ids) - italian_tl_user_ids(among=ids)
     people = list(
         User.objects.filter(id__in=ids, is_active=True)
@@ -514,13 +529,20 @@ def employee_epr_presence(leader, year: int) -> list[dict]:
         for c in EPRCycle.objects.filter(user_id__in=ids, year=year).prefetch_related('stage_records')
     }
 
+    tz = business_tz()
+
     def _stage(cycle, stage):
         done_at = getattr(cycle, f'{stage}_completed_at', None) if cycle else None
         if not done_at:
             return None
+        completed_on = timezone.localtime(done_at, tz).date()
+        if completed_on < assignment.effective_from or (
+            assignment.effective_to and completed_on > assignment.effective_to
+        ):
+            return None
         record = next((r for r in cycle.stage_records.all() if r.stage == stage), None)
         return {
-            'completed_on': done_at.date().isoformat(),
+            'completed_on': completed_on.isoformat(),
             'hbpr_present': bool(record and record.hbpr_present),
         }
 
@@ -550,18 +572,17 @@ def build_year_end_pack(assignment, year: int, evidence_qs) -> dict:
     every NULL-year cadence meeting).
     """
     rows = list(
-        evidence_qs.filter(assignment=assignment)
+        evidence_for_reporting_year(evidence_qs.filter(assignment=assignment), year)
         .select_related('recorded_by')
         .order_by('occurred_on', 'id')
     )
-    cadence_rows = [r for r in rows if r.kind == 'cadence_meeting'
-                    and r.occurred_on.year == year]
+    cadence_rows = [r for r in rows if r.kind == 'cadence_meeting']
     meetings = [r for r in cadence_rows if r.status == 'held']
     cancelled = [r for r in cadence_rows if r.status == 'cancelled']
     epr_mid = next(
-        (r for r in rows if r.kind == 'epr_mid_year' and r.reporting_year == year), None)
+        (r for r in rows if r.kind == 'epr_mid_year'), None)
     epr_end = next(
-        (r for r in rows if r.kind == 'epr_year_end' and r.reporting_year == year), None)
+        (r for r in rows if r.kind == 'epr_year_end'), None)
 
     window_start = max(assignment.effective_from, date(year, 1, 1))
     # The app clock (business_today(), same as hbpr_assignments.today()),
@@ -618,7 +639,7 @@ def build_year_end_pack(assignment, year: int, evidence_qs) -> dict:
         'cancelled_meetings': [_row(r) for r in cancelled],
         'epr_mid_year': _row(epr_mid),
         'epr_year_end': _row(epr_end),
-        'employee_epr': employee_epr_presence(assignment.albanian_tl, year),
+        'employee_epr': employee_epr_presence(assignment, year),
     }
 
 
@@ -645,11 +666,68 @@ def scorecard_trend(user, months: int, end_month: date) -> list[dict]:
     cursor = end
     for _ in range(months):
         points.append(build_scorecard(user, cursor, current_state, year_metrics, window, snapshots))
+        if cursor == first:
+            break
         if cursor.month == 1:
             cursor = cursor.replace(year=cursor.year - 1, month=12)
         else:
             cursor = cursor.replace(month=cursor.month - 1)
     return list(reversed(points))
+
+
+def year_scorecard_summary(points, *, include_restricted, include_one_on_one):
+    """Aggregate disjoint month blocks from an already masked Jan-to-cutoff trend.
+
+    Retain the cutoff point's native YTD reviews, calendar-year promotion, pending
+    leave and live observations. Frozen counts and their evidence are authoritative.
+    """
+    summary = copy.deepcopy(points[-1])
+    incomplete = False
+
+    def count(block, key):
+        nonlocal incomplete
+        values = [p.get(block, {}).get(key) for p in points]
+        if any(value is None for value in values):
+            incomplete = True
+            return None
+        return sum(values)
+
+    def rate(block, numerator, denominator, *, scale=100):
+        nonlocal incomplete
+        evidence = [(p.get(block, {}).get(numerator), p.get(block, {}).get(denominator)) for p in points]
+        if any(total is None or (total > 0 and value is None) for value, total in evidence):
+            incomplete = True
+            return None
+        total = sum(total for _, total in evidence)
+        return round(sum(value for value, total in evidence if total) / total * scale, 1) if total else None
+
+    meetings = summary.setdefault('meetings', {})
+    for key in ('tl_sync_count', 'team_meetings_held', 'team_meetings_with_hrbp'):
+        meetings[key] = count('meetings', key)
+    if include_one_on_one:
+        meetings['one_on_one_compliance_pct'] = rate(
+            'meetings', 'one_on_one_compliant', 'one_on_one_eligible',
+        )
+    if include_restricted and include_one_on_one:
+        meetings['onboarding_pct'] = rate('meetings', 'onboarding_done', 'onboarding_due')
+    if include_restricted:
+        summary.setdefault('leave', {})['pct_within_2_days'] = rate(
+            'leave', 'within_2_days', 'decided_count',
+        )
+        summary.setdefault('overtime', {}).update(
+            avg_turnaround_days=rate('overtime', 'elapsed_workdays_total', 'decided_count', scale=1),
+            pct_within_sla=rate('overtime', 'within_sla', 'decided_count'),
+        )
+    # The report must not expose cutoff-month numerators as annual evidence.
+    for block, keys in (
+        ('meetings', ('one_on_one_compliant', 'one_on_one_eligible', 'onboarding_done', 'onboarding_due',
+                      'team_meeting_notes_within_24h')),
+        ('leave', ('within_2_days', 'decided_count')),
+        ('overtime', ('within_sla', 'decided_count', 'elapsed_workdays_total')),
+    ):
+        for key in keys:
+            summary.get(block, {}).pop(key, None)
+    return summary, incomplete
 
 
 def escalation_candidates(leader, subject_ids=None, include_leave=True) -> list[dict]:

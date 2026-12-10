@@ -298,31 +298,44 @@ export const TeamTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Members" value={members.length} icon={Users} iconTone="info" />
-        <StatCard label="Open PIPs" value={openPips} icon={ShieldAlert} iconTone="danger" />
-        <StatCard label="Open absences" value={openAbsences} icon={UserMinus} iconTone="warning" />
-        <StatCard
-          label="EPR goal setting done"
-          value={`${eprDone}/${members.length}`}
-          icon={Target}
-          iconTone="success"
-        />
-      </div>
+      <section aria-labelledby="scorecard-team-snapshot" className="space-y-3">
+        <h2 id="scorecard-team-snapshot" className="text-base font-semibold">
+          Team Snapshot
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Members" value={members.length} icon={Users} iconTone="info" />
+          <StatCard label="Open PIPs" value={openPips} icon={ShieldAlert} iconTone="danger" />
+          <StatCard
+            label="Open absences"
+            value={openAbsences}
+            icon={UserMinus}
+            iconTone="warning"
+          />
+          <StatCard
+            label="EPR goal setting done"
+            value={`${eprDone}/${members.length}`}
+            icon={Target}
+            iconTone="success"
+          />
+        </div>
+      </section>
 
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          size="control"
-          onClick={() => setScheduleIds(members.map((m) => m.id))}
-        >
-          <Repeat className="mr-2 h-4 w-4" aria-hidden="true" />
-          Set recurring 1-on-1
-        </Button>
-      </div>
-
-      <GlassCard animateOnMount={false} className="overflow-hidden p-0">
+      <GlassCard animateOnMount={false} className="min-w-0 overflow-hidden p-0">
+        <h2 className="border-border border-b px-4 py-3 text-sm font-semibold">
+          Direct Reports Roster
+        </h2>
         <DataTable
+          embedded
+          toolbarActions={
+            <Button
+              type="button"
+              size="control"
+              onClick={() => setScheduleIds(members.map((m) => m.id))}
+            >
+              <Repeat className="mr-2 h-4 w-4" aria-hidden="true" />
+              Set recurring 1-on-1
+            </Button>
+          }
           columns={columns}
           data={members}
           searchColumn="full_name"

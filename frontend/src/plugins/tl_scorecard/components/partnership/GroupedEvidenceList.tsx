@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { HbprEvidenceKind } from "../../types/tlScorecard";
@@ -19,6 +19,7 @@ interface EvidenceLike {
 
 interface GroupedEvidenceListProps<T extends EvidenceLike> {
   rows: T[];
+  chronological?: boolean;
   renderRow: (row: T) => React.ReactNode;
 }
 
@@ -27,31 +28,46 @@ const Group = <T extends EvidenceLike>({
   rows,
   renderRow,
 }: {
-  kind: HbprEvidenceKind;
+  kind?: HbprEvidenceKind;
   rows: T[];
   renderRow: (row: T) => React.ReactNode;
 }) => {
   const [expanded, setExpanded] = useState(false);
-  const headingId = `evidence-group-${kind}`;
+  const headingId = useId();
   const shown = expanded ? rows : rows.slice(0, COLLAPSED_ROWS);
   return (
-    <section aria-labelledby={headingId} className="space-y-2">
-      <div className="flex items-center gap-2">
-        <h3 id={headingId} className="text-sm font-semibold">
-          {EVIDENCE_KIND_GROUP_LABELS[kind]}
-        </h3>
-        <Badge variant={EVIDENCE_KIND_TONE[kind]} className="tabular-nums">
-          {rows.length}
-        </Badge>
-      </div>
+    <div
+      className="space-y-2"
+      role={kind ? "region" : undefined}
+      aria-labelledby={kind ? headingId : undefined}
+    >
+      {kind && (
+        <div className="flex items-center gap-2">
+          <h3 id={headingId} className="text-sm font-semibold">
+            {EVIDENCE_KIND_GROUP_LABELS[kind]}
+          </h3>
+          <Badge variant={EVIDENCE_KIND_TONE[kind]} className="tabular-nums">
+            {rows.length}
+          </Badge>
+        </div>
+      )}
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">Nothing logged yet</p>
       ) : (
-        <ul className="space-y-3">
+        <ol className={kind ? "space-y-3" : "border-border ml-2 space-y-3 border-l pl-4"}>
           {shown.map((row) => (
-            <li key={row.id}>{renderRow(row)}</li>
+            <li
+              key={row.id}
+              className={
+                kind
+                  ? undefined
+                  : "before:bg-primary relative before:absolute before:top-5 before:-left-[21px] before:size-2 before:rounded-full"
+              }
+            >
+              {renderRow(row)}
+            </li>
           ))}
-        </ul>
+        </ol>
       )}
       {rows.length > COLLAPSED_ROWS && (
         <Button
@@ -64,7 +80,7 @@ const Group = <T extends EvidenceLike>({
           {expanded ? "Show fewer" : `Show all ${rows.length}`}
         </Button>
       )}
-    </section>
+    </div>
   );
 };
 
@@ -75,18 +91,22 @@ const Group = <T extends EvidenceLike>({
  */
 export const GroupedEvidenceList = <T extends EvidenceLike>({
   rows,
+  chronological,
   renderRow,
-}: GroupedEvidenceListProps<T>) => (
-  <div className="space-y-6">
-    {EVIDENCE_KIND_ORDER.map((kind) => (
-      <Group
-        key={kind}
-        kind={kind}
-        renderRow={renderRow}
-        rows={rows
-          .filter((row) => row.kind === kind)
-          .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))}
-      />
-    ))}
-  </div>
-);
+}: GroupedEvidenceListProps<T>) =>
+  chronological ? (
+    <Group rows={rows} renderRow={renderRow} />
+  ) : (
+    <div className="space-y-6">
+      {EVIDENCE_KIND_ORDER.map((kind) => (
+        <Group
+          key={kind}
+          kind={kind}
+          renderRow={renderRow}
+          rows={rows
+            .filter((row) => row.kind === kind)
+            .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))}
+        />
+      ))}
+    </div>
+  );

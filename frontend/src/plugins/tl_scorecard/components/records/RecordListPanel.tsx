@@ -22,7 +22,6 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
-import { GlassCard } from "@/components/ui/GlassCard";
 import { RowActions, type RowAction } from "@/components/ui/RowActions";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
@@ -223,8 +222,8 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
   }
 
   return (
-    <GlassCard animateOnMount={false} className="overflow-hidden p-0">
-      <div className="border-line-subtle flex items-center justify-between gap-3 border-b px-5 py-3.5">
+    <div className="min-w-0">
+      <div className="border-line-subtle flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <h2 className="text-foreground flex items-center gap-2 text-sm font-bold tracking-wider uppercase">
           {config.label} Records
           <span className="bg-tone-success-text h-1.5 w-1.5 rounded-full" aria-hidden="true" />
@@ -277,6 +276,6 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
           </Link>
         </div>
       )}
-    </GlassCard>
+    </div>
   );
 };

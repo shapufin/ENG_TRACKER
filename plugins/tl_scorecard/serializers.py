@@ -1,5 +1,6 @@
 import re
 from django.db.models import Q
+from django.db.models.functions import TruncDate
 
 from rest_framework import serializers
 
@@ -21,7 +22,7 @@ from .models import (
     PromotionFlag,
     ReviewDelivery,
 )
-from core.utils.timezone_local import business_today
+from core.utils.timezone_local import business_today, business_tz
 
 
 def _display_name(user):
@@ -508,6 +509,9 @@ class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
     )
     albanian_tl_name = serializers.SerializerMethodField()
     hbpr = serializers.IntegerField(source='assignment.hbpr_id', read_only=True)
+    hbpr_name = serializers.SerializerMethodField()
+    assignment_effective_from = serializers.DateField(source='assignment.effective_from', read_only=True)
+    assignment_effective_to = serializers.DateField(source='assignment.effective_to', read_only=True)
     cadence = serializers.CharField(source='assignment.cadence', read_only=True, allow_null=True)
     next_due_on = serializers.SerializerMethodField()
     next_due_moved_from = serializers.SerializerMethodField()
@@ -517,7 +521,8 @@ class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
     class Meta:
         model = HbprGovernanceEvidence
         fields = [
-            'id', 'assignment', 'albanian_tl', 'albanian_tl_name', 'hbpr', 'cadence',
+            'id', 'assignment', 'albanian_tl', 'albanian_tl_name', 'hbpr', 'hbpr_name',
+            'assignment_effective_from', 'assignment_effective_to', 'cadence',
             'kind', 'kind_display', 'status', 'cancel_reason', 'occurred_on', 'reporting_year',
             'shared_summary', 'action_items', 'reference_url',
             'recorded_by', 'recorded_by_name', 'updated_by', 'updated_by_name',
@@ -543,21 +548,28 @@ class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
         cache = getattr(self, '_attendee_cache', None)
         if cache is None:
             cache = self._attendee_cache = {}
-        key = (leader_id, obj.reporting_year, stage)
+        key = (obj.assignment_id, obj.reporting_year, stage)
         if key not in cache:
             records = (
                 EPRStageRecord.objects.filter(
                     stage=stage, hbpr_present=True, cycle__year=obj.reporting_year,
                 )
                 .filter(Q(recorded_by_id=leader_id) | Q(cycle__user__profile__albanian_tl_id=leader_id))
+                .annotate(completed_on=TruncDate(f'cycle__{stage}_completed_at', tzinfo=business_tz()))
+                .filter(completed_on__gte=obj.assignment.effective_from)
                 .select_related('cycle__user')
                 .order_by('cycle__user__first_name', 'cycle__user__last_name', 'cycle__user_id')
             )
+            if obj.assignment.effective_to:
+                records = records.filter(completed_on__lte=obj.assignment.effective_to)
             cache[key] = [
                 {'user_id': r.cycle.user_id, 'name': _display_name(r.cycle.user)}
                 for r in records
             ]
         return cache[key]
+
+    def get_hbpr_name(self, obj):
+        return _display_name(obj.assignment.hbpr)
 
     def get_albanian_tl_name(self, obj):
         return _display_name(obj.assignment.albanian_tl)

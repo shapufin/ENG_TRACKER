@@ -619,7 +619,7 @@ class YearEndPackTests(TestCase):
             action_items='Follow up on staffing.', recorded_by=self.tl)
         HbprGovernanceEvidence.objects.create(
             assignment=self.assignment, kind='epr_mid_year',
-            occurred_on=date(2025, 6, 20), reporting_year=2025,
+            occurred_on=date(2025, 1, 15), reporting_year=2025,
             shared_summary='HBPR joined mid-year EPR.', recorded_by=self.tl)
 
     def _pack(self, user, params):
@@ -639,6 +639,15 @@ class YearEndPackTests(TestCase):
         self.assertEqual(
             data['epr_mid_year']['shared_summary'], 'HBPR joined mid-year EPR.')
         self.assertIsNone(data['epr_year_end'])
+
+    def test_pack_omits_legacy_evidence_outside_the_assignment_period(self):
+        HbprGovernanceEvidence.objects.create(
+            assignment=self.assignment, kind='epr_year_end', reporting_year=2025,
+            occurred_on=date(2025, 2, 1), recorded_by=self.tl,
+        )
+        response = self._pack(self.hbpr, {'assignment': self.assignment.id, 'year': '2025'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data['epr_year_end'])
 
     def test_pack_readable_by_assigned_hbpr_and_staff(self):
         for user in (self.hbpr, self.staff):
@@ -813,3 +822,16 @@ class EprPartnershipRowAttendeesTests(HbprPresentInEmployeeEprTests):
                 ids = {e['user_id'] for e in rows[0]['attended_employees']}
                 self.assertEqual(ids, {self.a.id, self.b.id})
                 self.assertNotIn('summary', str(rows[0]['attended_employees']))
+
+    def test_pack_omits_attendance_before_replacement_assignment(self):
+        from datetime import timedelta
+
+        from core.utils.timezone_local import business_today
+
+        self.assignment.effective_from = business_today() - timedelta(days=1)
+        self.assignment.save(update_fields=['effective_from'])
+        self.cycle_a.mid_year_completed_at = timezone.now() - timedelta(days=2)
+        self.cycle_a.save(update_fields=['mid_year_completed_at'])
+
+        rows = {r['user_id']: r for r in self._pack(self.hbpr).data['employee_epr']}
+        self.assertIsNone(rows[self.a.id]['mid_year'])

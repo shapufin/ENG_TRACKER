@@ -5,20 +5,16 @@ import { ExportButton } from "../ExportButton";
 
 interface EvidenceExportSectionProps {
   leaderId?: number;
-  /** ISO date inside the month to export; defaults to the current month. */
-  month?: string;
+  year: number;
 }
 
 /**
  * Focused export surface: the workbook is the evidence package the Line Manager hands
- * to their manager, so it gets its own section rather than a stray button.
+ * to their Manager, so it gets its own section rather than a stray button.
  */
-export const EvidenceExportSection: React.FC<EvidenceExportSectionProps> = ({
-  leaderId,
-  month,
-}) => (
+export const EvidenceExportSection: React.FC<EvidenceExportSectionProps> = ({ leaderId, year }) => (
   <section aria-labelledby="tl-evidence-export" className="space-y-3">
-    <h2 id="tl-evidence-export" className="text-muted-foreground text-sm font-semibold">
+    <h2 id="tl-evidence-export" className="text-base font-semibold">
       Report export
     </h2>
     <GlassCard animateOnMount={false} className="p-4">
@@ -29,11 +25,16 @@ export const EvidenceExportSection: React.FC<EvidenceExportSectionProps> = ({
             Governance report workbook
           </p>
           <p className="text-muted-foreground mt-1 text-xs">
-            Scorecard metrics, governance records and the HBPR↔Line Manager partnership log for this
-            month. Employee one-on-one content is never included.
+            Scorecard metrics, governance records and the HBPR↔Line Manager partnership log for{" "}
+            {year}. Employee one-on-one content is never included.
           </p>
         </div>
-        <ExportButton leaderId={leaderId} month={month} />
+        <ExportButton
+          leaderId={leaderId}
+          month={`${year}-01-01`}
+          label={`Download ${year} workbook`}
+          workbookOnly
+        />
       </div>
     </GlassCard>
   </section>

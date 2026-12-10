@@ -43,7 +43,7 @@ const ModuleHeader: React.FC<{
   children?: React.ReactNode;
 }> = ({ id, icon: Icon, title, description, children }) => (
   <div className="flex flex-wrap items-center justify-between gap-3">
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       <div
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${toneSurfaceClass.info}`}
       >
@@ -56,7 +56,7 @@ const ModuleHeader: React.FC<{
         <p className="text-muted-foreground text-xs">{description}</p>
       </div>
     </div>
-    {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    {children && <div className="flex min-w-0 flex-wrap gap-2">{children}</div>}
   </div>
 );
 import type {
@@ -166,15 +166,17 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
             variant="outline"
             size="sm"
             onClick={onLogReview}
+            className="h-auto min-h-9 max-w-full py-2 text-left leading-snug whitespace-normal"
             title="Record a monthly management review you delivered to Ops/GM. It only logs that it happened and counts toward the 12-per-year target."
           >
-            <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Log monthly management review
+            <Plus className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Log monthly management review</span>
           </Button>
         </ModuleHeader>
         <div className={CADENCE_GRID}>
           <StatCard
             label="1-on-1 compliance (individual meetings)"
-            labelClassName={MICRO_LABEL}
+            labelClassName={MICRO_LABEL + " leading-snug break-words whitespace-normal"}
             value={oneOnOnePct !== null ? `${oneOnOnePct}%` : "—"}
             icon={Handshake}
             iconWellClass={slaWell(oneOnOnePct, targets?.one_on_one_pct)}
@@ -192,7 +194,12 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
                 Excused: approved leave for the whole month, or a skip with a reason
               </span>
             }
-            progressPercent={oneOnOnePct ?? undefined}
+            progressDisplay="ring"
+            progressPercent={
+              oneOnOnePct != null && targets?.one_on_one_pct
+                ? (100 * oneOnOnePct) / targets.one_on_one_pct
+                : undefined
+            }
           />
           <StatCard
             label="Onboarding 1-on-1s within 14 days"

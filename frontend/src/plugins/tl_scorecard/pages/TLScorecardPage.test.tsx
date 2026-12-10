@@ -1,10 +1,13 @@
 import React from "react";
+import { AxiosHeaders } from "axios";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi } from "vitest";
 import { TLScorecardPage } from "./TLScorecardPage";
-import { currentBusinessYear } from "@/lib/date-format-utils";
+import { MainContentTransition } from "@/components/layout/MainContentTransition";
+import { currentBusinessMonthKey, currentBusinessYear } from "@/lib/date-format-utils";
+import { formatMonthLabel } from "@/lib/monthOptions";
 import { tlScorecardService } from "../services/tlScorecardService";
 import { downloadBlobResponse } from "@/lib/download";
 import type { Scorecard } from "../types/tlScorecard";
@@ -12,8 +15,11 @@ import type { Scorecard } from "../types/tlScorecard";
 vi.mock("../services/tlScorecardService", () => ({
   tlScorecardService: {
     getScorecard: vi.fn(),
+    getTrend: vi.fn(),
+    getEprProgress: vi.fn(),
     getApprovalEngagementScore: vi.fn(),
     getEngagementSurveyTeamAverage: vi.fn(),
+    getEngagementSurveyTeamYearAverage: vi.fn(),
     getEscalations: vi.fn(),
     listPIPRecords: vi.fn(),
     listEPRCycles: vi.fn(),
@@ -118,6 +124,9 @@ const mockDefaults = () => {
       data: { period: "2026-09", average_score: null, response_count: 0 },
     }
   );
+  vi.mocked(tlScorecardService.getEngagementSurveyTeamYearAverage).mockResolvedValue({
+    data: { year: 2025, state: "empty", average_score: null, response_count: 0 },
+  } as Awaited<ReturnType<typeof tlScorecardService.getEngagementSurveyTeamYearAverage>>);
   (tlScorecardService.getApprovalEngagementScore as ReturnType<typeof vi.fn>).mockResolvedValue({
     data: { engagement_score: 82 },
   });
@@ -133,6 +142,32 @@ const mockDefaults = () => {
   (tlScorecardService.listHbprEvidence as ReturnType<typeof vi.fn>).mockResolvedValue([]);
 };
 
+const LocationProbe = () => {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="Current route">
+        {pathname}
+        {search}
+      </output>
+      <button onClick={() => navigate(-1)}>Browser Back</button>
+    </>
+  );
+};
+
+const RoutedWorkspace = () => {
+  const { pathname, state } = useLocation();
+  return (
+    <MainContentTransition pathname={state?.backgroundPathname ?? pathname}>
+      <Routes>
+        <Route path="/tl-scorecard" element={<TLScorecardPage />} />
+        <Route path="/tl-scorecard/visualize" element={<TLScorecardPage />} />
+      </Routes>
+    </MainContentTransition>
+  );
+};
+
 const renderPage = (entry = "/tl-scorecard") => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -140,13 +175,52 @@ const renderPage = (entry = "/tl-scorecard") => {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
-        <TLScorecardPage />
+        <RoutedWorkspace />
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>
   );
 };
 
 describe("TLScorecardPage", () => {
+  it("opens Visualize in context and restores focus on Escape and Back", async () => {
+    mockDefaults();
+    vi.mocked(tlScorecardService.getTrend).mockResolvedValue({
+      data: [],
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+    });
+    renderPage("/tl-scorecard?tab=evidence&year=2025&month=2025-04-01");
+
+    expect(screen.getByText(/Q2 (Active|\d{4})/)).toBeInTheDocument();
+    const trigger = screen.getByRole("link", { name: "Visualize" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "TL Scorecard Visualization" });
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.getByLabelText("Current route", { selector: "output" })).toHaveTextContent(
+      "/tl-scorecard/visualize?tab=evidence&year=2025&month=2025-04-01"
+    );
+    await waitFor(() => expect(tlScorecardService.getTrend).toHaveBeenCalledWith(6, "2025-04-01"));
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(
+      screen.getByRole("tab", { name: "Partnership log", selected: true })
+    ).toBeInTheDocument();
+
+    trigger.focus();
+    fireEvent.click(trigger);
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByText("Browser Back"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it("renders leave SLA, pending count, and OT turnaround from the scorecard endpoint", async () => {
     mockDefaults();
 
@@ -154,7 +228,7 @@ describe("TLScorecardPage", () => {
 
     await waitFor(() => expect(screen.getByText("66.7%")).toBeInTheDocument());
     expect(screen.getByText(/average 1\.5d/)).toBeInTheDocument();
-    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText(/4 team member/)).toBeInTheDocument();
   });
 
   describe("HBPR cadence banner on the overview", () => {
@@ -206,10 +280,10 @@ describe("TLScorecardPage", () => {
 
     renderPage();
 
-    await waitFor(() => expect(screen.getByText("8.2/10")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText("8.2/10").length).toBeGreaterThan(0));
     expect(screen.getByText("Approval engagement (automated)")).toBeInTheDocument();
-    expect(screen.getByText(/on-time decisions \(40%\)/)).toBeInTheDocument();
-    expect(screen.getByText(/No pulse-survey responses yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/on-time decisions \(40%\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/No responses for this period/i)).toBeInTheDocument();
   });
 
   it("scopes the approval engagement and pulse survey to the selected month", async () => {
@@ -244,7 +318,7 @@ describe("TLScorecardPage", () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText("8.7/10")).toBeInTheDocument());
-    expect(screen.getByText(/3 response\(s\)/)).toBeInTheDocument();
+    expect(screen.getByText("3 responses")).toBeInTheDocument();
   });
 
   it("shows the 1-on-1 fraction, the YTD sync pace and the leave count behind the percentages", async () => {
@@ -315,9 +389,13 @@ describe("TLScorecardPage", () => {
     mockDefaults();
     renderPage();
 
-    const buttons = await screen.findAllByRole("button", { name: "Export Summary" });
+    const buttons = await screen.findAllByRole("button", { name: /Export Summary/ });
     fireEvent.pointerDown(buttons[0], { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Excel — this month" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", {
+        name: "Excel — " + formatMonthLabel(currentBusinessMonthKey()),
+      })
+    );
 
     await waitFor(() =>
       expect(tlScorecardService.exportSummary).toHaveBeenCalledWith(
@@ -337,11 +415,15 @@ describe("TLScorecardPage", () => {
     });
     renderPage();
 
-    fireEvent.pointerDown((await screen.findAllByRole("button", { name: "Export Summary" }))[0], {
+    fireEvent.pointerDown((await screen.findAllByRole("button", { name: /Export Summary/ }))[0], {
       button: 0,
       ctrlKey: false,
     });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Excel — this month" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", {
+        name: "Excel — " + formatMonthLabel(currentBusinessMonthKey()),
+      })
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not be exported/i);
     expect(downloadBlobResponse).not.toHaveBeenCalled();
@@ -376,7 +458,7 @@ describe("TLScorecardPage", () => {
     renderPage("/tl-scorecard?tab=records&kind=pips");
 
     expect(await screen.findByText(/Historical activity log/i)).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: /Q[1-4] Active/i })).toBeInTheDocument();
+    expect(screen.getByText(/Q[1-4] (Active|\d{4})/i)).toBeInTheDocument();
   });
 
   it("shows the HBPR partnership with its cadence state", async () => {
@@ -418,7 +500,7 @@ describe("TLScorecardPage", () => {
   it("tells an unpaired Line Manager there is no HBPR yet", async () => {
     mockDefaults();
     renderPage("/tl-scorecard?tab=evidence");
-    expect(await screen.findByText("No HR business partner assigned yet")).toBeInTheDocument();
+    expect(await screen.findByText("No active HR business partner assignment")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /log cadence meeting/i })).not.toBeInTheDocument();
   });
 
@@ -524,4 +606,44 @@ describe("TLScorecardPage", () => {
     const dashes = screen.getAllByText("—");
     expect(dashes.length).toBeGreaterThanOrEqual(4);
   });
+});
+
+it("keeps the selected-year workbook visible when the optional history fails", async () => {
+  mockDefaults();
+  vi.mocked(tlScorecardService.listHbprEvidence).mockRejectedValueOnce(new Error("offline"));
+  renderPage("/tl-scorecard?tab=evidence&year=2024");
+
+  expect(await screen.findByText(/could not load the partnership log/i)).toBeInTheDocument();
+  expect(screen.getByText(/no active hr business partner assignment/i)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Download 2024 workbook" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.queryByText(/could not load the partnership log/i)).toBeNull());
+  expect(tlScorecardService.listHbprEvidence).toHaveBeenCalledWith({ period_year: 2024 });
+  fireEvent.click(screen.getByRole("button", { name: "Download 2024 workbook" }));
+  expect(tlScorecardService.exportSummary).toHaveBeenCalledWith(
+    "2024-01-01",
+    undefined,
+    "xlsx",
+    "year"
+  );
+});
+
+it("shows a suppressed historical year alongside the selected monthly pulse score", async () => {
+  mockDefaults();
+  const year = currentBusinessYear() - 1;
+  vi.mocked(tlScorecardService.getEngagementSurveyTeamAverage).mockResolvedValue({
+    data: { period: `${year}-04`, average_score: 8.1, response_count: 4 },
+  } as Awaited<ReturnType<typeof tlScorecardService.getEngagementSurveyTeamAverage>>);
+  vi.mocked(tlScorecardService.getEngagementSurveyTeamYearAverage).mockResolvedValue({
+    data: { year, state: "suppressed", average_score: null, response_count: null },
+  } as Awaited<ReturnType<typeof tlScorecardService.getEngagementSurveyTeamYearAverage>>);
+  renderPage(`/tl-scorecard?year=${year}&month=${year}-04`);
+
+  expect(await screen.findByText("8.1/10")).toBeInTheDocument();
+  expect(screen.getByText(`Monthly pulse survey · April ${year}`)).toBeInTheDocument();
+  expect(screen.getByText(`Annual pulse survey · ${year}`)).toBeInTheDocument();
+  expect(
+    await screen.findByText("Result withheld to protect respondent privacy")
+  ).toBeInTheDocument();
+  expect(tlScorecardService.getEngagementSurveyTeamYearAverage).toHaveBeenCalledWith(year);
 });

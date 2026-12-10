@@ -20,7 +20,7 @@ import xlsxwriter
 
 from core.utils.csv_safe import xlsx_safe
 
-from .report_kpis import NO_DATA, kpi_rows, reviews_target
+from .report_kpis import NO_DATA, ScorecardReport, reviews_target
 from core.utils.timezone_local import business_today
 
 PRIMARY = "#1D4ED8"
@@ -104,7 +104,8 @@ def _print_setup(ws, title_rows=None):
         ws.repeat_rows(*title_rows)
 
 
-def _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted=True, epr=None):
+def _build_summary_sheet(wb, fmt, report):
+    scorecard, epr = report.summary, report.epr
     ws = wb.add_worksheet("Summary")
     ws.hide_gridlines(2)
     _print_setup(ws, (3, 3))
@@ -116,18 +117,22 @@ def _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted=Tr
 
     ws.merge_range("A1:E1", "TL Scorecard Report", fmt.title)
     ws.set_row(0, 30)
-    ws.merge_range(
-        "A2:E2",
-        f"Period: {period_label} · Team size: {scorecard['team_size']} · "
-        f"Generated on {business_today().strftime('%d %b %Y')}",
-        fmt.subtitle,
-    )
+    subtitle = f"Period: {report.period_label} · Generated on {business_today():%d %b %Y}"
+    if scorecard is not None:
+        subtitle += f" · Team size: {scorecard.get('team_size', NO_DATA)}"
+    ws.merge_range("A2:E2", subtitle, fmt.subtitle)
     ws.set_row(1, 20)
+    note = ' '.join(note for note in (report.summary_note, report.observation_note) if note)
+    if note:
+        ws.merge_range("A3:E3", note, fmt.subtitle)
+        ws.set_row(2, 24)
+    if scorecard is None:
+        return
 
     for col, label in enumerate(["Area", "Metric", "Value", "Target", "Status"]):
         ws.write(3, col, label, fmt.header)
 
-    items = kpi_rows(scorecard, include_restricted=include_restricted)
+    items = report.summary_rows()
     for offset, item in enumerate(items):
         r = 4 + offset
         ws.write(r, 0, item["area"], fmt.area)
@@ -143,11 +148,27 @@ def _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted=Tr
             ws.write_number(r, 3, item["target"], target_fmt)
         ws.write(r, 4, item["status"], fmt.status.get(item["status"], fmt.status_none))
 
+    r = 4 + len(items) + 1
+    if report.engagement_rows or report.engagement_note:
+        ws.merge_range(r, 0, r, 4, 'Team engagement', fmt.section)
+        r += 1
+        if report.engagement_rows:
+            for label, value, kind in report.engagement_rows:
+                ws.write(r, 1, label, fmt.label)
+                if value is None:
+                    ws.write(r, 2, NO_DATA, fmt.dash)
+                else:
+                    ws.write_number(r, 2, value, getattr(fmt, _VALUE_FORMATS[kind]))
+                r += 1
+        else:
+            ws.merge_range(r, 0, r, 4, report.engagement_note, fmt.label)
+            r += 1
+        r += 1
+
     if epr and epr.get("stages"):
         stage_labels = {
             "goal_setting": "Goal setting", "mid_year": "Mid-year", "final_review": "Final review",
         }
-        r = 4 + len(items) + 2
         year = scorecard["month"][:4]
         ws.write(r, 0, f"EPR progress ({year})", fmt.section)
         r += 1
@@ -194,18 +215,28 @@ def _build_trend_sheet(wb, fmt, trend, include_restricted=True):
     for col, label in enumerate(headers):
         ws.write(3, col, label, fmt.header)
 
+    meeting_columns = {
+        1: 'one_on_one_compliance_pct', 2: 'team_meetings_held', 3: 'tl_sync_count',
+        4: 'team_meetings_with_hrbp',
+    }
+    if include_restricted:
+        meeting_columns[8] = 'onboarding_pct'
+    measured = {
+        col for col, key in meeting_columns.items()
+        if any(p.get('meetings', {}).get(key) is not None for p in trend)
+    }
     for offset, point in enumerate(trend):
         idx = 4 + offset
-        meetings = point["meetings"]
+        meetings = point.get('meetings', {})
         ws.write(idx, 0, date.fromisoformat(point["month"]).strftime("%b %Y"), fmt.cell_center)
-        one_on_one = meetings["one_on_one_compliance_pct"]
-        if one_on_one is None:
-            ws.write(idx, 1, NO_DATA, fmt.dash)
-        else:
-            ws.write_number(idx, 1, one_on_one, fmt.pct)
-        ws.write_number(idx, 2, meetings.get("team_meetings_held", 0), fmt.count)
-        ws.write_number(idx, 3, meetings["tl_sync_count"], fmt.count)
-        ws.write_number(idx, 4, meetings["team_meetings_with_hrbp"], fmt.count)
+        for col, key in meeting_columns.items():
+            value = meetings.get(key)
+            if value is not None:
+                ws.write_number(idx, col, value, fmt.pct if col in (1, 8) else fmt.count)
+            elif col not in measured:
+                ws.write(idx, col, NO_DATA, fmt.dash)
+            else:
+                ws.write_blank(idx, col, None, fmt.dash)
         ws.write_number(idx, 5, point["review_deliveries_ytd"], fmt.count)
         ws.write_number(idx, 6, reviews_target(point["month"], point.get("targets")), fmt.count)
         promoted = point["promotion"]["promoted_pct"]
@@ -213,12 +244,6 @@ def _build_trend_sheet(wb, fmt, trend, include_restricted=True):
             ws.write(idx, 7, NO_DATA, fmt.dash)
         else:
             ws.write_number(idx, 7, promoted, fmt.pct)
-        if include_restricted:
-            onb = meetings.get("onboarding_pct")
-            if onb is None:
-                ws.write(idx, 8, NO_DATA, fmt.dash)
-            else:
-                ws.write_number(idx, 8, onb, fmt.pct)
 
     first_row = 4
     last_row = 3 + len(trend)
@@ -228,9 +253,9 @@ def _build_trend_sheet(wb, fmt, trend, include_restricted=True):
     # Chart 1: Compliance & Promotion (%) — only add series that contain real data
     # so HBPR exports (masked 1:1) never draw a flat 0% line from "—" cells.
     pct_cols = []
-    if any(p["meetings"]["one_on_one_compliance_pct"] is not None for p in trend):
+    if 1 in measured:
         pct_cols.append((1, SERIES[0]))
-    if include_restricted and any(p["meetings"].get("onboarding_pct") is not None for p in trend):
+    if 8 in measured:
         pct_cols.append((8, SERIES[1]))
     if any(p["promotion"]["promoted_pct"] is not None for p in trend):
         pct_cols.append((7, SERIES[2]))
@@ -257,6 +282,8 @@ def _build_trend_sheet(wb, fmt, trend, include_restricted=True):
     # Chart 2: Meeting cadence (bars) + YTD management reviews vs target (lines)
     columns = wb.add_chart({"type": "column"})
     for col, colour in ((2, SERIES[0]), (3, SERIES[1]), (4, "#64748B")):
+        if col not in measured:
+            continue
         columns.add_series({
             "name": ["Trend", 3, col],
             "categories": ["Trend", first_row, 0, last_row, 0],
@@ -275,7 +302,10 @@ def _build_trend_sheet(wb, fmt, trend, include_restricted=True):
                        "border": {"color": colour}},
             "smooth": False,
         })
-    columns.combine(reviews)
+    if measured & {2, 3, 4}:
+        columns.combine(reviews)
+    else:
+        columns = reviews
     columns.set_title({"name": "Meetings and reviews by month"})
     columns.set_y_axis({"name": "Count", "min": 0})
     columns.set_x_axis({"name": "Month"})
@@ -428,13 +458,8 @@ def _build_hbpr_evidence_sheet(wb, fmt, evidence):
         row += 1
 
 
-def build_workbook_bytes(scorecard, governance, period_label, hbpr_evidence=None, trend=None,
-                         include_restricted=True, epr=None):
-    """Build the tl_scorecard summary workbook and return raw .xlsx bytes.
-
-    ``trend`` (optional) is the list of scorecard points, oldest first, with the
-    same one-on-one masking the Summary gets. It adds the Trend sheet.
-    """
+def build_workbook_bytes(report: ScorecardReport) -> bytes:
+    """Render the authorized TL Scorecard report as an XLSX workbook."""
     buffer = io.BytesIO()
     # Free text (absence reasons, names) must never become a formula or link.
     wb = xlsxwriter.Workbook(
@@ -442,16 +467,17 @@ def build_workbook_bytes(scorecard, governance, period_label, hbpr_evidence=None
         {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False},
     )
     wb.set_properties({
-        "title": f"TL Scorecard Report — {period_label}",
+        "title": f"TL Scorecard Report — {report.period_label}",
         "subject": "TL Scorecard KPIs",
         "author": "Engineering Tracker",
         "comments": "Generated live from tl_scorecard data.",
     })
     fmt = _Formats(wb)
-    _build_summary_sheet(wb, fmt, scorecard, period_label, include_restricted, epr=epr)
-    if trend:
-        _build_trend_sheet(wb, fmt, trend, include_restricted=include_restricted)
-    _build_governance_sheet(wb, fmt, governance, include_restricted=include_restricted)
-    _build_hbpr_evidence_sheet(wb, fmt, hbpr_evidence or [])
+    _build_summary_sheet(wb, fmt, report)
+    if report.trend:
+        _build_trend_sheet(wb, fmt, report.trend, include_restricted=report.include_restricted)
+    if report.summary is not None:
+        _build_governance_sheet(wb, fmt, report.governance, include_restricted=report.include_restricted)
+        _build_hbpr_evidence_sheet(wb, fmt, report.hbpr_evidence)
     wb.close()
     return buffer.getvalue()

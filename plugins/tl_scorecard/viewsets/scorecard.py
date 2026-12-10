@@ -1,7 +1,9 @@
 """Live TL scorecard endpoints (no snapshot model)."""
+import logging
 from datetime import date
 
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.http import HttpResponse
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers, viewsets, status
@@ -12,9 +14,11 @@ from rest_framework.response import Response
 from apps.users.models.hbpr import CADENCE_CHOICES, NTH_WEEK_CHOICES
 from apps.users.services.hbpr_scope import get_hbpr_scope, is_hbpr
 from core.mixins.permissions import PluginPermissionMixin, is_hbpr_only
+from core.plugins.registry import PluginRegistry
 
 from ..excel_export import build_workbook_bytes
 from ..pdf_export import build_scorecard_pdf
+from ..report_kpis import ScorecardReport
 
 from ..scope import scoreable_member_ids
 from ..snapshots import epr_roster, frozen_member_ids
@@ -31,13 +35,31 @@ from ..team_members import team_member_summaries
 from ..services import (
     build_scorecard,
     epr_metrics,
+    evidence_for_reporting_year,
     escalation_candidates,
     governance_records,
     onboarding_joiners,
     scorecard_trend,
+    year_scorecard_summary,
 )
 from core.mixins.permissions import is_staff_user
 from core.utils.timezone_local import business_today
+
+logger = logging.getLogger(__name__)
+
+
+def _team_engagement(viewer, leader, first_month, last_month):
+    registry = PluginRegistry()
+    plugin = registry.get_plugin('engagement')
+    provider = getattr(plugin, 'get_team_engagement_report', None)
+    if provider is None:
+        return None, 'failed' if 'engagement' in registry.load_errors else 'absent'
+    try:
+        with transaction.atomic():
+            return provider(viewer=viewer, leader=leader, first_month=first_month, last_month=last_month), ''
+    except Exception:
+        logger.exception('Engagement provider failed while building a Scorecard export')
+        return None, 'failed'
 
 
 def _parse_month(raw):
@@ -149,7 +171,7 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
         if user.is_staff or user.is_superuser or leader.id == user.id:
             return
         for payload in payloads:
-            meetings = payload['meetings']
+            meetings = payload.setdefault('meetings', {})
             meetings['one_on_one_compliance_pct'] = None
             meetings['one_on_one_compliant'] = None
             meetings['one_on_one_eligible'] = None
@@ -421,14 +443,14 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
     def export(self, request):
         """Download the summary: ?file_format=xlsx (default) or pdf. ?month=YYYY-MM-DD.
 
-        ?scope=month (default) trends the last 6 months; ?scope=year trends
-        January through the selected month.
+        ?scope=month (default) trends the last 6 months; ?scope=year covers the
+        selected calendar year through its last eligible business month.
         """
         file_format = request.query_params.get('file_format', 'xlsx')
         if file_format not in ('xlsx', 'pdf'):
             return Response({'error': 'file_format must be xlsx or pdf'}, status=status.HTTP_400_BAD_REQUEST)
-        scope = request.query_params.get('scope', 'month')
-        if scope not in ('month', 'year'):
+        export_scope = request.query_params.get('scope', 'month')
+        if export_scope not in ('month', 'year'):
             return Response({'error': 'scope must be "month" or "year"'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             month = _parse_month(request.query_params.get('month'))
@@ -440,40 +462,82 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
             return Response({'error': 'This user has no profile to resolve a team from.'},
                              status=status.HTTP_400_BAD_REQUEST)
 
-        month = month or business_today()
-        # The newest trend point is the requested month's scorecard; building it
-        # again would repeat every query of the trend's last month.
-        trend = scorecard_trend(leader, month.month if scope == 'year' else 6, month)
-        scorecard = trend[-1]
+        today = business_today()
+        month = month or today.replace(day=1)
+        is_year = export_scope == 'year'
+        report = self._export_report(request, leader, month, today, is_year=is_year)
+        if file_format == 'pdf':
+            body = build_scorecard_pdf(report)
+            content_type = 'application/pdf'
+        else:
+            body = build_workbook_bytes(report)
+            content_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+        if is_year:
+            filename = f'tl_scorecard_year_{leader.username}_{month.year}.{file_format}'
+        else:
+            filename = f'tl_scorecard_{leader.username}_{month:%Y-%m}.{file_format}'
+        response = HttpResponse(body, content_type=content_type)
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+
+    def _export_report(self, request, leader, month, today, *, is_year):
+        viewer = request.user
+        include_one_on_one = is_staff_user(viewer) or leader.pk == viewer.pk
+        include_restricted = not is_hbpr_only(viewer)
+        report_context = {
+            'leader_name': leader.get_full_name() or leader.username,
+            'generated_by': viewer.get_full_name() or viewer.username,
+            'include_restricted': include_restricted,
+            'is_year': is_year,
+            'observed_on': today,
+        }
+        if is_year and month.year > today.year:
+            return ScorecardReport(str(month.year), None, **report_context)
+
+        cutoff = month
+        period_label = month.strftime('%B %Y')
+        if is_year:
+            cutoff = month.replace(month=12 if month.year < today.year else today.month)
+            if month.year < today.year:
+                period_label = f'Full year {month.year}'
+            else:
+                month_range = f'January–{cutoff:%B %Y}' if cutoff.month > 1 else cutoff.strftime('%B %Y')
+                period_label = f'Year to date · {month_range}'
+        trend = scorecard_trend(leader, cutoff.month if is_year else 6, cutoff)
         self._mask_one_on_one(request, leader, *trend)
-        # The builders read the leave/overtime blocks themselves (and skip them
-        # via include_restricted); only the escalation count needs recounting.
-        self._mask_hbpr_only(request, leader, *trend, drop_blocks=False)
+        self._mask_hbpr_only(request, leader, *trend)
+        summary, incomplete = trend[-1], False
+        if is_year:
+            summary, incomplete = year_scorecard_summary(
+                trend, include_restricted=include_restricted, include_one_on_one=include_one_on_one,
+            )
+            self._mask_one_on_one(request, leader, summary)
+
         team_member_ids = scoreable_member_ids(leader)
-        subject_ids = None
-        if not is_staff_user(request.user) and leader.id != request.user.id:
-            scope = get_hbpr_scope(request.user)
-            if scope is not None:
-                subject_ids = set(team_member_ids) & scope.user_ids
-        include_restricted = not is_hbpr_only(request.user)
-        month_roster = frozen_member_ids(leader, month, team_member_ids)
+        subject_ids = self._hbpr_subject_ids(request, leader)
+        year_roster = epr_roster(leader, month.year, team_member_ids)
+        if subject_ids is not None:
+            year_roster &= subject_ids
+        governance_roster = year_roster if is_year else frozen_member_ids(leader, month, team_member_ids)
         governance = governance_records(
-            leader, month_roster, month.year, subject_ids,
-            include_review_content=is_staff_user(request.user) or leader.id == request.user.id,
+            leader, governance_roster, month.year, subject_ids, include_review_content=include_one_on_one,
         )
-        # Joiner names and 1-on-1 dates come from employee one-on-ones: owner or staff
-        # only (the _mask_one_on_one rule), never by role mix (an HBPR who is also HR).
-        if is_staff_user(request.user) or leader.id == request.user.id:
-            governance['onboarding'] = onboarding_joiners(leader, month, month_roster)
-        period_label = date.fromisoformat(scorecard['month']).strftime('%B %Y')
+        if not is_year and include_one_on_one and include_restricted:
+            governance['onboarding'] = onboarding_joiners(leader, month, governance_roster)
 
         # HBPR ↔ Line Manager governance evidence for this leader (the Line Manager authors
         # it; employee one-on-ones are never part of this data set).
         evidence_qs = HbprGovernanceEvidence.objects.filter(assignment__albanian_tl=leader)
-        if not is_staff_user(request.user) and leader.id != request.user.id:
+        if is_year:
+            evidence_qs = evidence_for_reporting_year(evidence_qs, month.year)
+        if not include_one_on_one:
             # An HBPR exports the evidence of the assignments they own, not what
             # a predecessor built up with the same Line Manager.
-            evidence_qs = evidence_qs.filter(assignment__hbpr=request.user)
+            evidence_qs = evidence_qs.filter(
+                assignment__hbpr=viewer, assignment__effective_from__lte=today,
+                assignment__albanian_tl__is_active=True,
+            )
         evidence_rows = [
             {
                 'kind_display': row.get_kind_display(),
@@ -489,33 +553,11 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
             for row in evidence_qs.select_related('recorded_by').order_by('-occurred_on', '-id')
         ]
 
-        # Leave and overtime are denied to HBPR-only viewers (CLAUDE.md), so their
-        # export omits those KPI rows.
-        include_restricted = not is_hbpr_only(request.user)
-        epr = epr_metrics(epr_roster(leader, month.year, team_member_ids), month.year)
-        if file_format == 'pdf':
-            body = build_scorecard_pdf(
-                scorecard, trend, governance, epr, period_label,
-                leader_name=leader.get_full_name() or leader.username,
-                generated_by=request.user.get_full_name() or request.user.username,
-                hbpr_evidence=evidence_rows,
-                include_restricted=include_restricted,
-            )
-            content_type = 'application/pdf'
-            extension = 'pdf'
-        else:
-            body = build_workbook_bytes(
-                scorecard, governance, period_label,
-                hbpr_evidence=evidence_rows, trend=trend,
-                include_restricted=include_restricted, epr=epr,
-            )
-            content_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            extension = 'xlsx'
-
-        if scope == 'year':
-            filename = f'tl_scorecard_year_{leader.username}_{month.year}.{extension}'
-        else:
-            filename = f'tl_scorecard_{leader.username}_{scorecard["month"][:7]}.{extension}'
-        response = HttpResponse(body, content_type=content_type)
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        return response
+        first_month = cutoff.replace(month=1) if is_year else cutoff
+        engagement, engagement_unavailable = _team_engagement(viewer, leader, first_month, cutoff)
+        return ScorecardReport(
+            period_label, summary, governance=governance, trend=trend,
+            epr=epr_metrics(year_roster, month.year), hbpr_evidence=evidence_rows,
+            incomplete_evidence=incomplete, engagement=engagement,
+            engagement_unavailable=engagement_unavailable, **report_context,
+        )

@@ -1,7 +1,9 @@
 """Event-logging endpoints: meetings, idle flags, review deliveries, absences, survey."""
 
+from datetime import date
+
 from django.db import IntegrityError
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -21,6 +23,7 @@ from ..models import (
     Meeting,
     MeetingAttendee,
     ReviewDelivery,
+    ScorecardMonthSnapshot,
 )
 from ..serializers import (
     AbsenceSerializer,
@@ -272,7 +275,7 @@ class EngagementSurveyResponseViewSet(PluginPermissionMixin, viewsets.ModelViewS
     permission_action_map = {
         'list': 'configure', 'create': 'configure', 'retrieve': 'configure',
         'update': 'configure', 'partial_update': 'configure', 'destroy': 'configure',
-        'team_average': 'view',
+        'team_average': 'view', 'team_year_average': 'view',
     }
 
     def get_queryset(self):
@@ -309,6 +312,58 @@ class EngagementSurveyResponseViewSet(PluginPermissionMixin, viewsets.ModelViewS
             'period': period,
             'average_score': round(agg['average_score'], 1) if reveal else None,
             'response_count': agg['response_count'],
+        })
+
+
+    @action(detail=False, methods=['get'], url_path='team-year-average')
+    def team_year_average(self, request):
+        """Closed-year pulse, using the frozen year-end roster of the caller."""
+        try:
+            year = int(request.query_params.get('year', ''))
+        except ValueError:
+            raise ValidationError({'year': 'Use a completed calendar year.'})
+        if not 2000 <= year < business_today().year:
+            raise ValidationError({'year': 'Use a completed calendar year.'})
+
+        result = {'year': year, 'state': 'empty', 'average_score': None, 'response_count': 0}
+        leader = request.user
+        if not hasattr(leader, 'profile'):
+            return Response(result)
+        authorized = scoreable_member_ids(leader)
+        months = [date(year, month, 1) for month in range(1, 13)]
+        periods = [month.strftime('%Y-%m') for month in months]
+        snapshots = {
+            month.strftime('%Y-%m'): set(member_ids)
+            for month, member_ids in ScorecardMonthSnapshot.objects.filter(
+                leader=leader, month__in=months,
+            ).values_list('month', 'member_ids')
+        }
+        year_end = snapshots.get(periods[-1])
+        suppressed = {**result, 'state': 'suppressed', 'response_count': None}
+        # Do not recompute a differently scoped year reading when membership changes.
+        if year_end is None or year_end != authorized:
+            return Response(suppressed)
+        groups = list(
+            EngagementSurveyResponse.objects.filter(respondent_id__in=authorized, period__in=periods)
+            .order_by().values('period').annotate(count=Count('id'), total=Sum('score'))
+        )
+        if not groups:
+            return Response(result)
+
+        # Subtracting the published monthly totals from the year could isolate an
+        # unpublished month. Release only if every contributing month has a
+        # disclosable count and a frozen roster matching the fixed annual roster.
+        if any(
+            group['count'] < MIN_SURVEY_RESPONSES or snapshots.get(group['period']) != year_end
+            for group in groups
+        ):
+            return Response(suppressed)
+
+        count = sum(group['count'] for group in groups)
+        return Response({
+            'year': year, 'state': 'available',
+            'average_score': round(sum(group['total'] for group in groups) / count, 1),
+            'response_count': count,
         })
 
 

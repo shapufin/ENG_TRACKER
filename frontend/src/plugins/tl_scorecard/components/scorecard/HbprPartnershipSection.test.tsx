@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { HbprPartnershipSection } from "./HbprPartnershipSection";
 import type { HbprEvidence, HbprPartnership, YearEndEvidencePack } from "../../types/tlScorecard";
@@ -259,7 +259,7 @@ describe("HbprPartnershipSection", () => {
 
   it("tells an unpaired team leader there is no HBPR yet", () => {
     renderSection({ partnership: { reporting_year: 2026, assignment: null } });
-    expect(screen.getByText("No HR business partner assigned yet")).toBeInTheDocument();
+    expect(screen.getByText("No active HR business partner assignment")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /log cadence meeting/i })).not.toBeInTheDocument();
   });
 
@@ -321,7 +321,7 @@ describe("HbprPartnershipSection", () => {
 
   it("opens the year-end evidence pack for the assignment", async () => {
     const { loadEvidencePack } = renderSection();
-    fireEvent.click(screen.getByRole("button", { name: /year-end summary/i }));
+    fireEvent.click(screen.getByRole("button", { name: /2026 summary/i }));
 
     await waitFor(() => expect(loadEvidencePack).toHaveBeenCalledWith(11, 2026));
     expect(await screen.findByText("2026 year-end summary")).toBeInTheDocument();
@@ -387,4 +387,48 @@ describe("HbprPartnershipSection", () => {
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
     expect(screen.getByText("HBPR on leave")).toBeInTheDocument();
   });
+});
+
+it("shows previous and active assignments in date order and only edits the active log", () => {
+  const old = {
+    ...EVIDENCE,
+    id: 100,
+    assignment: 10,
+    hbpr_name: "Previous partner",
+    assignment_effective_from: "2025-01-01",
+    assignment_effective_to: "2026-01-15",
+    occurred_on: "2026-01-01",
+    shared_summary: "Previous assignment entry",
+  };
+  const active = {
+    ...EVIDENCE,
+    id: 101,
+    assignment: PARTNERSHIP.assignment!.id,
+    hbpr_name: "Active partner",
+    assignment_effective_from: "2026-01-16",
+    occurred_on: "2026-02-01",
+    shared_summary: "Active assignment entry",
+  };
+  renderSection({
+    evidence: [
+      old,
+      active,
+      {
+        ...active,
+        id: 102,
+        kind: "epr_mid_year",
+        occurred_on: "2026-06-01",
+        shared_summary: "Latest entry",
+      },
+    ],
+  });
+
+  const currentGroup = screen.getByRole("region", { name: "Active partner" });
+  const pastGroup = screen.getByRole("region", { name: "Previous partner" });
+  const entries = within(currentGroup).getAllByRole("listitem");
+  expect(entries[0]).toHaveTextContent("Latest entry");
+  expect(entries[1]).toHaveTextContent("Active assignment entry");
+  expect(within(currentGroup).getAllByRole("button", { name: /^edit/i })).toHaveLength(2);
+  expect(within(pastGroup).getByText("Previous assignment entry")).toBeInTheDocument();
+  expect(within(pastGroup).queryByRole("button", { name: /^edit/i })).not.toBeInTheDocument();
 });

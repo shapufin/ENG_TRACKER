@@ -30,6 +30,13 @@ class EngagementPlugin(BasePlugin):
     def get_urls(self):
         return urlpatterns
 
+    def get_team_engagement_report(self, *, viewer, leader, first_month, last_month):
+        from .report_provider import team_engagement_report
+
+        return team_engagement_report(
+            viewer=viewer, leader=leader, first_month=first_month, last_month=last_month,
+        )
+
     def get_permission_actions(self):
         return ["view"]
 

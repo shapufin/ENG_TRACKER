@@ -1,15 +1,28 @@
-import React, { useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { Suspense, lazy, useState } from "react";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { currentBusinessMonthKey, currentBusinessYear } from "@/lib/date-format-utils";
+import {
+  getScorecardPeriod,
+  trailingScorecardMonths,
+  SCORECARD_PATH,
+  VISUALIZE_PATH,
+} from "../lib/reportingPeriod";
+
+const LazyVisualizationPage = lazy(() =>
+  import("./TLScorecardVisualizationPage").then((m) => ({
+    default: m.TLScorecardVisualizationPage,
+  }))
+);
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/context/PermissionContext";
 import { EvidenceExportSection } from "../components/scorecard/EvidenceExportSection";
 import { HbprCadenceDialog } from "../components/scorecard/HbprCadenceDialog";
 import { HbprCadenceMissingBanner } from "../components/scorecard/HbprCadenceMissingBanner";
 import { ReportingYearSelect } from "../components/scorecard/ReportingYearSelect";
 import { HbprPartnershipSection } from "../components/scorecard/HbprPartnershipSection";
+import { SkillProgressionSection } from "../components/scorecard/SkillProgressionSection";
 import { ScorecardOverview } from "../components/scorecard/ScorecardOverview";
 import { TeamGovernanceSection } from "../components/scorecard/TeamGovernanceSection";
 import { TLScorecardHeader, type TLScorecardTab } from "../components/scorecard/TLScorecardHeader";
@@ -24,14 +37,12 @@ import { errorMessage } from "../components/records/errorMessage";
 import type { RecordKind } from "../components/records/recordKinds";
 import { RecordsTab } from "../components/records/RecordsTab";
 import { StartEPRCycleDialog } from "../components/StartEPRCycleDialog";
-import { evidenceForYear } from "../hooks/useHbprWorkspaceQueries";
 import { tlScorecardService } from "../services/tlScorecardService";
 import type {
   CompleteEprStagePayload,
   EPRStage,
   HbprCadencePayload,
   HbprEvidencePayload,
-  Scorecard,
 } from "../types/tlScorecard";
 
 const Skeleton: React.FC = () => (
@@ -51,6 +62,7 @@ const notifyError = (error: unknown) => toast.error(errorMessage(error));
  */
 const TLScorecardAuthoring: React.FC = () => {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const { isAdmin, isSuperuser, isTeamLeader } = usePermissions();
   // The API gates PIP approve/reject, promotion decide and evidence authoring on
   // `is_staff or is_superuser`; `isAdmin` is `is_staff` only.
@@ -59,28 +71,7 @@ const TLScorecardAuthoring: React.FC = () => {
   const rawTab = params.get("tab");
   const tab: TLScorecardTab =
     rawTab === "records" || rawTab === "evidence" || rawTab === "team" ? rawTab : "overview";
-  const currentYear = currentBusinessYear();
-  // Match the API's bounds (2000-2100); a hand-edited `?year=` falls back to the business year.
-  const yearParam = Number(params.get("year"));
-  const year =
-    Number.isInteger(yearParam) && yearParam >= 2000 && yearParam <= 2100 ? yearParam : currentYear;
-
-  const currentMonthKey = currentBusinessMonthKey();
-  const defaultMonth = year === currentYear ? `${currentMonthKey}-01` : `${year}-01-01`;
-  const rawMonth = params.get("month");
-  const isValidMonth = (val: string | null): val is string => {
-    if (!val) return false;
-    const match = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(val);
-    if (!match) return false;
-    const y = Number(match[1]);
-    const m = Number(match[2]);
-    return y === year && m >= 1 && m <= 12;
-  };
-  const month = isValidMonth(rawMonth)
-    ? rawMonth.length === 7
-      ? `${rawMonth}-01`
-      : rawMonth.slice(0, 7) + "-01"
-    : defaultMonth;
+  const { currentYear, currentMonthKey, year, month } = getScorecardPeriod(params);
 
   const setMonth = (nextMonth: string) =>
     setParams(
@@ -229,19 +220,24 @@ const TLScorecardAuthoring: React.FC = () => {
     queryFn: async () => (await tlScorecardService.getScorecard(month)).data,
     enabled: onOverview,
   });
-  // Scoped to the selected month: without `month` the engagement summary always
-  // answers for the latest month, so picking a future year kept showing the
-  // current score instead of an em dash.
-  const engagementQuery = useQuery({
-    queryKey: ["tl-scorecard", "engagement-summary", month],
-    queryFn: async () => (await tlScorecardService.getApprovalEngagementScore(month)).data,
-    enabled: onOverview,
+  const engagementMonths = trailingScorecardMonths(month);
+  const engagementQueries = useQueries({
+    queries: engagementMonths.map((period) => ({
+      queryKey: ["tl-scorecard", "engagement-summary", period],
+      queryFn: async () => (await tlScorecardService.getApprovalEngagementScore(period)).data,
+      enabled: onOverview,
+    })),
   });
   const surveyQuery = useQuery({
-    queryKey: ["tl-scorecard", "engagement-survey-average", month],
+    queryKey: ["tl-scorecard", "engagement-survey-average", user?.id, month],
     queryFn: async () =>
       (await tlScorecardService.getEngagementSurveyTeamAverage(month.slice(0, 7))).data,
     enabled: onOverview,
+  });
+  const surveyYearQuery = useQuery({
+    queryKey: ["tl-scorecard", "engagement-survey-year-average", user?.id, year],
+    queryFn: async () => (await tlScorecardService.getEngagementSurveyTeamYearAverage(year)).data,
+    enabled: onOverview && year < currentYear,
   });
   const escalationsQuery = useQuery({
     queryKey: ["tl-scorecard", "escalations", "self"],
@@ -268,12 +264,10 @@ const TLScorecardAuthoring: React.FC = () => {
     queryFn: async () => (await tlScorecardService.getPartnership(undefined, year)).data,
     enabled: onEvidence,
   });
-  // Fetched without the API `year` filter: a cadence meeting has no reporting
-  // year, so a server-side year filter would silently drop it.
   const evidenceQuery = useQuery({
-    queryKey: ["tl-scorecard", "hbpr-evidence"],
-    queryFn: () => tlScorecardService.listHbprEvidence(),
-    enabled: onEvidence && Boolean(partnershipQuery.data?.assignment),
+    queryKey: ["tl-scorecard", "hbpr-evidence", user?.id, year],
+    queryFn: () => tlScorecardService.listHbprEvidence({ period_year: year }),
+    enabled: onEvidence,
   });
 
   const openCreateDialog = (kind: RecordKind) =>
@@ -337,14 +331,20 @@ const TLScorecardAuthoring: React.FC = () => {
     </>
   );
 
+  const headerProps = {
+    tab,
+    onTabChange: setTab,
+    month,
+    year,
+    targets: scorecardQuery.data?.targets,
+  };
+
   // The Team tab fetches its own roster (mounted only on this tab).
   if (tab === "team") {
     return (
       <TLScorecardHeader
         subtitle="Your team's leave, EPR, governance and pay at a glance."
-        tab={tab}
-        onTabChange={setTab}
-        targets={scorecardQuery.data?.targets}
+        {...headerProps}
       >
         <TeamTab />
       </TLScorecardHeader>
@@ -355,9 +355,7 @@ const TLScorecardAuthoring: React.FC = () => {
     return (
       <TLScorecardHeader
         subtitle="Historical activity log, compliance benchmarks, and employee touchpoints recorded by team leaders."
-        tab={tab}
-        onTabChange={setTab}
-        targets={scorecardQuery.data?.targets}
+        {...headerProps}
       >
         <RecordsTab onCreateRecord={openCreateDialog} />
         {createDialogs}
@@ -369,26 +367,23 @@ const TLScorecardAuthoring: React.FC = () => {
   // evidence timeline and the workbook the TL hands to their manager. Its
   // queries only fire here (gated above), and it doesn't wait on scorecard.
   if (tab === "evidence") {
-    const assignment = partnershipQuery.data?.assignment ?? null;
-    const partnershipEvidence = evidenceForYear(evidenceQuery.data ?? [], year).filter(
-      (row) => row.assignment === assignment?.id
-    );
     return (
       <TLScorecardHeader
         subtitle="Cadence meetings, EPR participation and the year-end summary for your HBPR partnership."
-        tab={tab}
-        onTabChange={setTab}
-        targets={scorecardQuery.data?.targets}
+        {...headerProps}
       >
         <ReportingYearSelect year={year} onYearChange={setYear} />
         <HbprPartnershipSection
           partnership={partnershipQuery.data}
-          evidence={partnershipEvidence}
+          evidence={evidenceQuery.data ?? []}
+          evidenceLoading={evidenceQuery.isLoading}
+          evidenceError={evidenceQuery.isError}
+          onRetryEvidence={() => void evidenceQuery.refetch()}
           year={year}
           isLoading={partnershipQuery.isLoading}
           isError={partnershipQuery.isError}
           onRetry={() => void partnershipQuery.refetch()}
-          canAuthor={isTeamLeader || isStaff}
+          canAuthor={Boolean(isTeamLeader)}
           onCreate={async (data) => {
             await createEvidenceMutation.mutateAsync(data);
           }}
@@ -402,18 +397,14 @@ const TLScorecardAuthoring: React.FC = () => {
             (await tlScorecardService.getEvidencePack(assignmentId, packYear)).data
           }
         />
-        <EvidenceExportSection />
+        <EvidenceExportSection year={year} />
       </TLScorecardHeader>
     );
   }
 
   if (scorecardQuery.isLoading) {
     return (
-      <TLScorecardHeader
-        tab={tab}
-        onTabChange={setTab}
-        targets={(scorecardQuery.data as Scorecard | undefined)?.targets}
-      >
+      <TLScorecardHeader {...headerProps}>
         <Skeleton />
       </TLScorecardHeader>
     );
@@ -421,11 +412,7 @@ const TLScorecardAuthoring: React.FC = () => {
 
   if (scorecardQuery.isError || !scorecardQuery.data) {
     return (
-      <TLScorecardHeader
-        tab={tab}
-        onTabChange={setTab}
-        targets={(scorecardQuery.data as Scorecard | undefined)?.targets}
-      >
+      <TLScorecardHeader {...headerProps}>
         <ErrorCard
           title="Couldn't load your scorecard"
           message="Check your connection and try again."
@@ -444,13 +431,9 @@ const TLScorecardAuthoring: React.FC = () => {
   return (
     <TLScorecardHeader
       subtitle={`${monthLabel} · ${scorecard.team_size} team member(s)${scorecard.frozen ? " · Frozen" : ""}`}
-      tab={tab}
-      onTabChange={setTab}
-      month={month}
-      year={year}
+      {...headerProps}
       onMonthChange={setMonth}
       onYearChange={setYear}
-      targets={scorecardQuery.data?.targets}
     >
       <HbprCadenceMissingBanner
         assignment={scorecard.hbpr_cadence}
@@ -468,9 +451,26 @@ const TLScorecardAuthoring: React.FC = () => {
       )}
       <ScorecardOverview
         scorecard={scorecard}
-        engagement={engagementQuery.data}
+        engagement={engagementQueries.at(-1)?.data}
+        engagementTrend={engagementMonths.map((period, index) => ({
+          month: period,
+          value: engagementQueries[index].data?.engagement_score ?? null,
+        }))}
         survey={surveyQuery.data}
+        surveyPending={surveyQuery.isLoading}
+        surveyFailed={surveyQuery.isError}
+        surveyPeriod={new Date(`${month}T00:00:00`).toLocaleDateString(undefined, {
+          month: "long",
+          year: "numeric",
+        })}
+        annualSurvey={
+          year < currentYear
+            ? { year, result: surveyYearQuery.data, failed: surveyYearQuery.isError }
+            : undefined
+        }
       />
+
+      <SkillProgressionSection month={month} />
 
       <TeamGovernanceSection
         scorecard={scorecard}
@@ -517,6 +517,14 @@ const TLScorecardAuthoring: React.FC = () => {
  */
 export const TLScorecardPage: React.FC = () => {
   const { isHBPROnly } = usePermissions();
+  const { pathname, state } = useLocation();
   if (isHBPROnly) return <Navigate to="/hbpr" replace />;
+  if (pathname === VISUALIZE_PATH && state?.backgroundPathname !== SCORECARD_PATH) {
+    return (
+      <Suspense fallback={<Skeleton />}>
+        <LazyVisualizationPage />
+      </Suspense>
+    );
+  }
   return <TLScorecardAuthoring />;
 };

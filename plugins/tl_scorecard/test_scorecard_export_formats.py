@@ -1,6 +1,6 @@
 """TL scorecard summary export: XLSX (default) and PDF branches of one endpoint."""
 import io
-from datetime import date
+from datetime import UTC, date, datetime
 from unittest import mock
 
 from django.core.management import call_command
@@ -10,11 +10,14 @@ from pypdf import PdfReader
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.permissions.models import Role, UserRole
+from apps.plugins.models import Plugin, PluginPermission
+from core.plugins.registry import PluginRegistry
+from core.utils.metrics_freeze import freeze_at
 from core.utils.csv_injection_assert import PAYLOAD, assert_xlsx_neutralised
 
 from . import services
 from .excel_export import build_workbook_bytes
-from .report_kpis import kpi_rows, status_for
+from .report_kpis import ScorecardReport, kpi_rows, status_for
 from .models import Absence, PIPRecord
 from .services import build_scorecard
 from .test_tl_scorecard_hbpr import HbprScorecardBase
@@ -91,7 +94,7 @@ class SummaryExportFormatTests(TestCase):
 
         for pct, expected_status in [(100.0, 'On track'), (90.0, 'Watch'), (79.0, 'Off track')]:
             scorecard['overtime']['pct_within_sla'] = pct
-            wb = load_workbook(io.BytesIO(build_workbook_bytes(scorecard, governance, 'Oct 2026')))
+            wb = load_workbook(io.BytesIO(build_workbook_bytes(ScorecardReport('Oct 2026', scorecard, governance))))
             ws = wb['Summary']
             row_turnaround = _find_row(ws, 'OT approval turnaround (days)')
             row_within = _find_row(ws, 'OT decided within 2 working days')
@@ -110,7 +113,8 @@ class SummaryExportFormatTests(TestCase):
         scorecard['meetings']['onboarding_pct'] = 100.0
         scorecard['meetings']['onboarding_due'] = 2
         scorecard['meetings']['onboarding_done'] = 2
-        wb = load_workbook(io.BytesIO(build_workbook_bytes(scorecard, governance, 'Oct 2026')))
+        report = ScorecardReport('Oct 2026', scorecard, governance)
+        wb = load_workbook(io.BytesIO(build_workbook_bytes(report)))
         ws = wb['Summary']
         row_1on1 = _find_row(ws, '1:1 compliance')
         row_onb = _find_row(ws, 'Onboarding 1-on-1s within 14 days')
@@ -123,7 +127,7 @@ class SummaryExportFormatTests(TestCase):
         scorecard['meetings']['onboarding_pct'] = None
         scorecard['meetings']['onboarding_due'] = 0
         scorecard['meetings']['onboarding_done'] = 0
-        wb2 = load_workbook(io.BytesIO(build_workbook_bytes(scorecard, governance, 'Oct 2026')))
+        wb2 = load_workbook(io.BytesIO(build_workbook_bytes(report)))
         ws2 = wb2['Summary']
         row_onb2 = _find_row(ws2, 'Onboarding 1-on-1s within 14 days')
         self.assertEqual(row_onb2[2].value, '—')
@@ -228,20 +232,179 @@ class SummaryExportFormatTests(TestCase):
                 self.assertEqual(months, 6)
                 self.assertIn('tl_scorecard_leader_formats_2026-09.xlsx', resp['Content-Disposition'])
 
-    def test_year_scope_covers_january_through_the_selected_month(self):
+    def test_year_scope_uses_business_cutoff_and_weighted_summary(self):
+        from .models import Meeting, ReviewDelivery, ScorecardMonthSnapshot
+
+        january, february = date(2026, 1, 1), date(2026, 2, 1)
+        for month, counts, decisions in (
+            (january, (1, 1, 2), (3, 2, 4)), (february, (0, 3, 3), (10, 7, 11)),
+        ):
+            compliant, eligible, syncs = counts
+            decided, within, elapsed = decisions
+            blocks = services.month_blocks(self.leader, month, {self.member.pk})
+            blocks['meetings'].update(
+                one_on_one_compliant=compliant, one_on_one_eligible=eligible,
+                one_on_one_compliance_pct=100 * compliant / eligible, tl_sync_count=syncs,
+                onboarding_done=compliant, onboarding_due=eligible, onboarding_pct=100 * compliant / eligible,
+            )
+            blocks['leave'].update(decided_count=decided, within_2_days=within, pending_at_month_end=syncs)
+            blocks['overtime'].update(
+                decided_count=decided, within_sla=within, elapsed_workdays_total=elapsed,
+                avg_turnaround_days=round(elapsed / decided, 1),
+            )
+            ScorecardMonthSnapshot.objects.create(
+                leader=self.leader, month=month, member_ids=[self.member.pk],
+                payload=blocks, computed_at=freeze_at(month),
+            )
+        Meeting.objects.create(organizer=self.leader, meeting_type='tl_sync', occurred_on=date(2026, 3, 1))
+        for month in (january, february, date(2026, 3, 1)):
+            ReviewDelivery.objects.create(leader=self.leader, delivered_on=month, period=f'{month:%Y-%m}')
+        # The cutoff clock is February in Tirane while the UTC date is still January.
+        utc_time = datetime(2026, 1, 31, 23, 30, tzinfo=UTC)
+        for selected in ('2026-01-01', '2026-02-01', '2026-12-01'):
+            with self.subTest(selected=selected), mock.patch(
+                'core.utils.timezone_local.datetime', wraps=datetime,
+            ) as clock:
+                clock.now.side_effect = utc_time.astimezone
+                resp = self._get({'month': selected, 'scope': 'year'})
+                wb = load_workbook(io.BytesIO(resp.content))
+                ws = wb['Summary']
+                for metric, expected in (
+                    ('Manager syncs', 5), ('1:1 compliance', 25), ('Onboarding 1-on-1s within 14 days', 25),
+                    ('Leave decided within 2 business days', 69.2), ('OT decided within 2 working days', 69.2),
+                    ('OT approval turnaround (days)', 1.2), ('Pending leave at Feb 2026 close', 3),
+                    ('Management reviews (YTD, pro-rata of 12/year)', 2),
+                ):
+                    self.assertEqual(_find_row(ws, metric)[2].value, expected, metric)
+                self.assertEqual(
+                    [row[0] for row in wb['Trend'].iter_rows(min_row=5, values_only=True)],
+                    ['Jan 2026', 'Feb 2026'],
+                )
+                self.assertIn('January–February 2026', wb['Summary']['A2'].value)
+        with mock.patch('plugins.tl_scorecard.viewsets.scorecard.business_today', return_value=date(2026, 2, 1)):
+            pdf = self._get({'month': '2026-01-01', 'scope': 'year', 'file_format': 'pdf'})
+        self.assertRegex(_pdf_text(pdf.content), r'1:1 compliance\s+25\.0%')
+
+    @mock.patch('plugins.tl_scorecard.viewsets.scorecard.business_today', return_value=date(2027, 1, 1))
+    def test_year_scope_covers_all_twelve_historical_months(self, _today):
         for file_format in ('xlsx', 'pdf'):
             with self.subTest(file_format=file_format):
                 resp, months = self._trend_months(
                     {'month': '2026-09-15', 'scope': 'year', 'file_format': file_format}
                 )
-                self.assertEqual(months, 9)
+                self.assertEqual(months, 12)
                 self.assertIn(
                     f'tl_scorecard_year_leader_formats_2026.{file_format}', resp['Content-Disposition']
                 )
 
         wb = load_workbook(io.BytesIO(self._get({'month': '2026-09-15', 'scope': 'year'}).content))
         months = [row[0] for row in wb['Trend'].iter_rows(min_row=5, values_only=True) if row[0]]
-        self.assertEqual(len(months), 9)
+        self.assertEqual(len(months), 12)
+
+    def test_future_year_has_explicit_no_data(self):
+        for file_format in ('xlsx', 'pdf'):
+            resp = self._get({'month': '2099-01-01', 'scope': 'year', 'file_format': file_format})
+            self.assertEqual(resp.status_code, 200)
+            if file_format == 'pdf':
+                self.assertIn('No eligible reporting months', _pdf_text(resp.content))
+            else:
+                wb = load_workbook(io.BytesIO(resp.content))
+                self.assertIn('No eligible reporting months', wb['Summary']['A3'].value)
+
+    def test_year_with_no_decision_or_member_evidence_retains_measured_zero(self):
+        self.member.profile.italian_tl = None
+        self.member.profile.save(update_fields=['italian_tl'])
+        response = self._get({'month': '2025-01-01', 'scope': 'year'})
+        wb = load_workbook(io.BytesIO(response.content))
+        ws = wb['Summary']
+        for metric in ('Leave decided within 2 business days', 'OT approval turnaround (days)', '1:1 compliance'):
+            self.assertEqual(_find_row(ws, metric)[2].value, '—')
+        self.assertEqual(_find_row(ws, 'Manager syncs')[2].value, 0)
+
+    @mock.patch('plugins.tl_scorecard.viewsets.scorecard.business_today', return_value=date(2026, 2, 1))
+    def test_frozen_missing_turnaround_evidence_is_unavailable_in_year_only(self, _today):
+        from .models import ScorecardMonthSnapshot
+
+        january = date(2026, 1, 1)
+        blocks = services.month_blocks(self.leader, january, {self.member.pk})
+        blocks['overtime'] = {'avg_turnaround_days': 1.7, 'decided_count': 3}
+        blocks['meetings'].pop('team_meetings_with_hrbp')
+        snapshot = ScorecardMonthSnapshot.objects.create(
+            leader=self.leader, month=january, member_ids=[self.member.pk],
+            payload=blocks, computed_at=freeze_at(january),
+        )
+        for scope, expected in (('month', 1.7), ('year', '—')):
+            resp = self._get({'month': '2026-01-01', 'scope': scope})
+            wb = load_workbook(io.BytesIO(resp.content))
+            self.assertEqual(_find_row(wb['Summary'], 'OT approval turnaround (days)')[2].value, expected)
+            self.assertEqual(_find_row(wb['Summary'], 'Manager syncs')[2].value, 0)
+            self.assertEqual(_find_row(wb['Summary'], 'Team meetings with HRBP')[2].value, '—')
+        self.assertIn('unavailable', wb['Summary']['A3'].value)
+        pdf = self._get({'month': '2026-01-01', 'scope': 'year', 'file_format': 'pdf'})
+        self.assertIn('annual metrics are unavailable', _pdf_text(pdf.content))
+        snapshot.refresh_from_db()
+        self.assertEqual(snapshot.payload, blocks)
+
+    def test_engagement_totals_use_authorized_leader_and_reporting_window(self):
+        from plugins.engagement.models import TLApprovalMetric
+
+        period = date(2025, 1, 1)
+        PluginPermission.objects.get(plugin_name='engagement', action='view').allowed_roles.add(
+            Role.objects.get(code='italian_tl'),
+        )
+        outsider = _make_user('unrelated_engagement_leader')
+        for leader, month, count in (
+            (self.leader, period, 6), (self.leader, date(2025, 2, 1), 2),
+            (self.leader, date(2026, 1, 1), 90), (outsider, period, 14),
+        ):
+            TLApprovalMetric.objects.create(
+                leader=leader, month=month, team_name='Archived team', team_size=2,
+                computed_at=freeze_at(month), metrics={'leave': {
+                    'decided': count, 'approved': count - 1, 'judgeable': count, 'on_time': count - 1,
+                }},
+            )
+        params = {'month': period.isoformat(), 'scope': 'year', 'engagement_total': 999}
+        wb = load_workbook(io.BytesIO(self._get(params).content))
+        self.assertEqual(_find_row(wb['Summary'], 'Requests decided')[2].value, 8)
+        self.assertEqual(_find_row(wb['Summary'], 'Decisions within SLA (%)')[2].value, 75)
+        pdf = _pdf_text(self._get({**params, 'file_format': 'pdf'}).content)
+        self.assertRegex(pdf, r'Requests decided\s+8')
+        self.assertRegex(pdf, r'Decisions within SLA \(%\)\s+75\.0%')
+
+    def test_engagement_disabled_absent_and_failed_leave_scorecard_available(self):
+        params = {'month': '2025-01-01', 'scope': 'year'}
+        plugin = PluginRegistry().get_plugin('engagement')
+        with mock.patch.object(plugin, 'get_team_engagement_report', side_effect=RuntimeError('test failure')):
+            with self.assertLogs('plugins.tl_scorecard.viewsets.scorecard', level='ERROR'):
+                response = self._get(params)
+        self.assertEqual(response.status_code, 200)
+        wb = load_workbook(io.BytesIO(response.content))
+        _find_row(wb['Summary'], 'Engagement totals could not be loaded.', column=1)
+
+        get_plugin = PluginRegistry().get_plugin
+        with mock.patch.object(PluginRegistry, 'get_plugin', side_effect=lambda name: (
+            None if name == 'engagement' else get_plugin(name)
+        )):
+            response = self._get(params)
+        self.assertEqual(response.status_code, 200)
+        wb = load_workbook(io.BytesIO(response.content))
+        _find_row(wb['Summary'], 'Engagement provider is missing.', column=1)
+
+        Plugin.objects.update_or_create(name='engagement', defaults={'is_enabled': False})
+        response = self._get(params)
+        self.assertEqual(response.status_code, 200)
+        wb = load_workbook(io.BytesIO(response.content))
+        _find_row(wb['Summary'], 'Engagement plugin is disabled.', column=1)
+
+        Plugin.objects.update_or_create(name='engagement', defaults={'is_enabled': True})
+        from plugins.engagement.report_provider import TeamEngagementReport
+
+        denied_report = TeamEngagementReport(status='denied')
+        with mock.patch.object(plugin, 'get_team_engagement_report', return_value=denied_report):
+            response = self._get(params)
+        self.assertEqual(response.status_code, 200)
+        wb = load_workbook(io.BytesIO(response.content))
+        _find_row(wb['Summary'], 'Engagement totals are restricted for this report.', column=1)
 
     def test_unknown_scope_is_rejected(self):
         resp = self._get({'scope': 'quarter'})
@@ -262,9 +425,9 @@ class WorkbookFormulaSafetyTests(TestCase):
             'open_pips': [], 'pending_promotions': [], 'epr_cycles': [],
             'open_absences': [{'employee': PAYLOAD, 'absence_date': '2026-10-01', 'reason': PAYLOAD}],
         }
-        return build_workbook_bytes(
-            build_scorecard(leader, date.today()), governance, 'Oct 2026', hbpr_evidence=evidence,
-        )
+        return build_workbook_bytes(ScorecardReport(
+            'Oct 2026', build_scorecard(leader, date.today()), governance, hbpr_evidence=evidence,
+        ))
 
     def test_partnership_log_shared_summary_is_neutralised(self):
         assert_xlsx_neutralised(self, self._build(shared_summary=PAYLOAD))
@@ -368,6 +531,34 @@ class HbprExportFormatTests(HbprScorecardBase):
             else:
                 text = _pdf_text(resp.content)
                 self.assertNotIn('onboarding', text.lower())
+
+    def test_year_owner_and_staff_share_summary_and_hbpr_export_is_masked(self):
+        def export(viewer, leader=None, file_format='xlsx'):
+            params = {'scope': 'year', 'file_format': file_format}
+            if leader is not None:
+                params['leader_id'] = leader.pk
+            request = self.factory.get('/x/', params)
+            force_authenticate(request, user=viewer)
+            return TLScorecardViewSet.as_view({'get': 'export'})(request)
+
+        owner = load_workbook(io.BytesIO(export(self.tl).content))
+        staff = load_workbook(io.BytesIO(export(self.staff, self.tl).content))
+        value = _find_row(owner['Summary'], '1:1 compliance')[2].value
+        self.assertGreater(value, 0)
+        self.assertEqual(_find_row(staff['Summary'], '1:1 compliance')[2].value, value)
+
+        hbpr = export(self.hbpr, self.tl)
+        self.assertIn('tl_scorecard_year_', hbpr['Content-Disposition'])
+        wb = load_workbook(io.BytesIO(hbpr.content))
+        self.assertEqual(_find_row(wb['Summary'], '1:1 compliance')[2].value, '—')
+        _find_row(wb['Summary'], 'Engagement totals are restricted for this report.', column=1)
+        pdf = _pdf_text(export(self.hbpr, self.tl, 'pdf').content)
+        self.assertNotIn('OT approval turnaround', pdf)
+        self.assertNotIn('onboarding', pdf.lower())
+        self.assertNotIn('1:1 Compliance (%)', pdf)
+        self.assertIn('Engagement totals are restricted for this report.', pdf)
+
+        self.assertEqual(export(self.other_tl, self.tl).status_code, 403)
 
 
 class ReportKpiStatusTests(SimpleTestCase):

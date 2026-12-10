@@ -206,130 +206,129 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
     { value: "done", label: "Completed" },
   ];
 
-  return (
-    <div className="space-y-6">
-      {/* Filter toolbar */}
-      <GlassCard animateOnMount={false} className="p-4">
-        <div className="flex flex-col gap-3">
-          <FilterToolbar>
-            <FilterToolbar.Search>
-              <SearchField
-                id="records-search"
-                controlSize="sm"
-                slashFocus
-                aria-label="Search records or members"
-                placeholder="Search records or members…"
-                value={params.get("q") ?? ""}
-                onChange={(v) => setParam("q", v || null)}
-              />
-            </FilterToolbar.Search>
-            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-              <Button
-                variant="outline"
-                size="control"
-                className="shrink-0"
-                aria-label="Export visible records (CSV)"
-                title="Export visible records (CSV)"
-                onClick={() => {
-                  const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
-                  downloadBlobResponse(
-                    new Blob([recordsToCsv(RECORD_CONFIGS[activeIndex], activeRows ?? [])], {
-                      type: "text/csv",
-                    }),
-                    `tl-${kind}-records-${stamp}.csv`
-                  );
-                }}
-              >
-                <FileSpreadsheet className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Export CSV
-              </Button>
-              {onCreateRecord && (
-                <Button size="control" onClick={() => onCreateRecord(kind)} className="shrink-0">
-                  <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  {CREATE_LABELS[kind]}
-                </Button>
-              )}
-            </div>
-          </FilterToolbar>
-
-          <FilterToolbar className="border-border/60 gap-3 border-t pt-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Label
-                htmlFor="records-date-range"
-                className="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
-              >
-                Timeframe
-              </Label>
-              <DateRangePicker
-                id="records-date-range"
-                controlSize="sm"
-                from={resolvedFrom}
-                to={resolvedTo}
-                onChange={({ from: nextFrom, to: nextTo }) => {
-                  setParams(
-                    (prev) => {
-                      const next = new URLSearchParams(prev);
-                      if (nextFrom) next.set("from", nextFrom);
-                      else next.delete("from");
-                      if (nextTo) next.set("to", nextTo);
-                      else next.delete("to");
-                      next.delete("month");
-                      next.delete("page");
-                      return next;
-                    },
-                    { replace: true }
-                  );
-                }}
-                placeholder="Filter by date"
-                ariaLabel="Filter records by date"
-                className="w-auto min-w-[220px]"
-              />
-              {(dateFrom || dateTo || month) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setParams(
-                      (prev) => {
-                        const next = new URLSearchParams(prev);
-                        next.delete("from");
-                        next.delete("to");
-                        next.delete("month");
-                        next.delete("page");
-                        return next;
-                      },
-                      { replace: true }
-                    );
-                  }}
-                >
-                  Clear
-                </Button>
-              )}
-            </div>
-            <FilterToolbar.Group
-              className="flex-wrap gap-1.5"
-              role="group"
-              aria-label="State filter"
+  const filters = (
+    <div className="border-border flex min-w-0 flex-col gap-3 border-b p-4">
+      <FilterToolbar>
+        <FilterToolbar.Search>
+          <SearchField
+            id="records-search"
+            controlSize="sm"
+            slashFocus
+            aria-label="Search records or members"
+            placeholder="Search records or members…"
+            value={params.get("q") ?? ""}
+            onChange={(v) => setParam("q", v || null)}
+          />
+        </FilterToolbar.Search>
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <Button
+            variant="outline"
+            size="control"
+            className="h-auto min-h-9 max-w-full whitespace-normal"
+            aria-label="Export visible records (CSV)"
+            title="Export visible records (CSV)"
+            onClick={() => {
+              const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+              downloadBlobResponse(
+                new Blob([recordsToCsv(RECORD_CONFIGS[activeIndex], activeRows ?? [])], {
+                  type: "text/csv",
+                }),
+                `tl-${kind}-records-${stamp}.csv`
+              );
+            }}
+          >
+            <FileSpreadsheet className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            Export CSV
+          </Button>
+          {onCreateRecord && (
+            <Button
+              size="control"
+              onClick={() => onCreateRecord(kind)}
+              className="h-auto min-h-9 max-w-full whitespace-normal"
             >
-              {pills.map((pill) => (
-                <Chip
-                  key={pill.value}
-                  pressed={stateFilter === pill.value}
-                  onClick={() => setParam("state", pill.value === "all" ? null : pill.value)}
-                >
-                  {pill.label}
-                </Chip>
-              ))}
-            </FilterToolbar.Group>
-          </FilterToolbar>
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              {CREATE_LABELS[kind]}
+            </Button>
+          )}
         </div>
-      </GlassCard>
+      </FilterToolbar>
 
+      <FilterToolbar className="border-border/60 gap-3 border-t pt-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Label
+            htmlFor="records-date-range"
+            className="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
+          >
+            Timeframe
+          </Label>
+          <DateRangePicker
+            id="records-date-range"
+            controlSize="sm"
+            from={resolvedFrom}
+            to={resolvedTo}
+            onChange={({ from: nextFrom, to: nextTo }) => {
+              setParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  if (nextFrom) next.set("from", nextFrom);
+                  else next.delete("from");
+                  if (nextTo) next.set("to", nextTo);
+                  else next.delete("to");
+                  next.delete("month");
+                  next.delete("page");
+                  return next;
+                },
+                { replace: true }
+              );
+            }}
+            placeholder="Filter by date"
+            ariaLabel="Filter records by date"
+            className="w-full min-w-0 sm:w-auto"
+          />
+          {(dateFrom || dateTo || month) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setParams(
+                  (prev) => {
+                    const next = new URLSearchParams(prev);
+                    next.delete("from");
+                    next.delete("to");
+                    next.delete("month");
+                    next.delete("page");
+                    return next;
+                  },
+                  { replace: true }
+                );
+              }}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
+        <FilterToolbar.Group className="flex-wrap gap-1.5" role="group" aria-label="State filter">
+          {pills.map((pill) => (
+            <Chip
+              key={pill.value}
+              pressed={stateFilter === pill.value}
+              onClick={() => setParam("state", pill.value === "all" ? null : pill.value)}
+            >
+              {pill.label}
+            </Chip>
+          ))}
+        </FilterToolbar.Group>
+      </FilterToolbar>
+    </div>
+  );
+
+  return (
+    <div className="min-w-0">
       {/* Master-detail */}
       <Tabs value={kind} onValueChange={(value) => setParam("kind", value as RecordKind)}>
-        <div className="grid items-start gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-3">
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[216px_minmax(0,1fr)]">
+          <div className="min-w-0 lg:sticky lg:top-4">
             <div className="lg:hidden">
               <Label htmlFor="records-kind">Record type</Label>
               <Select value={kind} onValueChange={(value) => setParam("kind", value as RecordKind)}>
@@ -345,7 +344,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                 </SelectContent>
               </Select>
             </div>
-            <GlassCard animateOnMount={false} className="hidden p-3 lg:block">
+            <GlassCard animateOnMount={false} className="hidden gap-3 p-3 lg:grid">
               <p className="text-muted-foreground px-3 py-2 text-xs font-bold tracking-wider uppercase">
                 Record Categories
               </p>
@@ -375,13 +374,13 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                   );
                 })}
               </TabsList>
-              <div className="border-line-subtle mt-4 border-t px-2 pt-4">
+              <div className="border-line-subtle grid gap-2 border-t px-2 pt-3">
                 <div className="text-muted-foreground flex items-center justify-between text-xs">
                   <span>Resolved</span>
                   <span className="text-foreground font-semibold tabular-nums">{summary.pct}%</span>
                 </div>
                 <div
-                  className="bg-muted mt-2 h-1.5 overflow-hidden rounded-full"
+                  className="bg-muted h-1.5 overflow-hidden rounded-full"
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={100}
@@ -393,14 +392,14 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                     style={{ width: `${summary.pct}%` }}
                   />
                 </div>
-                <p className="text-muted-foreground mt-2 text-xs">
+                <p className="text-muted-foreground text-xs">
                   Share of completed records across all categories.
                 </p>
               </div>
             </GlassCard>
           </div>
 
-          <div className="min-w-0 space-y-4 lg:col-span-9">
+          <div className="min-w-0">
             {RECORD_CONFIGS.map((config, index) => (
               <TabsContent key={config.key} value={config.key} className="mt-0 min-w-0">
                 {index === activeIndex && (
@@ -416,23 +415,26 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                         }
                       />
                     )}
-                    <RecordListPanel
-                      config={config}
-                      rows={pageRows ?? []}
-                      total={activeRows?.length ?? 0}
-                      page={safePage}
-                      pageSize={RECORDS_PAGE_SIZE}
-                      onPageChange={(next) => setParam("page", String(next), true)}
-                      latest={latest}
-                      historyHref={`?tab=records&kind=${kind}`}
-                      totalCount={totalCount}
-                      isLoading={results[index].isLoading}
-                      error={results[index].error}
-                      onRetry={() => results[index].refetch()}
-                      viewer={viewer}
-                      onAction={(action, record) => run(action, config, record)}
-                      onView={(record) => view(config, record)}
-                    />
+                    <GlassCard animateOnMount={false} className="min-w-0 p-0">
+                      {filters}
+                      <RecordListPanel
+                        config={config}
+                        rows={pageRows ?? []}
+                        total={activeRows?.length ?? 0}
+                        page={safePage}
+                        pageSize={RECORDS_PAGE_SIZE}
+                        onPageChange={(next) => setParam("page", String(next), true)}
+                        latest={latest}
+                        historyHref={`?tab=records&kind=${kind}`}
+                        totalCount={totalCount}
+                        isLoading={results[index].isLoading}
+                        error={results[index].error}
+                        onRetry={() => results[index].refetch()}
+                        viewer={viewer}
+                        onAction={(action, record) => run(action, config, record)}
+                        onView={(record) => view(config, record)}
+                      />
+                    </GlassCard>
                   </div>
                 )}
               </TabsContent>

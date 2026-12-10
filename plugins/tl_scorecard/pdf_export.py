@@ -10,7 +10,7 @@ from datetime import date
 
 from core.utils import pdf_report as pdf
 
-from .report_kpis import NO_DATA, TARGETS, format_value, kpi_rows, reviews_target
+from .report_kpis import NO_DATA, TARGETS, ScorecardReport, format_value, reviews_target
 
 TONE_FOR_STATUS = {'On track': 'success', 'Watch': 'warning', 'Off track': 'danger'}
 EPR_STAGE_LABELS = {'goal_setting': 'Goal setting', 'mid_year': 'Mid-year', 'final_review': 'Final review'}
@@ -24,22 +24,24 @@ def _dash(value):
     return NO_DATA if value is None else value
 
 
-def _cover(story, scorecard, leader_name, period_label, rows, include_restricted=True):
+def _cover(story, report):
+    scorecard = report.summary
+    rows = report.summary_rows()
     tiles = [
         (row['metric'], format_value(row['value'], row['kind']), TONE_FOR_STATUS.get(row['status'], 'muted'))
         for row in rows if row['target'] is not None
     ]
     pdf.cover_block(
         story,
-        title=leader_name,
-        subtitle=f"Scorecard for {period_label} · Team size {scorecard['team_size']}",
+        title=report.leader_name,
+        subtitle=f"Scorecard for {report.period_label} · Team size {_dash(scorecard.get('team_size'))}",
         kpis=tiles,
     )
     targets = scorecard.get('targets') or TARGETS
     # An HBPR-only export carries no overtime or onboarding rows, so it names neither target.
     restricted_phrase = (
         "overtime within 2 working days; onboarding 1-on-1s within 14 days; "
-        if include_restricted else ""
+        if report.include_restricted else ""
     )
     pdf.paragraph(
         story,
@@ -50,6 +52,9 @@ def _cover(story, scorecard, leader_name, period_label, rows, include_restricted
         '5 days and escalations 0. Green is on track, amber is watch, red is off track.',
     )
     pdf.section_title(story, 'Summary')
+    for note in (report.summary_note, report.observation_note):
+        if note:
+            pdf.paragraph(story, note)
     summary_rows = [
         [row['area'], row['metric'], format_value(row['value'], row['kind']),
          format_value(row['target'], row['kind']) if row['target'] is not None else NO_DATA,
@@ -69,27 +74,26 @@ def _meetings_section(story, trend, include_restricted=True):
         story, categories=months,
         title='Monthly Meeting Cadence',
         series={
-            'Team meetings held': [p['meetings'].get('team_meetings_held', 0) for p in trend],
-            'Manager syncs': [p['meetings']['tl_sync_count'] for p in trend],
-            'Team meetings with HRBP': [p['meetings']['team_meetings_with_hrbp'] for p in trend],
+            'Team meetings held': [p.get('meetings', {}).get('team_meetings_held') for p in trend],
+            'Manager syncs': [p.get('meetings', {}).get('tl_sync_count') for p in trend],
+            'Team meetings with HRBP': [p.get('meetings', {}).get('team_meetings_with_hrbp') for p in trend],
         },
         integer_y=True, show_values=True,
     )
-    one_on_one = [p['meetings']['one_on_one_compliance_pct'] for p in trend]
-    compliance_series = {'1:1 compliance': one_on_one}
+    one_on_one = [p.get('meetings', {}).get('one_on_one_compliance_pct') for p in trend]
+    compliance_series = {'1:1 compliance': one_on_one} if any(v is not None for v in one_on_one) else {}
     has_onboarding = False
     if include_restricted:
-        onb_series = [p['meetings'].get('onboarding_pct') for p in trend]
+        onb_series = [p.get('meetings', {}).get('onboarding_pct') for p in trend]
         if any(v is not None for v in onb_series):
             compliance_series['Onboarding 1-on-1s'] = onb_series
             has_onboarding = True
-    if any(any(v is not None for v in s) for s in compliance_series.values()):
-        compliance_title = (
-            '1:1 & Onboarding Compliance (%)' if has_onboarding else '1:1 Compliance (%)'
-        )
+    if compliance_series:
+        compliance_title = ' & '.join(label for label in ('1:1' if '1:1 compliance' in compliance_series else '',
+                                                          'Onboarding' if has_onboarding else '') if label)
         pdf.line_chart(
             story, categories=months, series=compliance_series,
-            title=compliance_title,
+            title=f'{compliance_title} Compliance (%)',
             y_max=100, y_suffix='%', fill_area=True, show_values=True,
             thresholds=[(100, 'Target 100%', 'success'), (80, 'Watch 80%', 'warning')],
         )
@@ -108,19 +112,18 @@ def _meetings_section(story, trend, include_restricted=True):
     if include_restricted:
         headers.append('Onboarding 1-on-1s')
     table_rows = []
-    for p in trend:
+    for p, compliance in zip(trend, one_on_one):
+        meetings = p.get('meetings', {})
         row = [
             _month_label(p['month']),
-            p['meetings'].get('team_meetings_held', 0),
-            p['meetings']['tl_sync_count'],
-            p['meetings']['team_meetings_with_hrbp'],
+            _dash(meetings.get('team_meetings_held')),
+            _dash(meetings.get('tl_sync_count')),
+            _dash(meetings.get('team_meetings_with_hrbp')),
             p['review_deliveries_ytd'],
-            _dash(None if p['meetings']['one_on_one_compliance_pct'] is None
-                  else f"{p['meetings']['one_on_one_compliance_pct']}%"),
+            format_value(compliance, 'pct'),
         ]
         if include_restricted:
-            onb = p['meetings'].get('onboarding_pct')
-            row.append(_dash(None if onb is None else f"{onb}%"))
+            row.append(format_value(meetings.get('onboarding_pct'), 'pct'))
         table_rows.append(row)
     numeric_cols = (1, 2, 3, 4, 5, 6) if include_restricted else (1, 2, 3, 4, 5)
     pdf.data_table(
@@ -241,25 +244,34 @@ def _partnership_section(story, hbpr_evidence):
     )
 
 
-def build_scorecard_pdf(scorecard, trend, governance, epr, period_label, leader_name,
-                        generated_by, hbpr_evidence=None, include_restricted=True) -> bytes:
-    """The TL scorecard PDF. `trend` and `scorecard` are already one-on-one masked
-    for the viewer; `epr` is `services.epr_metrics` for the same team and year."""
+def build_scorecard_pdf(report: ScorecardReport) -> bytes:
+    """Render the authorized TL Scorecard report as a PDF."""
     buffer = io.BytesIO()
     doc, story, _styles = pdf.new_report(
         buffer,
         title='TL Scorecard Report',
-        subtitle=leader_name,
-        generated_by=generated_by,
-        period_label=period_label,
+        subtitle=report.leader_name,
+        generated_by=report.generated_by,
+        period_label=report.period_label,
     )
-    rows = kpi_rows(scorecard, include_restricted=include_restricted)
-    _cover(story, scorecard, leader_name, period_label, rows, include_restricted=include_restricted)
-    _meetings_section(story, trend, include_restricted=include_restricted)
-    _epr_section(story, scorecard, epr)
-    _risks_section(story, scorecard)
-    _governance_section(story, governance)
-    if hbpr_evidence:
-        _partnership_section(story, hbpr_evidence)
+    if report.summary is None:
+        pdf.section_title(story, 'Summary')
+        pdf.paragraph(story, report.summary_note)
+    else:
+        _cover(story, report)
+        if report.engagement_rows or report.engagement_note:
+            pdf.section_title(story, 'Team engagement')
+            if report.engagement_rows:
+                pdf.data_table(story, ['Metric', 'Value'], [
+                    [label, format_value(value, kind)] for label, value, kind in report.engagement_rows
+                ], numeric_cols=(1,))
+            else:
+                pdf.paragraph(story, report.engagement_note)
+        _meetings_section(story, report.trend, include_restricted=report.include_restricted)
+        _epr_section(story, report.summary, report.epr)
+        _risks_section(story, report.summary)
+        _governance_section(story, report.governance)
+        if report.hbpr_evidence:
+            _partnership_section(story, report.hbpr_evidence)
     doc.build(story)
     return buffer.getvalue()

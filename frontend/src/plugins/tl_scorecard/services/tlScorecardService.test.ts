@@ -41,3 +41,17 @@ describe("tlScorecardService list helpers", () => {
     expect(config).toEqual({ headers: { "Content-Type": "multipart/form-data" } });
   });
 });
+
+it("requests the selected evidence year and the historical survey period independently", async () => {
+  vi.mocked(api.get).mockResolvedValue({ data: [] });
+  await tlScorecardService.listHbprEvidence({ period_year: 2024 });
+  await tlScorecardService.getEngagementSurveyTeamYearAverage(2024);
+  expect(api.get).toHaveBeenNthCalledWith(1, "/plugins/tl_scorecard/hbpr-evidence/", {
+    params: { page: 1, period_year: 2024 },
+  });
+  expect(api.get).toHaveBeenNthCalledWith(
+    2,
+    "/plugins/tl_scorecard/engagement-survey-responses/team-year-average/",
+    { params: { year: 2024 } }
+  );
+});

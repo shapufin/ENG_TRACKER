@@ -56,11 +56,11 @@ const eprProgress = {
 const mockTrend = (data: Scorecard[]) =>
   (tlScorecardService.getTrend as ReturnType<typeof vi.fn>).mockResolvedValue({ data });
 
-const renderPage = () => {
+const renderPage = (entry = "/tl-scorecard/visualize") => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <TLScorecardVisualizationPage />
       </MemoryRouter>
     </QueryClientProvider>
@@ -68,6 +68,20 @@ const renderPage = () => {
 };
 
 describe("TLScorecardVisualizationPage", () => {
+  it("loads a bookmarked period as a full page and keeps it on the return link", async () => {
+    mockTrend([point("2025-04-01", 4)]);
+    renderPage("/tl-scorecard/visualize?tab=team&year=2025&month=2025-04");
+    expect(
+      await screen.findByRole("heading", { name: "April 2025 at a glance" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to scorecard" })).toHaveAttribute(
+      "href",
+      "/tl-scorecard?tab=team&year=2025&month=2025-04"
+    );
+    expect(tlScorecardService.getTrend).toHaveBeenCalledWith(6, "2025-04-01");
+  });
+
   it("renders an empty state when the team has no activity", async () => {
     (tlScorecardService.getTrend as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: [point("2026-04-01", 0), point("2026-05-01", 0)],
@@ -97,7 +111,7 @@ describe("TLScorecardVisualizationPage", () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "This month at a glance" })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: /at a glance/ })).toBeInTheDocument()
     );
     for (const title of [
       "Meeting cadence",
@@ -197,7 +211,7 @@ describe("TLScorecardVisualizationPage", () => {
     mockTrend([withOnboarding("2026-04-01", null), withOnboarding("2026-05-01", null)]);
     renderPage();
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "This month at a glance" })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: /at a glance/ })).toBeInTheDocument()
     );
     expect(screen.queryByText("Onboarding 1-on-1s within 14 days")).not.toBeInTheDocument();
   });

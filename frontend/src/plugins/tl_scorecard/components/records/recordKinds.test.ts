@@ -18,7 +18,7 @@ describe("recordKind person/focus/typeChip", () => {
     expect(
       config.typeChip({ meeting_type: "one_on_one", onboarding_discussed: true } as never)
     ).toBe("One-on-one · Onboarding");
-    expect(config.typeChip({ meeting_type: "tl_sync" } as never)).toBe("TL sync");
+    expect(config.typeChip({ meeting_type: "tl_sync" } as never)).toBe("Manager sync");
   });
 
   it("prefers the shared summary for the meeting focus, then notes", () => {

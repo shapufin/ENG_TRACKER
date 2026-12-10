@@ -47,6 +47,41 @@ const renderOverview = (scorecard: Scorecard) => {
 };
 
 describe("ScorecardOverview (Overtime SLA card)", () => {
+  it("shows authorized component readings and keeps a missing month in the trend", () => {
+    render(
+      <MemoryRouter>
+        <ScorecardOverview
+          scorecard={BASE_SCORECARD}
+          engagement={{
+            engagement_score: 82,
+            score_speed: 100,
+            score_approval_rate: 80,
+            score_responsiveness: null,
+            score_consistency: 60,
+          }}
+          engagementTrend={[
+            { month: "2026-08-01", value: 72 },
+            { month: "2026-09-01", value: null },
+            { month: "2026-10-01", value: 82 },
+          ]}
+          survey={undefined}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("On-time decisions (40%)")).toBeInTheDocument();
+    expect(screen.getByText("Consistency (20%)")).toBeInTheDocument();
+    expect(screen.getByText("60%")).toBeInTheDocument();
+    expect(screen.getByText("Sep 26: No data")).toBeInTheDocument();
+    const chart = screen.getByRole("img", { name: "Approval engagement over six months" });
+    expect(chart).toHaveAttribute("viewBox", "0 0 300 64");
+    expect(chart.querySelectorAll("circle")).toHaveLength(2);
+    expect(chart.querySelector("path")).toBeNull();
+  });
+  it("uses an explicit empty seniority state", () => {
+    renderOverview({ ...BASE_SCORECARD, seniority: { junior: 0, mid: 0, senior: 0, unset: 0 } });
+    expect(screen.getByText("No seniority data for this team")).toBeInTheDocument();
+  });
+
   it("renders 66.7% and '2 of 3 decided in time · average 1.7d' when decisions exist", () => {
     renderOverview(BASE_SCORECARD);
     expect(screen.getByText("Overtime decided within 2 working days")).toBeInTheDocument();

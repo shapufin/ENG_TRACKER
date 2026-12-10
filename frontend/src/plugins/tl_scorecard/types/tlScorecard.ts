@@ -127,18 +127,27 @@ export interface EscalationCandidate {
   since: string;
 }
 
+export type EngagementSurveyTeamYearAverage =
+  | { year: number; state: "available"; average_score: number; response_count: number }
+  | { year: number; state: "empty"; average_score: null; response_count: 0 }
+  | { year: number; state: "suppressed"; average_score: null; response_count: null };
+
 export interface EngagementSurveyTeamAverage {
   period: string;
   average_score: number | null;
   response_count: number;
 }
 
-// Minimal local shape of the engagement plugin's summary response — only the
-// field this plugin actually reads. Kept local (not imported from
+// Local shape of the engagement plugin's authorized monthly summary.
+// Kept local (not imported from
 // plugins/engagement) so this plugin's build never depends on engagement's
 // frontend files existing — see the "Plugin removal safety" invariant.
 export interface ApprovalEngagementScore {
   engagement_score: number | null;
+  score_speed?: number | null;
+  score_approval_rate?: number | null;
+  score_responsiveness?: number | null;
+  score_consistency?: number | null;
 }
 
 export interface PIPRecord {
@@ -452,6 +461,9 @@ export interface HbprEvidence {
   albanian_tl: number;
   albanian_tl_name: string | null;
   hbpr: number;
+  hbpr_name?: string | null;
+  assignment_effective_from?: string;
+  assignment_effective_to?: string | null;
   cadence: HbprCadence | null;
   cadence_display?: string;
   kind: HbprEvidenceKind;

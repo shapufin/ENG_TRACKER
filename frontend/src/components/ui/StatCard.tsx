@@ -48,6 +48,7 @@ export interface StatCardProps {
    * (Employee-flavored) card, which has no bar.
    */
   progressPercent?: number;
+  progressDisplay?: "bar" | "ring";
   /** Tailwind bg-* class for the progress fill. Defaults to bg-primary. */
   progressColorClass?: string;
   /** Optional bottom strip (mockup KPI footer: left/right pair). Omit = card unchanged. */
@@ -79,6 +80,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   statusDotClassName,
   trend,
   progressPercent,
+  progressDisplay = "bar",
   progressColorClass = "bg-primary",
   footer,
   labelClassName,
@@ -88,6 +90,8 @@ export const StatCard: React.FC<StatCardProps> = ({
   onClick,
   pressed,
 }) => {
+  const progress =
+    typeof progressPercent === "number" ? Math.min(100, Math.max(0, progressPercent)) : undefined;
   const DeltaIcon = delta ? DELTA_ICON[delta.direction] : null;
   const content = (
     <div className="p-4">
@@ -125,7 +129,27 @@ export const StatCard: React.FC<StatCardProps> = ({
           )}
           {trend && <div className="text-muted-foreground mt-1 text-xs">{trend}</div>}
         </div>
-        {iconTone ? (
+        {progressDisplay === "ring" && progress !== undefined ? (
+          <svg
+            viewBox="0 0 40 40"
+            width="40"
+            height="40"
+            aria-hidden="true"
+            className={cn("shrink-0 -rotate-90", iconColorClass)}
+          >
+            <circle cx="20" cy="20" r="16" fill="none" strokeWidth="4" className="stroke-muted" />
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              pathLength="100"
+              fill="none"
+              strokeWidth="4"
+              stroke="currentColor"
+              strokeDasharray={progress + " 100"}
+            />
+          </svg>
+        ) : iconTone ? (
           <IconWell tone={iconTone} size="md">
             <Icon className="h-5 w-5" />
           </IconWell>
@@ -142,19 +166,19 @@ export const StatCard: React.FC<StatCardProps> = ({
           <Icon className={`h-6 w-6 shrink-0 ${iconColorClass}`} />
         )}
       </div>
-      {typeof progressPercent === "number" && (
+      {progressDisplay === "bar" && progress !== undefined && (
         <div className="bg-input-bg mt-2.5 h-1.5 w-full overflow-hidden rounded-full">
           <div
             data-testid="stat-card-progress-fill"
             className={cn("h-full rounded-full", progressColorClass)}
-            style={{ width: `${Math.round(Math.min(100, Math.max(0, progressPercent)))}%` }}
+            style={{ width: `${Math.round(progress)}%` }}
           />
         </div>
       )}
       {footer && (
         <div
           data-testid="stat-card-footer"
-          className="border-line-subtle mt-2.5 flex items-center justify-between gap-2 border-t pt-2 text-xs"
+          className="border-line-subtle mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs"
         >
           {footer}
         </div>

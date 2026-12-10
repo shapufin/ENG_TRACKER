@@ -1,6 +1,5 @@
-import { currentBusinessYear } from "@/lib/date-format-utils";
 import React, { useRef, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -49,7 +48,8 @@ import { ChartSection } from "@/components/visualization/ChartSection";
 import { usePermissions } from "@/context/PermissionContext";
 import { useAuth } from "@/hooks/useAuth";
 import { staggerContainer } from "@/lib/motion";
-import { formatMonthTick } from "@/lib/monthOptions";
+import { formatMonthLabel, formatMonthTick } from "@/lib/monthOptions";
+import { getScorecardPeriod, SCORECARD_PATH } from "../lib/reportingPeriod";
 import type { Scorecard } from "../types/tlScorecard";
 import { tlScorecardService } from "../services/tlScorecardService";
 
@@ -60,7 +60,7 @@ const REVIEW_TARGET_YEAR = 12;
 const meetingCadenceConfig: ChartConfig = {
   team_meetings_held: { label: "Team meetings held", color: "hsl(var(--chart-1))" },
   team_meetings_with_hrbp: { label: "With HRBP", color: "hsl(var(--chart-2))" },
-  tl_sync_count: { label: "TL syncs", color: "hsl(var(--chart-5))" },
+  tl_sync_count: { label: "Manager syncs", color: "hsl(var(--chart-5))" },
 };
 
 const oneOnOneConfig: ChartConfig = {
@@ -106,11 +106,11 @@ const monthTooltip = (
 
 const percentOrDash = (value: number | null) => (value === null ? "—" : `${value}%`);
 
-const TLScorecardVisualization: React.FC = () => {
-  const year = currentBusinessYear();
+export const VisualizationReport: React.FC<{ month: string }> = ({ month }) => {
+  const year = Number(month.slice(0, 4));
   const trendQuery = useQuery({
-    queryKey: ["tl-scorecard", "trend"],
-    queryFn: async () => (await tlScorecardService.getTrend(6)).data,
+    queryKey: ["tl-scorecard", "trend", month],
+    queryFn: async () => (await tlScorecardService.getTrend(6, month)).data,
   });
   const eprQuery = useQuery({
     queryKey: ["tl-scorecard", "epr-progress", year],
@@ -149,34 +149,32 @@ const TLScorecardVisualization: React.FC = () => {
 
   if (trendQuery.isLoading) {
     return (
-      <PageShell title="TL Scorecard Visualization">
-        <div className="bg-muted/40 h-96 animate-pulse rounded-lg border" />
-      </PageShell>
+      <div
+        role="status"
+        aria-label="Loading visualization"
+        className="bg-muted/40 h-56 animate-pulse rounded-lg border"
+      />
     );
   }
 
   if (trendQuery.isError || !trendQuery.data) {
     return (
-      <PageShell title="TL Scorecard Visualization">
-        <ErrorCard
-          title="Couldn't load visualization data"
-          message="Check your connection and try again."
-          onRetry={trendQuery.refetch}
-        />
-      </PageShell>
+      <ErrorCard
+        title="Couldn't load visualization data"
+        message="Check your connection and try again."
+        onRetry={trendQuery.refetch}
+      />
     );
   }
 
   const trend = trendQuery.data;
   if (trend.every((point) => point.team_size === 0)) {
     return (
-      <PageShell title="TL Scorecard Visualization">
-        <EmptyState
-          icon={LineChartIcon}
-          title="No team data yet"
-          description="Charts appear here once your team has activity to compute a scorecard from."
-        />
-      </PageShell>
+      <EmptyState
+        icon={LineChartIcon}
+        title="No team data yet"
+        description="Charts appear here once your team has activity to compute a scorecard from."
+      />
     );
   }
 
@@ -237,24 +235,14 @@ const TLScorecardVisualization: React.FC = () => {
   ];
 
   return (
-    <PageShell
-      title="TL Scorecard Visualization"
-      subtitle="Governance charts across the last 6 months, for review and evidence"
-      actions={
-        <>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/tl-scorecard">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to scorecard
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleExportPdf} disabled={isExporting}>
-            <Download className="mr-2 h-4 w-4" />
-            {isExporting ? "Exporting…" : "Export PDF"}
-          </Button>
-        </>
-      }
-    >
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-muted-foreground text-sm">Six months ending {formatMonthLabel(month)}</p>
+        <Button variant="outline" size="sm" onClick={handleExportPdf} disabled={isExporting}>
+          <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+          {isExporting ? "Exporting…" : "Export PDF"}
+        </Button>
+      </div>
       <motion.div
         ref={galleryRef}
         initial="hidden"
@@ -270,7 +258,7 @@ const TLScorecardVisualization: React.FC = () => {
           />
         )}
 
-        <ChartSection id="viz-kpis" title="This month at a glance">
+        <ChartSection id="viz-kpis" title={`${formatMonthLabel(latest.month)} at a glance`}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {latest.meetings.one_on_one_compliance_pct !== null && (
               <StatCard
@@ -604,7 +592,7 @@ const TLScorecardVisualization: React.FC = () => {
           </ul>
         </ChartSection>
       </motion.div>
-    </PageShell>
+    </div>
   );
 };
 
@@ -615,6 +603,22 @@ const TLScorecardVisualization: React.FC = () => {
  */
 export const TLScorecardVisualizationPage: React.FC = () => {
   const { isHBPROnly } = usePermissions();
+  const [params] = useSearchParams();
+  const { month } = getScorecardPeriod(params);
   if (isHBPROnly) return <Navigate to="/hbpr" replace />;
-  return <TLScorecardVisualization />;
+  return (
+    <PageShell
+      className="mx-auto w-full max-w-[1296px]"
+      title="TL Scorecard Visualization"
+      actions={
+        <Button variant="outline" size="sm" asChild>
+          <Link to={{ pathname: SCORECARD_PATH, search: params.toString() }}>
+            <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Back to scorecard
+          </Link>
+        </Button>
+      }
+    >
+      <VisualizationReport month={month} />
+    </PageShell>
+  );
 };

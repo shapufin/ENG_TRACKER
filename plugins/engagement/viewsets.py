@@ -11,7 +11,6 @@ from datetime import date
 
 from dateutil.relativedelta import relativedelta
 from django.contrib.auth import get_user_model
-from django.db.models import Q
 from django.http import HttpResponse
 from core.utils.metrics_freeze import is_frozen
 from rest_framework import viewsets, status
@@ -21,19 +20,16 @@ from rest_framework.response import Response
 from core.mixins.permissions import PluginPermissionMixin
 
 from .excel_export import build_workbook_bytes
-from .models import TLApprovalMetric
 from .pdf_export import build_report_pdf
 from .serializers import TLApprovalMetricSerializer
 from .services import (
-    leader_team_pairs,
     ReadScope,
     _now,
     aggregate_rows,
-    compute_tl_metric,
     ensure_current_month_snapshots,
-    member_sets_for,
     monthly_rollup,
-    stale_snapshot_ids,
+    refresh_snapshots,
+    reportable_metrics,
 )
 from core.utils.timezone_local import business_today
 
@@ -75,10 +71,7 @@ class TLEngagementMetricsViewSet(PluginPermissionMixin, viewsets.ViewSet):
         # refreshed, so showing them would present numbers that can silently age.
         # Empty snapshots carry no members and no requests and are never served. A leader
         # whose team has moved away still sees the decisions they made there (owner rule).
-        qs = TLApprovalMetric.objects.select_related('leader', 'team').filter(
-            Q(team_size__gt=0) | Q(active_submitters__gt=0),
-            leader__is_active=True,
-        )
+        qs = reportable_metrics()
         user = request.user
         if user.is_staff or user.is_superuser:
             ensure_current_month_snapshots(scope=self._scope())
@@ -90,55 +83,7 @@ class TLEngagementMetricsViewSet(PluginPermissionMixin, viewsets.ViewSet):
         return qs.filter(leader=user)
 
     def _refresh(self, rows):
-        """Recompute stale snapshots in place before serving them.
-
-        Unfrozen snapshots whose leader no longer manages any active member in
-        that team are deleted instead of keeping empty rows. Frozen snapshots
-        lazily record `manager_changed_at` if signals were bypassed.
-        Returns (rows, refreshed).
-        """
-        rows = list(rows)
-        if not rows:
-            return [], False
-        scope = self._scope()
-        stale = stale_snapshot_ids(rows, scope)
-        members = member_sets_for(rows, scope)
-        now = _now()
-        today = business_today()
-        fresh = []
-        delete_pks, stamp_pks, clear_pks = [], [], []
-        pair_cache = {}
-
-        def keeps_decisions(row):
-            # A memberless team stays while the leader's own decisions (owner rule) still
-            # put it in their team set for that month; otherwise it would be deleted and
-            # recreated on every read.
-            key = (row.leader_id, row.month)
-            if key not in pair_cache:
-                pair_cache[key] = {t.id for _, t in leader_team_pairs([row.leader_id], scope, row.month)}
-            return row.team_id in pair_cache[key]
-        for row in rows:
-            has_members = bool(members.get((row.leader_id, row.team_id))) if row.team_id is not None else True
-            if row.pk in stale:
-                if not has_members and not keeps_decisions(row):
-                    delete_pks.append(row.pk)
-                    continue
-                row = compute_tl_metric(row.leader, row.team, row.month, scope)
-            elif row.team_id is not None and row.team.is_active and is_frozen(row.month, row.computed_at, now):
-                if not has_members and row.manager_changed_at is None:
-                    row.manager_changed_at = today
-                    stamp_pks.append(row.pk)
-                elif has_members and row.manager_changed_at is not None:
-                    row.manager_changed_at = None
-                    clear_pks.append(row.pk)
-            fresh.append(row)
-        if delete_pks:
-            TLApprovalMetric.objects.filter(pk__in=delete_pks).delete()
-        if stamp_pks:
-            TLApprovalMetric.objects.filter(pk__in=stamp_pks).update(manager_changed_at=today)
-        if clear_pks:
-            TLApprovalMetric.objects.filter(pk__in=clear_pks).update(manager_changed_at=None)
-        return fresh, bool(stale)
+        return refresh_snapshots(rows, self._scope(), now=_now(), today=business_today())
 
     def _ensure_fresh(self, rows):
         return self._refresh(rows)[0]

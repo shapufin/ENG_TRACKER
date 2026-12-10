@@ -38,9 +38,12 @@ cadence meetings held vs **expected** (computed from the assignment's active win
 inside the year — `max(effective_from, Jan 1)` → `min(effective_to, Dec 31, today)`;
 weekly→⌈days/7⌉, biweekly→⌈days/14⌉, monthly→months touched), coverage %, the meeting
 rows, and both EPR participations. Readable by the assigned Line Manager, the owning HBPR and
-staff; the action consumes the viewset's scoped queryset **without** the `?year=` row
-filter (it collides with `reporting_year` and would drop every cadence row —
-`_scoped_queryset` exists for exactly this).
+staff; for an HBPR viewer, both `year-end-pack` and scorecard exports require
+`effective_from <= today()`, an active Line Manager, and `is_hbpr(user)` still true
+(matching `_scoped_queryset`, so former HBPRs whose role was removed and future-dated
+assignments do not have read access). The action consumes the viewset's scoped queryset
+**without** the `?year=` row filter (it collides with `reporting_year` and would drop
+every cadence row — `_scoped_queryset` exists for exactly this).
 
 **Employee EPR stage evidence** — `EPRStageRecord` (one per cycle+stage, `summary`
 required, `reference_url` for the review artifact e.g. Workday, `recorded_by`,

@@ -1,13 +1,6 @@
-import React, { useId } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
-import {
-  CalendarClock,
-  CheckCircle2,
-  Hourglass,
-  TriangleAlert,
-  Users,
-  UsersRound,
-} from "lucide-react";
+import { CalendarClock, CheckCircle2, Hourglass, Users } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { InfoCallout } from "@/components/ui/InfoCallout";
 import { StatCard } from "@/components/ui/StatCard";
@@ -15,112 +8,130 @@ import { toneSurfaceClass, toneTextClass } from "@/components/ui/tone";
 import type {
   ApprovalEngagementScore,
   EngagementSurveyTeamAverage,
+  EngagementSurveyTeamYearAverage,
   Scorecard,
 } from "../../types/tlScorecard";
+import { ScorecardTrendPlot, type ScorecardTrendPoint } from "./ScorecardTrendPlot";
 import { slaBar, slaTone, slaWell } from "./scorecardMeta";
 
 interface ScorecardOverviewProps {
   scorecard: Scorecard;
   engagement: ApprovalEngagementScore | undefined;
+  engagementTrend?: ScorecardTrendPoint[];
   survey: EngagementSurveyTeamAverage | undefined;
+  surveyPeriod?: string;
+  surveyPending?: boolean;
+  surveyFailed?: boolean;
+  annualSurvey?: { year: number; result?: EngagementSurveyTeamYearAverage; failed: boolean };
 }
+
+const PULSE_STATUS = {
+  loading: "Loading survey results…",
+  empty: "No responses for this period",
+  suppressed: "Result withheld to protect respondent privacy",
+  failed: "Could not load survey results",
+};
+
+const PulseReading = ({
+  title,
+  score,
+  count,
+  status,
+}: {
+  title: string;
+  score?: number | null;
+  count?: number | null;
+  status: keyof typeof PULSE_STATUS;
+}) => (
+  <InfoCallout
+    tone={score == null ? "info" : score >= 8.5 ? "success" : "warning"}
+    className="mt-3"
+    label={title}
+    value={score == null ? undefined : `${score.toFixed(1)}/10`}
+  >
+    <span role="status" className="text-muted-foreground text-xs">
+      {score == null ? PULSE_STATUS[status] : `${count} responses`}
+    </span>
+  </InfoCallout>
+);
 
 /** Uppercase micro-label shared by every scorecard metric card. */
 const MICRO_LABEL = "font-semibold uppercase tracking-wider";
 
-/**
- * Small engagement ring: the score (0-10) as a 0-100% arc. Decorative. The
- * numeric score next to it carries the meaning, so this is aria-hidden.
- */
-const EngagementRing: React.FC<{ score: number | null | undefined }> = ({ score }) => {
-  const pct = score != null ? Math.min(100, Math.max(0, score * 10)) : 0;
-  const R = 26;
-  const C = 2 * Math.PI * R;
-  const gradientId = useId();
-  return (
-    <div
-      aria-hidden="true"
-      className="relative flex h-16 w-16 shrink-0 items-center justify-center"
-    >
-      <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="hsl(var(--primary))" />
-            <stop offset="100%" stopColor="hsl(var(--chart-2))" />
-          </linearGradient>
-        </defs>
-        <circle cx="32" cy="32" r={R} fill="transparent" strokeWidth="7" className="stroke-muted" />
-        <circle
-          cx="32"
-          cy="32"
-          r={R}
-          fill="transparent"
-          strokeWidth="7"
-          strokeLinecap="round"
-          stroke={`url(#${gradientId})`}
-          className="transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
-          strokeDasharray={C}
-          strokeDashoffset={C * (1 - pct / 100)}
-        />
-      </svg>
-      <span className="text-muted-foreground absolute text-xs font-bold">{Math.round(pct)}%</span>
-    </div>
-  );
-};
+const ENGAGEMENT_COMPONENTS = [
+  { key: "score_speed", label: "On-time decisions", weight: 40 },
+  { key: "score_approval_rate", label: "Approval rate", weight: 20 },
+  { key: "score_responsiveness", label: "Responsiveness", weight: 20 },
+  { key: "score_consistency", label: "Consistency", weight: 20 },
+] as const;
 
-/** Junior/mid/senior/unset headcount as a segmented meter with a legend. */
-const SeniorityMeter: React.FC<{ junior: number; mid: number; senior: number; unset: number }> = ({
-  junior,
-  mid,
-  senior,
-  unset,
-}) => {
-  const total = junior + mid + senior + unset;
+function SeniorityMix({ junior, mid, senior, unset }: Scorecard["seniority"]) {
   const segments = [
-    { count: junior, label: "Junior", fill: "bg-tone-info-text" },
-    { count: mid, label: "Mid", fill: "bg-tone-accent-text" },
-    { count: senior, label: "Senior", fill: "bg-tone-success-text" },
-    { count: unset, label: "Unset", fill: "bg-muted-foreground/40" },
-  ];
+    { count: junior, label: "Junior", stroke: "stroke-tone-info-text" },
+    { count: mid, label: "Mid", stroke: "stroke-tone-accent-text" },
+    { count: senior, label: "Senior", stroke: "stroke-tone-success-text" },
+    { count: unset, label: "Unset", stroke: "stroke-muted-foreground" },
+  ].filter(({ count }) => count > 0);
+  const total = segments.reduce((sum, { count }) => sum + count, 0);
+
+  if (!total)
+    return <p className="text-muted-foreground text-sm">No seniority data for this team</p>;
+
   return (
-    <div>
-      <div
-        role="img"
-        aria-label={`Junior ${junior}, mid ${mid}, senior ${senior}, unset ${unset}`}
-        title={`Junior ${junior} · Mid ${mid} · Senior ${senior} · Unset ${unset}`}
-        className="bg-muted flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full"
-      >
-        {segments.map(
-          (s) =>
-            s.count > 0 && (
-              <div
-                key={s.label}
-                className={s.fill}
-                style={{ width: `${total > 0 ? (s.count / total) * 100 : 0}%` }}
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className="relative grid size-24 shrink-0 place-items-center">
+        <svg
+          viewBox="0 0 96 96"
+          className="absolute inset-0 size-full -rotate-90"
+          aria-hidden="true"
+        >
+          {segments.map(({ count, label, stroke }, index) => {
+            const start = segments.slice(0, index).reduce((sum, segment) => sum + segment.count, 0);
+            return (
+              <circle
+                key={label}
+                cx="48"
+                cy="48"
+                r="40"
+                pathLength={total}
+                fill="none"
+                strokeWidth="10"
+                strokeDasharray={count + " " + total}
+                strokeDashoffset={-start}
+                className={stroke}
               />
-            )
-        )}
+            );
+          })}
+        </svg>
+        <p className="text-center font-mono text-xl font-semibold tabular-nums">
+          {total}
+          <span className="text-muted-foreground block font-sans text-xs font-normal">people</span>
+        </p>
       </div>
-      <div className="text-muted-foreground mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-        {segments.map((s) => (
-          <span key={s.label} className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${s.fill}`} />
-            {s.count} {s.label}
-            <span className="text-muted-foreground/70 tabular-nums">
-              ({total > 0 ? Math.round((s.count / total) * 100) : 0}%)
+      <ul className="min-w-28 flex-1 space-y-1.5 text-sm">
+        {segments.map(({ count, label }) => (
+          <li key={label} className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">{label}</span>
+            <span className="font-mono tabular-nums">
+              {count} ({Math.round((100 * count) / total)}%)
             </span>
-          </span>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
-};
+}
 
 /** Headline SLA metrics, grouped so each card answers a decision, not a KPI wall. */
 export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
   scorecard,
   engagement,
+  engagementTrend,
   survey,
+  surveyPeriod,
+  surveyPending,
+  surveyFailed,
+  annualSurvey,
 }) => {
   const { leave, overtime, team_size, seniority, targets } = scorecard;
   return (
@@ -128,7 +139,7 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Leave decided within 2 business days"
-          labelClassName={MICRO_LABEL}
+          labelClassName={MICRO_LABEL + " leading-snug break-words whitespace-normal"}
           value={leave.pct_within_2_days !== null ? `${leave.pct_within_2_days}%` : "—"}
           icon={CheckCircle2}
           iconWellClass={slaWell(leave.pct_within_2_days)}
@@ -146,7 +157,7 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
         />
         <StatCard
           label="Pending leave at month-end"
-          labelClassName={MICRO_LABEL}
+          labelClassName={MICRO_LABEL + " leading-snug break-words whitespace-normal"}
           value={leave.pending_at_month_end}
           icon={Hourglass}
           iconWellClass={`border ${
@@ -162,7 +173,7 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
         />
         <StatCard
           label="Overtime decided within 2 working days"
-          labelClassName={MICRO_LABEL}
+          labelClassName={MICRO_LABEL + " leading-snug break-words whitespace-normal"}
           value={overtime.pct_within_sla != null ? `${overtime.pct_within_sla}%` : "—"}
           icon={CalendarClock}
           iconWellClass={slaWell(overtime.pct_within_sla ?? null, targets?.ot_within_sla_pct)}
@@ -181,12 +192,16 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
                 ? `${overtime.within_sla} of ${overtime.decided_count} decided in time · average ${overtime.avg_turnaround_days}d`
                 : `${overtime.decided_count} requests submitted this month · average ${overtime.avg_turnaround_days}d`
           }
-          progressPercent={overtime.pct_within_sla ?? undefined}
-          progressColorClass={slaBar(overtime.pct_within_sla ?? null, targets?.ot_within_sla_pct)}
+          progressDisplay="ring"
+          progressPercent={
+            overtime.pct_within_sla != null && targets?.ot_within_sla_pct
+              ? (100 * overtime.pct_within_sla) / targets.ot_within_sla_pct
+              : undefined
+          }
         />
         <StatCard
           label="Team size"
-          labelClassName={MICRO_LABEL}
+          labelClassName={MICRO_LABEL + " leading-snug break-words whitespace-normal"}
           value={team_size}
           icon={Users}
           iconWellClass={`border ${toneSurfaceClass.accent}`}
@@ -205,101 +220,106 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
         />
       </div>
 
-      <section aria-labelledby="tl-attrition-engagement">
-        <h2
-          id="tl-attrition-engagement"
-          className="text-foreground text-base font-bold tracking-tight"
-        >
-          Attrition &amp; Engagement
-        </h2>
-        <GlassCard animateOnMount={false} className="mt-2">
-          <div className="divide-line-subtle grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-            <div className="p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className={`text-muted-foreground text-xs ${MICRO_LABEL}`}>
-                    Approval engagement (automated)
-                  </p>
-                  <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
-                    {engagement?.engagement_score != null ? (
-                      `${(engagement.engagement_score / 10).toFixed(1)}/10`
-                    ) : (
-                      <span className="text-muted-foreground font-normal">—</span>
-                    )}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Built from on-time decisions (40%), approval rate (20%), responsiveness (20%)
-                    and consistency (20%).
-                  </p>
-                </div>
-                <EngagementRing score={engagement?.engagement_score} />
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <GlassCard animateOnMount={false} className="min-w-0">
+          <section aria-labelledby="tl-approval-engagement">
+            <h2
+              id="tl-approval-engagement"
+              className="bg-muted/40 border-border border-b px-4 py-3 text-sm font-semibold"
+            >
+              Approval engagement (automated)
+            </h2>
+            <div className="p-4">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <p className="font-mono text-2xl font-bold tabular-nums">
+                  {engagement?.engagement_score == null
+                    ? "—"
+                    : (engagement.engagement_score / 10).toFixed(1) + "/10"}
+                </p>
+                <p className="text-muted-foreground text-xs">Approval score</p>
               </div>
-              {survey?.average_score != null ? (
-                <InfoCallout
-                  tone={survey.average_score >= 8.5 ? "success" : "warning"}
-                  className="mt-3"
-                  label={`Sentiment score (pulse survey) · ${survey.response_count} response(s)`}
-                  value={`${survey.average_score.toFixed(1)}/10`}
+              {engagementTrend?.length ? (
+                <ScorecardTrendPlot
+                  label="Approval engagement over six months"
+                  points={engagementTrend.map((point) => ({
+                    ...point,
+                    value: point.value == null ? null : Number((point.value / 10).toFixed(1)),
+                  }))}
+                  maximum={10}
+                  unit="/10"
                 />
-              ) : (
-                <InfoCallout
-                  tone="warning"
-                  className="mt-3"
-                  label="No pulse-survey responses yet this period"
-                  icon={<TriangleAlert className="h-4 w-4" aria-hidden="true" />}
+              ) : null}
+              <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+                {ENGAGEMENT_COMPONENTS.map(({ key, label, weight }) => {
+                  const value = engagement?.[key];
+                  return (
+                    <div
+                      key={key}
+                      className="border-border bg-muted/40 flex flex-wrap justify-between gap-x-2 gap-y-1 rounded-lg border p-2 text-xs"
+                    >
+                      <dt className="text-muted-foreground">
+                        {label} ({weight}%)
+                      </dt>
+                      <dd className="font-mono font-medium tabular-nums">
+                        {value == null ? "—" : value + "%"}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <PulseReading
+                title={`Monthly pulse survey${surveyPeriod ? ` · ${surveyPeriod}` : ""}`}
+                score={surveyFailed ? undefined : survey?.average_score}
+                count={survey?.response_count}
+                status={
+                  surveyFailed
+                    ? "failed"
+                    : surveyPending
+                      ? "loading"
+                      : survey?.response_count
+                        ? "suppressed"
+                        : "empty"
+                }
+              />
+              {annualSurvey && (
+                <PulseReading
+                  title={`Annual pulse survey · ${annualSurvey.year}`}
+                  score={annualSurvey.failed ? undefined : annualSurvey.result?.average_score}
+                  count={annualSurvey.result?.response_count}
+                  status={
+                    annualSurvey.failed
+                      ? "failed"
+                      : annualSurvey.result?.state === "suppressed"
+                        ? "suppressed"
+                        : annualSurvey.result
+                          ? "empty"
+                          : "loading"
+                  }
                 />
               )}
-              <div className="border-line-subtle mt-3 flex items-center justify-between gap-2 border-t pt-2">
-                <Link
-                  to="/engagement/metrics"
-                  className="text-primary inline-flex min-h-6 items-center text-xs font-medium hover:underline"
-                >
-                  View full engagement metrics →
-                </Link>
-              </div>
+              <Link
+                to="/engagement/metrics"
+                className="text-primary mt-3 inline-flex min-h-6 items-center text-xs font-medium hover:underline"
+              >
+                View full engagement metrics →
+              </Link>
             </div>
-
-            <div className="p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className={`text-muted-foreground text-xs ${MICRO_LABEL}`}>
-                    Junior / mid / senior ratio
-                  </p>
-                  <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
-                    {seniority.junior} / {seniority.mid} / {seniority.senior}
-                    {seniority.unset > 0 && (
-                      <span className="border-line-subtle bg-muted text-muted-foreground ml-2 rounded-full border px-2 py-0.5 align-middle font-sans text-xs font-semibold">
-                        {seniority.unset} unset
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <UsersRound className="text-tone-accent-text h-8 w-8 shrink-0" aria-hidden="true" />
-              </div>
-              <div className="mt-4">
-                <SeniorityMeter
-                  junior={seniority.junior}
-                  mid={seniority.mid}
-                  senior={seniority.senior}
-                  unset={seniority.unset}
-                />
-              </div>
-              <p className="text-muted-foreground mt-4 text-xs">
-                Certification achievement is tracked on the Skills Matrix but not yet aggregated
-                here.
-              </p>
-              <div className="border-line-subtle mt-3 flex items-center justify-between gap-2 border-t pt-2">
-                <Link
-                  to="/skills"
-                  className="text-primary inline-flex min-h-6 items-center text-xs font-medium hover:underline"
-                >
-                  View Skills Matrix →
-                </Link>
-              </div>
-            </div>
-          </div>
+          </section>
         </GlassCard>
-      </section>
+        <GlassCard animateOnMount={false} className="min-w-0">
+          <section aria-labelledby="tl-seniority-mix">
+            <h2
+              id="tl-seniority-mix"
+              className="bg-muted/40 border-border border-b px-4 py-3 text-sm font-semibold"
+            >
+              Seniority mix
+            </h2>
+            <div className="p-4">
+              <SeniorityMix {...seniority} />
+            </div>
+          </section>
+        </GlassCard>
+      </div>
     </>
   );
 };

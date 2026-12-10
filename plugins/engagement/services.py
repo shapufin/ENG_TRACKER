@@ -827,6 +827,63 @@ def stale_snapshot_ids(rows, scope=None):
     return stale
 
 
+def reportable_metrics():
+    """Snapshots eligible for Engagement reads before viewer and period filters."""
+    return TLApprovalMetric.objects.select_related('leader', 'team').filter(
+        Q(team_size__gt=0) | Q(active_submitters__gt=0),
+        leader__is_active=True,
+    )
+
+
+def refresh_snapshots(rows, scope, *, now, today):
+    """Recompute stale snapshots in place before serving them.
+
+    Unfrozen snapshots whose leader no longer manages any active member in
+    that team are deleted instead of keeping empty rows. Frozen snapshots
+    lazily record `manager_changed_at` if signals were bypassed.
+    Returns (rows, refreshed).
+    """
+    rows = list(rows)
+    if not rows:
+        return [], False
+    stale = stale_snapshot_ids(rows, scope)
+    members = member_sets_for(rows, scope)
+    fresh = []
+    delete_pks, stamp_pks, clear_pks = [], [], []
+    pair_cache = {}
+
+    def keeps_decisions(row):
+        # A memberless team stays while the leader's own decisions (owner rule) still
+        # put it in their team set for that month; otherwise it would be deleted and
+        # recreated on every read.
+        key = (row.leader_id, row.month)
+        if key not in pair_cache:
+            pair_cache[key] = {t.id for _, t in leader_team_pairs([row.leader_id], scope, row.month)}
+        return row.team_id in pair_cache[key]
+    for row in rows:
+        has_members = bool(members.get((row.leader_id, row.team_id))) if row.team_id is not None else True
+        if row.pk in stale:
+            if not has_members and not keeps_decisions(row):
+                delete_pks.append(row.pk)
+                continue
+            row = compute_tl_metric(row.leader, row.team, row.month, scope)
+        elif row.team_id is not None and row.team.is_active and is_frozen(row.month, row.computed_at, now):
+            if not has_members and row.manager_changed_at is None:
+                row.manager_changed_at = today
+                stamp_pks.append(row.pk)
+            elif has_members and row.manager_changed_at is not None:
+                row.manager_changed_at = None
+                clear_pks.append(row.pk)
+        fresh.append(row)
+    if delete_pks:
+        TLApprovalMetric.objects.filter(pk__in=delete_pks).delete()
+    if stamp_pks:
+        TLApprovalMetric.objects.filter(pk__in=stamp_pks).update(manager_changed_at=today)
+    if clear_pks:
+        TLApprovalMetric.objects.filter(pk__in=clear_pks).update(manager_changed_at=None)
+    return fresh, bool(stale)
+
+
 def is_stale(snapshot):
     return snapshot.pk in stale_snapshot_ids([snapshot])
 

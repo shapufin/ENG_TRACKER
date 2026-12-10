@@ -1,11 +1,75 @@
-"""The TL scorecard KPI rows and their status, shared by the XLSX Summary and the PDF cover.
+"""Authorized report data and presentation shared by the XLSX and PDF exports."""
+from __future__ import annotations
 
-Both report builders import from here so a number can never be green in one
-file and amber in the other.
-"""
+from dataclasses import dataclass, field
 from datetime import date
+from typing import TYPE_CHECKING
 
 from .services import PROMOTION_TARGET_PCT
+
+if TYPE_CHECKING:
+    from plugins.engagement.report_provider import TeamEngagementReport
+
+
+@dataclass(frozen=True)
+class ScorecardReport:
+    period_label: str
+    summary: dict | None
+    governance: dict = field(default_factory=dict)
+    trend: list[dict] = field(default_factory=list)
+    epr: dict | None = None
+    hbpr_evidence: list[dict] = field(default_factory=list)
+    leader_name: str = ''
+    generated_by: str = ''
+    include_restricted: bool = True
+    is_year: bool = False
+    incomplete_evidence: bool = False
+    observed_on: date | None = None
+    engagement: TeamEngagementReport | None = None
+    engagement_unavailable: str = ''
+
+    def summary_rows(self) -> list[dict]:
+        if self.summary is None:
+            return []
+        return kpi_rows(self.summary, include_restricted=self.include_restricted, is_year=self.is_year)
+
+    @property
+    def summary_note(self):
+        if self.summary is None:
+            return 'No eligible reporting months.'
+        if self.incomplete_evidence:
+            return 'Some annual metrics are unavailable because frozen months lack the required evidence.'
+        return ''
+
+    @property
+    def observation_note(self):
+        if self.is_year and self.observed_on is not None:
+            return f'Idle, PIP, absence and escalation counts observed on {self.observed_on:%d %b %Y}.'
+        return ''
+
+    @property
+    def engagement_rows(self):
+        totals = self.engagement.totals if self.engagement is not None else None
+        if totals is None:
+            return ()
+        return (
+            ('Requests decided', totals.decided, 'count'),
+            ('Requests approved', totals.approved, 'count'),
+            ('Decisions eligible for SLA', totals.judgeable, 'count'),
+            ('Decisions within SLA', totals.on_time, 'count'),
+            ('Decisions within SLA (%)', totals.on_time_pct, 'pct'),
+        )
+
+    @property
+    def engagement_note(self):
+        status = self.engagement.status if self.engagement is not None else self.engagement_unavailable
+        return {
+            'absent': 'Engagement provider is missing.',
+            'disabled': 'Engagement plugin is disabled.',
+            'denied': 'Engagement totals are restricted for this report.',
+            'failed': 'Engagement totals could not be loaded.',
+            'no_data': 'No eligible Engagement data for this period.',
+        }.get(status, '')
 
 # Fallback targets, used only when a scorecard carries no `targets`. Live exports read the viewer's
 # targets from the scorecard payload (services.SCORECARD_TARGETS_BY_ROLE):
@@ -64,7 +128,7 @@ def reviews_target(month: str | None, targets: dict | None = None) -> int:
     return per_year * date.fromisoformat(month).month // 12
 
 
-def kpi_rows(scorecard, *, include_restricted=True) -> list[dict]:
+def kpi_rows(scorecard, *, include_restricted=True, is_year=False) -> list[dict]:
     """Area | Metric | Value | Target | Status rows, in display order.
 
     ``kind`` tells the builders how to format ``value`` and ``target``:
@@ -73,9 +137,10 @@ def kpi_rows(scorecard, *, include_restricted=True) -> list[dict]:
     ``include_restricted=False`` drops the Leave, Overtime and Onboarding rows for a
     viewer those surfaces are denied to (HBPR-only).
     """
-    leave = scorecard['leave']
-    meetings = scorecard['meetings']
-    promotion = scorecard['promotion']
+    leave = scorecard.get('leave', {})
+    overtime = scorecard.get('overtime', {})
+    meetings = scorecard.get('meetings', {})
+    promotion = scorecard.get('promotion', {})
     targets = scorecard.get('targets') or TARGETS
     reviews_goal = reviews_target(scorecard.get('month'), targets)
     pip_pending = scorecard['pip']['pending_approval_count']
@@ -94,18 +159,24 @@ def kpi_rows(scorecard, *, include_restricted=True) -> list[dict]:
         }
 
     onboarding_pct = meetings.get('onboarding_pct')
+    pending_label = 'Pending leave at month-end'
+    if is_year:
+        cutoff = date.fromisoformat(scorecard['month']).strftime('%b %Y')
+        pending_label = (f'Pending leave at {cutoff} close' if scorecard.get('frozen')
+                         else f'Open leave submitted through {cutoff}')
+
     rows = [
-        row('Leave', 'Leave decided within 2 business days', leave['pct_within_2_days'], 'pct'),
-        row('Leave', 'Pending leave at month-end', leave['pending_at_month_end'], 'count'),
-        row('Overtime', 'OT approval turnaround (days)', scorecard['overtime']['avg_turnaround_days'], 'num'),
-        row('Overtime', 'OT decided within 2 working days', scorecard['overtime'].get('pct_within_sla'),
+        row('Leave', 'Leave decided within 2 business days', leave.get('pct_within_2_days'), 'pct'),
+        row('Leave', pending_label, leave.get('pending_at_month_end'), 'count'),
+        row('Overtime', 'OT approval turnaround (days)', overtime.get('avg_turnaround_days'), 'num'),
+        row('Overtime', 'OT decided within 2 working days', overtime.get('pct_within_sla'),
             'pct', targets.get('ot_within_sla_pct', TARGETS['ot_within_sla_pct'])),
-        row('Meetings', '1:1 compliance', meetings['one_on_one_compliance_pct'], 'pct',
+        row('Meetings', '1:1 compliance', meetings.get('one_on_one_compliance_pct'), 'pct',
             targets['one_on_one_pct']),
         row('Meetings', 'Onboarding 1-on-1s within 14 days', onboarding_pct, 'pct',
             TARGETS['onboarding_pct'] if onboarding_pct is not None else None),
-        row('Meetings', 'Manager syncs', meetings['tl_sync_count'], 'count'),
-        row('Meetings', 'Team meetings with HRBP', meetings['team_meetings_with_hrbp'], 'count'),
+        row('Meetings', 'Manager syncs', meetings.get('tl_sync_count'), 'count'),
+        row('Meetings', 'Team meetings with HRBP', meetings.get('team_meetings_with_hrbp'), 'count'),
         row('Reviews', f'Management reviews (YTD, pro-rata of {targets["reviews_per_year"]}/year)',
             reviews, 'count', reviews_goal),
         row('Governance', 'Open idle flags', scorecard['idle']['open_count'], 'count'),
@@ -113,7 +184,8 @@ def kpi_rows(scorecard, *, include_restricted=True) -> list[dict]:
             TARGETS['absences_breached']),
         row('Governance', 'PIPs pending HR approval', pip_pending, 'count',
             TARGETS['pip_pending'], target_nonzero=WATCH),
-        row('Promotion', 'Promotion ratio', promotion['promoted_pct'], 'pct',
+        row('Promotion', 'Promotion ratio (calendar year)' if is_year else 'Promotion ratio',
+            promotion.get('promoted_pct'), 'pct',
             targets['promotion_pct']),
         row('Risk', 'Escalation risks', escalations, 'count', TARGETS['escalations']),
     ]

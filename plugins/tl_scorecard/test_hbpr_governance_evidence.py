@@ -596,3 +596,105 @@ class EvidenceLeaderNameTests(EvidenceBase):
         rows = response.data['results'] if isinstance(response.data, dict) else response.data
         by_id = {r['id']: r for r in rows}
         self.assertEqual(by_id[row.id]['albanian_tl_name'], 'Aldair Xhexhili')
+
+class AnnualEvidenceReassignmentTests(EvidenceBase):
+    def test_annual_pack_and_renderers_respect_assignment_and_reporting_periods(self):
+        from io import BytesIO
+        from unittest.mock import patch
+
+        from openpyxl import load_workbook
+        from pypdf import PdfReader
+
+        from apps.users.services.hbpr_assignments import reassign_assignment
+        from .pdf_export import build_scorecard_pdf
+        from .viewsets import TLScorecardViewSet
+
+        year = self.today.year - 2
+        successor = _make_user('annual_evidence_successor')
+        assign_role(successor, 'hbpr')
+        replacement = reassign_assignment(
+            albanian_tl=self.tl, new_hbpr=successor, cadence='weekly',
+            effective_from=date(year, 7, 1), actor=self.staff,
+        )
+        for assignment, kind, occurred, reporting_year, text in (
+            (self.assignment, 'cadence_meeting', date(year, 6, 30), None, 'Previous cadence'),
+            (replacement, 'cadence_meeting', date(year, 7, 1), None, 'Replacement cadence'),
+            (replacement, 'epr_year_end', date(year + 1, 1, 5), year, 'Late completion'),
+            (replacement, 'epr_mid_year', date(year, 8, 1), year + 1, 'Different reporting year'),
+            (self.assignment, 'cadence_meeting', date(year - 1, 11, 1), None, 'Different calendar year'),
+        ):
+            HbprGovernanceEvidence.objects.create(
+                assignment=assignment, kind=kind, occurred_on=occurred,
+                reporting_year=reporting_year, shared_summary=text, recorded_by=self.tl,
+            )
+
+        for viewer, expected in (
+            (self.hbpr, ['Previous cadence']),
+            (successor, ['Replacement cadence']),
+            (self.tl, ['Previous cadence', 'Replacement cadence']),
+            (self.staff, ['Previous cadence', 'Replacement cadence']),
+            (self.other_tl, []),
+        ):
+            for assignment, label in (
+                (self.assignment, 'Previous cadence'), (replacement, 'Replacement cadence'),
+            ):
+                with self.subTest(viewer=viewer.username, assignment=assignment.pk):
+                    pack = self.call(
+                        'year_end_pack', viewer, method='get',
+                        data={'assignment': assignment.id, 'year': year},
+                    )
+                    if label not in expected:
+                        self.assertEqual(pack.status_code, 403)
+                        continue
+                    self.assertEqual(pack.status_code, 200, pack.data)
+                    self.assertEqual([r['shared_summary'] for r in pack.data['meetings']], [label])
+                    self.assertIsNone(pack.data['epr_mid_year'])
+                    if assignment == replacement:
+                        self.assertEqual(pack.data['epr_year_end']['shared_summary'], 'Late completion')
+
+            for file_format in ('xlsx', 'pdf'):
+                with self.subTest(viewer=viewer.username, file_format=file_format):
+                    request = self.factory.get('/x/', {
+                        'leader_id': self.tl.id, 'scope': 'year', 'month': f'{year}-01-01',
+                        'file_format': file_format,
+                    })
+                    force_authenticate(request, user=viewer)
+                    with patch(
+                        'plugins.tl_scorecard.viewsets.scorecard.build_scorecard_pdf',
+                        wraps=build_scorecard_pdf,
+                    ) as render_pdf:
+                        response = TLScorecardViewSet.as_view({'get': 'export'})(request)
+                    # The old HBPR retains their direct pack, while scorecard export
+                    # continues to require current subject access.
+                    if viewer in (self.hbpr, self.other_tl):
+                        self.assertEqual(response.status_code, 403)
+                        render_pdf.assert_not_called()
+                        continue
+                    self.assertEqual(response.status_code, 200)
+                    if file_format == 'pdf':
+                        payload = render_pdf.call_args.args[0]
+                        values = {row['shared_summary'] for row in payload.hbpr_evidence}
+                        text = ' '.join(
+                            page.extract_text() for page in PdfReader(BytesIO(response.content)).pages
+                        )
+                        for label in expected + ['Late completion']:
+                            self.assertIn(label, text)
+                        if viewer == successor:
+                            self.assertNotIn('Previous cadence', text)
+                    else:
+                        workbook = load_workbook(BytesIO(response.content), read_only=True)
+                        values = {cell for row in workbook['HBPR partnership log'].values for cell in row}
+                        workbook.close()
+                    self.assertTrue(set(expected + ['Late completion']) <= values, values)
+                    self.assertFalse({'Different reporting year', 'Different calendar year'} & values)
+                    if viewer == successor:
+                        self.assertNotIn('Previous cadence', values)
+
+    def test_future_assignment_owner_cannot_read_direct_pack(self):
+        self.assignment.effective_from = self.today + timedelta(days=1)
+        self.assignment.save(update_fields=['effective_from'])
+        pack = self.call(
+            'year_end_pack', self.hbpr, method='get',
+            data={'assignment': self.assignment.id, 'year': self.today.year},
+        )
+        self.assertEqual(pack.status_code, 403)

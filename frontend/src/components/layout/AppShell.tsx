@@ -180,7 +180,7 @@ export const AppShell = React.memo(() => {
           </div>
         </div>
         <MainContentTransition
-          pathname={location.pathname}
+          pathname={location.state?.backgroundPathname ?? location.pathname}
           className={isCalendar ? "flex h-full min-h-0 flex-col" : "h-full"}
           fill={isCalendar}
         >

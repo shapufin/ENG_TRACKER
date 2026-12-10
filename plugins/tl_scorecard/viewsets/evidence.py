@@ -1,11 +1,13 @@
 """HBPR <-> Line Manager governance evidence."""
 
+from django.db.models import OuterRef, Q, Subquery
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
+from apps.users.services.hbpr_assignments import today
 from apps.users.services.hbpr_scope import is_hbpr
 from core.mixins.permissions import PluginPermissionMixin
 
@@ -16,7 +18,7 @@ from ..models import (
 from ..serializers import (
     HbprGovernanceEvidenceSerializer,
 )
-from ..services import build_year_end_pack
+from ..services import build_year_end_pack, evidence_for_reporting_year
 from core.mixins.permissions import is_staff_user
 
 
@@ -35,8 +37,6 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         """Role-scoped evidence rows, before any `?kind/year/leader` row
         filters — the year-end pack consumes this directly so its own
         `?year=` can't collide with the list's `reporting_year` filter."""
-        from django.db.models import OuterRef, Subquery
-
         qs = HbprGovernanceEvidence.objects.select_related(
             'assignment__hbpr', 'assignment__albanian_tl', 'recorded_by', 'updated_by',
         )
@@ -51,8 +51,6 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         )
         user = self.request.user
         if not is_staff_user(user):
-            from apps.users.services.hbpr_assignments import today
-
             if is_hbpr(user):
                 # An HBPR reads evidence for the assignments they own, current
                 # and historical (an ended assignment's evidence is still theirs)
@@ -71,8 +69,6 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         return qs
 
     def get_queryset(self):
-        from django.db.models import Q
-
         qs = self._scoped_queryset()
         params = self.request.query_params
         kind = params.get('kind')
@@ -93,9 +89,7 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
                 py = int(period_year)
             except ValueError:
                 raise ValidationError({'period_year': 'period_year must be an integer.'})
-            qs = qs.filter(
-                Q(reporting_year=py) | Q(reporting_year__isnull=True, occurred_on__year=py)
-            )
+            qs = evidence_for_reporting_year(qs, py)
         leader = params.get('leader')
         if leader:
             try:
@@ -155,15 +149,17 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
             raise ValidationError({
                 'detail': 'Query params assignment and year are required integers.',
             })
-        try:
-            assignment = HbprAlbanianTlAssignment.objects.select_related(
-                'hbpr', 'albanian_tl').get(pk=assignment_id)
-        except HbprAlbanianTlAssignment.DoesNotExist:
-            raise PermissionDenied('You cannot read this evidence pack.')
+        if not 1 <= year <= 9999:
+            raise ValidationError({'year': 'year must be between 1 and 9999.'})
+        assignments = HbprAlbanianTlAssignment.objects.select_related('hbpr', 'albanian_tl')
         user = request.user
-        if not is_staff_user(user) and user.id not in (
-            assignment.hbpr_id, assignment.albanian_tl_id
-        ):
+        if not is_staff_user(user):
+            grant = Q(albanian_tl=user)
+            if is_hbpr(user):
+                grant |= Q(hbpr=user, effective_from__lte=today(), albanian_tl__is_active=True)
+            assignments = assignments.filter(grant)
+        assignment = assignments.filter(pk=assignment_id).first()
+        if assignment is None:
             raise PermissionDenied('You cannot read this evidence pack.')
         return Response(
             build_year_end_pack(assignment, year, self._scoped_queryset()))
