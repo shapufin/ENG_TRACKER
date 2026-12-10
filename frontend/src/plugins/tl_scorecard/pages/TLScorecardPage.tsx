@@ -1,5 +1,11 @@
-import React, { useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import React, { Suspense, lazy, useState } from "react";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
+
+const LazyVisualizationPage = lazy(() =>
+  import("./TLScorecardVisualizationPage").then((m) => ({
+    default: m.TLScorecardVisualizationPage,
+  }))
+);
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
@@ -246,6 +252,11 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
       (await tlScorecardService.getEngagementSurveyTeamAverage(month.slice(0, 7))).data,
     enabled: onOverview,
   });
+  const surveyYearQuery = useQuery({
+    queryKey: ["tl-scorecard", "engagement-survey-year-average", year],
+    queryFn: async () => (await tlScorecardService.getEngagementSurveyTeamYearAverage(year)).data,
+    enabled: onOverview && year < currentYear,
+  });
   const escalationsQuery = useQuery({
     queryKey: ["tl-scorecard", "escalations", "self"],
     queryFn: async () => (await tlScorecardService.getEscalations()).data,
@@ -444,6 +455,9 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
           scorecard={scorecard}
           engagement={engagementQuery.data}
           survey={surveyQuery.data}
+          surveyYear={surveyYearQuery.data}
+          surveyYearLoading={surveyYearQuery.isLoading}
+          surveyYearError={surveyYearQuery.isError}
           onOpenTeam={() => setTab("team")}
           progression={
             user && renderProgression ? renderProgression({ tlId: user.id, year }) : null
@@ -529,6 +543,14 @@ interface TLScorecardPageProps {
 
 export const TLScorecardPage: React.FC<TLScorecardPageProps> = ({ renderProgression }) => {
   const { isHBPROnly } = usePermissions();
+  const { pathname, state } = useLocation();
   if (isHBPROnly) return <Navigate to="/hbpr" replace />;
+  if (pathname === "/tl-scorecard/visualize" && state?.backgroundPathname !== "/tl-scorecard") {
+    return (
+      <Suspense fallback={<Skeleton />}>
+        <LazyVisualizationPage />
+      </Suspense>
+    );
+  }
   return <TLScorecardAuthoring renderProgression={renderProgression} />;
 };

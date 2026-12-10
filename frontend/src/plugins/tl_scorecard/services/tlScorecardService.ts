@@ -7,6 +7,7 @@ import type {
   CompleteEprStagePayload,
   EprProgress,
   EngagementSurveyTeamAverage,
+  EngagementSurveyTeamYearAverage,
   EPRCycle,
   EPRStage,
   EPRStageRecord,
@@ -105,6 +106,12 @@ export const tlScorecardService = {
       { params }
     );
   },
+
+  getEngagementSurveyTeamYearAverage: (year: number) =>
+    api.get<EngagementSurveyTeamYearAverage>(
+      `${BASE}/engagement-survey-responses/team-year-average/`,
+      { params: { year } }
+    ),
 
   submitEngagementSurveyResponse: (data: { period: string; score: number }) =>
     api.post(`${BASE}/engagement-survey-responses/`, data),

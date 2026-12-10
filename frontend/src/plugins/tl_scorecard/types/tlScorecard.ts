@@ -127,6 +127,11 @@ export interface EscalationCandidate {
   since: string;
 }
 
+export type EngagementSurveyTeamYearAverage =
+  | { year: number; state: "available"; average_score: number; response_count: number }
+  | { year: number; state: "empty"; average_score: null; response_count: 0 }
+  | { year: number; state: "suppressed"; average_score: null; response_count: null };
+
 export interface EngagementSurveyTeamAverage {
   period: string;
   average_score: number | null;
