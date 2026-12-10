@@ -11,7 +11,7 @@ from datetime import date
 
 from django.utils import timezone
 
-from core.utils.timezone_local import business_tz
+from core.utils.timezone_local import business_today, business_tz
 from plugins.skills.models import Skill, SkillRatingHistory, UserSkill
 
 MAX_MONTHS = 12
@@ -47,12 +47,15 @@ def _level_on(rows, day):
     return level
 
 
-def build_progression(member_ids, start, end):
+def build_progression(member_ids, start, end, today=None):
     """Return the progression payload for ``member_ids`` over ``start``..``end``.
 
     Raises ``ValueError`` when the period spans more than ``MAX_MONTHS`` months.
     """
     months = _months(start, end)
+    # Never sample past the requested end or past today: a later rating is not known
+    # for the period, and a future month is not an observation.
+    cap = min(end, today or business_today())
     if len(months) > MAX_MONTHS:
         raise ValueError(f"A period may span at most {MAX_MONTHS} months.")
     member_ids = list(member_ids)
@@ -97,7 +100,7 @@ def build_progression(member_ids, start, end):
                 "skill_id": skill_id,
                 "name": skill_names.get(skill_id, ""),
                 "monthly": [
-                    {"month": month.isoformat(), "level": _level_on(rows, _month_end(month))}
+                    {"month": month.isoformat(), "level": _level_on(rows, min(_month_end(month), cap)) if month <= cap else None}
                     for month in months
                 ],
             })

@@ -52,6 +52,7 @@ from .services.matrix import (
 )
 from .services.gap_report import build_gap_report
 from .services.progression import build_progression
+from apps.permissions.services.role_service import has_role
 from apps.users.services.hbpr_scope import get_hbpr_scope, is_hbpr
 from django.contrib.auth.models import User
 from .services.export import export_matrix_csv, export_matrix_xlsx
@@ -499,7 +500,7 @@ class SkillProgressionViewSet(PluginPermissionMixin, viewsets.ViewSet):
                 raise PermissionDenied("You cannot view this team leader's skill progression.")
         leader = User.objects.select_related('profile').filter(pk=leader_pk).first()
         profile = getattr(leader, 'profile', None)
-        if profile is None or not profile.is_team_leader:
+        if profile is None or not (has_role(leader, "italian_tl") or has_role(leader, "albanian_tl")):
             raise ValidationError({'leader_id': 'leader_id must belong to a team leader.'})
 
         team_ids = profile.get_team_member_ids()

@@ -2,7 +2,8 @@
  *
  * Lives outside the registry (index.ts) so it can read the plugin slot
  * without an import cycle. The card shows only while the skills plugin
- * declares the tl-scorecard-progression slot.
+ * declares the tl-scorecard-progression slot. A failed load of the optional
+ * card is contained here, so the scorecard itself keeps rendering.
  */
 import React, { lazy, Suspense } from "react";
 import { usePlugins } from "@/context/PluginContext";
@@ -12,6 +13,39 @@ const ProgressionCard = lazy(() =>
   import("./skills/components/ProgressionCard").then((m) => ({ default: m.ProgressionCard }))
 );
 
+interface BoundaryState {
+  failed: boolean;
+}
+
+export class ProgressionBoundary extends React.Component<
+  { children: React.ReactNode },
+  BoundaryState
+> {
+  state: BoundaryState = { failed: false };
+
+  static getDerivedStateFromError(): BoundaryState {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p role="alert" className="text-muted-foreground text-sm">
+          Skill progression could not be loaded.
+        </p>
+        <button
+          type="button"
+          onClick={() => this.setState({ failed: false })}
+          className="text-primary min-h-11 text-sm font-medium hover:underline"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+}
+
 export const TLScorecardRoute: React.FC = () => {
   const { getInjectedComponents } = usePlugins();
   const hasProgression = getInjectedComponents("tl-scorecard-progression").length > 0;
@@ -20,9 +54,11 @@ export const TLScorecardRoute: React.FC = () => {
       renderProgression={
         hasProgression
           ? ({ tlId, year }) => (
-              <Suspense fallback={null}>
-                <ProgressionCard tlId={tlId} year={year} />
-              </Suspense>
+              <ProgressionBoundary>
+                <Suspense fallback={null}>
+                  <ProgressionCard tlId={tlId} year={year} />
+                </Suspense>
+              </ProgressionBoundary>
             )
           : undefined
       }
