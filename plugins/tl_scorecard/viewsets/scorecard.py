@@ -509,7 +509,14 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
         if not is_staff_user(request.user) and leader.id != request.user.id:
             # An HBPR exports the evidence of the assignments they own, not what
             # a predecessor built up with the same Line Manager.
-            evidence_qs = evidence_qs.filter(assignment__hbpr=request.user)
+            if is_hbpr(request.user):
+                evidence_qs = evidence_qs.filter(
+                    assignment__hbpr=request.user,
+                    assignment__effective_from__lte=business_today(),
+                    assignment__albanian_tl__is_active=True,
+                )
+            else:
+                evidence_qs = evidence_qs.none()
         evidence_rows = [
             {
                 'kind_display': row.get_kind_display(),

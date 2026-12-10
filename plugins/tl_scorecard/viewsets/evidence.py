@@ -7,7 +7,8 @@ from rest_framework.response import Response
 
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from apps.users.services.hbpr_scope import is_hbpr
-from core.mixins.permissions import PluginPermissionMixin
+from core.mixins.permissions import PluginPermissionMixin, is_staff_user
+from core.utils.timezone_local import business_today
 
 
 from ..models import (
@@ -17,7 +18,6 @@ from ..serializers import (
     HbprGovernanceEvidenceSerializer,
 )
 from ..services import build_year_end_pack
-from core.mixins.permissions import is_staff_user
 
 
 class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
@@ -165,10 +165,14 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
                 'hbpr', 'albanian_tl').get(pk=assignment_id)
         except HbprAlbanianTlAssignment.DoesNotExist:
             raise PermissionDenied('You cannot read this evidence pack.')
-        if not is_staff_user(user) and user.id not in (
-            assignment.hbpr_id, assignment.albanian_tl_id
-        ):
-            raise PermissionDenied('You cannot read this evidence pack.')
+        if not is_staff_user(user) and user.id != assignment.albanian_tl_id:
+            if (
+                user.id != assignment.hbpr_id
+                or not is_hbpr(user)
+                or assignment.effective_from > business_today()
+                or not assignment.albanian_tl.is_active
+            ):
+                raise PermissionDenied('You cannot read this evidence pack.')
         return assignment
 
     def _pack_data(self, assignment, year):
