@@ -96,6 +96,20 @@ class ProgressionTestCase(TestCase):
         self.assertEqual(result["summary"]["drops"], sum(m["drops"] for m in result["members"]))
         self.assertEqual(result["summary"]["member_count"], len(result["members"]))
 
+    def test_sample_is_not_taken_after_period_end(self):
+        self.rate(self.python, 4, utc(2026, 1, 20))
+        result = build_progression([self.user.id], date(2026, 1, 1), date(2026, 1, 15),
+                                   today=date(2026, 12, 10))
+        self.assertIsNone(self.monthly(self.python.id, result)["2026-01-01"])
+
+    def test_months_after_today_are_unrated(self):
+        self.rate(self.python, 3, utc(2026, 1, 10))
+        result = build_progression([self.user.id], date(2026, 1, 1), date(2026, 12, 31),
+                                   today=date(2026, 3, 10))
+        levels = self.monthly(self.python.id, result)
+        self.assertEqual(levels["2026-03-01"], 3)
+        self.assertIsNone(levels["2026-04-01"])
+
     def test_period_longer_than_cap_is_rejected(self):
         self.assertEqual(MAX_MONTHS, 12)
         with self.assertRaises(ValueError):

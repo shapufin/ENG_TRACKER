@@ -197,6 +197,11 @@ for _url in (
     AGGREGATE_ROUTES[_url] = (
         'aggregate, count or binary export without owner key or names; its scope is '
         'enforced in the queryset and is not provable by this walker')
+for _url in ('/api/plugins/skills/progression/',):
+    AGGREGATE_ROUTES[_url] = (
+        'TL scorecard progression: a team leader roster view. Scope is enforced by the leader '
+        'rule and visibility in SkillProgressionViewSet, proven by '
+        'plugins/skills/tests/test_progression_api.py')
 # Row models too costly to populate in this world; the walker still checks the route
 # returns no foreign owner ids.
 NOT_POPULATED_ROUTES = {}
