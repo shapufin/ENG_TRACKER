@@ -59,7 +59,9 @@ describe("ProgressionCard", () => {
   it("sorts member rows by gains, highest first", () => {
     useProgressionMock.mockReturnValue({ data: payload, isLoading: false, isError: false });
     renderCard();
-    const names = screen.getAllByRole("button", { expanded: false }).map((b) => b.textContent ?? "");
+    const names = screen
+      .getAllByRole("button", { expanded: false })
+      .map((b) => b.textContent ?? "");
     expect(names[0]).toContain("bob");
     expect(names[1]).toContain("alice");
   });

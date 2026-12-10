@@ -265,7 +265,11 @@ export const useUsersSearch = (query: string, enabled: boolean) =>
   });
 
 /** Skill progression for one team leader's team over a period. A 403 is not retried. */
-export const useProgression = (leaderId: number | undefined, periodStart: string, periodEnd: string) =>
+export const useProgression = (
+  leaderId: number | undefined,
+  periodStart: string,
+  periodEnd: string
+) =>
   useQuery({
     queryKey: ["skills", "progression", leaderId, periodStart, periodEnd],
     queryFn: () => progressionService.get(leaderId as number, periodStart, periodEnd),

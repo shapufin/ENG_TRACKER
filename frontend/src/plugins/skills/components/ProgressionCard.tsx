@@ -42,7 +42,13 @@ const Sparkline: React.FC<{ levels: (number | null)[]; label: string }> = ({ lev
       className="h-10 w-full max-w-30"
       preserveAspectRatio="none"
     >
-      <path d={path} fill="none" stroke="hsl(var(--chart-1))" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      <path
+        d={path}
+        fill="none"
+        stroke="hsl(var(--chart-1))"
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   );
 };
@@ -98,7 +104,9 @@ const MemberRow: React.FC<{ member: ProgressionMember; periodStart: string; year
       {open && (
         <ul className="mt-2 pl-0">
           {member.skills.length === 0 ? (
-            <li className="text-muted-foreground py-2 text-xs">No skill ratings for this member.</li>
+            <li className="text-muted-foreground py-2 text-xs">
+              No skill ratings for this member.
+            </li>
           ) : (
             member.skills.map((skill) => <SkillRow key={skill.skill_id} skill={skill} />)
           )}
@@ -119,7 +127,7 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+      <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
         Skill progression, {year}
       </p>
 
@@ -154,20 +162,26 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
           </div>
 
           {query.data.members.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              No team members to show for {year}.
-            </p>
+            <p className="text-muted-foreground text-sm">No team members to show for {year}.</p>
           ) : (
             <ul>
               {[...query.data.members]
                 .sort((a, b) => b.gains - a.gains || a.user_id - b.user_id)
                 .map((member) => (
-                  <MemberRow key={member.user_id} member={member} periodStart={periodStart} year={year} />
+                  <MemberRow
+                    key={member.user_id}
+                    member={member}
+                    periodStart={periodStart}
+                    year={year}
+                  />
                 ))}
             </ul>
           )}
 
-          <Link to="/skills" className="text-primary inline-flex min-h-11 items-center text-xs font-medium hover:underline">
+          <Link
+            to="/skills"
+            className="text-primary inline-flex min-h-11 items-center text-xs font-medium hover:underline"
+          >
             Open Skills Matrix
           </Link>
         </>

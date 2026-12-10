@@ -446,11 +446,11 @@ const TLScorecardAuthoring: React.FC = () => {
           engagement={engagementQuery.data}
           survey={surveyQuery.data}
           onOpenTeam={() => setTab("team")}
-        progression={
-          user ? (
-            <PluginSlot slot="tl-scorecard-progression" props={{ tlId: user.id, year }} />
-          ) : null
-        }
+          progression={
+            user ? (
+              <PluginSlot slot="tl-scorecard-progression" props={{ tlId: user.id, year }} />
+            ) : null
+          }
         />
 
         <TeamGovernanceSection

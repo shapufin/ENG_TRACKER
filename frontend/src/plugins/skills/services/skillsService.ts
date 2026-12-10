@@ -270,7 +270,11 @@ export interface ProgressionPayload {
 }
 
 export const progressionService = {
-  get: async (leaderId: number, periodStart: string, periodEnd: string): Promise<ProgressionPayload> => {
+  get: async (
+    leaderId: number,
+    periodStart: string,
+    periodEnd: string
+  ): Promise<ProgressionPayload> => {
     const resp = await api.get(`${BASE}/progression/`, {
       params: { leader_id: leaderId, period_start: periodStart, period_end: periodEnd },
     });

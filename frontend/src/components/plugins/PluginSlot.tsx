@@ -31,9 +31,9 @@ export const PluginSlot: React.FC<PluginSlotProps> = ({
   return (
     <>
       {injected.map(({ pluginName, componentName }) => {
-        const Component = getPluginComponent(pluginName, componentName) as
-          | React.ComponentType<Record<string, unknown>>
-          | null;
+        const Component = getPluginComponent(pluginName, componentName) as React.ComponentType<
+          Record<string, unknown>
+        > | null;
         if (!Component) {
           console.warn(`Plugin component not found: ${pluginName}.${componentName}`);
           return null;
