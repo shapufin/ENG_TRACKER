@@ -100,3 +100,18 @@ class ProgressionApiTest(TestCase):
         PluginPermission.objects.filter(plugin_name="skills", action="view").update(is_public=False)
         resp = self.get(self.outsider)
         self.assertEqual(resp.status_code, 403)
+
+    def test_denied_body_contains_no_roster(self):
+        resp = self.get(self.other_tl)
+        self.assertEqual(resp.status_code, 403)
+        self.assertNotIn("members", resp.data)
+        self.assertNotIn("summary", resp.data)
+        self.assertNotIn("alice", str(resp.data))
+
+    def test_team_leader_of_another_team_is_not_in_the_roster(self):
+        manager = User.objects.create_user(username="mgr_max", password="x")
+        assign_role(manager, "italian_tl")
+        UserProfile.objects.filter(user=manager).update(italian_tl=self.tl)
+        resp = self.get(self.tl)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([m["user_id"] for m in resp.data["members"]], [self.alice.id])

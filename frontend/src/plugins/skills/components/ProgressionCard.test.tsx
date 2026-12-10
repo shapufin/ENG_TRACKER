@@ -44,20 +44,22 @@ const renderCard = () =>
     </MemoryRouter>
   );
 
+const ok = (data: unknown) => ({ data, isLoading: false, isError: false });
+
 describe("ProgressionCard", () => {
   beforeEach(() => {
     useProgressionMock.mockReset();
   });
 
   it("shows gains and drops as text with the summary count", () => {
-    useProgressionMock.mockReturnValue({ data: payload, isLoading: false, isError: false });
+    useProgressionMock.mockReturnValue(ok(payload));
     renderCard();
     expect(screen.getByText("3 gained, 1 dropped")).toBeInTheDocument();
     expect(screen.getByText("2 currently certified, dated in 2026")).toBeInTheDocument();
   });
 
   it("sorts member rows by gains, highest first", () => {
-    useProgressionMock.mockReturnValue({ data: payload, isLoading: false, isError: false });
+    useProgressionMock.mockReturnValue(ok(payload));
     renderCard();
     const names = screen
       .getAllByRole("button", { expanded: false })
@@ -91,13 +93,63 @@ describe("ProgressionCard", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a loading state while the request is in flight", () => {
+    useProgressionMock.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+    renderCard();
+    expect(screen.getByText("Loading skill progression")).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("says so, instead of charting zeros, when the team has no ratings in the year", () => {
+    useProgressionMock.mockReturnValue(
+      ok({
+        ...payload,
+        summary: { gains: 0, drops: 0, certified: 1, member_count: 2 },
+        members: payload.members.map((m) => ({
+          ...m,
+          gains: 0,
+          drops: 0,
+          monthly_average: [{ month: "2026-01-01", value: null }],
+          skills: [],
+        })),
+      })
+    );
+    renderCard();
+    expect(screen.getByText("No skill ratings recorded in 2026.")).toBeInTheDocument();
+    expect(screen.queryByText(/gained/)).not.toBeInTheDocument();
+    expect(screen.getByText("1 currently certified, dated in 2026")).toBeInTheDocument();
+  });
+
   it("expands a member row to show per-skill lines", () => {
-    useProgressionMock.mockReturnValue({ data: payload, isLoading: false, isError: false });
+    useProgressionMock.mockReturnValue(ok(payload));
     renderCard();
     const alice = screen.getByRole("button", { name: /alice/ });
     expect(alice).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(alice);
     expect(alice).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Python")).toBeInTheDocument();
+  });
+
+  it("describes a rise then drop by range, last value and month-by-month gaps", () => {
+    const rising = {
+      ...payload,
+      months: ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01"],
+      members: [
+        {
+          ...payload.members[0],
+          monthly_average: [
+            { month: "2026-01-01", value: 2 },
+            { month: "2026-02-01", value: 5 },
+            { month: "2026-03-01", value: null },
+            { month: "2026-04-01", value: 3 },
+          ],
+          skills: [],
+        },
+      ],
+    };
+    useProgressionMock.mockReturnValue(ok(rising));
+    renderCard();
+    const chart = screen.getByRole("img", { name: /levels 2 to 5, last 3/ });
+    expect(chart).toHaveAttribute("aria-label", expect.stringContaining("Mar not rated"));
+    expect(chart).toHaveAttribute("aria-label", expect.stringContaining("Feb 5"));
   });
 });

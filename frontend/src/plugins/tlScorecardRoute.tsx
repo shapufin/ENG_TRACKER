@@ -30,18 +30,18 @@ export class ProgressionBoundary extends React.Component<
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="flex flex-col items-start gap-2">
+      <section className="border-line-subtle mt-4 flex flex-col items-start gap-2 border-t pt-4">
         <p role="alert" className="text-muted-foreground text-sm">
           Skill progression could not be loaded.
         </p>
         <button
           type="button"
           onClick={() => this.setState({ failed: false })}
-          className="text-primary min-h-11 text-sm font-medium hover:underline"
+          className="text-foreground min-h-11 text-sm font-medium underline underline-offset-4"
         >
           Try again
         </button>
-      </div>
+      </section>
     );
   }
 }

@@ -1,13 +1,14 @@
 """Skill progression: monthly level series, gains/drops and current certificates.
 
-Read-only. Built from ``SkillRatingHistory`` (denormalised user/skill ids, so
-rows survive a deleted rating) and ``UserSkill.certified_on``. No backfill: a
-series is empty before its first recorded rating. A history row with
-``new_level=None`` is a deletion and ends the series.
+Read-only. Built from SkillRatingHistory (denormalised user/skill ids, so rows
+survive a deleted rating) and UserSkill.certified_on. No backfill: a series is
+empty before its first recorded rating. A history row with new_level=None is a
+deletion and ends the series. A month is sampled no later than the period end
+and no later than today, so a later rating or a future month is never shown.
 """
 from calendar import monthrange
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, time, timedelta
 
 from django.utils import timezone
 
@@ -51,34 +52,38 @@ def build_progression(member_ids, start, end, today=None):
     """Return the progression payload for ``member_ids`` over ``start``..``end``.
 
     Raises ``ValueError`` when the period spans more than ``MAX_MONTHS`` months.
+    Query count is constant: one history query, one certificate query, one name query.
     """
     months = _months(start, end)
-    # Never sample past the requested end or past today: a later rating is not known
-    # for the period, and a future month is not an observation.
-    cap = min(end, today or business_today())
     if len(months) > MAX_MONTHS:
         raise ValueError(f"A period may span at most {MAX_MONTHS} months.")
     member_ids = list(member_ids)
+    cap = min(end, today or business_today())
+    # Rows from the day after the period end are never needed.
+    end_exclusive = timezone.make_aware(
+        datetime.combine(end + timedelta(days=1), time.min), business_tz())
 
     history = (
         SkillRatingHistory.objects
-        .filter(user_id__in=member_ids, skill_id__isnull=False)
+        .filter(user_id__in=member_ids, skill_id__isnull=False, changed_at__lt=end_exclusive)
         .order_by("changed_at", "id")
         .values("user_id", "skill_id", "old_level", "new_level", "changed_at")
     )
-    series = defaultdict(list)       # (user_id, skill_id) -> [(day, new_level)]
-    first_day = {}                   # user_id -> earliest recorded day
+    series = defaultdict(lambda: defaultdict(list))  # user -> skill -> [(day, level)]
+    first_day = {}
     gains = defaultdict(int)
     drops = defaultdict(int)
     for row in history:
+        user_id = row["user_id"]
         day = _local_day(row["changed_at"])
-        series[(row["user_id"], row["skill_id"])].append((day, row["new_level"]))
-        first_day[row["user_id"]] = min(day, first_day.get(row["user_id"], day))
+        series[user_id][row["skill_id"]].append((day, row["new_level"]))
+        if user_id not in first_day or day < first_day[user_id]:
+            first_day[user_id] = day
         if start <= day <= end and row["old_level"] is not None and row["new_level"] is not None:
             if row["new_level"] > row["old_level"]:
-                gains[row["user_id"]] += 1
+                gains[user_id] += 1
             elif row["new_level"] < row["old_level"]:
-                drops[row["user_id"]] += 1
+                drops[user_id] += 1
 
     certified = defaultdict(int)
     for user_id in UserSkill.objects.filter(
@@ -86,28 +91,28 @@ def build_progression(member_ids, start, end, today=None):
     ).values_list("user_id", flat=True):
         certified[user_id] += 1
 
-    skill_names = dict(Skill.objects.filter(
-        id__in={skill_id for _, skill_id in series}
-    ).values_list("id", "name"))
+    skill_ids = {skill_id for skills in series.values() for skill_id in skills}
+    skill_names = dict(Skill.objects.filter(id__in=skill_ids).values_list("id", "name"))
 
     members = []
     for user_id in member_ids:
         skills = []
-        for (owner, skill_id), rows in sorted(series.items(), key=lambda item: item[0][1]):
-            if owner != user_id:
-                continue
+        user_series = series.get(user_id, {})
+        for skill_id in sorted(user_series):
+            rows = user_series[skill_id]
             skills.append({
                 "skill_id": skill_id,
                 "name": skill_names.get(skill_id, ""),
                 "monthly": [
-                    {"month": month.isoformat(), "level": _level_on(rows, min(_month_end(month), cap)) if month <= cap else None}
+                    {"month": month.isoformat(),
+                     "level": _level_on(rows, min(_month_end(month), cap)) if month <= cap else None}
                     for month in months
                 ],
             })
         monthly_average = []
         for index, month in enumerate(months):
-            levels = [s["monthly"][index]["level"] for s in skills]
-            rated = [level for level in levels if level is not None]
+            rated = [s["monthly"][index]["level"] for s in skills
+                     if s["monthly"][index]["level"] is not None]
             value = round(sum(rated) / len(rated), 2) if rated else None
             monthly_average.append({"month": month.isoformat(), "value": value})
         members.append({

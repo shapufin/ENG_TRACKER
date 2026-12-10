@@ -2,7 +2,9 @@
 from datetime import date, datetime, timezone as dt_timezone
 
 from django.contrib.auth.models import User
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from plugins.skills import signals  # noqa: F401  (connect history signals)
 from plugins.skills.models import Skill, SkillCategory, SkillRatingHistory, UserSkill
@@ -100,7 +102,9 @@ class ProgressionTestCase(TestCase):
         self.rate(self.python, 4, utc(2026, 1, 20))
         result = build_progression([self.user.id], date(2026, 1, 1), date(2026, 1, 15),
                                    today=date(2026, 12, 10))
-        self.assertIsNone(self.monthly(self.python.id, result)["2026-01-01"])
+        # The rating is after the period end, so the skill has no series in this period at all.
+        self.assertEqual(self.member(result)["skills"], [])
+        self.assertEqual(self.member(result)["gains"], 0)
 
     def test_months_after_today_are_unrated(self):
         self.rate(self.python, 3, utc(2026, 1, 10))
@@ -114,3 +118,40 @@ class ProgressionTestCase(TestCase):
         self.assertEqual(MAX_MONTHS, 12)
         with self.assertRaises(ValueError):
             build_progression([self.user.id], date(2025, 1, 1), date(2026, 3, 31))
+
+    def test_utc_crossover_is_counted_in_the_local_month(self):
+        self.rate(self.python, 2, utc(2026, 1, 5))
+        self.rate(self.python, 4, utc(2026, 1, 31, 23))  # 1 Feb 00:00 in Europe/Tirane
+        jan = self.run_progression(date(2026, 1, 1), date(2026, 1, 31))
+        self.assertEqual(self.monthly(self.python.id, jan)["2026-01-01"], 2)
+        self.assertEqual(self.member(jan)["gains"], 0)
+        feb = self.run_progression(date(2026, 1, 1), date(2026, 2, 28))
+        self.assertEqual(self.monthly(self.python.id, feb)["2026-02-01"], 4)
+        self.assertEqual(self.member(feb)["gains"], 1)
+
+    def test_summary_sums_several_members(self):
+        other = User.objects.create_user(username="ruth", password="x")
+        self.rate(self.python, 2, utc(2026, 1, 5))
+        self.rate(self.python, 4, utc(2026, 2, 5))
+        us = UserSkill.objects.create(user=other, skill=self.sql, level=1, last_updated_by=other)
+        SkillRatingHistory.objects.filter(user_skill=us).update(changed_at=utc(2026, 1, 6))
+        us.level = 3
+        us.last_updated_by = other
+        us.save()
+        row = SkillRatingHistory.objects.filter(user_skill=us).order_by("-id").first()
+        SkillRatingHistory.objects.filter(pk=row.pk).update(changed_at=utc(2026, 2, 6))
+        result = build_progression([self.user.id, other.id], date(2026, 1, 1), date(2026, 3, 31),
+                                   today=date(2026, 12, 10))
+        self.assertEqual(result["summary"]["gains"], 2)
+        self.assertEqual(result["summary"]["member_count"], 2)
+        self.assertEqual(result["summary"]["gains"], sum(m["gains"] for m in result["members"]))
+
+    def test_query_count_does_not_grow_with_members(self):
+        with CaptureQueriesContext(connection) as one:
+            build_progression([self.user.id], date(2026, 1, 1), date(2026, 3, 31),
+                              today=date(2026, 12, 10))
+        extra = [User.objects.create_user(username=f"many{i}", password="x").id for i in range(3)]
+        with CaptureQueriesContext(connection) as many:
+            build_progression([self.user.id, *extra], date(2026, 1, 1), date(2026, 3, 31),
+                              today=date(2026, 12, 10))
+        self.assertEqual(len(one), len(many))
