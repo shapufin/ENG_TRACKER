@@ -13,7 +13,7 @@ import { usePlugins } from "@/context/PluginContext";
 import type { ProgressionCardProps } from "./skills/components/ProgressionCard";
 import { TLScorecardPage } from "./tl_scorecard/pages/TLScorecardPage";
 
-export type CardLoader = () => Promise<{ default: React.ComponentType<ProgressionCardProps> }>;
+type CardLoader = () => Promise<{ default: React.ComponentType<ProgressionCardProps> }>;
 
 const loadCard: CardLoader = () =>
   import("./skills/components/ProgressionCard").then((m) => ({ default: m.ProgressionCard }));
