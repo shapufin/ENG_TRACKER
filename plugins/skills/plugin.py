@@ -92,6 +92,10 @@ class SkillsPlugin(BasePlugin):
                     "component": "SkillsSidebarItem",
                     "section": "skills-kpi",
                 },
+                {
+                    "slot": "tl-scorecard-progression",
+                    "component": "ProgressionCard",
+                },
             ],
         })
         return metadata

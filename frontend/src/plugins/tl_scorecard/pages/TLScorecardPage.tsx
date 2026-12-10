@@ -7,6 +7,7 @@ import { currentBusinessMonthKey, currentBusinessYear } from "@/lib/date-format-
 import { DURATION, EASE, useMotionTransition } from "@/lib/motion";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { usePermissions } from "@/context/PermissionContext";
+import { useAuth } from "@/hooks/useAuth";
 import { EvidenceExportSection } from "../components/scorecard/EvidenceExportSection";
 import { HbprCadenceDialog } from "../components/scorecard/HbprCadenceDialog";
 import { HbprCadenceMissingBanner } from "../components/scorecard/HbprCadenceMissingBanner";
@@ -50,9 +51,10 @@ const notifyError = (error: unknown) => toast.error(errorMessage(error));
  * The Line Manager's authoring workspace. Owns URL state and queries only — the
  * sections are `components/scorecard/*`.
  */
-const TLScorecardAuthoring: React.FC = () => {
+const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgression }) => {
   const queryClient = useQueryClient();
   const { isAdmin, isSuperuser, isTeamLeader } = usePermissions();
+  const { user } = useAuth();
   // The API gates PIP approve/reject, promotion decide and evidence authoring on
   // `is_staff or is_superuser`; `isAdmin` is `is_staff` only.
   const isStaff = isAdmin || isSuperuser;
@@ -443,6 +445,9 @@ const TLScorecardAuthoring: React.FC = () => {
           engagement={engagementQuery.data}
           survey={surveyQuery.data}
           onOpenTeam={() => setTab("team")}
+          progression={
+            user && renderProgression ? renderProgression({ tlId: user.id, year }) : null
+          }
         />
 
         <TeamGovernanceSection
@@ -517,8 +522,13 @@ const TLScorecardAuthoring: React.FC = () => {
  * here, not inside the authoring component, so none of its queries fire for a
  * viewer the API would refuse anyway.
  */
-export const TLScorecardPage: React.FC = () => {
+interface TLScorecardPageProps {
+  /** Skill progression for the overview. Supplied by the plugin route wrapper. */
+  renderProgression?: (args: { tlId: number; year: number }) => React.ReactNode;
+}
+
+export const TLScorecardPage: React.FC<TLScorecardPageProps> = ({ renderProgression }) => {
   const { isHBPROnly } = usePermissions();
   if (isHBPROnly) return <Navigate to="/hbpr" replace />;
-  return <TLScorecardAuthoring />;
+  return <TLScorecardAuthoring renderProgression={renderProgression} />;
 };

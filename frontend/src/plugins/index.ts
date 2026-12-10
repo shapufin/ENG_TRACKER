@@ -253,7 +253,7 @@ const PLUGIN_COMPONENTS: Partial<
     TLScorecardVisualPrint: lazy(() => import("./tl_scorecard/export/TLScorecardVisualPrint")),
     EvidencePackPrint: lazy(() => import("./tl_scorecard/export/EvidencePackPrint")),
     TLScorecardPage: lazy(() =>
-      import("./tl_scorecard/pages/TLScorecardPage").then((m) => ({ default: m.TLScorecardPage }))
+      import("./tlScorecardRoute").then((m) => ({ default: m.TLScorecardRoute }))
     ),
     TLScorecardVisualizationPage: lazy(() =>
       import("./tl_scorecard/pages/TLScorecardVisualizationPage").then((m) => ({

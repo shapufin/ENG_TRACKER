@@ -9,6 +9,7 @@ import {
   historyService,
   skillExportService,
   skillLevelLabelsService,
+  progressionService,
 } from "../services/skillsService";
 import { userService } from "@/services/userService";
 import { resolveLevelLabel } from "../utils/proficiencyLevels";
@@ -261,4 +262,20 @@ export const useUsersSearch = (query: string, enabled: boolean) =>
     queryFn: () => userService.getUsers({ search: query, page_size: 20 }),
     enabled: enabled && query.length >= 2,
     staleTime: 15_000,
+  });
+
+/** Skill progression for one team leader's team over a period. A 403 is not retried. */
+export const useProgression = (
+  leaderId: number | undefined,
+  periodStart: string,
+  periodEnd: string
+) =>
+  useQuery({
+    queryKey: ["skills", "progression", leaderId, periodStart, periodEnd],
+    queryFn: () => progressionService.get(leaderId as number, periodStart, periodEnd),
+    enabled: leaderId !== undefined,
+    retry: (failureCount, error) => {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      return status !== 403 && failureCount < 2;
+    },
   });

@@ -1,0 +1,102 @@
+"""Access and scope tests for the skill progression endpoint."""
+from datetime import date, datetime, timezone as dt_timezone
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from rest_framework.test import APIRequestFactory, force_authenticate
+
+from apps.permissions.services.role_service import assign_role
+from apps.plugins.models import PluginPermission
+from apps.users.models.core import UserProfile
+from apps.users.services.hbpr_assignments import create_assignment
+from plugins.skills import signals  # noqa: F401
+from plugins.skills.models import Skill, SkillCategory, SkillRatingHistory, UserSkill
+from plugins.skills.viewsets import SkillProgressionViewSet
+
+
+class ProgressionApiTest(TestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        cat = SkillCategory.objects.create(name="Backend", code="backend")
+        self.python = Skill.objects.create(category=cat, name="Python", code="python")
+
+        self.tl = User.objects.create_user(username="tl_bob", password="x")
+        assign_role(self.tl, "italian_tl")
+        self.alice = User.objects.create_user(username="alice", password="x")
+        UserProfile.objects.filter(user=self.alice).update(italian_tl=self.tl)
+        self.outsider = User.objects.create_user(username="outsider", password="x")
+        self.other_tl = User.objects.create_user(username="tl_carl", password="x")
+        assign_role(self.other_tl, "italian_tl")
+
+        self.employee_rating()
+        PluginPermission.objects.update_or_create(
+            plugin_name="skills", action="view", defaults={"is_public": True}
+        )
+
+    def employee_rating(self):
+        us = UserSkill.objects.create(
+            user=self.alice, skill=self.python, level=2, last_updated_by=self.alice
+        )
+        row = SkillRatingHistory.objects.filter(user_skill=us).first()
+        SkillRatingHistory.objects.filter(pk=row.pk).update(
+            changed_at=datetime(2026, 1, 5, 12, tzinfo=dt_timezone.utc)
+        )
+
+    def get(self, user, **params):
+        query = {"leader_id": self.tl.id, "period_start": "2026-01-01", "period_end": "2026-03-31"}
+        query.update(params)
+        query = {k: v for k, v in query.items() if v is not None}
+        request = self.factory.get("/api/plugins/skills/progression/", query)
+        force_authenticate(request, user)
+        return SkillProgressionViewSet.as_view({"get": "list"})(request)
+
+    def test_tl_sees_own_team(self):
+        resp = self.get(self.tl)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["summary"]["member_count"], 1)
+        self.assertEqual(resp.data["members"][0]["user_id"], self.alice.id)
+        self.assertEqual(resp.data["members"][0]["name"], "alice")
+
+    def test_other_tl_is_forbidden(self):
+        resp = self.get(self.other_tl)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_employee_cannot_see_a_team_leader_scorecard(self):
+        resp = self.get(self.alice)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_leader_id_must_be_a_team_leader(self):
+        admin = User.objects.create_user(username="admin", password="x", is_staff=True)
+        resp = self.get(admin, leader_id=self.outsider.id)
+        self.assertEqual(resp.status_code, 400)
+
+    def test_missing_period_is_rejected(self):
+        resp = self.get(self.tl, period_start=None)
+        self.assertEqual(resp.status_code, 400)
+
+    def test_period_longer_than_twelve_months_is_rejected(self):
+        resp = self.get(self.tl, period_start="2025-01-01", period_end="2026-03-31")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_hbpr_without_assignment_is_forbidden(self):
+        hbpr = User.objects.create_user(username="hbpr_dan", password="x")
+        assign_role(hbpr, "hbpr")
+        resp = self.get(hbpr)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_hbpr_assigned_to_leader_sees_only_visible_members(self):
+        line_manager = User.objects.create_user(username="lm_fay", password="x")
+        assign_role(line_manager, "albanian_tl")
+        UserProfile.objects.filter(user=self.alice).update(italian_tl=line_manager)
+        hbpr = User.objects.create_user(username="hbpr_eve", password="x")
+        assign_role(hbpr, "hbpr")
+        create_assignment(hbpr=hbpr, albanian_tl=line_manager, effective_from=date(2025, 1, 1))
+        resp = self.get(hbpr, leader_id=line_manager.id)
+        self.assertEqual(resp.status_code, 200)
+        # A non-HR HBPR's visible set is only themselves, so no team member rows.
+        self.assertEqual(resp.data["summary"]["member_count"], 0)
+
+    def test_viewer_without_skills_view_grant_gets_403(self):
+        PluginPermission.objects.filter(plugin_name="skills", action="view").update(is_public=False)
+        resp = self.get(self.outsider)
+        self.assertEqual(resp.status_code, 403)
