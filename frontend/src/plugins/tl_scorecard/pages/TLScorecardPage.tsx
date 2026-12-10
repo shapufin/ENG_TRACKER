@@ -51,7 +51,7 @@ const notifyError = (error: unknown) => toast.error(errorMessage(error));
  * The Line Manager's authoring workspace. Owns URL state and queries only — the
  * sections are `components/scorecard/*`.
  */
-const TLScorecardAuthoring: React.FC = () => {
+const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgression }) => {
   const queryClient = useQueryClient();
   const { isAdmin, isSuperuser, isTeamLeader } = usePermissions();
   const { user } = useAuth();
@@ -530,5 +530,5 @@ interface TLScorecardPageProps {
 export const TLScorecardPage: React.FC<TLScorecardPageProps> = ({ renderProgression }) => {
   const { isHBPROnly } = usePermissions();
   if (isHBPROnly) return <Navigate to="/hbpr" replace />;
-  return <TLScorecardAuthoring />;
+  return <TLScorecardAuthoring renderProgression={renderProgression} />;
 };
