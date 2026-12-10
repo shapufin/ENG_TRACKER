@@ -7,7 +7,7 @@ Branch `fix/tl-dashboard-graphs`. Owner report: "Why Line manager dashboard does
 - `apps/dashboard/viewsets.py` `_get_team_and_members` always adds the viewer (`team_member_ids.add(user.id)`).
 - `pending_trend` counts **pending** rows whose work date is in `[today-13, today]`, and leave by overlap. `monthly_comparison` counts **pending** rows whose work date is in this or the previous month/week, and leave by overlap. `top_pending_users` counts every pending row. None of the three applies `owned_by_leader_q`. `team_stats` and `queue_highlights` do.
 - `owned_by_leader_q` never gives a leader their own pending overtime or standby, because that row belongs to the viewer's own leader. Leave has no owner rule; it follows the current link (item 82).
-- `PermissionService.can_approve` (SEC-09) refuses a leader's own leave. That is why the dashboard queue offers Approve on the viewer's own leave and the API answers 403.
+- `PermissionService.can_approve` (SEC-09) refuses a leader's own leave. That is why the dashboard queue offers Approve on the viewer's own leave and the API answers 403. (2026-12-10: a Line Manager may now decide their own leave; the dashboard still keeps the viewer out of their own roster.)
 - `submitted_at` exists on overtime, standby and leave. On leave it is nullable for legacy rows. A resubmitted overtime or standby row gets a new `submitted_at`.
 - Shared `useBulkOperations` only calls `refetchQueries({queryKey})`. As a result, these paths still leave the dashboard stale: **checkbox bulk approve/reject/delete on the Team page** (`useTeamBulkActions`), bulk delete on `OvertimePage`, admin `useHoursLogsBulk`/`LeaveRequestsPage`, and the single admin approve/reject (`useOvertimeLogsPage`, `useStandbyLogsPage`, `LeaveRequestsPage`, `useAdminRejectMutation`).
 - The dashboard queries use `refetchOnWindowFocus: false`. `FRESH_MS = 60_000` lives in `hooks/useAdminDashboardQueries.ts` (the item 39 exception).
@@ -30,7 +30,7 @@ Branch `fix/tl-dashboard-graphs`. Owner report: "Why Line manager dashboard does
   - Refresh driven by notifications: it couples a core page to the notifications plugin, which breaks plugin-removal safety. This stays a later candidate.
 
 **D3. The viewer is removed from the dashboard roster in every scope** (delete the self-add). Reasons:
-- The viewer's own leave cannot be decided (SEC-09).
+- The viewer's own leave cannot be decided (SEC-09). (2026-12-10: a Line Manager may decide their own leave; everyone else still cannot.)
 - The viewer's own overtime and standby are already excluded by the owner rule.
 - The self-add inflates `team_size`, `active_operator_count`, Top pending and every chart.
 - Removing the viewer narrows scope and never widens it, so team confidentiality (2026-10-20) holds.
