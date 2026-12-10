@@ -1,29 +1,26 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import React from "react";
+import { describe, expect, it, vi } from "vitest";
+import type { ProgressionCardProps } from "./skills/components/ProgressionCard";
 import { ProgressionBoundary } from "./tlScorecardRoute";
 
-let shouldThrow = true;
-const Flaky = () => {
-  if (shouldThrow) throw new Error("chunk failed");
-  return <p>recovered</p>;
-};
-
 describe("ProgressionBoundary", () => {
-  afterEach(() => {
-    shouldThrow = true;
-    vi.restoreAllMocks();
-  });
-
-  it("contains a failed card load and recovers on retry", () => {
+  it("loads the card again on Try again after a failed chunk load", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    render(
-      <ProgressionBoundary>
-        <Flaky />
-      </ProgressionBoundary>
+    const Stub: React.FC<ProgressionCardProps> = ({ year }) => <p>card {year}</p>;
+    const load = vi
+      .fn()
+      .mockImplementationOnce(() => Promise.reject(new Error("chunk failed")))
+      .mockImplementation(() => Promise.resolve({ default: Stub }));
+
+    render(<ProgressionBoundary tlId={1} year={2026} load={load} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Skill progression could not be loaded."
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Skill progression could not be loaded.");
-    shouldThrow = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(screen.getByText("recovered")).toBeInTheDocument();
+    expect(await screen.findByText("card 2026")).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
   });
 });

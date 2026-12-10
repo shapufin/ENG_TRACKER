@@ -299,7 +299,7 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
               </div>
             </div>
 
-            {progression && <div className="border-line-subtle border-t pt-2">{progression}</div>}
+            {progression}
           </div>
         </div>
       </div>

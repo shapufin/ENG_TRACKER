@@ -490,6 +490,8 @@ class SkillProgressionViewSet(PluginPermissionMixin, viewsets.ViewSet):
             period_end = datetime.date.fromisoformat(request.query_params.get('period_end', ''))
         except ValueError:
             raise ValidationError({'period': 'period_start and period_end must be YYYY-MM-DD dates.'})
+        if not (2000 <= period_start.year <= 2100 and 2000 <= period_end.year <= 2100):
+            raise ValidationError({'period': 'Periods must fall between 2000 and 2100.'})
         if period_start > period_end:
             raise ValidationError({'period': 'period_start must be on or before period_end.'})
 

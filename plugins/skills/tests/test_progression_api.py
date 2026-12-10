@@ -100,3 +100,26 @@ class ProgressionApiTest(TestCase):
         PluginPermission.objects.filter(plugin_name="skills", action="view").update(is_public=False)
         resp = self.get(self.outsider)
         self.assertEqual(resp.status_code, 403)
+
+    def test_denied_body_contains_no_roster(self):
+        resp = self.get(self.other_tl)
+        self.assertEqual(resp.status_code, 403)
+        self.assertNotIn("members", resp.data)
+        self.assertNotIn("summary", resp.data)
+        self.assertNotIn("alice", str(resp.data))
+
+    def test_team_leader_of_another_team_is_not_in_the_roster(self):
+        manager = User.objects.create_user(username="mgr_max", password="x")
+        assign_role(manager, "italian_tl")
+        UserProfile.objects.filter(user=manager).update(italian_tl=self.tl)
+        resp = self.get(self.tl)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([m["user_id"] for m in resp.data["members"]], [self.alice.id])
+
+    def test_years_outside_the_supported_range_are_rejected(self):
+        resp = self.get(self.tl, period_end="9999-12-31")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_year_range_is_checked_even_for_a_short_period(self):
+        resp = self.get(self.tl, period_start="1999-01-01", period_end="1999-03-31")
+        self.assertEqual(resp.status_code, 400)

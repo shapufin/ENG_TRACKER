@@ -265,6 +265,8 @@ export interface ProgressionMember {
 export interface ProgressionPayload {
   leader_id: number;
   months: string[];
+  /** The server's current date (business timezone). Months after it are not observations. */
+  today: string;
   summary: { gains: number; drops: number; certified: number; member_count: number };
   members: ProgressionMember[];
 }
