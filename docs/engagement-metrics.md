@@ -21,7 +21,8 @@ staff submit.
   another TL.
 - A person in several teams counts in each team (overtime is billed per team).
 - Managed users with no team are excluded. Deactivated users are excluded.
-  The TL's own requests are excluded (someone else decides them).
+  The TL's own requests are excluded: a leader never scores their own
+  decision, and a Line Manager's self-approved leave stays out too.
 - Staff/admin see every TL. Each TL sees only their own rows. HBPR has no access.
 
 ## Deadlines (Albania local time, end of day)
