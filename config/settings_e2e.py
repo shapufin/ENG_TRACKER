@@ -1,17 +1,19 @@
 """Settings for Playwright / role-workflow runs.
 
-Same as dev settings, but with its own SQLite file (so seeding never touches
-``db.sqlite3``) and throttling off (each spec logs in, which would otherwise
-trip the 20/min auth throttle). Select with ``DJANGO_SETTINGS_MODULE=config.settings_e2e``.
+Same as dev settings, with throttling off and a dedicated SQLite file.
+Set ``E2E_SQLITE_PATH`` to use a separate fixture file for a test run.
+Select with ``DJANGO_SETTINGS_MODULE=config.settings_e2e``.
 Never use this outside local/CI e2e runs.
 """
+from os import environ
+
 from .settings import *  # noqa: F401,F403
 from .settings import BASE_DIR, REST_FRAMEWORK
 
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.e2e.sqlite3',
+        'NAME': environ.get('E2E_SQLITE_PATH') or BASE_DIR / 'db.e2e.sqlite3',
         # Parallel dev-server threads write to one SQLite file; WAL plus a long
         # busy timeout stops "database is locked" 500s on slow CI disks.
         'OPTIONS': {

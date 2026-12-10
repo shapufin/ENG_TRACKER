@@ -3,6 +3,10 @@ import { expect, test, type Download } from "@playwright/test";
 import { E2E_CREDENTIALS, fetchApiToken, loginAsRole } from "./helpers";
 import { currentBusinessYear } from "../src/lib/date-format-utils";
 
+const API = "http://127.0.0.1:8000/api";
+const LONG_GOAL =
+  "Document the support rotation and update the handover checklist so that every handover includes a named owner.";
+
 const INSPECT_PDF = `
 import json, sys
 from pypdf import PdfReader
@@ -97,20 +101,74 @@ test.describe("Ticketed plugin PDFs", () => {
   });
 
   test("downloads Scorecard report, visualization and assignment evidence PDFs", async ({
-    page, request,
+    page,
+    request,
   }, info) => {
-    const api = "http://127.0.0.1:8000/api";
     const token = await fetchApiToken(E2E_CREDENTIALS.albanianTeamLeader);
     const headers = { Authorization: `Bearer ${token}` };
-    const roster = await request.get(`${api}/users/users/my_team_members/?exclude_leaders=true`, { headers });
+    const roster = await request.get(`${API}/users/users/my_team_members/?exclude_leaders=true`, {
+      headers,
+    });
     expect(roster.ok()).toBe(true);
     const members = (await roster.json()) as { user: { id: number; username: string } }[];
     const employee = members.find(({ user }) => user.username === "e2e_employee_c");
     expect(employee).toBeDefined();
-    const cycle = await request.post(`${api}/plugins/tl_scorecard/epr-cycles/`, {
-      headers, data: { user: employee!.user.id, year: currentBusinessYear() },
+    const year = currentBusinessYear();
+    const cycle = await request.post(`${API}/plugins/tl_scorecard/epr-cycles/`, {
+      headers,
+      data: { user: employee!.user.id, year },
     });
-    expect([201, 400, 409]).toContain(cycle.status());
+    type Cycle = {
+      id: number;
+      user: number;
+      year: number;
+      goal_setting_completed_at: string | null;
+    };
+    let record: Cycle;
+    if (cycle.status() === 201) {
+      record = (await cycle.json()) as Cycle;
+    } else {
+      const cycles = await request.get(`${API}/plugins/tl_scorecard/epr-cycles/`, { headers });
+      expect(cycles.ok()).toBe(true);
+      const data = (await cycles.json()) as Cycle[] | { results: Cycle[] };
+      const existing = (Array.isArray(data) ? data : data.results).find(
+        (row) => row.user === employee!.user.id && row.year === year
+      );
+      expect(
+        existing,
+        "an existing cycle must explain the duplicate create response"
+      ).toBeDefined();
+      record = existing!;
+    }
+    if (!record.goal_setting_completed_at) {
+      const completed = await request.post(
+        `${API}/plugins/tl_scorecard/epr-cycles/${record.id}/complete_stage/`,
+        {
+          headers,
+          data: {
+            stage: "goal_setting",
+            summary: "Reviewed the annual goals.",
+            goal_titles: [
+              LONG_GOAL,
+              "Review records",
+              "Log follow-ups",
+              "Update ownership",
+              "Share the schedule",
+            ],
+          },
+        }
+      );
+      expect(completed.ok()).toBe(true);
+    }
+    const absence = await request.post(`${API}/plugins/tl_scorecard/absences/`, {
+      headers,
+      data: {
+        employee: employee!.user.id,
+        absence_date: new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10),
+        reason: "PDF export test fixture",
+      },
+    });
+    expect(absence.status()).toBe(201);
 
     await loginAsRole(page, "albanianTeamLeader");
     await page.goto("/tl-scorecard");
@@ -120,7 +178,15 @@ test.describe("Ticketed plugin PDFs", () => {
     await checkPdf(
       await report,
       /^tl_scorecard_e2e_tl_b_\d{4}-\d{2}\.pdf$/,
-      ["TL Scorecard Report", "KPI summary", "Governance records", "EPR cycles", "Goals"],
+      [
+        "TL Scorecard Report",
+        "KPI summary",
+        "Governance records",
+        "EPR cycles",
+        "Goals",
+        "Document the support rotation",
+        "every handover includes a named owner",
+      ],
       7,
       info.outputPath("scorecard.pdf")
     );
