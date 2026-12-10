@@ -61,7 +61,7 @@ const REVIEW_TARGET_YEAR = 12;
 const meetingCadenceConfig: ChartConfig = {
   team_meetings_held: { label: "Team meetings held", color: "hsl(var(--chart-1))" },
   team_meetings_with_hrbp: { label: "With HRBP", color: "hsl(var(--chart-2))" },
-  tl_sync_count: { label: "TL syncs", color: "hsl(var(--chart-5))" },
+  tl_sync_count: { label: "Manager syncs", color: "hsl(var(--chart-5))" },
 };
 
 const oneOnOneConfig: ChartConfig = {
@@ -323,7 +323,7 @@ const TLScorecardVisualization: React.FC = () => {
         <ChartSection
           id="viz-meeting-cadence"
           title="Meeting cadence"
-          description="Team meetings held, of which with HRBP, and TL syncs, per month"
+          description="Team meetings held, of which with HRBP, and Manager syncs, per month"
         >
           <ChartContainer config={meetingCadenceConfig} className={CHART_CLASS}>
             <BarChart data={cadenceData} margin={CHART_MARGIN}>
