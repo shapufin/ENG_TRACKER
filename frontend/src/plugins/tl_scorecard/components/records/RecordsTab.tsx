@@ -212,73 +212,93 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
     { value: "done", label: "Completed" },
   ];
 
-  return (
-    <div className="space-y-6">
-      {/* Filter toolbar */}
-      <GlassCard animateOnMount={false} className="p-4">
-        <div className="flex flex-col gap-3">
-          <FilterToolbar>
-            <FilterToolbar.Search>
-              <SearchField
-                id="records-search"
-                controlSize="sm"
-                slashFocus
-                aria-label="Search records or members"
-                placeholder="Search records or members…"
-                value={params.get("q") ?? ""}
-                onChange={(v) => setParam("q", v || null)}
-              />
-            </FilterToolbar.Search>
-            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-              <Button
-                variant="outline"
-                size="control"
-                className="shrink-0"
-                aria-label="Export visible records (CSV)"
-                title="Export visible records (CSV)"
-                onClick={() => {
-                  const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
-                  downloadBlobResponse(
-                    new Blob([recordsToCsv(RECORD_CONFIGS[activeIndex], activeRows ?? [])], {
-                      type: "text/csv",
-                    }),
-                    `tl-${kind}-records-${stamp}.csv`
-                  );
-                }}
-              >
-                <FileSpreadsheet className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Export CSV
+  const filterToolbarCard = (
+    <GlassCard animateOnMount={false} className="p-3.5">
+      <div className="flex flex-col gap-3">
+        <FilterToolbar>
+          <FilterToolbar.Search>
+            <SearchField
+              id="records-search"
+              controlSize="sm"
+              slashFocus
+              aria-label="Search records or members"
+              placeholder="Search records or members…"
+              value={params.get("q") ?? ""}
+              onChange={(v) => setParam("q", v || null)}
+            />
+          </FilterToolbar.Search>
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <Button
+              variant="outline"
+              size="control"
+              className="shrink-0"
+              aria-label="Export visible records (CSV)"
+              title="Export visible records (CSV)"
+              onClick={() => {
+                const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+                downloadBlobResponse(
+                  new Blob([recordsToCsv(RECORD_CONFIGS[activeIndex], activeRows ?? [])], {
+                    type: "text/csv",
+                  }),
+                  `tl-${kind}-records-${stamp}.csv`
+                );
+              }}
+            >
+              <FileSpreadsheet className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Export CSV
+            </Button>
+            {onCreateRecord && (
+              <Button size="control" onClick={() => onCreateRecord(kind)} className="shrink-0">
+                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                {CREATE_LABELS[kind]}
               </Button>
-              {onCreateRecord && (
-                <Button size="control" onClick={() => onCreateRecord(kind)} className="shrink-0">
-                  <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  {CREATE_LABELS[kind]}
-                </Button>
-              )}
-            </div>
-          </FilterToolbar>
+            )}
+          </div>
+        </FilterToolbar>
 
-          <FilterToolbar className="border-border/60 gap-3 border-t pt-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Label
-                htmlFor="records-date-range"
-                className="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
-              >
-                Timeframe
-              </Label>
-              <DateRangePicker
-                id="records-date-range"
-                controlSize="sm"
-                from={resolvedFrom}
-                to={resolvedTo}
-                onChange={({ from: nextFrom, to: nextTo }) => {
+        <FilterToolbar className="border-border/60 gap-3 border-t pt-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Label
+              htmlFor="records-date-range"
+              className="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
+            >
+              Timeframe
+            </Label>
+            <DateRangePicker
+              id="records-date-range"
+              controlSize="sm"
+              from={resolvedFrom}
+              to={resolvedTo}
+              onChange={({ from: nextFrom, to: nextTo }) => {
+                setParams(
+                  (prev) => {
+                    const next = new URLSearchParams(prev);
+                    if (nextFrom) next.set("from", nextFrom);
+                    else next.delete("from");
+                    if (nextTo) next.set("to", nextTo);
+                    else next.delete("to");
+                    next.delete("month");
+                    next.delete("page");
+                    return next;
+                  },
+                  { replace: true }
+                );
+              }}
+              placeholder="Filter by date"
+              ariaLabel="Filter records by date"
+              className="w-auto min-w-[220px]"
+            />
+            {(dateFrom || dateTo || month) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
                   setParams(
                     (prev) => {
                       const next = new URLSearchParams(prev);
-                      if (nextFrom) next.set("from", nextFrom);
-                      else next.delete("from");
-                      if (nextTo) next.set("to", nextTo);
-                      else next.delete("to");
+                      next.delete("from");
+                      next.delete("to");
                       next.delete("month");
                       next.delete("page");
                       return next;
@@ -286,56 +306,33 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                     { replace: true }
                   );
                 }}
-                placeholder="Filter by date"
-                ariaLabel="Filter records by date"
-                className="w-auto min-w-[220px]"
-              />
-              {(dateFrom || dateTo || month) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setParams(
-                      (prev) => {
-                        const next = new URLSearchParams(prev);
-                        next.delete("from");
-                        next.delete("to");
-                        next.delete("month");
-                        next.delete("page");
-                        return next;
-                      },
-                      { replace: true }
-                    );
-                  }}
-                >
-                  Clear
-                </Button>
-              )}
-            </div>
-            <FilterToolbar.Group
-              className="flex-wrap gap-1.5"
-              role="group"
-              aria-label="State filter"
-            >
-              {pills.map((pill) => (
-                <Chip
-                  key={pill.value}
-                  pressed={stateFilter === pill.value}
-                  onClick={() => setParam("state", pill.value === "all" ? null : pill.value)}
-                >
-                  {pill.label}
-                </Chip>
-              ))}
-            </FilterToolbar.Group>
-          </FilterToolbar>
-        </div>
-      </GlassCard>
+              >
+                Clear
+              </Button>
+            )}
+          </div>
+          <FilterToolbar.Group className="flex-wrap gap-1.5" role="group" aria-label="State filter">
+            {pills.map((pill) => (
+              <Chip
+                key={pill.value}
+                pressed={stateFilter === pill.value}
+                onClick={() => setParam("state", pill.value === "all" ? null : pill.value)}
+              >
+                {pill.label}
+              </Chip>
+            ))}
+          </FilterToolbar.Group>
+        </FilterToolbar>
+      </div>
+    </GlassCard>
+  );
 
+  return (
+    <div className="space-y-6">
       {/* Master-detail */}
       <Tabs value={kind} onValueChange={(value) => setParam("kind", value as RecordKind)}>
-        <div className="grid items-start gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-3">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[216px_minmax(0,1fr)]">
+          <div>
             <div className="lg:hidden">
               <Label htmlFor="records-kind">Record type</Label>
               <Select value={kind} onValueChange={(value) => setParam("kind", value as RecordKind)}>
@@ -351,34 +348,19 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                 </SelectContent>
               </Select>
             </div>
-            <div className={cn(SCORECARD_CARD_CLASS, "hidden overflow-hidden lg:block")}>
-              <div
-                className={cn(SCORECARD_TINTED_HEADER_CLASS, "flex items-center justify-between")}
-              >
-                <p className="text-foreground text-xs font-semibold tracking-wide uppercase">
-                  Record Categories
-                </p>
-                <div
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={summary.pct}
-                  aria-label="Resolved records"
-                >
-                  <ProgressRing
-                    percent={summary.pct}
-                    size={34}
-                    strokeWidth={3.5}
-                    tone="success"
-                    label={`${summary.pct}%`}
-                    ariaLabel="Resolved records"
-                  />
-                </div>
+            <div
+              className={cn(
+                SCORECARD_CARD_CLASS,
+                "hidden overflow-hidden lg:sticky lg:top-4 lg:block"
+              )}
+            >
+              <div className={cn(SCORECARD_TINTED_HEADER_CLASS, "px-3.5 py-2.5")}>
+                <p className="text-foreground text-xs font-semibold">Record Categories</p>
               </div>
-              <div className="p-2.5">
+              <div className="p-2">
                 <TabsList
                   aria-label="Record categories"
-                  className="flex h-auto flex-col items-stretch gap-1 bg-transparent p-0"
+                  className="flex h-auto flex-col items-stretch gap-0.5 bg-transparent p-0"
                 >
                   {RECORD_CONFIGS.map((config, index) => {
                     const Icon = KIND_ICONS[config.key].icon;
@@ -388,10 +370,10 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                       <TabsTrigger
                         key={config.key}
                         value={config.key}
-                        className="group data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-muted/60 data-[state=inactive]:hover:text-foreground flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs data-[state=active]:font-semibold data-[state=active]:shadow-sm"
+                        className="group data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-muted/60 data-[state=inactive]:hover:text-foreground flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs data-[state=active]:font-semibold data-[state=active]:shadow-sm"
                       >
                         <Icon
-                          className={`h-4 w-4 shrink-0 ${toneTextClass[tone]}`}
+                          className={`h-3.5 w-3.5 shrink-0 ${toneTextClass[tone]}`}
                           aria-hidden="true"
                         />
                         <span className="truncate">{config.label}</span>
@@ -402,22 +384,36 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                     );
                   })}
                 </TabsList>
-                <div className="border-line-subtle mt-3 border-t px-2 pt-3">
-                  <div className="text-muted-foreground flex items-center justify-between text-xs">
-                    <span>Resolved</span>
-                    <span className="text-foreground font-semibold tabular-nums">
-                      {summary.pct}%
-                    </span>
-                  </div>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Share of completed records across all categories.
+              </div>
+              <div className="border-line-subtle bg-muted/50 flex items-center justify-between gap-2.5 border-t px-3.5 py-3">
+                <div className="min-w-0">
+                  <div className="text-foreground text-xs font-semibold">Resolved rate</div>
+                  <p className="text-muted-foreground mt-0.5 text-xs">
+                    All {RECORD_CONFIGS.length} categories
                   </p>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={summary.pct}
+                  aria-label="Resolved records"
+                  className="shrink-0"
+                >
+                  <ProgressRing
+                    percent={summary.pct}
+                    size={40}
+                    strokeWidth={4}
+                    tone="success"
+                    label={`${summary.pct}%`}
+                    ariaLabel="Resolved records"
+                  />
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="min-w-0 space-y-4 lg:col-span-9">
+          <div className="min-w-0 space-y-4">
             {RECORD_CONFIGS.map((config, index) => (
               <TabsContent key={config.key} value={config.key} className="mt-0 min-w-0">
                 {index === activeIndex && (
@@ -433,6 +429,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                         }
                       />
                     )}
+                    {filterToolbarCard}
                     <RecordListPanel
                       config={config}
                       rows={pageRows ?? []}

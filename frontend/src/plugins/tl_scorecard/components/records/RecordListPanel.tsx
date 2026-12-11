@@ -136,7 +136,7 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
       {
         id: "type",
         header: "Type",
-        size: 130,
+        size: 215,
         meta: { priority: 2 },
         cell: ({ row }) => (
           <Badge variant="neutral" className="whitespace-nowrap">
@@ -171,6 +171,7 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
       {
         id: "actions",
         header: "Actions",
+        size: 96,
         meta: { actionsDisplay: "column" },
         cell: ({ row }) => {
           const record = row.original;

@@ -215,62 +215,64 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
       )}
 
       <ChartSection id="viz-kpis" title="This month at a glance">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {latest.meetings.one_on_one_compliance_pct !== null && (
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-4">
+            {latest.meetings.one_on_one_compliance_pct !== null && (
+              <MetricTile
+                label="1:1 compliance (individual meetings)"
+                value={`${latest.meetings.one_on_one_compliance_pct}%`}
+                tone="info"
+                icon={<CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                trailing={
+                  <ProgressRing
+                    percent={latest.meetings.one_on_one_compliance_pct}
+                    tone="info"
+                    label={`${latest.meetings.one_on_one_compliance_pct}%`}
+                    ariaLabel="1:1 compliance"
+                  />
+                }
+              />
+            )}
+            {latest.meetings.onboarding_pct != null && (
+              <MetricTile
+                label="Onboarding 1-on-1s within 14 days"
+                value={`${latest.meetings.onboarding_pct}%`}
+                tone="info"
+                icon={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
+              />
+            )}
             <MetricTile
-              label="1:1 compliance (individual meetings)"
-              value={`${latest.meetings.one_on_one_compliance_pct}%`}
-              tone="info"
-              icon={<CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+              label="Team meetings held"
+              value={latest.meetings.team_meetings_held}
+              tone="accent"
+              icon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
+              subtext={`${latest.meetings.team_meetings_with_hrbp} with HRBP`}
+            />
+            <MetricTile
+              label="Reviews delivered YTD"
+              value={`${latest.review_deliveries_ytd} / ${REVIEW_TARGET_YEAR}`}
+              tone="success"
+              icon={<ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />}
               trailing={
                 <ProgressRing
-                  percent={latest.meetings.one_on_one_compliance_pct}
-                  tone="info"
-                  label={`${latest.meetings.one_on_one_compliance_pct}%`}
-                  ariaLabel="1:1 compliance"
+                  percent={Math.min(
+                    100,
+                    Math.round((latest.review_deliveries_ytd / REVIEW_TARGET_YEAR) * 100)
+                  )}
+                  tone="success"
+                  label={`${latest.review_deliveries_ytd}`}
+                  ariaLabel="Reviews delivered YTD"
                 />
               }
             />
-          )}
-          {latest.meetings.onboarding_pct != null && (
             <MetricTile
-              label="Onboarding 1-on-1s within 14 days"
-              value={`${latest.meetings.onboarding_pct}%`}
-              tone="info"
-              icon={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
+              label="Promotion rate"
+              value={percentOrDash(latest.promotion.promoted_pct)}
+              tone="warning"
+              icon={<TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />}
+              subtext={`Target ${latest.promotion.target_pct}%`}
             />
-          )}
-          <MetricTile
-            label="Team meetings held"
-            value={latest.meetings.team_meetings_held}
-            tone="accent"
-            icon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
-            subtext={`${latest.meetings.team_meetings_with_hrbp} with HRBP`}
-          />
-          <MetricTile
-            label="Reviews delivered YTD"
-            value={`${latest.review_deliveries_ytd} / ${REVIEW_TARGET_YEAR}`}
-            tone="success"
-            icon={<ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />}
-            trailing={
-              <ProgressRing
-                percent={Math.min(
-                  100,
-                  Math.round((latest.review_deliveries_ytd / REVIEW_TARGET_YEAR) * 100)
-                )}
-                tone="success"
-                label={`${latest.review_deliveries_ytd}`}
-                ariaLabel="Reviews delivered YTD"
-              />
-            }
-          />
-          <MetricTile
-            label="Promotion rate"
-            value={percentOrDash(latest.promotion.promoted_pct)}
-            tone="warning"
-            icon={<TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />}
-            subtext={`Target ${latest.promotion.target_pct}%`}
-          />
+          </div>
         </div>
       </ChartSection>
 

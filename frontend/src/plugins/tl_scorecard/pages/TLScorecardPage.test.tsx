@@ -525,4 +525,27 @@ describe("TLScorecardPage", () => {
     const dashes = screen.getAllByText("—");
     expect(dashes.length).toBeGreaterThanOrEqual(4);
   });
+
+  it("renders renderProgression as a standalone sibling outside the Seniority mix card", async () => {
+    mockDefaults();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/tl-scorecard"]}>
+          <TLScorecardPage
+            renderProgression={({ year }) => (
+              <section data-testid="standalone-progression">Progression {year}</section>
+            )}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const progression = await screen.findByTestId("standalone-progression");
+    const seniorityCard = screen.getByTestId("seniority-mix-card");
+    expect(seniorityCard.contains(progression)).toBe(false);
+    expect(screen.getByText("Seniority mix").closest("section")?.contains(progression)).toBe(false);
+  });
 });

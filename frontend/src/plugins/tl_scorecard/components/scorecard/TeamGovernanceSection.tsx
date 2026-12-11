@@ -142,7 +142,7 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
             tone={pctTone(meetings.onboarding_pct)}
             icon={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
             subtext={onboardingTrend}
-            secondaryLine="Counted in the month a joiner's 14 days end"
+            caption="Counted in the month a joiner's 14 days end"
             trailing={
               meetings.onboarding_pct != null ? (
                 <ProgressRing
@@ -169,7 +169,7 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
                     }`
                   : "This month"
             }
-            secondaryLine={
+            caption={
               syncTarget != null
                 ? syncFullTarget != null
                   ? `Target ${syncTarget} (biweekly) or ${syncFullTarget} (weekly) — either counts`
@@ -218,7 +218,7 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
           </>
         }
       >
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           <MetricTile
             label="Open idle flags"
             value={idle.open_count}
@@ -289,24 +289,22 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
           </>
         }
       >
-        <div className="grid gap-4 lg:grid-cols-12">
-          {escalations && (
-            <div className="lg:col-span-12">
-              <EscalationsPanel candidates={escalations} />
-            </div>
-          )}
-          {pipRecords && (
-            <div className="lg:col-span-5">
-              <PIPListPanel
-                records={pipRecords}
-                canApprove={canApprovePip}
-                isApproving={isApprovingPip}
-                onApprove={onApprovePip}
-              />
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+          {(escalations || pipRecords) && (
+            <div className={eprCycles ? "space-y-4 lg:col-span-4" : "space-y-4 lg:col-span-12"}>
+              {escalations && <EscalationsPanel candidates={escalations} />}
+              {pipRecords && (
+                <PIPListPanel
+                  records={pipRecords}
+                  canApprove={canApprovePip}
+                  isApproving={isApprovingPip}
+                  onApprove={onApprovePip}
+                />
+              )}
             </div>
           )}
           {eprCycles && (
-            <div className={pipRecords ? "lg:col-span-7" : "lg:col-span-12"}>
+            <div className={escalations || pipRecords ? "lg:col-span-8" : "lg:col-span-12"}>
               <EPRSection
                 cycles={eprCycles}
                 teamSize={scorecard.team_size}

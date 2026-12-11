@@ -170,7 +170,7 @@ describe("ProgressionCard", () => {
       })
     );
     const { container } = renderCard();
-    expect(container.querySelector("p.text-4xl")).toHaveTextContent("1 gained, 0 dropped");
+    expect(container.querySelector("p.text-2xl")).toHaveTextContent("1 gained, 0 dropped");
     expect(screen.queryByText(/No skill ratings recorded/)).not.toBeInTheDocument();
   });
 

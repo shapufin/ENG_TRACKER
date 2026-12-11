@@ -394,7 +394,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
         (row) => row.assignment === assignment?.id
       );
       return (
-        <>
+        <div className="space-y-6">
           <HbprPartnershipSection
             partnership={partnershipQuery.data}
             evidence={partnershipEvidence}
@@ -417,7 +417,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
             }
           />
           <EvidenceExportSection />
-        </>
+        </div>
       );
     }
 
@@ -459,10 +459,9 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
           surveyYearLoading={surveyYearQuery.isLoading}
           surveyYearError={surveyYearQuery.isError}
           onOpenTeam={() => setTab("team")}
-          progression={
-            user && renderProgression ? renderProgression({ tlId: user.id, year }) : null
-          }
         />
+
+        {user && renderProgression ? renderProgression({ tlId: user.id, year }) : null}
 
         <TeamGovernanceSection
           scorecard={scorecard}
