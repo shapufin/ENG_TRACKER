@@ -63,6 +63,11 @@ footer) usually appears on several pages. Fix it once, everywhere, in one pass:
 4. Click, do not only render: log in fresh, toggle the changed controls (expand, collapse, select, filter, bulk action), and screenshot both states.
 5. Re-run the diff. The changed deltas must be gone and no new ones may appear.
 
+### Layout & Tailwind v4 pitfalls to check after `npm run build`
+
+- **Container query cascade ordering:** In Tailwind v4, never mix an arbitrary pixel container query (e.g. `@[760px]:grid-cols-4`) with a named rem query (`@sm:grid-cols-2`). `prettier-plugin-tailwindcss` and the CSS output can emit `@[760px]` before `@sm`, causing `@sm` to override the wider rule. Keep all container breakpoints on the named rem scale (`@sm:`, `@3xl:`, etc.) and confirm rule order in the built `dist/assets/index-*.css` when changing `@container` grids.
+- **Fixed `DataTable` cells + `nowrap` badges:** `DataTable` applies `style={{ width: size, maxWidth: size }}` on fixed columns with visible cell overflow. Budget `size` for rendered badge width plus ~`32px` horizontal cell padding so badges cannot visually overlap the adjacent column.
+
 ## 5. Scope rules
 
 - Backend changes (API, model, permissions) are out of scope for a visual pass. List them as follow-ups.
