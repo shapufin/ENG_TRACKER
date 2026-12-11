@@ -337,40 +337,34 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                 <div className={cn(SCORECARD_WELL_CLASS, "flex flex-col justify-between gap-2")}>
                   <div className="text-muted-foreground text-xs font-semibold">EPR milestones</div>
                   <div className="space-y-1.5 text-xs">
-                    <div className="border-line-subtle bg-card flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5">
-                      <span className="text-foreground inline-flex items-center gap-1.5 font-medium">
-                        {assignment.epr_mid_year ? (
-                          <CheckCircle2
-                            className={cn("h-3.5 w-3.5", toneTextClass.success)}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Clock3
-                            className={cn("h-3.5 w-3.5", toneTextClass.warning)}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>Mid-year EPR</span>
-                      </span>
+                    <div className="border-line-subtle bg-card flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+                      {assignment.epr_mid_year ? (
+                        <CheckCircle2
+                          className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.success)}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Clock3
+                          className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.warning)}
+                          aria-hidden="true"
+                        />
+                      )}
                       <Badge variant={assignment.epr_mid_year ? "success" : "warning"}>
                         Mid-year EPR: {assignment.epr_mid_year ? "logged" : "not logged"}
                       </Badge>
                     </div>
-                    <div className="border-line-subtle bg-card flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5">
-                      <span className="text-foreground inline-flex items-center gap-1.5 font-medium">
-                        {assignment.epr_year_end ? (
-                          <CheckCircle2
-                            className={cn("h-3.5 w-3.5", toneTextClass.success)}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Clock3
-                            className={cn("h-3.5 w-3.5", toneTextClass.warning)}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>Year-end EPR</span>
-                      </span>
+                    <div className="border-line-subtle bg-card flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+                      {assignment.epr_year_end ? (
+                        <CheckCircle2
+                          className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.success)}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Clock3
+                          className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.warning)}
+                          aria-hidden="true"
+                        />
+                      )}
                       <Badge variant={assignment.epr_year_end ? "success" : "warning"}>
                         Year-end EPR: {assignment.epr_year_end ? "logged" : "not logged"}
                       </Badge>

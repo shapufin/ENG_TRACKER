@@ -97,7 +97,7 @@ const Sparkline: React.FC<{
       {...accessible}
       aria-hidden={decorative ? "true" : undefined}
       viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
-      className="h-10 w-full max-w-30"
+      className="h-10 w-[120px] shrink-0"
       preserveAspectRatio="none"
     >
       <path
@@ -151,14 +151,14 @@ const MemberRow: React.FC<{
       ? member.first_rating_date
       : null;
   return (
-    <li className="border-line-subtle border-t py-3 first:border-t-0">
+    <li className="border-line-subtle border-t py-2.5 first:border-t-0 md:[&:nth-child(-n+2)]:border-t-0">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-left focus-visible:outline-2"
       >
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="text-foreground block truncate text-sm font-medium">{name}</span>
           <span className="text-muted-foreground block text-xs">
             {`${member.gains} gained, ${member.drops} dropped`}
@@ -205,72 +205,81 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
       data.members.some((m) => m.monthly_average.some((x) => x.value !== null)));
 
   return (
-    <section className="border-line-subtle mt-4 flex flex-col gap-3 border-t pt-4">
-      <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-        Skill progression, {year}
-      </p>
-
-      {query.isLoading && (
-        <p aria-busy="true" className="text-muted-foreground text-sm">
-          Loading skill progression
+    <section className="border-line-subtle bg-card text-card-foreground overflow-hidden rounded-xl border shadow-[var(--shadow-card)]">
+      <div className="border-line-subtle bg-muted/50 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5">
+        <p className="text-foreground text-xs font-semibold sm:text-sm">
+          Skill progression, {year}
         </p>
-      )}
-
-      {query.isError && statusOf(query.error) !== 403 && (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-muted-foreground text-sm">Skill progression could not be loaded.</p>
-          <button
-            type="button"
-            onClick={() => query.refetch()}
-            className="text-foreground min-h-11 text-sm font-medium underline underline-offset-4"
-          >
-            Try again
-          </button>
-        </div>
-      )}
-
-      {data && (
-        <>
-          {data.members.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No team members to show for {year}.</p>
-          ) : !hasRatings ? (
-            <p className="text-muted-foreground text-sm">No skill ratings recorded in {year}.</p>
-          ) : (
-            <>
-              <div className="flex flex-col gap-1">
-                <p className="text-foreground text-4xl font-semibold tabular-nums">
-                  {`${data.summary.gains} gained, ${data.summary.drops} dropped`}
-                </p>
-              </div>
-              <ul>
-                {[...data.members]
-                  .sort((a, b) => b.gains - a.gains || a.user_id - b.user_id)
-                  .map((member) => (
-                    <MemberRow
-                      key={member.user_id}
-                      member={member}
-                      months={data.months}
-                      todayKey={todayKey}
-                      periodStart={periodStart}
-                      year={year}
-                    />
-                  ))}
-              </ul>
-            </>
-          )}
-          {data.members.length > 0 && (
-            <p className="text-muted-foreground text-xs">
-              {`${data.summary.certified} currently certified, dated in ${year}`}
-            </p>
-          )}
+        {data && (
           <Link
             to="/skills"
-            className="text-foreground inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-4"
+            className="text-primary inline-flex min-h-11 items-center gap-1 text-xs font-semibold hover:underline"
           >
-            Open Skills Matrix
+            Open Skills Matrix <span aria-hidden="true">→</span>
           </Link>
-        </>
-      )}
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 p-4">
+        {query.isLoading && (
+          <p aria-busy="true" className="text-muted-foreground text-sm">
+            Loading skill progression
+          </p>
+        )}
+
+        {query.isError && statusOf(query.error) !== 403 && (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-muted-foreground text-sm">Skill progression could not be loaded.</p>
+            <button
+              type="button"
+              onClick={() => query.refetch()}
+              className="text-foreground min-h-11 text-sm font-medium underline underline-offset-4"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {data && (
+          <>
+            {data.members.length === 0 ? (
+              <p className="text-muted-foreground text-sm">No team members to show for {year}.</p>
+            ) : !hasRatings ? (
+              <p className="text-muted-foreground text-sm">No skill ratings recorded in {year}.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-foreground text-2xl font-bold tabular-nums">
+                    {`${data.summary.gains} gained, ${data.summary.drops} dropped`}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    {`${data.summary.certified} currently certified, dated in ${year}`}
+                  </p>
+                </div>
+                <ul className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
+                  {[...data.members]
+                    .sort((a, b) => b.gains - a.gains || a.user_id - b.user_id)
+                    .map((member) => (
+                      <MemberRow
+                        key={member.user_id}
+                        member={member}
+                        months={data.months}
+                        todayKey={todayKey}
+                        periodStart={periodStart}
+                        year={year}
+                      />
+                    ))}
+                </ul>
+              </>
+            )}
+            {data.members.length > 0 && !hasRatings && (
+              <p className="text-muted-foreground text-xs">
+                {`${data.summary.certified} currently certified, dated in ${year}`}
+              </p>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 };

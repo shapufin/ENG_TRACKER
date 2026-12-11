@@ -36,8 +36,6 @@ interface ScorecardOverviewProps {
   surveyYearLoading?: boolean;
   surveyYearError?: boolean;
   onOpenTeam?: () => void;
-  /** Skill progression, supplied by the page through the skills plugin slot. */
-  progression?: React.ReactNode;
 }
 
 const pctToTone = (pct: number | null | undefined, target = 94): Tone => {
@@ -59,7 +57,6 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
   surveyYearLoading,
   surveyYearError,
   onOpenTeam,
-  progression,
 }) => {
   const navigate = useNavigate();
   const { leave, overtime, meetings, team_size, seniority, targets } = scorecard;
@@ -282,7 +279,10 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
           </div>
         </div>
 
-        <div className={cn(SCORECARD_CARD_CLASS, "flex flex-col overflow-hidden lg:col-span-5")}>
+        <div
+          data-testid="seniority-mix-card"
+          className={cn(SCORECARD_CARD_CLASS, "flex flex-col overflow-hidden lg:col-span-5")}
+        >
           <div
             className={cn(SCORECARD_TINTED_HEADER_CLASS, "flex items-center justify-between gap-3")}
           >
@@ -301,15 +301,15 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
             </Link>
           </div>
 
-          <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-            <div className="flex flex-col items-center gap-4 sm:flex-row">
+          <div className="flex flex-1 items-center p-4">
+            <div className="flex w-full flex-col items-center gap-5 sm:flex-row">
               <DonutBreakdown
                 segments={senioritySegments}
                 centerValue={team_size}
                 centerSublabel="team"
                 ariaLabel={`Seniority mix: Junior ${seniority.junior}, Mid ${seniority.mid}, Senior ${seniority.senior}, Unset ${seniority.unset}`}
               />
-              <div className="grid w-full flex-1 grid-cols-2 gap-2">
+              <div className="grid w-full flex-1 grid-cols-2 gap-2.5">
                 {senioritySegments.map((seg) => (
                   <div
                     key={seg.label}
@@ -333,8 +333,6 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
                 ))}
               </div>
             </div>
-
-            {progression}
           </div>
         </div>
       </div>

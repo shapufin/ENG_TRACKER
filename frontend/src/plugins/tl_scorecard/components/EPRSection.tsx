@@ -170,11 +170,11 @@ const CycleRow: React.FC<{
   const detailsId = `epr-${cycle.id}-details`;
 
   return (
-    <li className="py-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <li className="@container py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @[600px]:flex-nowrap">
         <button
           type="button"
-          className="flex min-w-0 flex-1 basis-56 items-start gap-2 text-left"
+          className="flex min-w-0 flex-1 items-start gap-2 text-left"
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={() => setExpanded((value) => !value)}
@@ -199,35 +199,37 @@ const CycleRow: React.FC<{
           </span>
         </button>
 
-        <ol className="flex w-48 shrink-0 gap-1" aria-label="EPR progress">
-          {steps.map((step) => (
-            <li
-              key={step.field}
-              className="min-w-0 flex-1"
-              aria-current={step === actionable ? "step" : undefined}
-              title={`${step.label}: ${step.status}`}
-            >
-              <span className={`block h-1.5 rounded-full ${SEGMENT_CLASS[step.state]}`} />
-              <span className="text-muted-foreground mt-0.5 block truncate text-xs">
-                {SHORT_LABEL[step.field]}
-                <span className="sr-only"> — {step.status}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2.5">
+          <ol className="flex w-40 shrink-0 gap-1 sm:w-44" aria-label="EPR progress">
+            {steps.map((step) => (
+              <li
+                key={step.field}
+                className="min-w-0 flex-1"
+                aria-current={step === actionable ? "step" : undefined}
+                title={`${step.label}: ${step.status}`}
+              >
+                <span className={`block h-1.5 rounded-full ${SEGMENT_CLASS[step.state]}`} />
+                <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+                  {SHORT_LABEL[step.field]}
+                  <span className="sr-only"> — {step.status}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
 
-        <div className="flex items-center gap-2">
-          {phaseBadge}
-          {actionable && (
-            <Button
-              size="sm"
-              variant={actionable.state === "current" ? "default" : "outline"}
-              onClick={() => setCompleting(actionable.field)}
-              aria-label={`Complete ${actionable.label}`}
-            >
-              {actionable.state === "recover" ? "Repair goals" : "Complete step"}
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {phaseBadge}
+            {actionable && (
+              <Button
+                size="control-sm"
+                variant={actionable.state === "current" ? "default" : "outline"}
+                onClick={() => setCompleting(actionable.field)}
+                aria-label={`Complete ${actionable.label}`}
+              >
+                {actionable.state === "recover" ? "Repair goals" : "Complete step"}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 

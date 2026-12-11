@@ -10,6 +10,8 @@ export interface MetricTileProps {
   value: string | number | null;
   subtext?: string;
   secondaryLine?: string;
+  /** Neutral muted caption rendered below subtext (unlike tone-coloured secondaryLine). */
+  caption?: string;
   icon?: ReactNode;
   tone?: Tone;
   badge?: string;
@@ -28,6 +30,7 @@ export function MetricTile({
   value,
   subtext,
   secondaryLine,
+  caption,
   icon,
   tone = "neutral",
   badge,
@@ -37,11 +40,13 @@ export function MetricTile({
 }: MetricTileProps) {
   const displayValue = value === null ? "—" : value;
   const content = (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex items-start justify-between gap-2.5">
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-center gap-2">
+        <div className="flex items-start gap-2">
           {icon && <IconWell tone={tone}>{icon}</IconWell>}
-          <span className="text-muted-foreground truncate text-xs font-medium">{label}</span>
+          <span className="text-muted-foreground min-w-0 flex-1 pt-0.5 text-xs leading-snug font-medium break-words">
+            {label}
+          </span>
         </div>
         <div className="flex items-baseline gap-2 pt-0.5">
           <span
@@ -67,6 +72,7 @@ export function MetricTile({
         {secondaryLine && (
           <p className={cn("text-xs font-medium", toneTextClass[tone])}>{secondaryLine}</p>
         )}
+        {caption && <p className="text-muted-foreground text-xs">{caption}</p>}
       </div>
       {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
@@ -80,7 +86,7 @@ export function MetricTile({
         className={cn(
           SCORECARD_CARD_CLASS,
           hoverLiftClass,
-          "focus-visible:ring-ring w-full p-4 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+          "focus-visible:ring-ring w-full p-3.5 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:p-4",
           className
         )}
       >
@@ -89,5 +95,5 @@ export function MetricTile({
     );
   }
 
-  return <div className={cn(SCORECARD_CARD_CLASS, "p-4", className)}>{content}</div>;
+  return <div className={cn(SCORECARD_CARD_CLASS, "p-3.5 sm:p-4", className)}>{content}</div>;
 }

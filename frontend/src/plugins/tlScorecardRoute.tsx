@@ -50,7 +50,7 @@ export class ProgressionBoundary extends React.Component<BoundaryProps, Boundary
   render() {
     if (this.state.failed) {
       return (
-        <section className="border-line-subtle mt-4 flex flex-col items-start gap-2 border-t pt-4">
+        <section className="border-line-subtle bg-card text-card-foreground flex flex-col items-start gap-2 rounded-xl border p-4 shadow-[var(--shadow-card)]">
           <p role="alert" className="text-muted-foreground text-sm">
             Skill progression could not be loaded.
           </p>

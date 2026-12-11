@@ -17,8 +17,14 @@ export const EvidenceExportSection: React.FC<EvidenceExportSectionProps> = ({
   leaderId,
   month,
 }) => (
-  <section aria-labelledby="tl-evidence-export" className="space-y-3">
-    <h2 id="tl-evidence-export" className="text-muted-foreground text-sm font-semibold">
+  <section
+    aria-labelledby="tl-evidence-export"
+    className="border-line-subtle space-y-3 border-t pt-5"
+  >
+    <h2
+      id="tl-evidence-export"
+      className="text-foreground text-sm font-semibold tracking-tight sm:text-base"
+    >
       Report export
     </h2>
     <GlassCard animateOnMount={false} className="p-4">

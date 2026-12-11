@@ -148,9 +148,9 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
   };
 
   return (
-    <div className="min-h-full">
-      <header className="border-line-subtle bg-card border-b shadow-[var(--shadow-card)]">
-        <div className="mx-auto max-w-[1360px] px-4 pt-3.5 sm:px-6 lg:px-8">
+    <div className="mx-auto min-h-full max-w-[1360px]">
+      <header className="border-line-subtle bg-card overflow-hidden rounded-xl border shadow-[var(--shadow-card)]">
+        <div className="px-4 pt-3.5 sm:px-5">
           <div className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -171,7 +171,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
               </div>
               {subtitle && (
                 <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span>{subtitle}</span>
+                  <span className="min-w-0">{subtitle}</span>
                   <DirectReportStack />
                 </div>
               )}
@@ -208,6 +208,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
                     to={{ pathname: "/tl-scorecard/visualize", search }}
                     state={{ backgroundPathname: "/tl-scorecard" }}
                     aria-haspopup="dialog"
+                    className="no-underline hover:no-underline focus:no-underline"
                   >
                     <BarChart3 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     Visualize
@@ -268,7 +269,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
         </div>
       </header>
 
-      <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:px-8">{children}</div>
+      <div className="pt-5">{children}</div>
 
       {targets && (
         <ScorecardGuideDialog open={guideOpen} onOpenChange={setGuideOpen} targets={targets} />
