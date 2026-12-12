@@ -100,6 +100,7 @@
     --control-edge: 214 16% 72%;
     --control-edge-hover: 214 16% 62%;
     --field-bg: 220 25% 98.5%;
+    --control-h-xs: 1.75rem;
     --control-h-sm: 2rem;
     --control-h: 2.25rem;
     --control-h-lg: 2.5rem;
@@ -194,6 +195,7 @@
     --control-edge: 219 24% 31%;
     --control-edge-hover: 219 24% 36%;
     --field-bg: 221 38% 6.5%;
+    --control-h-xs: 1.75rem;
     --control-h-sm: 2rem;
     --control-h: 2.25rem;
     --control-h-lg: 2.5rem;
@@ -208,6 +210,7 @@
     :root {
       --control-h: 2.75rem;
       --control-h-sm: 2.5rem;
+      --control-h-xs: 2.5rem;
     }
   }
 }

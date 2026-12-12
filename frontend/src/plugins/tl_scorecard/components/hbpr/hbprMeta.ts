@@ -15,6 +15,14 @@ import { currentBusinessMonthKey } from "@/lib/date-format-utils";
 
 export { CADENCE_STATUS_LABELS };
 
+/**
+ * Text tone for a status tone. hbprMeta's status tones include "destructive", which is not
+ * a Tone; text uses "danger". Single source for every HBPR status text.
+ */
+export const textToneFor = (
+  tone: "success" | "warning" | "destructive" | "neutral" | "info"
+): Tone => (tone === "destructive" ? "danger" : tone);
+
 /** Tone token per cadence state, so a badge colour is never chosen ad hoc. */
 export const CADENCE_STATUS_TONE: Record<
   HbprCadenceStatus,

@@ -9,18 +9,20 @@ import {
   Users,
 } from "lucide-react";
 import { InfoCallout } from "@/components/ui/InfoCallout";
-import { type Tone, toneTextClass } from "@/components/ui/tone";
+import { type Tone, toneFillClass, toneTextClass } from "@/components/ui/tone";
 import { currentBusinessMonthKey, currentBusinessYear } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import type {
   ApprovalEngagementScore,
   EngagementSurveyTeamAverage,
+  EngagementTrendPoint,
   EngagementSurveyTeamYearAverage,
   Scorecard,
 } from "../../types/tlScorecard";
 import {
   DonutBreakdown,
   MetricTile,
+  MiniSparkline,
   ProgressRing,
   SCORECARD_CARD_CLASS,
   SCORECARD_TINTED_HEADER_CLASS,
@@ -31,6 +33,7 @@ import {
 interface ScorecardOverviewProps {
   scorecard: Scorecard;
   engagement: ApprovalEngagementScore | undefined;
+  engagementTrend?: EngagementTrendPoint[];
   survey: EngagementSurveyTeamAverage | undefined;
   surveyYear?: EngagementSurveyTeamYearAverage;
   surveyYearLoading?: boolean;
@@ -45,6 +48,15 @@ const pctToTone = (pct: number | null | undefined, target = 94): Tone => {
   return "danger";
 };
 
+// Weights mirror SCORE_PARTS in plugins/engagement (see docs/engagement-metrics.md).
+// Kept as labels here on purpose: the scorecard must not import plugins/engagement.
+const ENGAGEMENT_FACTORS = [
+  { key: "score_speed", label: "On-time decisions", weight: "40%" },
+  { key: "score_approval_rate", label: "Approval rate", weight: "20%" },
+  { key: "score_responsiveness", label: "Responsiveness", weight: "20%" },
+  { key: "score_consistency", label: "Decision consistency", weight: "20%" },
+] as const;
+
 /**
  * Band 1 ("Approvals & Engagement"): compact SLA + 1-on-1 + team tiles,
  * followed by the Approval engagement & Seniority mix cards.
@@ -52,6 +64,7 @@ const pctToTone = (pct: number | null | undefined, target = 94): Tone => {
 export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
   scorecard,
   engagement,
+  engagementTrend,
   survey,
   surveyYear,
   surveyYearLoading,
@@ -77,6 +90,10 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
 
   const engagementScore = engagement?.engagement_score;
   const engagementTone = pctToTone(engagementScore, 80);
+  const trendValues = (engagementTrend ?? [])
+    .map((p) => p.engagement_score)
+    .filter((v): v is number => v != null)
+    .map((v) => v / 10);
 
   const senioritySegments: Array<{ label: string; value: number; tone: Tone }> = [
     { label: "Junior", value: seniority.junior, tone: "info" },
@@ -188,7 +205,7 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
           >
             <div className="flex items-center gap-2">
               <h3 className="text-foreground text-xs font-semibold sm:text-sm">
-                Approval engagement (automated)
+                Approval engagement
               </h3>
               {engagementScore != null && (
                 <span className={cn("text-xs font-semibold", toneTextClass[engagementTone])}>
@@ -206,41 +223,94 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
           </div>
 
           <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <ProgressRing
-                percent={engagementScore ?? 0}
-                size={64}
-                strokeWidth={5.5}
-                tone={engagementTone}
-                label={engagementScore != null ? (engagementScore / 10).toFixed(1) : "—"}
-                ariaLabel="Approval engagement score"
-              />
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-foreground text-xl leading-none font-bold tabular-nums">
-                  {engagementScore != null ? `${(engagementScore / 10).toFixed(1)}/10` : "—"}
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  Built from on-time decisions (40%), approval rate (20%), responsiveness (20%) and
-                  consistency (20%).
-                </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-stretch">
+              <div className="sm:border-line-subtle flex shrink-0 items-center gap-3.5 sm:border-r sm:pr-4">
+                <ProgressRing
+                  percent={engagementScore ?? 0}
+                  size={64}
+                  strokeWidth={5.5}
+                  tone={engagementTone}
+                  label={engagementScore != null ? (engagementScore / 10).toFixed(1) : "—"}
+                  ariaLabel="Approval engagement score"
+                />
+                <div className="min-w-0">
+                  <p className="text-foreground text-xl leading-none font-bold tabular-nums">
+                    {engagementScore != null ? `${(engagementScore / 10).toFixed(1)}/10` : "—"}
+                  </p>
+                  <p className="text-muted-foreground mt-1 text-xs font-semibold">
+                    6-month trajectory
+                  </p>
+                  {trendValues.length >= 2 ? (
+                    <MiniSparkline
+                      values={trendValues}
+                      width={108}
+                      height={26}
+                      tone={engagementTone}
+                      ariaLabel="Approval engagement, last 6 months"
+                      className="mt-1"
+                    />
+                  ) : (
+                    <p className="text-muted-foreground mt-1 text-xs">Not enough history</p>
+                  )}
+                  {survey?.average_score != null ? (
+                    <p
+                      className={cn(
+                        "mt-1 text-xs font-semibold tabular-nums",
+                        toneTextClass[survey.average_score >= 8.5 ? "success" : "warning"]
+                      )}
+                    >
+                      {`Pulse survey: ${survey.average_score.toFixed(1)}/10 · ${survey.response_count} ${
+                        survey.response_count === 1 ? "response" : "responses"
+                      }`}
+                    </p>
+                  ) : (
+                    <p className={cn("mt-1 text-xs", toneTextClass.warning)}>
+                      Pulse survey: awaiting responses
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2.5">
+                {ENGAGEMENT_FACTORS.map((factor) => {
+                  const value = engagement?.[factor.key] ?? null;
+                  const fillTone = pctToTone(value, 80);
+                  return (
+                    <div key={factor.key} className="min-w-0">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-muted-foreground truncate text-xs font-medium">
+                          {factor.label}
+                        </span>
+                        <span className="text-foreground text-xs font-bold tabular-nums">
+                          {value != null ? `${Math.round(value)}%` : "—"}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center gap-2">
+                        <div
+                          role="meter"
+                          aria-label={factor.label}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={value ?? 0}
+                          className="bg-surface-sunken h-1.5 flex-1 overflow-hidden rounded-full"
+                        >
+                          <div
+                            className={cn(
+                              "h-full origin-left rounded-full",
+                              toneFillClass[fillTone]
+                            )}
+                            style={{ transform: `scaleX(${(value ?? 0) / 100})` }}
+                          />
+                        </div>
+                        <span className="text-muted-foreground text-xs tabular-nums">
+                          {factor.weight}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-
-            {survey?.average_score != null ? (
-              <InfoCallout
-                tone={survey.average_score >= 8.5 ? "success" : "warning"}
-                label={`Sentiment score (pulse survey) · ${survey.response_count} ${
-                  survey.response_count === 1 ? "response" : "responses"
-                }`}
-                value={`${survey.average_score.toFixed(1)}/10`}
-              />
-            ) : (
-              <InfoCallout
-                tone="warning"
-                label="No pulse-survey responses yet this period"
-                icon={<TriangleAlert className="h-4 w-4" aria-hidden="true" />}
-              />
-            )}
 
             {isHistoricalYear &&
               (surveyYearLoading ? (

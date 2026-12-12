@@ -20,16 +20,24 @@ interface EvidenceLike {
 interface GroupedEvidenceListProps<T extends EvidenceLike> {
   rows: T[];
   renderRow: (row: T) => React.ReactNode;
+  /** Classes for each group's list; defaults to a plain stack. */
+  listClassName?: string;
+  /** Rendered as the first row of each non-empty group's list (e.g. column labels). */
+  header?: React.ReactNode;
 }
 
 const Group = <T extends EvidenceLike>({
   kind,
   rows,
   renderRow,
+  listClassName,
+  header,
 }: {
   kind: HbprEvidenceKind;
   rows: T[];
   renderRow: (row: T) => React.ReactNode;
+  listClassName?: string;
+  header?: React.ReactNode;
 }) => {
   const [expanded, setExpanded] = useState(false);
   const headingId = `evidence-group-${kind}`;
@@ -47,7 +55,8 @@ const Group = <T extends EvidenceLike>({
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">Nothing logged yet</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className={listClassName ?? "space-y-3"}>
+          {header && <li aria-hidden="true">{header}</li>}
           {shown.map((row) => (
             <li key={row.id}>{renderRow(row)}</li>
           ))}
@@ -76,6 +85,8 @@ const Group = <T extends EvidenceLike>({
 export const GroupedEvidenceList = <T extends EvidenceLike>({
   rows,
   renderRow,
+  listClassName,
+  header,
 }: GroupedEvidenceListProps<T>) => (
   <div className="space-y-6">
     {EVIDENCE_KIND_ORDER.map((kind) => (
@@ -83,6 +94,8 @@ export const GroupedEvidenceList = <T extends EvidenceLike>({
         key={kind}
         kind={kind}
         renderRow={renderRow}
+        listClassName={listClassName}
+        header={header}
         rows={rows
           .filter((row) => row.kind === kind)
           .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))}

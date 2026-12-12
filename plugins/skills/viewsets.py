@@ -511,10 +511,18 @@ class SkillProgressionViewSet(PluginPermissionMixin, viewsets.ViewSet):
             payload = build_progression(sorted(members), period_start, period_end)
         except ValueError as exc:
             raise ValidationError({'period': str(exc)})
-        names = dict(User.objects.filter(pk__in=members).values_list(
-            'id', 'username'))
+        people = {
+            user_id: (username, f'{first} {last}'.strip() or username, code)
+            for user_id, username, first, last, code in User.objects.filter(pk__in=members)
+            .values_list('id', 'username', 'first_name', 'last_name', 'profile__code')
+        }
+        show_code = viewer.is_staff or viewer.is_superuser or viewer.pk == leader_pk
         for member in payload['members']:
-            member['name'] = names.get(member['user_id'], '')
+            username, full_name, code = people.get(member['user_id'], ('', '', None))
+            member['name'] = username
+            member['username'] = username
+            member['full_name'] = full_name
+            member['code'] = code if show_code else None
         payload['leader_id'] = leader_pk
         return Response(payload)
 

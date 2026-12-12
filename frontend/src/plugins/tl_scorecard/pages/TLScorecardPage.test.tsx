@@ -13,6 +13,7 @@ vi.mock("../services/tlScorecardService", () => ({
   tlScorecardService: {
     getScorecard: vi.fn(),
     getApprovalEngagementScore: vi.fn(),
+    getApprovalEngagementTrend: vi.fn(),
     getEngagementSurveyTeamAverage: vi.fn(),
     getEscalations: vi.fn(),
     listPIPRecords: vi.fn(),
@@ -121,6 +122,9 @@ const mockDefaults = () => {
   (tlScorecardService.getApprovalEngagementScore as ReturnType<typeof vi.fn>).mockResolvedValue({
     data: { engagement_score: 82 },
   });
+  (tlScorecardService.getApprovalEngagementTrend as ReturnType<typeof vi.fn>).mockResolvedValue({
+    data: [],
+  });
   (tlScorecardService.getEscalations as ReturnType<typeof vi.fn>).mockResolvedValue({ data: [] });
   (tlScorecardService.listPIPRecords as ReturnType<typeof vi.fn>).mockResolvedValue([]);
   (tlScorecardService.listEPRCycles as ReturnType<typeof vi.fn>).mockResolvedValue([]);
@@ -208,9 +212,12 @@ describe("TLScorecardPage", () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText("8.2/10")).toBeInTheDocument());
-    expect(screen.getByText("Approval engagement (automated)")).toBeInTheDocument();
-    expect(screen.getByText(/on-time decisions \(40%\)/)).toBeInTheDocument();
-    expect(screen.getByText(/No pulse-survey responses yet/i)).toBeInTheDocument();
+    expect(screen.getByText("Approval engagement")).toBeInTheDocument();
+    expect(screen.getByText("On-time decisions")).toBeInTheDocument();
+    expect(tlScorecardService.getApprovalEngagementTrend).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-01$/)
+    );
+    expect(screen.getByText("Pulse survey: awaiting responses")).toBeInTheDocument();
   });
 
   it("scopes the approval engagement and pulse survey to the selected month", async () => {
@@ -244,8 +251,9 @@ describe("TLScorecardPage", () => {
 
     renderPage();
 
-    await waitFor(() => expect(screen.getByText("8.7/10")).toBeInTheDocument());
-    expect(screen.getByText(/3 responses/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByText("Pulse survey: 8.7/10 · 3 responses")).toBeInTheDocument()
+    );
   });
 
   it("shows the 1-on-1 fraction, the YTD sync pace and the leave count behind the percentages", async () => {
@@ -409,7 +417,7 @@ describe("TLScorecardPage", () => {
 
     expect(await screen.findByText("HBPR partnership")).toBeInTheDocument();
     expect(await screen.findByText("Elda Partner")).toBeInTheDocument();
-    expect(screen.getByText("Mid-year EPR: not logged")).toBeInTheDocument();
+    expect(screen.getByText("Mid-year EPR")).toBeInTheDocument();
     // The Line Manager authors the evidence.
     expect(screen.getByRole("button", { name: /log cadence meeting/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /change schedule/i })).toBeInTheDocument();

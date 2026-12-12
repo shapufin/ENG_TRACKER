@@ -251,15 +251,31 @@ export interface ProgressionSkill {
   monthly: ProgressionMonthLevel[];
 }
 
+export interface ProgressionEvent {
+  skill_id: number;
+  name: string;
+  category: string;
+  date: string;
+  old_level: number | null;
+  new_level: number | null;
+  kind: "gain" | "drop" | "added" | "removed";
+}
+
 export interface ProgressionMember {
   user_id: number;
   name?: string;
+  username?: string;
+  full_name?: string;
+  /** Employee code. Null when the viewer may not see it (assigned HBPR). */
+  code?: string | null;
   first_rating_date: string | null;
   gains: number;
   drops: number;
   certified: number;
   monthly_average: { month: string; value: number | null }[];
   skills: ProgressionSkill[];
+  events?: ProgressionEvent[];
+  baseline_skills?: { skill_id: number; name: string }[];
 }
 
 export interface ProgressionPayload {

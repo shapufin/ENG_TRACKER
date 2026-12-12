@@ -132,3 +132,43 @@ describe("AppShell command palette", () => {
     expect(title.parentElement).toHaveClass("min-w-0", "flex-1");
   });
 });
+
+describe("AppShell content padding", () => {
+  const renderAt = (entry: string | { pathname: string; state?: object }) =>
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/overtime" element={<div>page</div>} />
+            <Route path="/tl-scorecard" element={<div>page</div>} />
+            <Route path="/tl-scorecard/visualize" element={<div>page</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+  // The route element is rendered directly inside the content wrapper.
+  const wrapperClass = () => screen.getByText("page").parentElement?.className ?? "";
+
+  it("renders the TL Scorecard route flush, without page padding", () => {
+    renderAt("/tl-scorecard");
+    expect(wrapperClass()).not.toMatch(/(^|\s)p-4(\s|$)/);
+  });
+
+  it("renders the Visualize dialog flush when opened from the TL Scorecard", () => {
+    renderAt({
+      pathname: "/tl-scorecard/visualize",
+      state: { backgroundPathname: "/tl-scorecard" },
+    });
+    expect(wrapperClass()).not.toMatch(/(^|\s)p-4(\s|$)/);
+  });
+
+  it("pads a direct visit to /tl-scorecard/visualize", () => {
+    renderAt("/tl-scorecard/visualize");
+    expect(wrapperClass()).toMatch(/(^|\s)p-4(\s|$)/);
+  });
+
+  it("pads other pages such as /overtime", () => {
+    renderAt("/overtime");
+    expect(wrapperClass()).toMatch(/(^|\s)p-4(\s|$)/);
+  });
+});

@@ -119,17 +119,17 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
         description="Onboarding touchpoints, manager syncs, HRBP meetings, and monthly reviews to Ops/GM"
         actions={
           <>
-            <Button variant="outline" size="control-sm" onClick={onLogMeeting}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <Button variant="outline" size="control-xs" onClick={onLogMeeting}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Log meeting
             </Button>
             <Button
               variant="outline"
-              size="control-sm"
+              size="control-xs"
               onClick={onLogReview}
               title="Record a monthly management review you delivered to Ops/GM. It only logs that it happened and counts toward the 12-per-year target."
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Log monthly management review
             </Button>
           </>
@@ -203,16 +203,16 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
         description="Idle risk, absences, PIPs, promotions, and escalations"
         actions={
           <>
-            <Button variant="outline" size="control-sm" onClick={onFlagIdle}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <Button variant="outline" size="control-xs" onClick={onFlagIdle}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Flag idle risk
             </Button>
-            <Button variant="outline" size="control-sm" onClick={onFlagAbsence}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <Button variant="outline" size="control-xs" onClick={onFlagAbsence}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Flag absence
             </Button>
-            <Button variant="outline" size="control-sm" onClick={onNominatePromotion}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <Button variant="outline" size="control-xs" onClick={onNominatePromotion}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Nominate promotion
             </Button>
           </>
@@ -278,12 +278,12 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
         description="Escalations, performance plans, and EPR cycles awaiting action"
         actions={
           <>
-            <Button variant="outline" size="control-sm" onClick={onOpenPip}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <Button variant="outline" size="control-xs" onClick={onOpenPip}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Open PIP
             </Button>
-            <Button variant="outline" size="control-sm" onClick={onStartEprCycle}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <Button variant="outline" size="control-xs" onClick={onStartEprCycle}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Start EPR cycle
             </Button>
           </>

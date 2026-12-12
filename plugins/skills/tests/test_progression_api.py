@@ -123,3 +123,37 @@ class ProgressionApiTest(TestCase):
     def test_year_range_is_checked_even_for_a_short_period(self):
         resp = self.get(self.tl, period_start="1999-01-01", period_end="1999-03-31")
         self.assertEqual(resp.status_code, 400)
+
+    def test_payload_has_username_full_name(self):
+        User.objects.filter(pk=self.alice.pk).update(first_name="Alice", last_name="Liddell")
+        member = self.get(self.tl).data["members"][0]
+        self.assertEqual(member["username"], "alice")
+        self.assertEqual(member["full_name"], "Alice Liddell")
+
+    def test_full_name_falls_back_to_username(self):
+        member = self.get(self.tl).data["members"][0]
+        self.assertEqual(member["full_name"], "alice")
+
+    def test_code_visible_to_leader_and_staff(self):
+        UserProfile.objects.filter(user=self.alice).update(code="EMP-0042")
+        staff = User.objects.create_user(username="staff_gina", password="x", is_staff=True)
+        self.assertEqual(self.get(self.tl).data["members"][0]["code"], "EMP-0042")
+        self.assertEqual(self.get(staff).data["members"][0]["code"], "EMP-0042")
+
+    def test_code_hidden_from_hbpr(self):
+        UserProfile.objects.filter(user=self.alice).update(code="EMP-0042")
+        line_manager = User.objects.create_user(username="lm_ivo", password="x")
+        assign_role(line_manager, "albanian_tl")
+        UserProfile.objects.filter(user=self.alice).update(albanian_tl=line_manager)
+        hbpr = User.objects.create_user(username="hbpr_ivo", password="x")
+        assign_role(hbpr, "hbpr")
+        assign_role(hbpr, "hr")
+        create_assignment(hbpr=hbpr, albanian_tl=line_manager, effective_from=date(2025, 1, 1))
+        resp = self.get(hbpr, leader_id=line_manager.id)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["members"][0]["user_id"], self.alice.id)
+        self.assertIsNone(resp.data["members"][0]["code"])
+
+    def test_name_stays_username_for_compat(self):
+        User.objects.filter(pk=self.alice.pk).update(first_name="Alice", last_name="Liddell")
+        self.assertEqual(self.get(self.tl).data["members"][0]["name"], "alice")

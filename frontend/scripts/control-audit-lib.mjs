@@ -66,7 +66,7 @@ export function findViolations(src, path = "src/x.tsx") {
       push(m.index, "SEARCH-TYPE", `Input type="search"`);
     const h = tag.match(H);
     // A Button may carry h-N when it is an icon-only square (w-N pair, size-N or size="icon");
-    // anything else beside a field takes size="control|control-sm|control-lg".
+    // anything else beside a field takes size="control-xs|control-sm|control|control-lg".
     if (h && !(name === "Button" && isSquareButton(tag, h[0].slice(2))))
       push(m.index, "CONTROL-HEIGHT", `${name} ${h[0]}`);
   }
