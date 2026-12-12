@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { HbprPartnershipSection } from "./HbprPartnershipSection";
 import type { HbprEvidence, HbprPartnership, YearEndEvidencePack } from "../../types/tlScorecard";
@@ -133,8 +133,16 @@ describe("HbprPartnershipSection", () => {
     renderSection();
     expect(screen.getByText("Elda Partner")).toBeInTheDocument();
     expect(screen.getByText("On track")).toBeInTheDocument();
-    expect(screen.getByText("Mid-year EPR: not logged")).toBeInTheDocument();
-    expect(screen.getByText("Year-end EPR: not logged")).toBeInTheDocument();
+    expect(screen.getByText("Mid-year EPR")).toBeInTheDocument();
+    expect(screen.getByText("Year-end EPR")).toBeInTheDocument();
+    expect(screen.getAllByText("Not logged")).toHaveLength(2);
+  });
+
+  it("puts the partnership actions inside the hero card header", () => {
+    renderSection();
+    const hero = screen.getByTestId("hbpr-hero-header");
+    expect(within(hero).getByRole("button", { name: /year-end summary/i })).toBeInTheDocument();
+    expect(within(hero).getByRole("button", { name: /log cadence meeting/i })).toBeInTheDocument();
   });
 
   it("labels the past meeting as held, and says None yet before any meeting", () => {
@@ -330,7 +338,7 @@ describe("HbprPartnershipSection", () => {
 
   it("logs the due meeting as held with its date prefilled", async () => {
     const { onCreate } = renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Meeting held" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark held" }));
     expect(await screen.findByLabelText(/Meeting date/)).toHaveValue("2026-03-08");
     fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
     await waitFor(() =>

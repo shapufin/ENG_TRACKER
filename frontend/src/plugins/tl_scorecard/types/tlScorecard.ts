@@ -144,6 +144,15 @@ export interface EngagementSurveyTeamAverage {
 // frontend files existing — see the "Plugin removal safety" invariant.
 export interface ApprovalEngagementScore {
   engagement_score: number | null;
+  score_speed?: number | null;
+  score_approval_rate?: number | null;
+  score_responsiveness?: number | null;
+  score_consistency?: number | null;
+}
+
+export interface EngagementTrendPoint {
+  month: string;
+  engagement_score: number | null;
 }
 
 export interface PIPRecord {

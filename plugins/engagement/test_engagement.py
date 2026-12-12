@@ -404,6 +404,20 @@ class EngagementAPITests(TestCase):
         resp = self._call('trend', self.leader)
         self.assertEqual(resp.status_code, 200)
 
+    def test_trend_window_ends_at_requested_month(self):
+        for m in range(3, 11):
+            compute_tl_metric(self.leader, self.team, date(2026, m, 1))
+        resp = self._call('trend', self.leader, months=6, month='2026-06-01')
+        self.assertEqual(resp.status_code, 200)
+        months = [p['month'] for p in resp.data]
+        self.assertIn('2026-06-01', months)
+        self.assertTrue(months)
+        self.assertTrue(all('2026-01-01' <= m <= '2026-06-01' for m in months), months)
+
+    def test_trend_rejects_bad_month(self):
+        resp = self._call('trend', self.leader, month='bad')
+        self.assertEqual(resp.status_code, 400)
+
     def test_trend_includes_sub_scores(self):
         resp = self._call('trend', self.leader)
         self.assertEqual(resp.status_code, 200)

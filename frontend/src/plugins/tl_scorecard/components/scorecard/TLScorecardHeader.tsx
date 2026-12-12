@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import { DURATION, EASE, LAYOUT_ID, useMotionTransition } from "@/lib/motion";
+import { formatMonthLabel } from "@/lib/monthOptions";
 import { cn } from "@/lib/utils";
 import { userService } from "@/services/userService";
 import type { ScorecardTargets } from "../../types/tlScorecard";
@@ -148,15 +149,23 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
   };
 
   return (
-    <div className="mx-auto min-h-full max-w-[1360px]">
-      <header className="border-line-subtle bg-card overflow-hidden rounded-xl border shadow-[var(--shadow-card)]">
-        <div className="px-4 pt-3.5 sm:px-5">
+    <div className="min-h-full">
+      <header className="border-line-subtle bg-card border-b shadow-[var(--shadow-card)]">
+        <div
+          // ds-allow-hardcode: TL Scorecard page width, as in the existing layout
+          className="mx-auto max-w-[1360px] px-4 pt-3.5 sm:px-6 lg:px-8"
+        >
           <div className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-foreground text-xl font-bold tracking-tight sm:text-[22px]">
                   TL Scorecard
                 </h1>
+                {month && (
+                  <span className="text-muted-foreground text-xs font-semibold whitespace-nowrap tabular-nums">
+                    {formatMonthLabel(month)}
+                  </span>
+                )}
                 {frozen && (
                   <span
                     className={cn(
@@ -220,8 +229,9 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
 
           <Tabs value={tab} onValueChange={(value) => onTabChange(value as TLScorecardTab)}>
             <TabsList
+              // ds-allow-hardcode: no Tailwind utility hides the tab strip scrollbar
+              className="border-line-subtle -mb-px flex h-auto w-full [scrollbar-width:none] justify-start gap-1.5 overflow-x-auto rounded-none border-t bg-transparent p-0 shadow-none"
               aria-label="TL Scorecard sections"
-              className="border-line-subtle -mb-px flex h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-none border-t bg-transparent p-0 shadow-none"
             >
               {TABS.map(({ value, label, icon: Icon }) => {
                 const isActive = tab === value;
@@ -231,7 +241,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
                     key={value}
                     value={value}
                     className={cn(
-                      "relative shrink-0 gap-1.5 rounded-none border-0 bg-transparent px-3 py-2.5 text-xs font-semibold shadow-none transition-colors",
+                      "relative h-auto shrink-0 gap-1.5 rounded-none border-0 bg-transparent px-3 py-2.5 text-xs font-semibold shadow-none transition-colors",
                       "data-[state=active]:text-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none",
                       "text-muted-foreground hover:text-foreground"
                     )}
@@ -268,9 +278,8 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
           </Tabs>
         </div>
       </header>
-
-      <div className="pt-5">{children}</div>
-
+      {/* ds-allow-hardcode: TL Scorecard page width, as in the existing layout */}
+      <div className="mx-auto max-w-[1360px] px-4 pt-5 pb-8 sm:px-6 lg:px-8">{children}</div>
       {targets && (
         <ScorecardGuideDialog open={guideOpen} onOpenChange={setGuideOpen} targets={targets} />
       )}

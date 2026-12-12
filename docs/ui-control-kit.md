@@ -9,6 +9,8 @@ Fix a look in the token or the primitive, never per call site.
   placeholder, focus ring. `Input`, `Textarea`, `SelectTrigger`, `SearchField` consume it.
   The prop is `controlSize` (`sm | md | lg`), not `size` (native `<input size>`).
   `Button` keeps `size` and has `control-sm | control | control-lg` for toolbar alignment.
+  `control-xs` (`-h-xs`: 1.75rem / 28px desktop, 2.5rem / 40px coarse) is for section, card and row actions
+  only, never beside a field; `control-icon-xs` is its square icon form.
 - `SearchField`: the one search box (icon slot, clear button, Esc clears, required `aria-label`).
   Never draw a `<Search>` icon next to an `<Input>` or add `pl-*` padding by hand.
 - `FilterToolbar` (+ `.Search`, `.Group`): layout only; the `max-w-sm flex-1` wrapper lives here once.
@@ -18,15 +20,15 @@ Fix a look in the token or the primitive, never per call site.
   `DataTable` takes `toolbarActions` (filters, chips) so search, filters and Columns share ONE toolbar row.
 - `FormField`: label, `helper` (12px muted), `error` (`aria-invalid` + `aria-describedby`), required marker
   (CSS, not in the label text). Use it instead of Label + Input + hand-written error `<p>`.
-- Tokens (`index.css`, light and dark): `--control-h-sm/-h/-h-lg` (2 / 2.25 / 2.5rem; under `pointer: coarse`
-  `-h` is 2.75rem and `-h-sm` 2.5rem, so chips and `control-sm` buttons grow on touch), `--control-radius`,
+- Tokens (`index.css`, light and dark): `--control-h-xs/-h-sm/-h/-h-lg` (1.75 / 2 / 2.25 / 2.5rem; under `pointer: coarse`
+  `-h` is 2.75rem, `-h-sm` 2.5rem and `-h-xs` 2.5rem, so chips and `control-sm` buttons grow on touch), `--control-radius`,
   `--control-edge`, `--control-edge-hover`, `--field-bg`. Contrast values are pinned in `theme/tokens.test.ts`.
 - Decision D1 (soft edge): the field edge is about 2:1 on a card (dark and light); the focus ring (>= 3:1) and the
   always-visible icon/placeholder carry the rest. Controls keep a real `border` (forced-colors safe).
 - `Chip`: a pressed chip gets Highlight colours and a check glyph under `forced-colors`. Counts inside a chip
   inherit its text colour at full opacity (never `opacity-70`). `SearchField`: no `role="search"` wrapper; Esc
   clears a non-empty field and is swallowed before a surrounding Dialog/Popover sees it (second Esc closes).
-- A toolbar `Button` takes `size="control-sm|control|control-lg"`, never `h-N` (icon-only `h-N w-N` squares and
+- A toolbar `Button` takes `size="control-sm|control|control-lg"` (`control-xs` only for section/card/row actions), never `h-N` (icon-only `h-N w-N` squares and
   `size="icon"` are fine). A Radix `Select` whose value can be missing from its items (an inactive level, a
   deleted record) must render that value as an extra item, e.g. `Retired (inactive)`, or the trigger goes blank.
 

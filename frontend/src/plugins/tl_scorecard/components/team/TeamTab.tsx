@@ -216,7 +216,7 @@ const buildColumns = (
       <Button
         type="button"
         variant="outline"
-        size="control-sm"
+        size="control-xs"
         className="whitespace-nowrap"
         aria-label={`Log meeting with ${row.original.full_name}`}
         onClick={(event) => {
@@ -224,7 +224,7 @@ const buildColumns = (
           onLogMeeting(row.original);
         }}
       >
-        <NotebookPen className="mr-1.5 h-4 w-4" aria-hidden="true" />
+        <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
         Log meeting
       </Button>
     ),
@@ -344,10 +344,10 @@ export const TeamTab: React.FC = () => {
           <Button
             type="button"
             variant="outline"
-            size="control-sm"
+            size="control-xs"
             onClick={() => setScheduleIds(members.map((m) => m.id))}
           >
-            <Repeat className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
             Set recurring 1-on-1
           </Button>
         }
@@ -393,14 +393,14 @@ export const TeamTab: React.FC = () => {
           <Button
             type="button"
             variant="outline"
-            size="control-sm"
+            size="control-xs"
             aria-pressed={showWages}
             onClick={() => setShowWages((prev) => !prev)}
           >
             {showWages ? (
-              <EyeOff className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             Show wages
           </Button>

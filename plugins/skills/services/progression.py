@@ -74,19 +74,23 @@ def build_progression(member_ids, start, end, today=None):
     first_day = {}
     gains = defaultdict(int)
     drops = defaultdict(int)
+    period_rows = defaultdict(list)  # user -> [(day, skill_id, old_level, new_level)]
     for row in history:
         user_id = row["user_id"]
         day = _local_day(row["changed_at"])
         if day > end:
             continue
-        series[user_id][row["skill_id"]].append((day, row["new_level"]))
+        skill_id = row["skill_id"]
+        series[user_id][skill_id].append((day, row["new_level"]))
         if user_id not in first_day or day < first_day[user_id]:
             first_day[user_id] = day
-        if start <= day <= end and row["old_level"] is not None and row["new_level"] is not None:
-            if row["new_level"] > row["old_level"]:
-                gains[user_id] += 1
-            elif row["new_level"] < row["old_level"]:
-                drops[user_id] += 1
+        if start <= day <= end:
+            period_rows[user_id].append((day, skill_id, row["old_level"], row["new_level"]))
+            if row["old_level"] is not None and row["new_level"] is not None:
+                if row["new_level"] > row["old_level"]:
+                    gains[user_id] += 1
+                elif row["new_level"] < row["old_level"]:
+                    drops[user_id] += 1
 
     certified = defaultdict(int)
     for user_id in UserSkill.objects.filter(
@@ -95,7 +99,11 @@ def build_progression(member_ids, start, end, today=None):
         certified[user_id] += 1
 
     skill_ids = {skill_id for skills in series.values() for skill_id in skills}
-    skill_names = dict(Skill.objects.filter(id__in=skill_ids).values_list("id", "name"))
+    skill_info = {
+        skill_id: (name, category)
+        for skill_id, name, category in Skill.objects.filter(id__in=skill_ids)
+        .values_list("id", "name", "category__name")
+    }
 
     members = []
     for user_id in member_ids:
@@ -105,7 +113,7 @@ def build_progression(member_ids, start, end, today=None):
             rows = user_series[skill_id]
             skills.append({
                 "skill_id": skill_id,
-                "name": skill_names.get(skill_id, ""),
+                "name": skill_info.get(skill_id, ("", ""))[0],
                 "monthly": [
                     {"month": month.isoformat(),
                      "level": _level_on(rows, min(_month_end(month), cap)) if month <= cap else None}
@@ -118,14 +126,52 @@ def build_progression(member_ids, start, end, today=None):
                      if s["monthly"][index]["level"] is not None]
             value = round(sum(rated) / len(rated), 2) if rated else None
             monthly_average.append({"month": month.isoformat(), "value": value})
+        baseline_day = first_day.get(user_id)
+        events = []
+        baseline_skills = []
+        for day, skill_id, old_level, new_level in period_rows.get(user_id, []):
+            name, category = skill_info.get(skill_id, ("", ""))
+            if day == baseline_day:
+                continue
+            if old_level is None and new_level is None:
+                continue
+            if old_level is None:
+                kind = "added"
+            elif new_level is None:
+                kind = "removed"
+            elif new_level > old_level:
+                kind = "gain"
+            elif new_level < old_level:
+                kind = "drop"
+            else:
+                continue
+            events.append({
+                "skill_id": skill_id,
+                "name": name,
+                "category": category,
+                "date": day.isoformat(),
+                "old_level": old_level,
+                "new_level": new_level,
+                "kind": kind,
+            })
+        events.reverse()  # rows arrive in (changed_at, id) order, so this is newest first
+        for skill_id in sorted(user_series):
+            rows = user_series[skill_id]
+            if baseline_day is not None and rows[0][0] == baseline_day \
+                    and _level_on(rows, min(end, cap)) is not None:
+                baseline_skills.append({"skill_id": skill_id,
+                                        "name": skill_info.get(skill_id, ("", ""))[0]})
+        baseline_skills.sort(key=lambda skill: skill["name"])
         members.append({
             "user_id": user_id,
-            "first_rating_date": first_day[user_id].isoformat() if user_id in first_day else None,
+            "first_rating_date": baseline_day.isoformat() if baseline_day else None,
             "gains": gains[user_id],
             "drops": drops[user_id],
             "certified": certified[user_id],
             "monthly_average": monthly_average,
             "skills": skills,
+            "events": events,
+            "baseline_skills": baseline_skills,
         })
 
     return {

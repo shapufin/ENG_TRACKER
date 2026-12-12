@@ -205,9 +205,14 @@ class TLEngagementMetricsViewSet(PluginPermissionMixin, viewsets.ViewSet):
     def trend(self, request):
         try:
             months_back = _trend_months(request)
+            month = _parse_month(request.query_params.get('month'))
         except ValueError as exc:
             return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        qs = self._base_queryset(request).filter(month__gte=_trend_start(months_back))
+        qs = self._base_queryset(request)
+        if month:
+            qs = qs.filter(month__gte=month - relativedelta(months=months_back - 1), month__lte=month)
+        else:
+            qs = qs.filter(month__gte=_trend_start(months_back))
         return Response(self._trend_payload(self._ensure_fresh(list(qs))))
 
     @action(detail=False, methods=['get'], url_path='team-breakdown')

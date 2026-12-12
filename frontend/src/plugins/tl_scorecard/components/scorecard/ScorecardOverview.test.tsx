@@ -3,7 +3,11 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect } from "vitest";
 import { ScorecardOverview } from "./ScorecardOverview";
-import type { Scorecard } from "../../types/tlScorecard";
+import type {
+  ApprovalEngagementScore,
+  EngagementTrendPoint,
+  Scorecard,
+} from "../../types/tlScorecard";
 
 const BASE_SCORECARD: Scorecard = {
   month: "2026-10-01",
@@ -38,13 +42,41 @@ const BASE_SCORECARD: Scorecard = {
   escalation_count: 0,
 };
 
-const renderOverview = (scorecard: Scorecard) => {
+const renderOverview = (
+  scorecard: Scorecard,
+  props: {
+    engagement?: ApprovalEngagementScore;
+    engagementTrend?: EngagementTrendPoint[];
+    survey?: React.ComponentProps<typeof ScorecardOverview>["survey"];
+    surveyYear?: React.ComponentProps<typeof ScorecardOverview>["surveyYear"];
+  } = {}
+) => {
   return render(
     <MemoryRouter>
-      <ScorecardOverview scorecard={scorecard} engagement={undefined} survey={undefined} />
+      <ScorecardOverview
+        scorecard={scorecard}
+        engagement={undefined}
+        survey={undefined}
+        {...props}
+      />
     </MemoryRouter>
   );
 };
+
+const FULL_ENGAGEMENT: ApprovalEngagementScore = {
+  engagement_score: 82,
+  score_speed: 90,
+  score_approval_rate: 75,
+  score_responsiveness: 60,
+  score_consistency: 100,
+};
+
+const SIX_MONTHS: EngagementTrendPoint[] = [
+  { month: "2026-05-01", engagement_score: 70 },
+  { month: "2026-06-01", engagement_score: 75 },
+  { month: "2026-07-01", engagement_score: 80 },
+  { month: "2026-08-01", engagement_score: 82 },
+];
 
 describe("ScorecardOverview (Overtime SLA card)", () => {
   it("renders 66.7% and '2 of 3 decided in time · average 1.7d' when decisions exist", () => {
@@ -77,5 +109,82 @@ describe("ScorecardOverview (Overtime SLA card)", () => {
     renderOverview(scorecard);
     expect(screen.queryByText(/0 of 5 decided in time/)).not.toBeInTheDocument();
     expect(screen.getByText("5 requests submitted this month · average 2.4d")).toBeInTheDocument();
+  });
+});
+
+describe("ScorecardOverview (approval engagement card)", () => {
+  it("renders the four factor meters with their values and weights", () => {
+    renderOverview(BASE_SCORECARD, { engagement: FULL_ENGAGEMENT });
+    expect(screen.getByText("Approval engagement")).toBeInTheDocument();
+    const meters = screen.getAllByRole("meter");
+    expect(meters).toHaveLength(4);
+    expect(meters.map((m) => m.getAttribute("aria-label"))).toEqual([
+      "On-time decisions",
+      "Approval rate",
+      "Responsiveness",
+      "Decision consistency",
+    ]);
+    expect(meters[0]).toHaveAttribute("aria-valuenow", "90");
+    expect(screen.getByText("90%")).toBeInTheDocument();
+    expect(screen.getByText("40%")).toBeInTheDocument();
+    expect(screen.getAllByText("20%")).toHaveLength(3);
+  });
+
+  it("shows a dash and an empty fill for every factor when sub-scores are null", () => {
+    renderOverview(BASE_SCORECARD, {
+      engagement: {
+        engagement_score: null,
+        score_speed: null,
+        score_approval_rate: null,
+        score_responsiveness: null,
+        score_consistency: null,
+      },
+    });
+    screen.getAllByRole("meter").forEach((meter) => {
+      expect(meter.parentElement?.parentElement).toHaveTextContent("—");
+      expect(meter).toHaveAttribute("aria-valuenow", "0");
+      expect(meter.firstElementChild).toHaveStyle({ transform: "scaleX(0)" });
+    });
+  });
+
+  it("says 'Not enough history' until the trend has two points", () => {
+    renderOverview(BASE_SCORECARD, {
+      engagement: FULL_ENGAGEMENT,
+      engagementTrend: [SIX_MONTHS[0]],
+    });
+    expect(screen.getByText("Not enough history")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Approval engagement, last 6 months" })).toBeNull();
+  });
+
+  it("draws the six-month trajectory when there are two or more points", () => {
+    renderOverview(BASE_SCORECARD, { engagement: FULL_ENGAGEMENT, engagementTrend: SIX_MONTHS });
+    expect(
+      screen.getByRole("img", { name: "Approval engagement, last 6 months" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Not enough history")).not.toBeInTheDocument();
+  });
+
+  it("says the pulse survey is awaiting responses when there is no average", () => {
+    renderOverview(BASE_SCORECARD, { engagement: FULL_ENGAGEMENT });
+    expect(screen.getByText("Pulse survey: awaiting responses")).toBeInTheDocument();
+  });
+
+  it("shows the pulse survey average inline when responses exist", () => {
+    renderOverview(BASE_SCORECARD, {
+      engagement: FULL_ENGAGEMENT,
+      survey: { period: "2026-10", average_score: 8.4, response_count: 3 },
+    });
+    expect(screen.getByText("Pulse survey: 8.4/10 · 3 responses")).toBeInTheDocument();
+  });
+
+  it("keeps the privacy-withheld state for a suppressed historical annual pulse", () => {
+    renderOverview(
+      { ...BASE_SCORECARD, month: "2025-01-01" },
+      {
+        engagement: FULL_ENGAGEMENT,
+        surveyYear: { year: 2025, state: "suppressed", average_score: null, response_count: null },
+      }
+    );
+    expect(screen.getByText(/withheld for privacy/)).toBeInTheDocument();
   });
 });

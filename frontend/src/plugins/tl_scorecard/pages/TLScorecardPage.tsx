@@ -246,6 +246,11 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
     queryFn: async () => (await tlScorecardService.getApprovalEngagementScore(month)).data,
     enabled: onOverview,
   });
+  const engagementTrendQuery = useQuery({
+    queryKey: ["tl-scorecard", "engagement-trend", month],
+    queryFn: async () => (await tlScorecardService.getApprovalEngagementTrend(month)).data,
+    enabled: onOverview,
+  });
   const surveyQuery = useQuery({
     queryKey: ["tl-scorecard", "engagement-survey-average", month],
     queryFn: async () =>
@@ -454,6 +459,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
         <ScorecardOverview
           scorecard={scorecard}
           engagement={engagementQuery.data}
+          engagementTrend={engagementTrendQuery.data}
           survey={surveyQuery.data}
           surveyYear={surveyYearQuery.data}
           surveyYearLoading={surveyYearQuery.isLoading}

@@ -31,6 +31,10 @@ const buttonVariants = cva(
         "control-lg": "h-[var(--control-h-lg)] rounded-[var(--control-radius)] px-5",
         "control-icon-sm":
           "h-[var(--control-h-sm)] w-[var(--control-h-sm)] rounded-[var(--control-radius)] p-0",
+        "control-xs":
+          "h-[var(--control-h-xs)] gap-1 rounded-[var(--control-radius)] px-2.5 text-xs",
+        "control-icon-xs":
+          "h-[var(--control-h-xs)] w-[var(--control-h-xs)] rounded-[var(--control-radius)] p-0",
       },
     },
     defaultVariants: {

@@ -171,3 +171,54 @@ class ProgressionTestCase(TestCase):
                                    today=date(2026, 12, 10))
         self.assertEqual(result["members"][0]["skills"], [])
         self.assertIsNone(result["members"][0]["first_rating_date"])
+
+    def test_events_list_changes_after_baseline_newest_first(self):
+        self.rate(self.python, 2, utc(2026, 1, 5))    # baseline
+        self.rate(self.python, 4, utc(2026, 1, 20))   # gain
+        self.rate(self.python, 3, utc(2026, 2, 5))    # drop
+        events = self.member(self.run_progression())["events"]
+        self.assertEqual([(e["date"], e["kind"]) for e in events],
+                         [("2026-02-05", "drop"), ("2026-01-20", "gain")])
+        self.assertEqual((events[0]["old_level"], events[0]["new_level"]), (4, 3))
+
+    def test_rows_on_baseline_day_are_baseline_skills_not_events(self):
+        self.rate(self.python, 2, utc(2026, 1, 5))
+        self.rate(self.sql, 1, utc(2026, 1, 5))
+        member = self.member(self.run_progression())
+        self.assertEqual(member["events"], [])
+        self.assertEqual([s["name"] for s in member["baseline_skills"]], ["Python", "SQL"])
+
+    def test_added_skill_after_baseline_is_an_added_event_and_not_a_gain(self):
+        self.rate(self.python, 2, utc(2026, 1, 5))
+        self.rate(self.sql, 1, utc(2026, 2, 6))
+        member = self.member(self.run_progression())
+        self.assertEqual(member["gains"], 0)
+        self.assertEqual(member["drops"], 0)
+        self.assertEqual(len(member["events"]), 1)
+        event = member["events"][0]
+        self.assertEqual((event["kind"], event["name"], event["date"]), ("added", "SQL", "2026-02-06"))
+        self.assertIsNone(event["old_level"])
+        self.assertEqual(event["new_level"], 1)
+        self.assertEqual([s["name"] for s in member["baseline_skills"]], ["Python"])
+
+    def test_event_carries_category_name(self):
+        self.rate(self.python, 2, utc(2026, 1, 5))
+        self.rate(self.python, 4, utc(2026, 1, 20))
+        event = self.member(self.run_progression())["events"][0]
+        self.assertEqual(event["category"], "Backend")
+        self.assertEqual(event["skill_id"], self.python.id)
+
+    def test_events_exclude_rows_outside_period(self):
+        self.rate(self.python, 2, utc(2025, 12, 1))   # baseline, before the period
+        self.rate(self.python, 4, utc(2026, 1, 5))    # inside: gain
+        self.rate(self.python, 1, utc(2026, 4, 2))    # after the period end
+        events = self.member(self.run_progression())["events"]
+        self.assertEqual([(e["date"], e["kind"]) for e in events], [("2026-01-05", "gain")])
+
+    def test_query_count_unchanged_with_events(self):
+        us = self.rate(self.python, 2, utc(2026, 1, 5))
+        self.rate(self.python, 4, utc(2026, 1, 20))
+        UserSkill.objects.filter(pk=us.pk).update(certified_on=date(2026, 2, 14))
+        with self.assertNumQueries(3):
+            build_progression([self.user.id], date(2026, 1, 1), date(2026, 3, 31),
+                              today=date(2026, 12, 10))

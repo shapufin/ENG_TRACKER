@@ -24,6 +24,9 @@ import { MaintenanceBanner } from "./MaintenanceBanner";
 import { usePendingApprovalCount } from "@/hooks/usePendingApprovalCount";
 import { useSiteBranding } from "@/hooks/useSiteBranding";
 
+// Routes whose content owns its own full-bleed layout, so the shell adds no page padding.
+const FLUSH_ROUTES = ["/tl-scorecard"];
+
 export const AppShell = React.memo(() => {
   const { user } = useAuth();
   const { data: branding } = useSiteBranding();
@@ -64,6 +67,9 @@ export const AppShell = React.memo(() => {
   // full-bleed and auto-collapses this sidebar. The user's previous choice is
   // held here and restored when they leave.
   const isCalendar = location.pathname.startsWith("/calendar");
+  // A dialog opened over a page (Visualize) keeps that page as its content path.
+  const contentPath = location.state?.backgroundPathname ?? location.pathname;
+  const isFlush = FLUSH_ROUTES.includes(contentPath);
   const collapsedBeforeCalendar = useRef<boolean | null>(null);
   const { activePlugins } = usePlugins();
   const activePluginNames = useMemo(() => activePlugins.map((p) => p.name), [activePlugins]);
@@ -180,7 +186,7 @@ export const AppShell = React.memo(() => {
           </div>
         </div>
         <MainContentTransition
-          pathname={location.state?.backgroundPathname ?? location.pathname}
+          pathname={contentPath}
           className={isCalendar ? "flex h-full min-h-0 flex-col" : "h-full"}
           fill={isCalendar}
         >
@@ -188,7 +194,9 @@ export const AppShell = React.memo(() => {
             className={
               isCalendar
                 ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden"
-                : "mx-auto w-full max-w-screen-2xl p-4 md:p-6 lg:p-8"
+                : isFlush
+                  ? "w-full"
+                  : "mx-auto w-full max-w-screen-2xl p-4 md:p-6 lg:p-8"
             }
           >
             <MaintenanceBanner />

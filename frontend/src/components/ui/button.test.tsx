@@ -21,6 +21,24 @@ describe("Button component", () => {
   });
 });
 
+describe("Button control-xs", () => {
+  it("renders the extra-small token height", () => {
+    render(<Button size="control-xs">Act</Button>);
+    expect(screen.getByRole("button").className).toContain("h-[var(--control-h-xs)]");
+  });
+
+  it("renders a square icon button on the extra-small token", () => {
+    render(
+      <Button size="control-icon-xs" aria-label="x">
+        i
+      </Button>
+    );
+    const cls = screen.getByRole("button").className;
+    expect(cls).toContain("h-[var(--control-h-xs)]");
+    expect(cls).toContain("w-[var(--control-h-xs)]");
+  });
+});
+
 describe("Button control-icon-sm", () => {
   it("produces equal height/width token classes", () => {
     render(

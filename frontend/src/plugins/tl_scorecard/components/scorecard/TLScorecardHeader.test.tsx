@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi } from "vitest";
 import { TLScorecardHeader, type TLScorecardTab } from "./TLScorecardHeader";
 import { userService } from "@/services/userService";
+import { formatMonthLabel } from "@/lib/monthOptions";
 import type { ScorecardTargets } from "../../types/tlScorecard";
 
 vi.mock("@/services/userService", () => ({
@@ -93,6 +94,57 @@ describe("TLScorecardHeader (mockup button hierarchy)", () => {
     expect(pair!.contains(guide)).toBe(false);
     const row = pair!.parentElement!;
     expect(row.className).not.toMatch(/(^|\s)sm:flex-nowrap(\s|$)/);
+  });
+
+  it("renders a full-bleed header without a boxed card", async () => {
+    vi.mocked(userService.getMyTeamMembers).mockResolvedValue([]);
+    const { container } = render(
+      <MemoryRouter>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <TLScorecardHeader tab="overview" onTabChange={vi.fn()}>
+            <div>child</div>
+          </TLScorecardHeader>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+    const header = container.querySelector("header");
+    expect(header).not.toBeNull();
+    expect(header).not.toHaveClass("rounded-xl");
+    expect(header).toHaveClass("border-b");
+    expect(header).not.toHaveClass("overflow-hidden");
+  });
+
+  it("does not pin the tab triggers to the control height", async () => {
+    vi.mocked(userService.getMyTeamMembers).mockResolvedValue([]);
+    renderHeader();
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveClass("h-auto");
+  });
+
+  it("shows the reporting month as a real month-year label beside the title", () => {
+    vi.mocked(userService.getMyTeamMembers).mockResolvedValue([]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <TLScorecardHeader
+            tab="overview"
+            onTabChange={vi.fn()}
+            month="2026-12-01"
+            year={2026}
+            onMonthChange={vi.fn()}
+            onYearChange={vi.fn()}
+          >
+            <div>child</div>
+          </TLScorecardHeader>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+    const title = screen.getByRole("heading", { name: "TL Scorecard" });
+    const meta = screen.getByText(formatMonthLabel("2026-12-01"));
+    expect(title.parentElement).toContainElement(meta);
+    expect(meta).toHaveClass("text-muted-foreground", "whitespace-nowrap");
   });
 
   it("does not render the guide button when targets prop is missing", async () => {

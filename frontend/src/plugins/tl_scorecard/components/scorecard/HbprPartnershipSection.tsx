@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  CalendarCheck2,
   CalendarClock,
   CheckCircle2,
   Clock3,
@@ -9,8 +10,8 @@ import {
   History,
   Pencil,
   Plus,
+  XCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -29,6 +30,7 @@ import type {
 import {
   CADENCE_STATUS_LABELS,
   CADENCE_STATUS_TONE,
+  textToneFor,
   EVIDENCE_KIND_LABELS,
   cadenceLabel,
   formatDate,
@@ -177,26 +179,6 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
               milestones
             </p>
           </div>
-          {assignment && (
-            <div className="flex flex-wrap gap-1.5">
-              <Button variant="outline" size="control-sm" onClick={() => setPackOpen(true)}>
-                <FileText className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Year-end summary
-              </Button>
-              {assignment.can_edit_cadence && (
-                <Button variant="outline" size="control-sm" onClick={() => setCadenceOpen(true)}>
-                  <CalendarClock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                  {assignment.cadence ? "Change schedule" : "Set schedule"}
-                </Button>
-              )}
-              {canAuthor && (
-                <Button size="control-sm" onClick={() => openCreate("held")}>
-                  <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                  Log cadence meeting
-                </Button>
-              )}
-            </div>
-          )}
         </div>
 
         {isError ? (
@@ -225,6 +207,7 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
 
             <div className={cn(SCORECARD_CARD_CLASS, "overflow-hidden")}>
               <div
+                data-testid="hbpr-hero-header"
                 className={cn(
                   SCORECARD_TINTED_HEADER_CLASS,
                   "flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between"
@@ -245,9 +228,14 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                       <p className="text-foreground truncate text-sm font-bold">
                         {assignment.hbpr.name}
                       </p>
-                      <Badge variant={CADENCE_STATUS_TONE[assignment.cadence_status]}>
+                      <span
+                        className={cn(
+                          "text-xs font-semibold",
+                          toneTextClass[textToneFor(CADENCE_STATUS_TONE[assignment.cadence_status])]
+                        )}
+                      >
                         {CADENCE_STATUS_LABELS[assignment.cadence_status]}
-                      </Badge>
+                      </span>
                     </div>
                     <p className="text-muted-foreground mt-0.5 text-xs">
                       HR business partner ·{" "}
@@ -255,6 +243,28 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                       {formatDate(assignment.effective_from)}
                     </p>
                   </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button variant="outline" size="control-xs" onClick={() => setPackOpen(true)}>
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    Year-end summary
+                  </Button>
+                  {assignment.can_edit_cadence && (
+                    <Button
+                      variant="outline"
+                      size="control-xs"
+                      onClick={() => setCadenceOpen(true)}
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                      {assignment.cadence ? "Change schedule" : "Set schedule"}
+                    </Button>
+                  )}
+                  {canAuthor && (
+                    <Button size="control-xs" onClick={() => openCreate("held")}>
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Log cadence meeting
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -273,7 +283,9 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                         : "None yet"}
                     </div>
                     <p className="text-muted-foreground mt-1 text-xs tabular-nums">
-                      Entries logged: {assignment.evidence_count}
+                      {expectedAnnual != null
+                        ? `${heldSessionsCount} of ${expectedAnnual} annual sessions logged`
+                        : `Entries logged: ${assignment.evidence_count}`}
                     </p>
                   </div>
                   {expectedAnnual != null && (
@@ -291,9 +303,18 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground text-xs font-semibold">
-                        {slot?.label ?? "Next meeting"}
+                        {slot?.label ?? "This month's slot"}
                       </span>
-                      {slot && <Badge variant={slot.tone}>{slot.chip}</Badge>}
+                      {slot && (
+                        <span
+                          className={cn(
+                            "text-xs font-semibold",
+                            toneTextClass[textToneFor(slot.tone)]
+                          )}
+                        >
+                          {slot.chip}
+                        </span>
+                      )}
                     </div>
                     <div className="text-foreground mt-1 flex items-center gap-1.5 text-base font-bold tabular-nums">
                       <CalendarClock
@@ -311,24 +332,23 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
 
                   {canAuthor && assignment.next_due_on && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Button size="control-sm" onClick={() => openCreate("held")}>
-                        Meeting held
+                      <Button size="control-xs" onClick={() => openCreate("held")}>
+                        <CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Mark held
                       </Button>
                       <Button
                         variant="outline"
-                        size="control-sm"
+                        size="control-xs"
                         disabled={!dueReached}
                         title={
-                          dueReached ? undefined : "Available once the meeting date has arrived"
+                          dueReached
+                            ? "Cancelling needs a reason and moves to the next slot."
+                            : "Available once the meeting date has arrived"
                         }
                         onClick={() => openCreate("cancelled")}
                       >
                         Cancel meeting
                       </Button>
-                      <span className="text-muted-foreground text-xs">
-                        Due {formatDate(assignment.next_due_on)}. Cancelling needs a reason and
-                        moves to the next slot.
-                      </span>
                     </div>
                   )}
                 </div>
@@ -337,37 +357,53 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                 <div className={cn(SCORECARD_WELL_CLASS, "flex flex-col justify-between gap-2")}>
                   <div className="text-muted-foreground text-xs font-semibold">EPR milestones</div>
                   <div className="space-y-1.5 text-xs">
-                    <div className="border-line-subtle bg-card flex items-center gap-2 rounded-md border px-2.5 py-1.5">
-                      {assignment.epr_mid_year ? (
-                        <CheckCircle2
-                          className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.success)}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Clock3
-                          className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.warning)}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <Badge variant={assignment.epr_mid_year ? "success" : "warning"}>
-                        Mid-year EPR: {assignment.epr_mid_year ? "logged" : "not logged"}
-                      </Badge>
+                    <div className="border-line-subtle bg-card flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5">
+                      <span className="flex min-w-0 items-center gap-2">
+                        {assignment.epr_mid_year ? (
+                          <CheckCircle2
+                            className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.success)}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Clock3
+                            className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.warning)}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="text-foreground font-medium">Mid-year EPR</span>
+                      </span>
+                      <span
+                        className={cn(
+                          "shrink-0 text-xs font-semibold",
+                          toneTextClass[assignment.epr_mid_year ? "success" : "warning"]
+                        )}
+                      >
+                        {assignment.epr_mid_year ? "Logged" : "Not logged"}
+                      </span>
                     </div>
-                    <div className="border-line-subtle bg-card flex items-center gap-2 rounded-md border px-2.5 py-1.5">
-                      {assignment.epr_year_end ? (
-                        <CheckCircle2
-                          className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.success)}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Clock3
-                          className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.warning)}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <Badge variant={assignment.epr_year_end ? "success" : "warning"}>
-                        Year-end EPR: {assignment.epr_year_end ? "logged" : "not logged"}
-                      </Badge>
+                    <div className="border-line-subtle bg-card flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5">
+                      <span className="flex min-w-0 items-center gap-2">
+                        {assignment.epr_year_end ? (
+                          <CheckCircle2
+                            className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.success)}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Clock3
+                            className={cn("h-3.5 w-3.5 shrink-0", toneTextClass.warning)}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="text-foreground font-medium">Year-end EPR</span>
+                      </span>
+                      <span
+                        className={cn(
+                          "shrink-0 text-xs font-semibold",
+                          toneTextClass[assignment.epr_year_end ? "success" : "warning"]
+                        )}
+                      >
+                        {assignment.epr_year_end ? "Logged" : "Not logged"}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -413,69 +449,93 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
               ) : (
                 <GroupedEvidenceList
                   rows={filteredEvidence}
+                  listClassName="border-line-subtle bg-card divide-line-subtle divide-y overflow-hidden rounded-xl border shadow-[var(--shadow-card)]"
+                  header={
+                    <div className="text-muted-foreground hidden gap-4 px-4 py-2 text-xs font-semibold sm:grid sm:grid-cols-[118px_minmax(0,1fr)_110px_auto]">
+                      <span>Date</span>
+                      <span>Session &amp; follow-ups</span>
+                      <span>Status</span>
+                      <span />
+                    </div>
+                  }
                   renderRow={(row) => (
-                    <GlassCard animateOnMount={false} className="p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-medium tabular-nums">
-                              {formatDate(row.occurred_on)}
-                            </span>
-                            {row.status === "cancelled" && (
-                              <Badge variant="warning">Cancelled</Badge>
-                            )}
-                          </div>
-                          {row.reporting_year && (
-                            <p className="text-muted-foreground mt-1 text-xs">
-                              Reporting {row.reporting_year}
-                            </p>
-                          )}
-                        </div>
-                        {canAuthor && (
-                          <Button
-                            variant="ghost"
-                            size="control-sm"
-                            onClick={() => openEdit(row)}
-                            aria-label={`Edit ${EVIDENCE_KIND_LABELS[row.kind]} on ${formatDate(row.occurred_on)}`}
-                          >
-                            <Pencil className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                            Edit
-                          </Button>
+                    <div className="grid gap-2 px-4 py-3 sm:grid-cols-[118px_minmax(0,1fr)_110px_auto] sm:items-start sm:gap-4">
+                      <div className="min-w-0">
+                        <span className="text-sm font-medium tabular-nums">
+                          {formatDate(row.occurred_on)}
+                        </span>
+                        {row.reporting_year && (
+                          <p className="text-muted-foreground mt-0.5 text-xs">
+                            Reporting {row.reporting_year}
+                          </p>
                         )}
                       </div>
-
-                      {row.status === "cancelled" && row.cancel_reason && (
-                        <p className="mt-3 text-sm break-words whitespace-pre-line">
-                          <span className="text-muted-foreground">Reason: </span>
-                          {row.cancel_reason}
-                        </p>
-                      )}
-                      {row.shared_summary && (
-                        <p className="mt-3 text-sm break-words whitespace-pre-line">
-                          {row.shared_summary}
-                        </p>
-                      )}
-                      <AttendedEmployees employees={row.attended_employees} />
-                      {row.action_items && (
-                        <div className="border-line-subtle bg-muted/40 mt-3 rounded-lg border p-3">
-                          <p className="text-muted-foreground text-xs font-medium">Action items</p>
-                          <p className="mt-1 text-sm break-words whitespace-pre-line">
-                            {row.action_items}
+                      <div className="min-w-0">
+                        {row.shared_summary && (
+                          <p className="text-sm break-words whitespace-pre-line">
+                            {row.shared_summary}
                           </p>
-                        </div>
-                      )}
-                      {row.reference_url && (
-                        <a
-                          href={row.reference_url}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="text-primary mt-3 inline-flex min-h-6 items-center gap-1.5 text-xs font-medium underline-offset-4 hover:underline"
+                        )}
+                        <AttendedEmployees employees={row.attended_employees} />
+                        {row.action_items && (
+                          <p className="text-muted-foreground mt-2 text-xs break-words whitespace-pre-line">
+                            Action items: {row.action_items}
+                          </p>
+                        )}
+                        {row.reference_url && (
+                          <a
+                            href={row.reference_url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="text-primary mt-2 inline-flex min-h-6 items-center gap-1.5 text-xs font-medium underline-offset-4 hover:underline"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            Reference
+                          </a>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        {row.status === "cancelled" ? (
+                          <span
+                            title={row.cancel_reason ?? undefined}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 text-xs font-semibold",
+                              toneTextClass.warning
+                            )}
+                          >
+                            <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            Cancelled
+                          </span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 text-xs font-semibold",
+                              toneTextClass.success
+                            )}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            Held
+                          </span>
+                        )}
+                        {row.status === "cancelled" && row.cancel_reason && (
+                          <p className="text-muted-foreground mt-1 text-xs break-words whitespace-pre-line">
+                            {row.cancel_reason}
+                          </p>
+                        )}
+                      </div>
+                      {canAuthor && (
+                        <Button
+                          variant="outline"
+                          size="control-xs"
+                          className="justify-self-start sm:justify-self-end"
+                          onClick={() => openEdit(row)}
+                          aria-label={`Edit ${EVIDENCE_KIND_LABELS[row.kind]} on ${formatDate(row.occurred_on)}`}
                         >
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                          Reference
-                        </a>
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          Edit
+                        </Button>
                       )}
-                    </GlassCard>
+                    </div>
                   )}
                 />
               )}

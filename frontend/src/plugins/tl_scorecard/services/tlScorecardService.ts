@@ -8,6 +8,7 @@ import type {
   EprProgress,
   EngagementSurveyTeamAverage,
   EngagementSurveyTeamYearAverage,
+  EngagementTrendPoint,
   EPRCycle,
   EPRStage,
   EPRStageRecord,
@@ -96,6 +97,10 @@ export const tlScorecardService = {
   getApprovalEngagementScore: (month?: string) =>
     api.get<ApprovalEngagementScore>("/plugins/engagement/metrics/summary/", {
       params: month ? { month } : undefined,
+    }),
+  getApprovalEngagementTrend: (month: string, months = 6) =>
+    api.get<EngagementTrendPoint[]>("/plugins/engagement/metrics/trend/", {
+      params: { month, months },
     }),
 
   getEngagementSurveyTeamAverage: (period?: string) => {
