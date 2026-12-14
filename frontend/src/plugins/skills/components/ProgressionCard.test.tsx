@@ -223,12 +223,12 @@ describe("ProgressionCard", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("@alice · EMP-0042");
   });
 
-  it("renders nothing when the viewer lacks the skills grant (403)", () => {
+  it.each([400, 403])("renders nothing when progression returns %i", (status) => {
     useProgressionMock.mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
-      error: { response: { status: 403 } },
+      error: { response: { status } },
     });
     const { container } = renderCard();
     expect(container).toBeEmptyDOMElement();

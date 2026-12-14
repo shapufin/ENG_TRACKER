@@ -57,6 +57,11 @@ const baseProps = {
   onReset: vi.fn(),
   categories,
   gaps,
+  gapThreshold: undefined as number | undefined,
+  onGapThresholdChange: vi.fn(),
+  gapLoading: false,
+  gapError: false,
+  onGapRetry: vi.fn(),
   isMobile: false,
   filtersOpen: false,
   onFiltersOpenChange: vi.fn(),
@@ -64,7 +69,7 @@ const baseProps = {
 
 describe("SkillsTeamFilters", () => {
   it("renders desktop search, category, level selects, and gap summary", () => {
-    render(<SkillsTeamFilters {...baseProps} />);
+    render(<SkillsTeamFilters {...baseProps} gapThreshold={3.5} />);
 
     expect(screen.getByText("Filters")).toBeInTheDocument();
     expect(screen.getByLabelText("Search")).toBeInTheDocument();
@@ -78,6 +83,37 @@ describe("SkillsTeamFilters", () => {
     render(<SkillsTeamFilters {...baseProps} />);
 
     expect(screen.queryByRole("button", { name: "Reset filters" })).not.toBeInTheDocument();
+  });
+
+  it.each(["0", "6", "NaN", "text"])("rejects invalid gap threshold %s", (value) => {
+    const onGapThresholdChange = vi.fn();
+    render(<SkillsTeamFilters {...baseProps} onGapThresholdChange={onGapThresholdChange} />);
+
+    const input = screen.getByLabelText("Gap threshold (1–5)");
+    fireEvent.change(input, { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a number between 1 and 5.");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(onGapThresholdChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    const resetInput = screen.getByLabelText("Gap threshold (1–5)");
+    expect(resetInput).not.toBe(input);
+    expect(resetInput).toHaveValue(null);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("accepts a fractional threshold on mobile with the dialog closed", () => {
+    const onGapThresholdChange = vi.fn();
+    render(
+      <SkillsTeamFilters {...baseProps} isMobile onGapThresholdChange={onGapThresholdChange} />
+    );
+
+    fireEvent.change(screen.getByLabelText("Gap threshold (1–5)"), { target: { value: "3.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(onGapThresholdChange).toHaveBeenCalledExactlyOnceWith(3.5);
   });
 
   it("shows Reset filters when a filter is active and calls onReset", () => {

@@ -137,14 +137,17 @@ const mockDefaults = () => {
   (tlScorecardService.listHbprEvidence as ReturnType<typeof vi.fn>).mockResolvedValue([]);
 };
 
-const renderPage = (entry = "/tl-scorecard") => {
+const renderPage = (
+  entry = "/tl-scorecard",
+  props: React.ComponentProps<typeof TLScorecardPage> = {}
+) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
-        <TLScorecardPage />
+        <TLScorecardPage {...props} />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -536,20 +539,12 @@ describe("TLScorecardPage", () => {
 
   it("renders renderProgression as a standalone sibling outside the overview band", async () => {
     mockDefaults();
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
+    perms.value = { isAdmin: false, isTeamLeader: true };
+    renderPage("/tl-scorecard", {
+      renderProgression: ({ year }) => (
+        <section data-testid="standalone-progression">Progression {year}</section>
+      ),
     });
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/tl-scorecard"]}>
-          <TLScorecardPage
-            renderProgression={({ year }) => (
-              <section data-testid="standalone-progression">Progression {year}</section>
-            )}
-          />
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
 
     const progression = await screen.findByTestId("standalone-progression");
     // The dead seniority-mix card is gone (it read a column with no writer), so
@@ -558,6 +553,21 @@ describe("TLScorecardPage", () => {
     expect(
       screen.getByText("Approvals & Engagement").closest("section")?.contains(progression)
     ).toBe(false);
+    perms.value = { isAdmin: false };
+  });
+
+  it("does not invoke progression for staff who do not lead a team", async () => {
+    mockDefaults();
+    perms.value = { isAdmin: true, isTeamLeader: false };
+    const renderProgression = vi.fn(() => null);
+    try {
+      renderPage("/tl-scorecard", { renderProgression });
+
+      expect(await screen.findByText("Approvals & Engagement")).toBeInTheDocument();
+      expect(renderProgression).not.toHaveBeenCalled();
+    } finally {
+      perms.value = { isAdmin: false };
+    }
   });
 
   it("hands the selected and current month to the readiness panel", async () => {

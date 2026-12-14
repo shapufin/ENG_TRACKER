@@ -1,6 +1,7 @@
 /** React Query hooks for the Skills plugin. */
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
+import { shouldRetryQuery } from "@/lib/api";
 import {
   skillCategoryService,
   skillService,
@@ -212,11 +213,16 @@ export const useMatrixCohortSize = () =>
 // GAP REPORT
 // ============================================================================
 
-export const useGapReport = (category?: string, threshold?: number, topN?: number) =>
-  useQuery({
+export const useGapReport = (category?: string, threshold?: number, topN?: number) => {
+  const enabled =
+    threshold !== undefined && Number.isFinite(threshold) && threshold >= 1 && threshold <= 5;
+  return useQuery({
     queryKey: ["skills", "gaps", { category, threshold, topN }],
-    queryFn: () => gapReportService.gaps(category, threshold, topN),
+    queryFn: enabled ? () => gapReportService.gaps(category, threshold, topN) : skipToken,
+    enabled,
+    meta: { silentError: true },
   });
+};
 
 // ============================================================================
 // EXPORT
@@ -294,7 +300,7 @@ export const useUsersSearch = (query: string, enabled: boolean) =>
     staleTime: 15_000,
   });
 
-/** Skill progression for one team leader's team over a period. A 403 is not retried. */
+/** Skill progression for one team leader's team over a period. */
 export const useProgression = (
   leaderId: number | undefined,
   periodStart: string,
@@ -304,10 +310,8 @@ export const useProgression = (
     queryKey: ["skills", "progression", leaderId, periodStart, periodEnd],
     queryFn: () => progressionService.get(leaderId as number, periodStart, periodEnd),
     enabled: leaderId !== undefined,
-    retry: (failureCount, error) => {
-      const status = (error as { response?: { status?: number } })?.response?.status;
-      return status !== 403 && failureCount < 2;
-    },
+    retry: shouldRetryQuery,
+    meta: { silentError: true },
   });
 
 export const usePersonalProgression = (skillId?: number, userId?: number, months = 6) => {

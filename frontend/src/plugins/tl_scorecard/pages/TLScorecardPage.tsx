@@ -470,7 +470,9 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
           onOpenTeam={() => setTab("team")}
         />
 
-        {user && renderProgression ? renderProgression({ tlId: user.id, year }) : null}
+        {user && isTeamLeader && renderProgression
+          ? renderProgression({ tlId: user.id, year })
+          : null}
 
         {renderSkillsReadiness?.({ selectedMonth: month, currentBusinessMonth: currentMonthKey })}
 

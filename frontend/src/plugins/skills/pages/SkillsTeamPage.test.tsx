@@ -487,6 +487,8 @@ describe("SkillsTeamPage", () => {
         <SkillsTeamPage />
       </MemoryRouter>
     );
+    fireEvent.change(screen.getByLabelText("Gap threshold (1–5)"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     // Compact bar shows "Gaps (N)", not the old "Skill Gaps" block.
     expect(screen.getByText(/Gaps \(1\)/i)).toBeInTheDocument();
   });
@@ -499,6 +501,80 @@ describe("SkillsTeamPage", () => {
     );
     // Default categoryCode is "all" → category=undefined, threshold=undefined, topN=5.
     expect(useGapReportMock).toHaveBeenCalledWith(undefined, undefined, 5);
+    expect(screen.getByLabelText("Gap threshold (1–5)")).toHaveValue(null);
+    expect(
+      screen.getByText("Enter a proficiency threshold (1–5) to find skills averaging below it.")
+    ).toBeInTheDocument();
+  });
+
+  it("shows valid-empty results and preserves the applied threshold across invalid edits", () => {
+    render(
+      <MemoryRouter>
+        <SkillsTeamPage />
+      </MemoryRouter>
+    );
+    const input = screen.getByLabelText("Gap threshold (1–5)");
+    const apply = screen.getByRole("button", { name: "Apply" });
+    fireEvent.change(input, { target: { value: "3.5" } });
+    fireEvent.click(apply);
+    expect(useGapReportMock).toHaveBeenLastCalledWith(undefined, 3.5, 5);
+    expect(screen.getByText("No rated skills average below L3.5.")).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "6" } });
+    fireEvent.click(apply);
+    expect(useGapReportMock).toHaveBeenLastCalledWith(undefined, 3.5, 5);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    expect(screen.getByLabelText("Gap threshold (1–5)")).toHaveValue(null);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(useGapReportMock).toHaveBeenLastCalledWith(undefined, undefined, 5);
+    expect(screen.queryByText("No rated skills average below L3.5.")).not.toBeInTheDocument();
+  });
+
+  it("shows loading state while gap report is loading or paused offline", () => {
+    useGapReportMock.mockReturnValue({ data: undefined, isPending: false, isLoading: true });
+    const { rerender } = render(
+      <MemoryRouter>
+        <SkillsTeamPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText("Gap threshold (1–5)"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByText("Loading skill gaps…")).toBeInTheDocument();
+    expect(screen.queryByText("No rated skills average below L3.")).not.toBeInTheDocument();
+
+    useGapReportMock.mockReturnValue({ data: undefined, isPending: true, isLoading: false });
+    rerender(
+      <MemoryRouter>
+        <SkillsTeamPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Loading skill gaps…")).toBeInTheDocument();
+    expect(screen.queryByText("No rated skills average below L3.")).not.toBeInTheDocument();
+  });
+
+  it("shows a local error with retry and clears the applied report", () => {
+    const refetch = vi.fn();
+    useGapReportMock.mockReturnValue({ error: new Error("offline"), refetch });
+    render(
+      <MemoryRouter>
+        <SkillsTeamPage />
+      </MemoryRouter>
+    );
+
+    const input = screen.getByLabelText("Gap threshold (1–5)");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByLabelText("Gap threshold (1–5)")).toHaveValue(null);
+    expect(useGapReportMock).toHaveBeenLastCalledWith(undefined, undefined, 5);
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });
 

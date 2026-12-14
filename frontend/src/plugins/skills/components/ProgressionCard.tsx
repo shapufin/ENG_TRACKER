@@ -2,7 +2,7 @@
  * Team skill progression for the TL scorecard. Read-only, display only.
  *
  * Mounted by plugins/tlScorecardRoute.tsx with `tlId` and `year`. Renders
- * nothing when the viewer has no skills view grant (403).
+ * nothing when the leader is invalid (400) or the viewer lacks access (403).
  */
 import React, { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -93,7 +93,8 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
   const [dialogOpen, setDialogOpen] = useState(false);
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
-  if (query.isError && statusOf(query.error) === 403) {
+  const status = statusOf(query.error);
+  if (query.isError && (status === 403 || status === 400)) {
     return null;
   }
 
@@ -197,7 +198,7 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
         </p>
       )}
 
-      {query.isError && statusOf(query.error) !== 403 && (
+      {query.isError && (
         <div className="flex flex-col items-start gap-2 p-4">
           <p className="text-muted-foreground text-sm">Skill progression could not be loaded.</p>
           <button

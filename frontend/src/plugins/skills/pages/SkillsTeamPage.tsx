@@ -49,6 +49,7 @@ export const SkillsTeamPage: React.FC = () => {
   const [categoryCode, setCategoryCode] = useState<string>("all");
   const [minLevel, setMinLevel] = useState<number | undefined>(undefined);
   const [maxLevel, setMaxLevel] = useState<number | undefined>(undefined);
+  const [gapThreshold, setGapThreshold] = useState<number>();
   const [italianTl, setItalianTl] = useState<string>("all");
   const [albanianTl, setAlbanianTl] = useState<string>("all");
   const [tech, setTech] = useState<string>("all");
@@ -123,11 +124,14 @@ export const SkillsTeamPage: React.FC = () => {
         )
       : null
   );
-  const { data: gaps = [] } = useGapReport(
-    categoryCode !== "all" ? categoryCode : undefined,
-    undefined,
-    5
-  );
+  const {
+    data: gapData,
+    isPending: gapPending,
+    isLoading: gapLoading,
+    error: gapError,
+    refetch: refetchGaps,
+  } = useGapReport(categoryCode !== "all" ? categoryCode : undefined, gapThreshold, 5);
+  const gaps = gapThreshold !== undefined && !gapError ? (gapData ?? []) : [];
   const exportMutation = useExportMatrix();
   const exportXlsxMutation = useExportMatrixXlsx();
   const rateMutation = useRateUserSkill();
@@ -196,6 +200,7 @@ export const SkillsTeamPage: React.FC = () => {
     setCategoryCode("all");
     setMinLevel(undefined);
     setMaxLevel(undefined);
+    setGapThreshold(undefined);
     setItalianTl("all");
     setAlbanianTl("all");
     setTech("all");
@@ -351,6 +356,11 @@ export const SkillsTeamPage: React.FC = () => {
         onReset={resetFilters}
         categories={categories}
         gaps={gaps}
+        gapThreshold={gapThreshold}
+        onGapThresholdChange={setGapThreshold}
+        gapLoading={gapThreshold !== undefined && !gapError && (gapPending || gapLoading)}
+        gapError={!!gapError}
+        onGapRetry={() => void refetchGaps()}
         isMobile={isMobile}
         filtersOpen={filtersOpen}
         onFiltersOpenChange={setFiltersOpen}

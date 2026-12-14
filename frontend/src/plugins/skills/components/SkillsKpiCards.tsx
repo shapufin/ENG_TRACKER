@@ -86,7 +86,7 @@ const DomainCard: React.FC<{
 const GapCard: React.FC<{ kpi: GapKpi | null }> = ({ kpi }) =>
   kpi ? (
     <StatCard
-      label="Critical Talent Bottleneck"
+      label="Lowest-rated skill below threshold"
       icon={AlertTriangle}
       value={
         <span className="truncate font-mono text-xl" title={kpi.skillName}>
