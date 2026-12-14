@@ -4,8 +4,9 @@ Employee books leave before a holiday exists -> HR is nagged -> the holiday arri
 recount -> payroll refuses a draft until the calendar marks the holiday -> after it does, the draft works
 and the nagging stops.
 """
-from datetime import date
+from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -17,6 +18,7 @@ from apps.dashboard.models.calendar import PublicHoliday
 from apps.leave_management.models import LeaveBalance, LeaveRequest
 from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
+from core.utils.clock_testing import freeze_business_today
 from plugins.notifications.models import Notification
 from plugins.payroll.models import (
     PayrollConfiguration, PayrollRun, PayrollRuleSet, PayrollWorkCalendar, PayrollWorkday, WageAssignment,
@@ -30,6 +32,10 @@ HOLIDAY = date(2026, 12, 8)  # a Tuesday inside the booked week
 
 class YearRolloverSimulation(TestCase):
     def setUp(self):
+        self.addCleanup(freeze_business_today(date(2026, 11, 20)).stop)
+        now_patcher = patch('django.utils.timezone.now', return_value=datetime(2026, 11, 20, 11, 0, tzinfo=dt_timezone.utc))
+        now_patcher.start()
+        self.addCleanup(now_patcher.stop)
         PayrollConfiguration.objects.update_or_create(pk=1, defaults={'require_tl_closed_before_finalize': False})
         call_command('seed_payroll_rules', verbosity=0)
         Role.objects.get_or_create(code='hr', defaults={'name': 'hr'})
