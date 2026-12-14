@@ -96,6 +96,10 @@ class SkillsPlugin(BasePlugin):
                     "slot": "tl-scorecard-progression",
                     "component": "ProgressionCard",
                 },
+                {
+                    "slot": "tl-scorecard-skills-readiness",
+                    "component": "ScorecardSkillsPanel",
+                },
             ],
         })
         return metadata

@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useId, useState } from "react";
 import { Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { Input } from "@/components/ui/input";
 import { SearchField } from "@/components/ui/SearchField";
 import { Label } from "@/components/ui/label";
 import {
@@ -36,6 +37,11 @@ interface SkillsTeamFiltersProps {
   onReset: () => void;
   categories: SkillCategory[];
   gaps: SkillCoverage[];
+  gapThreshold: number | undefined;
+  onGapThresholdChange: (threshold: number | undefined) => void;
+  gapLoading: boolean;
+  gapError: boolean;
+  onGapRetry: () => void;
   isMobile: boolean;
   filtersOpen: boolean;
   onFiltersOpenChange: (open: boolean) => void;
@@ -63,18 +69,56 @@ export const SkillsTeamFilters: React.FC<SkillsTeamFiltersProps> = ({
   onReset,
   categories,
   gaps,
+  gapThreshold,
+  onGapThresholdChange,
+  gapLoading,
+  gapError,
+  onGapRetry,
   isMobile,
   filtersOpen,
   onFiltersOpenChange,
   leaderFilters,
   leaderFiltersActive,
 }) => {
+  const thresholdId = useId();
+  const [thresholdInput, setThresholdInput] = useState(gapThreshold?.toString() ?? "");
+  const [thresholdInvalid, setThresholdInvalid] = useState(false);
+  const [thresholdBadInput, setThresholdBadInput] = useState(false);
+  const [thresholdResetKey, setThresholdResetKey] = useState(0);
   const isActive =
-    hasActiveFilters(search, categoryCode, minLevel, maxLevel) || !!leaderFiltersActive;
+    hasActiveFilters(search, categoryCode, minLevel, maxLevel) ||
+    !!leaderFiltersActive ||
+    gapThreshold !== undefined ||
+    !!thresholdInput ||
+    thresholdBadInput ||
+    thresholdInvalid;
+
+  const resetThresholdInput = () => {
+    setThresholdInput("");
+    setThresholdInvalid(false);
+    setThresholdBadInput(false);
+    setThresholdResetKey((key) => key + 1);
+  };
+
+  const resetFilters = () => {
+    resetThresholdInput();
+    onReset();
+  };
+
+  const applyThreshold = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const threshold = Number(thresholdInput);
+    if (!Number.isFinite(threshold) || threshold < 1 || threshold > 5) {
+      setThresholdInvalid(true);
+      return;
+    }
+    setThresholdInvalid(false);
+    onGapThresholdChange(threshold);
+  };
 
   return (
     <>
-      {/* Desktop filters */}
+      {/* The gap controls stay in the Filters card at every viewport size. */}
       <GlassCard className="space-y-3 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
@@ -83,7 +127,7 @@ export const SkillsTeamFilters: React.FC<SkillsTeamFiltersProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             {!isMobile && <SkillsLevelLegend />}
             {isActive && (
-              <Button type="button" variant="ghost" size="sm" onClick={onReset}>
+              <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
                 <Filter className="mr-2 h-4 w-4" aria-hidden="true" /> Reset filters
               </Button>
             )}
@@ -161,11 +205,74 @@ export const SkillsTeamFilters: React.FC<SkillsTeamFiltersProps> = ({
           </div>
         </div>
         {leaderFilters && <SkillsLeaderFilters {...leaderFilters} />}
-        {gaps.length > 0 && (
-          <div className="border-border/70 border-t pt-3">
-            <SkillsGapSummary gaps={gaps} />
+        <div className="border-line-subtle space-y-2 border-t pt-3">
+          <form className="space-y-2" noValidate onSubmit={applyThreshold}>
+            <Label htmlFor={thresholdId}>Gap threshold (1–5)</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                key={thresholdResetKey}
+                id={thresholdId}
+                type="number"
+                inputMode="decimal"
+                min={1}
+                max={5}
+                step="any"
+                value={thresholdInput}
+                onChange={(event) => {
+                  setThresholdInput(event.target.value);
+                  setThresholdInvalid(false);
+                  setThresholdBadInput(Boolean(event.target.validity?.badInput));
+                }}
+                aria-invalid={thresholdInvalid || undefined}
+                aria-describedby={thresholdInvalid ? `${thresholdId}-error` : undefined}
+                className="w-24 tabular-nums"
+              />
+              <Button type="submit" variant="outline" size="control">
+                Apply
+              </Button>
+              {gapThreshold !== undefined && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="control"
+                  onClick={() => {
+                    resetThresholdInput();
+                    onGapThresholdChange(undefined);
+                  }}
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+            {thresholdInvalid && (
+              <p id={`${thresholdId}-error`} role="alert" className="text-destructive text-sm">
+                Enter a number between 1 and 5.
+              </p>
+            )}
+          </form>
+          <div aria-live="polite">
+            {gapThreshold === undefined ? (
+              <p className="text-muted-foreground text-sm">
+                Enter a proficiency threshold (1–5) to find skills averaging below it.
+              </p>
+            ) : gapLoading ? (
+              <p className="text-muted-foreground text-sm">Loading skill gaps…</p>
+            ) : gapError ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-muted-foreground text-sm">Skill gaps could not be loaded.</p>
+                <Button type="button" variant="outline" size="control-xs" onClick={onGapRetry}>
+                  Retry
+                </Button>
+              </div>
+            ) : gaps.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                No rated skills average below L{gapThreshold}.
+              </p>
+            ) : (
+              <SkillsGapSummary gaps={gaps} />
+            )}
           </div>
-        )}
+        </div>
       </GlassCard>
 
       {isMobile && (
@@ -219,7 +326,7 @@ export const SkillsTeamFilters: React.FC<SkillsTeamFiltersProps> = ({
                   </SelectContent>
                 </Select>
               </div>
-              <Button type="button" className="min-h-11 w-full" onClick={onReset}>
+              <Button type="button" className="min-h-11 w-full" onClick={resetFilters}>
                 Reset filters
               </Button>
             </div>

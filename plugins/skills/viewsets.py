@@ -10,6 +10,7 @@ Permission design (see plan Gap 4 / Contract C6):
 - Matrix/gap/export/history viewsets are read-only (GET → ``view``).
 """
 import datetime
+import math
 import re
 from collections.abc import Mapping
 from core.utils.timezone_local import business_tz
@@ -515,21 +516,23 @@ class SkillGapReportViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
 
     @action(detail=False, methods=['get'])
     def gaps(self, request):
-        """Skills where team coverage is below target or threshold.
+        """Rated skills where team average proficiency is below a threshold.
 
         Optional ``?top_n=N`` returns only the N worst gaps (lowest
-        coverage_pct). Non-integer → 400 (S3 payload limit).
+        average proficiency). Non-integer → 400 (S3 payload limit).
         """
         visible = matrix_user_ids(request.user)
         category_code = request.query_params.get('category')
         threshold_str = request.query_params.get('threshold')
         threshold = None
         if threshold_str:
+            error_message = "threshold must be a finite number between 1 and 5."
             try:
                 threshold = float(threshold_str)
-            except ValueError:
-                from rest_framework.exceptions import ValidationError
-                raise ValidationError("threshold must be a number between 0 and 100.")
+            except ValueError as exc:
+                raise ValidationError(error_message) from exc
+            if not math.isfinite(threshold) or not 1.0 <= threshold <= 5.0:
+                raise ValidationError(error_message)
         top_n = _parse_top_n(request)
         gaps = build_gap_report(visible, category_code, threshold, top_n=top_n)
         serializer = SkillCoverageSerializer(gaps, many=True)

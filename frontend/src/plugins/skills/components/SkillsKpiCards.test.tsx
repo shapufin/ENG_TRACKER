@@ -31,7 +31,7 @@ describe("SkillsKpiCards", () => {
     render(<SkillsKpiCards coverage={coverage} gaps={gaps} memberCount={19} />);
     expect(screen.getByText("Team average proficiency")).toBeInTheDocument();
     expect(screen.getByText("Highest-rated category")).toBeInTheDocument();
-    expect(screen.getByText("Critical Talent Bottleneck")).toBeInTheDocument();
+    expect(screen.getByText("Lowest-rated skill below threshold")).toBeInTheDocument();
     expect(screen.getByText("Rating coverage")).toBeInTheDocument();
     // Proficiency: weighted mean of (2.8×19 + 4.2×19 + 3.9×18) / 56 = 3.6.
     expect(screen.getByText("3.6/5")).toBeInTheDocument();
@@ -101,7 +101,7 @@ describe("SkillsKpiCards", () => {
   it("omits the critical gap card when the gap report is empty", () => {
     render(<SkillsKpiCards coverage={coverage} gaps={[]} memberCount={19} />);
     expect(screen.getByText("Team average proficiency")).toBeInTheDocument();
-    expect(screen.queryByText("Critical Talent Bottleneck")).not.toBeInTheDocument();
+    expect(screen.queryByText("Lowest-rated skill below threshold")).not.toBeInTheDocument();
   });
 
   it("omits the proficiency card when nothing is rated", () => {

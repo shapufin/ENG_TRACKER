@@ -637,26 +637,36 @@ class GapReportTest(ViewSetTestCase, TestCase):
             user=self.employee, skill=self.skill1, level=3,
             last_updated_by=self.employee,
         )
-        resp = self._action_list(SkillGapReportViewSet, self.tl, 'gaps')
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.data, [])
+        for params in ({}, {'threshold': ''}):
+            with self.subTest(params=params):
+                resp = self._action_list(SkillGapReportViewSet, self.tl, 'gaps', params)
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp.data, [])
 
     def test_invalid_threshold_returns_400_not_500(self):
         """VULN-001: invalid threshold must return 400, not 500."""
-        resp = self._action_list(
-            SkillGapReportViewSet, self.tl, 'gaps', {'threshold': 'abc'}
-        )
-        self.assertEqual(resp.status_code, 400)
+        for threshold in ('abc', 'NaN', 'inf', '-inf', '0', '0.5', '5.1', '-1', '   '):
+            with self.subTest(threshold=threshold):
+                resp = self._action_list(
+                    SkillGapReportViewSet, self.tl, 'gaps', {'threshold': threshold}
+                )
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(resp.data, ['threshold must be a finite number between 1 and 5.'])
 
     def test_valid_threshold_returns_200(self):
         UserSkill.objects.create(
             user=self.employee, skill=self.skill1, level=3,
             last_updated_by=self.employee,
         )
-        resp = self._action_list(
-            SkillGapReportViewSet, self.tl, 'gaps', {'threshold': '4'}
-        )
-        self.assertEqual(resp.status_code, 200)
+        for threshold, expected_ids in (
+            ('1', []), ('3', []), ('3.5', [self.skill1.id]), ('5', [self.skill1.id])
+        ):
+            with self.subTest(threshold=threshold):
+                resp = self._action_list(
+                    SkillGapReportViewSet, self.tl, 'gaps', {'threshold': threshold}
+                )
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual([gap['skill_id'] for gap in resp.data], expected_ids)
 
     def test_gaps_top_n_returns_worst_n(self):
         """S3: ?top_n= returns the N worst gaps (lowest avg_level first)."""

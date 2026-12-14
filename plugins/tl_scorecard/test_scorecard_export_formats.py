@@ -281,6 +281,13 @@ class SummaryExportFormatTests(TestCase):
         finally:
             export_sections.unregister('contributor_test')
 
+    def test_live_skills_readiness_is_never_exported(self):
+        wb = load_workbook(io.BytesIO(self._get({'file_format': 'xlsx'}).content))
+        cells = [str(cell) for sheet in wb for row in sheet.iter_rows(values_only=True) for cell in row if cell]
+        cells += [str(value) for row in report_payload(self.leader)['kpis'] for value in row.values()]
+        for word in ('readiness', 'bench'):
+            self.assertFalse([cell for cell in cells if word in cell.lower()], word)
+
     def test_unknown_scope_is_rejected(self):
         resp = self._get({'scope': 'quarter'})
         self.assertEqual(resp.status_code, 400)
