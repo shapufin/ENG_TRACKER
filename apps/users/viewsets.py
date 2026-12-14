@@ -10,6 +10,7 @@ from datetime import date
 from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError as DRFValidationError
+from rest_framework.generics import get_object_or_404
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
@@ -40,7 +41,7 @@ from .serializers import (
 from apps.permissions.services.role_service import users_with_role_q
 from .services.hbpr_scope import get_hbpr_scope
 from .services.profile_loading import with_profile_list_loading
-from .services import team_lifecycle
+from .services import team_lifecycle, tech_deletion
 from .services.orphan_check import find_orphans
 from .services.team_suggestions import suggest_team_moves
 from .services.team_membership import change_user_teams, tl_link_followup
@@ -49,6 +50,7 @@ from .services.tokens import revoke_refresh_tokens
 from .services.tech_assignments import (
     TechAssignmentError,
     apply_tech_assignments,
+    lock_techs,
     normalize_tech_payload,
     set_tech_assignments,
     validate_tech_assignments,
@@ -759,6 +761,9 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
                 ).values_list('user_profile_id', 'tech_id'):
                     assigned_by_profile.setdefault(row[0], set()).add(row[1])
 
+            if tech_entries is not None:
+                lock_techs(profiles, tech_entries)
+
             bulk_warnings = []
             for profile in profiles:
                 team_change = None
@@ -771,6 +776,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
                             profile=profile,
                             already_assigned_ids=assigned_by_profile.get(profile.id, set()),
                         )
+                        apply_tech_assignments(profile, tech_entries, assigned_by=request.user)
                     except TechAssignmentError as exc:
                         # Returning normally would COMMIT the writes already
                         # made in this batch (atomic() only rolls back on an
@@ -780,9 +786,6 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
                             {'error': f'{profile.user.username}: {exc}'},
                             status=status.HTTP_400_BAD_REQUEST,
                         )
-                    apply_tech_assignments(
-                        profile, tech_entries, assigned_by=request.user
-                    )
                 for leader_field in ('italian_tl', 'albanian_tl'):
                     if leader_field in leader_ids:
                         problem = leader_link_error(profile.user_id, leader_field, leader_ids[leader_field])
@@ -1910,7 +1913,35 @@ class ApprovalPeriodViewSet(viewsets.ViewSet):
         return Response(data, status=status.HTTP_200_OK if not created else status.HTTP_201_CREATED)
 
 
-class TechViewSet(viewsets.ModelViewSet):
+class TechCatalogDeletionMixin:
+    @action(detail=True, methods=['get'], url_path='deletion-impact', permission_classes=[IsAdminUser])
+    @transaction.atomic
+    def deletion_impact(self, request, pk=None):
+        target = tech_deletion.locked_catalog_target(self.queryset.model, pk)
+        preview, _ = tech_deletion.deletion_impact(target)
+        return Response(preview)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        target = tech_deletion.locked_catalog_target(self.queryset.model, kwargs['pk'])
+        preview, payload = tech_deletion.deletion_impact(target)
+        blocked = 'This catalog entry is referenced by records that must be kept. Deactivate it instead.'
+        if not preview['can_delete']:
+            return Response({**preview, 'detail': blocked}, status=status.HTTP_409_CONFLICT)
+        if not tech_deletion.matches_confirmation(request.query_params.get('confirm'), payload):
+            return Response({
+                **preview, 'detail': 'Review the current deletion impact and confirm again.',
+            }, status=status.HTTP_409_CONFLICT)
+        try:
+            with transaction.atomic():
+                self.perform_destroy(target)
+        except models.ProtectedError:
+            preview['can_delete'] = False
+            return Response({**preview, 'detail': blocked}, status=status.HTTP_409_CONFLICT)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TechViewSet(TechCatalogDeletionMixin, viewsets.ModelViewSet):
     """CRUD endpoint for the independent technology catalog.
 
     Custom actions:
@@ -1934,11 +1965,17 @@ class TechViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ['create', 'update', 'partial_update', 'destroy',
-                           'add_users', 'remove_users', 'reorder_levels']:
+                           'add_users', 'remove_users', 'reorder_levels', 'deletion_impact']:
             return [IsAdminUser()]
         return [IsAuthenticated()]
 
+    @transaction.atomic
+    def perform_update(self, serializer):
+        serializer.instance = get_object_or_404(Tech.objects.select_for_update(), pk=serializer.instance.pk)
+        serializer.save()
+
     @action(detail=True, methods=['post'], url_path='reorder_levels')
+    @transaction.atomic
     def reorder_levels(self, request, pk=None):
         """Rewrite every level rank for this Tech from the given order.
 
@@ -1947,7 +1984,7 @@ class TechViewSet(viewsets.ModelViewSet):
         temporary high offset first because ``(tech, rank)`` is unique and the
         old and new orderings overlap mid-update.
         """
-        tech = self.get_object()
+        tech = get_object_or_404(Tech.objects.select_for_update(), pk=pk)
         level_ids = request.data.get('level_ids', [])
         if not isinstance(level_ids, list):
             return Response(
@@ -2041,6 +2078,7 @@ class TechViewSet(viewsets.ModelViewSet):
         }
 
     @action(detail=True, methods=['post'], url_path='add_users')
+    @transaction.atomic
     def add_users(self, request, pk=None):
         """Add users to this tech, optionally at a level.
 
@@ -2048,7 +2086,7 @@ class TechViewSet(viewsets.ModelViewSet):
         every listed user, including ones already in the tech — that is how the
         members dialog re-grades an existing member.
         """
-        tech = self.get_object()
+        tech = get_object_or_404(Tech.objects.select_for_update(), pk=pk)
         user_ids = request.data.get('user_ids', [])
         if not isinstance(user_ids, list):
             return Response(
@@ -2119,9 +2157,10 @@ class TechViewSet(viewsets.ModelViewSet):
         return Response({'added': len(new_ids), 'regraded': regraded})
 
     @action(detail=True, methods=['post'], url_path='remove_users')
+    @transaction.atomic
     def remove_users(self, request, pk=None):
         """Remove users from this tech. Idempotent."""
-        tech = self.get_object()
+        tech = get_object_or_404(Tech.objects.select_for_update(), pk=pk)
         user_ids = request.data.get('user_ids', [])
         if not isinstance(user_ids, list):
             return Response(
@@ -2147,7 +2186,7 @@ class TechViewSet(viewsets.ModelViewSet):
         return Response({'removed': len(profile_ids)})
 
 
-class TechLevelViewSet(viewsets.ModelViewSet):
+class TechLevelViewSet(TechCatalogDeletionMixin, viewsets.ModelViewSet):
     """CRUD for the per-Tech level scale (Infrastructure L1/L2/L3).
 
     Reads are open to any authenticated user because level chips and badges
@@ -2161,9 +2200,34 @@ class TechLevelViewSet(viewsets.ModelViewSet):
     filterset_fields = ['tech', 'is_active']
 
     def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+        if self.action in ['create', 'update', 'partial_update', 'destroy', 'deletion_impact']:
             return [IsAdminUser()]
         return [IsAuthenticated()]
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        tech = get_object_or_404(Tech.objects.select_for_update(), pk=serializer.validated_data['tech'].pk)
+        serializer.save(tech=tech)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        original = serializer.instance
+        target = serializer.validated_data.get('tech')
+        tech_ids = {original.tech_id, target.pk} if target else {original.tech_id}
+        techs = {
+            tech.pk: tech for tech in Tech.objects.select_for_update().filter(pk__in=tech_ids).order_by('pk')
+        }
+        grade = get_object_or_404(
+            TechLevel.objects.select_for_update(), pk=original.pk, tech_id=original.tech_id,
+        )
+        if target and target.pk != original.tech_id:
+            if target.pk not in techs:
+                raise DRFValidationError({'tech': 'This Field no longer exists.'})
+            revisions = getattr(grade, 'standard_revisions', None)
+            if revisions is not None and revisions.exists():
+                raise ProtectedRecordConflict('A Grade in a published Standard must stay in its Field.')
+        serializer.instance = grade
+        serializer.save()
 
 
 class TeamViewSet(SuperuserPermissionMixin, viewsets.ModelViewSet):

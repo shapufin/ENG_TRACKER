@@ -184,6 +184,10 @@ describe("MySkillsPage", () => {
       </Wrapper>
     );
     expect(screen.getByText("Python")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View timeline for Python" })).toHaveAttribute(
+      "href",
+      "/skills/history?skill_id=10"
+    );
     expect(screen.getByTestId("badge-4")).toBeInTheDocument();
   });
 

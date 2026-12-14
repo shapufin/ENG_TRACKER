@@ -1,11 +1,12 @@
 /** Employee self-service page: list, add, update, and remove own skills. */
 import React, { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorCard } from "@/components/ui/ErrorCard";
-import { Plus, Trash2, Loader2, TrendingUp, Gauge, Trophy } from "lucide-react";
+import { Plus, Trash2, Loader2, TrendingUp, Gauge, Trophy, History } from "lucide-react";
 import { toast } from "sonner";
 import { extractApiErrorMessage } from "@/lib/apiFormError";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
@@ -26,6 +27,7 @@ import {
 } from "../hooks/useSkillsQueries";
 import { ProficiencyBadge } from "../components/ProficiencyBadge";
 import { AddSkillDialog } from "../components/AddSkillDialog";
+import { ReadinessPanel } from "../components/ReadinessPanel";
 import { PROFICIENCY_LEVELS, levelDot, resolveLevelLabel } from "../utils/proficiencyLevels";
 import type { UserSkill } from "../types/skills";
 
@@ -276,7 +278,7 @@ export const MySkillsPage: React.FC = () => {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Select
                             value={String(us.level)}
                             disabled={updatingId === us.id}
@@ -287,7 +289,10 @@ export const MySkillsPage: React.FC = () => {
                               }
                             }}
                           >
-                            <SelectTrigger className="min-h-11 w-auto min-w-[145px]">
+                            <SelectTrigger
+                              aria-label={`Proficiency for ${us.skill_name}`}
+                              className="min-h-11 w-auto max-w-full min-w-[145px]"
+                            >
                               <SelectValue>
                                 L{us.level} - {resolveLevelLabel(us.level, levelLabels)}
                               </SelectValue>
@@ -310,6 +315,19 @@ export const MySkillsPage: React.FC = () => {
                             </span>
                           )}
                           <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground h-11 w-11"
+                          >
+                            <Link
+                              to={`/skills/history?skill_id=${us.skill}`}
+                              aria-label={`View timeline for ${us.skill_name}`}
+                            >
+                              <History className="h-4 w-4" aria-hidden="true" />
+                            </Link>
+                          </Button>
+                          <Button
                             variant="ghost"
                             size="icon"
                             className="text-destructive hover:text-destructive h-11 w-11"
@@ -329,6 +347,7 @@ export const MySkillsPage: React.FC = () => {
           })}
         </div>
       )}
+      <ReadinessPanel />
       <ConfirmDialog
         open={removeTarget !== null}
         onOpenChange={(open) => !open && setRemoveTarget(null)}

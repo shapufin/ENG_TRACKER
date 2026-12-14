@@ -31,6 +31,15 @@ class UserSkillImporter(SkillsPluginAuthority, BaseImporter):
     icon = "Star"
     page_route = "/skills/team"
 
+    def check_authority(self, user) -> Optional[str]:
+        from apps.plugins.models import Plugin
+
+        # The audit signals are disconnected while Skills is disabled, so a downgrade
+        # imported then would not lower the reviewer-confirmed ceiling.
+        if Plugin.objects.filter(name="skills", is_enabled=False).exists():
+            return f"Importing {self.display_name} requires the Skills plugin to be enabled."
+        return super().check_authority(user)
+
     def get_fields(self) -> List[ImportField]:
         return [
             ImportField(

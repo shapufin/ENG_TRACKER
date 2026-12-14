@@ -54,8 +54,11 @@ def export_matrix_csv(visible_ids, category_code=None, search=None):
         ).distinct().values_list('id', flat=True)
         visible_ids = set(matching)
 
+    # Active people only, like the XLSX export and the search branch above: the
+    # service must not rely on its caller having pre-filtered ``visible_ids``.
     ratings = UserSkill.objects.filter(
         user_id__in=visible_ids,
+        user__is_active=True,
         skill_id__in=skill_ids,
     ).select_related('user', 'skill', 'skill__category').order_by(
         'user__username', 'skill__category__name', 'skill__name'

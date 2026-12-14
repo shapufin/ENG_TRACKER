@@ -23,6 +23,10 @@ from django.db import models
 class SkillCategory(models.Model):
     """Admin-managed grouping for the skill catalog."""
 
+    tech = models.ForeignKey(
+        'users.Tech', null=True, blank=True, on_delete=models.PROTECT,
+        related_name='skill_categories',
+    )
     name = models.CharField(max_length=100, unique=True)
     code = models.CharField(max_length=50, unique=True)
     description = models.TextField(blank=True)
@@ -181,6 +185,46 @@ class SkillRatingHistory(models.Model):
         return f"{self.user_skill} {self.old_level}→{self.new_level} ({self.source})"
 
 
+class SkillRatingConfirmation(models.Model):
+    """Append-only record of a reviewer confirming a rating at one level.
+
+    Only ``services.rating_evidence.confirm_rating`` writes these: ratings,
+    imports and signals never create evidence. Every link is SET_NULL so the
+    audit survives the rating, the skill or the people.
+    """
+
+    user_skill = models.ForeignKey(
+        UserSkill, null=True, blank=True, on_delete=models.SET_NULL, related_name='confirmations',
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='skill_confirmations',
+    )
+    skill = models.ForeignKey(
+        Skill, null=True, blank=True, on_delete=models.SET_NULL, related_name='confirmations',
+    )
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='skill_confirmations_given',
+    )
+    confirmed_level = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    confirmed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-confirmed_at', '-id']
+        indexes = [
+            models.Index(fields=['user_skill', 'confirmed_at', 'id'], name='skill_confirm_latest_idx'),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(confirmed_level__gte=1, confirmed_level__lte=5),
+                name='skill_confirmation_level_range',
+            ),
+        ]
+
+
 class SkillLevelLabels(models.Model):
     """Singleton: customizable display labels for proficiency levels 1-5.
 
@@ -214,3 +258,50 @@ class SkillLevelLabels(models.Model):
     def get_singleton(cls):
         obj, _ = cls.objects.get_or_create(pk=1, defaults={})
         return obj
+
+
+class SkillStandardRevision(models.Model):
+    """An immutable publication for one grade, effective on a business date."""
+
+    tech_level = models.ForeignKey(
+        'users.TechLevel', on_delete=models.PROTECT, related_name='standard_revisions',
+    )
+    effective_from = models.DateField(db_index=True)
+    published_at = models.DateTimeField(auto_now_add=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='skill_standard_revisions_published',
+    )
+
+    class Meta:
+        ordering = ['-effective_from', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tech_level', 'effective_from'],
+                name='skill_standard_revision_level_date_unique',
+            ),
+        ]
+
+
+class SkillStandard(models.Model):
+    """One requirement from a complete published revision."""
+
+    revision = models.ForeignKey(
+        SkillStandardRevision, on_delete=models.PROTECT, related_name='requirements',
+    )
+    skill = models.ForeignKey(
+        Skill, on_delete=models.PROTECT, related_name='standard_requirements',
+    )
+    required_level = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    is_critical = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['revision', 'skill'], name='skill_standard_revision_skill_unique'),
+            models.CheckConstraint(
+                condition=models.Q(required_level__gte=1, required_level__lte=5),
+                name='skill_standard_required_level_range',
+            ),
+        ]

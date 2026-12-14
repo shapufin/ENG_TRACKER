@@ -10,15 +10,25 @@ Permission design (see plan Gap 4 / Contract C6):
 - Matrix/gap/export/history viewsets are read-only (GET → ``view``).
 """
 import datetime
+import re
+from collections.abc import Mapping
 from core.utils.timezone_local import business_tz
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.negotiation import DefaultContentNegotiation
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
-from django.db import IntegrityError
-from django.db.models import Count, Q
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Prefetch, ProtectedError, Q
+from django.utils import timezone
+from rest_framework.generics import get_object_or_404
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from core.mixins.permissions import PluginPermissionMixin, is_hr_only
+from core.pagination import StandardResultsPagination
+from apps.plugins.models import Plugin
+from apps.users.models import Tech, TechLevel, UserTech
+from apps.users.services.team_leaders import albanian_tl_user_ids, italian_tl_user_ids
 
 from .models import (
     SkillCategory,
@@ -26,6 +36,8 @@ from .models import (
     UserSkill,
     SkillRatingHistory,
     SkillLevelLabels,
+    SkillStandard,
+    SkillStandardRevision,
 )
 from .serializers import (
     SkillCategorySerializer,
@@ -37,6 +49,11 @@ from .serializers import (
     TeamMatrixRowSerializer,
     SkillCoverageSerializer,
     SkillLevelLabelsSerializer,
+    CategoryFieldBindingSerializer,
+    SkillFieldSerializer,
+    SkillStandardPublishSerializer,
+    SkillStandardRevisionSerializer,
+    StandardsIdField,
 )
 from .services.team_query import (
     matrix_user_ids,
@@ -51,11 +68,92 @@ from .services.matrix import (
     build_coverage_stats,
 )
 from .services.gap_report import build_gap_report
-from .services.progression import build_progression
+from .services.rating_evidence import confirm_rating
+from .services.readiness import person_readiness, team_fields, team_readiness
+from .services.progression import MAX_MONTHS, build_personal_skill_timeline, build_progression
 from apps.permissions.services.role_service import has_role
 from apps.users.services.hbpr_scope import get_hbpr_scope, is_hbpr
 from django.contrib.auth.models import User
 from .services.export import export_matrix_csv, export_matrix_xlsx
+from .services.standards import (
+    StandardsConflict,
+    bind_category_to_tech,
+    locked_skill_update,
+    publish_standard_revision,
+    skill_move_error,
+)
+
+
+def _require_standards_author(user):
+    if not (user.is_staff or user.is_superuser):
+        raise PermissionDenied('Only staff can author Skills Standards.')
+
+
+def _standards_query_ids(request, allowed):
+    params = request.query_params
+    if params.keys() - allowed:
+        raise ValidationError('Unknown query parameter.')
+    result = {}
+    for key in params:
+        values = params.getlist(key)
+        if len(values) != 1 or not re.fullmatch(r'[0-9]{1,19}', values[0]):
+            raise ValidationError({key: 'Provide one positive integer.'})
+        result[key] = StandardsIdField().run_validation(int(values[0]))
+    return result
+
+
+class StandardsAuthorViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
+    plugin_name = 'skills'
+    permission_classes = [permissions.IsAuthenticated]
+    permission_action_map = {'list': 'configure', 'create': 'configure'}
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        _require_standards_author(request.user)
+
+
+class SkillFieldViewSet(StandardsAuthorViewSet):
+    serializer_class = SkillFieldSerializer
+    pagination_class = StandardResultsPagination
+
+    def list(self, request):
+        _standards_query_ids(request, {'page', 'page_size'})
+        fields = Tech.objects.filter(is_active=True).order_by('name', 'pk').prefetch_related(
+            'skill_categories',
+            Prefetch(
+                'levels', queryset=TechLevel.objects.filter(is_active=True).order_by('rank', 'pk'),
+                to_attr='active_standard_levels',
+            ),
+        )
+        page = self.paginate_queryset(fields)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+
+class SkillStandardViewSet(StandardsAuthorViewSet):
+    serializer_class = SkillStandardRevisionSerializer
+    queryset = SkillStandardRevision.objects.select_related('published_by').prefetch_related(
+        Prefetch('requirements', queryset=SkillStandard.objects.select_related(
+            'skill__category',
+        ).order_by('skill__name', 'skill_id')),
+    )
+
+    def list(self, request):
+        level_id = _standards_query_ids(request, {'tech_level_id'}).get('tech_level_id')
+        if level_id is None:
+            raise ValidationError({'tech_level_id': 'This query parameter is required.'})
+        get_object_or_404(TechLevel, pk=level_id)
+        revisions = self.get_queryset().filter(tech_level_id=level_id)
+        return Response(self.get_serializer(revisions, many=True).data)
+
+    def create(self, request):
+        _standards_query_ids(request, set())
+        serializer = SkillStandardPublishSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        revision = publish_standard_revision(**serializer.validated_data, actor=request.user)
+        return Response(
+            self.get_serializer(self.get_queryset().get(pk=revision.pk)).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 def _parse_top_n(request):
@@ -93,6 +191,7 @@ class SkillCategoryViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
     """Admin/HR CRUD for skill categories. All authenticated users can list."""
     queryset = SkillCategory.objects.all().order_by('name')
     serializer_class = SkillCategorySerializer
+    permission_action_map = {'field': 'configure'}
     plugin_name = 'skills'
     permission_classes = [permissions.IsAuthenticated]
 
@@ -109,17 +208,36 @@ class SkillCategoryViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         _save_or_400(serializer, "category")
 
+    @transaction.atomic
+    def perform_update(self, serializer):
+        # Save against the current binding even if it changed during validation.
+        serializer.instance = get_object_or_404(
+            SkillCategory.objects.select_for_update(), pk=serializer.instance.pk,
+        )
+        _save_or_400(serializer, "category")
+
+    @action(detail=True, methods=['put'], url_path='field')
+    def field(self, request, pk=None):
+        _require_standards_author(request.user)
+        _standards_query_ids(request, set())
+        serializer = CategoryFieldBindingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        category, tech = bind_category_to_tech(self.get_object().pk, serializer.validated_data['tech_id'])
+        return Response({
+            'category_id': category.pk, 'tech_id': category.tech_id,
+            'tech_name': tech.name if tech else None, 'tech_code': tech.code if tech else None,
+        })
+
     def perform_destroy(self, instance):
-        """Catch PROTECT violations and return a clean 400."""
-        from django.db.models import ProtectedError
-        from rest_framework.exceptions import ValidationError
         try:
             instance.delete()
-        except ProtectedError:
-            raise ValidationError(
-                "Cannot delete this category because it has skills. "
-                "Remove or reassign the skills first."
-            )
+        except ProtectedError as exc:
+            if instance.skills.exists():
+                raise ValidationError(
+                    "Cannot delete this category because it has skills. "
+                    "Remove or reassign the skills first."
+                ) from exc
+            raise StandardsConflict("This category is referenced by records that must be kept.") from exc
 
 
 class SkillViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
@@ -151,6 +269,17 @@ class SkillViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         _save_or_400(serializer, "skill")
 
+    def perform_update(self, serializer):
+        target = serializer.validated_data.get('category')
+        with locked_skill_update(serializer.instance.pk, target.pk if target else None) as (skill, category):
+            if target and not category.is_active:
+                raise ValidationError({'category': 'Cannot assign a skill to an inactive category.'})
+            if error := skill_move_error(skill, category):
+                raise StandardsConflict(error)
+            serializer.instance = skill
+            _save_or_400(serializer, "skill")
+
+    @transaction.atomic
     def perform_destroy(self, instance):
         """Reject deletion when active UserSkill ratings reference the skill.
 
@@ -160,13 +289,18 @@ class SkillViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
         ratings can be deleted normally. Matches the category PROTECT
         pattern (F2-v4).
         """
-        from rest_framework.exceptions import ValidationError
+        instance = get_object_or_404(Skill.objects.select_for_update(), pk=instance.pk)
+        if instance.standard_requirements.exists():
+            raise StandardsConflict("This skill is in a published Standard. Deactivate it instead.")
         if UserSkill.objects.filter(skill=instance).exists():
             raise ValidationError(
                 "Cannot delete a skill that has active ratings. "
                 "Deactivate it (set is_active=false) instead."
             )
-        instance.delete()
+        try:
+            instance.delete()
+        except ProtectedError as exc:
+            raise StandardsConflict("This skill is referenced by records that must be kept.") from exc
 
 
 # ============================================================================
@@ -195,6 +329,7 @@ class UserSkillViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
         'partial_update': 'view',
         'destroy': 'view',
         'rate': 'view',
+        'confirm': 'view',
     }
 
     def get_serializer_class(self):
@@ -291,6 +426,19 @@ class UserSkillViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save(last_updated_by=request.user)
         return Response(UserSkillSerializer(instance).data)
+
+    @action(detail=True, methods=['post'])
+    def confirm(self, request, pk=None):
+        """Reviewer confirms another person's rating at its current level."""
+        instance = self.get_object()
+        level = request.data.get('expected_level') if isinstance(request.data, Mapping) else None
+        if type(level) is not int or not 1 <= level <= 5:
+            raise ValidationError({'expected_level': 'Provide a level from 1 to 5.'})
+        confirmation = confirm_rating(instance.pk, request.user, level)
+        return Response({
+            'confirmed_level': confirmation.confirmed_level,
+            'confirmed_at': confirmation.confirmed_at,
+        }, status=status.HTTP_201_CREATED)
 
 
 # ============================================================================
@@ -469,8 +617,14 @@ class SkillRatingHistoryViewSet(PluginPermissionMixin, viewsets.ReadOnlyModelVie
 # LEVEL LABELS: singleton configuration for proficiency level display names
 # ============================================================================
 
+class _SummaryContentNegotiation(DefaultContentNegotiation):
+    def select_renderer(self, request, renderers, format_suffix=None):
+        # Let the summary action reject the format query parameter along with any other unknown key.
+        return super().select_renderer(request, renderers, format_suffix or 'json')
+
+
 class SkillProgressionViewSet(PluginPermissionMixin, viewsets.ViewSet):
-    """Skill progression for one team leader's team, scoped to the viewer.
+    """Personal and team skill progression, scoped to the viewer.
 
     The leader must be a team leader. The viewer must be staff, the leader
     themself, or an HBPR assigned to that leader. Members are the leader's
@@ -525,6 +679,136 @@ class SkillProgressionViewSet(PluginPermissionMixin, viewsets.ViewSet):
             member['code'] = code if show_code else None
         payload['leader_id'] = leader_pk
         return Response(payload)
+
+    @action(
+        detail=False,
+        methods=['get'],
+        url_path='summary',
+        content_negotiation_class=_SummaryContentNegotiation,
+        renderer_classes=[JSONRenderer],
+    )
+    def summary(self, request, **kwargs):
+        params = request.query_params
+        unknown = set(params) - {'user_id', 'skill_id', 'months'}
+        if unknown:
+            raise ValidationError({'query': f"Unknown query parameters: {', '.join(sorted(unknown))}."})
+
+        def positive_integer(field, raw):
+            try:
+                if raw and re.fullmatch(r'[0-9]+', raw):
+                    value = int(raw)
+                    if value > 0:
+                        return value
+            except ValueError:
+                pass
+            raise ValidationError({field: 'Must be a positive integer.'})
+
+        skill_id = positive_integer('skill_id', params.get('skill_id'))
+        months = positive_integer('months', params.get('months', '6'))
+        if not 2 <= months <= MAX_MONTHS:
+            raise ValidationError({'months': f"Must be between 2 and {MAX_MONTHS}."})
+        target_user_id = positive_integer('user_id', params.get('user_id') or str(request.user.pk))
+
+        if target_user_id not in visible_user_ids(request.user):
+            raise NotFound("User not found.")
+        target = User.objects.filter(pk=target_user_id, is_active=True).first()
+        if target is None:
+            raise NotFound("User not found.")
+        skill = Skill.objects.select_related('category').filter(pk=skill_id).first()
+        if skill is None:
+            raise NotFound("Skill not found.")
+
+        return Response({
+            'user': {
+                'id': target.pk,
+                'username': target.username,
+                'full_name': target.get_full_name() or target.username,
+            },
+            'skill': {
+                'id': skill.pk,
+                'name': skill.name,
+                'category_name': skill.category.name,
+                'is_active': skill.is_active,
+            },
+            **build_personal_skill_timeline(target_user_id, skill_id, months),
+        })
+
+
+class SkillReadinessViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
+    """Live readiness against published Standards, scoped to the viewer."""
+    plugin_name = 'skills'
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = StandardResultsPagination
+
+    @action(detail=False, methods=['get'])
+    def person(self, request):
+        as_of = timezone.now()
+        ids = _standards_query_ids(request, {'user_id', 'tech_id', 'page', 'page_size'})
+        user_id = ids.get('user_id', request.user.pk)
+        if user_id not in visible_user_ids(request.user):
+            raise NotFound('User not found.')
+        target = get_object_or_404(User, pk=user_id, is_active=True)
+        assignments = UserTech.objects.filter(user_profile__user=target).select_related(
+            'tech', 'level',
+        ).order_by('tech__name', 'tech_id')
+        if 'tech_id' in ids:
+            assignments = assignments.filter(tech_id=ids['tech_id'])
+        page = self.paginate_queryset(assignments)
+        today, cards = person_readiness(target.pk, page, as_of)
+        response = self.get_paginated_response(cards)
+        response.data['as_of_date'] = today
+        return response
+
+    def _cohort(self, scope):
+        """Active user IDs the viewer may aggregate for this scope."""
+        viewer = self.request.user
+        if scope == 'matrix':
+            return set(matrix_user_ids(viewer))
+        self.check_plugin_permission('tl_scorecard', 'view')
+        if not Plugin.objects.filter(name='tl_scorecard', is_enabled=True).exists():
+            raise PermissionDenied('The scorecard is not available.')
+        profile = getattr(viewer, 'profile', None)
+        if profile is None or not (has_role(viewer, 'italian_tl') or has_role(viewer, 'albanian_tl')):
+            raise PermissionDenied('The scorecard cohort is for team leaders.')
+        linked = profile.get_team_member_ids()
+        linked -= albanian_tl_user_ids(among=linked) | italian_tl_user_ids(among=linked)
+        return (linked & set(matrix_user_ids(viewer))) - {viewer.pk}
+
+    def _scope(self, allowed):
+        params = self.request.query_params
+        if params.keys() - allowed - {'scope'}:
+            raise ValidationError('Unknown query parameter.')
+        if any(len(params.getlist(key)) != 1 for key in params):
+            raise ValidationError('Provide each query parameter once.')
+        scope = params.get('scope', 'matrix')
+        if scope not in ('matrix', 'scorecard'):
+            raise ValidationError({'scope': 'Use matrix or scorecard.'})
+        numbers = {}
+        for key in params.keys() - {'scope'}:
+            raw = params.get(key)
+            if not re.fullmatch(r'[0-9]{1,19}', raw):
+                raise ValidationError({key: 'Provide one positive integer.'})
+            numbers[key] = StandardsIdField().run_validation(int(raw))
+        return scope, numbers
+
+    @action(detail=False, methods=['get'])
+    def team(self, request):
+        as_of = timezone.now()
+        scope, ids = self._scope({'tech_id'})
+        if 'tech_id' not in ids:
+            raise ValidationError({'tech_id': 'This query parameter is required.'})
+        cohort = self._cohort(scope)
+        field = get_object_or_404(Tech, pk=ids['tech_id'])
+        return Response({'scope': scope, **team_readiness(cohort, field, as_of)})
+
+    @action(detail=False, methods=['get'], url_path='team/fields')
+    def fields(self, request):
+        scope, _ = self._scope({'page', 'page_size'})
+        page = self.paginate_queryset(team_fields(self._cohort(scope)))
+        return self.get_paginated_response([
+            {'id': row.pk, 'name': row.name, 'code': row.code, 'assigned_count': row.assigned_count}
+            for row in page
+        ])
 
 
 class SkillLevelLabelsViewSet(PluginPermissionMixin, viewsets.ModelViewSet):

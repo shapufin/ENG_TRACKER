@@ -116,3 +116,29 @@ describe("RateSkillDialog", () => {
     expect(screen.getByRole("button", { name: /increase to l4/i })).toBeDisabled();
   });
 });
+
+describe("RateSkillDialog confirmation", () => {
+  it("states the level being confirmed and only confirms on an explicit click", () => {
+    const onConfirm = vi.fn();
+    const onSubmit = vi.fn();
+    render(
+      <RateSkillDialog
+        target={target}
+        isPending={false}
+        onSubmit={onSubmit}
+        onConfirm={onConfirm}
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm L3 as verified" }));
+    expect(onConfirm).toHaveBeenCalledWith(3);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("offers no confirmation when the viewer may not confirm", () => {
+    render(
+      <RateSkillDialog target={target} isPending={false} onSubmit={vi.fn()} onClose={vi.fn()} />
+    );
+    expect(screen.queryByRole("button", { name: /as verified/ })).not.toBeInTheDocument();
+  });
+});

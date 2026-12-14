@@ -116,6 +116,23 @@ describe("TLScorecardVisualizationPage", () => {
     expect(screen.getByRole("link", { name: /back to scorecard/i })).toBeInTheDocument();
   });
 
+  it("keeps rendering when the API returns a null seniority block", async () => {
+    // The seniority key is deprecated and becomes nullable after the API
+    // cutover; the page must not dereference it.
+    mockTrend([point("2026-04-01", 4), { ...point("2026-05-01", 4), seniority: null }]);
+    (tlScorecardService.getEprProgress as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: eprProgress,
+    });
+
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "This month at a glance" })).toBeInTheDocument()
+    );
+    expect(screen.getByRole("heading", { name: "Seniority mix" })).toBeInTheDocument();
+    expect(screen.getByText("No seniority levels recorded.")).toBeInTheDocument();
+  });
+
   it("no longer charts the retired SLA, turnaround or escalation sections", async () => {
     mockTrend([point("2026-04-01", 4), point("2026-05-01", 4)]);
     (tlScorecardService.getEprProgress as ReturnType<typeof vi.fn>).mockResolvedValue({

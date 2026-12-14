@@ -69,6 +69,30 @@ interface UserErasePreview {
   min_reason_length: number;
 }
 
+interface CatalogDeletionImpact {
+  id: number;
+  name: string;
+  code: string;
+  is_active: boolean;
+  protected_revisions_count: number;
+  can_delete: boolean;
+  confirm_token: string;
+  detail?: string;
+}
+
+export interface TechDeletionImpact extends CatalogDeletionImpact {
+  level_count: number;
+  assignments_removed_count: number;
+  graded_assignments_count: number;
+  protected_categories_count: number;
+}
+
+export interface TechLevelDeletionImpact extends CatalogDeletionImpact {
+  tech_id: number;
+  assignments_retained_count: number;
+  grades_cleared_count: number;
+}
+
 export const userService = {
   async getUsers(params?: Record<string, unknown>): Promise<PaginatedResponse<User>> {
     const { data } = await api.get<PaginatedResponse<User>>("/users/users/", { params });
@@ -197,8 +221,13 @@ export const userService = {
     return data;
   },
 
-  async deleteTech(id: number): Promise<void> {
-    await api.delete(`/users/techs/${id}/`);
+  async getTechDeletionImpact(id: number): Promise<TechDeletionImpact> {
+    const { data } = await api.get<TechDeletionImpact>(`/users/techs/${id}/deletion-impact/`);
+    return data;
+  },
+
+  async deleteTech(id: number, confirm: string): Promise<void> {
+    await api.delete(`/users/techs/${id}/`, { params: { confirm } });
   },
 
   async getTechMembers(techId: number): Promise<PaginatedResponse<TechMember>> {
@@ -239,8 +268,15 @@ export const userService = {
     return data;
   },
 
-  async deleteTechLevel(id: number): Promise<void> {
-    await api.delete(`/users/tech-levels/${id}/`);
+  async getTechLevelDeletionImpact(id: number): Promise<TechLevelDeletionImpact> {
+    const { data } = await api.get<TechLevelDeletionImpact>(
+      `/users/tech-levels/${id}/deletion-impact/`
+    );
+    return data;
+  },
+
+  async deleteTechLevel(id: number, confirm: string): Promise<void> {
+    await api.delete(`/users/tech-levels/${id}/`, { params: { confirm } });
   },
 
   /** Rewrites every rank for the Tech. `levelIds` must list them all. */

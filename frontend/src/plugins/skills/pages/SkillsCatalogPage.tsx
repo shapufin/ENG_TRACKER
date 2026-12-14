@@ -108,13 +108,14 @@ export const SkillsCatalogPage: React.FC = () => {
     const results = await Promise.allSettled(
       deleteTarget.ids.map((id) => batchDeleteSkill.mutateAsync(id))
     );
-    const failed = results.filter((result) => result.status === "rejected").length;
-    const succeeded = results.length - failed;
-    if (failed === 0) toast.success(`${succeeded} skill${succeeded === 1 ? "" : "s"} deleted`);
-    else
-      toast.error(
-        `${succeeded} deleted; ${failed} failed. Skills with ratings must be deactivated.`
-      );
+    const errors = results.flatMap((result) =>
+      result.status === "rejected"
+        ? [extractApiErrorMessage(result.reason, "Could not delete this skill.")]
+        : []
+    );
+    const succeeded = results.length - errors.length;
+    if (succeeded > 0) toast.success(`${succeeded} skill${succeeded === 1 ? "" : "s"} deleted`);
+    for (const message of new Set(errors)) toast.error(message);
     void queryClient.invalidateQueries({ queryKey: ["skills"] });
     setDeleteTarget(null);
   };

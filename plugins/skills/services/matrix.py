@@ -137,9 +137,13 @@ def build_coverage_stats(visible_ids, category_code=None, top_n=None):
         'category__name', 'name'
     )
 
-    # Batch-fetch all UserSkill ratings for visible users.
+    # Batch-fetch all UserSkill ratings for visible users. Deactivation keeps
+    # leader links, so `visible_ids` can still contain inactive users while
+    # the matrix itself filters `is_active=True`; counting their ratings here
+    # would describe a different cohort from the member count.
     ratings = UserSkill.objects.filter(
-        user_id__in=visible_ids
+        user_id__in=visible_ids,
+        user__is_active=True,
     ).select_related('skill')
 
     # Group by skill_id.

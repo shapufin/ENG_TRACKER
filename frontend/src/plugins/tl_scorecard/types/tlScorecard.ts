@@ -92,7 +92,11 @@ export interface Scorecard {
   frozen?: boolean;
   idle: IdleMetrics;
   review_deliveries_ytd: number;
-  seniority: SeniorityRatio;
+  /**
+   * Deprecated seniority mix. The API may return null once the seniority
+   * cutover lands, so every reader must guard before dereferencing it.
+   */
+  seniority: SeniorityRatio | null;
   absences: AbsenceMetrics;
   pip: PipMetrics;
   promotion: PromotionRatio;

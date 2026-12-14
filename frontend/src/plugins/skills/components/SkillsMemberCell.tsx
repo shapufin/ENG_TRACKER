@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import type { TeamMatrixRow } from "../types/skills";
 
@@ -22,20 +23,32 @@ const initialsOf = (name: string): string => {
   return `${first}${second}`.toUpperCase();
 };
 
+const NAME_LINK = "focus-visible:outline-ring rounded-xs hover:underline focus-visible:outline-2";
+
 interface SkillsMemberCellProps {
   row: TeamMatrixRow;
   /** Compact: single line (avatar + name) for h-7 virtualized grid rows. */
   compact?: boolean;
   className?: string;
+  /** False where the cell sits inside another control, which cannot hold a link. */
+  linked?: boolean;
 }
 
 export const SkillsMemberCell: React.FC<SkillsMemberCellProps> = ({
   row,
   compact = false,
   className,
+  linked = true,
 }) => {
+  const Name = linked ? Link : "span";
   const displayName = row.full_name?.trim() || row.username;
   const gradient = GRADIENTS[row.user_id % GRADIENTS.length];
+  const readiness = linked
+    ? {
+        to: `/skills/history?user_id=${row.user_id}`,
+        "aria-label": `Readiness for ${displayName}`,
+      }
+    : {};
   return (
     <div className={cn("flex min-w-0 items-center gap-2", className)}>
       <span
@@ -49,14 +62,22 @@ export const SkillsMemberCell: React.FC<SkillsMemberCellProps> = ({
         {initialsOf(displayName)}
       </span>
       {compact ? (
-        <span className="truncate text-xs font-medium" title={`${displayName} (@${row.username})`}>
+        <Name
+          {...(readiness as { to: string })}
+          className={cn(NAME_LINK, "truncate text-xs font-medium")}
+          title={`${displayName} (@${row.username})`}
+        >
           {displayName}
-        </span>
+        </Name>
       ) : (
         <span className="min-w-0">
-          <span className="block truncate text-sm leading-tight font-medium" title={displayName}>
+          <Name
+            {...(readiness as { to: string })}
+            className={cn(NAME_LINK, "block truncate text-sm leading-tight font-medium")}
+            title={displayName}
+          >
             {displayName}
-          </span>
+          </Name>
           {displayName !== row.username && (
             <span
               className="text-muted-foreground block truncate text-xs leading-tight"

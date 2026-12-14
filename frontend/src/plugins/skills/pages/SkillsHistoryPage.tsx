@@ -1,5 +1,6 @@
 /** Audit history page for skill rating changes, with skill + user filters. */
 import React, { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -18,16 +19,31 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Loader2, X, User as UserIcon } from "lucide-react";
 import { useHistory, useSkills, useUsersSearch } from "../hooks/useSkillsQueries";
 import { ProficiencyBadge } from "../components/ProficiencyBadge";
+import { ReadinessPanel } from "../components/ReadinessPanel";
+import { SkillProgressionTimeline } from "../components/SkillProgressionTimeline";
+
+function filterId(value: string | null) {
+  const id = Number(value);
+  return value && /^\d+$/.test(value) && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
 
 export const SkillsHistoryPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const skillId = filterId(searchParams.get("skill_id"));
+  const userId = filterId(searchParams.get("user_id"));
   const [page, setPage] = useState(1);
-  const [skillId, setSkillId] = useState<number | undefined>(undefined);
-  const [userId, setUserId] = useState<number | undefined>(undefined);
-  const [selectedUsername, setSelectedUsername] = useState<string | null>(null);
+  const [previousFilters, setPreviousFilters] = useState({ skillId, userId });
+  const [selectedUser, setSelectedUser] = useState<{ id: number; username: string } | null>(null);
   const [userSearchOpen, setUserSearchOpen] = useState(false);
   const [userQuery, setUserQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+
+  if (skillId !== previousFilters.skillId || userId !== previousFilters.userId) {
+    setPreviousFilters({ skillId, userId });
+    setPage(1);
+    if (selectedUser && selectedUser.id !== userId) setSelectedUser(null);
+  }
 
   const {
     data,
@@ -42,35 +58,48 @@ export const SkillsHistoryPage: React.FC = () => {
   );
 
   const entries = data?.results ?? [];
+  // A deep link carries only the ID; that person's own audit rows carry the name.
+  const selectedUsername =
+    selectedUser?.id === userId
+      ? selectedUser?.username
+      : (entries.find((entry) => entry.user === userId)?.username ?? undefined);
   const totalPages = data?.count ? Math.ceil(data.count / 20) : 1;
 
   const userCandidates = useMemo(() => userResults?.results ?? [], [userResults]);
 
-  const handleSkillChange = (value: string) => {
-    setSkillId(value === "all" ? undefined : Number(value));
+  const updateFilterParams = (changes: Partial<Record<"skill_id" | "user_id", string | null>>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+    }
+    setSearchParams(next, { replace: true });
     setPage(1);
+  };
+
+  const handleSkillChange = (value: string) => {
+    updateFilterParams({ skill_id: value === "all" ? null : value });
   };
 
   const handleUserSelect = (id: number, username: string) => {
-    setUserId(id);
-    setSelectedUsername(username);
+    updateFilterParams({ user_id: String(id) });
+    setSelectedUser({ id, username });
     setUserSearchOpen(false);
     setUserQuery("");
-    setPage(1);
   };
 
   const handleClearUser = () => {
-    setUserId(undefined);
-    setSelectedUsername(null);
+    updateFilterParams({ user_id: null });
+    setSelectedUser(null);
     setUserQuery("");
-    setPage(1);
   };
 
   const handleClearFilters = () => {
-    setSkillId(undefined);
+    updateFilterParams({ skill_id: null, user_id: null });
     setDateFrom("");
     setDateTo("");
-    handleClearUser();
+    setSelectedUser(null);
+    setUserQuery("");
   };
 
   const hasFilters = skillId !== undefined || userId !== undefined || !!dateFrom || !!dateTo;
@@ -90,6 +119,9 @@ export const SkillsHistoryPage: React.FC = () => {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All skills</SelectItem>
+              {skillId !== undefined && !skills.some((skill) => skill.id === skillId) && (
+                <SelectItem value={String(skillId)}>Skill #{skillId}</SelectItem>
+              )}
               {skills.map((s) => (
                 <SelectItem key={s.id} value={String(s.id)}>
                   {s.name}
@@ -115,7 +147,9 @@ export const SkillsHistoryPage: React.FC = () => {
                       {selectedUsername}
                     </span>
                   ) : (
-                    <span className="text-muted-foreground">All users</span>
+                    <span className="text-muted-foreground">
+                      {userId === undefined ? "All users" : `User #${userId}`}
+                    </span>
                   )}
                 </Button>
               </PopoverTrigger>
@@ -198,6 +232,20 @@ export const SkillsHistoryPage: React.FC = () => {
           </Button>
         )}
       </GlassCard>
+
+      {skillId === undefined ? (
+        <p className="text-muted-foreground mb-4 text-sm">
+          Select a skill to view its monthly progression timeline.
+        </p>
+      ) : (
+        <SkillProgressionTimeline skillId={skillId} userId={userId} />
+      )}
+
+      {userId !== undefined && (
+        <div className="mb-4">
+          <ReadinessPanel userId={userId} />
+        </div>
+      )}
 
       {isLoading && (
         <div className="flex items-center justify-center py-12">

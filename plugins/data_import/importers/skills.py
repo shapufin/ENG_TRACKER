@@ -6,7 +6,11 @@ Ordering is automatic (A-Z by name) — there is no display_order field.
 
 from typing import Any, Dict, List, Optional
 
+from django.db import transaction
+from django.http import Http404
+
 from plugins.skills.models import Skill, SkillCategory
+from plugins.skills.services.standards import StandardsConflict, locked_skill_update, skill_move_error
 from .base import ImportField
 from .catalog import CodeKeyedImporter
 from .authority import SkillsPluginAuthority
@@ -73,6 +77,19 @@ class SkillImporter(SkillsPluginAuthority, CodeKeyedImporter):
         if category is None:
             raise ValueError(f'Skill category with code "{category_code}" does not exist.')
         return {"category": category}
+
+    @transaction.atomic
+    def commit_row(self, *args, **kwargs):
+        return super().commit_row(*args, **kwargs)
+
+    def validate_update(self, existing, values: Dict[str, Any]) -> Optional[str]:
+        try:
+            with locked_skill_update(existing.pk, values["category"].pk) as (skill, target):
+                existing.refresh_from_db()
+                values["category"] = target
+                return skill_move_error(skill, target)
+        except (Http404, StandardsConflict):
+            return "The skill catalog changed during import. Refresh the preview and retry."
 
     def validate_new(self, values: Dict[str, Any]) -> Optional[str]:
         """``(category, name)`` is unique — report a clash readably."""

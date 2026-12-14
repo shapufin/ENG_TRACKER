@@ -109,20 +109,20 @@ export const BulkSkillAddDialog: React.FC<BulkSkillAddDialogProps> = ({
         {(validationError || errorMessage) && (
           <p
             role="alert"
-            className="shrink-0 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            className="border-destructive/30 bg-destructive/10 text-destructive shrink-0 rounded-md border p-3 text-sm"
           >
             {validationError ?? errorMessage}
           </p>
         )}
         <div className="no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-1 py-1">
-          <div className="hidden grid-cols-[minmax(0,1fr)_44px] gap-2 px-1 text-xs font-medium text-muted-foreground sm:grid">
+          <div className="text-muted-foreground hidden grid-cols-[minmax(0,1fr)_44px] gap-2 px-1 text-xs font-medium sm:grid">
             <span>Name</span>
             <span />
           </div>
           {rows.map((row, index) => (
             <div
               key={row.id}
-              className="grid gap-2 rounded-md border border-border/70 p-2 sm:grid-cols-[minmax(0,1fr)_44px] sm:border-0 sm:p-0"
+              className="border-border/70 grid gap-2 rounded-md border p-2 sm:grid-cols-[minmax(0,1fr)_44px] sm:border-0 sm:p-0"
             >
               <div className="space-y-1">
                 <Label className="sr-only" htmlFor={`bulk-name-${row.id}`}>
@@ -138,7 +138,7 @@ export const BulkSkillAddDialog: React.FC<BulkSkillAddDialogProps> = ({
                   aria-invalid={row.error ? true : undefined}
                 />
                 {row.error && (
-                  <p role="alert" className="text-xs text-destructive">
+                  <p role="alert" className="text-destructive text-xs">
                     {row.name}: {row.error}
                   </p>
                 )}
@@ -147,7 +147,7 @@ export const BulkSkillAddDialog: React.FC<BulkSkillAddDialogProps> = ({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-11 w-11 text-destructive"
+                className="text-destructive h-11 w-11"
                 onClick={() =>
                   setRows((current) =>
                     current.length === 1 ? current : current.filter((r) => r.id !== row.id)

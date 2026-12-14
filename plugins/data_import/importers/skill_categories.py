@@ -4,6 +4,8 @@ Importer for the Skills plugin category catalog.
 
 from typing import Any, Dict, List, Optional
 
+from django.db import transaction
+
 from plugins.skills.models import SkillCategory
 from .base import ImportField
 from .catalog import CodeKeyedImporter
@@ -22,6 +24,18 @@ class SkillCategoryImporter(SkillsPluginAuthority, CodeKeyedImporter):
     model = SkillCategory
     scalar_fields = ("name", "description")
     bool_fields = ("is_active",)
+
+    @transaction.atomic
+    def commit_row(self, *args, **kwargs):
+        return super().commit_row(*args, **kwargs)
+
+    def validate_update(self, existing, values):
+        # Keep the binding written by the dedicated Field action.
+        try:
+            existing.refresh_from_db(from_queryset=SkillCategory.objects.select_for_update())
+        except SkillCategory.DoesNotExist:
+            return "The skill category no longer exists."
+        return None
 
     def get_fields(self) -> List[ImportField]:
         return [

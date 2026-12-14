@@ -12,6 +12,9 @@ from .viewsets import (
     SkillRatingHistoryViewSet,
     SkillLevelLabelsViewSet,
     SkillProgressionViewSet,
+    SkillFieldViewSet,
+    SkillStandardViewSet,
+    SkillReadinessViewSet,
 )
 
 router = DefaultRouter()
@@ -24,6 +27,10 @@ router.register(r'export', SkillExportViewSet, basename='skill-export')
 router.register(r'history', SkillRatingHistoryViewSet, basename='skill-history')
 router.register(r'level-labels', SkillLevelLabelsViewSet, basename='skill-level-labels')
 router.register(r'progression', SkillProgressionViewSet, basename='skill-progression')
+
+router.register(r'fields', SkillFieldViewSet, basename='skill-field')
+router.register(r'standards', SkillStandardViewSet, basename='skill-standard')
+router.register(r'readiness', SkillReadinessViewSet, basename='skill-readiness')
 
 urlpatterns = [
     path('', include(router.urls)),

@@ -80,7 +80,7 @@ export const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
               placeholder="SKILL NAME"
               className="mt-1"
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-muted-foreground text-xs">
               Stored in uppercase. Code is derived automatically.
             </p>
           </div>
@@ -112,10 +112,10 @@ export const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
               placeholder="Optional — describe what this skill covers"
             />
           </div>
-          <div className="flex min-h-11 items-center justify-between rounded-lg border border-border/70 bg-muted/30 px-3">
+          <div className="border-border/70 bg-muted/30 flex min-h-11 items-center justify-between rounded-lg border px-3">
             <div>
               <p className="text-sm font-medium">Active</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-muted-foreground text-xs">
                 Inactive skills are hidden from the team matrix
               </p>
             </div>

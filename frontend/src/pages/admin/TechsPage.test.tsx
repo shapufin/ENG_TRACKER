@@ -13,6 +13,7 @@ vi.mock("@/services/userService", () => ({
     createTech: vi.fn(),
     updateTech: vi.fn(),
     deleteTech: vi.fn(),
+    getTechDeletionImpact: vi.fn(),
   },
 }));
 
@@ -41,7 +42,11 @@ vi.mock("@/components/ui/ConfirmDialog", () => ({
     description,
     onConfirm,
     onOpenChange,
+    confirmDisabled,
+    children,
   }: {
+    confirmDisabled?: boolean;
+    children?: React.ReactNode;
     open: boolean;
     title: string;
     description?: string;
@@ -51,7 +56,13 @@ vi.mock("@/components/ui/ConfirmDialog", () => ({
     open ? (
       <div role="dialog" aria-label={title}>
         {description}
-        <button type="button" onClick={onConfirm} aria-label="Confirm delete">
+        {children}
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={confirmDisabled}
+          aria-label="Confirm delete"
+        >
           Confirm
         </button>
         <button type="button" onClick={() => onOpenChange(false)} aria-label="Cancel delete">
@@ -81,6 +92,17 @@ vi.mock("@/components/admin/TechMembersDialog", () => ({
 const activeTech: Tech = { id: 1, name: "Infrastructure", code: "INFRA", is_active: true };
 const inactiveTech: Tech = { id: 2, name: "Legacy", code: "LEGACY", is_active: false };
 
+const preview = {
+  ...activeTech,
+  level_count: 2,
+  assignments_removed_count: 3,
+  graded_assignments_count: 1,
+  protected_categories_count: 0,
+  protected_revisions_count: 0,
+  can_delete: true,
+  confirm_token: "preview-token",
+};
+
 const renderWithProvider = (ui: React.ReactElement) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
@@ -96,6 +118,7 @@ describe("TechsPage", () => {
     vi.mocked(userService.createTech).mockResolvedValue(activeTech as never);
     vi.mocked(userService.updateTech).mockResolvedValue(activeTech as never);
     vi.mocked(userService.deleteTech).mockResolvedValue(undefined as never);
+    vi.mocked(userService.getTechDeletionImpact).mockResolvedValue(preview);
   });
 
   it("renders a loading state while techs are fetching", () => {
@@ -223,14 +246,37 @@ describe("TechsPage", () => {
       expect(screen.getByRole("dialog", { name: "Delete Tech" })).toBeInTheDocument()
     );
 
+    expect(await screen.findByText("Assignments removed")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Confirm delete"));
 
     await waitFor(() => {
-      expect(userService.deleteTech).toHaveBeenCalledWith(1);
+      expect(userService.deleteTech).toHaveBeenCalledWith(1, "preview-token");
     });
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Tech deleted");
     });
+  });
+
+  it("keeps the dialog open and requires confirmation of the refreshed impact", async () => {
+    vi.mocked(userService.deleteTech).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          ...preview,
+          assignments_removed_count: 9,
+          confirm_token: "new-token",
+          detail: "Impact changed.",
+        },
+      },
+    });
+    renderWithProvider(<TechsPage />);
+    fireEvent.click(await screen.findByLabelText("Delete Infrastructure"));
+    await screen.findByText("Assignments removed");
+    fireEvent.click(screen.getByLabelText("Confirm delete"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impact changed.");
+    expect(screen.getByText("9")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Confirm delete"));
+    await waitFor(() => expect(userService.deleteTech).toHaveBeenLastCalledWith(1, "new-token"));
   });
 
   it("shows an error toast when create fails", async () => {

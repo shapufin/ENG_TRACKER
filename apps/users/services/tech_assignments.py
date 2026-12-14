@@ -9,6 +9,7 @@ bulk update, create_user/update_user, and the Tech member dialog — so the
 shape cannot drift between call sites.
 """
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.users.models import Tech, TechLevel, UserTech
@@ -151,6 +152,21 @@ def validate_tech_assignments(
     return entries
 
 
+def lock_techs(profiles, entries):
+    """Lock, in PK order, every Tech that writing ``entries`` to ``profiles`` touches.
+
+    A batch calls this once before its first write: locking profile by profile
+    lets two overlapping batches take the same rows in opposite order.
+    """
+    wanted = {entry['tech_id'] for entry in entries}
+    current = UserTech.objects.filter(user_profile__in=profiles).values('tech_id')
+    return list(
+        Tech.objects.select_for_update().filter(
+            Q(pk__in=wanted) | Q(pk__in=current),
+        ).order_by('pk').values_list('pk', flat=True)
+    )
+
+
 @transaction.atomic
 def apply_tech_assignments(profile, entries, *, assigned_by=None):
     """Replace the profile's Tech assignments with ``entries``.
@@ -162,12 +178,14 @@ def apply_tech_assignments(profile, entries, *, assigned_by=None):
     existing row already had, so a legacy plain-ID payload never silently
     downgrades somebody to ungraded.
     """
+    wanted = {entry['tech_id']: entry for entry in entries}
+    locked_ids = lock_techs([profile], entries)
     existing = {
         assignment.tech_id: assignment
-        for assignment in UserTech.objects.filter(user_profile=profile)
+        for assignment in UserTech.objects.filter(user_profile=profile, tech_id__in=locked_ids)
     }
-    wanted = {entry['tech_id']: entry for entry in entries}
-
+    # Revalidate after locking so concurrent catalog changes return a validation error.
+    validate_tech_assignments(entries, already_assigned_ids=existing.keys())
     stale = set(existing) - set(wanted)
     if stale:
         UserTech.objects.filter(user_profile=profile, tech_id__in=stale).delete()

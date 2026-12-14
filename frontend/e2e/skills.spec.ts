@@ -198,10 +198,11 @@ test.describe("Skills pages", () => {
     await expect(page.getByRole("heading", { name: /Team Skills/i })).toBeVisible({
       timeout: 15_000,
     });
-    // Seniority / Strongest Domain only render once skills have ratings; Verification Progress
-    // is always present, so any of the three proves the KPI row rendered.
+    // The proficiency and highest-rated-category cards only render once skills
+    // have ratings; rating coverage is present whenever there are skills, so
+    // any of the three proves the KPI row rendered.
     await expect(
-      page.getByText(/Verification Progress|Team Seniority Index|Strongest Domain/i).first()
+      page.getByText(/Rating coverage|Team average proficiency|Highest-rated category/i).first()
     ).toBeVisible({ timeout: 10_000 });
   });
 

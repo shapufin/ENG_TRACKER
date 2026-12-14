@@ -10,14 +10,19 @@ import { Download, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
 import {
   useMatrix,
+  useMatrixCohortSize,
   useCoverage,
   useGapReport,
   useExportMatrix,
   useExportMatrixXlsx,
   useSkillCategories,
   useRateUserSkill,
+  useConfirmRating,
 } from "../hooks/useSkillsQueries";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/context/AuthContext";
+import { extractApiErrorMessage } from "@/lib/apiFormError";
+import { TeamReadinessPanel } from "../components/TeamReadinessPanel";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePermissions } from "@/context/PermissionContext";
 import { userService } from "@/services/userService";
@@ -49,7 +54,7 @@ export const SkillsTeamPage: React.FC = () => {
   const [tech, setTech] = useState<string>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
   // A TL sees their own team already; only HR and admins span every team.
-  const { isHR, isAdmin } = usePermissions();
+  const { isHR, isAdmin, isHROnly } = usePermissions();
   const showLeaderFilters = isHR || isAdmin;
   const { data: italianTLs = [] } = useQuery({
     queryKey: ["skills", "team-leaders", "italian"],
@@ -107,6 +112,9 @@ export const SkillsTeamPage: React.FC = () => {
     page_size: PAGE_SIZE,
   });
   const { data: coverage = [] } = useCoverage(categoryCode !== "all" ? categoryCode : undefined);
+  // The KPI summaries cover every eligible member; the matrix page count below
+  // is filtered by search/level/leader and paginated, so it must not feed them.
+  const { data: cohortSize } = useMatrixCohortSize();
   const [visibleSkillIds, setVisibleSkillIds] = useState<Set<number> | null>(() =>
     coverage.length > 0
       ? getPersistedVisibleSkillIds(
@@ -123,6 +131,8 @@ export const SkillsTeamPage: React.FC = () => {
   const exportMutation = useExportMatrix();
   const exportXlsxMutation = useExportMatrixXlsx();
   const rateMutation = useRateUserSkill();
+  const confirmMutation = useConfirmRating();
+  const { user } = useAuth();
 
   const reconciledVisibleSkillIds = React.useMemo(() => {
     if (coverage.length === 0) return new Set<number>();
@@ -242,6 +252,24 @@ export const SkillsTeamPage: React.FC = () => {
     );
   };
 
+  const handleConfirm = (level: number) => {
+    if (!rateTarget) return;
+    confirmMutation.mutate(
+      { id: rateTarget.userSkillId, level },
+      {
+        onSuccess: () => {
+          toast.success(`Confirmed ${rateTarget.username}'s ${rateTarget.skillName} at L${level}`);
+          setRateTarget(null);
+        },
+        // The dialog holds the old level, so a retry from it could never succeed.
+        onError: (error) => {
+          toast.error(extractApiErrorMessage(error, "Failed to confirm rating"));
+          setRateTarget(null);
+        },
+      }
+    );
+  };
+
   return (
     <PageShell
       title="Team Skills & Capability Engine"
@@ -278,10 +306,19 @@ export const SkillsTeamPage: React.FC = () => {
         <span className="border-primary/20 bg-primary/10 text-foreground rounded-full border px-2.5 py-0.5 text-xs font-semibold tracking-widest uppercase">
           Skills Matrix
         </span>
-        <span className="text-muted-foreground text-xs font-medium">Q3 Team Competency</span>
+        <span className="text-muted-foreground text-xs font-medium">Team Competency</span>
       </div>
 
-      <SkillsKpiCards coverage={coverage} gaps={gaps} memberCount={matrixData?.count ?? 0} />
+      <SkillsKpiCards
+        coverage={coverage}
+        gaps={gaps}
+        memberCount={cohortSize ?? 0}
+        categoryName={
+          categoryCode !== "all"
+            ? categories.find((category) => category.code === categoryCode)?.name
+            : undefined
+        }
+      />
 
       <SkillsTeamToolbar
         viewMode={viewMode}
@@ -428,11 +465,18 @@ export const SkillsTeamPage: React.FC = () => {
         }}
       />
 
+      <TeamReadinessPanel />
+
       {/* Rate stepper dialog — 5 one-click level buttons */}
       <RateSkillDialog
         target={rateTarget}
-        isPending={rateMutation.isPending}
+        isPending={rateMutation.isPending || confirmMutation.isPending}
         onSubmit={handleRateSubmit}
+        onConfirm={
+          rateTarget && !isHROnly && rateTarget.username !== user?.username
+            ? handleConfirm
+            : undefined
+        }
         onClose={() => setRateTarget(null)}
       />
     </PageShell>

@@ -185,12 +185,17 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
     { label: "Absences past 5-day SLA", value: latest.absences.breached_5_day_sla, tone: "danger" },
     { label: "Escalation risks", value: latest.escalation_count, tone: "danger" },
   ];
-  const seniorityData = [
-    { name: "junior", label: "Junior", value: latest.seniority.junior },
-    { name: "mid", label: "Mid", value: latest.seniority.mid },
-    { name: "senior", label: "Senior", value: latest.seniority.senior },
-    { name: "unset", label: "Unset", value: latest.seniority.unset },
-  ];
+  // `seniority` is deprecated and may be null after the API cutover; guard
+  // here instead of dereferencing a block the server no longer sends.
+  const seniorityRatio = latest.seniority;
+  const seniorityData = seniorityRatio
+    ? [
+        { name: "junior", label: "Junior", value: seniorityRatio.junior },
+        { name: "mid", label: "Mid", value: seniorityRatio.mid },
+        { name: "senior", label: "Senior", value: seniorityRatio.senior },
+        { name: "unset", label: "Unset", value: seniorityRatio.unset },
+      ]
+    : [];
   const seniorityTotal = seniorityData.reduce((sum, row) => sum + row.value, 0);
   const seniorityColors = [
     "hsl(var(--chart-1))",
@@ -508,43 +513,49 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
         description="Team members by seniority level, current state"
         pdfSpan="half"
       >
-        <div className="relative">
-          <ChartContainer config={seniorityConfig} className={CHART_CLASS}>
-            <PieChart margin={CHART_MARGIN}>
-              <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
-              <Pie
-                data={seniorityData}
-                dataKey="value"
-                nameKey="name"
-                innerRadius="58%"
-                outerRadius="80%"
-                strokeWidth={2}
-              >
-                {seniorityData.map((row, index) => (
-                  <Cell key={row.name} fill={seniorityColors[index]} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ChartContainer>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-foreground text-2xl font-semibold tabular-nums">
-              {seniorityTotal}
-            </span>
-            <span className="text-muted-foreground text-xs">people</span>
-          </div>
-        </div>
-        <ul className="text-muted-foreground mt-4 flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs">
-          {seniorityData.map((row, index) => (
-            <li key={row.name} className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: seniorityColors[index] }}
-              />
-              {row.label}: <span className="text-foreground tabular-nums">{row.value}</span>
-            </li>
-          ))}
-        </ul>
+        {seniorityRatio ? (
+          <>
+            <div className="relative">
+              <ChartContainer config={seniorityConfig} className={CHART_CLASS}>
+                <PieChart margin={CHART_MARGIN}>
+                  <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
+                  <Pie
+                    data={seniorityData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius="58%"
+                    outerRadius="80%"
+                    strokeWidth={2}
+                  >
+                    {seniorityData.map((row, index) => (
+                      <Cell key={row.name} fill={seniorityColors[index]} />
+                    ))}
+                  </Pie>
+                </PieChart>
+              </ChartContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-foreground text-2xl font-semibold tabular-nums">
+                  {seniorityTotal}
+                </span>
+                <span className="text-muted-foreground text-xs">people</span>
+              </div>
+            </div>
+            <ul className="text-muted-foreground mt-4 flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs">
+              {seniorityData.map((row, index) => (
+                <li key={row.name} className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: seniorityColors[index] }}
+                  />
+                  {row.label}: <span className="text-foreground tabular-nums">{row.value}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <InfoCallout tone="neutral" label="No seniority levels recorded." />
+        )}
       </ChartSection>
     </motion.div>
   );

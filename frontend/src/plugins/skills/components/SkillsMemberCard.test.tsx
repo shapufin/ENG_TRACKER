@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as renderBare, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
+
+// Member names link to that person's readiness.
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter });
 import { SkillsMemberCard } from "./SkillsMemberCard";
 import type { SkillCoverage, TeamMatrixRow } from "../types/skills";
 

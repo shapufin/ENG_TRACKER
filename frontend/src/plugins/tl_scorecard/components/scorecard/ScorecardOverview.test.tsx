@@ -112,6 +112,24 @@ describe("ScorecardOverview (Overtime SLA card)", () => {
   });
 });
 
+describe("ScorecardOverview (seniority mix removed)", () => {
+  // UserProfile.seniority_level has no writer anywhere in the product, so the
+  // card always rendered 0/0/0 plus "N unset". A permanently-zero metric in
+  // the leadership dashboard is worse than no metric.
+  it("does not render the dead seniority mix card", () => {
+    renderOverview(BASE_SCORECARD);
+    expect(screen.queryByTestId("seniority-mix-card")).not.toBeInTheDocument();
+    expect(screen.queryByText("Seniority mix")).not.toBeInTheDocument();
+    expect(screen.queryByText("Update on Team")).not.toBeInTheDocument();
+  });
+
+  it("stops advertising a team seniority mix in the band description", () => {
+    renderOverview(BASE_SCORECARD);
+    expect(screen.getByText("Approvals & Engagement")).toBeInTheDocument();
+    expect(screen.queryByText(/seniority mix/i)).not.toBeInTheDocument();
+  });
+});
+
 describe("ScorecardOverview (approval engagement card)", () => {
   it("renders the four factor meters with their values and weights", () => {
     renderOverview(BASE_SCORECARD, { engagement: FULL_ENGAGEMENT });

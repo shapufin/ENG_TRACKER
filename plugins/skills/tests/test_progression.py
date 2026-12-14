@@ -1,18 +1,150 @@
 """Tests for the skill progression step series (services/progression.py)."""
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 
 from django.contrib.auth.models import User
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
+from core.utils.timezone_local import business_tz, clear_business_tz_cache
 from plugins.skills import signals  # noqa: F401  (connect history signals)
 from plugins.skills.models import Skill, SkillCategory, SkillRatingHistory, UserSkill
+from plugins.skills.services import progression
 from plugins.skills.services.progression import MAX_MONTHS, build_progression
 
 
 def utc(y, m, d, hh=12):
     return datetime(y, m, d, hh, 0, tzinfo=dt_timezone.utc)
+
+
+class PersonalSkillTimelineTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="pat")
+        category = SkillCategory.objects.create(name="Backend", code="backend")
+        cls.skill = Skill.objects.create(category=category, name="Python", code="python")
+
+    def record(self, when, old_level, new_level):
+        row = SkillRatingHistory.objects.create(
+            user=self.user, skill=self.skill, old_level=old_level, new_level=new_level,
+            changed_by=self.user, source="self",
+        )
+        SkillRatingHistory.objects.filter(pk=row.pk).update(changed_at=when)
+        return row.pk
+
+    def timeline(self, months=3, now=None):
+        clear_business_tz_cache()
+        self.addCleanup(clear_business_tz_cache)
+        business_tz()  # Warm the shared business-timezone setting before counting history queries.
+        with self.assertNumQueries(1):
+            return progression.build_personal_skill_timeline(
+                self.user.pk, self.skill.pk, months, now or utc(2026, 3, 15)
+            )
+
+    def test_unknown_before_first_observation_and_current_month_to_date(self):
+        self.record(utc(2026, 2, 6), None, 3)
+        result = self.timeline()
+        january, february, march = result["points"]
+        self.assertIsNone(result["anchor"])
+        self.assertEqual(january, {
+            "month": "2026-01-01", "state": "unknown", "observed_level": None,
+            "observed_at": None, "carried": False, "is_complete": True,
+            "is_to_date": False, "exclusive_endpoint": "2026-02-01T00:00:00+01:00",
+        })
+        self.assertEqual(february["state"], "observed")
+        self.assertEqual(march["state"], "carried")
+        self.assertTrue(march["carried"])
+        self.assertEqual(march["observed_at"], "2026-02-06T13:00:00+01:00")
+        self.assertFalse(march["is_complete"])
+        self.assertTrue(march["is_to_date"])
+        as_of = datetime.fromisoformat(result["as_of_timestamp"])
+        # The current point includes events recorded exactly at the as-of timestamp.
+        self.assertEqual(march["exclusive_endpoint"], (as_of + timedelta(microseconds=1)).isoformat())
+        self.assertEqual(result["as_of_date"], "2026-03-15")
+
+    def test_to_date_endpoint_follows_an_event_at_the_repeated_local_hour(self):
+        as_of = datetime(2026, 10, 25, 1, 30, tzinfo=dt_timezone.utc)
+        self.record(as_of, None, 3)
+        result = self.timeline(now=as_of)
+
+        point = result["points"][-1]
+        self.assertEqual(point["observed_at"], result["as_of_timestamp"])
+        self.assertEqual(
+            datetime.fromisoformat(point["exclusive_endpoint"]),
+            as_of + timedelta(microseconds=1),
+        )
+
+    def test_latest_pre_window_anchor_is_carried_and_not_listed_as_an_event(self):
+        self.record(utc(2025, 11, 10), None, 1)
+        self.record(utc(2025, 12, 10), 1, 2)
+        result = self.timeline()
+        self.assertEqual(result["anchor"], {
+            "level": 2, "changed_at": "2025-12-10T13:00:00+01:00", "state": "observed",
+        })
+        for point in result["points"]:
+            self.assertEqual(point["state"], "carried")
+            self.assertEqual(point["observed_level"], 2)
+            self.assertEqual(point["observed_at"], result["anchor"]["changed_at"])
+        self.assertEqual(result["events"], [])
+        self.assertEqual(result["current_level"], 2)
+
+    def test_deletion_and_recreation_leave_a_gap(self):
+        self.record(utc(2026, 1, 5), None, 2)
+        removed = self.record(utc(2026, 2, 5), 2, None)
+        recreated = self.record(utc(2026, 3, 5), None, 4)
+        result = self.timeline()
+        self.assertEqual([p["state"] for p in result["points"]], ["observed", "removed", "observed"])
+        self.assertIsNone(result["points"][1]["observed_level"])
+        self.assertFalse(result["points"][1]["carried"])
+        self.assertEqual(result["points"][1]["observed_at"], "2026-02-05T13:00:00+01:00")
+        self.assertEqual(result["events"][0]["id"], recreated)
+        self.assertEqual(result["events"][1]["id"], removed)
+        self.assertEqual(result["events"][1]["kind"], "removed")
+        self.assertEqual(result["current_level"], 4)
+
+    def test_removed_anchor_does_not_carry_last_rating(self):
+        self.record(utc(2025, 11, 10), None, 2)
+        self.record(utc(2025, 12, 10), 2, None)
+        result = self.timeline()
+        self.assertEqual(result["anchor"]["state"], "removed")
+        self.assertIsNone(result["anchor"]["level"])
+        self.assertIsNone(result["current_level"])
+        self.assertEqual([p["state"] for p in result["points"]], ["removed"] * 3)
+
+    def test_tirane_boundary_tie_break_and_request_time_ceiling(self):
+        boundary = utc(2026, 1, 31, 23)
+        first = self.record(boundary, None, 2)
+        latest = self.record(boundary, 2, 4)
+        self.record(utc(2026, 2, 1, 18), 4, 5)
+        result = self.timeline(2, utc(2026, 2, 1))
+        self.assertEqual(result["current_level"], 4)
+        self.assertEqual(result["points"][0]["state"], "unknown")
+        self.assertEqual(result["points"][1]["observed_level"], 4)
+        self.assertEqual(result["events"], [
+            {
+                "id": latest, "old_level": 2, "new_level": 4, "kind": "gain",
+                "source": "self", "changed_by_name": "pat",
+                "changed_at": "2026-02-01T00:00:00+01:00", "business_date": "2026-02-01",
+            },
+            {
+                "id": first, "old_level": None, "new_level": 2, "kind": "added",
+                "source": "self", "changed_by_name": "pat",
+                "changed_at": "2026-02-01T00:00:00+01:00", "business_date": "2026-02-01",
+            },
+        ])
+        at_boundary = self.timeline(2, boundary)
+        self.assertEqual(at_boundary["as_of_date"], "2026-02-01")
+        self.assertEqual(at_boundary["current_level"], 4)
+
+    def test_supported_month_counts_and_invalid_bounds(self):
+        for months in (2, 12):
+            with self.subTest(months=months):
+                result = self.timeline(months)
+                self.assertEqual(result["months_count"], months)
+                self.assertEqual(len(result["points"]), months)
+        for months in (1, 13, 2.5, None):
+            with self.subTest(months=months), self.assertRaises(ValueError), self.assertNumQueries(0):
+                progression.build_personal_skill_timeline(self.user.pk, self.skill.pk, months)
 
 
 class ProgressionTestCase(TestCase):

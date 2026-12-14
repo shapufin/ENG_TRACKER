@@ -7,6 +7,7 @@ This module contains DRF serializers for User, UserProfile, and Team models.
 from datetime import date, timedelta
 import time
 from django.conf import settings
+from django.db import transaction
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -724,21 +725,28 @@ class UserProfileSerializer(serializers.ModelSerializer):
             data.pop('mfa_enabled', None)
         return data
 
+    @transaction.atomic
     def create(self, validated_data):
         """``techs`` is a through-model M2M now, so ModelSerializer cannot
         assign it — hand the normalized entries to the service instead."""
         entries = validated_data.pop('techs', None)
         profile = super().create(validated_data)
-        if entries is not None:
-            apply_tech_assignments(profile, entries, assigned_by=self._request_user())
+        self._apply_tech_assignments(profile, entries)
         return profile
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         entries = validated_data.pop('techs', None)
         profile = super().update(instance, validated_data)
-        if entries is not None:
-            apply_tech_assignments(profile, entries, assigned_by=self._request_user())
+        self._apply_tech_assignments(profile, entries)
         return profile
+
+    def _apply_tech_assignments(self, profile, entries):
+        if entries is not None:
+            try:
+                apply_tech_assignments(profile, entries, assigned_by=self._request_user())
+            except TechAssignmentError as exc:
+                raise serializers.ValidationError({'techs': str(exc)}) from exc
 
     def _request_user(self):
         request = self.context.get('request')

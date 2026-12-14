@@ -27,7 +27,7 @@ export const SkillsMemberColumn: React.FC<SkillsMemberColumnProps> = ({
   hoveredRow,
   onHoverRow,
 }) => (
-  <div className="sticky left-0 z-10 w-44 shrink-0 bg-card">
+  <div className="bg-card sticky left-0 z-10 w-44 shrink-0">
     {rows.map((row, rowIndex) => (
       <div
         key={row.user_id}
@@ -35,7 +35,7 @@ export const SkillsMemberColumn: React.FC<SkillsMemberColumnProps> = ({
         aria-rowindex={firstBodyRowIndex + rowIndex}
         onMouseEnter={() => onHoverRow(rowIndex)}
         onMouseLeave={() => onHoverRow(null)}
-        className={`flex items-center border-t border-border/40 px-3 py-1.5 ${GRID_CELL_HEIGHT} ${
+        className={`border-border/40 flex items-center border-t px-3 py-1.5 ${GRID_CELL_HEIGHT} ${
           hoveredRow === rowIndex ? GRID_HOVER_HIGHLIGHT : ""
         }`}
       >

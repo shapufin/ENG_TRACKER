@@ -119,6 +119,14 @@ it("prints compact notes instead of empty risk and seniority charts", () => {
   expect(screen.queryByText("Absences past 5-day SLA")).not.toBeInTheDocument();
 });
 
+it("prints the seniority note when the payload carries a null seniority block", () => {
+  // Deprecated/nullable after the API cutover: no dereference, same note.
+  render(
+    <TLScorecardVisualPrint payload={{ ...data, scorecard: { ...scorecard, seniority: null } }} />
+  );
+  expect(screen.getByText("No seniority levels recorded.")).toBeVisible();
+});
+
 it("includes held and expected counts and employee attendance in the evidence pack", () => {
   render(
     <EvidencePackPrint

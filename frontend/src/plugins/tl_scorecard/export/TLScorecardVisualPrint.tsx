@@ -74,12 +74,16 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
     { label: "Absences past 5-day SLA", value: score.absences.breached_5_day_sla, color: "danger" },
     { label: "Escalation risks", value: score.escalation_count, color: "danger" },
   ] as const;
-  const seniority = [
-    { label: "Junior", value: score.seniority.junior },
-    { label: "Mid", value: score.seniority.mid },
-    { label: "Senior", value: score.seniority.senior },
-    { label: "Unset", value: score.seniority.unset },
-  ];
+  // Deprecated and nullable after the API cutover: fall back to the existing
+  // "No seniority levels recorded." note instead of dereferencing null.
+  const seniority = score.seniority
+    ? [
+        { label: "Junior", value: score.seniority.junior },
+        { label: "Mid", value: score.seniority.mid },
+        { label: "Senior", value: score.seniority.senior },
+        { label: "Unset", value: score.seniority.unset },
+      ]
+    : [];
   const stages = [
     { label: "Goal setting", ...epr.stages.goal_setting },
     { label: "Mid-year", ...epr.stages.mid_year },
