@@ -209,6 +209,32 @@ class MatrixServiceTest(TestCase):
         self.assertEqual(py['team_count'], 2)
         self.assertEqual(py['avg_level'], 3.5)
 
+    def test_build_coverage_stats_ignores_deactivated_users(self):
+        """A deactivated user's ratings must not reach the matrix cohort.
+
+        Deactivation deliberately keeps leader links, so ``visible_ids`` from
+        ``get_team_member_ids()`` still contains inactive users while
+        ``build_matrix_queryset`` filters ``is_active=True``. Counting those
+        ratings here made coverage, averages and gaps describe a different
+        cohort from the member count they are divided by.
+        """
+        user3 = User.objects.create_user(username="carol", password="x")
+        UserSkill.objects.create(
+            user=self.user1, skill=self.skill1, level=5,
+            last_updated_by=self.user1,
+        )
+        UserSkill.objects.create(
+            user=user3, skill=self.skill1, level=1,
+            last_updated_by=user3,
+        )
+        user3.is_active = False
+        user3.save(update_fields=["is_active"])
+
+        stats = build_coverage_stats({self.user1.id, user3.id})
+        py = [s for s in stats if s['skill_id'] == self.skill1.id][0]
+        self.assertEqual(py['team_count'], 1)
+        self.assertEqual(py['avg_level'], 5.0)
+
     def test_build_coverage_stats_empty_team(self):
         stats = build_coverage_stats(set())
         for s in stats:

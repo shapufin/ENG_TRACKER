@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { LoadingCard } from "@/components/ui/LoadingCard";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { usePluginPermissions } from "@/hooks/usePluginPermissions";
+import { useAuth } from "@/context/AuthContext";
+import { StandardsEditorSection } from "../components/StandardsEditorSection";
 import { toast } from "sonner";
 import { handleApiError } from "@/lib/error-handler";
 import { useSkillLevelLabels, useUpdateSkillLevelLabels } from "../hooks/useSkillsQueries";
@@ -26,6 +28,7 @@ const fieldFor = (level: number) => `level_${level}_label` as LevelLabelField;
 
 export const SkillsLevelSettingsPage: React.FC = () => {
   const { canConfigure } = usePluginPermissions();
+  const { user } = useAuth();
   const canConfigureSkills = canConfigure("skills");
   const { data: labels, isLoading, error, refetch } = useSkillLevelLabels();
   const updateMutation = useUpdateSkillLevelLabels();
@@ -85,7 +88,7 @@ export const SkillsLevelSettingsPage: React.FC = () => {
       }
     >
       <GlassCard className="p-6">
-        <p className="mb-4 text-sm text-muted-foreground">
+        <p className="text-muted-foreground mb-4 text-sm">
           These names appear next to the L1-L5 numbers on the Skills Matrix, rating dialogs, and
           legends. The level numbers themselves always stay 1 through 5.
         </p>
@@ -104,6 +107,9 @@ export const SkillsLevelSettingsPage: React.FC = () => {
           ))}
         </div>
       </GlassCard>
+      {canConfigureSkills && (user?.is_staff || user?.is_superuser) && (
+        <StandardsEditorSection labels={labels} />
+      )}
     </PageShell>
   );
 };

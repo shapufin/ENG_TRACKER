@@ -1,12 +1,16 @@
 """Serializers for the Skills Matrix plugin."""
 from rest_framework import serializers
 
+from apps.users.models import Tech, TechLevel
+
 from .models import (
     SkillCategory,
     Skill,
     UserSkill,
     SkillRatingHistory,
     SkillLevelLabels,
+    SkillStandard,
+    SkillStandardRevision,
 )
 
 
@@ -17,13 +21,14 @@ class SkillCategorySerializer(serializers.ModelSerializer):
     ``name`` is always stored in uppercase. Ordering is automatic (A-Z).
     """
     skill_count = serializers.SerializerMethodField()
+    tech_id = serializers.IntegerField(read_only=True, allow_null=True)
 
     class Meta:
         model = SkillCategory
         fields = [
             'id', 'name', 'code', 'description',
             'is_active',
-            'skill_count',
+            'skill_count', 'tech_id',
             'created_at', 'updated_at',
         ]
         read_only_fields = ['created_at', 'updated_at', 'code']
@@ -222,3 +227,75 @@ class SkillLevelLabelsSerializer(serializers.ModelSerializer):
         model = SkillLevelLabels
         fields = '__all__'
         read_only_fields = ['created_at', 'updated_at']
+
+
+class StandardsIdField(serializers.IntegerField):
+    def __init__(self, **kwargs):
+        super().__init__(min_value=1, max_value=2**63 - 1, **kwargs)
+
+    def to_internal_value(self, data):
+        if type(data) is not int:
+            self.fail('invalid')
+        return super().to_internal_value(data)
+
+
+class CategoryFieldBindingSerializer(serializers.Serializer):
+    tech_id = StandardsIdField(allow_null=True)
+
+
+class SkillFieldGradeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TechLevel
+        fields = ('id', 'name', 'code', 'rank')
+
+
+class SkillFieldSerializer(serializers.ModelSerializer):
+    levels = SkillFieldGradeSerializer(source='active_standard_levels', many=True)
+    categories = serializers.SerializerMethodField()
+
+    def get_categories(self, obj):
+        return [
+            {'id': item.pk, 'name': item.name, 'code': item.code, 'is_active': item.is_active}
+            for item in obj.skill_categories.all()
+        ]
+
+    class Meta:
+        model = Tech
+        fields = ('id', 'name', 'code', 'levels', 'categories')
+
+
+class SkillStandardPublishSerializer(serializers.Serializer):
+    tech_level_id = StandardsIdField()
+    effective_from = serializers.DateField(input_formats=['iso-8601'])
+    requirements = serializers.JSONField()
+
+
+class SkillStandardRequirementSerializer(serializers.ModelSerializer):
+    skill_id = serializers.IntegerField()
+    skill_name = serializers.CharField(source='skill.name')
+    skill_is_active = serializers.BooleanField(source='skill.is_active')
+    category_is_active = serializers.BooleanField(source='skill.category.is_active')
+
+    class Meta:
+        model = SkillStandard
+        fields = (
+            'skill_id', 'skill_name', 'skill_is_active', 'category_is_active',
+            'required_level', 'is_critical',
+        )
+
+
+class SkillStandardRevisionSerializer(serializers.ModelSerializer):
+    tech_level_id = serializers.IntegerField()
+    publisher_name = serializers.SerializerMethodField()
+    requirements = SkillStandardRequirementSerializer(many=True)
+
+    def get_publisher_name(self, obj):
+        user = obj.published_by
+        return (user.get_full_name() or user.get_username()) if user else None
+
+    class Meta:
+        model = SkillStandardRevision
+        fields = (
+            'id', 'tech_level_id', 'effective_from', 'published_at',
+            'published_by', 'publisher_name', 'requirements',
+        )

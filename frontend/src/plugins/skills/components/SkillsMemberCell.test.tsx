@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as renderBare, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { SkillsMemberCell } from "./SkillsMemberCell";
 import type { TeamMatrixRow } from "../types/skills";
 
@@ -10,7 +12,17 @@ const row: TeamMatrixRow = {
   skills: [],
 };
 
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter });
+
 describe("SkillsMemberCell", () => {
+  it("links the name to that person's readiness", () => {
+    render(<SkillsMemberCell row={row} />);
+    expect(screen.getByRole("link", { name: "Readiness for Alice Aardvark" })).toHaveAttribute(
+      "href",
+      "/skills/history?user_id=100"
+    );
+  });
+
   it("renders a gradient avatar chip with initials and the display name", () => {
     render(<SkillsMemberCell row={row} />);
     const avatar = screen.getByText("AA");

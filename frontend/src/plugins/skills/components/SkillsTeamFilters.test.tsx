@@ -112,9 +112,13 @@ describe("SkillsTeamFilters", () => {
 
   it("shows the proficiency legend inline on desktop and inside the mobile dialog", () => {
     const { rerender } = render(<SkillsTeamFilters {...baseProps} />);
-    expect(screen.getByRole("list", { name: "Proficiency level color legend" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: "Proficiency level color legend" })
+    ).toBeInTheDocument();
 
     rerender(<SkillsTeamFilters {...baseProps} isMobile filtersOpen />);
-    expect(screen.getByRole("list", { name: "Proficiency level color legend" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: "Proficiency level color legend" })
+    ).toBeInTheDocument();
   });
 });

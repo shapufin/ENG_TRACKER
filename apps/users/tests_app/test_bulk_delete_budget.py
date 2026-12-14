@@ -55,7 +55,9 @@ class BulkDeleteQueryTests(TestCase):
         # (one COUNT per CASCADE relation outside the housekeeping list) before deleting.
         # 2026-11-19: 206/user — PairedPhone and PhoneLoginRequest each carry a User FK, so the
         # collector visits two more relations per deleted user (phone approval, item 90). Not a regression.
-        self.assertLessEqual((large - small) / 6, 210)
+        # 2026-12-14: 212/user — SkillRatingConfirmation carries two SET_NULL User FKs
+        # (user, confirmed_by), so the collector visits two more relations. Not a regression.
+        self.assertLessEqual((large - small) / 6, 216)
 
 
 class ProtectedUserDeleteTests(TestCase):

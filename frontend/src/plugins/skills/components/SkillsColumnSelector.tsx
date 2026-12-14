@@ -38,14 +38,14 @@ export const SkillsColumnSelector: React.FC<SkillsColumnSelectorProps> = ({
         <Button type="button" variant="outline" className="min-h-11">
           <Columns3 className="mr-2 h-4 w-4" />
           Columns
-          <span className="ml-1 text-xs text-muted-foreground">({visibleCount})</span>
+          <span className="text-muted-foreground ml-1 text-xs">({visibleCount})</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-[min(70vh,32rem)] w-80 overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">Visible skills</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-muted-foreground text-xs">
               Choose which skills appear in the matrix.
             </p>
           </div>
@@ -56,7 +56,7 @@ export const SkillsColumnSelector: React.FC<SkillsColumnSelectorProps> = ({
         <div className="mt-4 space-y-4">
           {groups.map((group) => (
             <fieldset key={group.name} className="space-y-2">
-              <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <legend className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
                 {group.name}
               </legend>
               {group.skills.map((skill) => {
@@ -65,7 +65,7 @@ export const SkillsColumnSelector: React.FC<SkillsColumnSelectorProps> = ({
                 return (
                   <label
                     key={skill.skill_id}
-                    className="flex min-h-11 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted"
+                    className="hover:bg-muted flex min-h-11 items-center gap-3 rounded-md px-2 py-1.5"
                   >
                     <Checkbox
                       checked={checked}

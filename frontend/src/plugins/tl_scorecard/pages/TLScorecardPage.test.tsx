@@ -534,7 +534,7 @@ describe("TLScorecardPage", () => {
     expect(dashes.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("renders renderProgression as a standalone sibling outside the Seniority mix card", async () => {
+  it("renders renderProgression as a standalone sibling outside the overview band", async () => {
     mockDefaults();
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -552,8 +552,11 @@ describe("TLScorecardPage", () => {
     );
 
     const progression = await screen.findByTestId("standalone-progression");
-    const seniorityCard = screen.getByTestId("seniority-mix-card");
-    expect(seniorityCard.contains(progression)).toBe(false);
-    expect(screen.getByText("Seniority mix").closest("section")?.contains(progression)).toBe(false);
+    // The dead seniority-mix card is gone (it read a column with no writer), so
+    // progression must sit outside the Approvals & Engagement band itself.
+    expect(screen.queryByTestId("seniority-mix-card")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Approvals & Engagement").closest("section")?.contains(progression)
+    ).toBe(false);
   });
 });

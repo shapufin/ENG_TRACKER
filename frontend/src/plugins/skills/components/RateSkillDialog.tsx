@@ -1,5 +1,5 @@
 import React from "react";
-import { TrendingUp } from "lucide-react";
+import { BadgeCheck, TrendingUp } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,8 @@ interface RateSkillDialogProps {
   target: SkillRateTarget | null;
   isPending: boolean;
   onSubmit: (level: number) => void;
+  /** Present only when the viewer may confirm this rating (never their own). */
+  onConfirm?: (level: number) => void;
   onClose: () => void;
 }
 
@@ -24,6 +26,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
   target,
   isPending,
   onSubmit,
+  onConfirm,
   onClose,
 }) => {
   const canIncrement = !!target && target.currentLevel < 5;
@@ -39,7 +42,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
           <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto">
             <div>
               <p className="text-sm font-medium">{target.username}</p>
-              <p className="text-xs text-muted-foreground">{target.skillName}</p>
+              <p className="text-muted-foreground text-xs">{target.skillName}</p>
               <p className="mt-1 text-sm">
                 Currently rated{" "}
                 <span
@@ -49,6 +52,24 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
                 </span>
               </p>
             </div>
+            {onConfirm && (
+              <div className="border-border space-y-1.5 rounded-xl border p-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 w-full"
+                  disabled={isPending}
+                  onClick={() => onConfirm(target.currentLevel)}
+                >
+                  <BadgeCheck className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Confirm L{target.currentLevel} as verified
+                </Button>
+                <p className="text-muted-foreground text-xs">
+                  Records that you reviewed this rating at its current level. It does not change it.
+                </p>
+              </div>
+            )}
             {canIncrement && (
               <Button
                 type="button"
@@ -66,7 +87,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
             <div>
               <span
                 id="rate-tier-label"
-                className="mb-1.5 block text-xs font-medium text-muted-foreground"
+                className="text-muted-foreground mb-1.5 block text-xs font-medium"
               >
                 Select new level
               </span>
@@ -84,7 +105,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
                       aria-label={`L${l.level} ${label}`}
                       className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border p-3 text-left transition-all ${
                         selected
-                          ? "border-primary/60 bg-card text-foreground shadow-sm ring-2 ring-primary/20"
+                          ? "border-primary/60 bg-card text-foreground ring-primary/20 shadow-sm ring-2"
                           : "border-border bg-surface-sunken text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -98,7 +119,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
                       {selected && (
                         <span
                           aria-hidden="true"
-                          className="ml-auto h-2 w-2 shrink-0 rounded-full bg-primary"
+                          className="bg-primary ml-auto h-2 w-2 shrink-0 rounded-full"
                         />
                       )}
                     </button>

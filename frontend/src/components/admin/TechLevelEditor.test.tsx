@@ -11,6 +11,7 @@ vi.mock("@/services/userService", () => ({
     createTechLevel: vi.fn(),
     updateTechLevel: vi.fn(),
     deleteTechLevel: vi.fn(),
+    getTechLevelDeletionImpact: vi.fn(),
     reorderTechLevels: vi.fn(),
   },
 }));
@@ -29,7 +30,9 @@ vi.mock("@/components/ui/ConfirmDialog", () => ({
     open,
     description,
     onConfirm,
+    children,
   }: {
+    children?: React.ReactNode;
     open: boolean;
     description?: string;
     onConfirm: () => void;
@@ -37,6 +40,7 @@ vi.mock("@/components/ui/ConfirmDialog", () => ({
     open ? (
       <div>
         <p>{description}</p>
+        {children}
         <button onClick={onConfirm}>Confirm delete</button>
       </div>
     ) : null,
@@ -94,7 +98,9 @@ describe("TechLevelEditor", () => {
 
   it("appends a new level after the highest existing rank", async () => {
     vi.mocked(userService.createTechLevel).mockResolvedValue(level({ id: 9 }) as never);
-    renderEditor(tech([level({ id: 1, rank: 1 }), level({ id: 2, code: "L2", name: "Level 2", rank: 5 })]));
+    renderEditor(
+      tech([level({ id: 1, rank: 1 }), level({ id: 2, code: "L2", name: "Level 2", rank: 5 })])
+    );
 
     fireEvent.change(screen.getByLabelText("Level name"), { target: { value: "Level 6" } });
     fireEvent.change(screen.getByLabelText("Code"), { target: { value: "l6" } });
@@ -210,17 +216,25 @@ describe("TechLevelEditor", () => {
 
   it("warns that deleting a level leaves people ungraded, then deletes", async () => {
     vi.mocked(userService.deleteTechLevel).mockResolvedValue(undefined as never);
+    vi.mocked(userService.getTechLevelDeletionImpact).mockResolvedValue({
+      ...level({ id: 4 }),
+      tech_id: 7,
+      assignments_retained_count: 3,
+      grades_cleared_count: 3,
+      protected_revisions_count: 0,
+      can_delete: true,
+      confirm_token: "grade-token",
+    });
     renderEditor(tech([level({ id: 4 })]));
 
     fireEvent.click(screen.getByRole("button", { name: "Delete Level 1" }));
-    expect(
-      screen.getByText(/keep their Infrastructure assignment but become ungraded/)
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Assignments retained")).toBeInTheDocument();
+    expect(screen.getByText("Grades cleared")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
 
     await waitFor(() => {
-      expect(userService.deleteTechLevel).toHaveBeenCalledWith(4);
+      expect(userService.deleteTechLevel).toHaveBeenCalledWith(4, "grade-token");
     });
   });
 
@@ -233,9 +247,7 @@ describe("TechLevelEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: /Add level/ }));
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(
-        expect.stringContaining("duplicate name or code")
-      );
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("duplicate name or code"));
     });
   });
 

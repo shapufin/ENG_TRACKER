@@ -4,6 +4,8 @@ A Tech level is a *grade a person holds inside a Tech* (Infrastructure L3),
 not a child Tech. The scale is per-Tech and admin-managed from the GUI, so a
 new level never needs a migration.
 """
+from unittest import mock
+
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
@@ -11,6 +13,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
+from apps.users import viewsets
 from apps.users.models import Team, Tech, TechLevel, UserTech
 
 
@@ -315,6 +318,25 @@ class LevelAwareAssignmentAPITests(TestCase):
 
     def _assignment(self, tech):
         return UserTech.objects.get(user_profile=self.user.profile, tech=tech)
+
+    def test_bulk_update_locks_the_batch_techs_before_any_assignment(self):
+        """Per-profile locking lets two overlapping batches deadlock."""
+        other = User.objects.create_user(username="assign-other", password="test123")
+        calls = []
+        with mock.patch.object(
+            viewsets, "lock_techs", side_effect=lambda *a, **k: calls.append("lock")
+        ), mock.patch.object(
+            viewsets, "apply_tech_assignments",
+            side_effect=lambda *a, **k: calls.append("apply"),
+        ):
+            response = self.client.post(
+                "/api/users/users/bulk_update/",
+                {"user_ids": [self.user.id, other.id], "techs": [self.infra.id]},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(calls, ["lock", "apply", "apply"])
 
     def test_bulk_update_accepts_the_legacy_plain_id_list(self):
         """The data-import users importer still sends bare Tech IDs."""

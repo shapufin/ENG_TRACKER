@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { Link, MemoryRouter, useLocation } from "react-router-dom";
 import { SkillsHistoryPage } from "./SkillsHistoryPage";
 import type { SkillRatingHistory, Skill } from "../types/skills";
 
@@ -35,6 +35,18 @@ vi.mock("../hooks/useSkillsQueries", () => ({
 vi.mock("../components/ProficiencyBadge", () => ({
   ProficiencyBadge: ({ level }: { level: number }) => (
     <span data-testid={`badge-${level}`}>L{level}</span>
+  ),
+}));
+
+vi.mock("../components/ReadinessPanel", () => ({
+  ReadinessPanel: ({ userId }: { userId?: number }) => <div>readiness for {userId}</div>,
+}));
+
+vi.mock("../components/SkillProgressionTimeline", () => ({
+  SkillProgressionTimeline: ({ skillId, userId }: { skillId: number; userId?: number }) => (
+    <div>
+      Timeline for skill {skillId} and user {userId ?? "self"}
+    </div>
   ),
 }));
 
@@ -91,6 +103,16 @@ const makeSkill = (overrides: Partial<Skill> = {}): Skill => ({
   ...overrides,
 });
 
+function HistoryLocation() {
+  const { search } = useLocation();
+  return (
+    <>
+      <output aria-label="URL search">{search}</output>
+      <Link to="/skills/history">Skill history sidebar link</Link>
+    </>
+  );
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   useHistoryMock.mockReturnValue({ data: { results: [], count: 0 }, isLoading: false });
@@ -111,6 +133,58 @@ afterEach(() => {
 });
 
 describe("SkillsHistoryPage", () => {
+  it("prompts for a skill while leaving the unfiltered audit log available", () => {
+    render(
+      <MemoryRouter>
+        <SkillsHistoryPage />
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByText("Select a skill to view its monthly progression timeline.")
+    ).toBeInTheDocument();
+    expect(useHistoryMock).toHaveBeenLastCalledWith(undefined, undefined, 1, undefined, undefined);
+  });
+
+  it("uses deep-linked filters for both progression and audit history", () => {
+    render(
+      <MemoryRouter initialEntries={["/skills/history?skill_id=10&user_id=5"]}>
+        <SkillsHistoryPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Timeline for skill 10 and user 5")).toBeInTheDocument();
+    expect(useHistoryMock).toHaveBeenLastCalledWith(5, 10, 1, undefined, undefined);
+  });
+
+  it("shows one selected person's grade readiness, and none for the unfiltered log", () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/skills/history?user_id=5"]}>
+        <SkillsHistoryPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("readiness for 5")).toBeInTheDocument();
+    unmount();
+    render(
+      <MemoryRouter>
+        <SkillsHistoryPage />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText(/readiness for/)).not.toBeInTheDocument();
+  });
+
+  it("names a deep-linked person from their own audit rows", () => {
+    useHistoryMock.mockReturnValue({
+      data: { results: [makeEntry({ user: 5, username: "dora" })], count: 1 },
+      isLoading: false,
+    });
+    render(
+      <MemoryRouter initialEntries={["/skills/history?user_id=5"]}>
+        <SkillsHistoryPage />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText("User #5")).not.toBeInTheDocument();
+    expect(screen.getAllByTitle("dora").length).toBeGreaterThan(0);
+  });
+
   it("renders the page title", () => {
     render(
       <MemoryRouter>
@@ -284,6 +358,7 @@ describe("SkillsHistoryPage", () => {
     // Click the mocked select button that picks skill id=10.
     fireEvent.click(screen.getByText("select-python"));
     expect(useHistoryMock).toHaveBeenLastCalledWith(undefined, 10, 1, undefined, undefined);
+    expect(screen.getByText("Timeline for skill 10 and user self")).toBeInTheDocument();
   });
 
   it("resets to page 1 when skill filter changes", () => {
@@ -336,13 +411,32 @@ describe("SkillsHistoryPage", () => {
   it("clears all active filters with one toolbar action", () => {
     useSkillsMock.mockReturnValue({ data: [makeSkill({ id: 10 })] });
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/skills/history?skill_id=10&user_id=5&source=matrix"]}>
         <SkillsHistoryPage />
+        <HistoryLocation />
       </MemoryRouter>
     );
-    fireEvent.click(screen.getByText("select-python"));
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(useHistoryMock).toHaveBeenLastCalledWith(undefined, undefined, 1, undefined, undefined);
+    expect(screen.getByLabelText("URL search")).toHaveTextContent(/^\?source=matrix$/);
+  });
+
+  it("resets the selected skill, user and page on navigation to the unfiltered route", () => {
+    useHistoryMock.mockReturnValue({ data: { results: [makeEntry()], count: 50 } });
+    render(
+      <MemoryRouter initialEntries={["/skills/history?skill_id=10&user_id=5"]}>
+        <SkillsHistoryPage />
+        <HistoryLocation />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(useHistoryMock).toHaveBeenLastCalledWith(5, 10, 2, undefined, undefined);
+    fireEvent.click(screen.getByRole("link", { name: "Skill history sidebar link" }));
+
+    expect(useHistoryMock).toHaveBeenLastCalledWith(undefined, undefined, 1, undefined, undefined);
+    expect(screen.getByLabelText("URL search")).toBeEmptyDOMElement();
+    expect(screen.getByRole("button", { name: "User" })).toHaveTextContent("All users");
   });
 
   it("renders a user search input", () => {
@@ -395,8 +489,9 @@ describe("SkillsHistoryPage", () => {
       isFetching: false,
     });
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/skills/history?skill_id=10"]}>
         <SkillsHistoryPage />
+        <HistoryLocation />
       </MemoryRouter>
     );
     // Select a user.
@@ -404,10 +499,12 @@ describe("SkillsHistoryPage", () => {
       target: { value: "bob" },
     });
     fireEvent.click(screen.getByText("bob"));
-    expect(useHistoryMock).toHaveBeenLastCalledWith(5, undefined, 1, undefined, undefined);
+    expect(useHistoryMock).toHaveBeenLastCalledWith(5, 10, 1, undefined, undefined);
+    expect(screen.getByLabelText("URL search")).toHaveTextContent(/^\?skill_id=10&user_id=5$/);
     // Clear the user filter.
     fireEvent.click(screen.getByLabelText(/clear user filter/i));
-    expect(useHistoryMock).toHaveBeenLastCalledWith(undefined, undefined, 1, undefined, undefined);
+    expect(useHistoryMock).toHaveBeenLastCalledWith(undefined, 10, 1, undefined, undefined);
+    expect(screen.getByLabelText("URL search")).toHaveTextContent(/^\?skill_id=10$/);
   });
 
   it("shows 'Unknown user' when entry.username is null", () => {

@@ -119,6 +119,9 @@ class CodeKeyedImporter(BaseImporter):
                         status="skipped",
                         warnings=[f"{self.display_name} with this code already exists."],
                     )
+                error = self.validate_update(instance, values)
+                if error:
+                    return ImportRowResult(row_index=row_index, status="error", errors=[error])
                 if not dry_run:
                     for field_name, value in values.items():
                         setattr(instance, field_name, value)
@@ -177,6 +180,10 @@ class CodeKeyedImporter(BaseImporter):
 
         except Exception as e:  # noqa: BLE001
             return row_error_from_exception(row_index, e)
+
+    def validate_update(self, existing, values: Dict[str, Any]) -> Optional[str]:
+        """Return a row error before applying or previewing a catalog update."""
+        return None
 
     def validate_new(self, values: Dict[str, Any]) -> Optional[str]:
         """Return an error message when a new record cannot be created.

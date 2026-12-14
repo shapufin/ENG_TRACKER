@@ -13,6 +13,12 @@ import type {
   SkillListFilters,
   UserSkillFilters,
   SkillLevelLabels,
+  SkillField,
+  StandardPublication,
+  StandardRevision,
+  ReadinessCard,
+  TeamReadiness,
+  TeamReadinessField,
 } from "../types/skills";
 
 const BASE = "/plugins/skills";
@@ -287,6 +293,40 @@ export interface ProgressionPayload {
   members: ProgressionMember[];
 }
 
+export interface PersonalProgressionPoint {
+  month: string;
+  is_complete: boolean;
+  is_to_date: boolean;
+  exclusive_endpoint: string;
+  observed_level: number | null;
+  observed_at: string | null;
+  state: "unknown" | "removed" | "observed" | "carried";
+  carried: boolean;
+}
+
+export interface PersonalProgressionEvent {
+  id: number;
+  old_level: number | null;
+  new_level: number | null;
+  kind: ProgressionEvent["kind"] | "unchanged";
+  source: string;
+  changed_by_name: string | null;
+  changed_at: string;
+  business_date: string;
+}
+
+export interface PersonalProgressionSummary {
+  user: { id: number; username: string; full_name: string };
+  skill: { id: number; name: string; category_name: string; is_active: boolean };
+  as_of_date: string;
+  as_of_timestamp: string;
+  months_count: number;
+  current_level: number | null;
+  anchor: { level: number | null; changed_at: string; state: "observed" | "removed" } | null;
+  points: PersonalProgressionPoint[];
+  events: PersonalProgressionEvent[];
+}
+
 export const progressionService = {
   get: async (
     leaderId: number,
@@ -297,5 +337,78 @@ export const progressionService = {
       params: { leader_id: leaderId, period_start: periodStart, period_end: periodEnd },
     });
     return resp.data;
+  },
+  getSummary: async (
+    skillId: number,
+    userId?: number,
+    months?: number
+  ): Promise<PersonalProgressionSummary> => {
+    const resp = await api.get(`${BASE}/progression/summary/`, {
+      params: { skill_id: skillId, user_id: userId, months },
+    });
+    return resp.data;
+  },
+};
+
+async function allCatalogPages<T>(
+  resource: string,
+  signal: AbortSignal,
+  filters?: Record<string, string>
+): Promise<T[]> {
+  const rows: T[] = [];
+  let page = 1;
+  for (;;) {
+    const { data } = await api.get<PaginatedResponse<T> | T[]>(`${BASE}/${resource}/`, {
+      params: { ...filters, page },
+      signal,
+    });
+    if (Array.isArray(data)) return data;
+    rows.push(...data.results);
+    if (!data.next) return rows;
+    page += 1;
+  }
+}
+
+export const skillStandardsService = {
+  fields: (signal: AbortSignal) => allCatalogPages<SkillField>("fields", signal),
+  categories: (signal: AbortSignal) => allCatalogPages<SkillCategory>("categories", signal),
+  activeSkills: (signal: AbortSignal) =>
+    allCatalogPages<Skill>("skills", signal, { active: "true" }),
+  bindCategory: async ({ categoryId, techId }: { categoryId: number; techId: number | null }) => {
+    await api.put(`${BASE}/categories/${categoryId}/field/`, { tech_id: techId });
+  },
+  revisions: async (techLevelId: number, signal: AbortSignal): Promise<StandardRevision[]> => {
+    const { data } = await api.get<StandardRevision[]>(`${BASE}/standards/`, {
+      params: { tech_level_id: techLevelId },
+      signal,
+    });
+    return data;
+  },
+  publish: async (publication: StandardPublication): Promise<StandardRevision> => {
+    const { data } = await api.post<StandardRevision>(`${BASE}/standards/`, publication);
+    return data;
+  },
+};
+
+export const skillReadinessService = {
+  person: (userId: number | undefined, signal: AbortSignal) =>
+    allCatalogPages<ReadinessCard>(
+      "readiness/person",
+      signal,
+      userId === undefined ? undefined : { user_id: String(userId) }
+    ),
+  teamFields: (signal: AbortSignal) =>
+    allCatalogPages<TeamReadinessField>("readiness/team/fields", signal),
+  team: async (techId: number, signal: AbortSignal): Promise<TeamReadiness> => {
+    const { data } = await api.get<TeamReadiness>(`${BASE}/readiness/team/`, {
+      params: { tech_id: techId },
+      signal,
+    });
+    return data;
+  },
+  confirm: async (userSkillId: number, expectedLevel: number) => {
+    await api.post(`${BASE}/user-skills/${userSkillId}/confirm/`, {
+      expected_level: expectedLevel,
+    });
   },
 };

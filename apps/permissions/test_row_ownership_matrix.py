@@ -190,6 +190,7 @@ for _url in (
     '/api/plugins/engagement/metrics/export/', '/api/plugins/ticket_kpi/reports/export_excel/',
     '/api/plugins/ticket_kpi/reports/year-pack/',
     '/api/plugins/tl_scorecard/engagement-survey-responses/team-average/',
+    '/api/plugins/tl_scorecard/engagement-survey-responses/team-year-average/',
     '/api/plugins/tl_scorecard/epr-progress/', '/api/plugins/tl_scorecard/escalations/',
     '/api/plugins/tl_scorecard/export/', '/api/plugins/tl_scorecard/scorecard/',
     '/api/plugins/tl_scorecard/trend/', '/api/plugins/tl_scorecard/hbpr/records_summary/',
@@ -197,11 +198,28 @@ for _url in (
     AGGREGATE_ROUTES[_url] = (
         'aggregate, count or binary export without owner key or names; its scope is '
         'enforced in the queryset and is not provable by this walker')
+for _url in (
+    '/api/plugins/skills/readiness/person/', '/api/plugins/skills/readiness/team/',
+    '/api/plugins/skills/readiness/team/fields/',
+):
+    AGGREGATE_ROUTES[_url] = (
+        'own readiness by default, or nameless team counts; hidden-person parity and cohort '
+        'scope are proven by plugins/skills/tests/test_readiness.py')
 for _url in ('/api/plugins/skills/progression/',):
     AGGREGATE_ROUTES[_url] = (
         'TL scorecard progression: a team leader roster view. Scope is enforced by the leader '
         'rule and visibility in SkillProgressionViewSet, proven by '
         'plugins/skills/tests/test_progression_api.py')
+for _url in ('/api/plugins/skills/fields/', '/api/plugins/skills/standards/'):
+    AGGREGATE_ROUTES[_url] = (
+        'Catalog authoring with skills:view plus staff/superuser; plugins/skills/tests/test_standards.py.'
+    )
+
+AGGREGATE_ROUTES['/api/plugins/skills/progression/summary/'] = (
+    'Personal skill timeline: fetch() injects page_size and ignore_date_filter. '
+    'summary/ rejects these unknown parameters with 400, so the walker cannot exercise '
+    'its 200 payload. Scope and no-leak behavior are proven directly by '
+    'plugins/skills/tests/test_progression_api.py')
 # Row models too costly to populate in this world; the walker still checks the route
 # returns no foreign owner ids.
 NOT_POPULATED_ROUTES = {}

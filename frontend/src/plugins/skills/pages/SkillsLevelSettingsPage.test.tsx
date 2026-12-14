@@ -10,6 +10,12 @@ vi.mock("@/hooks/usePluginPermissions", () => ({
   usePluginPermissions: vi.fn(),
 }));
 
+const { auth } = vi.hoisted(() => ({ auth: { user: { is_staff: false, is_superuser: false } } }));
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../components/StandardsEditorSection", () => ({
+  StandardsEditorSection: () => <h2>Skills Standards</h2>,
+}));
+
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -39,6 +45,7 @@ const renderPage = () => render(<SkillsLevelSettingsPage />, { wrapper });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.user = { is_staff: false, is_superuser: false };
   vi.mocked(usePluginPermissions.usePluginPermissions).mockReturnValue({
     canManage: () => false,
     canView: () => true,
@@ -104,6 +111,19 @@ describe("SkillsLevelSettingsPage", () => {
 
     expect(screen.getByLabelText("Level 1")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
+  });
+
+  it("keeps Standards hidden for non-staff who can configure Skills", async () => {
+    renderPage();
+    await screen.findByDisplayValue("Foundational");
+    expect(screen.queryByRole("heading", { name: "Skills Standards" })).not.toBeInTheDocument();
+  });
+
+  it("renders Standards after the level settings for staff", async () => {
+    auth.user.is_staff = true;
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Skills Standards" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Foundational")).toBeEnabled();
   });
 
   it("keeps Save disabled until a field changes", async () => {

@@ -18,7 +18,7 @@ import { PluginImportButton } from "@/components/admin/PluginImportButton";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { RowActions } from "@/components/ui/RowActions";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { TechDeletionDialog } from "@/components/admin/TechDeletionDialog";
 import { TechFormDialog } from "@/components/admin/TechFormDialog";
 import { TechMembersDialog } from "@/components/admin/TechMembersDialog";
 import { TechLevelEditor } from "@/components/admin/TechLevelEditor";
@@ -59,6 +59,7 @@ export const TechsPage: React.FC = () => {
     onSuccess: () => {
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["admin", "techs"] });
+      queryClient.invalidateQueries({ queryKey: ["skills", "readiness"] });
       toast.success("Tech created");
     },
     onError: () => toast.error("Failed to create Tech. Check for duplicate name/code."),
@@ -72,25 +73,17 @@ export const TechsPage: React.FC = () => {
     onSuccess: () => {
       closeForm();
       queryClient.invalidateQueries({ queryKey: ["admin", "techs"] });
+      queryClient.invalidateQueries({ queryKey: ["skills", "readiness"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "profiles"] });
       toast.success("Tech updated");
     },
     onError: () => toast.error("Failed to update Tech. Check for duplicate name/code."),
   });
-  const remove = useMutation({
-    mutationFn: (id: number) => userService.deleteTech(id),
-    onSuccess: () => {
-      setDeleteTarget(null);
-      queryClient.invalidateQueries({ queryKey: ["admin", "techs"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "profiles"] });
-      toast.success("Tech deleted");
-    },
-    onError: () => toast.error("Failed to delete Tech."),
-  });
   const toggleActive = useMutation({
     mutationFn: (tech: Tech) => userService.updateTech(tech.id, { is_active: !tech.is_active }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "techs"] });
+      queryClient.invalidateQueries({ queryKey: ["skills", "readiness"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "profiles"] });
       toast.success("Tech status updated");
     },
@@ -218,13 +211,13 @@ export const TechsPage: React.FC = () => {
         }}
         isSubmitting={create.isPending || update.isPending}
       />
-      <ConfirmDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete Tech"
-        description={`Delete ${deleteTarget?.name ?? "this Tech"}? Existing user assignments will be removed.`}
-        onConfirm={() => deleteTarget && remove.mutate(deleteTarget.id)}
-      />
+      {deleteTarget && (
+        <TechDeletionDialog
+          kind="tech"
+          target={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+        />
+      )}
       <TechMembersDialog
         tech={membersTarget}
         open={!!membersTarget}

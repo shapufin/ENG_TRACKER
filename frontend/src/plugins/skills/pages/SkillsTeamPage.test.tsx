@@ -8,8 +8,15 @@ import type { TeamMatrixRow, SkillCoverage, SkillCategory } from "../types/skill
 // data_import inactive it renders nothing — the same graceful path taken when
 // the plugin is disabled or removed.
 vi.mock("@/context/PermissionContext", () => ({
-  usePermissions: () => ({ isHR: false, isAdmin: false }),
+  usePermissions: () => ({ isHR: false, isAdmin: false, isHROnly: viewer.hrOnly }),
 }));
+
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, username: viewer.username } }),
+}));
+
+// Covered by its own tests; it reads the readiness endpoints.
+vi.mock("../components/TeamReadinessPanel", () => ({ TeamReadinessPanel: () => null }));
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: undefined }),
@@ -19,13 +26,16 @@ vi.mock("@/context/PluginContext", () => ({
   usePlugins: () => ({ activePlugins: [], isLoading: false }),
 }));
 
+const viewer = vi.hoisted(() => ({ hrOnly: false, username: "leader" }));
 const useMatrixMock = vi.fn();
+const useCohortSizeMock = vi.fn();
 const useCoverageMock = vi.fn();
 const useGapReportMock = vi.fn();
 const useExportMatrixMock = vi.fn();
 const useExportMatrixXlsxMock = vi.fn();
 const useRateUserSkillMock = vi.fn();
 const useSkillCategoriesMock = vi.fn();
+const confirmRatingMock = vi.fn();
 const useIsMobileMock = vi.fn();
 let resizeObserverCallback: ResizeObserverCallback | undefined;
 
@@ -69,12 +79,14 @@ vi.mock("@/components/ui/ErrorCard", () => ({
 
 vi.mock("../hooks/useSkillsQueries", () => ({
   useMatrix: (...args: unknown[]) => useMatrixMock(...args),
+  useMatrixCohortSize: () => useCohortSizeMock(),
   useCoverage: () => useCoverageMock(),
   // Capture args so we can assert on topN wiring.
   useGapReport: (...args: unknown[]) => useGapReportMock(...args),
   useExportMatrix: () => useExportMatrixMock(),
   useExportMatrixXlsx: () => useExportMatrixXlsxMock(),
   useRateUserSkill: () => useRateUserSkillMock(),
+  useConfirmRating: () => ({ mutate: confirmRatingMock, isPending: false }),
   useSkillCategories: () => useSkillCategoriesMock(),
   useSkillLevelLabels: () => ({ data: undefined }),
   useLevelLabel: (level: number) => {
@@ -180,6 +192,9 @@ beforeEach(() => {
   window.localStorage.clear();
   useSkillCategoriesMock.mockReturnValue({ data: categories });
   useMatrixMock.mockReturnValue({ data: { results: rows, count: 1 }, isLoading: false });
+  // The KPI summaries describe every eligible member; the filtered matrix
+  // page count (1) is deliberately different so a mixed denominator shows up.
+  useCohortSizeMock.mockReturnValue({ data: 5 });
   useCoverageMock.mockReturnValue({ data: coverage });
   useGapReportMock.mockReturnValue({ data: [] });
   useExportMatrixMock.mockReturnValue(mutationMock());
@@ -312,6 +327,47 @@ describe("SkillsTeamPage", () => {
     );
   });
 
+  it("confirms a report's rating at its current level from the dialog", () => {
+    render(
+      <MemoryRouter>
+        <SkillsTeamPage />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /alice Python L3/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm L3 as verified" }));
+    expect(confirmRatingMock).toHaveBeenCalledWith({ id: 999, level: 3 }, expect.any(Object));
+  });
+
+  it.each([
+    ["pure HR", { hrOnly: true, username: "hr" }],
+    ["the rating's owner", { hrOnly: false, username: "alice" }],
+  ])("offers no confirmation to %s", (_who, change) => {
+    Object.assign(viewer, change);
+    render(
+      <MemoryRouter>
+        <SkillsTeamPage />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /alice Python L3/i }));
+    expect(screen.getByText("Rate Skill")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /as verified/ })).not.toBeInTheDocument();
+    Object.assign(viewer, { hrOnly: false, username: "leader" });
+  });
+
+  it("closes the dialog when the rating changed under the reviewer", () => {
+    confirmRatingMock.mockImplementationOnce((_input, options) =>
+      options.onError(new Error("changed"))
+    );
+    render(
+      <MemoryRouter>
+        <SkillsTeamPage />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /alice Python L3/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm L3 as verified" }));
+    expect(screen.queryByRole("button", { name: /as verified/ })).not.toBeInTheDocument();
+  });
+
   it("shows the current-level context in the rate stepper (D9)", () => {
     render(
       <MemoryRouter>
@@ -374,7 +430,18 @@ describe("SkillsTeamPage", () => {
     // Coverage stays folded into the skill sub-header ("Avg" + toned value
     // span), while the KPI summary cards render above the toolbar.
     expect(screen.getByText("Avg")).toBeInTheDocument();
-    expect(screen.getByText("Team Seniority Index")).toBeInTheDocument();
+    expect(screen.getByText("Team average proficiency")).toBeInTheDocument();
+  });
+
+  it("divides the KPI coverage card by the eligible-member cohort, not the filtered page", () => {
+    render(
+      <MemoryRouter>
+        <SkillsTeamPage />
+      </MemoryRouter>
+    );
+    // Coverage reports 2 raters; the cohort is 5 people, not the 1 filtered
+    // matrix row. Mixing them used to report 200% coverage.
+    expect(screen.getByText("2 / 5 ratings")).toBeInTheDocument();
   });
 
   it("renders skill sub-header with title for truncation a11y", () => {

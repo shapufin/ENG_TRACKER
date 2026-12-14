@@ -21,21 +21,21 @@ export const SkillsMemberList: React.FC<SkillsMemberListProps> = ({ rows, onRate
     {rows.map((row) => {
       const topSkills = getTopRatedSkills(row, 5);
       return (
-        <article key={row.user_id} className="rounded-lg border border-border bg-card p-4">
+        <article key={row.user_id} className="border-border bg-card rounded-lg border p-4">
           <div className="flex items-center justify-between gap-3">
             <SkillsMemberCell row={row} className="min-w-0" />
-            <span className="shrink-0 text-xs text-muted-foreground">
+            <span className="text-muted-foreground shrink-0 text-xs">
               {row.skills.length} rated skills
             </span>
           </div>
           <div className="mt-4 space-y-2">
             {topSkills.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No skills rated yet.</p>
+              <p className="text-muted-foreground text-sm">No skills rated yet.</p>
             ) : (
               topSkills.map((skill) => (
                 <div
                   key={skill.user_skill_id}
-                  className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2"
+                  className="border-border/70 flex items-center justify-between gap-3 rounded-md border px-3 py-2"
                 >
                   <span className="min-w-0 truncate text-sm" title={skill.skill_name}>
                     {skill.skill_name}

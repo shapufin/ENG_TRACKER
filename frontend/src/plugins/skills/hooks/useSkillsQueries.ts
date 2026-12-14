@@ -1,5 +1,6 @@
 /** React Query hooks for the Skills plugin. */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/context/AuthContext";
 import {
   skillCategoryService,
   skillService,
@@ -10,6 +11,8 @@ import {
   skillExportService,
   skillLevelLabelsService,
   progressionService,
+  skillStandardsService,
+  skillReadinessService,
 } from "../services/skillsService";
 import { userService } from "@/services/userService";
 import { resolveLevelLabel } from "../utils/proficiencyLevels";
@@ -26,6 +29,8 @@ const CATALOG_QUERY_KEYS = [
   ["skills", "matrix"],
   ["skills", "coverage"],
   ["skills", "gaps"],
+  ["skills", "standards"],
+  ["skills", "readiness"],
 ] as const;
 
 const invalidateCatalogQueries = (queryClient: ReturnType<typeof useQueryClient>) => {
@@ -114,6 +119,8 @@ export const useCreateUserSkill = () => {
       qc.invalidateQueries({ queryKey: ["skills", "coverage"] });
       qc.invalidateQueries({ queryKey: ["skills", "gaps"] });
       qc.invalidateQueries({ queryKey: ["skills", "history"] });
+      qc.invalidateQueries({ queryKey: ["skills", "progression"] });
+      qc.invalidateQueries({ queryKey: ["skills", "readiness"] });
     },
   });
 };
@@ -129,6 +136,8 @@ export const useUpdateUserSkill = () => {
       qc.invalidateQueries({ queryKey: ["skills", "coverage"] });
       qc.invalidateQueries({ queryKey: ["skills", "gaps"] });
       qc.invalidateQueries({ queryKey: ["skills", "history"] });
+      qc.invalidateQueries({ queryKey: ["skills", "progression"] });
+      qc.invalidateQueries({ queryKey: ["skills", "readiness"] });
     },
   });
 };
@@ -144,6 +153,8 @@ export const useRateUserSkill = () => {
       qc.invalidateQueries({ queryKey: ["skills", "coverage"] });
       qc.invalidateQueries({ queryKey: ["skills", "gaps"] });
       qc.invalidateQueries({ queryKey: ["skills", "history"] });
+      qc.invalidateQueries({ queryKey: ["skills", "progression"] });
+      qc.invalidateQueries({ queryKey: ["skills", "readiness"] });
     },
   });
 };
@@ -158,6 +169,8 @@ export const useDeleteUserSkill = () => {
       qc.invalidateQueries({ queryKey: ["skills", "coverage"] });
       qc.invalidateQueries({ queryKey: ["skills", "gaps"] });
       qc.invalidateQueries({ queryKey: ["skills", "history"] });
+      qc.invalidateQueries({ queryKey: ["skills", "progression"] });
+      qc.invalidateQueries({ queryKey: ["skills", "readiness"] });
     },
   });
 };
@@ -176,6 +189,22 @@ export const useCoverage = (category?: string) =>
   useQuery({
     queryKey: ["skills", "coverage", { category }],
     queryFn: () => matrixService.coverage(category),
+  });
+
+/**
+ * Size of the eligible-member cohort behind the Team KPI summaries.
+ *
+ * Coverage, gap and KPI figures are computed over every visible member and
+ * ignore the page's search/level/leader filters, but the coverage payload
+ * carries no member total. This reads the same matrix endpoint without filters
+ * so the summaries divide by their own cohort instead of the filtered,
+ * paginated page.
+ */
+export const useMatrixCohortSize = () =>
+  useQuery({
+    queryKey: ["skills", "matrix", "cohort-size"],
+    queryFn: () => matrixService.matrix({ page_size: 1 }),
+    select: (page) => page.count,
   });
 
 // ============================================================================
@@ -279,3 +308,118 @@ export const useProgression = (
       return status !== 403 && failureCount < 2;
     },
   });
+
+export const usePersonalProgression = (skillId?: number, userId?: number, months = 6) => {
+  const { user } = useAuth();
+  const authUserId = user?.id;
+  return useQuery({
+    queryKey: [
+      "skills",
+      "progression",
+      "summary",
+      authUserId ?? null,
+      userId ?? "self",
+      skillId ?? null,
+      months,
+    ],
+    queryFn:
+      skillId === undefined
+        ? skipToken
+        : () => progressionService.getSummary(skillId, userId, months),
+    enabled: Boolean(authUserId) && skillId !== undefined,
+    retry: (failureCount, error) => {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      return status !== 403 && status !== 404 && failureCount < 2;
+    },
+  });
+};
+
+export function useStandardsFields() {
+  return useQuery({
+    queryKey: ["skills", "standards", "fields"],
+    queryFn: ({ signal }) => skillStandardsService.fields(signal),
+  });
+}
+
+export function useStandardsCategories() {
+  return useQuery({
+    queryKey: ["skills", "standards", "categories"],
+    queryFn: ({ signal }) => skillStandardsService.categories(signal),
+  });
+}
+
+export function useStandardsActiveSkills() {
+  return useQuery({
+    queryKey: ["skills", "standards", "active-skills"],
+    queryFn: ({ signal }) => skillStandardsService.activeSkills(signal),
+  });
+}
+
+export function useStandardRevisions(gradeId: number) {
+  return useQuery({
+    queryKey: ["skills", "standards", "revisions", gradeId],
+    queryFn: ({ signal }) => skillStandardsService.revisions(gradeId, signal),
+  });
+}
+
+export function useBindStandardCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: skillStandardsService.bindCategory,
+    onSuccess: () => invalidateCatalogQueries(qc),
+  });
+}
+
+export function usePublishStandard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: skillStandardsService.publish,
+    onSettled: (_data, _error, draft) => {
+      qc.invalidateQueries({ queryKey: ["skills", "readiness"] });
+      return qc.invalidateQueries({
+        queryKey: ["skills", "standards", "revisions", draft.tech_level_id],
+      });
+    },
+  });
+}
+
+// Readiness keys carry the signed-in user so one session never renders another's figures.
+export function usePersonReadiness(userId?: number) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["skills", "readiness", "person", user?.id ?? null, userId ?? "self"],
+    queryFn: ({ signal }) => skillReadinessService.person(userId, signal),
+    enabled: Boolean(user?.id),
+  });
+}
+
+export function useTeamReadinessFields() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["skills", "readiness", "fields", user?.id ?? null],
+    queryFn: ({ signal }) => skillReadinessService.teamFields(signal),
+    enabled: Boolean(user?.id),
+  });
+}
+
+export function useTeamReadiness(techId: number | undefined) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["skills", "readiness", "team", user?.id ?? null, techId ?? null],
+    queryFn:
+      techId === undefined ? skipToken : ({ signal }) => skillReadinessService.team(techId, signal),
+  });
+}
+
+export function useConfirmRating() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, level }: { id: number; level: number }) =>
+      skillReadinessService.confirm(id, level),
+    onSettled: () => {
+      // A refused confirmation usually means the rating changed under the viewer.
+      qc.invalidateQueries({ queryKey: ["skills", "matrix"] });
+      qc.invalidateQueries({ queryKey: ["skills", "readiness"] });
+    },
+  });
+}

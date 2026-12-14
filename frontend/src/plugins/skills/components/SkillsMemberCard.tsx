@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -38,9 +39,19 @@ export const SkillsMemberCard: React.FC<SkillsMemberCardProps> = ({
             ) : (
               <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" />
             )}
-            <SkillsMemberCell row={row} className="min-w-0" />
+            <SkillsMemberCell row={row} className="min-w-0" linked={false} />
           </button>
-          {isExpanded && <SkillsMemberDetail row={row} coverage={coverage} onRate={onRate} />}
+          {isExpanded && (
+            <>
+              <Link
+                to={`/skills/history?user_id=${row.user_id}`}
+                className="text-primary inline-flex min-h-11 items-center px-4 text-sm font-medium hover:underline"
+              >
+                View readiness
+              </Link>
+              <SkillsMemberDetail row={row} coverage={coverage} onRate={onRate} />
+            </>
+          )}
         </GlassCard>
       );
     })}

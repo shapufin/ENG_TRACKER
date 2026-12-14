@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { TechDeletionDialog } from "./TechDeletionDialog";
 import { userService } from "@/services/userService";
 import type { Tech, TechLevel } from "@/types";
 import { toast } from "sonner";
@@ -35,6 +35,7 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["admin", "techs"] });
+    queryClient.invalidateQueries({ queryKey: ["skills", "readiness"] });
     // Profiles carry the level per assignment, and the facet chips are keyed
     // off the scale — both go stale the moment a level changes.
     queryClient.invalidateQueries({ queryKey: ["admin", "profiles"] });
@@ -81,16 +82,6 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
     onError: () => toast.error("Failed to rename level. Check for a duplicate name or code."),
   });
 
-  const remove = useMutation({
-    mutationFn: (id: number) => userService.deleteTechLevel(id),
-    onSuccess: () => {
-      setDeleteTarget(null);
-      invalidate();
-      toast.success("Level deleted");
-    },
-    onError: () => toast.error("Failed to delete level."),
-  });
-
   const reorder = useMutation({
     mutationFn: (levelIds: number[]) => userService.reorderTechLevels(tech.id, levelIds),
     onSuccess: invalidate,
@@ -105,7 +96,7 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
     reorder.mutate(ordered.map((level) => level.id));
   };
 
-  const isBusy = create.isPending || reorder.isPending || remove.isPending || rename.isPending;
+  const isBusy = create.isPending || reorder.isPending || rename.isPending;
   // Either field alone is a valid rename: a code-only correction (L3 -> LV3)
   // is as legitimate as a name change, so do not require the name to differ.
   const renameValid =
@@ -120,7 +111,7 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
         <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
           Levels
         </h3>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-muted-foreground text-xs">
           Lowest rank first. Order sets seniority.
         </span>
       </div>
@@ -138,7 +129,7 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
               key={level.id}
               className="border-border bg-card flex items-center gap-2 rounded-md border px-2 py-1.5"
             >
-              <span className="text-xs text-muted-foreground w-6 shrink-0 text-center font-mono">
+              <span className="text-muted-foreground w-6 shrink-0 text-center font-mono text-xs">
                 {level.rank}
               </span>
               {renaming?.id === level.id ? (
@@ -189,12 +180,12 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
                   <span className="flex-1 truncate text-sm">
                     {level.name}
                     {!level.is_active && (
-                      <Badge variant="secondary" className="text-xs ml-2">
+                      <Badge variant="secondary" className="ml-2 text-xs">
                         Inactive
                       </Badge>
                     )}
                   </span>
-                  <span className="text-xs text-muted-foreground shrink-0 font-mono">
+                  <span className="text-muted-foreground shrink-0 font-mono text-xs">
                     {level.code}
                   </span>
                   <Button
@@ -292,13 +283,13 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
         </Button>
       </div>
 
-      <ConfirmDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete level"
-        description={`Delete ${deleteTarget?.name ?? "this level"}? People graded at this level keep their ${tech.name} assignment but become ungraded.`}
-        onConfirm={() => deleteTarget && remove.mutate(deleteTarget.id)}
-      />
+      {deleteTarget && (
+        <TechDeletionDialog
+          kind="level"
+          target={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+        />
+      )}
     </div>
   );
 };
