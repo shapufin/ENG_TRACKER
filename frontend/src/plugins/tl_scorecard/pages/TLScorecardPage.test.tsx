@@ -559,4 +559,24 @@ describe("TLScorecardPage", () => {
       screen.getByText("Approvals & Engagement").closest("section")?.contains(progression)
     ).toBe(false);
   });
+
+  it("hands the selected and current month to the readiness panel", async () => {
+    mockDefaults();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/tl-scorecard?year=2025&month=2025-03"]}>
+          <TLScorecardPage
+            renderSkillsReadiness={({ selectedMonth, currentBusinessMonth }) => (
+              <p>
+                readiness {selectedMonth} {currentBusinessMonth.length}
+              </p>
+            )}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText("readiness 2025-03-01 7")).toBeInTheDocument();
+  });
 });

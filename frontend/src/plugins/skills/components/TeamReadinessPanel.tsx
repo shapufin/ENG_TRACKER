@@ -10,7 +10,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTeamReadiness, useTeamReadinessFields } from "../hooks/useSkillsQueries";
-import type { TeamReadinessTarget } from "../types/skills";
+import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
+import type { TeamReadiness, TeamReadinessTarget } from "../types/skills";
 
 const EMPTY_STATES = {
   no_standard: "No standard published",
@@ -41,12 +42,19 @@ function Target({ target }: { target: TeamReadinessTarget }) {
   );
 }
 
-export function TeamReadinessPanel() {
-  const fields = useTeamReadinessFields();
+const COHORTS = {
+  matrix: "All eligible members, regardless of the filters above.",
+  scorecard: "Readiness cohort (excludes Managers and Line Managers).",
+} as const;
+
+export function TeamReadinessPanel({ scope = "matrix" }: { scope?: TeamReadiness["scope"] }) {
+  const fields = useTeamReadinessFields(scope);
   const [chosen, setChosen] = useState<number | null>(null);
   const fieldId = fields.data?.find((field) => field.id === chosen)?.id ?? fields.data?.[0]?.id;
-  const team = useTeamReadiness(fieldId);
+  const team = useTeamReadiness(fieldId, scope);
   const failed = fields.isError ? fields : team.isError ? team : null;
+  const status = (failed?.error as { response?: { status?: number } } | null)?.response?.status;
+  if (status === 403) return null;
 
   return (
     <GlassCard className="space-y-3 p-4">
@@ -54,9 +62,14 @@ export function TeamReadinessPanel() {
         <div>
           <h2 className="text-lg font-semibold">Bench readiness</h2>
           <p className="text-muted-foreground text-xs">
-            All eligible members, regardless of the filters above. Bench counts people below each
-            grade, and needs critical skills confirmed within 180 days.
+            {COHORTS[scope]} Bench counts people below each grade, and needs critical skills
+            confirmed within 180 days.
           </p>
+          {scope === "scorecard" && team.data && (
+            <p className="text-muted-foreground text-xs">
+              Live as of {formatDateDDMMYYYY(team.data.as_of_date)}
+            </p>
+          )}
         </div>
         {!!fields.data?.length && (
           <Select value={String(fieldId)} onValueChange={(value) => setChosen(Number(value))}>

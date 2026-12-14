@@ -135,7 +135,12 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
             >
               <GraduationCap aria-hidden="true" className="size-4" />
             </span>
-            <p className="text-foreground text-sm font-semibold">{`Skill progression, ${year}`}</p>
+            <div>
+              <p className="text-foreground text-sm font-semibold">{`Skill progression, ${year}`}</p>
+              <p className="text-muted-foreground text-xs">
+                Progression cohort (includes linked Line Managers)
+              </p>
+            </div>
           </div>
           {data && (
             <p className="text-muted-foreground text-xs">

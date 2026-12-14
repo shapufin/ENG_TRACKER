@@ -118,6 +118,14 @@ describe("ProgressionCard", () => {
     useProgressionMock.mockReset();
   });
 
+  it("names its cohort, which differs from the readiness cohort", () => {
+    useProgressionMock.mockReturnValue(ok(payload));
+    renderCard();
+    expect(
+      screen.getByText("Progression cohort (includes linked Line Managers)")
+    ).toBeInTheDocument();
+  });
+
   it("shows the collapsed summary: active count, top progress, gains, drops and certificates", () => {
     useProgressionMock.mockReturnValue(ok(payload));
     renderCard();

@@ -21,6 +21,7 @@ import type {
   SkillListFilters,
   UserSkillFilters,
   SkillLevelLabels,
+  TeamReadiness,
 } from "../types/skills";
 
 const CATALOG_QUERY_KEYS = [
@@ -393,21 +394,26 @@ export function usePersonReadiness(userId?: number) {
   });
 }
 
-export function useTeamReadinessFields() {
+export function useTeamReadinessFields(scope: TeamReadiness["scope"]) {
   const { user } = useAuth();
   return useQuery({
-    queryKey: ["skills", "readiness", "fields", user?.id ?? null],
-    queryFn: ({ signal }) => skillReadinessService.teamFields(signal),
+    queryKey: ["skills", "readiness", "fields", user?.id ?? null, scope],
+    queryFn: ({ signal }) => skillReadinessService.teamFields(scope, signal),
     enabled: Boolean(user?.id),
+    // The panel reports its own errors, and a 403 hides it without a toast.
+    meta: { silentError: true },
   });
 }
 
-export function useTeamReadiness(techId: number | undefined) {
+export function useTeamReadiness(techId: number | undefined, scope: TeamReadiness["scope"]) {
   const { user } = useAuth();
   return useQuery({
-    queryKey: ["skills", "readiness", "team", user?.id ?? null, techId ?? null],
+    queryKey: ["skills", "readiness", "team", user?.id ?? null, scope, techId ?? null],
     queryFn:
-      techId === undefined ? skipToken : ({ signal }) => skillReadinessService.team(techId, signal),
+      techId === undefined
+        ? skipToken
+        : ({ signal }) => skillReadinessService.team(techId, scope, signal),
+    meta: { silentError: true },
   });
 }
 

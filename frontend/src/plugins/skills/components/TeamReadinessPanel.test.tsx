@@ -68,7 +68,7 @@ describe("TeamReadinessPanel", () => {
   it("starts on the first Field and shows bench, coverage and distribution", async () => {
     open();
     expect(await screen.findByText("1 of 2 ready (50%)")).toBeInTheDocument();
-    expect(skillReadinessService.team).toHaveBeenCalledWith(2, expect.anything());
+    expect(skillReadinessService.team).toHaveBeenCalledWith(2, "matrix", expect.anything());
     expect(screen.getByText("No one below this grade")).toBeInTheDocument();
     expect(screen.getByText("No standard published")).toBeInTheDocument();
     expect(screen.getByText("Senior: 1")).toBeInTheDocument();

@@ -397,11 +397,15 @@ export const skillReadinessService = {
       signal,
       userId === undefined ? undefined : { user_id: String(userId) }
     ),
-  teamFields: (signal: AbortSignal) =>
-    allCatalogPages<TeamReadinessField>("readiness/team/fields", signal),
-  team: async (techId: number, signal: AbortSignal): Promise<TeamReadiness> => {
+  teamFields: (scope: TeamReadiness["scope"], signal: AbortSignal) =>
+    allCatalogPages<TeamReadinessField>("readiness/team/fields", signal, { scope }),
+  team: async (
+    techId: number,
+    scope: TeamReadiness["scope"],
+    signal: AbortSignal
+  ): Promise<TeamReadiness> => {
     const { data } = await api.get<TeamReadiness>(`${BASE}/readiness/team/`, {
-      params: { tech_id: techId },
+      params: { tech_id: techId, scope },
       signal,
     });
     return data;

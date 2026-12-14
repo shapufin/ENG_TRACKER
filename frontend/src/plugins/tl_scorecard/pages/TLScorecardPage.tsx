@@ -57,7 +57,10 @@ const notifyError = (error: unknown) => toast.error(errorMessage(error));
  * The Line Manager's authoring workspace. Owns URL state and queries only — the
  * sections are `components/scorecard/*`.
  */
-const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgression }) => {
+const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
+  renderProgression,
+  renderSkillsReadiness,
+}) => {
   const queryClient = useQueryClient();
   const { isAdmin, isSuperuser, isTeamLeader } = usePermissions();
   const { user } = useAuth();
@@ -469,6 +472,8 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
 
         {user && renderProgression ? renderProgression({ tlId: user.id, year }) : null}
 
+        {renderSkillsReadiness?.({ selectedMonth: month, currentBusinessMonth: currentMonthKey })}
+
         <TeamGovernanceSection
           scorecard={scorecard}
           escalations={escalationsQuery.data}
@@ -544,9 +549,17 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({ renderProgressio
 interface TLScorecardPageProps {
   /** Skill progression for the overview. Supplied by the plugin route wrapper. */
   renderProgression?: (args: { tlId: number; year: number }) => React.ReactNode;
+  /** Live Skills readiness for the overview, from the same wrapper. */
+  renderSkillsReadiness?: (args: {
+    selectedMonth: string;
+    currentBusinessMonth: string;
+  }) => React.ReactNode;
 }
 
-export const TLScorecardPage: React.FC<TLScorecardPageProps> = ({ renderProgression }) => {
+export const TLScorecardPage: React.FC<TLScorecardPageProps> = ({
+  renderProgression,
+  renderSkillsReadiness,
+}) => {
   const { isHBPROnly } = usePermissions();
   const { pathname, state } = useLocation();
   if (isHBPROnly) return <Navigate to="/hbpr" replace />;
@@ -557,5 +570,10 @@ export const TLScorecardPage: React.FC<TLScorecardPageProps> = ({ renderProgress
       </Suspense>
     );
   }
-  return <TLScorecardAuthoring renderProgression={renderProgression} />;
+  return (
+    <TLScorecardAuthoring
+      renderProgression={renderProgression}
+      renderSkillsReadiness={renderSkillsReadiness}
+    />
+  );
 };
