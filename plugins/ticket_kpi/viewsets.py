@@ -34,7 +34,7 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 from django.http import FileResponse
 
-from core.mixins.permissions import HrOnlyBlockedMixin, PluginPermissionMixin
+from core.mixins.permissions import HrOnlyBlockedMixin, PluginPermissionMixin, has_team_leader_role
 from core.utils.timezone_local import business_today, business_tz
 from .import_months import prepare_upload_import
 
@@ -1922,7 +1922,7 @@ def _is_tl_for_user(tl_user, target_user):
 
 def _can_tl_review_for_user(reviewer, target_user):
     """Return True if reviewer is a team leader who may review target_user's items (including self)."""
-    if not hasattr(reviewer, 'profile') or not reviewer.profile.is_team_leader:
+    if not has_team_leader_role(reviewer):
         return False
     if reviewer == target_user:
         return True

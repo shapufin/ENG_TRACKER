@@ -1,6 +1,7 @@
 """M4 (audit 2026-11-16): a holiday added or removed later recounts future leave and its balance."""
-from datetime import date
+from datetime import date, datetime, timezone as dt_timezone
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -11,6 +12,7 @@ from rest_framework.test import APIClient
 from apps.dashboard.models.calendar import PublicHoliday
 from apps.leave_management.models import LeaveBalance, LeaveRequest
 from apps.leave_management.services.holiday_recount import recount_leave_days
+from core.utils.clock_testing import freeze_business_today
 
 User = get_user_model()
 WEEK = {'start_date': '2026-12-07', 'end_date': '2026-12-11', 'request_type': 'vacation', 'reason': 't'}
@@ -20,6 +22,10 @@ EARLY = date(2026, 11, 20)  # "today" for the service: before the request
 
 class HolidayRecountTests(TestCase):
     def setUp(self):
+        self.addCleanup(freeze_business_today(EARLY).stop)
+        now_patcher = patch('django.utils.timezone.now', return_value=datetime(2026, 11, 20, 11, 0, tzinfo=dt_timezone.utc))
+        now_patcher.start()
+        self.addCleanup(now_patcher.stop)
         self.api = APIClient()
         self.emp = User.objects.create_user(username='hr_emp', password='x')
         self.tl = User.objects.create_user(username='hr_tl', password='x', is_staff=True)
