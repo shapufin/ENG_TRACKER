@@ -3,8 +3,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { SkillsCatalogPage } from "./SkillsCatalogPage";
+import { skillService } from "../services/skillsService";
 import type { Skill, SkillCategory } from "../types/skills";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 // PluginImportButton (admin page headers) reads the active-plugin list. With
 // data_import inactive it renders nothing — the same graceful path taken when
@@ -138,6 +142,19 @@ const renderPage = () => {
 };
 
 describe("SkillsCatalogPage", () => {
+  it("surfaces the Standards conflict when a referenced skill is deleted", async () => {
+    const detail = "This skill is in a published Standard. Deactivate it instead.";
+    vi.mocked(skillService.delete).mockRejectedValueOnce({
+      response: { status: 409, data: { detail } },
+    });
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete skill Linux" })[0]);
+    const dialog = screen.getByRole("dialog", { name: "Delete skill?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail));
+    expect(screen.getAllByText("Linux").length).toBeGreaterThan(0);
+  });
+
   it("renders categories and a structured skill table", () => {
     renderPage();
     expect(screen.getByText("Skills Catalog")).toBeInTheDocument();

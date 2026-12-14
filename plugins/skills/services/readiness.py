@@ -11,7 +11,7 @@ from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 
 from apps.users.models import Tech, TechLevel, UserTech
-from core.utils.timezone_local import business_today, business_tz
+from core.utils.timezone_local import business_tz
 from plugins.skills.models import SkillStandard, SkillStandardRevision, UserSkill
 
 from .rating_evidence import rating_evidence
@@ -53,11 +53,11 @@ def _effective_revisions(level_ids, today):
     }
 
 
-def _current_evidence(user_ids, revisions, today):
+def _current_evidence(user_ids, revisions, as_of, today):
     """``{(user_id, skill_id): cell}`` for every rating a requirement can use."""
     skill_ids = {row.skill_id for revision in revisions.values() for row in revision.requirements.all()}
     ratings = list(UserSkill.objects.filter(user_id__in=user_ids, skill_id__in=skill_ids))
-    evidence = rating_evidence(ratings)
+    evidence = rating_evidence(ratings, as_of)
     cells = {}
     for rating in ratings:
         entry = evidence[rating.pk]
@@ -153,8 +153,9 @@ def _grade(level):
     return {'id': level.pk, 'name': level.name, 'rank': level.rank} if level else None
 
 
-def person_readiness(user_id, assignments, today):
-    """One card per Field assignment, with the held and next higher grades."""
+def person_readiness(user_id, assignments, as_of):
+    """Return the business date and a card per Field with the held and next grades."""
+    today = timezone.localtime(as_of, business_tz()).date()
     next_levels = {}
     grades = defaultdict(list)
     for level in TechLevel.objects.filter(
@@ -168,7 +169,7 @@ def person_readiness(user_id, assignments, today):
             )
     wanted = [row.level for row in assignments if row.level] + [lvl for lvl in next_levels.values() if lvl]
     revisions = _effective_revisions([level.pk for level in wanted], today)
-    cells = _current_evidence([user_id], revisions, today)
+    cells = _current_evidence([user_id], revisions, as_of, today)
 
     def card_grade(level):
         if level is None:
@@ -186,7 +187,7 @@ def person_readiness(user_id, assignments, today):
             'below_held_standard': None if held_ready is None else not held_ready,
             'next_grade_ready': upcoming['evaluation']['ready'] if upcoming else None,
         })
-    return cards
+    return today, cards
 
 
 def team_fields(cohort_ids):
@@ -244,9 +245,9 @@ def _team_target(level, revision, assignments, cells):
     }
 
 
-def team_readiness(cohort_ids, field):
+def team_readiness(cohort_ids, field, as_of):
     """Nameless aggregates for one Field over an authorized cohort."""
-    today = business_today()
+    today = timezone.localtime(as_of, business_tz()).date()
     assignments = list(UserTech.objects.filter(
         tech=field, user_profile__user_id__in=cohort_ids,
     ).select_related('level', 'user_profile'))
@@ -256,7 +257,7 @@ def team_readiness(cohort_ids, field):
     ).order_by('rank', 'pk'))
     targets = [level for level in levels if level.is_active]
     revisions = _effective_revisions([level.pk for level in targets], today)
-    cells = _current_evidence([row.user_profile.user_id for row in assignments], revisions, today)
+    cells = _current_evidence([row.user_profile.user_id for row in assignments], revisions, as_of, today)
     return {
         'as_of_date': today,
         'field': {'id': field.pk, 'name': field.name, 'code': field.code},

@@ -1,5 +1,5 @@
 """Explicit rating evidence and Standard readiness (plan sections 2, 3, 5 and 7)."""
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -236,7 +236,7 @@ class ConfirmationTests(ReadinessBase):
             changed_at=SkillRatingConfirmation.objects.get().confirmed_at,
         )
         rating.refresh_from_db()
-        self.assertEqual(rating_evidence([rating])[rating.pk]['verified'], 2)
+        self.assertEqual(rating_evidence([rating], timezone.now())[rating.pk]['verified'], 2)
 
     def test_staff_and_hr_leader_confirm_but_hbpr_hr_and_inactive_subjects_do_not(self):
         rating = self.rate(self.member, self.a, 3)
@@ -404,6 +404,40 @@ class PersonReadinessTests(ReadinessBase):
         )
         self.assertEqual((row['rating_age_days'], row['rating_age_state']), (None, 'unknown'))
 
+    def test_person_and_team_ignore_evidence_after_the_request_time(self):
+        self.assign(self.member, self.l2)
+        self.ratings(self.member, (4, 4, 5))
+        a_rating = UserSkill.objects.get(user=self.member, skill=self.a)
+        request_time = timezone.now()
+        future = request_time + timedelta(days=1)
+        SkillRatingConfirmation.objects.create(
+            user_skill=a_rating, user=self.member, skill=self.a,
+            confirmed_by=self.line_manager, confirmed_level=5,
+        )
+        SkillRatingConfirmation.objects.filter(user_skill=a_rating, confirmed_level=5).update(
+            confirmed_at=future,
+        )
+        SkillRatingHistory.objects.filter(user_skill=a_rating).update(changed_at=future)
+        SkillRatingHistory.objects.create(
+            user_skill=a_rating, user=self.member, skill=self.a,
+            changed_by=self.line_manager, source='tl', old_level=4, new_level=1,
+        )
+        SkillRatingHistory.objects.filter(user_skill=a_rating, new_level=1).update(
+            changed_at=future + timedelta(seconds=1),
+        )
+
+        with patch('django.utils.timezone.now', return_value=request_time):
+            evaluation = self.person()['next_grade']['evaluation']
+            team_target = self.target(self.team(), self.l3)
+
+        critical = next(row for row in evaluation['requirements'] if row['skill_id'] == self.a.pk)
+        self.assertEqual(critical['verified_level'], 4)
+        self.assertEqual(critical['rating_age_state'], 'unknown')
+        self.assertGreaterEqual(critical['verification_age_days'], 0)
+        self.assertTrue(evaluation['ready'])
+        self.assertEqual(team_target['bench_ready_count'], 1)
+        self.assertEqual(team_target['rating_unknown_age_count'], 1)
+
     def test_evidence_survives_disabling_and_reenabling_the_plugin(self):
         self.assign(self.member, self.l1)
         self.ratings(self.member, (2, 2))
@@ -458,15 +492,16 @@ class PersonReadinessTests(ReadinessBase):
 
     def test_the_response_uses_one_business_date(self):
         self.assign(self.member, self.l1)
-        self.rate(self.member, self.a, 2)
-        elapsed = (date(2030, 1, 1) - business_today()).days
-        with patch('plugins.skills.viewsets.business_today', return_value=date(2030, 1, 1)), patch(
-            'plugins.skills.services.readiness.business_today', return_value=date(2030, 1, 2),
-        ):
+        rating = self.rate(self.member, self.a, 2)
+        request_time = datetime(2030, 1, 1, 23, 30, tzinfo=UTC)
+        SkillRatingHistory.objects.filter(user_skill=rating).update(
+            changed_at=request_time - timedelta(hours=1),
+        )
+        with patch('django.utils.timezone.now', return_value=request_time):
             response = self.client_for(self.member).get(f'{BASE}readiness/person/')
-        self.assertEqual(response.data['as_of_date'], date(2030, 1, 1))
+        self.assertEqual(response.data['as_of_date'], date(2030, 1, 2))
         row = response.data['results'][0]['held_grade']['evaluation']['requirements'][0]
-        self.assertEqual(row['rating_age_days'], elapsed)
+        self.assertEqual(row['rating_age_days'], 1)
 
     def test_reassigned_leader_and_inactive_report_look_unknown(self):
         report = make_user('report')

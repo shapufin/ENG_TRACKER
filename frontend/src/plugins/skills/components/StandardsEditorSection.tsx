@@ -549,9 +549,14 @@ export function StandardsEditorSection({ labels }: { labels: SkillLevelLabels })
           />
         </PickerLabel>
       </div>
-      {field && <CategoryBindings key={field.id} field={field} />}
+      {field && <CategoryBindings key={`field-${field.id}`} field={field} />}
       {field && grade && (
-        <GradeStandardEditor key={grade.id} field={field} grade={grade} labels={labels} />
+        <GradeStandardEditor
+          key={`grade-${grade.id}`}
+          field={field}
+          grade={grade}
+          labels={labels}
+        />
       )}
     </GlassCard>
   );

@@ -20,6 +20,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, ProtectedError, Q
+from django.utils import timezone
 from rest_framework.generics import get_object_or_404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -28,7 +29,6 @@ from core.pagination import StandardResultsPagination
 from apps.plugins.models import Plugin
 from apps.users.models import Tech, TechLevel, UserTech
 from apps.users.services.team_leaders import albanian_tl_user_ids, italian_tl_user_ids
-from core.utils.timezone_local import business_today
 
 from .models import (
     SkillCategory,
@@ -742,6 +742,7 @@ class SkillReadinessViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
 
     @action(detail=False, methods=['get'])
     def person(self, request):
+        as_of = timezone.now()
         ids = _standards_query_ids(request, {'user_id', 'tech_id', 'page', 'page_size'})
         user_id = ids.get('user_id', request.user.pk)
         if user_id not in visible_user_ids(request.user):
@@ -753,8 +754,8 @@ class SkillReadinessViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         if 'tech_id' in ids:
             assignments = assignments.filter(tech_id=ids['tech_id'])
         page = self.paginate_queryset(assignments)
-        today = business_today()
-        response = self.get_paginated_response(person_readiness(target.pk, page, today))
+        today, cards = person_readiness(target.pk, page, as_of)
+        response = self.get_paginated_response(cards)
         response.data['as_of_date'] = today
         return response
 
@@ -792,12 +793,13 @@ class SkillReadinessViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
 
     @action(detail=False, methods=['get'])
     def team(self, request):
+        as_of = timezone.now()
         scope, ids = self._scope({'tech_id'})
         if 'tech_id' not in ids:
             raise ValidationError({'tech_id': 'This query parameter is required.'})
         cohort = self._cohort(scope)
         field = get_object_or_404(Tech, pk=ids['tech_id'])
-        return Response({'scope': scope, **team_readiness(cohort, field)})
+        return Response({'scope': scope, **team_readiness(cohort, field, as_of)})
 
     @action(detail=False, methods=['get'], url_path='team/fields')
     def fields(self, request):

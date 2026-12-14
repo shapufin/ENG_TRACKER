@@ -102,6 +102,26 @@ beforeEach(() => {
 });
 
 describe("StandardsEditorSection", () => {
+  it("keeps the binding and draft sections distinct when Field and Grade IDs match", async () => {
+    vi.mocked(skillStandardsService.fields).mockResolvedValue([
+      {
+        id: 3,
+        name: "Infrastructure",
+        code: "INFRA",
+        levels: [{ id: 3, name: "Senior", code: "L3", rank: 3 }],
+        categories: [category],
+      },
+    ]);
+    const consoleError = vi.spyOn(console, "error");
+    await openGrade();
+    expect(screen.getByRole("region", { name: "Category bindings" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Draft Standard" })).toBeVisible();
+    const duplicateKey = consoleError.mock.calls.some(([message]) =>
+      String(message).includes("Encountered two children with the same key")
+    );
+    expect(duplicateKey).toBe(false);
+  });
+
   it("publishes a full active skill requirement after review", async () => {
     await openGrade();
     const add = screen.getByRole("combobox", { name: "Add skill" });

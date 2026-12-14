@@ -222,6 +222,19 @@ class SkillsImporterTests(TestCase):
         )
         self.assertEqual(result.status, "created")
 
+    def test_updating_a_category_preserves_its_field_binding(self):
+        field = Tech.objects.create(code="INFRA", name="Infrastructure")
+        category = SkillCategory.objects.create(code="CLOUD", name="Cloud", tech=field)
+
+        result = self.category_importer.commit_row(
+            row(code="CLOUD", name="Cloud Platforms"), UPDATE
+        )
+
+        self.assertEqual(result.status, "updated")
+        category.refresh_from_db()
+        self.assertEqual(category.name, "Cloud Platforms")
+        self.assertEqual(category.tech_id, field.pk)
+
     def test_skill_requires_an_existing_category(self):
         result = self.skill_importer.commit_row(
             row(code="AWS", name="AWS", category_code="NOPE"), NO_UPDATE

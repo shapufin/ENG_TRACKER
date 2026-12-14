@@ -31,7 +31,7 @@ def confirm_rating(user_skill_id, actor, expected_level):
     )
 
 
-def rating_evidence(ratings):
+def rating_evidence(ratings, as_of):
     """Return ``{rating_id: evidence}`` for current ratings, in two queries.
 
     ``verified`` is the latest confirmed level, lowered by any later non-self
@@ -39,7 +39,9 @@ def rating_evidence(ratings):
     """
     levels = {rating.pk: rating.level for rating in ratings}
     latest = {}
-    for row in SkillRatingConfirmation.objects.filter(user_skill_id__in=levels).order_by(
+    for row in SkillRatingConfirmation.objects.filter(
+        user_skill_id__in=levels, confirmed_at__lte=as_of,
+    ).order_by(
         '-confirmed_at', '-id',
     ).values('user_skill_id', 'confirmed_level', 'confirmed_at'):
         latest.setdefault(row['user_skill_id'], row)
@@ -53,7 +55,7 @@ def rating_evidence(ratings):
         for pk in levels
     }
     for row in SkillRatingHistory.objects.filter(
-        user_skill_id__in=levels, new_level__gte=1, new_level__lte=5,
+        user_skill_id__in=levels, changed_at__lte=as_of, new_level__gte=1, new_level__lte=5,
     ).order_by('changed_at', 'id').values('user_skill_id', 'new_level', 'source', 'changed_at'):
         entry = evidence[row['user_skill_id']]
         if row['new_level'] == levels[row['user_skill_id']]:
