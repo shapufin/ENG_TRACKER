@@ -1900,7 +1900,7 @@ def _get_tl_team_members(user):
     Managers are left out. Includes the TL themselves so their own data appears
     in team dashboards/reports.
     """
-    if not hasattr(user, 'profile') or not user.profile.is_team_leader:
+    if not hasattr(user, 'profile') or not has_team_leader_role(user):
         return User.objects.none()
     ids = (user.profile.get_team_member_ids() - italian_tl_user_ids()) | {user.id}
     return User.objects.filter(id__in=ids).select_related('profile').order_by('username')
@@ -1910,7 +1910,7 @@ def _is_tl_for_user(tl_user, target_user):
     """Return True if tl_user is a team leader for target_user (not themselves)."""
     if tl_user == target_user:
         return False
-    if not hasattr(tl_user, 'profile') or not tl_user.profile.is_team_leader:
+    if not hasattr(tl_user, 'profile') or not has_team_leader_role(tl_user):
         return False
     # Managers are the reporting line above measured people (item 40): the
     # roster helper leaves them out, so this predicate must as well.
@@ -1968,7 +1968,7 @@ def _check_cross_user_access(request, target_user_id):
 
     is_admin = request.user.is_staff or request.user.is_superuser
     is_hr = hasattr(request.user, 'profile') and request.user.profile.is_hr
-    is_tl = hasattr(request.user, 'profile') and request.user.profile.is_team_leader
+    is_tl = hasattr(request.user, 'profile') and has_team_leader_role(request.user)
 
     if not (is_admin or is_hr or is_tl):
         return None, Response(
@@ -2154,7 +2154,7 @@ class TicketKPIReportViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets
         user = request.user
         is_admin = user.is_staff or user.is_superuser
         is_hr = hasattr(user, 'profile') and user.profile.is_hr
-        is_tl = hasattr(user, 'profile') and user.profile.is_team_leader
+        is_tl = hasattr(user, 'profile') and has_team_leader_role(user)
 
         if team_id is not None:
             try:
@@ -2391,7 +2391,7 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
         user = self.request.user
         is_admin = user.is_staff or user.is_superuser
         is_hr = hasattr(user, 'profile') and user.profile.is_hr
-        is_tl = hasattr(user, 'profile') and user.profile.is_team_leader
+        is_tl = hasattr(user, 'profile') and has_team_leader_role(user)
 
         qs = KPIEvidence.objects.all().select_related('user', 'reviewed_by').prefetch_related('clients')
 
