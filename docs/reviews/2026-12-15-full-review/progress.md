@@ -7,8 +7,8 @@
 | Group | Findings | State |
 |---|---|---|
 | 1 | F-7-01, F-7-03, F-7-04 | done, commit de9dd118 |
-| 2 | F-7-02 | done (gates green) |
-| 3 | F-9-01, F-9-02 | next |
+| 2 | F-7-02 | done, commit ba43c334 |
+| 3 | F-9-01, F-9-02 | F-9-01 done; F-9-02 next |
 | 4 | F-0-01, F-0-02 | pending |
 | 5 | F-7-05, F-10-02 | pending |
 | 6 | F-10-01, F-10-03 | pending |
