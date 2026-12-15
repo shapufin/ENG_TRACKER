@@ -14,6 +14,7 @@ import math
 import re
 from collections.abc import Mapping
 from core.utils.timezone_local import business_tz
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.negotiation import DefaultContentNegotiation
@@ -636,6 +637,7 @@ class SkillProgressionViewSet(PluginPermissionMixin, viewsets.ViewSet):
     plugin_name = 'skills'
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(responses={200: dict})
     def list(self, request):
         leader_id = request.query_params.get('leader_id')
         try:
@@ -683,6 +685,7 @@ class SkillProgressionViewSet(PluginPermissionMixin, viewsets.ViewSet):
         payload['leader_id'] = leader_pk
         return Response(payload)
 
+    @extend_schema(responses={200: dict})
     @action(
         detail=False,
         methods=['get'],
@@ -743,6 +746,7 @@ class SkillReadinessViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = StandardResultsPagination
 
+    @extend_schema(responses={200: dict})
     @action(detail=False, methods=['get'])
     def person(self, request):
         as_of = timezone.now()
@@ -794,6 +798,7 @@ class SkillReadinessViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
             numbers[key] = StandardsIdField().run_validation(int(raw))
         return scope, numbers
 
+    @extend_schema(responses={200: dict})
     @action(detail=False, methods=['get'])
     def team(self, request):
         as_of = timezone.now()
@@ -804,6 +809,7 @@ class SkillReadinessViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         field = get_object_or_404(Tech, pk=ids['tech_id'])
         return Response({'scope': scope, **team_readiness(cohort, field, as_of)})
 
+    @extend_schema(responses={200: dict})
     @action(detail=False, methods=['get'], url_path='team/fields')
     def fields(self, request):
         scope, _ = self._scope({'page', 'page_size'})

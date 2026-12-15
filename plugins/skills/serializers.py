@@ -253,7 +253,7 @@ class SkillFieldSerializer(serializers.ModelSerializer):
     levels = SkillFieldGradeSerializer(source='active_standard_levels', many=True)
     categories = serializers.SerializerMethodField()
 
-    def get_categories(self, obj):
+    def get_categories(self, obj) -> list[dict]:
         return [
             {'id': item.pk, 'name': item.name, 'code': item.code, 'is_active': item.is_active}
             for item in obj.skill_categories.all()
@@ -289,7 +289,7 @@ class SkillStandardRevisionSerializer(serializers.ModelSerializer):
     publisher_name = serializers.SerializerMethodField()
     requirements = SkillStandardRequirementSerializer(many=True)
 
-    def get_publisher_name(self, obj):
+    def get_publisher_name(self, obj) -> str | None:
         user = obj.published_by
         return (user.get_full_name() or user.get_username()) if user else None
 
