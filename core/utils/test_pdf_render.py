@@ -110,6 +110,17 @@ class RendererTests(SimpleTestCase):
                 self.response.read.return_value = data
                 render_url_to_pdf(URL, title='Report', expected_marker='wanted marker')
 
+    def test_expected_marker_accepts_unicode_minus(self):
+        # Plus Jakarta Sans / Chromium PDF text extraction maps hyphens between
+        # digits (e.g. "2086-03" on PrintCover) to U+2212 MINUS SIGN.
+        data = make_pdf('2086-03')
+        self.response.read.return_value = data
+        with patch('core.utils.pdf_render.PdfReader') as reader_cls:
+            page = reader_cls.return_value.pages.__getitem__.return_value
+            reader_cls.return_value.pages.__len__.return_value = 1
+            page.extract_text.return_value = 'Payroll run\n2086\u221203'
+            self.assertEqual(render_url_to_pdf(URL, title='Report', expected_marker='2086-03'), data)
+
     def test_screenshot_form_and_reject_non_png(self):
         png = b'\x89PNG\r\n\x1a\nimage'
         self.response.read.return_value = png

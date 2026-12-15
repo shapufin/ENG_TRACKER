@@ -18,7 +18,8 @@ export default async function globalSetup() {
     cwd: projectRoot,
     env: { ...process.env, DJANGO_SETTINGS_MODULE: "config.settings_e2e" },
   };
+  const python = process.platform === "win32" ? "py -3.14" : "python";
   const settings = "--settings=config.settings_e2e";
-  execSync(`python "${managePy}" migrate --noinput ${settings}`, commandOptions);
-  execSync(`python "${managePy}" seed_e2e_data ${settings}`, commandOptions);
+  execSync(`${python} "${managePy}" migrate --noinput ${settings}`, commandOptions);
+  execSync(`${python} "${managePy}" seed_e2e_data ${settings}`, commandOptions);
 }

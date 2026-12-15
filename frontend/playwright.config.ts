@@ -1,10 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const python = process.platform === "win32" ? "py -3.14" : "python";
+const rendererPort = process.env.PDF_RENDERER_PORT || "3000";
+const frontendOrigin = "http://127.0.0.1:5173";
+
 export default defineConfig({
   testDir: "./e2e",
   // Service-worker specs need a production build; `npm run test:e2e:pwa` runs them against
   // `vite preview` (playwright.pwa.config.ts). The dev server has no offline app shell.
-  // PDF downloads use playwright.pdf.config.ts to start the Chromium renderer.
+  // Dedicated heavy PDF print-route specs use playwright.pdf.config.ts.
   testIgnore: ["**/pwa.spec.ts", "**/offline-data.spec.ts", "**/pdf-export.spec.ts"],
   fullyParallel: false,
   // One retry in CI: enough to absorb flakes, halves the worst-case timeout cost.
@@ -14,7 +18,7 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   globalSetup: "./e2e/global-setup.ts",
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    baseURL: frontendOrigin,
     trace: "on-first-retry",
     serviceWorkers: "allow",
   },
@@ -24,17 +28,29 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command:
-        "python ../manage.py runserver 127.0.0.1:8000 --noreload --settings=config.settings_e2e",
+      command: `${python} ../manage.py runserver 127.0.0.1:8000 --noreload --settings=config.settings_e2e`,
       url: "http://127.0.0.1:8000/api/health/live/",
+      env: {
+        PDF_RENDERER_URL: process.env.PDF_RENDERER_URL || `http://127.0.0.1:${rendererPort}`,
+        PDF_RENDER_ORIGIN: process.env.PDF_RENDER_ORIGIN || frontendOrigin,
+      },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
     {
       command: "npm run dev -- --host 127.0.0.1",
-      url: "http://127.0.0.1:5173",
+      url: frontendOrigin,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+    },
+    {
+      command: "node ../scripts/dev_pdf_renderer.mjs",
+      url: `http://127.0.0.1:${rendererPort}/health`,
+      env: {
+        PDF_RENDERER_PORT: rendererPort,
+      },
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
     },
   ],
 });

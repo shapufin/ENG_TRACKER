@@ -21,4 +21,4 @@
 
 **Machine note:** Windows WMI is wedged (`platform.machine()` hangs); run an elevated `Restart-Service winmgmt -Force` or reboot before the next `manage.py` session.
 
-**Next action:** owner decides on merging PR #424. CI is green except two pre-existing PDF e2e specs (no PDF renderer in the e2e job; they fail on `main` too). Fix that in a separate PR: a Gotenberg service in the e2e job, or `page.route` stubs.
+**Next action:** watch CI on PR #424 after pushing the E2E PDF renderer + Unicode-minus marker fix; owner decides on merging PR #424 once checks complete.
