@@ -3,9 +3,19 @@ from django.contrib.auth.models import User
 from rest_framework.test import APITestCase
 
 from apps.leave_management.models import LeaveBalance
+from datetime import date
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 
 class BalanceListPageSizeTests(APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(pin_clock(CLOCK_TODAY))
+
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_superuser(username='lbps_admin', password='x')

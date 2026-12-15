@@ -15,6 +15,11 @@ from rest_framework import status
 from .models import OvertimeLog, Client
 from apps.dashboard.models.calendar import CalendarWorkspace
 from apps.users.models import Team, TeamMembership
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 
 def _streaming_body(response) -> str:
@@ -984,6 +989,7 @@ class OvertimeFinalizedPayrollGuardTests(TestCase):
 
 class StructuredTicketReferenceTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.client = APIClient()
         self.user = User.objects.create_user(username='structured-user', password='testpass')
         self.client_obj = Client.objects.create(name='Structured Client', code='STRUCT')
@@ -1041,6 +1047,7 @@ class StructuredTicketReferenceTests(TestCase):
 
 class OvertimePatchAndInputHardeningTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.client = APIClient()
         self.user = User.objects.create_user(username='ot-harden', password='testpass')
         self.client_obj = Client.objects.create(name='OT Harden', code='OTH')

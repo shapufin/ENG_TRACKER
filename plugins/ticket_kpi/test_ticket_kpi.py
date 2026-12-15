@@ -29,6 +29,11 @@ from plugins.ticket_kpi.viewsets import (
     ExportProfileViewSet,
     _get_tl_team_members,
 )
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 
 class ColumnMapperTests(TestCase):
@@ -342,6 +347,7 @@ class AnalyticsTests(TestCase):
     """Tests for analytics functions."""
 
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.user = User.objects.create_user(
             username='testuser',
             password='testpass123'
@@ -2276,6 +2282,7 @@ class PercentileAnalyticsTests(TestCase):
     """Tests for p50/p75/p90 percentile computation in MonthlyKPI."""
 
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.user = User.objects.create_user(
             username='pctuser', password='testpass123'
         )

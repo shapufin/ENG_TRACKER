@@ -17,6 +17,11 @@ from .models import StandbyLog, StandbyPattern
 from apps.overtime.models import Client
 from apps.dashboard.models.calendar import CalendarWorkspace
 from apps.users.models import Team, TeamMembership
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 
 def _streaming_body(response) -> str:
@@ -1059,6 +1064,7 @@ class StandbyPatternViewSetTests(TestCase):
 
 class StandbyPatchAndInputHardeningTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.client = APIClient()
         self.user = User.objects.create_user(username='sb-harden', password='testpass')
         self.client.force_authenticate(user=self.user)

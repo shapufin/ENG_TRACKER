@@ -15,6 +15,11 @@ from apps.leave_management.models import (
     count_leave_days,
     counted_days,
 )
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 REQ = '/api/leave-management/requests/'
 MON = date(2026, 3, 9)
@@ -31,6 +36,7 @@ def half(period='morning', day=MON):
 
 class HalfDayTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.api = APIClient()
         self.user = User.objects.create_user(username='hd_user', password='pw')
         self.balance = LeaveBalance.objects.create(

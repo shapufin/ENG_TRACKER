@@ -11,6 +11,12 @@ from apps.leave_management.models import LeaveBalance
 from apps.standby.models import StandbyLog
 from core.utils.timezone_local import business_today
 from apps.users.models import UserProfile
+from datetime import date
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 URL = '/api/reports/insights/'
 
@@ -23,6 +29,7 @@ def make_user(name, **kwargs):
 
 class InsightsTests(APITestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.hr = make_user('ins_hr')
         assign_role(self.hr, 'hr')
         assign_role(self.hr, 'hr')
