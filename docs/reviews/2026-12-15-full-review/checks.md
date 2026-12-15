@@ -1,0 +1,39 @@
+# Checks — 2026-12-15 full review
+
+Environment: Linux, Python 3.12.16, Django 6.1.4, Node 22.24.0, SQLite, at `6733463d`.
+
+| Phase | Requirement | Verdict | Evidence |
+|---|---|---|---|
+| 0 | `ruff check apps core config plugins` | pass | "All checks passed!" |
+| 0 | `manage.py check` | pass | 0 issues |
+| 0 | `makemigrations --check --dry-run` | pass | "No changes detected" |
+| 0 | `check --deploy --settings=config.settings_production` | pass (warnings) | exit 0; 88 drf_spectacular warnings → F-0-01 |
+| 0 | Backend suite `manage.py test --parallel 4` | pass | `Ran 5766 tests in 225s OK (skipped=2)`; the skips are vendor-gated (`skipUnless postgresql/sqlite`) |
+| 0 | `npm run lint` | pass (warnings) | 0 errors, 2 warnings → F-0-02 |
+| 0 | `npx tsc -b --noEmit` | pass | exit 0 |
+| 0 | table-header audit | pass | 0 violations / 1092 files |
+| 0 | control / surface / modal / modal-visual / dashboard audits | pass | all PASS |
+| 0 | `scripts/check_agent_docs.mjs` | pass | AGENTS.md 12391 B / 207 lines |
+| 0 | visual tooling node tests | pass | 46 pass, 1 skipped |
+| 0 | `npm audit --omit=dev --audit-level=high` | pass | 0 vulnerabilities |
+| 0 | `npm run build` and entry-chunk audit | pass | built in 5.16s; 26 entry chunks OK |
+| 9 | Full Vitest `npx vitest run` | fail (flaky) | 16 failed / 5051 passed (752 files, 193.9s); 9 timeouts → F-9-01 |
+| 9 | Re-run the 6 failing Vitest files in isolation | pass | 6 files, 102 tests passed |
+| 9 | E2E Playwright | unresolved (env-blocked) | needs `prepare_e2e_db` and both servers; not run |
+| 9 | Backend on PostgreSQL (row locks, concurrent leave) | unresolved (env-blocked) | no PostgreSQL available; `test_concurrent_create` skipped |
+| 1a | Skills permissions match plan §7 | pass | `viewsets.py` `_require_standards_author`, `confirm` → `rating_evidence.confirm_rating` checks |
+| 1a | Migrations 0009/0010 additive | pass | read; PROTECT/SET_NULL FKs and check constraints |
+| 1b | Readiness panel gated, 403 hidden | pass | `tlScorecardRoute.tsx`, `ScorecardSkillsPanel.tsx` |
+| 1c | Tech deletion guarded | pass | `tech_deletion.py`; `test_tech_deletion_guard.py` (403 for non-admin) |
+| 1d | #423 helper consistency | unresolved (info) | F-1d-01 |
+| 7 | Item 38(c) business month | fail | F-7-01, F-7-03, F-7-04 |
+| 7 | Item 38(b) keydown guard | fail | F-7-02 |
+| 7 | Motion rule | fail | F-7-05 |
+| 7 | Item 52 role labels | pass | grep shows no UI strings |
+| 7 | No native dialogs | pass | grep |
+| 8 | Production security settings | pass | `config/settings_production.py` |
+| 8 | `AllowAny` endpoints guarded | pass | every one is token- or capability-guarded |
+| 8 | CSV injection | pass | `csv_safe` / `_cell` on every writer |
+| 8 | Raw SQL | pass | only a quoted DROP TABLE and `sequence_reset_sql` |
+| 9 | Date-dependent tests pinned | unresolved (risk) | F-9-02 |
+| 10 | Backlog is current | fail | F-10-01 |

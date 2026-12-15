@@ -1,0 +1,7 @@
+# Proposed CLAUDE.md / AGENTS.md rules (not applied — read-only review)
+
+1. **Business dates in the frontend:** Never derive "today" or "current month" from `new Date().toISOString()`, `getMonth()` or `getFullYear()` for a default. Use `currentBusinessMonthKey()` and its business-day counterpart (Europe/Tirane). *Source: F-7-01, F-7-03, F-7-04.* Consider an ESLint `no-restricted-syntax` rule for `toISOString().slice(0, 7)`.
+2. **Global key handlers:** Every `window` or `document` `keydown` listener starts with the shared guard: ignore editable targets, listbox and menu roles, `defaultPrevented`, and modifier keys. Prefer a listener on the dialog content element. *Source: F-7-02.* Enforce it with a small audit script, alongside the existing table and control audits.
+3. **Date-dependent backend tests:** A test whose outcome depends on "today" (cutoff, closed-year lock, past or future validation) must pin the clock with `freeze_business_today(...)` and a patched `timezone.now`. *Source: #423, F-9-02.*
+4. **New DRF viewsets:** A viewset with no `serializer_class` must carry `@extend_schema(responses=...)`. `SerializerMethodField` getters need return type hints. The deploy check must not add new drf_spectacular warnings. *Source: F-0-01.*
+5. **Vitest flakes:** Page-level suites that render full pages must pass in the full run on a loaded runner. When a test only times out in the full suite, record it in the PR, as the Flaky-test rule says. *Source: F-9-01.*
