@@ -79,7 +79,7 @@ and serves framework-aware cross-stack queries.
 - Use transactions and row locks where required by the domain.
 - Create migrations for model changes.
 - **Use `py -3.14` for every Django command — never bare `python`.** The stack is
-  Python 3.14 + Django 6.1.1 (`requirements.txt` pins it; CI runs 3.12 + the same
+  Python 3.14 + Django 6.1.4 (`requirements.txt` pins it; CI runs 3.12 + the same
   pin). Local `python` is 3.11 + Django 5.2: a suite run there is green against
   the wrong framework version, discovers a different test set, and is not
   evidence. History: `docs/superpowers/UPGRADE-JOURNAL.md`.
@@ -149,7 +149,7 @@ destroying each other's uncommitted work:
 
 ## Test Environment (2026-10-02)
 
-- Production is Python 3.12 + Django 6.1.1. Run backend tests with `py -3.14 manage.py test` (Django 6.1.1); the default `python` is 3.11 + Django 5.2 and hides Django-6 differences.
+- Production is Python 3.12 + Django 6.1.4. Run backend tests with `py -3.14 manage.py test` (Django 6.1.4); the default `python` is 3.11 + Django 5.2 and hides Django-6 differences.
 - `.devin/` is gitignored: durable, cross-agent knowledge must live in tracked files (`CLAUDE.md`, `docs/`). HBPR/scorecard: `docs/hbpr-and-scorecard.md`.
 - Playwright: run `prepare_e2e_db` before the servers start (see `.devin/context/12-VISUAL-VERIFICATION.md`).
 

@@ -1,4 +1,5 @@
 import type { AdminOverview } from "@/types";
+import { plural } from "@/lib/plural";
 
 export type InsightSeverity = "critical" | "warning" | "info" | "positive";
 
@@ -23,7 +24,6 @@ const AGING_ROUTES = {
   leave: "/admin/leave-requests?status=pending",
 } as const;
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Pure rules over the admin_overview payload; most severe first. */

@@ -1,8 +1,19 @@
 import { render, screen, fireEvent } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { LogReviewDeliveryDialog } from "./LogReviewDeliveryDialog";
 
 describe("LogReviewDeliveryDialog", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("defaults the period and date to the Tirane day, not UTC", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 23:30 UTC on Oct 31 is already Nov 1 in Tirane (UTC+1).
+    vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
+    render(<LogReviewDeliveryDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
+    expect(screen.getByLabelText(/^Period/)).toHaveValue("2026-11");
+    expect(screen.getByLabelText(/^Delivered on/)).toHaveValue("2026-11-01");
+  });
+
   it("says what a management review delivery counts toward", () => {
     render(<LogReviewDeliveryDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
     expect(screen.getByText(/12-per-year target/)).toBeInTheDocument();

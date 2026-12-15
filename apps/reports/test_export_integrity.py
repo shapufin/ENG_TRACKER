@@ -18,6 +18,11 @@ from apps.leave_management.models import LeaveRequest
 from apps.overtime.models import Client, OvertimeLog
 from apps.standby.models import StandbyLog
 from apps.users.models import UserProfile
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 User = get_user_model()
 JUNE = ('2026-06-01', '2026-06-30')
@@ -225,6 +230,10 @@ class CsvExportIntegrityTests(ExportIntegrityBase):
 
 
 class DashboardIntegrityTests(ExportIntegrityBase):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(pin_clock(CLOCK_TODAY))
+
     def _widget(self, name):
         response = self.api.get(f'/api/dashboard/widgets/{name}/')
         self.assertEqual(response.status_code, 200)

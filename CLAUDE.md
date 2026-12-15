@@ -161,6 +161,10 @@ Full verbatim details for every item below live in `docs/archive/CLAUDE-invarian
 - **Frontend plugin URLs & Query keys** — Plugin services use `BASE = "/plugins/<name>"` (never `/api/plugins/...`); query keys include all result-changing params.
 - **Dialog contract** — Use `size="sm|md|lg|xl|panel"`, `side="right"` for detail panels, `DialogBody` for scroll, tone tokens (never `dark:`). Gate: `cd frontend && node scripts/modal-audit.mjs`.
 - **Interaction baseline** — Never `prompt()`/`confirm()`/`alert()`; `role="button"` needs `tabIndex` + Enter/Space; clear `rowSelection` on filter change; use `DescriptionColumn` for truncated descriptions.
+- **Business dates & global keys** — Default today/month come from `currentBusinessDateISO`/`currentBusinessMonthKey`/`currentBusinessMonthRange` (`lib/date-format-utils.ts`, Europe/Tirane), never `toISOString()`/`getMonth()`; prove month bugs under `TZ=UTC`. A `window`/`document` `keydown` listener starts with `shouldIgnoreNavigationKey(e)` (`lib/keyboard.ts`).
+- **Date-dependent backend tests** — Pin "today" in `setUp` with `self.addCleanup(pin_clock(day))` (`core/utils/clock_testing.py`); year-close fixtures fail every January unpinned. Audit with time-machine at 2027-06-01 and 2028-01-15.
+- **OpenAPI for hand-written viewsets** — No `serializer_class` ⇒ `@extend_schema(responses=...)` on every action, ABOVE `@action`; method-field getters carry return hints; `check --deploy` adds no drf_spectacular warnings.
+- **Vitest workers** — `maxWorkers` is capped at 8, never a percentage (16 vmThreads workers starve in recycle GCs; '50%' left 4-vCPU CI 2 bloated workers and crashed one). Never raise timeouts or switch to `vmForks` to hide a full-suite-only timeout.
 - **Checkboxes, bulk bars & motion** — Reuse `Checkbox`/`TriStateCheckbox`, `BulkActionBar`, `AnimatedNumber`; every `motion.*` must use `useReducedMotion()` or `useMotionTransition()` (`lib/motion.ts`).
 - **react-table 9 typing** — Import `AppColumnDef<T>` and helpers from `components/ui/tableTypes.ts`; use `appFeatures`, `sortFn`, `table.state`; only `DataTable` calls `useTable`.
 - **React Query mutation deps** — Never put the `useMutation(...)` return object in a `useMemo`/`useCallback` dep array: it is a new object every render, so the memo (and any table column/row model built from it) rebuilds on unrelated renders. Depend on the destructured stable primitives instead — `const { mutate } = mutation`, `isPending` — as `useTeamColumns.tsx` does. An unpaginated table that opens every section by default must also window its rows (see `TeamMonthTable`, `SECTION_INITIAL_ROWS`), because `defaultOpenAll` multiplies row count by section count; see `docs/workflow-invariants.md` item 98.
@@ -203,7 +207,7 @@ cd frontend && npx tsc --noEmit && npx vitest run && npm run build
 
 **Standing simulation gates (run with the backend suite):** `plugins/payroll/tests/test_year_2027_simulation.py` (clock moved through the year change), `plugins/payroll/tests/test_year_start_simulation.py`, `apps/leave_management/test_balance_reconciliation.py`, `apps/reports/test_export_integrity.py` (reports, CSVs, dashboards, analytics export), `plugins/payroll/tests/test_export_totals.py` (payroll Excel/PDF and carried-over entries), `plugins/year_close/test_year_close.py::YearCloseDressRehearsalTests` (a realistic year closes, freezes and survives a reopen). A change to leave, holidays, payroll, reports or the year rollover must keep them green; a bug they find gets a regression test first.
 
-Dev uses `py -3.14`; the production image and CI run Python 3.12 + Django 6.1.1. The default `python` is 3.11 + Django 5.2 and hides Django-6 differences, so use `py -3.14` for Django commands.
+Dev uses `py -3.14`; the production image and CI run Python 3.12 + Django 6.1.4. The default `python` is 3.11 + Django 5.2 and hides Django-6 differences, so use `py -3.14` for Django commands.
 
 ## graphify
 

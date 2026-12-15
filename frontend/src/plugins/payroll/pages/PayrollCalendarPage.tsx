@@ -37,6 +37,7 @@ import type { AppColumnDef } from "@/components/ui/tableTypes";
 import { payrollService } from "../services/payrollService";
 import { usePluginPermissions } from "@/hooks/usePluginPermissions";
 import { handleApiError } from "@/lib/error-handler";
+import { currentBusinessMonthKey } from "@/lib/date-format-utils";
 import { toast } from "sonner";
 import type { PayrollWorkday } from "../types";
 
@@ -69,7 +70,9 @@ export const PayrollCalendarPage: React.FC = () => {
   const canConfigurePayroll = canConfigure("payroll");
 
   const [selectedCalendarId, setSelectedCalendarId] = useState<number | null>(null);
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
+  const [selectedMonth, setSelectedMonth] = useState<number>(() =>
+    Number(currentBusinessMonthKey().slice(5, 7))
+  );
   const [addHolidayOpen, setAddHolidayOpen] = useState(false);
   const [editHoliday, setEditHoliday] = useState<PayrollWorkday | null>(null);
   const [deleteHoliday, setDeleteHoliday] = useState<PayrollWorkday | null>(null);

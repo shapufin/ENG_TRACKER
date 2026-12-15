@@ -416,7 +416,7 @@ assert content only through the pure helpers.
 0. **A rule-set field must be added to `clone` AND the atomic-save parent serializer.** `clone` copies an explicit field list and version-mode atomic-save builds from `PayrollRuleSetCreateSerializer`; a missed field silently reverts a cloned set to defaults (`test_overtime_bands.RuleSetBandedFieldsTests`).
 1. **"This month" vs lifetime**: any new "this month" payroll figure must read
    the monthly series, never `global_stats` (item 39).
-2. **`py -3.14 manage.py …` always** — Django 6.1.1 pins; `python` is 3.11 +
+2. **`py -3.14 manage.py …` always** — Django 6.1.4 pins; `python` is 3.11 +
    5.2 and lies.
 3. **A draft month's finalize test in the past** must patch
    `django.utils.timezone.now` to before the cutoff, or the auto-cutoff

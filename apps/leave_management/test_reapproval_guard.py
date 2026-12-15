@@ -7,6 +7,11 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.leave_management.models import LeaveBalance, LeaveRequest
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 User = get_user_model()
 WEEK = {'start_date': '2026-12-07', 'end_date': '2026-12-11', 'request_type': 'vacation', 'reason': 't'}
@@ -14,6 +19,7 @@ WEEK = {'start_date': '2026-12-07', 'end_date': '2026-12-11', 'request_type': 'v
 
 class ReapprovalGuardTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.api = APIClient()
         self.emp = User.objects.create_user(username='ra_emp', password='x')
         self.tl = User.objects.create_user(username='ra_tl', password='x', is_staff=True)

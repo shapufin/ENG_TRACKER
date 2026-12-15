@@ -42,9 +42,11 @@ local-only (gitignored), so links into it are aids that may be absent on other c
 ### Latest review
 
 The pre-production launch review (findings register, triage of deferred items, baseline
-results) is in [`docs/reviews/2026-10-20-launch-review.md`](docs/reviews/2026-10-20-launch-review.md).
+results) was `docs/reviews/2026-10-20-launch-review.md`, removed in `c7b471d5`; read it with
+`git show c7b471d5^:docs/reviews/2026-10-20-launch-review.md`. The latest review is
+[`docs/reviews/2026-12-15-full-review/findings.md`](docs/reviews/2026-12-15-full-review/findings.md).
 The earlier readiness programme is in
-[`docs/superpowers/plans/2026-10-14-production-readiness.md`](docs/superpowers/plans/2026-10-14-production-readiness.md).
+`docs/superpowers/plans/2026-10-14-production-readiness.md` (also removed in `c7b471d5`).
 
 ### Quick Health Check
 Run these commands to verify system integrity:
@@ -77,8 +79,7 @@ Tracked documentation lives in `docs/`; `.devin/` (AI context) is local-only and
 | [docs/engagement-metrics.md](docs/engagement-metrics.md) | TL engagement SLA rules |
 | [docs/table-header-contract.md](docs/table-header-contract.md) | Table header rule and audit gate |
 | [docs/ui-control-kit.md](docs/ui-control-kit.md) | Control kit and surface rules |
-| [docs/superpowers/plans/2026-10-22-user-frontend-audit.md](docs/superpowers/plans/2026-10-22-user-frontend-audit.md) | User-facing frontend audit: findings, fixes, backlog |
-| [docs/reviews/2026-10-20-launch-review.md](docs/reviews/2026-10-20-launch-review.md) | Launch review register and go/no-go |
+| [docs/reviews/2026-12-15-full-review/findings.md](docs/reviews/2026-12-15-full-review/findings.md) | Latest full review: findings and fix status |
 
 ## Features
 

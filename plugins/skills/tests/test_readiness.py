@@ -644,6 +644,17 @@ class TeamReadinessTests(ReadinessBase):
             [(self.field.pk, 1)],
         )
 
+    def test_field_picker_leaves_out_inactive_fields(self):
+        # F-1a-01 ruling: pickers list active records only (item 30); a retired
+        # Field's standards are not actionable. Direct tech_id requests still work.
+        retired = Tech.objects.create(name='Retired', code='RET', is_active=False)
+        self.assign(self.member, self.l2)
+        UserTech.objects.create(user_profile=self.member.profile, tech=retired)
+        response = self.client_for(self.leader).get(f'{BASE}readiness/team/fields/')
+        self.assertEqual([row['id'] for row in response.data['results']], [self.field.pk])
+        direct = self.client_for(self.leader).get(f'{BASE}readiness/team/', {'tech_id': retired.pk})
+        self.assertEqual(direct.status_code, 200)
+
     def test_team_counts_stale_and_unknown_evidence(self):
         self.assign(self.member, self.l2)
         self.ratings(self.member, (4, 4, 5))

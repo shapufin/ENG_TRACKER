@@ -30,6 +30,9 @@ export const useSkillsGridVirtualizer = ({
   memberColWidth,
   focusedCell,
 }: UseSkillsGridVirtualizerOptions) => {
+  // TanStack Virtual returns fresh functions on purpose; the app does not run the
+  // React Compiler, so its "compilation skipped" notice changes nothing here.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: skillCount,
     getScrollElement: () => scrollRef.current,
@@ -64,7 +67,7 @@ export const useSkillsGridVirtualizer = ({
     if (!el) return;
     const maxScroll = el.scrollWidth - el.clientWidth;
     if (el.scrollLeft > maxScroll) el.scrollLeft = Math.max(0, maxScroll);
-  }, [skillCount]);
+  }, [skillCount, scrollRef]);
 
   return virtualizer;
 };

@@ -79,6 +79,31 @@ describe("HRPersonnelTable", () => {
     expect(within(panel).getByText("12 days")).toBeInTheDocument();
   });
 
+  it("ArrowDown on the panel body moves to the next person", () => {
+    render(<HRPersonnelTable users={users} />);
+    fireEvent.click(screen.getByText("Alice Rossi"));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowDown" });
+    expect(within(screen.getByRole("dialog")).getByText("Bob Hoxha")).toBeInTheDocument();
+  });
+
+  it("leaves arrow keys to form controls, menus and modified presses", () => {
+    render(<HRPersonnelTable users={users} />);
+    fireEvent.click(screen.getByText("Alice Rossi"));
+    const panel = screen.getByRole("dialog");
+    const input = document.createElement("input");
+    const combobox = document.createElement("div");
+    combobox.setAttribute("role", "combobox");
+    panel.append(input, combobox);
+
+    const inputEvent = fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(combobox, { key: "ArrowDown" });
+    fireEvent.keyDown(panel, { key: "ArrowDown", ctrlKey: true });
+    fireEvent.keyDown(panel, { key: "ArrowDown", altKey: true });
+
+    expect(inputEvent).toBe(true); // not preventDefault-ed: the caret still moves
+    expect(within(screen.getByRole("dialog")).getByText("Alice Rossi")).toBeInTheDocument();
+  });
+
   it("shows an empty message when nobody matches", () => {
     render(<HRPersonnelTable users={[]} />);
     expect(screen.getByText("No users found.")).toBeInTheDocument();

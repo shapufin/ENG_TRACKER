@@ -141,8 +141,11 @@ def render_url_to_pdf(url, *, title, timeout=None, expected_marker=None, landsca
     try:
         pages = PdfReader(io.BytesIO(data), strict=False).pages
         has_pages = len(pages) > 0
+        # Plus Jakarta Sans / Chromium PDF text extraction maps hyphens between
+        # digits to U+2212 MINUS SIGN; normalize both sides before checking.
+        page_text = (pages[0].extract_text() or '').replace('\u2212', '-') if has_pages else ''
         has_marker = expected_marker is None or (
-            has_pages and expected_marker in (pages[0].extract_text() or '')
+            has_pages and expected_marker.replace('\u2212', '-') in page_text
         )
     except Exception:
         # pypdf can raise parser, stream decoding or text extraction errors on malformed files.

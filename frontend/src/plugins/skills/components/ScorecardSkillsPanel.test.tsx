@@ -52,7 +52,7 @@ describe("ScorecardSkillsPanel", () => {
     open("2026-12-01");
     expect(await screen.findByText("Live as of 14/12/2026")).toBeInTheDocument();
     expect(
-      screen.getByText(/Readiness cohort \(excludes Managers and Line Managers\)/)
+      screen.getByText(/Your team only: not you, Managers or Line Managers/)
     ).toBeInTheDocument();
     expect(fields).toHaveBeenCalledWith("scorecard", expect.anything());
     expect(team).toHaveBeenCalledWith(2, "scorecard", expect.anything());

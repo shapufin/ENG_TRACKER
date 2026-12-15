@@ -20,12 +20,18 @@ from plugins.year_close.models import YearSnapshot, YearSnapshotFile
 from plugins.year_close.services import builder
 from plugins.year_close.services.closer import close_year, latest_snapshot
 from plugins.year_close.services.readiness import check_year_readiness
+from core.utils.clock_testing import pin_clock
+
+# The fixture closes "last year", which may only close from 1 February: unpinned, every
+# test failed each January. Pin the app clock outside January (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 
 class YearCloseFixture(TestCase):
     """A finished year with one TL, one team and one member."""
 
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         clear_closed_year_cache()
         self.addCleanup(clear_closed_year_cache)
 

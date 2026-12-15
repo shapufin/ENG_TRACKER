@@ -9,7 +9,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.leave_management.models import GlobalSettings, LeaveBalance, LeaveRequest
-from core.utils.clock_testing import freeze_business_today
+from core.utils.clock_testing import pin_clock
 from core.utils.timezone_local import clear_business_tz_cache
 from apps.leave_management.services.carry_over import (
     apply_year_end_carry_over,
@@ -27,15 +27,16 @@ class CarryOverTestBase(TestCase):
         self.staff = User.objects.create_user(username='carry_staff', password='pw', is_staff=True)
         self.api = APIClient()
         self.settings = GlobalSettings.objects.get_or_create(pk=1)[0]
-        self._patcher = None
+        self._unpin = None
         self.set_today(date(2026, 10, 13))
 
     def set_today(self, day):
-        """Pin the app's notion of 'today' (business_today) for this test."""
-        if self._patcher:
-            self._patcher.stop()
-        self._patcher = freeze_business_today(day)
-        self.addCleanup(lambda: self._patcher and self._patcher.stop())
+        """Pin the app's clock (business_today and timezone.now) to ``day`` for this test."""
+        if self._unpin:
+            self._unpin()
+        else:
+            self.addCleanup(lambda: self._unpin())
+        self._unpin = pin_clock(day)
 
     def balance(self, year, total=22, used=0, pending=0, user=None, carry=False, expires=None):
         # accrual_start_date far in the past gives the full 22-day entitlement at

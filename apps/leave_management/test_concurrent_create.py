@@ -16,6 +16,11 @@ from rest_framework.test import APIClient
 
 from apps.leave_management.models import LeaveBalance, LeaveRequest
 from apps.overtime.models import Client, OvertimeLog
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 User = get_user_model()
 LEAVE = {'start_date': '2026-12-07', 'end_date': '2026-12-11', 'request_type': 'vacation', 'reason': 't'}
@@ -31,6 +36,7 @@ class LockOrderTests(TestCase):
     """The lock is the first thing that happens, so nothing is validated against stale rows."""
 
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.emp = User.objects.create_user(username='lo_emp', password='x')
         LeaveBalance.objects.create(
             user=self.emp, leave_type='vacation', year=2026, total_days=25, accrual_start_date=date(2000, 1, 1),

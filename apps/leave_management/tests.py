@@ -15,8 +15,12 @@ from rest_framework import status
 
 from .models import LeaveRequest, LeaveBalance, GlobalSettings, count_business_days
 from apps.dashboard.models.calendar import CalendarWorkspace
-from core.utils.clock_testing import freeze_business_today
+from core.utils.clock_testing import freeze_business_today, pin_clock
 from apps.users.models import Team, TeamMembership
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 
 class LeaveRequestViewSetTests(TestCase):
@@ -24,6 +28,7 @@ class LeaveRequestViewSetTests(TestCase):
 
     def setUp(self):
         """Set up test data."""
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.client = APIClient()
         today = timezone.localdate()
         self.business_day = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
@@ -645,6 +650,7 @@ class LeaveBalanceTransitionTests(TestCase):
     """Balance must follow status transitions: pending -> approved -> rejected -> approved."""
 
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.api = APIClient()
         self.user = User.objects.create_user(username='lv_transition_emp', password='x')
         self.tl = User.objects.create_user(username='lv_transition_tl', password='x', is_staff=True)

@@ -327,8 +327,8 @@ release: `users` 0019, `plugins` 0009/0010, `permissions` 0007 (dependency pinne
 
 ## Verification
 
-Run backend tests on **Python 3.14 / Django 6.1.1** (`py -3.14 manage.py test`): that is
-the production stack (Dockerfile is py3.12 + Django 6.1.1). The default `python` is 3.11 +
+Run backend tests on **Python 3.14 / Django 6.1.4** (`py -3.14 manage.py test`): that is
+the production stack (Dockerfile is py3.12 + Django 6.1.4). The default `python` is 3.11 +
 Django 5.2 and hides Django-6 differences (e.g. `Signal.receivers` tuples are 4-wide).
 
 ```bash

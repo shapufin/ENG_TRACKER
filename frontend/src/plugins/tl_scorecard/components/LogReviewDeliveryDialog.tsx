@@ -3,6 +3,7 @@ import { FieldLabel } from "@/components/ui/FieldLabel";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { currentBusinessDateISO, currentBusinessMonthKey } from "@/lib/date-format-utils";
 import type { ReviewDelivery } from "../types/tlScorecard";
 
 interface LogReviewDeliveryDialogProps {
@@ -20,8 +21,8 @@ interface LogReviewDeliveryDialogProps {
   initial?: ReviewDelivery;
 }
 
-const currentPeriod = () => new Date().toISOString().slice(0, 7);
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const currentPeriod = () => currentBusinessMonthKey();
+const todayIso = () => currentBusinessDateISO();
 
 export const LogReviewDeliveryDialog: React.FC<LogReviewDeliveryDialogProps> = ({
   open,

@@ -39,6 +39,7 @@ import { usePayrollRunScope } from "../hooks/usePayrollRunScope";
 import { AutomatedLifecycleNotice } from "../components/AutomatedLifecycleNotice";
 import { PayrollCalculationInfoDialog } from "../components/PayrollCalculationInfoDialog";
 import { handleApiError } from "@/lib/error-handler";
+import { currentBusinessMonthKey } from "@/lib/date-format-utils";
 import { toast } from "sonner";
 
 const STATUS_VARIANT: Record<PayrollRun["status"], StatusVariant> = {
@@ -69,7 +70,7 @@ export const PayrollRunsPage: React.FC = () => {
   const canManagePayroll = canManage("payroll") && isCompanyScope && canMutateRuns;
   const [createOpen, setCreateOpen] = useState(false);
   const [newYear, setNewYear] = useState<number | null>(null);
-  const [newMonth, setNewMonth] = useState(new Date().getMonth() + 1);
+  const [newMonth, setNewMonth] = useState(() => Number(currentBusinessMonthKey().slice(5, 7)));
 
   // The list defaults to the server's business year, never the browser clock:
   // a viewer in another timezone (or with a wrong machine clock) would open the

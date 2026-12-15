@@ -42,9 +42,11 @@ function Target({ target }: { target: TeamReadinessTarget }) {
   );
 }
 
+// The two cohorts differ on purpose (review F-1a-02): the matrix shows the viewer's own
+// row, the scorecard measures a leader's bench without the leader. Say who is counted.
 const COHORTS = {
-  matrix: "All eligible members, regardless of the filters above.",
-  scorecard: "Readiness cohort (excludes Managers and Line Managers).",
+  matrix: "Everyone in the matrix, you included (not Managers), regardless of the filters above.",
+  scorecard: "Your team only: not you, Managers or Line Managers.",
 } as const;
 
 export function TeamReadinessPanel({ scope = "matrix" }: { scope?: TeamReadiness["scope"] }) {

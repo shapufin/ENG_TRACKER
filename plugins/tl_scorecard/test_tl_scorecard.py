@@ -25,6 +25,11 @@ from .services import (
 )
 from core.utils import timezone_local
 from .viewsets import TLScorecardViewSet
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 
 def _assign_tl_role(user, code='italian_tl'):
@@ -58,6 +63,7 @@ def _overtime(user, submitted_at, approved_at=None, status='approved'):
 
 class TLScorecardServiceTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         self.leader = _make_user('leader_a')
         self.member = _make_user('member_a')
         self.member.profile.italian_tl = self.leader

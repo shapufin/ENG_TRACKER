@@ -13,10 +13,16 @@ from apps.reports.models import AuditLog
 from apps.users.models import ClosedYear, Team
 from apps.users.services import team_lifecycle
 from apps.users.services.approval_periods import clear_closed_year_cache
+from core.utils.clock_testing import pin_clock
+
+# Outcome depends on "today" (closed year, cutoff, rollover, rolling window): pin the
+# app clock to a day the fixtures were written for (review 2026-12-15 F-9-02).
+CLOCK_TODAY = date(2026, 12, 15)
 
 
 class PurgeArchivedTeamsTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
         clear_closed_year_cache()
         self.addCleanup(clear_closed_year_cache)
         self.admin = User.objects.create_user('adm', password='x', is_staff=True)
