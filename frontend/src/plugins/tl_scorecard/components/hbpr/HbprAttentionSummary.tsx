@@ -15,7 +15,7 @@ import { InfoCallout } from "@/components/ui/InfoCallout";
 import { toneSurfaceClass, toneTextClass, type Tone } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
 import type { HbprNeedsAttention } from "../../types/tlScorecard";
-import { plural } from "./hbprMeta";
+import { plural } from "@/lib/plural";
 
 interface Card {
   key: string;

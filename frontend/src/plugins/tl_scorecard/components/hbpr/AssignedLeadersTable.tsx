@@ -17,8 +17,8 @@ import {
   cadenceLabel,
   formatDate,
   nextMeetingSlot,
-  plural,
 } from "./hbprMeta";
+import { plural } from "@/lib/plural";
 
 const EprCell: React.FC<{ label: string; recorded: boolean }> = ({ label, recorded }) => (
   <Badge variant={recorded ? "success" : "warning"} className="whitespace-nowrap">

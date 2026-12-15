@@ -35,6 +35,7 @@ import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { toDays } from "@/pages/admin/hooks/leaveBalanceFilters";
 import { cn } from "@/lib/utils";
 import { toneSurfaceClass } from "@/components/ui/tone";
+import { plural } from "@/lib/plural";
 import type { TeamMemberSummary } from "../../types/tlScorecard";
 import {
   ONE_ON_ONE_STATUS_LABEL,
@@ -61,8 +62,6 @@ interface TeamMemberDetailPanelProps {
   onSkipOneOnOne?: (member: TeamMemberSummary) => void;
   onClearSchedule?: (member: TeamMemberSummary) => void;
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const formatDays = (value: string): string => {
   const days = toDays(value);

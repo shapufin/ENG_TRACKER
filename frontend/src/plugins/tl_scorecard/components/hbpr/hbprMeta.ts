@@ -102,8 +102,6 @@ export const formatDate = (iso: string | null): string =>
       )
     : "—";
 
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /** Sidebar icon + tone per record category (mirrors the TL reference mockup). */
 export const HBPR_RESOURCE_ICONS: Record<HbprRecordResource, { icon: LucideIcon; tone: Tone }> = {
   meetings: { icon: Users, tone: "success" },

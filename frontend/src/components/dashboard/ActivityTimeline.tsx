@@ -1,5 +1,5 @@
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { CheckCircle2, Clock, XCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -31,6 +31,7 @@ const PHONE_VISIBLE = 5;
 
 export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({ items, delay = 0 }) => {
   const [expanded, setExpanded] = React.useState(false);
+  const reduceMotion = useReducedMotion();
   const collapsible = items.length > PHONE_VISIBLE;
   return (
     <GlassCard delay={delay} className="flex flex-col overflow-hidden">
@@ -45,7 +46,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({ items, delay
             return (
               <motion.div
                 key={item.id}
-                initial={{ opacity: 0, x: -8 }}
+                initial={reduceMotion ? false : { opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: delay + i * 0.06, duration: 0.3 }}
                 className={cn(
