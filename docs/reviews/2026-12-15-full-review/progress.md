@@ -1,22 +1,19 @@
 # Progress — 2026-12-15 full review
 
-**Plan:** Phases 0–10 are done. The run is read-only, so nothing is running or blocked inside scope.
+**Review (read-only):** Phases 0–10 done; outputs in this folder.
 
-**Outputs:**
-- `docs/reviews/2026-12-15-full-review/findings.md`
-- `docs/reviews/2026-12-15-full-review/plan.md`
-- `docs/reviews/2026-12-15-full-review/checks.md`
-- `docs/reviews/2026-12-15-full-review/progress.md`
-- `docs/reviews/2026-12-15-full-review/claude-md-proposals.md`
+**Fix pass:** one branch (`docs/full-review-2026-12-15`, worktree `Engineering_tracker-review`), one commit per finding group in the findings.md fix order. No new worktrees or branches. Nothing pushed.
 
-**Decisions:**
-- Used Python 3.12 + Django 6.1.4 (the CI configuration) instead of the `py -3.14` Windows instruction, because the environment is Linux.
-- Ran test suites one at a time after the first full Vitest run was interrupted.
-- Proposed CLAUDE.md rules in a separate file instead of editing CLAUDE.md, because the run is read-only.
+| Group | Findings | State |
+|---|---|---|
+| 1 | F-7-01, F-7-03, F-7-04 | done (gates green, see checks.md) |
+| 2 | F-7-02 | next |
+| 3 | F-9-01, F-9-02 | pending |
+| 4 | F-0-01, F-0-02 | pending |
+| 5 | F-7-05, F-10-02 | pending |
+| 6 | F-10-01, F-10-03 | pending |
+| — | F-1a-01, F-1a-02, F-1d-01 | not touched: product decisions for the owner |
 
-**Open issues:**
-- E2E and PostgreSQL checks are environment-blocked.
-- Full-suite Vitest flakes (F-9-01).
-- Product decisions are needed for F-1a-01, F-1a-02 and F-1d-01.
+**Running:** nothing. **Blocked:** nothing.
 
-**Next action:** Hand `findings.md` to the fixing agent and follow its fix order. After the fixes, re-run the gates listed in `checks.md`, plus E2E on a machine with servers.
+**Next action:** Group 2, F-7-02 keydown guard in `HRPersonnelTable.tsx`.

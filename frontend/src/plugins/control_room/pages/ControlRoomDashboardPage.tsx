@@ -19,7 +19,7 @@
 import React, { useState, useCallback } from "react";
 import { startOfWeek, endOfWeek } from "date-fns";
 import { PageShell } from "@/components/layout/PageShell";
-import { toLocalISODate } from "@/lib/date-format-utils";
+import { currentBusinessMonthRange, toLocalISODate } from "@/lib/date-format-utils";
 import { formatDateCompact } from "../utils/controlRoomFormatters";
 import { useControlRoomMe } from "../hooks/useControlRoomAccess";
 import { useControlRoomDashboard } from "../hooks/useControlRoomDashboard";
@@ -31,19 +31,11 @@ import { CRByTeamView } from "../components/CRByTeamView";
 import { CRByDayView } from "../components/CRByDayView";
 import { CRWeekView } from "../components/CRWeekView";
 
-// Default range = current calendar month (1st → last day). CR users
-// observe standby coverage for their scoped teams; a monthly window is
-// the natural planning horizon and surfaces past shifts immediately.
-// Uses toLocalISODate to avoid UTC timezone shifts that off-by-one the
-// first/last day in positive UTC offsets.
-const startOfMonthISO = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-};
-const endOfMonthISO = () => {
-  const last = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
-  return toLocalISODate(last);
-};
+// Default range = current business (Europe/Tirane) month, 1st → last day.
+// CR users observe standby coverage for their scoped teams; a monthly window
+// is the natural planning horizon and surfaces past shifts immediately.
+const startOfMonthISO = () => currentBusinessMonthRange().from;
+const endOfMonthISO = () => currentBusinessMonthRange().to;
 
 // Current week range (Monday → Sunday). The "This Week" tab always shows
 // the current week regardless of the date range filter.
@@ -192,7 +184,7 @@ export const ControlRoomDashboardPage: React.FC = () => {
       subtitle={`Standby coverage · ${formatDateCompact(dateFrom)} – ${formatDateCompact(dateTo)}`}
       actions={
         dashboard.summaryUpdatedAt > 0 ? (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-muted-foreground text-xs">
             Last refreshed: {new Date(dashboard.summaryUpdatedAt).toLocaleTimeString()}
           </span>
         ) : undefined

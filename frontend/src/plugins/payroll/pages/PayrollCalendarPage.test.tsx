@@ -173,6 +173,27 @@ describe("PayrollCalendarPage", () => {
     });
   });
 
+  it("defaults the month to the Tirane month, not the browser's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 23:30 UTC on Dec 31 is already Jan 1 in Tirane (UTC+1).
+    vi.setSystemTime(new Date("2026-12-31T23:30:00Z"));
+    try {
+      vi.spyOn(payrollService.payrollService, "getWorkCalendars").mockResolvedValue([mockCalendar]);
+      render(
+        <MemoryRouter>
+          <PayrollCalendarPage />
+        </MemoryRouter>,
+        { wrapper }
+      );
+      await waitFor(() => {
+        expect(screen.getByText("AL 2026")).toBeInTheDocument();
+      });
+      expect(screen.getAllByTestId("select")[1]).toHaveValue("1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("renders calendars from API", async () => {
     vi.spyOn(payrollService.payrollService, "getWorkCalendars").mockResolvedValue([mockCalendar]);
     render(

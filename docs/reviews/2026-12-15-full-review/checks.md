@@ -37,3 +37,14 @@ Environment: Linux, Python 3.12.16, Django 6.1.4, Node 22.24.0, SQLite, at `6733
 | 8 | Raw SQL | pass | only a quoted DROP TABLE and `sequence_reset_sql` |
 | 9 | Date-dependent tests pinned | unresolved (risk) | F-9-02 |
 | 10 | Backlog is current | fail | F-10-01 |
+
+## Fix pass (2026-12-15, Windows 11, Node 22, `py -3.14` = Django 6.1.4)
+
+Branch `docs/full-review-2026-12-15` in worktree `Engineering_tracker-review`, one commit per finding group. The dev machine is Europe/Berlin (same offsets as Tirane), so browser-local defects only show under `TZ=UTC` (the CI runner's zone); red runs below use `TZ=UTC`.
+
+| Finding | Requirement | Verdict | Evidence |
+|---|---|---|---|
+| F-7-01 | Dialog defaults period/date to the Tirane day | pass | red (`TZ=UTC`): `defaults the period and date to the Tirane day, not UTC` failed; green after fix in UTC and local TZ |
+| F-7-03 | `buildCurrentMonthDateParams` uses the Tirane month | pass | new `query-date-utils.test.ts`: red under `TZ=UTC` (`date_from: '2026-10-01'`), green after; new `currentBusinessMonthRange` helper red (not a function) then green, incl. leap-year Feb 29 |
+| F-7-04 | Payroll runs/calendar month + CR month range from the business clock | pass | `PayrollCalendarPage.test.tsx` `defaults the month to the Tirane month` red under `TZ=UTC`, green after; `PayrollRunsPage` and `ControlRoomDashboardPage` use the same tested helpers |
+| Group 1 gates | targeted Vitest, `tsc -b`, eslint, prettier, build | pass | 8 files / 73 tests pass in `TZ=UTC` and local; `tsc -b` exit 0; eslint exit 0; prettier clean (ControlRoom was already unformatted at HEAD, one class-order line reformatted); `npm run build` built in 3.40s |

@@ -123,6 +123,14 @@ export function currentBusinessMonthKey(now: Date = new Date()): string {
   return currentBusinessDateISO(now).slice(0, 7);
 }
 
+/** First and last "YYYY-MM-DD" of the current business (Europe/Tirane) month. */
+export function currentBusinessMonthRange(now: Date = new Date()): { from: string; to: string } {
+  const key = currentBusinessMonthKey(now);
+  const [y, m] = key.split("-").map(Number);
+  // Day 0 of the next month is the last day of this one.
+  return { from: `${key}-01`, to: toLocalISODate(new Date(y, m, 0)) };
+}
+
 /** First year the platform holds operational data; reporting pickers never offer an earlier one. */
 export const APP_INCEPTION_YEAR = 2026;
 

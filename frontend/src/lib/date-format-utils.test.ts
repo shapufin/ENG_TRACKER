@@ -7,6 +7,7 @@ import {
   parseLocalDate,
   isPastMonth,
   currentBusinessMonthKey,
+  currentBusinessMonthRange,
   currentBusinessYear,
   currentBusinessDateISO,
   businessToday,
@@ -191,6 +192,22 @@ describe("currentBusinessMonthKey", () => {
     // 23:30 UTC on Oct 31 is already Nov 1 in Tirane (UTC+1).
     expect(currentBusinessMonthKey(new Date("2026-10-31T23:30:00Z"))).toBe("2026-11");
     expect(currentBusinessMonthKey(new Date("2026-10-31T10:00:00Z"))).toBe("2026-10");
+  });
+});
+
+describe("currentBusinessMonthRange", () => {
+  it("spans the whole Tirane month at a month boundary", () => {
+    expect(currentBusinessMonthRange(new Date("2026-10-31T23:30:00Z"))).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
+  });
+
+  it("ends on Feb 29 in a leap year", () => {
+    expect(currentBusinessMonthRange(new Date("2028-02-10T12:00:00Z"))).toEqual({
+      from: "2028-02-01",
+      to: "2028-02-29",
+    });
   });
 });
 
