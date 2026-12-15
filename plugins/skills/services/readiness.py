@@ -191,9 +191,9 @@ def person_readiness(user_id, assignments, as_of):
 
 
 def team_fields(cohort_ids):
-    """Fields with at least one in-scope assignment."""
+    """Active Fields with at least one in-scope assignment (pickers are active-only)."""
     in_cohort = Q(assignments__user_profile__user_id__in=cohort_ids)
-    return Tech.objects.annotate(
+    return Tech.objects.filter(is_active=True).annotate(
         assigned_count=Count('assignments', filter=in_cohort),
     ).filter(assigned_count__gt=0).order_by('name', 'pk')
 
