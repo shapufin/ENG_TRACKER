@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { availableParallelism } from "node:os";
 import { visualizer } from "rollup-plugin-visualizer";
 
 export default defineConfig({
@@ -71,11 +72,13 @@ export default defineConfig({
     // Each file still gets its own VM context, but jsdom is not rebuilt per file: 768 s -> 62 s (audit L7).
     // Tests must not redefine window.location (see src/lib/pageNavigation.ts).
     pool: "vmThreads",
-    // One worker per core oversubscribes the machine: vmThreads recycles a worker with a
-    // full GC that stalls its siblings, so even synchronous tests hit the 5 s timeout.
-    // Half the cores ran the suite green and faster (130 s, 9 timeouts -> 86 s, 0) (F-9-01).
+    // Run mode defaults to one worker per core. On a 16-core dev box that starves workers
+    // (vmThreads recycles one with a full GC that stalls its siblings, so even synchronous
+    // tests hit 5 s): 8 workers ran green and faster (130 s, 9 timeouts -> 86 s, 0) (F-9-01).
+    // Cap the count, never halve it: "50%" left a 4-vCPU CI runner 2 workers, each allowed
+    // half the RAM before recycling (vmMemoryLimit = 1/maxWorkers), and one crashed there.
     // vmForks was tried and rejected: a fork crashed natively on Windows and TZ leaked.
-    maxWorkers: "50%",
+    maxWorkers: Math.min(8, availableParallelism()),
     setupFiles: ["./src/setupTests.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["**/e2e/**", "node_modules/**", "dist/**"],
