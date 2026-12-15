@@ -42,18 +42,26 @@
 | `npx eslint .` (`--max-warnings 0`) | exit 0 (the review had 2 warnings) |
 | `npm run build` | built in 3.17 s |
 | table-header audit | 0 violations / 1093 files |
-| Backend full suite | `Ran 5767 tests OK (skipped=2)` at real time, 2027-06-01 and 2028-01-15 |
+| Backend full suite | `Ran 5767 tests OK (skipped=2)` at real time, 2027-06-01 and 2028-01-15; after the Info fixes `Ran 5769 OK (skipped=2)` |
 | ruff (changed .py) / `check` / `makemigrations --check` | all clean |
 | `check --deploy --settings=config.settings_production` | exit 0 with throwaway env values; 84 drf_spectacular warnings, all from views outside this pass |
+
+## Owner-delegated rulings (applied after "all of them", 2026-12-15)
+
+| Item | Ruling | Commit |
+|---|---|---|
+| CLAUDE.md | the five confirmed rules, condensed into four Hot Invariants bullets | `8cfa1f1c` |
+| F-1d-01 | ticket_kpi uses `has_team_leader_role` everywhere; no behaviour change (both helpers resolve the same way), AST guard added | `e5576a74` |
+| F-1a-01 | the team Field picker lists active Fields only (pickers are active-only, item 30); direct `tech_id` and person readiness unchanged | `1fa3d45d` |
+| F-1a-02 | the two cohorts stay different on purpose; labels now say "Everyone in the matrix, you included (not Managers)" and "Your team only: not you, Managers or Line Managers" | `798f548d` |
 
 ## Still open
 
 | Item | Why |
 |---|---|
-| F-1a-01, F-1a-02, F-1d-01 | product decisions: not touched, as instructed |
 | Older Skills schema warnings (`SkillExportViewSet`, `SkillGapReportViewSet`, `SkillMatrixViewSet`, `get_skill_count`) and the other ~80 drf_spectacular warnings | outside F-0-01; a follow-up if API docs matter |
-| Proposed CLAUDE.md rules | in `claude-md-proposals.md` ("Fix pass" section); waiting for the owner's OK |
 | `TeamManagementPage.tsx` keeps its own `pluralize` | different name and signature; not in F-10-02 |
+| `ticket_kpi` still reads `profile.is_hr` (legacy flag) next to the TL checks | not in F-1d-01; `core.mixins.permissions` has an HR-grant helper for a follow-up |
 
 ## Checks that could not run, or ran differently
 

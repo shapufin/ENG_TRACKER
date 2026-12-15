@@ -12,15 +12,13 @@
 | 4 | F-0-01, F-0-02 | done, `a37b5222` |
 | 5 | F-7-05, F-10-02 | done, `a402f758` |
 | 6 | F-10-01, F-10-03 | done, `8c0c4f5f` |
-| — | F-1a-01, F-1a-02, F-1d-01 | not touched: product decisions for the owner |
+| 7 | F-1d-01, F-1a-01, F-1a-02 (rulings delegated by the owner) | done, `e5576a74`, `1fa3d45d`, `798f548d` |
+| — | CLAUDE.md rules (owner OK) | done, `8cfa1f1c` |
 
 **Running:** nothing. All servers and test runners this pass started are stopped; ports 8000 and 5173 are free.
 
-**Blocked (owner decisions):**
-- Push the branch and open the PR (one PR with these commits, or split per group).
-- OK for the proposed CLAUDE.md rules (`claude-md-proposals.md`, "Fix pass" section).
-- Rulings on F-1a-01, F-1a-02 and F-1d-01.
+**Blocked:** nothing. Owner approved push, one PR, the CLAUDE.md rules, and delegated the three Info rulings.
 
 **Machine note:** Windows WMI is wedged (`platform.machine()` hangs); run an elevated `Restart-Service winmgmt -Force` or reboot before the next `manage.py` session.
 
-**Next action:** owner review, then push/PR on approval. Run CI (coverage on Linux) and the Playwright suite once a PR exists.
+**Next action:** push the branch, open one PR, watch CI (coverage on Linux). The Playwright suite stays to run once the PR exists.
