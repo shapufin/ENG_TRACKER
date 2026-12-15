@@ -31,7 +31,7 @@ The refactoring incorporates the visual hierarchy, density options, sidebar coll
 
 ### Production Application (`Engineering_tracker`)
 
-- **Backend (Django 6.1.1 + Python 3.14)**:
+- **Backend (Django 6.1.4 + Python 3.14)**:
   ```powershell
   py -3.14 manage.py runserver 127.0.0.1:8000
   ```

@@ -203,7 +203,7 @@ cd frontend && npx tsc --noEmit && npx vitest run && npm run build
 
 **Standing simulation gates (run with the backend suite):** `plugins/payroll/tests/test_year_2027_simulation.py` (clock moved through the year change), `plugins/payroll/tests/test_year_start_simulation.py`, `apps/leave_management/test_balance_reconciliation.py`, `apps/reports/test_export_integrity.py` (reports, CSVs, dashboards, analytics export), `plugins/payroll/tests/test_export_totals.py` (payroll Excel/PDF and carried-over entries), `plugins/year_close/test_year_close.py::YearCloseDressRehearsalTests` (a realistic year closes, freezes and survives a reopen). A change to leave, holidays, payroll, reports or the year rollover must keep them green; a bug they find gets a regression test first.
 
-Dev uses `py -3.14`; the production image and CI run Python 3.12 + Django 6.1.1. The default `python` is 3.11 + Django 5.2 and hides Django-6 differences, so use `py -3.14` for Django commands.
+Dev uses `py -3.14`; the production image and CI run Python 3.12 + Django 6.1.4. The default `python` is 3.11 + Django 5.2 and hides Django-6 differences, so use `py -3.14` for Django commands.
 
 ## graphify
 
