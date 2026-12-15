@@ -21,4 +21,4 @@
 
 **Machine note:** Windows WMI is wedged (`platform.machine()` hangs); run an elevated `Restart-Service winmgmt -Force` or reboot before the next `manage.py` session.
 
-**Next action:** push the branch, open one PR, watch CI (coverage on Linux). The Playwright suite stays to run once the PR exists.
+**Next action:** owner decides on merging PR #424. CI is green except two pre-existing PDF e2e specs (no PDF renderer in the e2e job; they fail on `main` too). Fix that in a separate PR: a Gotenberg service in the e2e job, or `page.route` stubs.

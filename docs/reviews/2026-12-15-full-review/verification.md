@@ -63,6 +63,12 @@
 | `TeamManagementPage.tsx` keeps its own `pluralize` | different name and signature; not in F-10-02 |
 | `ticket_kpi` still reads `profile.is_hr` (legacy flag) next to the TL checks | not in F-1d-01; `core.mixins.permissions` has an HR-grant helper for a follow-up |
 
+## CI on PR #424 (`b6b30bdd`)
+
+- Pass: Backend, Backend (PostgreSQL 16), Frontend (Vitest with coverage), e2e shards 2/4 and 4/4, Docker build, image smoke, deploy config, Trivy, security scan.
+- The first push (`2a6babbb`) failed Frontend because of this pass: `maxWorkers: '50%'` gave the 4-vCPU runner 2 workers and one crashed. Fixed by capping at 8 (`b6b30bdd`).
+- Fail, pre-existing on `main`: e2e shard 1/4 `admin-dashboard.spec.ts:134` and shard 3/4 `role-workflows.spec.ts:613`. Both are PDF downloads that get 503 because the e2e job runs no PDF renderer (since `4ba02ca8`). The PR comments list the follow-up options.
+
 ## Checks that could not run, or ran differently
 
 - **Playwright e2e suite: NOT RUN.** A targeted browser pass ran instead. A local, uncommitted script drove the real app (Vite + Django on a fresh `db.e2e.sqlite3` seeded with `seed_e2e_data`, `prepare_e2e_db`, `seed_payroll_calendar` and two dummy overtime rows) and clicked each changed path (6/6 PASS, see above). The machine sits in CET, so the browser shows correct wiring; the timezone bug itself is proven by the `TZ=UTC` unit tests.
