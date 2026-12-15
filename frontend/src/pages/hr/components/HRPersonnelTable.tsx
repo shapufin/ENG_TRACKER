@@ -17,6 +17,7 @@ import {
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { toneTextClass } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
+import { shouldIgnoreNavigationKey } from "@/lib/keyboard";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import type { DetailedUserReport } from "@/services/reportService";
 
@@ -100,6 +101,7 @@ const HRPersonnelDetailPanel: React.FC<{
 }> = ({ user: u, index, total, onPrev, onNext, onClose }) => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (shouldIgnoreNavigationKey(e)) return;
       if (e.key === "ArrowUp") {
         e.preventDefault();
         onPrev();
