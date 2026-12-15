@@ -65,6 +65,13 @@ function open(fields = [{ id: 2, name: "Infrastructure", code: "INFRA", assigned
 beforeEach(() => vi.restoreAllMocks());
 
 describe("TeamReadinessPanel", () => {
+  it("says the matrix cohort counts the viewer and leaves Managers out", async () => {
+    open();
+    expect(
+      await screen.findByText(/Everyone in the matrix, you included \(not Managers\)/)
+    ).toBeInTheDocument();
+  });
+
   it("starts on the first Field and shows bench, coverage and distribution", async () => {
     open();
     expect(await screen.findByText("1 of 2 ready (50%)")).toBeInTheDocument();
