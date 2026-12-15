@@ -6,7 +6,7 @@
 4. **New DRF viewsets:** A viewset with no `serializer_class` must carry `@extend_schema(responses=...)`. `SerializerMethodField` getters need return type hints. The deploy check must not add new drf_spectacular warnings. *Source: F-0-01.*
 5. **Vitest flakes:** Page-level suites that render full pages must pass in the full run on a loaded runner. When a test only times out in the full suite, record it in the PR, as the Flaky-test rule says. *Source: F-9-01.*
 
-## Fix pass: proposed CLAUDE.md diff (awaiting owner OK, NOT applied)
+## Fix pass: proposed CLAUDE.md diff (owner approved 2026-12-15; applied in condensed form to CLAUDE.md Hot Invariants)
 
 Rules 1–5 above were each confirmed by a fix. Proposed as one change to the **Hot Invariants** list in `CLAUDE.md`. Each bullet points at the code that now carries the rule:
 
