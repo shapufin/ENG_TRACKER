@@ -11,6 +11,7 @@ export const ERROR_CODES = {
   VALIDATION_OVERLAPPING_REQUEST: "VALIDATION_OVERLAPPING_REQUEST",
   VALIDATION_HOURS_EXCEEDED: "VALIDATION_HOURS_EXCEEDED",
   VALIDATION_HOURS_REQUIRED: "VALIDATION_HOURS_REQUIRED",
+  VALIDATION_TIME_OVERLAP: "VALIDATION_TIME_OVERLAP",
   VALIDATION_INVALID_EMAIL: "VALIDATION_INVALID_EMAIL",
   VALIDATION_PASSWORD_TOO_SHORT: "VALIDATION_PASSWORD_TOO_SHORT",
   VALIDATION_USERNAME_EXISTS: "VALIDATION_USERNAME_EXISTS",
@@ -67,6 +68,11 @@ export const ERROR_MESSAGES: Record<string, { title: string; message: string; ac
     title: "Hours Limit Exceeded",
     message: "Hours cannot exceed 24 in a single day.",
     action: "Please enter a valid number of hours (1-24).",
+  },
+  [ERROR_CODES.VALIDATION_TIME_OVERLAP]: {
+    title: "Time Overlap",
+    message: "This time range overlaps an existing entry.",
+    action: "Change the start or end time.",
   },
   [ERROR_CODES.VALIDATION_HOURS_REQUIRED]: {
     title: "Hours Required",

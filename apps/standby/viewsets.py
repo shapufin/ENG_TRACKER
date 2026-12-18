@@ -210,7 +210,7 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
     def check_object_permissions(self, request, obj):
         super().check_object_permissions(request, obj)
         if (
-            self.action in {'update', 'partial_update'}
+            self.action in {'update', 'partial_update', 'make_full_day'}
             and obj.user_id != request.user.id
             and not (request.user.is_staff or request.user.is_superuser)
         ):
@@ -263,6 +263,89 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
         if client_ids is not None:
             instance.clients.set(client_ids)
         self.invalidate_related_cache()
+
+    def _ensure_may_merge(self, user, block):
+        """A merge edits one block and removes the others, so both lock rules apply."""
+        self._assert_year_open(block)
+        locked_period = self._is_approval_period_locked(block) or self._is_month_locked(block)
+        removal_locked = not user.is_superuser and not self._is_pending(block)
+        edit_locked = not (user.is_staff or user.is_superuser)
+        if locked_period and (removal_locked or edit_locked):
+            raise PermissionDenied('This day is in a finalized or past period and cannot be changed.')
+
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def make_full_day(self, request, pk=None):
+        """Turn the day's standby blocks into one 00:00-00:00 (24h) block.
+
+        Stretching the blocks instead would not do: each rounds up to whole
+        hours on its own, so two of them can add up to 25.
+        """
+        from datetime import date as date_type, time
+        from rest_framework.exceptions import ValidationError
+        from core.utils.time_overlap import find_overlapping_entry
+
+        target = self.get_object()
+        if target.status == 'rejected':
+            raise ValidationError('A rejected entry cannot be made into a full day.')
+        lock_person(target.user_id)
+        blocks = list(
+            StandbyLog.objects.select_for_update()
+            .filter(user_id=target.user_id, date=target.date)
+            .exclude(status='rejected')
+            .order_by('start_time', 'pk')
+        )
+        midnight = time(0)
+        if len(blocks) == 1 and blocks[0].start_time == blocks[0].end_time == midnight:
+            raise ValidationError('This day is already 24 hours.')
+        for block in blocks:
+            self._ensure_may_merge(request.user, block)
+            self._ensure_not_in_finalized_payroll(block)
+            times = block.start_time, block.end_time
+            if all(t is not None for t in times) and midnight != times[1] <= times[0]:
+                raise ValidationError(
+                    'A block on this day runs past midnight. Edit it to end at 00:00 first.'
+                )
+
+        # The latest processing period wins, so late hours never move to an earlier month.
+        keeper = max(blocks, key=lambda b: b.requested_processing_period or date_type.min)
+        others = [b for b in blocks if b.pk != keeper.pk]
+        overlap = find_overlapping_entry(
+            StandbyLog.objects.exclude(pk__in=[b.pk for b in blocks]),
+            target.user_id, target.date, midnight, midnight,
+        )
+        if overlap:
+            raise ValidationError(
+                f'Time range overlaps an existing standby entry on {overlap.date} '
+                f'({overlap.start_time}–{overlap.end_time}).'
+            )
+        try:
+            from plugins.payroll.models import PayrollRunEntry
+        except ImportError:
+            PayrollRunEntry = None
+        if others and PayrollRunEntry is not None and PayrollRunEntry.objects.filter(
+            source_kind='standby', source_id__in=[b.pk for b in others],
+        ).exists():
+            raise ValidationError(
+                'A block on this day is in a payroll run. Remove it from the run first.'
+            )
+
+        def joined(field):
+            return '; '.join(dict.fromkeys(filter(None, (getattr(b, field) for b in blocks))))
+
+        keeper.description, keeper.evidence = joined('description'), joined('evidence')
+        client_ids = {c for b in blocks for c in b.clients.values_list('pk', flat=True)}
+        if any(b.status != 'pending' for b in blocks):  # changed decided hours are resubmitted
+            keeper.status, keeper.approved_by, keeper.approved_at = 'pending', None, None
+            keeper.rejection_reason, keeper.submitted_at = '', timezone.now()
+        for block in others:
+            block._skip_notifications = True
+            block.delete()
+        keeper.start_time = keeper.end_time = midnight
+        keeper.save()
+        keeper.clients.set(client_ids)
+        self.invalidate_related_cache()
+        return Response(StandbyLogSerializer(keeper).data)
 
     def perform_destroy(self, instance):
         """Block deletion if referenced by a PayrollRunEntry.

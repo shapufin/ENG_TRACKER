@@ -113,6 +113,11 @@ export const useStandbyQueries = (options: UseStandbyQueriesOptions) => {
     }),
   });
 
+  const fullDayMutation = useMutation({
+    mutationFn: (id: number) => standbyService.makeFullDay(id),
+    ...createUpdateHandlers(refetchStandbyData, "Standby"),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: standbyService.deleteLog,
     ...createDeleteHandlers(refetchStandbyData, "Standby", {
@@ -178,6 +183,7 @@ export const useStandbyQueries = (options: UseStandbyQueriesOptions) => {
     createMutation,
     updateMutation,
     deleteMutation,
+    fullDayMutation,
     approveMutation,
     rejectMutation,
     createWeeklyMutation,

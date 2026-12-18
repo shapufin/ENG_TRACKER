@@ -11,7 +11,8 @@ import { RecordDetailModal } from "@/components/team/RecordDetailModal";
 import { usePhoneRecordDetail } from "@/components/team/usePhoneRecordDetail";
 import { useBulkOperations } from "@/hooks/useBulkOperations";
 import { toast } from "sonner";
-import { isPastMonth } from "@/lib/date-format-utils";
+import { formatDateDDMMYYYY, isPastMonth } from "@/lib/date-format-utils";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useStandbyForm } from "./hooks/useStandbyForm";
 import { useStandbyColumns } from "./hooks/useStandbyColumns";
 import { StandbyFormDialog } from "./components/StandbyFormDialog";
@@ -109,6 +110,7 @@ export const StandbyPage: React.FC = () => {
     createMutation,
     updateMutation,
     deleteMutation,
+    fullDayMutation,
     approveMutation,
     rejectMutation,
     createWeeklyMutation,
@@ -201,6 +203,8 @@ export const StandbyPage: React.FC = () => {
     [openDelete]
   );
 
+  const [fullDayLog, setFullDayLog] = useState<StandbyLog | null>(null);
+
   const columns = useStandbyColumns(
     canViewTeamData,
     canApprove,
@@ -210,7 +214,8 @@ export const StandbyPage: React.FC = () => {
     handleLeafDelete,
     isAdmin,
     isSuperuser,
-    detail.openRecord
+    detail.openRecord,
+    setFullDayLog
   );
 
   const clearSelection = useCallback(() => setRowSelection({}), [setRowSelection]);
@@ -534,6 +539,26 @@ export const StandbyPage: React.FC = () => {
         onPatchWeeklyForm={patchWeeklyForm}
         onUpdatePreviewRow={updatePreviewRow}
         onResetPreviewRow={resetPreviewRow}
+      />
+
+      <ConfirmDialog
+        open={fullDayLog !== null}
+        onOpenChange={(open) => {
+          if (!open) setFullDayLog(null);
+        }}
+        title="Make this day 24h?"
+        description={
+          fullDayLog
+            ? `All standby blocks on ${formatDateDDMMYYYY(fullDayLog.date)} become one 00:00–00:00 block (24h). Approved hours go back to pending.`
+            : ""
+        }
+        confirmLabel="Make 24h"
+        isConfirming={fullDayMutation.isPending}
+        onConfirm={() => {
+          if (fullDayLog) {
+            fullDayMutation.mutate(fullDayLog.id, { onSettled: () => setFullDayLog(null) });
+          }
+        }}
       />
 
       <HoursLogConfirmDialogs

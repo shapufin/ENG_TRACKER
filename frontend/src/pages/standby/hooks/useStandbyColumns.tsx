@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { CalendarClock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
 import { DescriptionColumn } from "@/components/admin/DescriptionColumn";
@@ -9,6 +10,12 @@ import { isPastMonth } from "@/lib/date-format-utils";
 import type { StandbyLog } from "@/types";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 
+/** A 00:00-00:00 block is already a full day; rejected and locked rows cannot change. */
+const canFillDay = (log: StandbyLog, isAdmin: boolean) =>
+  log.status !== "rejected" &&
+  !(log.start_time?.startsWith("00:00") && log.end_time?.startsWith("00:00")) &&
+  (isAdmin || !isPastMonth(log.date));
+
 export const useStandbyColumns = (
   canViewTeamData: boolean,
   canApprove: boolean,
@@ -18,7 +25,8 @@ export const useStandbyColumns = (
   onDelete: (id: number) => void,
   isAdmin = false,
   isSuperuser = false,
-  onView?: (log: StandbyLog) => void
+  onView?: (log: StandbyLog) => void,
+  onFullDay?: (log: StandbyLog) => void
 ): AppColumnDef<StandbyLog>[] =>
   useMemo(
     () => [
@@ -98,8 +106,20 @@ export const useStandbyColumns = (
           onView,
           canEdit: (row) => isAdmin || !isPastMonth(row.date),
           canDelete: (row) => isSuperuser || row.status === "pending" || !isPastMonth(row.date),
+          extraActions: (row) =>
+            onFullDay && canFillDay(row, isAdmin)
+              ? [
+                  {
+                    label: `Make 24h ${row.id}`,
+                    tooltip: "Make this day 24h",
+                    icon: CalendarClock,
+                    alwaysVisible: true,
+                    onClick: () => onFullDay(row),
+                  },
+                ]
+              : [],
         }),
-        size: 108,
+        size: 140,
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
@@ -113,5 +133,6 @@ export const useStandbyColumns = (
       isAdmin,
       isSuperuser,
       onView,
+      onFullDay,
     ]
   );
