@@ -68,6 +68,7 @@ vi.mock("@/hooks/useStandbyQueries", () => ({
     createMutation: { mutate: vi.fn(), isPending: false },
     updateMutation: { mutate: vi.fn(), isPending: false },
     deleteMutation: { mutate: vi.fn(), isPending: false },
+    fullDayMutation: { mutate: vi.fn(), isPending: false },
     approveMutation: { mutate: mockApproveMutate, isPending: false },
     rejectMutation: { mutate: vi.fn(), isPending: false },
     createWeeklyMutation: { mutate: vi.fn(), isPending: false },

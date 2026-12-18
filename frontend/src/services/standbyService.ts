@@ -104,6 +104,14 @@ export const standbyService = {
     return data;
   },
 
+  /** Turns that day's blocks into one 00:00-00:00 (24h) block. */
+  async makeFullDay(id: number): Promise<StandbyLog> {
+    const { data } = await api.post<StandbyLog>(
+      `/standby/logs/${id}/make_full_day/?ignore_date_filter=true`
+    );
+    return data;
+  },
+
   async deleteLog(id: number): Promise<void> {
     // ignore_date_filter bypasses PersonalOnlyFilterMixin's current-month
     // default so past-month pending records (e.g. carried-over) can be

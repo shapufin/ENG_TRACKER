@@ -32,6 +32,7 @@ const VALIDATION_PATTERNS: ErrorPattern[] = [
     patterns: ["Insufficient leave balance", "insufficient leave balance"],
     errorCode: ERROR_CODES.VALIDATION_INSUFFICIENT_BALANCE,
   },
+  { patterns: ["Time range overlaps"], errorCode: ERROR_CODES.VALIDATION_TIME_OVERLAP },
   {
     patterns: ["Hours cannot exceed 24", "hours cannot exceed 24"],
     errorCode: ERROR_CODES.VALIDATION_HOURS_EXCEEDED,

@@ -68,6 +68,8 @@ export const createCrudActionsColumn = <T extends WithIdAndStatus>(config: {
   onView?: (row: T) => void;
   canEdit?: (row: T) => boolean;
   canDelete?: (row: T) => boolean;
+  /** Page-specific actions, shown before edit and delete. */
+  extraActions?: (row: T) => RowAction[];
 }): AppColumnDef<T> => ({
   id: "actions",
   header: "Actions",
@@ -103,6 +105,7 @@ export const createCrudActionsColumn = <T extends WithIdAndStatus>(config: {
       );
     }
     actions.push(
+      ...(config.extraActions?.(row.original) ?? []),
       {
         label: `Edit ${id}`,
         icon: Pencil,
