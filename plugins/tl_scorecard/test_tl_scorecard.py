@@ -66,6 +66,10 @@ class TLScorecardServiceTests(TestCase):
         self.addCleanup(pin_clock(CLOCK_TODAY))
         self.leader = _make_user('leader_a')
         self.member = _make_user('member_a')
+        # date_joined's model default ignores pin_clock; left real, the member
+        # becomes a January 2027 onboarding joiner from mid-December on.
+        self.member.date_joined = timezone.now()
+        self.member.save(update_fields=['date_joined'])
         self.member.profile.italian_tl = self.leader
         self.member.profile.save()
         self.month = timezone.now().replace(day=15, hour=12, minute=0, second=0, microsecond=0)
