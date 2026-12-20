@@ -6,16 +6,18 @@ item 64) — never hand-rolled FK queries.
 """
 from django.contrib.auth.models import User
 
+from apps.users.services.pm_scope import get_pm_scope, is_pm
 from apps.users.services.team_leaders import italian_tl_user_ids
 from core.mixins.permissions import is_hr_only
 
 
-def visible_user_ids(user):
+def visible_user_ids(user, *, include_pm=True):
     """Return the set of user IDs whose skill data ``user`` may see.
 
     - Admin/superuser: all active users
     - HR (profile.is_hr): all active users
     - TL (profile.is_team_leader): active get_team_member_ids() + self
+    - Project Manager (read-only): paired Line Managers & their active teams + self
     - Employee: {self}
     """
     if user.is_superuser or user.is_staff:
@@ -27,18 +29,19 @@ def visible_user_ids(user):
         return set(
             User.objects.filter(is_active=True).values_list('id', flat=True)
         )
+    ids = {user.id}
     if profile is not None and profile.is_team_leader:
         # Deactivation keeps the leader links, so ``get_team_member_ids()``
         # still returns inactive reports. Admin and HR scopes are active-only;
         # a leader must see the same cohort for the same team.
-        ids = set(
+        ids |= set(
             User.objects.filter(
                 is_active=True, id__in=profile.get_team_member_ids()
             ).values_list('id', flat=True)
         )
-        ids.add(user.id)
-        return ids
-    return {user.id}
+    if include_pm and is_pm(user):
+        ids |= get_pm_scope(user).all_visible_user_ids
+    return ids
 
 
 def matrix_user_ids(user):

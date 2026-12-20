@@ -68,19 +68,29 @@ def italian_tl_user_ids(among=None):
     )
 
 
-def albanian_tl_user_ids(among=None):
+def albanian_tl_user_ids(among=None, *, include_linked=False):
     """Ids of Line Managers (``role_codes`` holds ``albanian_tl``), optionally
-    limited to ``among`` so a roster check never scans every profile."""
+    limited to ``among`` so a roster check never scans every profile.
+    ``include_linked`` also follows the profile's link-derived definition.
+    """
     from apps.users.models.core import UserProfile
 
     profiles = UserProfile.objects.all()
+    if among is not None and include_linked:
+        among = set(among)
     if among is not None:
         profiles = profiles.filter(user_id__in=among)
-    return {
+    ids = {
         user_id
         for user_id, codes in profiles.values_list('user_id', 'role_codes')
         if 'albanian_tl' in (codes or [])
     }
+    if include_linked:
+        linked = User.objects.filter(albanian_team_members__isnull=False)
+        if among is not None:
+            linked = linked.filter(pk__in=among)
+        ids.update(linked.values_list('pk', flat=True))
+    return ids
 
 
 def managed_member_ids_bulk(leader_ids, *, active_only: bool = False) -> dict[int, set[int]]:

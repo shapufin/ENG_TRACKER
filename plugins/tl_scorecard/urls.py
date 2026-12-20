@@ -19,9 +19,11 @@ from .viewsets import (
 )
 from .viewsets_hbpr import HbprViewSet
 from .viewsets_my_records import MyRecordsViewSet
+from .viewsets_pm import PmScorecardViewSet
 
 router = DefaultRouter()
 router.register(r'hbpr', HbprViewSet, basename='tl-scorecard-hbpr')
+router.register(r'pm', PmScorecardViewSet, basename='tl-scorecard-pm')
 router.register(r'my-records', MyRecordsViewSet, basename='tl-scorecard-my-records')
 router.register(r'', TLScorecardViewSet, basename='tl-scorecard')
 router.register(r'meetings', MeetingViewSet, basename='tl-scorecard-meeting')

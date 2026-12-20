@@ -30,6 +30,7 @@ from core.mixins.permissions import PluginPermissionMixin, is_hr_only
 from core.pagination import StandardResultsPagination
 from apps.plugins.models import Plugin
 from apps.users.models import Tech, TechLevel, UserTech
+from apps.users.services.pm_scope import is_pm
 from apps.users.services.team_leaders import albanian_tl_user_ids, italian_tl_user_ids
 
 from .models import (
@@ -341,6 +342,12 @@ class UserSkillViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
             return UserSkillUpdateSerializer
         return UserSkillSerializer
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        if is_pm(self.request.user):
+            context['notes_visible_user_ids'] = visible_user_ids(self.request.user, include_pm=False)
+        return context
+
     def get_queryset(self):
         qs = super().get_queryset()
         user = self.request.user
@@ -559,7 +566,8 @@ class SkillExportViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         visible = matrix_user_ids(request.user)
         category_code = request.query_params.get('category')
         search = request.query_params.get('search')
-        return export_matrix_csv(visible, category_code, search=search)
+        notes_visible = visible_user_ids(request.user, include_pm=False) if is_pm(request.user) else None
+        return export_matrix_csv(visible, category_code, search=search, notes_visible_user_ids=notes_visible)
 
     @action(detail=False, methods=['get'], url_path='export-xlsx')
     def export_xlsx(self, request):

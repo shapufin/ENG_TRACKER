@@ -63,12 +63,12 @@ OWNER_KEYS = {
     'team_leader', 'team_leader_id', 'leader', 'leader_id', 'organizer', 'organizer_id',
     'generated_by', 'generated_by_id', 'respondent', 'tl', 'tl_id', 'recorded_by',
     'flagged_by', 'nominated_by', 'albanian_tl', 'italian_tl', 'hbpr', 'created_by',
-    'approved_by',
+    'approved_by', 'person_id', 'line_manager_id', 'line_manager_ids',
 }
 # Keys that name someone's team leader: an employee may see their own leader there.
 LEADER_KEYS = {
     'team_leader', 'team_leader_id', 'leader', 'leader_id', 'albanian_tl', 'italian_tl',
-    'tl', 'tl_id',
+    'tl', 'tl_id', 'line_manager_id', 'line_manager_ids',
 }
 # Routes that expose the employee's own leader (profile, org chart), also by name.
 OWN_LEADER_ROUTES = {
@@ -82,7 +82,7 @@ SKIPPED_PREFIXES = ('/api/schema/', '/api/docs/', '/api/redoc/', '/api/auth/')
 # Nested team objects describe a team (reference data), not a row owner.
 NESTED_REFERENCE_KEYS = {'team', 'teams', 'teams_detail', 'primary_team', 'led_teams'}
 # Routes whose row ``id`` is itself a user id.
-ID_IS_USER_ROUTES = {'/api/users/users/', '/api/users/users/me/'}
+ID_IS_USER_ROUTES = {'/api/users/users/', '/api/users/users/me/', '/api/users/pm-workspace/line-managers/'}
 
 # Rows with no owner key: shared reference data, justified one by one.
 REFERENCE_ROUTES = {
@@ -130,6 +130,30 @@ WIDENED_ROUTES = {
     '/api/leave-management/requests/pm_requests/': (
         "a Project Manager's queue: the leave of the Line Managers paired with them today "
         '(owner ruling R5, PR3); everyone else gets 403'),
+    '/api/users/pm-workspace/line-managers/': (
+        'PM workspace: paired Line Managers today (owner ruling 2026-12-18, PM_MOCKUP); '
+        'everyone else gets 403'),
+    '/api/users/pm-workspace/leave/': (
+        'PM workspace: leave window for paired Line Managers and their active team members '
+        '(employee reasons redacted; owner ruling 2026-12-18); everyone else gets 403'),
+    '/api/plugins/tl_scorecard/pm/overview/': (
+        'PM Scorecard overview: paired Line Managers and governance signal counts '
+        '(owner ruling 2026-12-18); everyone else gets 403'),
+    '/api/plugins/tl_scorecard/pm/records/': (
+        'PM Scorecard records explorer: 6 governance kinds with private notes excluded '
+        'and EPR omitted (owner ruling 2026-12-18); everyone else gets 403'),
+    '/api/plugins/skills/user-skills/': (
+        'PM reads paired Line Managers and active team skills read-only '
+        '(owner ruling 2026-12-18, PM_MOCKUP); can_edit_user_skill remains False'),
+    '/api/plugins/skills/history/': (
+        'PM reads paired Line Managers and active team skill history read-only '
+        '(owner ruling 2026-12-18, PM_MOCKUP)'),
+    '/api/plugins/skills/matrix/matrix/': (
+        'PM reads paired Line Managers and active team skills matrix read-only '
+        '(owner ruling 2026-12-18, PM_MOCKUP)'),
+    '/api/plugins/skills/export/export/': (
+        'PM exports paired Line Managers and active team skills matrix read-only '
+        '(owner ruling 2026-12-18, PM_MOCKUP)'),
     '/api/users/users/albanian_team_leaders/': (
         "a team leader's name is not confidential (register S-4 / M-2 ruling); the list is "
         'for staff, HR and TLs only (employees, HBPR-only and CR-only get 403); staff and HR '
@@ -161,6 +185,14 @@ WIDENED_EXTRA = {
     '/api/plugins/notifications/notifications/': {'PM': ('tl_a',)},
     '/api/plugins/organigrama/tree/': {'HBPR': ('pm',)},
     '/api/leave-management/requests/pm_requests/': {'PM': ('tl_a',)},
+    '/api/users/pm-workspace/line-managers/': {'PM': ('tl_a',)},
+    '/api/users/pm-workspace/leave/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/tl_scorecard/pm/overview/': {'PM': ('tl_a',)},
+    '/api/plugins/tl_scorecard/pm/records/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/skills/user-skills/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/skills/history/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/skills/matrix/matrix/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/skills/export/export/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/users/users/albanian_team_leaders/': {'TL_A': ('tl_b',)},
     '/api/users/users/italian_team_leaders/': {'TL_A': ('tl_b',)},
     '/api/users/users/eligible_for_control_room/': {
@@ -326,9 +358,11 @@ def collect_owner_hits(payload, usernames, path='$'):
                 if owner is not None:
                     hits.setdefault(owner, []).append((f'{path}.{key} (parent owner)', key))
             if key in OWNER_KEYS:
-                owner = _user_id(value, usernames)
-                if owner is not None:
-                    hits.setdefault(owner, []).append((f'{path}.{key}', key))
+                values = value if key == 'line_manager_ids' and isinstance(value, list) else [value]
+                for item in values:
+                    owner = _user_id(item, usernames)
+                    if owner is not None:
+                        hits.setdefault(owner, []).append((f'{path}.{key}', key))
             if isinstance(value, (dict, list)) and key not in NESTED_REFERENCE_KEYS:
                 _merge(hits, collect_owner_hits(value, usernames, f'{path}.{key}'))
     return hits
@@ -369,6 +403,9 @@ def route_variants(cls, url):
     year = business_today().year
     leaders = [{'leader_id': cls.tl_a.id}, {'leader_id': cls.tl_b.id}]
     return {
+        '/api/users/pm-workspace/leave/': [{
+            'from': (business_today() - timedelta(days=7)).isoformat(), 'to': business_today().isoformat(),
+        }],
         '/api/plugins/engagement/metrics/export/': [{'month': month}],
         '/api/plugins/ticket_kpi/dashboard/categories/': [{'month': month}],
         '/api/plugins/ticket_kpi/dashboard/monthly_summary/': [{'month': month}],
@@ -674,6 +711,13 @@ class WalkerCatchesAnUnscopedRouteTests(TestCase):
                 self.assertEqual(
                     find_leaks(self.a1, '/api/leaky-keys/', {self.a1.id}, {'key': key}),
                     {self.b1.id})
+
+    def test_pm_owner_keys_include_scalar_and_list_ids(self):
+        for key in ('person_id', 'line_manager_id', 'line_manager_ids'):
+            value = [self.b1.id] if key.endswith('_ids') else self.b1.id
+            with self.subTest(key=key):
+                hits = collect_owner_hits({key: value}, {self.b1.username: self.b1.id})
+                self.assertIn(self.b1.id, hits)
 
     def test_an_employee_may_see_their_leader_only_under_a_leader_key(self):
         url = '/api/leaky-keys/'

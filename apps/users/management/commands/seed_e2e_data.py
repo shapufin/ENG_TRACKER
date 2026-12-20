@@ -105,6 +105,13 @@ E2E_USERS = [
         "last_name": "HBPR",
         "extra_roles": ["hbpr"],
     },
+    {
+        "username": "e2e_pm",
+        "email": "e2e_pm@example.com",
+        "first_name": "E2E",
+        "last_name": "ProjectManager",
+        "extra_roles": ["project_manager"],
+    },
 ]
 
 E2E_TEAM = {"name": "E2E Test Team", "code": "E2E_TEAM"}
@@ -126,6 +133,9 @@ class Command(BaseCommand):
         # Idempotent, so the fixture works whether or not the role migration ran.
         Role.objects.get_or_create(
             code="hbpr", defaults={"name": "HR Business Partner (Italy)"}
+        )
+        Role.objects.get_or_create(
+            code="project_manager", defaults={"name": "Project Manager"}
         )
         users = {}
         for cfg in E2E_USERS:
@@ -237,6 +247,18 @@ class Command(BaseCommand):
                 albanian_tl=users["e2e_tl_b"],
                 cadence="weekly",
                 effective_from=date(business_today().year - 1, 1, 1),
+            )
+
+        from apps.users.models.pm import PmLineManagerAssignment
+
+        if not PmLineManagerAssignment.objects.filter(
+            line_manager=users["e2e_tl_b"], effective_to__isnull=True
+        ).exists():
+            PmLineManagerAssignment.objects.create(
+                project_manager=users["e2e_pm"],
+                line_manager=users["e2e_tl_b"],
+                effective_from=date(business_today().year - 1, 1, 1),
+                assigned_by=users["e2e_admin"],
             )
 
         client, client_created = Client.objects.get_or_create(

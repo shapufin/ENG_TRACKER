@@ -1,22 +1,42 @@
-"""Who a Project Manager covers (spec 2026-11-23 §3.4, rulings R1, R6).
+"""Live scope for paired Line Managers and their eligible employee subjects.
 
-Live queries, never cached. A PM reaches Line Managers only: these helpers are
-never called from ``get_team_member_ids()`` and never widen the overtime/standby
+These helpers never widen ``get_team_member_ids()`` or the overtime/standby
 owner rule. A past day is answered with that day's pairings.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date
 
 from django.contrib.auth import get_user_model
 
-from apps.permissions.services.role_service import users_with_role_q
+from apps.permissions.services.role_service import has_role, users_with_role_q
 from apps.users.models import PmLineManagerAssignment
 from apps.users.services.pm_assignments import in_effect_q
+from apps.users.services.team_leaders import albanian_tl_user_ids, italian_tl_user_ids, managed_member_ids_bulk
 
 User = get_user_model()
+
+
+@dataclass(frozen=True)
+class PmScope:
+    line_manager_ids: set[int]
+    member_ids: set[int]
+    member_to_lm_ids: dict[int, list[int]]
+    members_by_lm: dict[int, set[int]]
+
+    @property
+    def all_visible_user_ids(self) -> set[int]:
+        return self.line_manager_ids | self.member_ids
+
+
+def is_pm(user) -> bool:
+    """True when ``user`` is an active holder of the ``project_manager`` role."""
+    if not user or not getattr(user, 'is_authenticated', False) or not getattr(user, 'is_active', False):
+        return False
+    return has_role(user, 'project_manager')
 
 
 def _active_holders(role_code: str):
@@ -34,6 +54,31 @@ def _pairs_in_effect(on: date | None):
 def pm_line_manager_ids(pm_user, on: date | None = None) -> set[int]:
     """Line Managers paired with ``pm_user`` on ``on`` (default: business today)."""
     return set(_pairs_in_effect(on).filter(project_manager=pm_user).values_list('line_manager_id', flat=True))
+
+
+def get_pm_scope(pm_user, on: date | None = None) -> PmScope:
+    """Paired Line Managers and their active linked team members for ``pm_user``."""
+    lm_ids = pm_line_manager_ids(pm_user, on=on)
+    if not lm_ids:
+        return PmScope(line_manager_ids=set(), member_ids=set(), member_to_lm_ids={}, members_by_lm={})
+    members_by_lm = managed_member_ids_bulk(lm_ids, active_only=True)
+    candidates = set().union(*members_by_lm.values())
+    excluded = (
+        italian_tl_user_ids(among=candidates)
+        | albanian_tl_user_ids(among=candidates, include_linked=True)
+        | pm_user_ids(among=candidates)
+    )
+    members_by_lm = {lm_id: ids - excluded for lm_id, ids in members_by_lm.items()}
+    member_to_lm_ids: dict[int, list[int]] = {}
+    for lm_id in sorted(lm_ids):
+        for member_id in sorted(members_by_lm.get(lm_id, set())):
+            member_to_lm_ids.setdefault(member_id, []).append(lm_id)
+    return PmScope(
+        line_manager_ids=lm_ids,
+        member_ids=set(member_to_lm_ids.keys()),
+        member_to_lm_ids=member_to_lm_ids,
+        members_by_lm=members_by_lm,
+    )
 
 
 def current_pm_id(line_manager, on: date | None = None) -> int | None:

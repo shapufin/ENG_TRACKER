@@ -1,0 +1,821 @@
+"""Read-only PM Scorecard & Governance Explorer API (``PM_MOCKUP/DESIGN.md`` §§3–5, 9).
+
+Dedicated endpoints for Project Managers — never mixes with ``HbprViewSet`` and
+never requires ``permissions.0010`` (HBPR plugin view grant). Scoped strictly
+through ``apps.users.services.pm_scope.get_pm_scope`` to paired Line Managers
+and their active linked team members.
+
+Privacy guardrails:
+- Private ``notes``, ``MeetingAttendee.notes``, and ``reference_url`` are NEVER
+  selected or returned.
+- ``Meeting.shared_summary`` is returned only when ``shared_at`` is set;
+  otherwise ``None`` (rendered as "Summary restricted or unavailable").
+- ``EPR`` is intentionally excluded (separate scorecard domain per DESIGN.md §4).
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.db import connection, transaction
+from django.db.models import BigIntegerField, Case, CharField, Count, DateField, F, Func, Prefetch, Q, TextField, Value, When
+from django.db.models.functions import Cast, Coalesce, Collate, Concat, NullIf
+from django.db.models.sql.constants import CURSOR
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
+from rest_framework import permissions, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.response import Response
+
+from apps.leave_management.models import LeaveRequest
+from apps.users.models import TeamMembership
+from apps.users.services.pm_scope import get_pm_scope, is_pm
+from apps.users.services.team_leaders import italian_tl_user_ids
+from core.mixins.permissions import PluginEnabledMixin
+from core.utils.timezone_local import business_today, business_tz
+
+from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
+
+User = get_user_model()
+
+VALID_KINDS = ('meeting', 'idle', 'absence', 'review', 'pip', 'promotion')
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
+SEARCH_KEY_BATCH_SIZE = 512
+_STRIP_CHARS = ''.join(chr(value) for value in (
+    *range(0x09, 0x0E), *range(0x1C, 0x21), 0x85, 0xA0, 0x1680,
+    *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000,
+))
+
+
+class IsProjectManager(permissions.BasePermission):
+    message = 'Only Project Managers can access this endpoint.'
+
+    def has_permission(self, request, view):
+        return is_pm(request.user)
+
+
+def _display_name(user) -> str:
+    if user is None:
+        return ''
+    return user.get_full_name() or user.username
+
+
+def _parse_optional_date(value: str | None, param: str) -> date | None:
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValidationError({param: f'Invalid ISO date for "{param}".'}) from exc
+
+
+def _parse_positive_int(value: str | None, param: str, *, default: int | None = None, maximum: int | None = None) -> int | None:
+    if value is None or value == '':
+        return default
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError({param: f'"{param}" must be an integer.'}) from exc
+    if parsed < 1:
+        raise ValidationError({param: f'"{param}" must be at least 1.'})
+    if maximum is not None and parsed > maximum:
+        return maximum
+    return parsed
+
+
+def _primary_team_name(user) -> str | None:
+    profile = getattr(user, 'profile', None)
+    if profile is None:
+        return None
+    memberships = [membership for membership in profile.team_memberships.all()
+                   if not membership.is_deleted and membership.team.is_active and not membership.team.is_deleted]
+    for membership in memberships:
+        if membership.is_primary_team and membership.team_id:
+            return membership.team.name
+    for membership in memberships:
+        if membership.team_id:
+            return membership.team.name
+    return None
+
+
+def _lm_for_record(owner_user_id: int | None, scope) -> list[int]:
+    if owner_user_id is None:
+        return []
+    if owner_user_id in scope.line_manager_ids:
+        return [owner_user_id]
+    return scope.member_to_lm_ids.get(owner_user_id, [])
+
+
+def _search_haystack(title, person, line_manager, team, kind, status_label, shared_summary):
+    return ' '.join([title, person, line_manager, team or '', kind, status_label, shared_summary or '']).lower()
+
+
+def _matches_filters(item: dict, *, lm_id: int | None, kind: str | None, status_filter: str | None, date_from: date | None, date_to: date | None, search: str) -> bool:
+    if kind and item['kind'] != kind:
+        return False
+    if lm_id is not None and lm_id not in item['line_manager_ids']:
+        return False
+    if status_filter and status_filter != 'all':
+        if kind == 'meeting':
+            if status_filter == 'one_on_one' and not item['is_one_on_one']:
+                return False
+            if status_filter in ('team_ops', 'team_meeting') and item['is_one_on_one']:
+                return False
+        elif item['status'] != status_filter:
+            return False
+    rec_date = date.fromisoformat(item['recorded_date'])
+    if date_from and rec_date < date_from:
+        return False
+    if date_to and rec_date > date_to:
+        return False
+    if search:
+        haystack = _search_haystack(
+            item['title'], item['person_name'], item['line_manager_name'], item['team_name'],
+            item['kind'], item['status_label'], item['shared_summary'],
+        )
+        if search not in haystack:
+            return False
+    return True
+
+
+def _scoped_record_querysets(scope, *, lm_filter: int | None = None):
+    """Apply the same current-owner boundary to list, detail, and counts."""
+    leaders = {lm_filter} if lm_filter is not None else set(scope.line_manager_ids)
+
+    def pairs(owner_field, subject_field):
+        condition = Q(pk__in=[])
+        for leader_id in leaders:
+            member_ids = [member for member, ids in scope.member_to_lm_ids.items() if leader_id in ids]
+            if member_ids:
+                condition |= Q(**{owner_field: leader_id, f'{subject_field}__in': member_ids})
+        return condition
+
+    meetings = (
+        Q(meeting_type='one_on_one') & pairs('organizer_id', 'counterparty_id')
+        | Q(
+            meeting_type='tl_sync', organizer_id__in=leaders,
+            counterparty_id__in=italian_tl_user_ids(), counterparty__is_active=True,
+        )
+        | Q(meeting_type='team_meeting', organizer_id__in=leaders, team__isnull=True)
+    )
+    return {
+        'meeting': Meeting.objects.filter(meetings),
+        'idle': IdleFlag.objects.filter(pairs('flagged_by_id', 'employee_id')),
+        'absence': Absence.objects.filter(pairs('flagged_by_id', 'employee_id')),
+        'review': ReviewDelivery.objects.filter(leader_id__in=leaders),
+        'pip': PIPRecord.objects.filter(pairs('tl_id', 'employee_id')),
+        'promotion': PromotionFlag.objects.filter(pairs('nominated_by_id', 'employee_id')),
+    }
+
+
+def _record_search_name(prefix, *, fallback=None):
+    # Match User.get_full_name().strip(), including non-ASCII whitespace.
+    strip_function = 'TRIM' if connection.vendor == 'sqlite' else 'BTRIM'
+    full_name = Func(
+        Concat(F(f'{prefix}first_name'), Value(' '), F(f'{prefix}last_name')),
+        Value(_STRIP_CHARS), function=strip_function, output_field=TextField(),
+    )
+    if fallback is None:
+        fallback = F(f'{prefix}username')
+    return Coalesce(NullIf(full_name, Value('')), fallback, output_field=TextField())
+
+
+def _record_label(field, choices):
+    return Case(
+        *(When(**{field: value}, then=Value(label)) for value, label in choices),
+        default=F(field), output_field=TextField(),
+    )
+
+
+def _record_lm_value(owner_field, lm_users, getter):
+    return Case(
+        *(When(**{owner_field: pk}, then=Value(getter(user) or '')) for pk, user in lm_users.items()),
+        default=Value(''), output_field=TextField(),
+    )
+
+
+def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_filter, date_from, date_to, search):
+    """Filter and project only the sortable keys needed for a records page."""
+    scoped = _scoped_record_querysets(scope, lm_filter=lm_filter)
+    owners = {'meeting': 'organizer_id', 'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
+              'review': 'leader_id', 'pip': 'tl_id', 'promotion': 'nominated_by_id'}
+    dates = {'meeting': 'occurred_on', 'idle': 'flagged_on', 'absence': 'absence_date',
+             'review': 'delivered_on', 'pip': 'start_date', 'promotion': 'nominated_on'}
+    result = []
+    for kind, queryset in scoped.items():
+        if kind_filter is not None and kind != kind_filter:
+            continue
+        if date_from:
+            queryset = queryset.filter(**{f'{dates[kind]}__gte': date_from})
+        if date_to:
+            queryset = queryset.filter(**{f'{dates[kind]}__lte': date_to})
+
+        if kind == 'meeting':
+            effective_status = Case(
+                When(Q(shared_at__isnull=False) & ~Q(shared_summary=''), then=Value('shared')),
+                default=Value('restricted'), output_field=CharField(),
+            )
+        elif kind == 'absence':
+            effective_status = Case(
+                When(addressed_on__isnull=False, then=Value('addressed')),
+                default=Value('unaddressed'), output_field=CharField(),
+            )
+        elif kind == 'pip':
+            effective_status = Case(
+                When(approved_at__isnull=True, status__in=('draft', 'active'), then=Value('awaiting_approval')),
+                default=F('status'), output_field=CharField(),
+            )
+        elif kind == 'review':
+            effective_status = Value('delivered', output_field=CharField())
+        else:
+            effective_status = F('status')
+        queryset = queryset.annotate(_pm_status=effective_status)
+        if status_filter and status_filter != 'all':
+            if kind_filter == 'meeting':
+                if status_filter == 'one_on_one':
+                    queryset = queryset.filter(meeting_type='one_on_one')
+                else:
+                    queryset = queryset.exclude(meeting_type='one_on_one')
+            else:
+                queryset = queryset.filter(_pm_status=status_filter)
+
+        if search:
+            person_prefix = 'leader__' if kind == 'review' else 'employee__'
+            if kind == 'meeting':
+                counterparty = Case(
+                    When(counterparty_id__in=scope.all_visible_user_ids,
+                         then=_record_search_name('counterparty__')),
+                    default=_record_search_name('counterparty__', fallback=Value('Manager')),
+                    output_field=TextField(),
+                )
+                person = Case(
+                    When(meeting_type__in=('one_on_one', 'tl_sync'), then=counterparty),
+                    default=_record_search_name('organizer__'), output_field=TextField(),
+                )
+                title = _record_label('meeting_type', Meeting.MEETING_TYPE_CHOICES)
+                label = Case(
+                    When(meeting_type='one_on_one', then=Value('1-on-1')),
+                    default=_record_label('meeting_type', Meeting.MEETING_TYPE_CHOICES), output_field=TextField(),
+                )
+                shared = Case(When(shared_at__isnull=False, then=F('shared_summary')),
+                              default=Value(''), output_field=TextField())
+                team = Value('', output_field=TextField())
+            else:
+                person = _record_search_name(person_prefix)
+                title_prefix = {'idle': 'Idle flag — ', 'absence': 'Unplanned absence — ',
+                                'pip': 'PIP — ', 'promotion': 'Promotion nomination — '}
+                title = (Concat(Value('Management review — '), F('period'), output_field=TextField())
+                         if kind == 'review' else Concat(Value(title_prefix[kind]), person, output_field=TextField()))
+                if kind == 'absence':
+                    label = Case(When(addressed_on__isnull=False, then=Value('Addressed')),
+                                 default=Value('Unaddressed'), output_field=TextField())
+                elif kind == 'pip':
+                    label = Case(When(_pm_status='awaiting_approval', then=Value('Awaiting approval')),
+                                 default=_record_label('status', PIPRecord.STATUS_CHOICES), output_field=TextField())
+                elif kind == 'review':
+                    label = Value('Delivered', output_field=TextField())
+                else:
+                    choices = IdleFlag.STATUS_CHOICES if kind == 'idle' else PromotionFlag.STATUS_CHOICES
+                    label = _record_label('status', choices)
+                if kind == 'review':
+                    shared = Concat(Value('Delivered to '), F('recipient'), Value(' for '), F('period'),
+                                    Value('.'), output_field=TextField())
+                elif kind in ('idle', 'pip', 'promotion'):
+                    shared = F({'idle': 'productivity_task', 'pip': 'shared_notes', 'promotion': 'decision_note'}[kind])
+                else:
+                    shared = Value('', output_field=TextField())
+                team = _record_lm_value(owners[kind], lm_users, _primary_team_name)
+
+            lm_name = _record_lm_value(owners[kind], lm_users, _display_name)
+            if kind == 'meeting':
+                person_id = Case(
+                    When(meeting_type__in=('one_on_one', 'tl_sync'),
+                         counterparty_id__in=scope.all_visible_user_ids, then=F('counterparty_id')),
+                    When(meeting_type='team_meeting', then=F('organizer_id')),
+                    default=Value(None), output_field=BigIntegerField(),
+                )
+                subtype = F('meeting_type')
+            else:
+                person_id = F('leader_id' if kind == 'review' else 'employee_id')
+                subtype = Value(None, output_field=CharField())
+            metadata_date_field = {'idle': 'resolved_on', 'absence': 'addressed_on',
+                                   'pip': 'closed_on', 'promotion': 'decided_on'}.get(kind)
+            metadata_date = F(metadata_date_field) if metadata_date_field else Value(None, output_field=DateField())
+            decision = {'idle': 'Line Manager', 'absence': 'Line Manager', 'review': 'Ops / GM',
+                        'pip': 'Staff / HR', 'promotion': 'Staff / HR'}.get(kind)
+            queryset = queryset.annotate(
+                _pm_person_id=Cast(person_id, output_field=BigIntegerField()),
+                _pm_person_name=Cast(person, output_field=TextField()),
+                _pm_owner=Cast(F(owners[kind]), output_field=BigIntegerField()),
+                _pm_lm_name=Cast(lm_name, output_field=TextField()),
+                _pm_team=NullIf(team, Value(''), output_field=TextField()),
+                _pm_title=Cast(title, output_field=TextField()),
+                _pm_response_status=Cast(F('_pm_status'), output_field=TextField()),
+                _pm_label=Cast(label, output_field=TextField()),
+                _pm_summary=NullIf(shared, Value(''), output_field=TextField()),
+                _pm_subtype=Cast(subtype, output_field=TextField()),
+                _pm_decision=Value(decision, output_field=TextField()),
+                _pm_meta_date=metadata_date,
+                _pm_period=Cast(F('period'), output_field=TextField()) if kind == 'review' else Value(None, output_field=TextField()),
+                _pm_recipient=Cast(F('recipient'), output_field=TextField()) if kind == 'review' else Value(None, output_field=TextField()),
+            )
+
+        sort_key = Concat(Value(f'{kind}-'), Cast('pk', output_field=CharField()), output_field=CharField())
+        if connection.vendor in ('sqlite', 'postgresql'):
+            sort_key = Collate(sort_key, 'BINARY' if connection.vendor == 'sqlite' else 'C')
+        projected = [
+            '_pm_person_id', '_pm_person_name', '_pm_owner', '_pm_lm_name', '_pm_team',
+            '_pm_title', '_pm_response_status', '_pm_label', '_pm_summary', '_pm_subtype', '_pm_decision',
+            '_pm_meta_date', '_pm_period', '_pm_recipient',
+        ] if search else []
+        queryset = queryset.order_by().annotate(
+            _pm_date=F(dates[kind]), _pm_kind=Value(kind, output_field=CharField()), _pm_id=F('pk'),
+            _pm_sort=sort_key,
+        ).values('_pm_date', '_pm_kind', '_pm_id', '_pm_sort', *projected)
+        result.append(queryset)
+    return result
+
+
+def _record_from_projection(row, scope):
+    kind, recorded = row['_pm_kind'], row['_pm_date'].isoformat()
+    extra_date = row['_pm_meta_date'].isoformat() if row['_pm_meta_date'] else None
+    metadata = {
+        'meeting': {},
+        'idle': {'idle_week': recorded, 'resolved_on': extra_date},
+        'absence': {'absence_dates': recorded, 'addressed_on': extra_date},
+        'review': {'period': row['_pm_period'], 'recipient': row['_pm_recipient']},
+        'pip': {'closed_on': extra_date},
+        'promotion': {'decided_on': extra_date},
+    }[kind]
+    return {
+        'id': row['_pm_sort'], 'record_id': row['_pm_id'], 'kind': kind,
+        'is_one_on_one': kind == 'meeting' and row['_pm_subtype'] == 'one_on_one',
+        'subtype': row['_pm_subtype'], 'title': row['_pm_title'], 'recorded_date': recorded,
+        'status': row['_pm_response_status'], 'status_label': row['_pm_label'],
+        'person_id': row['_pm_person_id'], 'person_name': row['_pm_person_name'],
+        'is_person_employee': row['_pm_person_id'] in scope.member_ids,
+        'line_manager_ids': [row['_pm_owner']], 'line_manager_id': row['_pm_owner'],
+        'line_manager_name': row['_pm_lm_name'], 'team_name': row['_pm_team'],
+        'decision_owner': row['_pm_decision'], 'shared_summary': row['_pm_summary'], 'metadata': metadata,
+    }
+
+
+def _search_record_page(keys, scope, search, start, page_size):
+    """Count and retain one page from a single statement snapshot in bounded batches."""
+    total, results = 0, []
+    names = tuple(keys.query.selected)
+    # A transaction-scoped chunked cursor is safe with transaction pooling and
+    # closes before the connection is returned, even when ORM cursors are disabled.
+    with transaction.atomic(using=keys.db):
+        compiler = keys.query.get_compiler(using=keys.db)
+        cursor = compiler.execute_sql(CURSOR, chunked_fetch=True)
+        if cursor is None:
+            return total, results
+        try:
+            batches = iter(lambda: cursor.fetchmany(SEARCH_KEY_BATCH_SIZE), [])
+            for values in compiler.results_iter(results=batches):
+                row = dict(zip(names, values))
+                haystack = _search_haystack(
+                    row['_pm_title'], row['_pm_person_name'], row['_pm_lm_name'], row['_pm_team'],
+                    row['_pm_kind'], row['_pm_label'], row['_pm_summary'],
+                )
+                if search in haystack:
+                    if start <= total < start + page_size:
+                        results.append(_record_from_projection(row, scope))
+                    total += 1
+        finally:
+            cursor.close()
+    return total, results
+
+
+def _serialize_records_for_scope(
+    scope, lm_users: dict[int, User], *, lm_filter: int | None = None,
+    record_kind: str | None = None, record_id: int | None = None, record_ids: dict[str, list[int]] | None = None,
+) -> list[dict]:
+    if not scope.line_manager_ids:
+        return []
+    records: list[dict] = []
+    querysets = _scoped_record_querysets(scope, lm_filter=lm_filter)
+
+    def _select(queryset, kind):
+        if record_kind is not None and record_kind != kind:
+            return queryset.none()
+        if record_ids is not None:
+            return queryset.filter(pk__in=record_ids.get(kind, []))
+        return queryset.filter(pk=record_id) if record_id is not None else queryset
+
+    def _lm_meta(lm_ids: list[int]) -> tuple[str, str | None]:
+        for candidate in lm_ids:
+            if candidate in lm_users:
+                u = lm_users[candidate]
+                return _display_name(u), _primary_team_name(u)
+        return '', None
+
+    def _record_lm_ids(employee_id: int, owner_id: int) -> list[int]:
+        return [owner_id] if owner_id in scope.member_to_lm_ids.get(employee_id, []) else []
+
+    def _name_fields(relation):
+        return tuple(f'{relation}__{field}' for field in ('id', 'username', 'first_name', 'last_name'))
+
+    # 1. Meetings: the person shown must remain in the current PM scope.
+    meetings = _select((
+        querysets['meeting']
+        .select_related('organizer', 'counterparty')
+        .only('id', 'meeting_type', 'organizer_id', 'counterparty_id', 'team_id', 'occurred_on',
+              'shared_summary', 'shared_at', *_name_fields('organizer'), *_name_fields('counterparty'))
+        .distinct()
+    ), 'meeting')
+    for row in meetings:
+        if row.meeting_type == 'one_on_one':
+            lm_ids = _record_lm_ids(row.counterparty_id, row.organizer_id)
+        else:
+            lm_ids = [row.organizer_id]
+        if not lm_ids or (lm_filter is not None and lm_filter not in lm_ids):
+            continue
+        lm_name, team_name = _lm_meta(lm_ids)
+        is_one_on_one = row.meeting_type == 'one_on_one'
+        person = row.counterparty if row.meeting_type in ('one_on_one', 'tl_sync') else row.organizer
+        if person and row.meeting_type == 'tl_sync' and person.id not in scope.all_visible_user_ids:
+            person_name = person.get_full_name() or 'Manager'
+        else:
+            person_name = _display_name(person)
+        shared = row.shared_summary if (row.shared_at and row.shared_summary) else None
+        records.append({
+            'id': f'meeting-{row.id}',
+            'record_id': row.id,
+            'kind': 'meeting',
+            'is_one_on_one': is_one_on_one,
+            'subtype': row.meeting_type,
+            'title': row.get_meeting_type_display(),
+            'recorded_date': row.occurred_on.isoformat(),
+            'status': 'shared' if shared is not None else 'restricted',
+            'status_label': '1-on-1' if is_one_on_one else row.get_meeting_type_display(),
+            'person_id': person.id if person and person.id in scope.all_visible_user_ids else None,
+            'person_name': person_name,
+            'is_person_employee': bool(person and person.id in scope.member_ids),
+            'line_manager_ids': lm_ids,
+            'line_manager_id': lm_ids[0],
+            'line_manager_name': lm_name,
+            'team_name': row.team.name if row.meeting_type == 'team_meeting' and row.team_id else None,
+            'decision_owner': None,
+            'shared_summary': shared,
+            'metadata': {},
+        })
+
+    # 2. Idle flags
+    idle_rows = _select((
+        querysets['idle']
+        .select_related('employee')
+        .only('id', 'employee_id', 'flagged_by_id', 'flagged_on', 'status', 'productivity_task',
+              'resolved_on', *_name_fields('employee'))
+        .distinct()
+    ), 'idle')
+    for row in idle_rows:
+        lm_ids = _record_lm_ids(row.employee_id, row.flagged_by_id)
+        if not lm_ids or (lm_filter is not None and lm_filter not in lm_ids):
+            continue
+        lm_name, team_name = _lm_meta(lm_ids)
+        records.append({
+            'id': f'idle-{row.id}',
+            'record_id': row.id,
+            'kind': 'idle',
+            'is_one_on_one': False,
+            'subtype': None,
+            'title': f'Idle flag — {_display_name(row.employee)}',
+            'recorded_date': row.flagged_on.isoformat(),
+            'status': row.status,
+            'status_label': row.get_status_display(),
+            'person_id': row.employee_id,
+            'person_name': _display_name(row.employee),
+            'is_person_employee': row.employee_id in scope.member_ids,
+            'line_manager_ids': lm_ids,
+            'line_manager_id': lm_ids[0],
+            'line_manager_name': lm_name,
+            'team_name': team_name,
+            'decision_owner': 'Line Manager',
+            'shared_summary': row.productivity_task or None,
+            'metadata': {
+                'idle_week': row.flagged_on.isoformat(),
+                'resolved_on': row.resolved_on.isoformat() if row.resolved_on else None,
+            },
+        })
+
+    # 3. Absences (never expose raw medical/private notes)
+    absence_rows = _select((
+        querysets['absence']
+        .select_related('employee')
+        .only('id', 'employee_id', 'flagged_by_id', 'absence_date', 'addressed_on', *_name_fields('employee'))
+        .distinct()
+    ), 'absence')
+    for row in absence_rows:
+        lm_ids = _record_lm_ids(row.employee_id, row.flagged_by_id)
+        if not lm_ids or (lm_filter is not None and lm_filter not in lm_ids):
+            continue
+        lm_name, team_name = _lm_meta(lm_ids)
+        addressed = row.addressed_on is not None
+        records.append({
+            'id': f'absence-{row.id}',
+            'record_id': row.id,
+            'kind': 'absence',
+            'is_one_on_one': False,
+            'subtype': None,
+            'title': f'Unplanned absence — {_display_name(row.employee)}',
+            'recorded_date': row.absence_date.isoformat(),
+            'status': 'addressed' if addressed else 'unaddressed',
+            'status_label': 'Addressed' if addressed else 'Unaddressed',
+            'person_id': row.employee_id,
+            'person_name': _display_name(row.employee),
+            'is_person_employee': row.employee_id in scope.member_ids,
+            'line_manager_ids': lm_ids,
+            'line_manager_id': lm_ids[0],
+            'line_manager_name': lm_name,
+            'team_name': team_name,
+            'decision_owner': 'Line Manager',
+            'shared_summary': None,
+            'metadata': {
+                'absence_dates': row.absence_date.isoformat(),
+                'addressed_on': row.addressed_on.isoformat() if row.addressed_on else None,
+            },
+        })
+
+    # 4. Management review deliveries
+    reviews = _select(querysets['review'].select_related('leader').only(
+        'id', 'leader_id', 'period', 'recipient', 'delivered_on', *_name_fields('leader'),
+    ), 'review')
+    for row in reviews:
+        lm_name, team_name = _lm_meta([row.leader_id])
+        records.append({
+            'id': f'review-{row.id}',
+            'record_id': row.id,
+            'kind': 'review',
+            'is_one_on_one': False,
+            'subtype': None,
+            'title': f'Management review — {row.period}',
+            'recorded_date': row.delivered_on.isoformat(),
+            'status': 'delivered',
+            'status_label': 'Delivered',
+            'person_id': row.leader_id,
+            'person_name': _display_name(row.leader),
+            'is_person_employee': False,
+            'line_manager_ids': [row.leader_id],
+            'line_manager_id': row.leader_id,
+            'line_manager_name': lm_name,
+            'team_name': team_name,
+            'decision_owner': 'Ops / GM',
+            'shared_summary': f'Delivered to {row.recipient} for {row.period}.',
+            'metadata': {'period': row.period, 'recipient': row.recipient},
+        })
+
+    # 5. PIP records (shared_notes only; private notes & reference_url excluded)
+    pips = _select((
+        querysets['pip']
+        .select_related('employee')
+        .only('id', 'employee_id', 'tl_id', 'status', 'start_date', 'approved_at', 'shared_notes',
+              'closed_on', *_name_fields('employee'))
+        .distinct()
+    ), 'pip')
+    for row in pips:
+        lm_ids = _record_lm_ids(row.employee_id, row.tl_id)
+        if not lm_ids or (lm_filter is not None and lm_filter not in lm_ids):
+            continue
+        lm_name, team_name = _lm_meta(lm_ids)
+        if row.awaiting_approval:
+            pip_status = 'awaiting_approval'
+            pip_label = 'Awaiting approval'
+        else:
+            pip_status = row.status
+            pip_label = row.get_status_display()
+        records.append({
+            'id': f'pip-{row.id}',
+            'record_id': row.id,
+            'kind': 'pip',
+            'is_one_on_one': False,
+            'subtype': None,
+            'title': f'PIP — {_display_name(row.employee)}',
+            'recorded_date': row.start_date.isoformat(),
+            'status': pip_status,
+            'status_label': pip_label,
+            'person_id': row.employee_id,
+            'person_name': _display_name(row.employee),
+            'is_person_employee': row.employee_id in scope.member_ids,
+            'line_manager_ids': lm_ids,
+            'line_manager_id': lm_ids[0],
+            'line_manager_name': lm_name,
+            'team_name': team_name,
+            'decision_owner': 'Staff / HR',
+            'shared_summary': row.shared_notes or None,
+            'metadata': {
+                'closed_on': row.closed_on.isoformat() if row.closed_on else None,
+            },
+        })
+
+    # 6. Promotion nominations (decision_note allowed; private notes excluded)
+    promotions = _select((
+        querysets['promotion']
+        .select_related('employee')
+        .only('id', 'employee_id', 'nominated_by_id', 'nominated_on', 'status', 'decision_note',
+              'decided_on', *_name_fields('employee'))
+        .distinct()
+    ), 'promotion')
+    for row in promotions:
+        lm_ids = _record_lm_ids(row.employee_id, row.nominated_by_id)
+        if not lm_ids or (lm_filter is not None and lm_filter not in lm_ids):
+            continue
+        lm_name, team_name = _lm_meta(lm_ids)
+        records.append({
+            'id': f'promotion-{row.id}',
+            'record_id': row.id,
+            'kind': 'promotion',
+            'is_one_on_one': False,
+            'subtype': None,
+            'title': f'Promotion nomination — {_display_name(row.employee)}',
+            'recorded_date': row.nominated_on.isoformat(),
+            'status': row.status,
+            'status_label': row.get_status_display(),
+            'person_id': row.employee_id,
+            'person_name': _display_name(row.employee),
+            'is_person_employee': row.employee_id in scope.member_ids,
+            'line_manager_ids': lm_ids,
+            'line_manager_id': lm_ids[0],
+            'line_manager_name': lm_name,
+            'team_name': team_name,
+            'decision_owner': 'Staff / HR',
+            'shared_summary': row.decision_note or None,
+            'metadata': {
+                'decided_on': row.decided_on.isoformat() if row.decided_on else None,
+            },
+        })
+
+    records.sort(key=lambda r: (r['recorded_date'], r['id']), reverse=True)
+    return records
+
+
+def _load_lm_users(lm_ids: set[int]) -> dict[int, User]:
+    if not lm_ids:
+        return {}
+    return {
+        u.id: u
+        for u in User.objects.filter(pk__in=lm_ids, is_active=True)
+        .select_related('profile')
+        .only('id', 'username', 'first_name', 'last_name', 'profile__id', 'profile__user_id')
+        .prefetch_related(Prefetch('profile__team_memberships', queryset=TeamMembership.objects.filter(
+            is_deleted=False, team__is_active=True, team__is_deleted=False,
+        ).select_related('team')))
+    }
+
+
+class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
+    permission_classes = [permissions.IsAuthenticated, IsProjectManager]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=['get'], url_path='overview')
+    def overview(self, request):
+        today = business_today()
+        scope = get_pm_scope(request.user, on=today)
+        lm_users = _load_lm_users(scope.line_manager_ids)
+        members_by_lm = scope.members_by_lm
+        querysets = _scoped_record_querysets(scope)
+        summary = {lm_id: {'record_count': 0, 'open_idle_count': 0, 'unaddressed_absence_count': 0,
+                           'active_pip_count': 0} for lm_id in scope.line_manager_ids}
+        signals = {'pips_awaiting_approval': 0, 'unaddressed_absences': 0, 'idle_this_month': 0}
+        owners = {'meeting': 'organizer_id', 'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
+                  'review': 'leader_id', 'pip': 'tl_id', 'promotion': 'nominated_by_id'}
+        awaiting = Q(approved_at__isnull=True, status__in=('draft', 'active'))
+        for kind, queryset in querysets.items():
+            aggregates = {'total': Count('pk')}
+            if kind == 'idle':
+                aggregates.update(open_rows=Count('pk', filter=Q(status='open')),
+                                  monthly=Count('pk', filter=Q(flagged_on__year=today.year, flagged_on__month=today.month)))
+            elif kind == 'absence':
+                aggregates['unaddressed'] = Count('pk', filter=Q(addressed_on__isnull=True))
+            elif kind == 'pip':
+                aggregates.update(awaiting=Count('pk', filter=awaiting),
+                                  active=Count('pk', filter=Q(status='active') | awaiting))
+            for counts in queryset.order_by().values(owners[kind]).annotate(**aggregates):
+                leader_id = counts[owners[kind]]
+                summary[leader_id]['record_count'] += counts['total']
+                if kind == 'idle':
+                    summary[leader_id]['open_idle_count'] += counts['open_rows']
+                    signals['idle_this_month'] += counts['monthly']
+                elif kind == 'absence':
+                    summary[leader_id]['unaddressed_absence_count'] += counts['unaddressed']
+                    signals['unaddressed_absences'] += counts['unaddressed']
+                elif kind == 'pip':
+                    summary[leader_id]['active_pip_count'] += counts['active']
+                    signals['pips_awaiting_approval'] += counts['awaiting']
+
+        pending_rows = LeaveRequest.objects.filter(
+            user_id__in=scope.line_manager_ids, status='pending'
+        ).values_list('user_id', 'submitted_at', 'created_at')
+        pending_count = 0
+        oldest_pending_days: int | None = None
+        for _, submitted_at, created_at in pending_rows:
+            pending_count += 1
+            stamp = submitted_at or created_at
+            if stamp is not None:
+                wait = max(0, (today - stamp.astimezone(business_tz()).date()).days)
+                if oldest_pending_days is None or wait > oldest_pending_days:
+                    oldest_pending_days = wait
+
+        per_lm = []
+        for lm_id, lm_user in sorted(lm_users.items(), key=lambda pair: _display_name(pair[1]).lower()):
+            per_lm.append({
+                'id': lm_id,
+                'name': _display_name(lm_user),
+                'team_name': _primary_team_name(lm_user),
+                'team_size': len(members_by_lm.get(lm_id, set())),
+                **summary[lm_id],
+            })
+
+        return Response({
+            'business_today': today.isoformat(),
+            'pending_leave_count': pending_count,
+            'oldest_pending_days': oldest_pending_days,
+            'total_records': sum(item['record_count'] for item in summary.values()),
+            'signals': signals,
+            'line_managers': per_lm,
+        })
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter('line_manager_id', OpenApiTypes.INT, required=False),
+            OpenApiParameter('type', OpenApiTypes.STR, required=False),
+            OpenApiParameter('status', OpenApiTypes.STR, required=False),
+            OpenApiParameter('from', OpenApiTypes.DATE, required=False),
+            OpenApiParameter('to', OpenApiTypes.DATE, required=False),
+            OpenApiParameter('search', OpenApiTypes.STR, required=False),
+            OpenApiParameter('page', OpenApiTypes.INT, required=False),
+            OpenApiParameter('page_size', OpenApiTypes.INT, required=False),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    @action(detail=False, methods=['get'], url_path='records')
+    def records(self, request):
+        kind = (request.query_params.get('type') or '').strip().lower() or None
+        if kind is not None and kind not in VALID_KINDS:
+            raise ValidationError({'type': f'Invalid record type "{kind}".'})
+        status_filter = (request.query_params.get('status') or '').strip().lower().replace(' ', '_') or None
+        if kind == 'pip' and status_filter == 'in_progress':
+            status_filter = 'active'
+        if kind == 'meeting' and status_filter not in (None, 'all', 'one_on_one', 'team_meeting', 'team_ops'):
+            raise ValidationError({'status': 'Invalid meeting status.'})
+        lm_id = _parse_positive_int(request.query_params.get('line_manager_id'), 'line_manager_id')
+        date_from = _parse_optional_date(request.query_params.get('from'), 'from')
+        date_to = _parse_optional_date(request.query_params.get('to'), 'to')
+        if date_from and date_to and date_to < date_from:
+            raise ValidationError({'to': '"to" must be on or after "from".'})
+        search = (request.query_params.get('search') or '').strip().lower()
+        page = _parse_positive_int(request.query_params.get('page'), 'page', default=1) or 1
+        page_size = _parse_positive_int(
+            request.query_params.get('page_size'), 'page_size', default=DEFAULT_PAGE_SIZE, maximum=MAX_PAGE_SIZE
+        ) or DEFAULT_PAGE_SIZE
+
+        today = business_today()
+        scope = get_pm_scope(request.user, on=today)
+        if lm_id is not None and lm_id not in scope.line_manager_ids:
+            raise NotFound('Line Manager not found in your paired scope.')
+        lm_users = _load_lm_users(scope.line_manager_ids)
+        start = (page - 1) * page_size
+        key_queries = _record_key_querysets(
+            scope, lm_users, lm_filter=lm_id, kind_filter=kind, status_filter=status_filter,
+            date_from=date_from, date_to=date_to, search=search,
+        )
+        if key_queries and search:
+            keys = key_queries[0].union(*key_queries[1:], all=True) if len(key_queries) > 1 else key_queries[0]
+            total, results = _search_record_page(
+                keys.order_by('-_pm_date', '-_pm_sort'), scope, search, start, page_size,
+            )
+        elif key_queries:
+            keys = key_queries[0].union(*key_queries[1:], all=True) if len(key_queries) > 1 else key_queries[0]
+            total = keys.count()
+            page_keys = (list(keys.order_by('-_pm_date', '-_pm_sort')[start:start + page_size])
+                         if start < total else [])
+            selected: dict[str, list[int]] = {}
+            for key in page_keys:
+                selected.setdefault(key['_pm_kind'], []).append(key['_pm_id'])
+            results = _serialize_records_for_scope(scope, lm_users, lm_filter=lm_id, record_ids=selected)
+        else:
+            total, results = 0, []
+        return Response({
+            'count': total,
+            'page': page,
+            'page_size': page_size,
+            'results': results,
+        })
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=['get'], url_path=r'records/(?P<kind>[a-z]+)/(?P<pk>\d+)')
+    def record_detail(self, request, kind: str, pk: str):
+        kind_lower = kind.lower()
+        if kind_lower not in VALID_KINDS:
+            raise NotFound('Governance record not found.')
+        today = business_today()
+        scope = get_pm_scope(request.user, on=today)
+        lm_users = _load_lm_users(scope.line_manager_ids)
+        target_id = int(pk)
+        for item in _serialize_records_for_scope(scope, lm_users, record_kind=kind_lower, record_id=target_id):
+            if item['kind'] == kind_lower and item['record_id'] == target_id:
+                return Response(item)
+        raise NotFound('Governance record not found.')
