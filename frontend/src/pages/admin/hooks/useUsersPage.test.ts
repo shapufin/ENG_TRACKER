@@ -67,4 +67,14 @@ describe("buildRolePayload", () => {
     const payload = buildRolePayload(baseForm);
     expect(payload.roles).not.toContain("hbpr");
   });
+
+  it("keeps project_manager in the roles array when the switch is on", () => {
+    const payload = buildRolePayload({ ...baseForm, is_project_manager: true });
+    expect(payload.roles).toEqual(["italian_tl", "cr_admin", "project_manager"]);
+  });
+
+  it("drops project_manager in HBPR mode like every other hidden role", () => {
+    const payload = buildRolePayload({ ...baseForm, is_hbpr: true, is_project_manager: true });
+    expect(payload.roles).toEqual(["hbpr"]);
+  });
 });

@@ -266,6 +266,75 @@ describe("UserDetailPanel", () => {
     });
   });
 
+  it("keeps the Project Manager role when other roles are edited", () => {
+    const onSaveField = vi.fn();
+    const pm = {
+      ...profile,
+      is_albanian_tl_role: false,
+      user: { ...profile.user, roles: ["project_manager"] },
+    } as unknown as UserProfile;
+    render(
+      <UserDetailPanel
+        profile={pm}
+        onOpenChange={vi.fn()}
+        onEdit={vi.fn()}
+        onReset={vi.fn()}
+        onDelete={vi.fn()}
+        onSaveField={onSaveField}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit roles for alice" }));
+    expect(screen.getByLabelText("Project Manager")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("HR"));
+    fireEvent.click(screen.getByRole("button", { name: "Save roles" }));
+    expect(onSaveField).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ roles: ["hr", "project_manager"] })
+    );
+  });
+
+  it("warns that switching on HBPR revokes the Project Manager role", () => {
+    const pm = {
+      ...profile,
+      is_albanian_tl_role: false,
+      user: { ...profile.user, roles: ["project_manager"] },
+    } as unknown as UserProfile;
+    render(
+      <UserDetailPanel
+        profile={pm}
+        onOpenChange={vi.fn()}
+        onEdit={vi.fn()}
+        onReset={vi.fn()}
+        onDelete={vi.fn()}
+        onSaveField={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit roles for alice" }));
+    fireEvent.click(screen.getByLabelText("HBPR"));
+    expect(screen.getByText(/will revoke: Project Manager/)).toBeInTheDocument();
+  });
+
+  it("grants the Project Manager role from its switch", () => {
+    const onSaveField = vi.fn();
+    render(
+      <UserDetailPanel
+        profile={profile}
+        onOpenChange={vi.fn()}
+        onEdit={vi.fn()}
+        onReset={vi.fn()}
+        onDelete={vi.fn()}
+        onSaveField={onSaveField}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit roles for alice" }));
+    fireEvent.click(screen.getByLabelText("Project Manager"));
+    fireEvent.click(screen.getByRole("button", { name: "Save roles" }));
+    expect(onSaveField).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ roles: ["albanian_tl", "project_manager"] })
+    );
+  });
+
   it("shows 'Set up two-factor' when viewing self without 2FA enabled", () => {
     const onNavigateToSettings = vi.fn();
     const selfProfile = {

@@ -16,6 +16,7 @@ from .core import (
     TeamMembershipHistory,
 )
 from .hbpr import HbprAlbanianTlAssignment
+from .pm import PmLineManagerAssignment
 from .mfa import (
     MFABackupCode, PairedPhone, PhoneLoginRequest, UserMFA, WebAuthnChallenge, WebAuthnCredential,
 )
@@ -39,4 +40,5 @@ __all__ = [
     'TeamMembership',
     'TeamMembershipHistory',
     'HbprAlbanianTlAssignment',
+    'PmLineManagerAssignment',
 ]

@@ -12,10 +12,12 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { TreeNode, RoleBadge } from "../types";
+import { pmSubtitle } from "./viewerHelpers";
 
 const ROLE_BADGE_STYLES: Record<RoleBadge, string> = {
   italian_tl: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300", // ds-allow-hardcode: matches OrgNode.tsx
   albanian_tl: "bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300", // ds-allow-hardcode: matches OrgNode.tsx
+  project_manager: "bg-tone-success-surface text-tone-success-text",
   hr: "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300", // ds-allow-hardcode: matches OrgNode.tsx
   admin: "bg-red-100 text-red-700 dark:bg-rose-500/15 dark:text-rose-300", // ds-allow-hardcode: matches OrgNode.tsx
   employee: "bg-muted text-muted-foreground",
@@ -24,6 +26,7 @@ const ROLE_BADGE_STYLES: Record<RoleBadge, string> = {
 const ROLE_BADGE_LABELS: Record<RoleBadge, string> = {
   italian_tl: "Manager",
   albanian_tl: "Line Manager",
+  project_manager: "Project Manager",
   hr: "HR",
   admin: "Admin",
   employee: "",
@@ -56,7 +59,7 @@ const MobileNode: React.FC<{
 }> = ({ node, depth, pathPrefix, collapsedNodes, onToggle }) => {
   const isTech = node.type === "tech";
   const label = isTech ? node.name : node.full_name || node.username;
-  const subtitle = isTech ? node.code : undefined;
+  const subtitle = isTech ? node.code : pmSubtitle(node);
   const hasChildren = node.children.length > 0;
   const rawId = `${node.type}-${node.id}`;
   const nodeId = pathPrefix ? `${pathPrefix}__${rawId}` : rawId;

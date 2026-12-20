@@ -210,6 +210,17 @@ change a payslip. Client relations: `OvertimeLog.client` PROTECT (a client with 
 8. **Frontend:** the page invalidates every query key that lists the affected rows (Users page = `["admin","profiles"]`, `["admin","user-stats"]`), shows the server's `blockers` on a 409, and has a way to restore.
 9. **Tests:** archive, restore, delete and "detached/archived is invisible to a non-staff user" each have a test. `apps/users/tests_app/test_team_lifecycle.py` and `apps/dashboard/tests/test_workspace_retention.py` are the templates.
 
+### Section 8 answers for the Project Manager role (2026-11-24, `docs/workflow-invariants.md` item 93)
+The PM role references **users, not teams**: `PmLineManagerAssignment` pairs a PM with a Line Manager
+(both `PROTECT`, dated). 1. No `Team` relation, nothing to add to the table above. 2-3. No team join,
+so archived teams and NULL joins do not apply. 4. **Deliberate exception:** a PM does not resolve scope
+through `get_team_member_ids()` (that would make it a leader of members); it resolves its Line Managers
+through `apps/users/services/pm_scope.py` only and gets no member data (ruling R6). 5-6. No team
+hierarchy or membership writes. 7. Pairings are dated, so frozen months and history keep the pairs of
+their day. 8. `/admin/pm-assignments` invalidates `["admin","pm-assignments"]`, shows the server's 400
+text, ends or cancels instead of deleting history. 9. Tests: `apps/users/tests_app/test_pm_*.py`,
+`apps/permissions/test_pm_revocation_guard.py`, `plugins/organigrama/tests/test_pm_node.py`.
+
 ## 9. Tests
 
 `apps/users/tests_app/test_team_durability.py`, `test_team_lifecycle.py`, `test_team_membership.py`,

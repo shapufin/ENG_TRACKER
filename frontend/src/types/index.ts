@@ -902,7 +902,8 @@ export type TLFilter =
   | "albanian_tl"
   | "hbpr"
   | "hr"
-  | "cr_admin";
+  | "cr_admin"
+  | "project_manager";
 
 /** A user who still has the blocked TL as their italian_tl/albanian_tl —
  * must be reassigned or cleared before that TL role can be revoked. */

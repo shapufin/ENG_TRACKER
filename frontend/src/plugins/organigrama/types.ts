@@ -18,7 +18,13 @@ export type NodeStatus = _NodeStatus;
 
 export type NodeType = "person" | "tech";
 
-export type RoleBadge = "italian_tl" | "albanian_tl" | "hr" | "admin" | "employee";
+export type RoleBadge =
+  | "italian_tl"
+  | "albanian_tl"
+  | "project_manager"
+  | "hr"
+  | "admin"
+  | "employee";
 
 export interface TreeNode {
   type: NodeType;
@@ -26,6 +32,8 @@ export interface TreeNode {
   username?: string;
   full_name?: string;
   role_badge?: RoleBadge;
+  /** On a Line Manager node: today's Project Manager, or null (spec 2026-11-23 §3.5). */
+  project_manager?: { id: number; full_name: string } | null;
   /** Active Tech assignments with the held grade, e.g. ["Infrastructure L3"]. */
   tech_levels?: string[];
   name?: string;

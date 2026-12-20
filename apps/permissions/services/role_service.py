@@ -249,6 +249,7 @@ def find_blocked_hbpr_revocations_bulk(candidates, new_state: dict) -> list[dict
 def revoke_role(user, role_code: str, team=None) -> int:
     """Deactivate matching role assignments while preserving assignment history."""
     _assert_no_active_hbpr_assignment(user, role_code)
+    _assert_no_active_pm_assignment(user, role_code)
     role = Role.objects.get(code=role_code)
     updated = UserRole.objects.filter(
         user=user, role=role, team=team, is_active=True
@@ -286,6 +287,64 @@ def _assert_no_active_hbpr_assignment(user, role_code: str) -> None:
 
 class HbprAssignmentRevokeBlockedError(Exception):
     """Raised when revoking hbpr/albanian_tl would strand an open assignment."""
+
+
+class PmAssignmentRevokeBlockedError(Exception):
+    """Raised when revoking project_manager/albanian_tl would strand an open PM pairing."""
+
+
+# role code -> PmLineManagerAssignment field that holds a user in that role.
+_PM_PAIRING_FIELDS = {'project_manager': 'project_manager', 'albanian_tl': 'line_manager'}
+
+
+def _open_pm_pairings(field: str, user_ids):
+    from apps.users.models import PmLineManagerAssignment
+    from apps.users.services.pm_assignments import unfinished_q
+
+    return PmLineManagerAssignment.objects.filter(unfinished_q(), **{f'{field}__in': list(user_ids)})
+
+
+def _assert_no_active_pm_assignment(user, role_code: str) -> None:
+    """Block revoking project_manager/albanian_tl while an open PM pairing uses it.
+
+    The last line of defence below every revoke path; callers check first with
+    ``find_blocked_pm_revocations`` so the user gets a 400, never this error.
+    """
+    field = _PM_PAIRING_FIELDS.get(role_code)
+    if field and _open_pm_pairings(field, [user.pk]).exists():
+        raise PmAssignmentRevokeBlockedError(
+            f'Cannot revoke the {role_code} role while an open Project Manager pairing '
+            'depends on it. End the pairing on PM Assignments first.'
+        )
+
+
+def find_blocked_pm_revocations_bulk(candidates, new_state: dict) -> list[dict]:
+    """Users whose project_manager/albanian_tl revoke (``new_state[code] is False``)
+    would strand an open PM pairing, in the shared ``blocked_revocations`` shape."""
+    if not candidates:
+        return []
+    usernames = {u.id: u.username for u in candidates}
+    blocked = []
+    for role_code, field in _PM_PAIRING_FIELDS.items():
+        if new_state.get(role_code, None) is not False:
+            continue
+        counts: dict[int, int] = {}
+        for owner_id in _open_pm_pairings(field, usernames).values_list(field, flat=True):
+            counts[owner_id] = counts.get(owner_id, 0) + 1
+        for uid, count in counts.items():
+            blocked.append({
+                'user_id': uid,
+                'username': usernames[uid],
+                'role': role_code,
+                'dependents': [],
+                'assignment_count': count,
+            })
+    return blocked
+
+
+def find_blocked_pm_revocations(user, new_state: dict) -> list[dict]:
+    """Single-user form of ``find_blocked_pm_revocations_bulk``."""
+    return find_blocked_pm_revocations_bulk([user], new_state)
 
 
 def find_blocked_hbpr_revocations(user, new_state: dict) -> list[dict]:

@@ -495,7 +495,8 @@ other workstreams added without manifest rows (`/hr/team-leaders`, `/hr/calendar
   Line Manager who sits in a Manager's team (direct `italian_tl` FK or shared team), so
   a Manager could open PIPs, EPR cycles, flags and nominations on them and count them in team
   metrics. All of it now goes through `plugins/tl_scorecard/scope.scoreable_member_ids()`
-  (team ids minus `albanian_tl` role holders); a Line Manager is governed only through the HBPR
+  (team ids minus `albanian_tl` role holders; since 2026-10-30 also Managers, since 2026-11-24
+  also Project Managers, item 93); a Line Manager is governed only through the HBPR
   partnership. The `My records` sidebar link is hidden for Line Managers (they are never a subject
   of those records). User-facing copy no longer says "evidence" for the HBPR↔Line Manager surface:
   tab/section = **Partnership log**, entries = _log entries_, the year-end deliverable =

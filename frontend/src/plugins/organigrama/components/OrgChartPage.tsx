@@ -17,7 +17,7 @@ import dagre from "@dagrejs/dagre";
 import type { TreeNode } from "../types";
 import { OrgNode, type OrgNodeData } from "./OrgNode";
 import { OrgChartToolbar } from "./OrgChartToolbar";
-import { chartExportErrorMessage, downloadChartExport } from "./viewerHelpers";
+import { chartExportErrorMessage, downloadChartExport, pmSubtitle } from "./viewerHelpers";
 import { cn } from "@/lib/utils";
 
 const nodeTypes: NodeTypes = { orgNode: OrgNode };
@@ -118,7 +118,7 @@ function layoutTree(
     const hasChildren = node.children.length > 0;
     const label =
       node.type === "person" ? node.full_name || node.username || "Unknown" : node.name || "Tech";
-    const subtitle = node.type === "tech" ? node.code : undefined;
+    const subtitle = node.type === "tech" ? node.code : pmSubtitle(node);
     const roleBadge = node.type === "person" ? node.role_badge : undefined;
     const techLevels = node.type === "person" ? node.tech_levels : undefined;
     const highlighted = q.length > 0 && nodeMatches(node, q);

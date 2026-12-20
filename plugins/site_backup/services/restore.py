@@ -55,8 +55,13 @@ PRIVILEGE_FIELDS = {
         # A leader link grants approval rights and payroll scope (audit 2026-11-13).
         'italian_tl', 'albanian_tl',
     ),
+    # A PM pairing lets the PM decide the Line Manager's leave (spec 2026-11-23).
+    'users.pmlinemanagerassignment': (
+        'project_manager_id', 'line_manager_id', 'effective_from', 'effective_to',
+    ),
 }
 ROLE_GRANT_MODEL = 'permissions.userrole'
+PM_PAIRING_MODEL = 'users.pmlinemanagerassignment'
 
 
 def closed_year_conflicts(by_model, labels, delete_missing=()) -> dict:
@@ -150,6 +155,30 @@ def privilege_changes(by_model, labels, delete_missing=()) -> list:
                     'model': ROLE_GRANT_MODEL, 'pk': pk, 'name': f'role grant #{pk}',
                     'field': 'role removed', 'from': 'granted', 'to': None,
                 })
+    if PM_PAIRING_MODEL in labels:
+        changes.extend(_pm_pairing_changes(by_model.get(PM_PAIRING_MODEL, []), delete_missing))
+    return changes
+
+
+def _pm_pairing_changes(rows, delete_missing) -> list:
+    """PM pairings a restore would add or remove (changed rows go through PRIVILEGE_FIELDS)."""
+    model = _model_from_label(PM_PAIRING_MODEL)
+    file_pks = {d.object.pk for d in rows}
+    existing = set(model._default_manager.values_list('pk', flat=True))
+    changes = []
+    for deserialized in rows:
+        obj = deserialized.object
+        if obj.pk not in existing:
+            changes.append({
+                'model': PM_PAIRING_MODEL, 'pk': obj.pk, 'name': f'Line Manager #{obj.line_manager_id}',
+                'field': 'pairing added', 'from': None, 'to': f'Project Manager #{obj.project_manager_id}',
+            })
+    if PM_PAIRING_MODEL in delete_missing:
+        for pk in sorted(existing - file_pks):
+            changes.append({
+                'model': PM_PAIRING_MODEL, 'pk': pk, 'name': f'pairing #{pk}',
+                'field': 'pairing removed', 'from': 'paired', 'to': None,
+            })
     return changes
 
 

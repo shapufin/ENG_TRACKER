@@ -752,7 +752,7 @@ class TestTreePerformanceRealistic(TestCase):
         view = OrganigramaViewSet.as_view()
         return view(request)
 
-    def test_full_tree_query_count_le_8(self):
+    def test_full_tree_query_count_le_9(self):
         from django.test.utils import CaptureQueriesContext
         from django.db import connection
         # Warm up so setup-related queries (e.g. content types) are excluded.
@@ -761,10 +761,12 @@ class TestTreePerformanceRealistic(TestCase):
             resp = self._get_tree(self.admin)
         self.assertEqual(resp.status_code, 200)
         query_count = len(ctx.captured_queries)
-        # Batch fetching should keep this at ~6; allow up to 8 for safety.
+        # Batch fetching should keep this at ~7; allow up to 9 for safety.
+        # +1 on 2026-11-24: one batched read of today's PM pairings for the Line
+        # Manager nodes (spec 2026-11-23 §3.5); constant, see test_pm_node.
         self.assertLessEqual(
-            query_count, 8,
-            f"Expected <= 8 queries for full tree, got {query_count}",
+            query_count, 9,
+            f"Expected <= 9 queries for full tree, got {query_count}",
         )
 
     def test_full_tree_query_count_does_not_grow_with_nodes(self):

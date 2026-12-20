@@ -13,6 +13,7 @@ from .viewsets import (
     TeamViewSet,
     HbprAssignmentViewSet,
 )
+from .viewsets_pm import PmAssignmentViewSet
 
 router = DefaultRouter()
 router.register(r'users', UserViewSet, basename='user')
@@ -22,6 +23,7 @@ router.register(r'tech-levels', TechLevelViewSet, basename='tech-level')
 router.register(r'teams', TeamViewSet, basename='team')
 router.register(r'approval-periods', ApprovalPeriodViewSet, basename='approval-period')
 router.register(r'hbpr-assignments', HbprAssignmentViewSet, basename='hbpr-assignment')
+router.register(r'pm-assignments', PmAssignmentViewSet, basename='pm-assignment')
 
 urlpatterns = [
     path('', include(router.urls)),

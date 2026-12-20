@@ -47,6 +47,9 @@ const HbprAssignmentsPage = React.lazy(() =>
     default: m.HbprAssignmentsPage,
   }))
 );
+const PmAssignmentsPage = React.lazy(() =>
+  import("@/pages/admin/PmAssignmentsPage").then((m) => ({ default: m.PmAssignmentsPage }))
+);
 const ResourceAccessPage = React.lazy(() =>
   import("@/pages/admin/ResourceAccessPage").then((m) => ({ default: m.ResourceAccessPage }))
 );
@@ -236,6 +239,10 @@ export const AppRoutes: React.FC = () => {
                 {
                   path: "/admin/hbpr-assignments",
                   element: withSuspense(<HbprAssignmentsPage />),
+                },
+                {
+                  path: "/admin/pm-assignments",
+                  element: withSuspense(<PmAssignmentsPage />),
                 },
                 {
                   path: "/admin/resource-access",

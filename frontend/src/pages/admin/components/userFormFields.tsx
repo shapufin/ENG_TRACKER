@@ -47,6 +47,7 @@ interface FormRoleCheckboxesProps {
   is_albanian_tl_role: boolean;
   is_cr_admin?: boolean;
   is_hbpr?: boolean;
+  is_project_manager?: boolean;
   /** HBPR mode: only HR + HBPR switches are relevant — TL and CR roles are
    * force-revoked via the roles payload (see useUsersPage). */
   hbprOnly?: boolean;
@@ -60,6 +61,7 @@ export const FormRoleCheckboxes: React.FC<FormRoleCheckboxesProps> = ({
   is_albanian_tl_role,
   is_cr_admin = false,
   is_hbpr = false,
+  is_project_manager = false,
   hbprOnly = false,
   prefix,
   onChange,
@@ -94,6 +96,13 @@ export const FormRoleCheckboxes: React.FC<FormRoleCheckboxesProps> = ({
           description="Control Room admin access"
           checked={is_cr_admin}
           onCheckedChange={(v) => onChange("is_cr_admin", v)}
+        />
+        <SwitchField
+          id={`${prefix}_project_manager`}
+          label="Project Manager"
+          description="Leads the Line Managers an admin pairs with them"
+          checked={is_project_manager}
+          onCheckedChange={(v) => onChange("is_project_manager", v)}
         />
       </>
     )}

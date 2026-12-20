@@ -19,6 +19,10 @@ const computeRoles = (user: any) => {
   const isTeamLeader = anyRole(isItalianTL, isAlbanianTL, roleFlag(user, "is_team_leader"));
   const isHR = hasDatabaseRole(user, "hr");
   const isHBPR = hasDatabaseRole(user, "hbpr");
+  // Leads paired Line Managers; not a team leader and not an approver of
+  // overtime or standby (owner rulings 2026-11-23). Their own time and leave
+  // keep the employee shell.
+  const isProjectManager = hasDatabaseRole(user, "project_manager");
   const isAdmin = roleFlag(user, "is_staff");
   const isSuperuser = roleFlag(user, "is_superuser");
   const isCRAdmin = hasDatabaseRole(user, "cr_admin");
@@ -36,6 +40,7 @@ const computeRoles = (user: any) => {
     isTeamLeader,
     isHR,
     isHBPR,
+    isProjectManager,
     isAdmin,
     isSuperuser,
     isCRAdmin,

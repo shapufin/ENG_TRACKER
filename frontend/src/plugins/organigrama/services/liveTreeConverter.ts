@@ -7,6 +7,7 @@ import { newId } from "../hooks/useBuilderGraphOps";
 const ROLE_BADGE_TITLES: Record<string, string> = {
   italian_tl: "MANAGER",
   albanian_tl: "LINE MANAGER",
+  project_manager: "PROJECT MANAGER",
 };
 
 const DEFAULT_WIDTH = 210;

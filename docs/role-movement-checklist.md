@@ -26,6 +26,7 @@ checklist and the map.
 | Notifications (overtime/standby) | `plugins/notifications/signals.py::_team_recipients(owner_only=True)` |
 | Notifications (leave) | same function, `owner_only=False`: both links |
 | Leave, payroll scope, calendar, skills, KPI, org chart | live links via `get_team_member_ids()` / `get_calendar_member_ids()` |
+| Project Manager ↔ Line Manager pairing | `apps/users/services/pm_scope.py` (dated `PmLineManagerAssignment`, never a leader link; item 93) |
 
 ## 3. Rules for new code
 0. Never write a leader link, role flag or team membership outside the guarded paths: use `leader_link_error` + `record_leader_link_change` (`user_creation.py`), `change_user_teams`, and the user edit/bulk/set-leader/importer paths. Profile PATCH is read-only for these fields.

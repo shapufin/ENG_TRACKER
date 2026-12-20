@@ -216,7 +216,9 @@ class UserRoleViewSet(
 
         from apps.permissions.services.role_service import (
             HbprAssignmentRevokeBlockedError,
+            PmAssignmentRevokeBlockedError,
             find_blocked_hbpr_revocations,
+            find_blocked_pm_revocations,
             find_blocked_tl_revocations,
             revoke_role,
         )
@@ -234,11 +236,12 @@ class UserRoleViewSet(
             blocked = (
                 find_blocked_tl_revocations(user, new_state)
                 + find_blocked_hbpr_revocations(user, new_state)
+                + find_blocked_pm_revocations(user, new_state)
             )
             if blocked:
                 summary = '; '.join(
                     f"{b['role']}: still assigned to "
-                    f"{', '.join(d['username'] for d in b['dependents']) or 'open HBPR assignments'}"
+                    f"{', '.join(d['username'] for d in b['dependents']) or 'open HBPR or Project Manager pairings'}"
                     for b in blocked
                 )
                 raise ValidationError({
@@ -247,7 +250,7 @@ class UserRoleViewSet(
                 })
         try:
             revoke_role(user, code, team=instance.team)
-        except HbprAssignmentRevokeBlockedError as exc:
+        except (HbprAssignmentRevokeBlockedError, PmAssignmentRevokeBlockedError) as exc:
             raise ValidationError({'detail': str(exc)})
 
 

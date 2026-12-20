@@ -39,6 +39,7 @@ describe("computePermissions", () => {
       isHBPR: false,
       isHBPROnly: false,
       isHROnly: false,
+      isProjectManager: false,
       isAdmin: false,
       isSuperuser: false,
       isCRAdmin: false,
@@ -52,6 +53,16 @@ describe("computePermissions", () => {
       availableDashboards: ["employee"],
       primaryDashboard: "employee",
     });
+  });
+
+  it("a Project Manager is an employee for their own time, not a leader or approver", () => {
+    const result = computeFor({ roles: ["project_manager"] });
+    expect(result.isProjectManager).toBe(true);
+    expect(result.isEmployee).toBe(true);
+    expect(result.isTeamLeader).toBe(false);
+    expect(result.canApprove).toBe(false);
+    expect(result.canViewTeamData).toBe(false);
+    expect(result.primaryDashboard).toBe("employee");
   });
 
   it("identifies a superuser and grants admin-level access", () => {

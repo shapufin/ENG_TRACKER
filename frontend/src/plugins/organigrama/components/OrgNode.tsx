@@ -22,6 +22,7 @@ export interface OrgNodeData extends Record<string, unknown> {
 const ROLE_BADGE_STYLES: Record<RoleBadge, string> = {
   italian_tl: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
   albanian_tl: "bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300",
+  project_manager: "bg-tone-success-surface text-tone-success-text",
   hr: "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300",
   admin: "bg-red-100 text-red-700 dark:bg-rose-500/15 dark:text-rose-300",
   employee: "bg-muted text-muted-foreground",
@@ -30,6 +31,7 @@ const ROLE_BADGE_STYLES: Record<RoleBadge, string> = {
 const ROLE_BADGE_LABELS: Record<RoleBadge, string> = {
   italian_tl: "Manager",
   albanian_tl: "Line Manager",
+  project_manager: "Project Manager",
   hr: "HR",
   admin: "Admin",
   employee: "Employee",
