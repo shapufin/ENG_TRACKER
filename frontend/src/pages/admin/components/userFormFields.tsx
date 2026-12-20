@@ -36,7 +36,7 @@ export const FormInputField: React.FC<FormInputFieldProps> = ({
         onChange={(e) => onChange(e.target.value)}
         className={error ? "border-destructive" : ""}
       />
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-destructive text-xs">{error}</p>}
     </div>
   );
 };
