@@ -41,6 +41,7 @@ from apps.plugins.models import Plugin
 from apps.reports.models import GeneratedReport
 from apps.standby.models import StandbyLog, StandbyPattern
 from apps.users.models import Team, TeamMembership, UserProfile
+from apps.users.models import PmLineManagerAssignment
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from apps.users.services.hbpr_scope import get_hbpr_scope
 from core.utils.timezone_local import business_today
@@ -120,6 +121,15 @@ for _url in (
         if 'calendar-workspaces' in _url else '')
 # Intentionally wider than the owner rule, with the invariant that sanctions it.
 WIDENED_ROUTES = {
+    '/api/plugins/notifications/notifications/': (
+        "a user's own alerts: the PM's 'Line Manager leave to review' names the paired "
+        'Line Manager whose leave it must decide (PR3); the list is self-only'),
+    '/api/plugins/organigrama/tree/': (
+        'owner ruling R7 (2026-11-24): a Line Manager node carries "PM: name" on the full and '
+        "HBPR trees; a leader's name is not confidential, like the TL names"),
+    '/api/leave-management/requests/pm_requests/': (
+        "a Project Manager's queue: the leave of the Line Managers paired with them today "
+        '(owner ruling R5, PR3); everyone else gets 403'),
     '/api/users/users/albanian_team_leaders/': (
         "a team leader's name is not confidential (register S-4 / M-2 ruling); the list is "
         'for staff, HR and TLs only (employees, HBPR-only and CR-only get 403); staff and HR '
@@ -148,6 +158,9 @@ COMPANY_WIDE_REFERENCE = {
 # Per-role exemptions of WIDENED_ROUTES: world attributes whose rows that role may
 # read there. '*' means every user, 'team_b' that the response may name team B. Anything else still fails.
 WIDENED_EXTRA = {
+    '/api/plugins/notifications/notifications/': {'PM': ('tl_a',)},
+    '/api/plugins/organigrama/tree/': {'HBPR': ('pm',)},
+    '/api/leave-management/requests/pm_requests/': {'PM': ('tl_a',)},
     '/api/users/users/albanian_team_leaders/': {'TL_A': ('tl_b',)},
     '/api/users/users/italian_team_leaders/': {'TL_A': ('tl_b',)},
     '/api/users/users/eligible_for_control_room/': {
@@ -456,7 +469,7 @@ def find_leaks(user, url, allowed_ids, params=None, leader_id=None):
     return set(find_foreign(hits, allowed_ids, url, leader_id=leader_id))
 
 
-ROLES = ('A1', 'TL_A', 'HBPR', 'CR')
+ROLES = ('A1', 'TL_A', 'HBPR', 'CR', 'PM')
 # Pseudo owner id for "the response names team B"; never inside any allowed set.
 FOREIGN_TEAM = 0
 
@@ -487,7 +500,7 @@ def reload_plugin_urls():
 
 def build_world(cls):
     """Team A (TL_A, A1, A2), team B (TL_B, B1) and one user per scoped role."""
-    for code in ('employee', 'hbpr', 'italian_tl', 'albanian_tl', 'hr', 'admin', 'cr_admin'):
+    for code in ('employee', 'hbpr', 'italian_tl', 'albanian_tl', 'hr', 'admin', 'cr_admin', 'project_manager'):
         Role.objects.get_or_create(code=code, defaults={'name': code})
     call_command('sync_plugins', verbosity=0)
     call_command('seed_plugin_permissions', verbosity=0)
@@ -510,6 +523,8 @@ def build_world(cls):
     cls.superuser.save()
     cls.cr = _make_user('m_cr', 'cr_admin')
     cls.hbpr = _make_user('m_hbpr', 'hbpr')
+    # A Project Manager paired with TL_A (PR3): reaches TL_A's leave in its own queue only.
+    cls.pm = _make_user('m_pm', 'project_manager')
 
     cls.team_a = Team.objects.create(name='Matrix A', code='MXA', team_leader=cls.tl_a)
     cls.team_b = Team.objects.create(name='Matrix B', code='MXB', team_leader=cls.tl_b)
@@ -532,6 +547,8 @@ def build_world(cls):
     cls.foreign_assignment = HbprAlbanianTlAssignment.objects.create(
         hbpr=_make_user('m_hbpr_other', 'hbpr'), albanian_tl=cls.tl_b,
         cadence='weekly', effective_from=start)
+    PmLineManagerAssignment.objects.create(
+        project_manager=cls.pm, line_manager=cls.tl_a, effective_from=start)
     access = ControlRoomAccess.objects.create(user=cls.cr, is_active=True)
     ControlRoomTeamScope.objects.create(access=access, team=cls.team_a)
     CalendarWorkspace.objects.create(name='Matrix A calendar', code='MXA_CAL', team=cls.team_a)
@@ -691,8 +708,10 @@ class RowOwnershipMatrixTests(TestCase):
             'HBPR': set(get_hbpr_scope(cls.hbpr).user_ids) | {cls.hbpr.id},
             'CR': scope_service.get_allowed_user_ids(
                 cls.cr, scope_service.get_allowed_team_ids(cls.cr)) | {cls.cr.id},
+            # Only themselves: TL_A's leave is allowed on the PM queue alone (WIDENED_EXTRA).
+            'PM': {cls.pm.id},
         }
-        cls.users = {'A1': cls.a1, 'TL_A': cls.tl_a, 'HBPR': cls.hbpr, 'CR': cls.cr}
+        cls.users = {'A1': cls.a1, 'TL_A': cls.tl_a, 'HBPR': cls.hbpr, 'CR': cls.cr, 'PM': cls.pm}
         cache.clear()
         cls.routes = walk_routes()
         # The year pack renders its summary through Chromium; stand in for it at the HTTP boundary.
@@ -764,7 +783,7 @@ class RowOwnershipMatrixTests(TestCase):
         usernames = {u.username: u.id for u in User.objects.all()}
         # (owner of the probed row, roles that must be refused). B1 is out of scope for
         # everyone; TL_A's rows are in scope for TL_A, HBPR and CR but not for an employee.
-        targets = ((self.b1, ROLES), (self.tl_a, ('A1',)))
+        targets = ((self.b1, ROLES), (self.tl_a, ('A1', 'PM')))
         checked = {self.b1.id: 0, self.tl_a.id: 0}
         for route in self.routes:
             if route.url in declared:

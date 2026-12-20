@@ -15,6 +15,7 @@ from apps.users.services.pm_assignments import (
     in_effect_q,
     pm_assignment_error,
 )
+from apps.users.tests_app.pm_clock import FrozenPmClockMixin
 
 D1 = date(2026, 11, 1)
 D2 = date(2026, 11, 15)
@@ -31,7 +32,7 @@ def _audits():
     return AuditLog.objects.filter(extra_data__operation='pm_assignment_changed').count()
 
 
-class PmAssignmentServiceTests(TestCase):
+class PmAssignmentServiceTests(FrozenPmClockMixin, TestCase):
     def setUp(self):
         self.admin = _user('pms_admin', is_staff=True)
         self.pm = _user('pms_pm', 'project_manager')
@@ -148,8 +149,10 @@ class PmAssignmentCancelTests(TestCase):
     """Final review #1: a mistaken pairing that has not run yet can be removed."""
 
     def setUp(self):
+        from core.utils.clock_testing import pin_clock
         from core.utils.timezone_local import business_today
 
+        self.addCleanup(pin_clock(date(2026, 11, 25)))
         self.today = business_today()
         self.admin = _user('pmc_admin', is_staff=True)
         self.pm = _user('pmc_pm', 'project_manager')
@@ -159,13 +162,21 @@ class PmAssignmentCancelTests(TestCase):
     def _assign(self, pm, on):
         return assign_pm(line_manager=self.lm, project_manager=pm, effective_from=on, actor=self.admin)
 
-    def test_a_pairing_starting_today_can_be_cancelled_and_redone(self):
-        wrong = self._assign(self.pm, self.today)
+    def test_a_pairing_starting_today_cannot_be_cancelled(self):
+        # Owner ruling M1 (2026-11-24): from its first day a PM may decide leave
+        # under the pairing, so only a future start can be removed; today's is ended.
+        started = self._assign(self.pm, self.today)
+        with self.assertRaisesMessage(ValidationError, 'already started'):
+            cancel_pm_assignment(started, actor=self.admin)
+        self.assertTrue(PmLineManagerAssignment.objects.filter(pk=started.pk).exists())
+
+    def test_a_pairing_starting_tomorrow_can_be_cancelled_and_redone(self):
+        wrong = self._assign(self.pm, self.today + timedelta(days=1))
         before = _audits()
         cancel_pm_assignment(wrong, actor=self.admin)
         self.assertFalse(PmLineManagerAssignment.objects.filter(pk=wrong.pk).exists())
         self.assertEqual(_audits(), before + 1)
-        self._assign(self.pm2, self.today)
+        self._assign(self.pm2, self.today + timedelta(days=1))
 
     def test_a_future_typo_can_be_cancelled(self):
         typo = self._assign(self.pm, self.today + timedelta(days=365))
@@ -183,8 +194,10 @@ class PmAssignmentCancelRestoresTests(TestCase):
     """Whole-change review I1: cancelling a replacement reopens the pairing it ended."""
 
     def setUp(self):
+        from core.utils.clock_testing import pin_clock
         from core.utils.timezone_local import business_today
 
+        self.addCleanup(pin_clock(date(2026, 11, 25)))
         self.today = business_today()
         self.admin = _user('pmr_admin', is_staff=True)
         self.pm_a = _user('pmr_a', 'project_manager')
@@ -207,9 +220,9 @@ class PmAssignmentCancelRestoresTests(TestCase):
         self.assertIsNone(self.original.ended_by)
         self.assertEqual(_audits(), before + 2)  # the cancel and the reopen
 
-    def test_cancelling_a_replacement_starting_today_reopens_the_original(self):
+    def test_cancelling_a_replacement_starting_tomorrow_reopens_the_original(self):
         wrong = assign_pm(line_manager=self.lm, project_manager=self.pm_b,
-                          effective_from=self.today, actor=self.admin)
+                          effective_from=self.today + timedelta(days=1), actor=self.admin)
         cancel_pm_assignment(wrong, actor=self.admin)
         self.original.refresh_from_db()
         self.assertIsNone(self.original.effective_to)
@@ -221,3 +234,55 @@ class PmAssignmentCancelRestoresTests(TestCase):
         cancel_pm_assignment(later, actor=self.admin)
         self.original.refresh_from_db()
         self.assertEqual(self.original.effective_to, self.today - timedelta(days=5))
+
+
+class PmAssignmentDateBoundTests(FrozenPmClockMixin, TestCase):
+    """Owner ruling M2 (2026-11-24): pairing dates never reach a closed month or year.
+
+    The clock is 20 November 2026, so October is closed (its cutoff was 5 November)
+    and November is open.
+    """
+
+    def setUp(self):
+        self.admin = _user('pmd_admin', is_staff=True)
+        self.pm = _user('pmd_pm', 'project_manager')
+        self.pm2 = _user('pmd_pm2', 'project_manager')
+        self.lm = _user('pmd_lm', 'albanian_tl')
+
+    def _assign(self, pm, on):
+        return assign_pm(line_manager=self.lm, project_manager=pm, effective_from=on, actor=self.admin)
+
+    def test_a_start_inside_the_open_month_is_allowed(self):
+        self._assign(self.pm, date(2026, 11, 2))
+
+    def test_a_start_in_a_closed_month_is_refused(self):
+        with self.assertRaisesMessage(ValidationError, 'October 2026 is closed'):
+            self._assign(self.pm, date(2026, 10, 31))
+        self.assertFalse(PmLineManagerAssignment.objects.exists())
+
+    def test_an_end_in_a_closed_month_is_refused(self):
+        row = PmLineManagerAssignment.objects.create(
+            project_manager=self.pm, line_manager=self.lm, effective_from=date(2026, 9, 1),
+        )
+        with self.assertRaisesMessage(ValidationError, 'October 2026 is closed'):
+            end_pm_assignment(row, effective_to=date(2026, 10, 15), actor=self.admin)
+        end_pm_assignment(row, effective_to=date(2026, 11, 3), actor=self.admin)
+
+    def test_a_replacement_cannot_end_the_old_pairing_inside_a_closed_month(self):
+        PmLineManagerAssignment.objects.create(
+            project_manager=self.pm, line_manager=self.lm, effective_from=date(2026, 9, 1),
+        )
+        # Starting on 1 November ends the old pairing on 31 October: refused.
+        with self.assertRaisesMessage(ValidationError, 'October 2026 is closed'):
+            self._assign(self.pm2, date(2026, 11, 1))
+        self._assign(self.pm2, date(2026, 11, 2))
+
+    def test_a_closed_year_refuses_every_date_in_it(self):
+        from apps.users.models import ClosedYear
+        from apps.users.services.approval_periods import clear_closed_year_cache
+
+        ClosedYear.objects.create(year=2026, closed_at=self.frozen_now)
+        clear_closed_year_cache()
+        self.addCleanup(clear_closed_year_cache)
+        with self.assertRaisesMessage(ValidationError, '2026 is closed'):
+            self._assign(self.pm, date(2026, 11, 25))

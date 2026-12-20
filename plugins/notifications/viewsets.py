@@ -123,6 +123,10 @@ class NotificationViewSet(PluginEnabledMixin, viewsets.ModelViewSet):
             event_types |= _types_in_category('oversight')
         if has_hr_role(user):
             event_types |= _types_in_category('hr')
+        from apps.permissions.services.role_service import has_role
+        if has_role(user, 'project_manager'):
+            # A PM hears about the leave of their paired Line Managers (PR3).
+            event_types |= _types_in_category('pm')
         if is_hr_only(user):
             # Pure HR has no overtime/standby/leave of their own either; the
             # month-closure group is what they act on.

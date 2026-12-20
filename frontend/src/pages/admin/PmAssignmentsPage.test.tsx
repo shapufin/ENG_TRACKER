@@ -170,18 +170,21 @@ describe("PmAssignmentsPage", () => {
     businessToday.value = "2026-11-24";
   });
 
-  it("offers Cancel only for a pairing that has not run yet, and cancels it", async () => {
+  it("offers Cancel only for a pairing that starts after today, and cancels it", async () => {
+    // Owner ruling M1: a pairing that starts today has begun and can only be ended.
     vi.mocked(pmAssignmentService.cancel).mockResolvedValue(undefined as never);
     vi.mocked(pmAssignmentService.list).mockResolvedValue([
       OPEN,
       { ...OPEN, id: 3, line_manager: person(32, "Eve Line"), effective_from: "2026-11-24" },
+      { ...OPEN, id: 4, line_manager: person(33, "Finn Line"), effective_from: "2026-11-25" },
     ] as never);
     renderPage();
-    await screen.findByText("Eve Line");
+    await screen.findByText("Finn Line");
     expect(screen.queryByRole("button", { name: "Cancel pairing of Carol Line" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel pairing of Eve Line" }));
+    expect(screen.queryByRole("button", { name: "Cancel pairing of Eve Line" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel pairing of Finn Line" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel pairing" }));
-    await waitFor(() => expect(pmAssignmentService.cancel).toHaveBeenCalledWith(3));
+    await waitFor(() => expect(pmAssignmentService.cancel).toHaveBeenCalledWith(4));
   });
 });

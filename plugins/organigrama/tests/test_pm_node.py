@@ -10,6 +10,7 @@ from apps.permissions.services.role_service import assign_role
 from apps.users.services.pm_assignments import assign_pm, end_pm_assignment
 from core.utils.timezone_local import business_today
 from plugins.organigrama.services.tree_builder import build_full_tree, role_badge
+from apps.users.tests_app.pm_clock import FrozenPmClockMixin
 
 D1 = date(2026, 11, 1)
 
@@ -34,7 +35,7 @@ def _lm_nodes(tree):
     return found
 
 
-class OrgChartPmTests(TestCase):
+class OrgChartPmTests(FrozenPmClockMixin, TestCase):
     def setUp(self):
         self.admin = User.objects.create_user('ocp_admin', password='x', is_staff=True)
         self.manager = _user('ocp_mgr', 'italian_tl')

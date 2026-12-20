@@ -10,6 +10,7 @@ from apps.users.models import PmLineManagerAssignment
 from apps.users.services.pm_assignments import assign_pm
 from apps.users.services.user_deactivation import deactivation_warnings
 from apps.users.services.user_deletion import HOUSEKEEPING_MODELS
+from apps.users.tests_app.pm_clock import FrozenPmClockMixin
 
 D1 = date(2026, 11, 1)
 LABEL = 'users.pmlinemanagerassignment'
@@ -22,7 +23,7 @@ def _user(name, *roles):
     return user
 
 
-class PmLifecycleTests(APITestCase):
+class PmLifecycleTests(FrozenPmClockMixin, APITestCase):
     def setUp(self):
         self.root = User.objects.create_superuser('pml_root', password='x')
         self.client.force_authenticate(self.root)
@@ -46,7 +47,7 @@ class PmLifecycleTests(APITestCase):
         self.assertNotIn('users.PmLineManagerAssignment', HOUSEKEEPING_MODELS)
 
 
-class PmRestorePrivilegeTests(APITestCase):
+class PmRestorePrivilegeTests(FrozenPmClockMixin, APITestCase):
     """A restore that adds, changes or removes a pairing needs the privilege confirmation."""
 
     def setUp(self):

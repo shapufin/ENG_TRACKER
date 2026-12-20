@@ -90,6 +90,17 @@ def _admin_leave_days_in_window(row, start, end, holidays):
     return plain_days(count_leave_days(first, last, holidays))
 
 
+class AlreadyDecided(APIException):
+    """A Project Manager acting on a request someone else already decided (PR3, 409)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = 'This request was already decided.'
+    default_code = 'already_decided'
+
+    def __init__(self):
+        super().__init__({'error': self.default_detail})
+
+
 def ensure_current_year_balance(user, year):
     """Ensure a current-year vacation balance exists and hire_date is set.
 
@@ -855,12 +866,54 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         """
         reserve_vacation_days(request_obj)
 
+    @action(detail=False, methods=['get'])
+    def pm_requests(self, request):
+        """Leave requests of the Line Managers paired with this Project Manager today.
+
+        Owner ruling R5 (spec §3.6): a PM sees and decides only their own Line
+        Managers' leave. Everyone else, staff included, uses the existing lists.
+        Pairing is read live, so a new or moved pairing shows on the next read.
+        Filters: ``status``, ``request_type``, ``year`` (requests overlapping it).
+        """
+        from apps.permissions.services.role_service import has_role
+        from apps.users.services.pm_scope import pm_line_manager_ids
+
+        user = request.user
+        if not has_role(user, 'project_manager'):
+            return Response(
+                {'error': 'Only Project Managers can access this endpoint.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        queryset = LeaveRequest.objects.filter(
+            user_id__in=pm_line_manager_ids(user),
+        ).select_related('user', 'approved_by').prefetch_related('user__profile__team_memberships__team')
+        year = request.query_params.get('year')
+        if year:
+            try:
+                year = int(year)
+            except ValueError:
+                raise ValidationError({'year': 'Enter a whole year.'})
+            queryset = queryset.filter(start_date__year__lte=year, end_date__year__gte=year)
+        queryset = self.filter_queryset(queryset).order_by('-created_at', '-id').prefetch_related(
+            self._current_balances_prefetch()
+        )
+        page = self.paginate_queryset(queryset)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+    def _mark_pm_only(self, user, request_obj):
+        """Flag a decision whose only authority is the Project Manager branch:
+        such a decision applies to a pending request only (PR3 Task 2)."""
+        from apps.permissions.services.permission_service import permission_service
+
+        request_obj._pending_only = not permission_service.can_approve(user, request_obj, include_pm=False)
+
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
         request_obj = self.get_object()
         if not self._can_approve(request.user, request_obj):
             return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
 
+        self._mark_pm_only(request.user, request_obj)
         self.perform_approve(request_obj, request.user, expected_status=self._expected_status(request))
 
         return Response(self.get_serializer(request_obj).data)
@@ -872,6 +925,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
 
         rejection_reason = request.data.get('rejection_reason', '')
+        self._mark_pm_only(request.user, request_obj)
         self.perform_reject(
             request_obj, request.user, rejection_reason, expected_status=self._expected_status(request),
         )
@@ -892,6 +946,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         with transaction.atomic():
             locked = LeaveRequest.objects.select_for_update().get(pk=obj.pk)
             old_status = locked.status
+            if getattr(obj, '_pending_only', False) and old_status != 'pending':
+                raise AlreadyDecided()
             if expected_status is not None and old_status != expected_status:
                 raise LeaveStatusConflict()
             if old_status == 'approved':
@@ -929,6 +985,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         with transaction.atomic():
             locked = LeaveRequest.objects.select_for_update().get(pk=obj.pk)
             old_status = locked.status
+            if getattr(obj, '_pending_only', False) and old_status != 'pending':
+                raise AlreadyDecided()
             if expected_status is not None and old_status != expected_status:
                 raise LeaveStatusConflict()
             locked.status = 'rejected'

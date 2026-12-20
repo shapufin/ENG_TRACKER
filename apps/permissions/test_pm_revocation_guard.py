@@ -13,6 +13,7 @@ from apps.permissions.services.role_service import (
 )
 from apps.users.services.pm_assignments import assign_pm, end_pm_assignment
 from core.utils.timezone_local import business_today
+from apps.users.tests_app.pm_clock import FrozenPmClockMixin
 
 D1 = date(2026, 11, 1)
 
@@ -28,7 +29,7 @@ def _fresh(user):
     return User.objects.get(pk=user.pk)
 
 
-class PmRevocationGuardTests(APITestCase):
+class PmRevocationGuardTests(FrozenPmClockMixin, APITestCase):
     def setUp(self):
         self.root = User.objects.create_superuser('prg_root', password='x')
         self.client.force_authenticate(self.root)

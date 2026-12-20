@@ -57,6 +57,28 @@ def pm_assignment_error(project_manager_id: int, line_manager_id: int) -> str | 
     return None
 
 
+def pm_date_error(day: date) -> str | None:
+    """Why a pairing may not start or end on ``day``, or None (owner ruling M2).
+
+    A pairing decides who may approve a Line Manager's leave on each day, so its
+    dates never move into a month past its cutoff or into a closed year: that
+    would rewrite who covered days that are already settled.
+    """
+    from apps.users.services.approval_periods import is_work_date_open, is_year_closed
+
+    if is_year_closed(day.year):
+        return f'{day.year} is closed: a pairing date cannot fall in a closed year.'
+    if not is_work_date_open(day):
+        return f'{day:%B %Y} is closed: a pairing date cannot fall in a closed month.'
+    return None
+
+
+def _refuse_closed(day: date) -> None:
+    problem = pm_date_error(day)
+    if problem:
+        raise ValidationError(problem)
+
+
 def _audit(row, action: str, old: dict | None, new: dict, actor, request) -> None:
     from core.services.lifecycle import record_lifecycle_event
 
@@ -86,6 +108,7 @@ def assign_pm(*, line_manager, project_manager, effective_from: date, actor, req
     problem = pm_assignment_error(project_manager.pk, line_manager.pk)
     if problem:
         raise ValidationError(problem)
+    _refuse_closed(effective_from)
 
     rows = list(
         PmLineManagerAssignment.objects.select_for_update().filter(line_manager=line_manager)
@@ -99,6 +122,7 @@ def assign_pm(*, line_manager, project_manager, effective_from: date, actor, req
             raise ValidationError('This Line Manager is already paired with that Project Manager.')
         if open_row.effective_from >= effective_from:
             raise ValidationError('The new pairing must start after the current one started.')
+        _refuse_closed(effective_from - timedelta(days=1))
         _end(open_row, effective_from - timedelta(days=1), actor, request)
 
     row = PmLineManagerAssignment.objects.create(
@@ -123,22 +147,24 @@ def end_pm_assignment(assignment, *, effective_to: date, actor, request=None):
         raise ValidationError('This pairing has already ended.')
     if not isinstance(effective_to, date) or effective_to < row.effective_from:
         raise ValidationError('A pairing cannot end before it starts.')
+    _refuse_closed(effective_to)
     _end(row, effective_to, actor, request)
     return row
 
 
 @transaction.atomic
 def cancel_pm_assignment(assignment, *, actor, request=None) -> None:
-    """Remove a pairing entered by mistake, only before it has run.
+    """Remove a pairing entered by mistake, only before its first day.
 
-    A pairing starting today or later has decided nothing yet, so it can go
-    (audited); one that started earlier is history and can only be ended.
+    Owner ruling M1 (2026-11-24): a PM may decide leave from a pairing's first
+    day, so only a pairing that starts after today can go (audited); one that
+    started today or earlier is history and can only be ended.
     If ``assign_pm`` ended an earlier pairing the day before this one started,
     that pairing is reopened, so a cancelled replacement leaves the Line Manager
     exactly as before (whole-change review I1).
     """
     row = PmLineManagerAssignment.objects.select_for_update().get(pk=assignment.pk)
-    if row.effective_from < business_today():
+    if row.effective_from <= business_today():
         raise ValidationError('This pairing has already started; end it instead.')
     superseded = (
         PmLineManagerAssignment.objects.select_for_update()

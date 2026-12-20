@@ -36,6 +36,7 @@ def actor_team_scope_cached(user):
             yield
         finally:
             del user._bulk_leader_user_ids
+            user.__dict__.pop('_bulk_pm_line_manager_ids', None)
         return
     profile._bulk_team_member_ids = profile.get_team_member_ids()
     try:
@@ -43,6 +44,8 @@ def actor_team_scope_cached(user):
     finally:
         del profile._bulk_team_member_ids
         del user._bulk_leader_user_ids
+        # Filled lazily by permission_service for a Project Manager actor.
+        user.__dict__.pop('_bulk_pm_line_manager_ids', None)
 
 
 class SuperuserOnlyAdminMixin:

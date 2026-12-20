@@ -1,5 +1,5 @@
 """Admin API for PM pairings (spec §3.8, ruling R3: admin only)."""
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from rest_framework.test import APITestCase
@@ -7,6 +7,7 @@ from rest_framework.test import APITestCase
 from apps.permissions.services.role_service import assign_role
 from apps.users.models import PmLineManagerAssignment
 from apps.users.services.pm_assignments import assign_pm
+from apps.users.tests_app.pm_clock import FrozenPmClockMixin
 
 URL = '/api/users/pm-assignments/'
 D1 = date(2026, 11, 1)
@@ -19,7 +20,7 @@ def _user(name, *roles, **kwargs):
     return user
 
 
-class PmAssignmentApiTests(APITestCase):
+class PmAssignmentApiTests(FrozenPmClockMixin, APITestCase):
     def setUp(self):
         self.staff = _user('pma_staff', is_staff=True)
         self.pm = _user('pma_pm', 'project_manager')
@@ -90,7 +91,7 @@ class PmAssignmentApiTests(APITestCase):
             self.client.get(URL)
 
 
-class PmAssignmentApiReviewFixTests(APITestCase):
+class PmAssignmentApiReviewFixTests(FrozenPmClockMixin, APITestCase):
     def setUp(self):
         self.staff = _user('pmf_staff', is_staff=True)
         self.pm = _user('pmf_pm', 'project_manager')
@@ -101,10 +102,28 @@ class PmAssignmentApiReviewFixTests(APITestCase):
         from core.utils.timezone_local import business_today
 
         row = assign_pm(line_manager=self.lm, project_manager=self.pm,
-                        effective_from=business_today(), actor=self.staff)
+                        effective_from=business_today() + timedelta(days=1), actor=self.staff)
         res = self.client.post(f'{URL}{row.id}/cancel/')
         self.assertEqual(res.status_code, 204, getattr(res, 'data', None))
         self.assertFalse(PmLineManagerAssignment.objects.filter(pk=row.pk).exists())
+
+    def test_cancel_of_a_pairing_starting_today_is_400(self):
+        # Owner ruling M1: a pairing is history from its first day.
+        from core.utils.timezone_local import business_today
+
+        row = assign_pm(line_manager=self.lm, project_manager=self.pm,
+                        effective_from=business_today(), actor=self.staff)
+        res = self.client.post(f'{URL}{row.id}/cancel/')
+        self.assertEqual(res.status_code, 400, res.data)
+        self.assertIn('already started', res.data['error'])
+
+    def test_a_start_in_a_closed_month_is_400(self):
+        # Owner ruling M2: the clock is 20 November 2026, October is closed.
+        res = self.client.post(URL, {
+            'line_manager_id': self.lm.id, 'project_manager_id': self.pm.id, 'effective_from': '2026-10-30',
+        }, format='json')
+        self.assertEqual(res.status_code, 400, res.data)
+        self.assertIn('October 2026 is closed', res.data['error'])
 
     def test_cancel_of_a_pairing_that_ran_is_400(self):
         row = assign_pm(line_manager=self.lm, project_manager=self.pm, effective_from=D1, actor=self.staff)

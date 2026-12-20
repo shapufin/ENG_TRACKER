@@ -9,6 +9,7 @@ from apps.permissions.services.role_service import assign_role
 from apps.users.services.leader_ownership import leader_user_ids
 from apps.users.services.pm_assignments import assign_pm, end_pm_assignment
 from apps.users.services.pm_scope import current_pm_id, pm_line_manager_ids, pm_user_ids
+from apps.users.tests_app.pm_clock import FrozenPmClockMixin
 
 D1 = date(2026, 11, 1)
 D2 = date(2026, 11, 15)
@@ -21,7 +22,7 @@ def _user(name, *roles):
     return user
 
 
-class PmScopeTests(TestCase):
+class PmScopeTests(FrozenPmClockMixin, TestCase):
     def setUp(self):
         self.admin = User.objects.create_user('psc_admin', password='x', is_staff=True)
         self.pm = _user('psc_pm', 'project_manager')
@@ -66,7 +67,7 @@ class PmScopeTests(TestCase):
         self.assertEqual(pm_user_ids(among=[self.pm.id, other.id]), {self.pm.id})
 
 
-class PmScopeGuardTests(TestCase):
+class PmScopeGuardTests(FrozenPmClockMixin, TestCase):
     """A pairing grants the PM nothing through the leader machinery."""
 
     def test_pairing_changes_no_leader_scope(self):

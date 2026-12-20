@@ -181,7 +181,7 @@ export const PmAssignmentsPage: React.FC = () => {
             });
           }
           // Not run yet: a mistake can still be removed (final review #1).
-          if (row.original.effective_from >= todayIso()) {
+          if (row.original.effective_from > todayIso()) {
             actions.push({
               label: `Cancel pairing of ${name}`,
               shortLabel: "Cancel",

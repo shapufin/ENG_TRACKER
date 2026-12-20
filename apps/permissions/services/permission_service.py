@@ -111,9 +111,38 @@ class PermissionService:
         )
         return owner is None or owner == user.id
 
-    def can_approve(self, user, obj):
+    @staticmethod
+    def _pm_line_manager_ids(user) -> set[int]:
+        """Line Managers paired with ``user`` today; resolved once per bulk action."""
+        ids = getattr(user, '_bulk_pm_line_manager_ids', None)
+        if ids is not None:
+            return ids
+        from apps.users.services.pm_scope import pm_line_manager_ids
+
+        ids = pm_line_manager_ids(user)
+        if hasattr(user, '_bulk_leader_user_ids'):  # inside actor_team_scope_cached
+            user._bulk_pm_line_manager_ids = ids
+        return ids
+
+    def decides_as_pm(self, user, obj) -> bool:
+        """Whether the Project Manager branch covers ``obj``: a leave request of a
+        Line Manager paired with ``user`` today (owner rulings R4, R5; spec §3.6).
+        Overtime, standby and every employee row stay out."""
+        obj_user = getattr(obj, 'user', None)
+        return bool(
+            obj_user is not None
+            and obj._meta.model_name == 'leaverequest'
+            and obj_user.id != user.id
+            and has_role(user, 'project_manager')
+            and obj_user.id in self._pm_line_manager_ids(user)
+        )
+
+    def can_approve(self, user, obj, include_pm=True):
         """
         Centralized approval permission logic moved from PermissionChecker.
+
+        ``include_pm=False`` answers without the Project Manager branch, so a
+        caller can tell when that branch is the actor's only authority.
 
         TL scope is link-only (item 64): a member's italian_tl / albanian_tl FK
         decides who a leader may approve. Shared team membership and
@@ -148,6 +177,10 @@ class PermissionService:
             # HR can approve anything. Database roles are authoritative with
             # the legacy profile flag retained during migration.
             if has_role(user, 'hr'):
+                return True
+
+            # Project Manager: leave of their paired Line Managers only (R5).
+            if include_pm and self.decides_as_pm(user, obj):
                 return True
 
             # Team leaders can approve managed users' entries (all TL sources).
