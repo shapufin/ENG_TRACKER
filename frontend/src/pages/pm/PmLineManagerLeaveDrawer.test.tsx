@@ -73,7 +73,7 @@ describe("PmLineManagerLeaveDrawer", () => {
     fireEvent.click(trigger);
     expect(await screen.findByText(/28\/12\/2026/)).toBeInTheDocument();
     expect(screen.queryByText("Manager note")).not.toBeInTheDocument();
-    expect(screen.getByText(/15 days remaining/)).toBeInTheDocument();
+    expect(screen.getByText("15d")).toBeInTheDocument();
     expect(leaveService.getPmRequests).toHaveBeenCalledWith({ user: 3, page: 1, page_size: 20 });
     fireEvent.change(screen.getByRole("combobox", { name: "History status" }), {
       target: { value: "pending" },

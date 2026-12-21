@@ -2,7 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { formatShortDateRange } from "@/lib/pmLeaveUtils";
 import {
@@ -127,7 +134,16 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
                   <span>Summary restricted or unavailable</span>
                 </div>
               )}
+              <p className="text-muted-foreground text-xs">
+                Private 1-on-1 notes remain hidden from Project Manager views.
+              </p>
             </section>
+
+            <DialogFooter className="border-border border-t pt-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
+            </DialogFooter>
           </div>
         ) : null}
       </DialogContent>

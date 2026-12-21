@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -8,9 +9,10 @@ from rest_framework.test import APIClient
 
 from apps.dashboard.models.calendar import PublicHoliday
 from apps.leave_management.models import LeaveBalance, LeaveRequest
-from apps.overtime.models import Client
+from apps.overtime.models import Client, OvertimeLog
+from apps.standby.models import StandbyLog
 from apps.permissions.services.role_service import assign_role
-from apps.users.models import Team, TeamMembership, Tech
+from apps.users.models import ApprovalPeriodBoundary, ApprovalPeriodClose, Team, TeamMembership, Tech
 from apps.users.services.pm_assignments import assign_pm
 from core.utils.clock_testing import pin_clock
 
@@ -223,3 +225,153 @@ class PmWorkspaceApiTests(TestCase):
             self.api.get('/api/users/pm-workspace/leave/?from=2025-01-01&to=2026-12-31').status_code,
             400,
         )
+
+    def test_line_managers_includes_real_sla_and_waiting_on_him_metrics(self):
+        client = Client.objects.create(name='AlbaBank', code='ABK')
+        OvertimeLog.objects.create(
+            user=self.emp_a,
+            client=client,
+            date=date(2026, 12, 10),
+            hours=Decimal('2.50'),
+            status='pending',
+            description='Secret OT description',
+            submitted_at=datetime(2026, 12, 11, 9, 0, tzinfo=timezone.utc),
+        )
+        sb = StandbyLog.objects.create(
+            user=self.emp_a,
+            date=date(2026, 12, 12),
+            hours=Decimal('4.00'),
+            status='approved',
+            approved_at=datetime(2026, 12, 13, 8, 0, tzinfo=timezone.utc),
+        )
+        StandbyLog.objects.filter(pk=sb.pk).update(
+            submitted_at=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
+        )
+        # Unpaired LM's team row must NOT leak into lm_a's metrics.
+        OvertimeLog.objects.create(
+            user=self.emp_b,
+            client=client,
+            date=date(2026, 12, 10),
+            hours=Decimal('9.00'),
+            status='pending',
+            submitted_at=datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc),
+        )
+        self.api.force_authenticate(self.pm)
+        res = self.api.get('/api/users/pm-workspace/line-managers/')
+        self.assertEqual(res.status_code, 200)
+        lm = res.data['results'][0]
+        self.assertEqual(lm['id'], self.lm_a.id)
+        self.assertEqual(lm['pending_overtime_count'], 1)
+        self.assertEqual(lm['pending_standby_count'], 0)
+        self.assertGreaterEqual(lm['waiting_on_him'], 1)
+        self.assertEqual(lm['sla_threshold'], 5)
+        self.assertEqual(len(lm['sla_series_30d']), 30)
+        self.assertEqual(lm['sla_series_30d'][-1]['date'], '2026-12-15')
+        self.assertEqual(lm['avg_decision_hours_30d'], 24.0)
+        self.assertIn(lm['sla_status'], ('healthy', 'near_sla', 'breached'))
+
+    def test_overtime_standby_read_only_scope_and_privacy(self):
+        client = Client.objects.create(name='Drita Telecom', code='DRT')
+        OvertimeLog.objects.create(
+            user=self.emp_a,
+            client=client,
+            date=date(2026, 11, 28),
+            requested_processing_period=date(2026, 12, 1),
+            hours=Decimal('3.00'),
+            status='approved',
+            description='Confidential incident note',
+            evidence='TICKET-SECRET-1',
+            reference_code='REF-SECRET',
+            rejection_reason='Hidden reason',
+        )
+        sb = StandbyLog.objects.create(
+            user=self.emp_a,
+            date=date(2026, 12, 5),
+            hours=Decimal('6.00'),
+            status='pending',
+            description='Private standby note',
+            evidence='CALL-SECRET',
+        )
+        sb.clients.add(client)
+        # Rejected rows must NOT be counted in hour totals or carried count.
+        OvertimeLog.objects.create(
+            user=self.emp_a,
+            client=client,
+            date=date(2026, 11, 29),
+            requested_processing_period=date(2026, 12, 1),
+            hours=Decimal('7.50'),
+            status='rejected',
+            rejection_reason='Refused entry',
+        )
+        # Decided row owned by another active leader (lm_b) must NOT appear under lm_a (item 82).
+        OvertimeLog.objects.create(
+            user=self.emp_a,
+            client=client,
+            date=date(2026, 12, 4),
+            hours=Decimal('11.00'),
+            status='approved',
+            approved_by=self.lm_b,
+            approved_at=datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc),
+        )
+        # Unpaired employee row must not appear.
+        OvertimeLog.objects.create(
+            user=self.emp_b,
+            client=client,
+            date=date(2026, 12, 6),
+            hours=Decimal('5.00'),
+            status='approved',
+        )
+
+        # Non-PM denied
+        self.api.force_authenticate(self.emp_a)
+        self.assertEqual(
+            self.api.get(f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12').status_code,
+            403,
+        )
+
+        self.api.force_authenticate(self.pm)
+        # Unpaired LM -> 404
+        self.assertEqual(
+            self.api.get(f'/api/users/pm-workspace/line-managers/{self.lm_b.id}/overtime-standby/?month=2026-12').status_code,
+            404,
+        )
+        # Mutate rejected (read-only R4)
+        self.assertEqual(
+            self.api.post(f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/').status_code,
+            405,
+        )
+        # Bad month -> 400
+        self.assertEqual(
+            self.api.get(f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-13').status_code,
+            400,
+        )
+
+        res = self.api.get(f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['month'], '2026-12')
+        self.assertEqual(res.data['period_status'], 'open')
+        self.assertEqual(res.data['summary']['overtime_hours'], 3.0)
+        self.assertEqual(res.data['summary']['standby_hours'], 6.0)
+        self.assertEqual(res.data['summary']['carried_count'], 1)
+        self.assertEqual(res.data['summary']['rejected_count'], 1)
+        self.assertEqual(len(res.data['entries']), 3)
+        ot_entry = next(e for e in res.data['entries'] if e['category'] == 'overtime')
+        self.assertEqual(ot_entry['carried_over_from_month'], '2026-11')
+        self.assertEqual(ot_entry['payroll_month'], '2026-12')
+        self.assertEqual(ot_entry['clients'], ['Drita Telecom'])
+        for entry in res.data['entries']:
+            for forbidden in ('description', 'evidence', 'ticket_references', 'reference_code', 'rejection_reason'):
+                self.assertNotIn(forbidden, entry)
+
+        # System auto-cutoff close marks the month closed even without closed_by=lm_a.
+        boundary, _ = ApprovalPeriodBoundary.objects.get_or_create(period=date(2026, 12, 1))
+        ApprovalPeriodClose.objects.create(
+            boundary=boundary,
+            closed_at=datetime(2026, 12, 6, 0, 0, tzinfo=timezone.utc),
+            closed_by=None,
+            scope_type='auto_cutoff',
+            scope_key='system:auto-cutoff:2026-12-01',
+        )
+        closed_res = self.api.get(f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12')
+        self.assertEqual(closed_res.status_code, 200)
+        self.assertEqual(closed_res.data['period_status'], 'closed')

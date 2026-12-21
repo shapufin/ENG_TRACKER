@@ -158,15 +158,12 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
               onClick={onItemClick}
               role="menuitem"
               aria-current={active ? "page" : undefined}
-              className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 pl-8 text-sm font-medium transition-colors pointer-coarse:py-2.5 ${
+              className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 pl-8 text-sm transition-colors pointer-coarse:py-2.5 ${
                 active
-                  ? "bg-primary/10 text-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                  ? "bg-primary/10 text-foreground ring-primary/25 font-semibold ring-1 ring-inset"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground font-medium"
               }`}
             >
-              {active && (
-                <span className="bg-primary absolute inset-y-1 left-0 w-[3px] rounded-full" />
-              )}
               <ItemIcon className={`h-4 w-4 shrink-0 ${active ? "text-primary" : ""}`} />
               <span>{item.label}</span>
             </Link>

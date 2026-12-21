@@ -4,11 +4,13 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Clock,
   Download,
+  FileText,
   Lock,
   Users,
   X,
@@ -17,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { Input } from "@/components/ui/input";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Label } from "@/components/ui/label";
 import { SearchField } from "@/components/ui/SearchField";
 import {
@@ -39,6 +42,7 @@ import {
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
   formatShortDateRange,
+  getInitials,
   getMonthRangeIso,
   shiftIsoDate,
   triggerCsvDownload,
@@ -298,28 +302,43 @@ export function PmScorecardPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-foreground text-2xl font-semibold tracking-tight">PM Scorecard</h1>
-          <p className="text-muted-foreground mt-0.5 text-sm">
-            Governance signals and shared records for your paired Line Managers.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={exportDisabled}
-          onClick={handleExport}
-          className="self-start sm:self-auto"
+      <header className="space-y-2">
+        <Link
+          to="/pm/line-managers"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium transition-colors"
         >
-          <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-          {activeTab === "overview"
-            ? `Export overview CSV (${managers.length})`
-            : isExporting
-              ? "Exporting CSV…"
-              : `Export records CSV (${totalCount})`}
-        </Button>
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Back to Line Managers
+        </Link>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-foreground text-xl font-bold tracking-tight">PM Scorecard</h1>
+              <Badge variant="outline" className="gap-1 text-xs font-normal">
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                Read-only
+              </Badge>
+            </div>
+            <p className="text-muted-foreground mt-0.5 text-xs">
+              Governance signals and shared records for your paired Line Managers.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={exportDisabled}
+            onClick={handleExport}
+            className="self-start sm:self-auto"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            {activeTab === "overview"
+              ? `Export overview CSV (${managers.length})`
+              : isExporting
+                ? "Exporting CSV…"
+                : `Export records CSV (${totalCount})`}
+          </Button>
+        </div>
       </header>
 
       <Tabs
@@ -329,8 +348,24 @@ export function PmScorecardPage() {
         layoutId="pm-scorecard-tabs"
       >
         <TabsList className="w-full">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="records">Records &amp; shared notes</TabsTrigger>
+          <TabsTrigger value="overview" className="gap-1.5">
+            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Overview</span>
+            {managers.length > 0 && (
+              <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+                {managers.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="records" className="gap-1.5">
+            <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Records &amp; shared notes</span>
+            {totalCount > 0 && (
+              <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+                {totalCount}
+              </Badge>
+            )}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-4 space-y-5">
@@ -351,60 +386,66 @@ export function PmScorecardPage() {
             />
           ) : overviewQuery.data ? (
             <>
-              <section aria-label="Scorecard summary" className="grid gap-3 sm:grid-cols-3">
-                <div className="border-border bg-card rounded-xl border p-4 shadow-xs">
-                  <div className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium uppercase">
-                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                    Pending LM leave
-                  </div>
-                  <p className="text-foreground mt-2 font-mono text-2xl font-semibold tabular-nums">
-                    {overviewQuery.data.pending_leave_count}
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">
-                    {overviewQuery.data.oldest_pending_days !== null
-                      ? `Oldest waiting ${overviewQuery.data.oldest_pending_days}d`
-                      : "All caught up"}
-                  </p>
-                </div>
+              <KpiStrip
+                ariaLabel="Scorecard summary"
+                items={[
+                  {
+                    id: "pending-leave",
+                    label: "Pending LM leave",
+                    value: String(overviewQuery.data.pending_leave_count),
+                    subtext:
+                      overviewQuery.data.oldest_pending_days !== null
+                        ? `Oldest waiting ${overviewQuery.data.oldest_pending_days}d`
+                        : "All caught up",
+                    tone: overviewQuery.data.pending_leave_count > 0 ? "warning" : "default",
+                  },
+                  {
+                    id: "paired-lms",
+                    label: "Paired Line Managers",
+                    value: String(managers.length),
+                    subtext: "Active pairings only",
+                  },
+                  {
+                    id: "shared-records",
+                    label: "Shared governance records",
+                    value: String(overviewQuery.data.total_records),
+                    subtext: "Private 1-on-1 notes excluded",
+                  },
+                ]}
+              />
 
-                <div className="border-border bg-card rounded-xl border p-4 shadow-xs">
-                  <div className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium uppercase">
-                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                    Paired Line Managers
-                  </div>
-                  <p className="text-foreground mt-2 font-mono text-2xl font-semibold tabular-nums">
-                    {managers.length}
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">Active pairings only</p>
+              <section
+                aria-label="Needs attention"
+                className="border-border bg-card space-y-3 rounded-xl border p-4 shadow-xs"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="text-muted-foreground h-4 w-4" aria-hidden="true" />
+                  <h2 className="text-foreground text-sm font-semibold">Needs attention</h2>
                 </div>
-
-                <div className="border-border bg-card rounded-xl border p-4 shadow-xs">
-                  <div className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium uppercase">
-                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                    Shared governance records
-                  </div>
-                  <p className="text-foreground mt-2 font-mono text-2xl font-semibold tabular-nums">
-                    {overviewQuery.data.total_records}
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs">
-                    Private 1-on-1 notes excluded
-                  </p>
-                </div>
-              </section>
-
-              <section aria-label="Needs attention" className="space-y-2.5">
-                <h2 className="text-foreground text-base font-semibold">Needs attention</h2>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => openSignalRecords("pip", "awaiting_approval", "all_time")}
-                    className="border-border bg-card hover:bg-accent/50 focus-visible:ring-primary/40 flex flex-col justify-between rounded-xl border p-4 text-left shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    className={cn(
+                      "focus-visible:ring-primary/40 flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                      overviewQuery.data.signals.pips_awaiting_approval > 0
+                        ? "border-tone-danger-border bg-tone-danger-surface hover:opacity-90"
+                        : "border-border bg-muted/30 hover:bg-accent/50"
+                    )}
                   >
-                    <span className="text-muted-foreground text-xs font-medium uppercase">
+                    <span className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       PIPs awaiting decision
                     </span>
                     <div className="mt-2 flex items-end justify-between">
-                      <span className="text-foreground font-mono text-2xl font-semibold tabular-nums">
+                      <span
+                        className={cn(
+                          "font-mono text-2xl font-semibold tabular-nums",
+                          overviewQuery.data.signals.pips_awaiting_approval > 0
+                            ? "text-tone-danger-text"
+                            : "text-foreground"
+                        )}
+                      >
                         {overviewQuery.data.signals.pips_awaiting_approval}
                       </span>
                       <ArrowRight className="text-muted-foreground h-4 w-4" aria-hidden="true" />
@@ -414,13 +455,26 @@ export function PmScorecardPage() {
                   <button
                     type="button"
                     onClick={() => openSignalRecords("absence", "unaddressed", "all_time")}
-                    className="border-border bg-card hover:bg-accent/50 focus-visible:ring-primary/40 flex flex-col justify-between rounded-xl border p-4 text-left shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    className={cn(
+                      "focus-visible:ring-primary/40 flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                      overviewQuery.data.signals.unaddressed_absences > 0
+                        ? "border-tone-warning-border bg-tone-warning-surface hover:opacity-90"
+                        : "border-border bg-muted/30 hover:bg-accent/50"
+                    )}
                   >
-                    <span className="text-muted-foreground text-xs font-medium uppercase">
+                    <span className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+                      <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       Unaddressed absences
                     </span>
                     <div className="mt-2 flex items-end justify-between">
-                      <span className="text-foreground font-mono text-2xl font-semibold tabular-nums">
+                      <span
+                        className={cn(
+                          "font-mono text-2xl font-semibold tabular-nums",
+                          overviewQuery.data.signals.unaddressed_absences > 0
+                            ? "text-tone-warning-text"
+                            : "text-foreground"
+                        )}
+                      >
                         {overviewQuery.data.signals.unaddressed_absences}
                       </span>
                       <ArrowRight className="text-muted-foreground h-4 w-4" aria-hidden="true" />
@@ -430,9 +484,10 @@ export function PmScorecardPage() {
                   <button
                     type="button"
                     onClick={() => openSignalRecords("idle", "all", "this_month")}
-                    className="border-border bg-card hover:bg-accent/50 focus-visible:ring-primary/40 flex flex-col justify-between rounded-xl border p-4 text-left shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    className="border-border bg-muted/30 hover:bg-accent/50 focus-visible:ring-primary/40 flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   >
-                    <span className="text-muted-foreground text-xs font-medium uppercase">
+                    <span className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+                      <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       Members flagged idle
                     </span>
                     <div className="mt-2 flex items-end justify-between">
@@ -480,15 +535,26 @@ export function PmScorecardPage() {
                           {managers.map((lm) => (
                             <tr key={lm.id} className={TABLE_ROW_HOVER_CLASS}>
                               <td className={TABLE_BODY_CELL_CLASS}>
-                                <Link
-                                  to={`/pm/line-managers/${lm.id}`}
-                                  className="text-primary font-medium hover:underline"
-                                >
-                                  {lm.name}
-                                </Link>
-                                <p className="text-muted-foreground text-xs">
-                                  {lm.team_name ?? "No team assigned"}
-                                </p>
+                                <div className="flex items-center gap-2.5">
+                                  <span
+                                    aria-hidden="true"
+                                    className="bg-muted text-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                                  >
+                                    {getInitials(lm.name)}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <Link
+                                      to={`/pm/line-managers/${lm.id}`}
+                                      className="text-foreground hover:text-primary block truncate font-medium hover:underline"
+                                    >
+                                      {lm.name}
+                                    </Link>
+                                    <p className="text-muted-foreground truncate text-xs">
+                                      {lm.team_name ?? "No team assigned"} · {lm.team_size} member
+                                      {lm.team_size === 1 ? "" : "s"}
+                                    </p>
+                                  </div>
+                                </div>
                               </td>
                               <td className={cn(TABLE_BODY_CELL_CLASS, "font-mono tabular-nums")}>
                                 {lm.team_size}

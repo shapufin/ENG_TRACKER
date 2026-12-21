@@ -17,7 +17,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { currentBusinessDateISO, currentBusinessYear } from "@/lib/date-format-utils";
-import { canShowPmLeaveNote, formatLeaveTypeLabel, formatShortDateRange } from "@/lib/pmLeaveUtils";
+import { DetailDrawerHero, DetailDrawerMetricCard } from "@/components/ui/DetailDrawer";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import {
+  canShowPmLeaveNote,
+  formatLeaveTypeLabel,
+  formatShortDateRange,
+  getInitials,
+} from "@/lib/pmLeaveUtils";
 import { leaveService } from "@/services/leaveService";
 import type { PmLineManagerSummary } from "@/services/pmWorkspaceService";
 
@@ -72,23 +79,36 @@ export function PmLineManagerLeaveDrawer({
         </Button>
       </DialogTrigger>
       <DialogContent side="right" size="panel-lg">
-        <DialogTitle>{manager.name} · Leave history</DialogTitle>
-        <DialogDescription>
-          Full Line Manager leave history while currently paired.
-        </DialogDescription>
-        <section
-          aria-label="Annual leave balance"
-          className="border-border bg-muted/40 space-y-1 rounded-lg border p-3"
-        >
-          <h3 className="font-semibold">Annual balance {manager.balance?.year ?? ""}</h3>
-          {manager.balance ? (
-            <p>
-              {manager.balance.remaining} days remaining · {manager.balance.used} used ·{" "}
-              {manager.balance.pending} pending
-            </p>
-          ) : (
-            <p>Balance unavailable.</p>
-          )}
+        <div className="border-border border-b pb-4">
+          <DetailDrawerHero
+            name={manager.name}
+            avatarText={getInitials(manager.name)}
+            subtitle={[
+              manager.team_name ?? "No team",
+              `Leave history · ${manager.balance?.year ?? currentYear}`,
+            ].join(" · ")}
+          />
+          <DialogTitle className="sr-only">{manager.name} · Leave history</DialogTitle>
+          <DialogDescription className="sr-only">
+            Full Line Manager leave history while currently paired.
+          </DialogDescription>
+        </div>
+        <section aria-label="Annual leave balance" className="grid grid-cols-3 gap-2.5">
+          <DetailDrawerMetricCard
+            label="Remaining"
+            value={manager.balance ? `${manager.balance.remaining}d` : "—"}
+            helper={`Year ${manager.balance?.year ?? currentYear}`}
+          />
+          <DetailDrawerMetricCard
+            label="Used"
+            value={manager.balance ? `${manager.balance.used}d` : "—"}
+            helper="approved leave"
+          />
+          <DetailDrawerMetricCard
+            label="Pending"
+            value={manager.balance ? `${manager.balance.pending}d` : "—"}
+            helper="reserved"
+          />
         </section>
         <div className="flex flex-wrap gap-2">
           <Select
@@ -172,24 +192,43 @@ export function PmLineManagerLeaveDrawer({
                 : `Page ${page} · ${history.data.count} requests`}
             </p>
             {rows.length ? (
-              <ul className="divide-border divide-y">
+              <ul className="divide-border border-border divide-y rounded-lg border">
                 {rows.map((row) => (
-                  <li key={row.id} className="space-y-1 py-3 text-sm">
-                    <p className="font-medium">
-                      {formatShortDateRange(row.start_date, row.end_date)} ·{" "}
-                      {formatLeaveTypeLabel(row.request_type)}
-                    </p>
+                  <li key={row.id} className="space-y-1.5 p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-foreground font-mono font-medium tabular-nums">
+                        {formatShortDateRange(row.start_date, row.end_date)}
+                      </p>
+                      <StatusBadge
+                        variant={row.status}
+                        label={
+                          row.status === "approved"
+                            ? "Approved"
+                            : row.status === "rejected"
+                              ? "Rejected"
+                              : row.status === "cancelled"
+                                ? "Cancelled"
+                                : "Pending"
+                        }
+                        isCompact
+                      />
+                    </div>
                     <p className="text-muted-foreground">
-                      {row.status} · {row.days_requested} days
+                      {formatLeaveTypeLabel(row.request_type)} · {row.days_requested} day
+                      {row.days_requested === 1 ? "" : "s"}
                     </p>
                     {canShowPmLeaveNote(row, today) && row.reason && (
-                      <p className="break-words">{row.reason}</p>
+                      <p className="border-border/60 bg-muted/30 text-foreground rounded-md border px-2.5 py-1.5 break-words">
+                        {row.reason}
+                      </p>
                     )}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>No leave requests recorded.</p>
+              <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+                No leave requests recorded.
+              </p>
             )}
             <div className="flex gap-2">
               <Button

@@ -174,9 +174,7 @@ describe("PmLineManagersPage", () => {
     );
     expect(within(queue).getAllByText("3d waiting").length).toBeGreaterThan(0);
 
-    // Ensure no fabricated SLA health wording appears.
-    expect(screen.queryByText(/Breached/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Near SLA/i)).not.toBeInTheDocument();
+    // Ensure no fabricated SLA % wording appears.
     expect(screen.queryByText(/SLA %/i)).not.toBeInTheDocument();
   });
 
@@ -330,16 +328,17 @@ describe("PmLineManagersPage", () => {
     }
   );
 
-  it("filters and searches paired Line Managers and displays Unavailable when balance is null", async () => {
+  it("filters and searches paired Line Managers by SLA status and search query", async () => {
     renderPage();
 
     const section = await screen.findByRole("region", { name: "Paired Line Managers" });
-    expect((await within(section).findAllByText("Unavailable")).length).toBeGreaterThan(0);
-
-    fireEvent.click(within(section).getByRole("button", { name: "Away today (1)" }));
-    expect(within(section).queryAllByText("Bledi Kola")).toHaveLength(0);
+    expect((await within(section).findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
     expect(within(section).getAllByText("Elona Deda").length).toBeGreaterThan(0);
 
+    fireEvent.click(within(section).getByRole("button", { name: "Breached (0)" }));
+    expect(within(section).getByText("No Line Managers match your filter.")).toBeInTheDocument();
+
+    fireEvent.click(within(section).getByRole("button", { name: "All (2)" }));
     fireEvent.change(
       within(section).getByLabelText("Search Line Managers by name, team, or assigned client"),
       { target: { value: "Gamma" } }

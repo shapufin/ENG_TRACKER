@@ -1,7 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Download, Info, RotateCcw } from "lucide-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Download,
+  Info,
+  RotateCcw,
+  UserX,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -54,13 +63,28 @@ interface AvailabilityDisplayEntry {
 
 const renderAvailabilityStatus = (bucket: AvailabilityBucket) => {
   if (bucket === "away_now") {
-    return <StatusBadge variant="pending" label="Away now" isCompact />;
+    return (
+      <span className="text-tone-warning-text inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
+        <UserX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        Away now
+      </span>
+    );
   }
   if (bucket === "approved_upcoming") {
-    return <StatusBadge variant="approved" label="Approved upcoming" isCompact />;
+    return (
+      <span className="text-tone-success-text inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        Approved
+      </span>
+    );
   }
   if (bucket === "pending_lm") {
-    return <StatusBadge variant="pending" label="Pending LM · not confirmed" isCompact />;
+    return (
+      <span className="text-tone-warning-text inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
+        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        Pending LM · not confirmed
+      </span>
+    );
   }
   return <StatusBadge variant="approved" label="Approved (past)" isCompact />;
 };
@@ -95,6 +119,21 @@ export const PmTeamAvailabilityPage: React.FC = () => {
     queryFn: () => pmWorkspaceService.getLeaveWindow({ from: dateFrom, to: dateTo }),
     enabled: rangeError === null,
   });
+
+  const rosterQueries = useQueries({
+    queries: (lmQuery.data?.results ?? []).map((lm) => ({
+      queryKey: ["pm", "workspace", "line-managers", lm.id, "team"],
+      queryFn: () => pmWorkspaceService.getLineManagerTeam(lm.id),
+      enabled: grouping === "line_manager" && statusFilter === "all",
+    })),
+  });
+  const rosterByLm = useMemo(() => {
+    const map = new Map<number, import("@/services/pmWorkspaceService").PmTeamMember[]>();
+    for (const q of rosterQueries) {
+      if (q.data) map.set(q.data.line_manager_id, q.data.results);
+    }
+    return map;
+  }, [rosterQueries]);
 
   const todayIso = leaveQuery.data?.business_today ?? lmQuery.data?.business_today ?? initialToday;
   const lineManagers = useMemo(() => lmQuery.data?.results ?? [], [lmQuery.data]);
@@ -250,7 +289,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
         <Link
           to={`/pm/line-managers/${row.user_id}`}
           state={{ from: "availability" }}
-          className="font-medium hover:underline"
+          className="text-foreground hover:text-primary font-medium hover:underline"
         >
           {row.user_name}
         </Link>
@@ -303,6 +342,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
           <div className="flex flex-wrap items-end gap-2">
             <SegmentedSwitch
               ariaLabel="Date range presets"
+              tone="ink"
               value={preset}
               onChange={applyPreset}
               options={[
@@ -406,7 +446,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
               onChange={setSearch}
               placeholder="Search person, team, client..."
               aria-label="Search team availability"
-              className="flex-1 sm:w-60 sm:flex-none"
+              className="flex-1 sm:w-72 sm:flex-none"
             />
             <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
               <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
@@ -462,6 +502,20 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             {lmGroups.map(({ lm, entries }) => {
               const confirmedCount = entries.filter((e) => e.row.status === "approved").length;
               const pendingCount = entries.filter((e) => e.row.status === "pending").length;
+              const leaveUserIds = new Set(entries.map((e) => e.row.user_id));
+              const qLower = search.trim().toLowerCase();
+              const workingMembers =
+                statusFilter === "all"
+                  ? (rosterByLm.get(lm.id) ?? []).filter((member) => {
+                      if (leaveUserIds.has(member.id)) return false;
+                      if (!qLower) return true;
+                      return [member.name, member.team_name ?? "", lm.name, ...member.clients]
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(qLower);
+                    })
+                  : [];
+              const hasAnyRow = entries.length > 0 || workingMembers.length > 0;
               return (
                 <section
                   key={lm.id}
@@ -497,65 +551,201 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                         </p>
                       </div>
                     </div>
+                    <Link
+                      to={`/pm/line-managers/${lm.id}`}
+                      state={{ from: "availability" }}
+                      className="text-primary inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap hover:underline"
+                    >
+                      Open Line Manager
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </Link>
                   </div>
-                  {entries.length === 0 ? (
+                  {!hasAnyRow ? (
                     <p className="text-muted-foreground px-5 py-6 text-xs">
                       No recorded leave in this range matching the active filters.
                     </p>
                   ) : (
                     <>
                       <div className="hidden overflow-x-auto md:block">
-                        <table className="w-full text-sm">
+                        <table className="w-full table-fixed text-sm">
+                          <colgroup>
+                            <col className="w-[26%]" />
+                            <col className="w-[26%]" />
+                            <col className="w-[22%]" />
+                            <col className="w-[18%]" />
+                            <col className="w-[8%]" />
+                          </colgroup>
                           <thead>
                             <tr className={TABLE_HEAD_ROW_CLASS}>
                               <th className={TABLE_HEAD_CELL_CLASS}>Employee</th>
                               <th className={TABLE_HEAD_CELL_CLASS}>Clients</th>
                               <th className={TABLE_HEAD_CELL_CLASS}>Leave dates</th>
                               <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
+                              <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>View</th>
                             </tr>
                           </thead>
                           <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                            {entries.map((entry) => (
-                              <tr key={entry.key} className={TABLE_ROW_HOVER_CLASS}>
+                            {entries.map((entry) => {
+                              const managerId = entry.row.line_manager_ids.find((lid) =>
+                                lmById.has(lid)
+                              );
+                              return (
+                                <tr key={entry.key} className={TABLE_ROW_HOVER_CLASS}>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                      <span
+                                        aria-hidden="true"
+                                        className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                                      >
+                                        {getInitials(entry.row.user_name)}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-foreground truncate font-medium">
+                                            {renderPerson(entry.row)}
+                                          </span>
+                                          {entry.row.is_line_manager && (
+                                            <Badge variant="secondary" className="shrink-0 text-xs">
+                                              LM
+                                            </Badge>
+                                          )}
+                                        </div>
+                                        <p className="text-muted-foreground truncate text-xs">
+                                          {entry.row.seniority ??
+                                            formatLeaveTypeLabel(entry.row.request_type)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    {entry.row.clients.length === 0 ? (
+                                      <span className="text-muted-foreground text-xs">—</span>
+                                    ) : (
+                                      <div
+                                        className="flex min-w-0 items-center gap-1.5"
+                                        title={entry.row.clients.join(", ")}
+                                      >
+                                        <span className="text-muted-foreground truncate text-xs">
+                                          {entry.row.clients.slice(0, 2).join(" · ")}
+                                        </span>
+                                        {entry.row.clients.length > 2 && (
+                                          <Badge
+                                            variant="secondary"
+                                            className="shrink-0 font-mono text-xs tabular-nums"
+                                          >
+                                            +{entry.row.clients.length - 2}
+                                          </Badge>
+                                        )}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <span className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
+                                      {formatShortDateRange(
+                                        entry.row.start_date,
+                                        entry.row.end_date
+                                      )}{" "}
+                                      <span className="text-muted-foreground">
+                                        ({entry.row.days_in_window}d)
+                                      </span>
+                                    </span>
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    {renderAvailabilityStatus(entry.bucket)}
+                                  </td>
+                                  <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                                    {entry.row.is_line_manager && lmById.has(entry.row.user_id) ? (
+                                      <Link
+                                        to={`/pm/line-managers/${entry.row.user_id}`}
+                                        state={{ from: "availability" }}
+                                        className="text-primary inline-flex items-center gap-0.5 text-xs font-medium hover:underline"
+                                      >
+                                        View
+                                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                      </Link>
+                                    ) : managerId !== undefined ? (
+                                      <PmEmployeeDrawer
+                                        lookup={{
+                                          id: entry.row.user_id,
+                                          name: entry.row.user_name,
+                                          managerId,
+                                        }}
+                                        today={todayIso}
+                                        initialTab="leave"
+                                        triggerLabel="View"
+                                      />
+                                    ) : (
+                                      <span className="text-muted-foreground text-xs">—</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                            {workingMembers.map((member) => (
+                              <tr
+                                key={`working-${lm.id}-${member.id}`}
+                                className={TABLE_ROW_HOVER_CLASS}
+                              >
                                 <td className={TABLE_BODY_CELL_CLASS}>
-                                  <div className="flex items-center gap-2.5">
+                                  <div className="flex min-w-0 items-center gap-2.5">
                                     <span
                                       aria-hidden="true"
                                       className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
                                     >
-                                      {getInitials(entry.row.user_name)}
+                                      {getInitials(member.name)}
                                     </span>
                                     <div className="min-w-0">
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="text-foreground font-medium">
-                                          {renderPerson(entry.row)}
-                                        </span>
-                                        {entry.row.is_line_manager && (
-                                          <Badge variant="secondary" className="text-xs">
-                                            Line Manager
-                                          </Badge>
-                                        )}
-                                      </div>
-                                      <p className="text-muted-foreground text-xs">
-                                        {entry.row.seniority ??
-                                          formatLeaveTypeLabel(entry.row.request_type)}
+                                      <span className="text-foreground block truncate font-medium">
+                                        <PmEmployeeDrawer member={member} today={todayIso} />
+                                      </span>
+                                      <p className="text-muted-foreground truncate text-xs">
+                                        {member.seniority ?? "Team member"}
                                       </p>
                                     </div>
                                   </div>
                                 </td>
                                 <td className={TABLE_BODY_CELL_CLASS}>
-                                  {renderClientBadges(entry.row.clients)}
+                                  {member.clients.length === 0 ? (
+                                    <span className="text-muted-foreground text-xs">—</span>
+                                  ) : (
+                                    <div
+                                      className="flex min-w-0 items-center gap-1.5"
+                                      title={member.clients.join(", ")}
+                                    >
+                                      <span className="text-muted-foreground truncate text-xs">
+                                        {member.clients.slice(0, 2).join(" · ")}
+                                      </span>
+                                      {member.clients.length > 2 && (
+                                        <Badge
+                                          variant="secondary"
+                                          className="shrink-0 font-mono text-xs tabular-nums"
+                                        >
+                                          +{member.clients.length - 2}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  )}
                                 </td>
                                 <td className={TABLE_BODY_CELL_CLASS}>
-                                  <span className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
-                                    {formatShortDateRange(entry.row.start_date, entry.row.end_date)}{" "}
-                                    <span className="text-muted-foreground">
-                                      ({entry.row.days_in_window}d)
-                                    </span>
+                                  <span className="text-muted-foreground text-xs">
+                                    No leave in range
                                   </span>
                                 </td>
                                 <td className={TABLE_BODY_CELL_CLASS}>
-                                  {renderAvailabilityStatus(entry.bucket)}
+                                  <span className="text-tone-success-text inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
+                                    <CheckCircle2
+                                      className="h-3.5 w-3.5 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    Working
+                                  </span>
+                                </td>
+                                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                                  <PmEmployeeDrawer
+                                    member={member}
+                                    today={todayIso}
+                                    triggerLabel="View"
+                                  />
                                 </td>
                               </tr>
                             ))}

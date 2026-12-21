@@ -1,0 +1,172 @@
+import React, { useMemo, useState } from "react";
+import { Lock } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { DetailDrawerHero, DetailDrawerMetricCard } from "@/components/ui/DetailDrawer";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { getInitials } from "@/lib/pmLeaveUtils";
+import type {
+  PmOvertimeStandbyEntry,
+  PmOvertimeStandbyMemberRollup,
+} from "@/services/pmWorkspaceService";
+
+type EntryFilter = "all" | "overtime" | "standby" | "carried";
+
+interface PmOvertimeStandbyDrawerProps {
+  member: PmOvertimeStandbyMemberRollup | null;
+  month: string;
+  entries: PmOvertimeStandbyEntry[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = ({
+  member,
+  month,
+  entries,
+  open,
+  onOpenChange,
+}) => {
+  const [filter, setFilter] = useState<EntryFilter>("all");
+
+  const memberEntries = useMemo(() => {
+    if (!member) return [];
+    return entries.filter((entry) => entry.user_id === member.user_id);
+  }, [entries, member]);
+
+  const filtered = useMemo(() => {
+    if (filter === "all") return memberEntries;
+    if (filter === "overtime") return memberEntries.filter((e) => e.category === "overtime");
+    if (filter === "standby") return memberEntries.filter((e) => e.category === "standby");
+    return memberEntries.filter((e) => Boolean(e.carried_over_from_month));
+  }, [filter, memberEntries]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent side="right" size="panel-lg">
+        {member && (
+          <div className="flex h-full flex-col gap-5">
+            <DialogHeader className="border-border border-b pb-4 text-left">
+              <DetailDrawerHero
+                name={member.user_name}
+                avatarText={getInitials(member.user_name)}
+                subtitle={[member.team_name, member.seniority, `Payroll ${month}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
+              <DialogTitle className="sr-only">{member.user_name}</DialogTitle>
+              <DialogDescription className="sr-only">
+                Read-only overtime and standby ledger for {month}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex-1 space-y-5">
+              <div className="grid grid-cols-3 gap-2.5">
+                <DetailDrawerMetricCard
+                  label="Overtime"
+                  value={`${member.overtime_hours.toFixed(1)}h`}
+                  helper={`${member.overtime_count} entr${member.overtime_count === 1 ? "y" : "ies"}`}
+                />
+                <DetailDrawerMetricCard
+                  label="Standby"
+                  value={`${member.standby_hours.toFixed(1)}h`}
+                  helper={`${member.standby_shifts} shift${member.standby_shifts === 1 ? "" : "s"}`}
+                />
+                <DetailDrawerMetricCard
+                  label="Carried"
+                  value={String(member.carried_count)}
+                  helper="from prior month"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SegmentedSwitch<EntryFilter>
+                  ariaLabel="Filter employee entries"
+                  size="xs"
+                  tone="ink"
+                  value={filter}
+                  onChange={setFilter}
+                  options={[
+                    { value: "all", label: `All (${memberEntries.length})` },
+                    { value: "overtime", label: `Overtime (${member.overtime_count})` },
+                    { value: "standby", label: `Standby (${member.standby_shifts})` },
+                    { value: "carried", label: `Carried (${member.carried_count})` },
+                  ]}
+                />
+                <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
+                  <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  Read-only
+                </span>
+              </div>
+
+              {filtered.length === 0 ? (
+                <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+                  No entries match this filter for {month}.
+                </p>
+              ) : (
+                <ul className="divide-border border-border divide-y rounded-lg border">
+                  {filtered.map((entry) => (
+                    <li
+                      key={`${entry.category}-${entry.id}`}
+                      className="flex flex-col gap-1.5 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-foreground font-mono font-medium tabular-nums">
+                            {entry.work_date}
+                          </span>
+                          <Badge variant="outline" className="text-xs font-medium capitalize">
+                            {entry.category}
+                          </Badge>
+                          {entry.carried_over_from_month && (
+                            <Badge variant="secondary" className="font-mono text-xs">
+                              Carried from {entry.carried_over_from_month}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-muted-foreground truncate">
+                          {[
+                            entry.start_time && entry.end_time
+                              ? `${entry.start_time}–${entry.end_time}`
+                              : null,
+                            entry.clients.length > 0 ? entry.clients.join(", ") : null,
+                            `Paid in ${entry.payroll_month}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2.5 sm:justify-end">
+                        <span className="text-foreground font-mono font-semibold tabular-nums">
+                          {entry.hours.toFixed(1)}h
+                        </span>
+                        <StatusBadge
+                          variant={entry.status}
+                          label={
+                            entry.status === "approved"
+                              ? "Approved"
+                              : entry.status === "rejected"
+                                ? "Rejected"
+                                : "Pending"
+                          }
+                          isCompact
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};

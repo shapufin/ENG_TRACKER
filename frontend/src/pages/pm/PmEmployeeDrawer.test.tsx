@@ -40,7 +40,7 @@ describe("PmEmployeeDrawer", () => {
     );
     expect(pmWorkspaceService.getLineManagerTeam).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Employee A" }));
-    expect(await screen.findByText(/Clients: Client A/)).toBeInTheDocument();
+    expect(await screen.findByText("Client A")).toBeInTheDocument();
     expect(pmWorkspaceService.getLineManagerTeam).toHaveBeenCalledWith(3);
   });
 
@@ -114,7 +114,7 @@ describe("PmEmployeeDrawer", () => {
     const trigger = screen.getByRole("button", { name: /Employee A/i });
     fireEvent.click(trigger);
     expect(await screen.findByRole("dialog", { name: "Employee A" })).toBeInTheDocument();
-    expect(screen.getByText(/Clients: Client A/)).toBeInTheDocument();
+    expect(screen.getByText("Client A")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(await screen.findByRole("button", { name: /Employee A/i })).toHaveFocus();
   });
@@ -180,16 +180,19 @@ describe("PmEmployeeDrawer", () => {
     expect(await screen.findByText(/20\/12\/2026/)).toBeInTheDocument();
     expect(screen.queryByText(/PRIVATE REASON|OTHER PERSON/)).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Skills" }), { button: 0 });
-    expect(await screen.findByText(/Python · 4\/5/)).toBeInTheDocument();
+    expect(await screen.findByText("Python")).toBeInTheDocument();
+    expect(screen.getByText("4/5")).toBeInTheDocument();
     expect(screen.queryByText(/PRIVATE NOTE/)).not.toBeInTheDocument();
     const next = screen.getByRole("button", { name: "Next skills page" });
     next.focus();
     fireEvent.click(next);
     expect(next).toHaveFocus();
-    expect(await screen.findByText(/Testing · 3\/5/)).toBeInTheDocument();
+    expect(await screen.findByText("Testing")).toBeInTheDocument();
+    expect(screen.getByText("3/5")).toBeInTheDocument();
     expect(userSkillService.list).toHaveBeenCalledWith({ user_id: 9, page: 2 });
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Tickets" }), { button: 0 });
-    expect(await screen.findByText("Total tickets: 5")).toBeInTheDocument();
+    expect(await screen.findByText("Total")).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
     expect(ticketKPIService.getMonthlySummary).toHaveBeenCalledWith("2026-12-01", 9);
   });
 

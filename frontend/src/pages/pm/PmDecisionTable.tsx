@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   ArrowUpRight,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Download,
   X,
 } from "lucide-react";
@@ -454,7 +456,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                 <tr className={TABLE_HEAD_ROW_CLASS}>
                   <th className={TABLE_HEAD_CELL_CLASS}>Line Manager</th>
                   <th className={TABLE_HEAD_CELL_CLASS}>Leave dates &amp; duration</th>
-                  <th className={TABLE_HEAD_CELL_CLASS}>Waiting</th>
+                  <th className={TABLE_HEAD_CELL_CLASS}>Due / status</th>
                   <th className={TABLE_HEAD_CELL_CLASS}>Coverage / overlap</th>
                   <th className={cn(TABLE_HEAD_CELL_CLASS, TABLE_ACTIONS_HEAD_CLASS)}>Actions</th>
                 </tr>
@@ -504,13 +506,25 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                           </p>
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
-                          <span className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
-                            {waitDays === null
-                              ? "Unavailable"
-                              : waitDays === 0
-                                ? "Submitted today"
-                                : `${waitDays}d waiting`}
-                          </span>
+                          {waitDays === null ? (
+                            <span className="text-muted-foreground font-mono text-xs">
+                              Unavailable
+                            </span>
+                          ) : waitDays >= 5 ? (
+                            <span className="border-tone-danger-border bg-tone-danger-surface text-tone-danger-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap tabular-nums">
+                              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              Overdue · {waitDays}d
+                            </span>
+                          ) : waitDays >= 2 ? (
+                            <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap tabular-nums">
+                              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              {waitDays}d waiting
+                            </span>
+                          ) : (
+                            <span className="border-border bg-muted/40 text-muted-foreground inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+                              {waitDays === 0 ? "Submitted today" : `On track · ${waitDays}d`}
+                            </span>
+                          )}
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <button
@@ -542,7 +556,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                             <Button
                               type="button"
                               size="xs"
-                              variant="approve"
+                              variant="default"
                               disabled={isBusy}
                               aria-label={`Approve leave for ${rowLabel}`}
                               onClick={() => approveMutate(row.id)}
@@ -553,7 +567,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                             <Button
                               type="button"
                               size="xs"
-                              variant="reject"
+                              variant="outline"
                               disabled={isBusy}
                               id={`pm-reject-trigger-table-${row.id}`}
                               aria-label={`Reject leave for ${rowLabel}`}
@@ -642,7 +656,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                     <Button
                       type="button"
                       size="sm"
-                      variant="approve"
+                      variant="default"
                       className="gap-1"
                       disabled={isBusy}
                       aria-label={`Approve leave for ${rowLabel}`}
@@ -654,7 +668,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                     <Button
                       type="button"
                       size="sm"
-                      variant="reject"
+                      variant="outline"
                       className="gap-1"
                       disabled={isBusy}
                       id={`pm-reject-trigger-cards-${row.id}`}
@@ -672,14 +686,12 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             })}
           </div>
 
-          {maxVisibleRows !== undefined && totalCount > visibleRows.length && (
-            <div className="border-border/70 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5">
-              <span className="font-mono tabular-nums">
-                Showing 1–{visibleRows.length} of {totalCount}
-              </span>
-              <span>Click overlap details to inspect reason and team leave</span>
-            </div>
-          )}
+          <div className="border-border/70 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5">
+            <span className="font-mono tabular-nums">
+              Showing 1–{visibleRows.length} of {totalCount}
+            </span>
+            <span>Click overlap or details to inspect reason &amp; team leave</span>
+          </div>
         </>
       )}
     </section>

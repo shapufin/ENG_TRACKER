@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -22,7 +22,36 @@ import { pmWorkspaceService, type PmLineManagerSummary } from "@/services/pmWork
 import { PmDecisionTable } from "./PmDecisionTable";
 import { PmWorkspaceHeader } from "./PmWorkspaceHeader";
 
-type ManagerFilter = "all" | "pending" | "away";
+type ManagerFilter = "all" | "breached" | "near_sla" | "healthy";
+
+function slaStatusOf(lm: PmLineManagerSummary): "breached" | "near_sla" | "healthy" {
+  return lm.sla_status ?? "healthy";
+}
+
+function SlaPill({ status }: { status: "breached" | "near_sla" | "healthy" }) {
+  if (status === "breached") {
+    return (
+      <span className="border-tone-danger-border bg-tone-danger-surface text-tone-danger-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+        Breached
+      </span>
+    );
+  }
+  if (status === "near_sla") {
+    return (
+      <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+        <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+        Near SLA
+      </span>
+    );
+  }
+  return (
+    <span className="border-tone-success-border bg-tone-success-surface text-tone-success-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+      <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+      Healthy
+    </span>
+  );
+}
 
 export const PmLineManagersPage: React.FC = () => {
   const [search, setSearch] = useState("");
@@ -68,8 +97,9 @@ export const PmLineManagersPage: React.FC = () => {
   const counts = useMemo(
     () => ({
       all: lineManagers.length,
-      pending: lineManagers.filter((lm) => lm.pending_leave_count > 0).length,
-      away: lineManagers.filter((lm) => lm.on_leave_today).length,
+      breached: lineManagers.filter((lm) => slaStatusOf(lm) === "breached").length,
+      near_sla: lineManagers.filter((lm) => slaStatusOf(lm) === "near_sla").length,
+      healthy: lineManagers.filter((lm) => slaStatusOf(lm) === "healthy").length,
     }),
     [lineManagers]
   );
@@ -77,29 +107,12 @@ export const PmLineManagersPage: React.FC = () => {
   const filteredManagers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return lineManagers.filter((lm) => {
-      if (filter === "pending" && lm.pending_leave_count <= 0) return false;
-      if (filter === "away" && !lm.on_leave_today) return false;
+      if (filter !== "all" && slaStatusOf(lm) !== filter) return false;
       if (!q) return true;
       const haystack = [lm.name, lm.team_name ?? "", ...lm.clients].join(" ").toLowerCase();
       return haystack.includes(q);
     });
   }, [filter, lineManagers, search]);
-
-  const renderBalance = (lm: PmLineManagerSummary) => {
-    if (!lm.balance) {
-      return <span className="text-muted-foreground text-xs">Unavailable</span>;
-    }
-    const total = lm.balance.allowance + lm.balance.carry_over;
-    return (
-      <div className="font-mono text-xs whitespace-nowrap tabular-nums">
-        <span className="text-foreground font-medium">{lm.balance.remaining}d left</span>
-        <span className="text-muted-foreground">
-          {" "}
-          · {lm.balance.used}/{total}d
-        </span>
-      </div>
-    );
-  };
 
   return (
     <div className="space-y-6">
@@ -146,17 +159,19 @@ export const PmLineManagersPage: React.FC = () => {
               onChange={setSearch}
               placeholder="Search manager, team, client..."
               aria-label="Search Line Managers by name, team, or assigned client"
-              className="sm:w-64"
+              className="sm:w-72"
             />
             <SegmentedSwitch<ManagerFilter>
-              ariaLabel="Filter paired Line Managers"
+              ariaLabel="Filter paired Line Managers by SLA status"
               size="xs"
+              tone="ink"
               value={filter}
               onChange={setFilter}
               options={[
                 { value: "all", label: `All (${counts.all})` },
-                { value: "pending", label: `Pending leave (${counts.pending})` },
-                { value: "away", label: `Away today (${counts.away})` },
+                { value: "breached", label: `Breached (${counts.breached})` },
+                { value: "near_sla", label: `Near SLA (${counts.near_sla})` },
+                { value: "healthy", label: `Healthy (${counts.healthy})` },
               ]}
             />
           </div>
@@ -210,142 +225,162 @@ export const PmLineManagersPage: React.FC = () => {
                 <thead>
                   <tr className={TABLE_HEAD_ROW_CLASS}>
                     <th className={TABLE_HEAD_CELL_CLASS}>Line Manager &amp; team</th>
-                    <th className={TABLE_HEAD_CELL_CLASS}>Availability</th>
-                    <th className={TABLE_HEAD_CELL_CLASS}>Waiting on you</th>
-                    <th className={TABLE_HEAD_CELL_CLASS}>Away today</th>
-                    <th className={TABLE_HEAD_CELL_CLASS}>Annual balance</th>
+                    <th className={TABLE_HEAD_CELL_CLASS}>SLA status</th>
+                    <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Team queue</th>
+                    <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Waiting on you</th>
+                    <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Away today</th>
                     <th className={cn(TABLE_HEAD_CELL_CLASS, "hidden lg:table-cell")}>Clients</th>
+                    <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Action</th>
                   </tr>
                 </thead>
                 <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                  {filteredManagers.map((lm) => (
-                    <tr key={lm.id} className={TABLE_ROW_HOVER_CLASS}>
-                      <td className={TABLE_BODY_CELL_CLASS}>
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="bg-primary/10 text-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                          >
-                            {getInitials(lm.name)}
-                          </span>
-                          <div className="min-w-0">
-                            <Link
-                              to={`/pm/line-managers/${lm.id}`}
-                              className="text-foreground block truncate font-medium hover:underline"
+                  {filteredManagers.map((lm) => {
+                    const status = slaStatusOf(lm);
+                    const waitingOnHim = lm.waiting_on_him ?? 0;
+                    return (
+                      <tr key={lm.id} className={TABLE_ROW_HOVER_CLASS}>
+                        <td className={TABLE_BODY_CELL_CLASS}>
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
                             >
-                              {lm.name}
-                            </Link>
-                            <p className="text-muted-foreground truncate text-xs">
-                              {lm.team_name ?? "No team"} · {lm.team_size} member
-                              {lm.team_size === 1 ? "" : "s"}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className={TABLE_BODY_CELL_CLASS}>
-                        {lm.on_leave_today ? (
-                          <Badge variant="outline" className="text-tone-warning-text text-xs">
-                            On leave today
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-tone-success-text text-xs">
-                            Working
-                          </Badge>
-                        )}
-                      </td>
-                      <td className={TABLE_BODY_CELL_CLASS}>
-                        {lm.pending_leave_count > 0 ? (
-                          <div className="font-mono text-xs whitespace-nowrap tabular-nums">
-                            <span className="text-primary font-semibold">
-                              {lm.pending_leave_count}
+                              {getInitials(lm.name)}
                             </span>
-                            {lm.oldest_pending_days !== null && (
-                              <span className="text-muted-foreground">
-                                {" "}
-                                · Oldest {lm.oldest_pending_days}d
-                              </span>
-                            )}
+                            <div className="min-w-0">
+                              <Link
+                                to={`/pm/line-managers/${lm.id}`}
+                                className="text-foreground block truncate font-medium hover:underline"
+                              >
+                                {lm.name}
+                              </Link>
+                              <p className="text-muted-foreground truncate text-xs">
+                                {lm.team_name ?? "No team"} · {lm.team_size} member
+                                {lm.team_size === 1 ? "" : "s"}
+                              </p>
+                            </div>
                           </div>
-                        ) : (
-                          <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                            0
+                        </td>
+                        <td className={TABLE_BODY_CELL_CLASS}>
+                          <SlaPill status={status} />
+                        </td>
+                        <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                          <span
+                            className={cn(
+                              "font-mono text-xs font-semibold tabular-nums",
+                              status === "breached"
+                                ? "text-tone-danger-text"
+                                : status === "near_sla"
+                                  ? "text-tone-warning-text"
+                                  : "text-foreground"
+                            )}
+                          >
+                            {waitingOnHim}
                           </span>
-                        )}
-                      </td>
-                      <td className={TABLE_BODY_CELL_CLASS}>
-                        <span className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
-                          {lm.away_today} / {lm.team_size}
-                        </span>
-                      </td>
-                      <td className={TABLE_BODY_CELL_CLASS}>{renderBalance(lm)}</td>
-                      <td className={cn(TABLE_BODY_CELL_CLASS, "hidden lg:table-cell")}>
-                        {lm.clients.length === 0 ? (
-                          <span className="text-muted-foreground text-xs">No clients</span>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-1">
-                            {lm.clients.slice(0, 2).map((client) => (
-                              <Badge key={client} variant="outline" className="text-xs font-normal">
-                                {client}
-                              </Badge>
-                            ))}
-                            {lm.clients.length > 2 && (
-                              <span className="text-muted-foreground text-xs">
-                                +{lm.clients.length - 2}
-                              </span>
+                        </td>
+                        <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                          <span
+                            className={cn(
+                              "font-mono text-xs font-semibold tabular-nums",
+                              lm.pending_leave_count > 0 ? "text-primary" : "text-muted-foreground"
                             )}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                          >
+                            {lm.pending_leave_count}
+                          </span>
+                        </td>
+                        <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                          <span
+                            className={cn(
+                              "font-mono text-xs font-semibold tabular-nums",
+                              lm.away_today > 0 ? "text-tone-warning-text" : "text-muted-foreground"
+                            )}
+                          >
+                            {lm.away_today}
+                          </span>
+                        </td>
+                        <td className={cn(TABLE_BODY_CELL_CLASS, "hidden lg:table-cell")}>
+                          {lm.clients.length === 0 ? (
+                            <span className="text-muted-foreground text-xs">No clients</span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs whitespace-nowrap">
+                              {lm.clients.slice(0, 2).join(" · ")}
+                              {lm.clients.length > 2 ? ` +${lm.clients.length - 2}` : ""}
+                            </span>
+                          )}
+                        </td>
+                        <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                          <Link
+                            to={`/pm/line-managers/${lm.id}`}
+                            className="text-primary inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap hover:underline"
+                          >
+                            Open
+                            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             <div className="divide-border/50 divide-y md:hidden">
-              {filteredManagers.map((lm) => (
-                <div key={lm.id} className="space-y-2 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+              {filteredManagers.map((lm) => {
+                const status = slaStatusOf(lm);
+                return (
+                  <div key={lm.id} className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/pm/line-managers/${lm.id}`}
+                          className="text-foreground block truncate text-sm font-medium hover:underline"
+                        >
+                          {lm.name}
+                        </Link>
+                        <p className="text-muted-foreground truncate text-xs">
+                          {lm.team_name ?? "No team"} · {lm.team_size} member
+                          {lm.team_size === 1 ? "" : "s"}
+                        </p>
+                      </div>
+                      <SlaPill status={status} />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div>
+                        <span className="text-muted-foreground block">Team queue</span>
+                        <span className="text-foreground font-mono font-medium tabular-nums">
+                          {lm.waiting_on_him ?? 0}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground block">Waiting on you</span>
+                        <span className="text-primary font-mono font-medium tabular-nums">
+                          {lm.pending_leave_count}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground block">Away today</span>
+                        <span className="text-foreground font-mono font-medium tabular-nums">
+                          {lm.away_today}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+                      <span className="text-muted-foreground truncate">
+                        {lm.clients.length > 0
+                          ? `${lm.clients.slice(0, 2).join(" · ")}${lm.clients.length > 2 ? ` +${lm.clients.length - 2}` : ""}`
+                          : "No clients"}
+                      </span>
                       <Link
                         to={`/pm/line-managers/${lm.id}`}
-                        className="text-foreground block truncate text-sm font-medium hover:underline"
+                        className="text-primary inline-flex shrink-0 items-center gap-1 font-medium hover:underline"
                       >
-                        {lm.name}
+                        Open
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
-                      <p className="text-muted-foreground truncate text-xs">
-                        {lm.team_name ?? "No team"} · {lm.team_size} member
-                        {lm.team_size === 1 ? "" : "s"}
-                      </p>
-                    </div>
-                    {lm.on_leave_today ? (
-                      <Badge variant="outline" className="text-tone-warning-text text-xs">
-                        On leave
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-tone-success-text text-xs">
-                        Working
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <span className="text-muted-foreground">Waiting on you: </span>
-                      <span className="text-foreground font-mono font-medium tabular-nums">
-                        {lm.pending_leave_count}
-                        {lm.oldest_pending_days !== null ? ` (${lm.oldest_pending_days}d)` : ""}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Away today: </span>
-                      <span className="text-foreground font-mono font-medium tabular-nums">
-                        {lm.away_today}/{lm.team_size}
-                      </span>
                     </div>
                   </div>
-                  {renderBalance(lm)}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}

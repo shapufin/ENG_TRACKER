@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DetailDrawerHero, DetailDrawerMetricCard } from "@/components/ui/DetailDrawer";
 import {
   Dialog,
   DialogContent,
@@ -9,8 +12,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatLeaveTypeLabel, formatShortDateRange, getMonthRangeIso } from "@/lib/pmLeaveUtils";
+import {
+  formatLeaveTypeLabel,
+  formatShortDateRange,
+  getInitials,
+  getMonthRangeIso,
+} from "@/lib/pmLeaveUtils";
 import { userSkillService } from "@/plugins/skills/services/skillsService";
 import { ticketKPIService } from "@/plugins/ticket_kpi/services/ticketKPIService";
 import { pmWorkspaceService, type PmTeamMember } from "@/services/pmWorkspaceService";
@@ -21,6 +30,7 @@ export function PmEmployeeDrawer({
   today,
   initialTab = "overview",
   initialLeaveMonth,
+  triggerLabel,
 }: (
   | { member: PmTeamMember; lookup?: never }
   | { member?: never; lookup: { id: number; name: string; managerId: number } }
@@ -28,6 +38,7 @@ export function PmEmployeeDrawer({
   today: string;
   initialTab?: "overview" | "leave";
   initialLeaveMonth?: { year: number; month: number };
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<string>(initialTab);
@@ -71,15 +82,61 @@ export function PmEmployeeDrawer({
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant="link" className="h-auto p-0">
-          {memberName}
-        </Button>
+        {triggerLabel ? (
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto gap-0.5 p-0 text-xs font-medium"
+            aria-label={`${triggerLabel} ${memberName}`}
+          >
+            {triggerLabel}
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="link"
+            className="text-foreground hover:text-primary h-auto p-0 font-medium"
+          >
+            {memberName}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent side="right" size="panel-md">
-        <DialogTitle>{memberName}</DialogTitle>
-        <DialogDescription>Read-only team member details</DialogDescription>
+        <div className="border-border border-b pb-4">
+          <DetailDrawerHero
+            name={memberName}
+            avatarText={getInitials(memberName)}
+            subtitle={
+              resolvedMember
+                ? [resolvedMember.team_name ?? "No team", resolvedMember.seniority]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "Read-only team member details"
+            }
+            badges={
+              resolvedMember ? (
+                <Badge
+                  variant="outline"
+                  className={
+                    resolvedMember.on_leave_today
+                      ? "border-tone-warning-border bg-tone-warning-surface text-tone-warning-text text-xs"
+                      : "border-tone-success-border bg-tone-success-surface text-tone-success-text text-xs"
+                  }
+                >
+                  {resolvedMember.on_leave_today ? "On leave today" : "Working"}
+                </Badge>
+              ) : undefined
+            }
+          />
+          <DialogTitle className="sr-only">{memberName}</DialogTitle>
+          <DialogDescription className="sr-only">Read-only team member details</DialogDescription>
+        </div>
         {lookup && roster.isLoading ? (
-          <p role="status">Loading employee…</p>
+          <div className="space-y-2 py-4" role="status" aria-busy="true">
+            <div className="bg-muted h-10 animate-pulse rounded-lg" />
+            <div className="bg-muted h-24 animate-pulse rounded-lg" />
+          </div>
         ) : lookup && (roster.isError || !resolvedMember) ? (
           <ErrorCard
             title="Employee unavailable"
@@ -99,16 +156,57 @@ export function PmEmployeeDrawer({
               <TabsTrigger value="leave">Leave</TabsTrigger>
               <TabsTrigger value="skills">Skills</TabsTrigger>
             </TabsList>
-            <TabsContent value="overview">
-              <div className="space-y-2 text-sm">
-                <p>Team: {resolvedMember.team_name ?? "Unavailable"}</p>
-                <p>Clients: {resolvedMember.clients.join(", ") || "None assigned"}</p>
-                <p>Status: {resolvedMember.on_leave_today ? "On leave today" : "Working"}</p>
+            <TabsContent value="overview" className="space-y-4 pt-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <DetailDrawerMetricCard
+                  label="Team"
+                  value={resolvedMember.team_name ?? "—"}
+                  helper={resolvedMember.seniority ?? "Team member"}
+                />
+                <DetailDrawerMetricCard
+                  label="Annual balance"
+                  value={resolvedMember.balance ? `${resolvedMember.balance.remaining}d left` : "—"}
+                  helper={
+                    resolvedMember.balance
+                      ? `${resolvedMember.balance.used} used · ${resolvedMember.balance.pending} pending`
+                      : "Unavailable"
+                  }
+                />
               </div>
+              <section className="space-y-2">
+                <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                  Assigned clients
+                </h3>
+                {resolvedMember.clients.length ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {resolvedMember.clients.map((client) => (
+                      <Badge key={client} variant="outline" className="text-xs font-normal">
+                        {client}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-xs">None assigned.</p>
+                )}
+              </section>
+              {resolvedMember.techs.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                    Technologies
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {resolvedMember.techs.map((tech) => (
+                      <Badge key={tech} variant="secondary" className="text-xs font-normal">
+                        {tech}
+                      </Badge>
+                    ))}
+                  </div>
+                </section>
+              )}
             </TabsContent>
-            <TabsContent value="tickets">
+            <TabsContent value="tickets" className="space-y-3 pt-3">
               {tickets.isLoading ? (
-                <p role="status">Loading tickets…</p>
+                <div className="bg-muted h-24 animate-pulse rounded-lg" role="status" />
               ) : tickets.isError ? (
                 <ErrorCard
                   title="Tickets unavailable"
@@ -116,18 +214,32 @@ export function PmEmployeeDrawer({
                   onRetry={() => void tickets.refetch()}
                 />
               ) : tickets.data?.has_data === false ? (
-                <p>No ticket data for this month.</p>
+                <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+                  No ticket data for this month.
+                </p>
               ) : tickets.data ? (
-                <div className="space-y-2 text-sm">
-                  <p>Total tickets: {tickets.data.total_tickets}</p>
-                  <p>Closed: {tickets.data.closed_tickets}</p>
-                  <p>Open: {tickets.data.open_tickets}</p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <DetailDrawerMetricCard
+                    label="Total"
+                    value={String(tickets.data.total_tickets)}
+                    helper="this month"
+                  />
+                  <DetailDrawerMetricCard
+                    label="Closed"
+                    value={String(tickets.data.closed_tickets)}
+                    helper="resolved"
+                  />
+                  <DetailDrawerMetricCard
+                    label="Open"
+                    value={String(tickets.data.open_tickets)}
+                    helper="in progress"
+                  />
                 </div>
               ) : null}
             </TabsContent>
-            <TabsContent value="leave">
+            <TabsContent value="leave" className="space-y-3 pt-3">
               {leave.isLoading ? (
-                <p role="status">Loading leave…</p>
+                <div className="bg-muted h-28 animate-pulse rounded-lg" role="status" />
               ) : leave.isError ? (
                 <ErrorCard
                   title="Leave unavailable"
@@ -135,32 +247,60 @@ export function PmEmployeeDrawer({
                   onRetry={() => void leave.refetch()}
                 />
               ) : (
-                <div className="space-y-2 text-sm">
-                  <p>{leaveRange.from.slice(0, 7)} · read-only</p>
-                  {resolvedMember.balance && (
-                    <p>
-                      Annual balance {resolvedMember.balance.year}:{" "}
-                      {resolvedMember.balance.remaining} days remaining
-                    </p>
-                  )}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground font-mono tabular-nums">
+                      {leaveRange.from.slice(0, 7)} · read-only
+                    </span>
+                    {resolvedMember.balance && (
+                      <span className="text-foreground font-mono font-medium tabular-nums">
+                        {resolvedMember.balance.remaining}d left ({resolvedMember.balance.year})
+                      </span>
+                    )}
+                  </div>
                   {leaveRows.length ? (
-                    <ul>
+                    <ul className="divide-border border-border divide-y rounded-lg border">
                       {leaveRows.map((row) => (
-                        <li key={row.id}>
-                          {formatShortDateRange(row.start_date, row.end_date)} ·{" "}
-                          {formatLeaveTypeLabel(row.request_type)} · {row.status}
+                        <li
+                          key={row.id}
+                          className="flex items-center justify-between gap-3 p-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-foreground font-mono font-medium tabular-nums">
+                              {formatShortDateRange(row.start_date, row.end_date)}
+                            </p>
+                            <p className="text-muted-foreground">
+                              {formatLeaveTypeLabel(row.request_type)}
+                              {row.days_counted ? ` · ${row.days_counted}d` : ""}
+                            </p>
+                          </div>
+                          <StatusBadge
+                            variant={row.status}
+                            label={
+                              row.status === "approved"
+                                ? "Approved"
+                                : row.status === "rejected"
+                                  ? "Rejected"
+                                  : row.status === "cancelled"
+                                    ? "Cancelled"
+                                    : "Pending"
+                            }
+                            isCompact
+                          />
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p>No recorded leave this month.</p>
+                    <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+                      No recorded leave this month.
+                    </p>
                   )}
                 </div>
               )}
             </TabsContent>
-            <TabsContent value="skills">
+            <TabsContent value="skills" className="space-y-3 pt-3">
               {skills.isLoading ? (
-                <p role="status">Loading skills…</p>
+                <div className="bg-muted h-28 animate-pulse rounded-lg" role="status" />
               ) : skills.isError ? (
                 <>
                   <ErrorCard
@@ -169,26 +309,37 @@ export function PmEmployeeDrawer({
                     onRetry={() => void skills.refetch()}
                   />
                   {skillsPage > 1 && (
-                    <Button variant="outline" onClick={() => setSkillsPage(1)}>
+                    <Button variant="outline" size="sm" onClick={() => setSkillsPage(1)}>
                       Return to first skills page
                     </Button>
                   )}
                 </>
               ) : skills.data?.results.length ? (
-                <div className="space-y-2">
-                  <p className="text-muted-foreground text-xs">
+                <div className="space-y-3">
+                  <p className="text-muted-foreground font-mono text-xs tabular-nums">
                     {skills.isPlaceholderData
                       ? `Loading page ${skillsPage}…`
-                      : `Page ${skillsPage} · ${skills.data.count} ratings.`}
+                      : `Page ${skillsPage} · ${skills.data.count} ratings`}
                   </p>
-                  <ul>
+                  <ul className="divide-border border-border divide-y rounded-lg border">
                     {skills.data.results.map((skill) => (
-                      <li key={skill.id}>
-                        {skill.skill_name ?? "Skill"} · {skill.level}/5
+                      <li
+                        key={skill.id}
+                        className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                      >
+                        <span className="text-foreground truncate font-medium">
+                          {skill.skill_name ?? "Skill"}
+                        </span>
+                        <Badge
+                          variant={skill.level >= 4 ? "default" : "secondary"}
+                          className="shrink-0 font-mono tabular-nums"
+                        >
+                          {skill.level}/5
+                        </Badge>
                       </li>
                     ))}
                   </ul>
-                  <div className="flex gap-2">
+                  <div className="flex justify-end gap-2">
                     <Button
                       size="sm"
                       variant="outline"
@@ -216,7 +367,9 @@ export function PmEmployeeDrawer({
                   </div>
                 </div>
               ) : (
-                <p>No skills recorded.</p>
+                <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+                  No skills recorded.
+                </p>
               )}
             </TabsContent>
           </Tabs>

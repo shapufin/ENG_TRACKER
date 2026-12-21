@@ -16,10 +16,11 @@ interface SidebarNavLinkProps {
    * plugin-injected items (rendered via PluginSlot) can opt in without a
    * prop. Standard items pass the prop explicitly from `SidebarNav`. */
   collapsed?: boolean;
-  /** Pending-count badge (e.g. open approvals). Rendered as an amber pill;
-   * hidden when 0/absent or when the sidebar is collapsed. */
+  /** Pending-count badge (e.g. open approvals). Rendered as a crisp mono pill;
+   * shows a corner dot indicator when the sidebar is collapsed. */
   badge?: number;
   badgeLabel?: string;
+  badgeTone?: "primary" | "neutral" | "warning";
 }
 
 /**
@@ -46,38 +47,56 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
   collapsed: collapsedProp,
   badge,
   badgeLabel = "pending approvals",
+  badgeTone = "warning",
 }) => {
   const contextCollapsed = useSidebarCollapsed();
   const collapsed = collapsedProp ?? contextCollapsed;
   const collapsedLabel =
     badge !== undefined && badge > 0 ? `${label}, ${badge} ${badgeLabel}` : label;
-  const activeBarTransition = useMotionTransition({ type: "spring", stiffness: 400, damping: 30 });
+  const activePillTransition = useMotionTransition({ type: "spring", stiffness: 460, damping: 34 });
 
-  const className = `group relative flex items-center h-8 gap-2.5 rounded-lg px-2.5 pointer-coarse:h-10 text-sm font-medium transition-colors ${
+  const badgeToneClass =
+    badgeTone === "warning"
+      ? "border-tone-warning-border bg-tone-warning-surface text-tone-warning-text border"
+      : badgeTone === "neutral"
+        ? "bg-muted text-muted-foreground"
+        : isActive
+          ? "bg-primary text-primary-foreground"
+          : "bg-primary/10 text-primary ring-primary/20 ring-1 ring-inset";
+
+  const className = `group relative flex items-center h-8 gap-2.5 rounded-lg px-2.5 pointer-coarse:h-10 text-sm transition-colors ${
     isActive
-      ? "bg-primary/10 text-foreground"
-      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+      ? "text-foreground font-semibold"
+      : "text-muted-foreground hover:bg-accent hover:text-foreground font-medium"
   } ${collapsed ? "md:justify-center" : ""}`;
 
   const inner = (
     <>
-      {isActive && !collapsed && (
+      {isActive && (
         <motion.div
           layoutId={LAYOUT_ID.sidebarActive}
-          className="bg-primary absolute inset-y-1 left-0 w-[3px] rounded-full"
-          transition={activeBarTransition}
+          className="bg-primary/10 ring-primary/25 pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset"
+          transition={activePillTransition}
         />
       )}
-      <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-primary" : ""}`} />
-      {!collapsed && <span className="md:inline">{label}</span>}
+      <Icon
+        className={`relative z-10 h-4 w-4 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
+      />
+      {!collapsed && <span className="relative z-10 truncate md:inline">{label}</span>}
       {!collapsed && badge !== undefined && badge > 0 && (
         <span
           role="status"
           aria-label={`${badge} ${badgeLabel}`}
-          className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text ml-auto rounded-full border px-1.5 font-mono text-xs font-bold"
+          className={`relative z-10 ml-auto rounded-md px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums ${badgeToneClass}`}
         >
           {badge}
         </span>
+      )}
+      {collapsed && badge !== undefined && badge > 0 && (
+        <span
+          aria-hidden="true"
+          className={`absolute top-1.5 right-1.5 z-10 h-2 w-2 rounded-full ${badgeTone === "neutral" ? "bg-muted-foreground" : "bg-primary"}`}
+        />
       )}
     </>
   );

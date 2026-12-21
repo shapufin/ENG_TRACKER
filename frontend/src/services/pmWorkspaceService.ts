@@ -9,6 +9,14 @@ export interface PmLeaveBalance {
   remaining: number;
 }
 
+export type PmSlaStatus = "breached" | "near_sla" | "healthy";
+
+export interface PmSlaDayPoint {
+  date: string;
+  pending_count: number;
+  breached: boolean;
+}
+
 export interface PmLineManagerSummary {
   id: number;
   name: string;
@@ -21,6 +29,68 @@ export interface PmLineManagerSummary {
   pending_leave_count: number;
   oldest_pending_days: number | null;
   balance: PmLeaveBalance | null;
+  waiting_on_him?: number;
+  pending_leave_team_count?: number;
+  pending_overtime_count?: number;
+  pending_standby_count?: number;
+  oldest_team_pending_days?: number | null;
+  avg_decision_hours_30d?: number | null;
+  sla_threshold?: number;
+  sla_status?: PmSlaStatus;
+  breaches_this_month?: number;
+  sla_series_30d?: PmSlaDayPoint[];
+}
+
+export interface PmOvertimeStandbyEntry {
+  id: number;
+  category: "overtime" | "standby";
+  user_id: number;
+  user_name: string;
+  work_date: string;
+  payroll_month: string;
+  carried_over_from_month: string | null;
+  hours: number;
+  start_time: string | null;
+  end_time: string | null;
+  status: "pending" | "approved" | "rejected";
+  clients: string[];
+  decided_at: string | null;
+}
+
+export interface PmOvertimeStandbyMemberRollup {
+  user_id: number;
+  user_name: string;
+  team_name: string | null;
+  seniority: string | null;
+  clients: string[];
+  overtime_hours: number;
+  overtime_count: number;
+  standby_hours: number;
+  standby_shifts: number;
+  carried_count: number;
+  pending_count: number;
+}
+
+export interface PmOvertimeStandbySummary {
+  overtime_hours: number;
+  overtime_count: number;
+  standby_hours: number;
+  standby_shifts: number;
+  carried_count: number;
+  pending_count: number;
+  approved_count: number;
+  rejected_count: number;
+}
+
+export interface PmLineManagerOvertimeStandbyResponse {
+  line_manager_id: number;
+  month: string;
+  period_status: "closed" | "open";
+  closed_at: string | null;
+  summary: PmOvertimeStandbySummary;
+  members: PmOvertimeStandbyMemberRollup[];
+  entries: PmOvertimeStandbyEntry[];
+  business_today: string;
 }
 
 export interface PmLineManagersResponse {
@@ -96,6 +166,17 @@ export const pmWorkspaceService = {
     history?: "all";
   }): Promise<PmWorkspaceLeaveResponse> {
     const { data } = await api.get<PmWorkspaceLeaveResponse>(`${BASE}/leave/`, { params });
+    return data;
+  },
+
+  async getLineManagerOvertimeStandby(
+    lmId: number,
+    month?: string
+  ): Promise<PmLineManagerOvertimeStandbyResponse> {
+    const { data } = await api.get<PmLineManagerOvertimeStandbyResponse>(
+      `${BASE}/line-managers/${lmId}/overtime-standby/`,
+      { params: month ? { month } : undefined }
+    );
     return data;
   },
 };

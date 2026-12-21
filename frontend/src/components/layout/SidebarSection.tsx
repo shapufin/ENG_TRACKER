@@ -52,13 +52,17 @@ export const SidebarSection: React.FC<SidebarSectionProps> = ({
   }
 
   return (
-    <li data-sidebar-section={id} hidden={empty}>
+    <li
+      data-sidebar-section={id}
+      hidden={empty}
+      className="border-border/50 border-t pt-3 first:border-t-0 first:pt-0"
+    >
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex h-7 w-full items-center gap-1 rounded-md px-2.5 font-mono text-xs font-bold tracking-[0.14em] uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="text-muted-foreground/80 hover:text-foreground focus-visible:ring-ring flex h-7 w-full items-center gap-1 rounded-md px-2.5 text-xs font-semibold tracking-wider uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         <span className="flex-1 text-left">{label}</span>
         <ChevronDown
@@ -66,7 +70,7 @@ export const SidebarSection: React.FC<SidebarSectionProps> = ({
           className={`h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none ${open ? "" : "-rotate-90"}`}
         />
       </button>
-      <ul ref={bodyRef} id={bodyId} hidden={!open} className="space-y-0.5 pb-1">
+      <ul ref={bodyRef} id={bodyId} hidden={!open} className="mt-1 space-y-0.5 pb-1">
         {children}
       </ul>
     </li>

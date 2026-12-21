@@ -2,13 +2,14 @@
 
 Read only. Every row is bounded by ``get_pm_scope``: the Line Managers paired
 with the viewer today and their active linked team members. Never wages,
-payroll, private notes, overtime/standby rows, or employee leave reasons.
-Deciding a Line Manager's pending leave stays on the leave endpoints.
+payroll amounts, private notes, employee leave reasons, or OT/standby
+descriptions/evidence/rejection reasons. Deciding a Line Manager's pending
+leave stays on the leave endpoints; OT/standby remain strictly read-only (R4).
 """
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db.models import Prefetch, Q
@@ -22,11 +23,13 @@ from apps.leave_management.models import LeaveBalance, LeaveRequest
 from apps.leave_management.services.pm_privacy import redact_pm_leave_notes
 from apps.leave_management.models.core import global_holiday_dates, leave_days_in_window, plain_days
 from apps.leave_management.services.carry_over import ensure_year_end_rollover
-from apps.overtime.models import Client
+from apps.overtime.models import Client, OvertimeLog
+from apps.standby.models import StandbyLog
 from core.utils.timezone_local import business_today, business_tz
 
+from .services.leader_ownership import leader_user_ids, owned_by_leader_q
 from .services.pm_scope import get_pm_scope, is_pm
-from .models import TeamMembership, Tech
+from .models import ApprovalPeriodClose, TeamMembership, Tech
 
 User = get_user_model()
 
@@ -34,6 +37,12 @@ User = get_user_model()
 MAX_WINDOW_DAYS = 400
 DEFAULT_STATUSES = ('pending', 'approved')
 HISTORY_STATUSES = ('pending', 'approved', 'rejected', 'cancelled')
+
+# SLA thresholds aligned with PM_MOCKUP/src/hooks/usePmManagement.ts.
+SLA_PENDING_THRESHOLD = 5
+SLA_NEAR_PENDING_THRESHOLD = 4
+SLA_NEAR_AGE_DAYS = 3
+SLA_WINDOW_DAYS = 30
 
 
 class IsProjectManager(permissions.BasePermission):
@@ -113,6 +122,147 @@ def _away_today_ids(user_ids, today: date) -> set[int]:
     )
 
 
+def _parse_iso_month(value: str | None, today: date) -> tuple[int, int]:
+    """Parse ``YYYY-MM`` query param; defaults to current business month."""
+    if not value:
+        return today.year, today.month
+    parts = value.strip().split('-')
+    if len(parts) != 2 or not (parts[0].isascii() and parts[0].isdigit() and parts[1].isascii() and parts[1].isdigit()):
+        raise ValidationError({'month': 'Query parameter "month" must be formatted as YYYY-MM.'})
+    year, month = int(parts[0]), int(parts[1])
+    if year < 2000 or year > 2100 or month < 1 or month > 12:
+        raise ValidationError({'month': 'Query parameter "month" is out of range.'})
+    return year, month
+
+
+def _month_bounds(year: int, month: int) -> tuple[date, date]:
+    start = date(year, month, 1)
+    next_month = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    return start, next_month - timedelta(days=1)
+
+
+def _effective_period_month(resolved: date | None, requested: date | None, work_date: date) -> str:
+    target = resolved or requested or work_date
+    return f'{target.year:04d}-{target.month:02d}'
+
+
+def _team_sla_metrics(
+    members_by_lm: dict[int, set[int]],
+    member_ids: set[int],
+    today: date,
+) -> dict[int, dict]:
+    """Compute per-LM queue counts and 30-day SLA series in 3 bulk queries.
+
+    Daily pending counts are reconstructed from ``submitted_at``/``created_at``
+    and ``approved_at`` because historical queue snapshots are not stored.
+    """
+    tz = business_tz()
+    window_start = today - timedelta(days=SLA_WINDOW_DAYS - 1)
+    window_start_dt = datetime.combine(window_start, time.min, tzinfo=tz)
+    days = [window_start + timedelta(days=offset) for offset in range(SLA_WINDOW_DAYS)]
+
+    def _empty_metrics() -> dict:
+        return {
+            'waiting_on_him': 0,
+            'pending_leave_team_count': 0,
+            'pending_overtime_count': 0,
+            'pending_standby_count': 0,
+            'oldest_team_pending_days': None,
+            'avg_decision_hours_30d': None,
+            'sla_threshold': SLA_PENDING_THRESHOLD,
+            'sla_status': 'healthy',
+            'breaches_this_month': 0,
+            'sla_series_30d': [
+                {'date': d.isoformat(), 'pending_count': 0, 'breached': False} for d in days
+            ],
+        }
+
+    if not member_ids:
+        return {lm_id: _empty_metrics() for lm_id in members_by_lm}
+
+    def _load_records(model, kind: str) -> dict[int, list[tuple]]:
+        rows = (
+            model.objects.filter(user_id__in=member_ids)
+            .filter(Q(status='pending') | Q(approved_at__gte=window_start_dt))
+            .values_list('user_id', 'status', 'submitted_at', 'created_at', 'approved_at')
+        )
+        grouped: dict[int, list[tuple]] = {}
+        for user_id, status, submitted_at, created_at, approved_at in rows:
+            stamp = submitted_at or created_at
+            grouped.setdefault(user_id, []).append((kind, status, stamp, approved_at))
+        return grouped
+
+    by_user: dict[int, list[tuple]] = {}
+    for model, kind in ((LeaveRequest, 'leave'), (OvertimeLog, 'overtime'), (StandbyLog, 'standby')):
+        for user_id, items in _load_records(model, kind).items():
+            by_user.setdefault(user_id, []).extend(items)
+
+    metrics: dict[int, dict] = {}
+    for lm_id, lm_member_ids in members_by_lm.items():
+        pending_leave = 0
+        pending_ot = 0
+        pending_sb = 0
+        oldest_days: int | None = None
+        decision_hours: list[float] = []
+        daily_counts = [0] * SLA_WINDOW_DAYS
+
+        for member_id in lm_member_ids:
+            for kind, status, stamp, approved_at in by_user.get(member_id, ()):
+                submitted_date = stamp.astimezone(tz).date() if stamp is not None else None
+                decided_date = approved_at.astimezone(tz).date() if approved_at is not None else None
+
+                if status == 'pending':
+                    if kind == 'leave':
+                        pending_leave += 1
+                    elif kind == 'overtime':
+                        pending_ot += 1
+                    else:
+                        pending_sb += 1
+                    if submitted_date is not None:
+                        age_days = max(0, (today - submitted_date).days)
+                        if oldest_days is None or age_days > oldest_days:
+                            oldest_days = age_days
+                elif approved_at is not None and stamp is not None and approved_at >= window_start_dt:
+                    delta_h = max(0.0, (approved_at - stamp).total_seconds() / 3600.0)
+                    decision_hours.append(delta_h)
+
+                if submitted_date is None:
+                    continue
+                for idx, day in enumerate(days):
+                    if submitted_date <= day and (status == 'pending' or (decided_date is not None and decided_date > day)):
+                        daily_counts[idx] += 1
+
+        waiting = pending_leave + pending_ot + pending_sb
+        if waiting > SLA_PENDING_THRESHOLD:
+            sla_status = 'breached'
+        elif waiting >= SLA_NEAR_PENDING_THRESHOLD or (oldest_days is not None and oldest_days >= SLA_NEAR_AGE_DAYS):
+            sla_status = 'near_sla'
+        else:
+            sla_status = 'healthy'
+
+        series = []
+        breaches_this_month = 0
+        for day, count in zip(days, daily_counts):
+            breached = count > SLA_PENDING_THRESHOLD
+            if breached and day.year == today.year and day.month == today.month:
+                breaches_this_month += 1
+            series.append({'date': day.isoformat(), 'pending_count': count, 'breached': breached})
+
+        metrics[lm_id] = {
+            'waiting_on_him': waiting,
+            'pending_leave_team_count': pending_leave,
+            'pending_overtime_count': pending_ot,
+            'pending_standby_count': pending_sb,
+            'oldest_team_pending_days': oldest_days,
+            'avg_decision_hours_30d': round(sum(decision_hours) / len(decision_hours), 1) if decision_hours else None,
+            'sla_threshold': SLA_PENDING_THRESHOLD,
+            'sla_status': sla_status,
+            'breaches_this_month': breaches_this_month,
+            'sla_series_30d': series,
+        }
+    return metrics
+
+
 def _pending_lm_stats(lm_ids: set[int], today: date) -> dict[int, tuple[int, int | None]]:
     """Return ``{lm_id: (pending_count, oldest_waiting_days)}`` for own leave."""
     if not lm_ids:
@@ -173,12 +323,14 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
         balances = _vacation_balances(scope.line_manager_ids, today)
         away_ids = _away_today_ids(scope.all_visible_user_ids, today)
         pending_stats = _pending_lm_stats(scope.line_manager_ids, today)
+        sla_by_lm = _team_sla_metrics(members_by_lm, scope.member_ids, today)
 
         results = []
         for user in lm_users:
             member_ids = members_by_lm.get(user.id, set())
             pending_count, oldest_waiting_days = pending_stats.get(user.id, (0, None))
             profile = getattr(user, 'profile', None)
+            sla = sla_by_lm.get(user.id, {})
             results.append({
                 'id': user.id,
                 'name': _display_name(user),
@@ -191,8 +343,213 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 'pending_leave_count': pending_count,
                 'oldest_pending_days': oldest_waiting_days,
                 'balance': balances.get(user.id),
+                **sla,
             })
         return Response({'results': results, 'business_today': today.isoformat()})
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter('month', OpenApiTypes.STR, required=False, description='YYYY-MM (defaults to current business month)'),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    @action(detail=False, methods=['get'], url_path=r'line-managers/(?P<lm_id>\d+)/overtime-standby')
+    def line_manager_overtime_standby(self, request, lm_id: str):
+        """Read-only Overtime & Standby summary/ledger for one paired LM's team (R4)."""
+        today = business_today()
+        target_lm_id = int(lm_id)
+        scope = get_pm_scope(request.user, on=today)
+        if target_lm_id not in scope.line_manager_ids:
+            raise NotFound('Line Manager not found in your paired scope.')
+        year, month = _parse_iso_month(request.query_params.get('month'), today)
+        period_start, period_end = _month_bounds(year, month)
+        month_key = f'{year:04d}-{month:02d}'
+
+        member_ids = scope.members_by_lm.get(target_lm_id, set())
+        members = _load_users(member_ids)
+        member_meta = {}
+        for user in members:
+            profile = getattr(user, 'profile', None)
+            member_meta[user.id] = {
+                'user_id': user.id,
+                'user_name': _display_name(user),
+                'team_name': _primary_team_name(profile),
+                'seniority': profile.get_seniority_level_display() if profile and profile.seniority_level else None,
+                'clients': sorted(client.name for client in profile.clients.all()) if profile else [],
+                'overtime_hours': 0.0,
+                'overtime_count': 0,
+                'standby_hours': 0.0,
+                'standby_shifts': 0,
+                'carried_count': 0,
+                'pending_count': 0,
+            }
+
+        close = (
+            ApprovalPeriodClose.objects.filter(
+                boundary__period=period_start,
+                scope_key__in=(
+                    f'managed-user:{target_lm_id}',
+                    f'system:auto-cutoff:{period_start.isoformat()}',
+                ),
+            )
+            .order_by('-closed_at')
+            .first()
+        )
+
+        period_q = (
+            Q(resolved_settlement_period__gte=period_start, resolved_settlement_period__lte=period_end)
+            | Q(
+                resolved_settlement_period__isnull=True,
+                requested_processing_period__gte=period_start,
+                requested_processing_period__lte=period_end,
+            )
+            | Q(
+                resolved_settlement_period__isnull=True,
+                requested_processing_period__isnull=True,
+                date__gte=period_start,
+                date__lte=period_end,
+            )
+        )
+
+        entries: list[dict] = []
+        summary = {
+            'overtime_hours': 0.0,
+            'overtime_count': 0,
+            'standby_hours': 0.0,
+            'standby_shifts': 0,
+            'carried_count': 0,
+            'pending_count': 0,
+            'approved_count': 0,
+            'rejected_count': 0,
+        }
+
+        if member_ids:
+            leaders = leader_user_ids()
+            owner_q = owned_by_leader_q(target_lm_id, leaders=leaders)
+            ot_rows = (
+                OvertimeLog.objects.filter(period_q, owner_q, user_id__in=member_ids)
+                .select_related('user', 'client')
+                .order_by('-date', '-id')
+            )
+            for row in ot_rows:
+                payroll_month = _effective_period_month(row.resolved_settlement_period, row.requested_processing_period, row.date)
+                work_month = f'{row.date.year:04d}-{row.date.month:02d}'
+                carried_from = work_month if work_month != payroll_month else None
+                hours_val = float(row.hours)
+                if row.client_id:
+                    is_archived = not row.client.is_active or row.client.is_deleted
+                    client_names = [f'{row.client.name} (archived)' if is_archived else row.client.name]
+                else:
+                    client_names = []
+                entries.append({
+                    'id': row.id,
+                    'category': 'overtime',
+                    'user_id': row.user_id,
+                    'user_name': _display_name(row.user),
+                    'work_date': row.date.isoformat(),
+                    'payroll_month': payroll_month,
+                    'carried_over_from_month': carried_from,
+                    'hours': hours_val,
+                    'start_time': row.start_time.strftime('%H:%M') if row.start_time else None,
+                    'end_time': row.end_time.strftime('%H:%M') if row.end_time else None,
+                    'status': row.status,
+                    'clients': client_names,
+                    'decided_at': row.approved_at.isoformat() if row.approved_at else None,
+                })
+                if row.status != 'rejected':
+                    summary['overtime_hours'] += hours_val
+                    summary['overtime_count'] += 1
+                    if carried_from:
+                        summary['carried_count'] += 1
+                if row.status == 'pending':
+                    summary['pending_count'] += 1
+                elif row.status == 'approved':
+                    summary['approved_count'] += 1
+                elif row.status == 'rejected':
+                    summary['rejected_count'] += 1
+                rollup = member_meta.get(row.user_id)
+                if rollup is not None:
+                    if row.status != 'rejected':
+                        rollup['overtime_hours'] += hours_val
+                        rollup['overtime_count'] += 1
+                        if carried_from:
+                            rollup['carried_count'] += 1
+                    if row.status == 'pending':
+                        rollup['pending_count'] += 1
+
+            sb_rows = (
+                StandbyLog.objects.filter(period_q, owner_q, user_id__in=member_ids)
+                .select_related('user')
+                .prefetch_related('clients')
+                .order_by('-date', '-id')
+            )
+            for row in sb_rows:
+                payroll_month = _effective_period_month(row.resolved_settlement_period, row.requested_processing_period, row.date)
+                work_month = f'{row.date.year:04d}-{row.date.month:02d}'
+                carried_from = work_month if work_month != payroll_month else None
+                hours_val = float(row.hours)
+                client_names = sorted(
+                    f'{client.name} (archived)' if (not client.is_active or client.is_deleted) else client.name
+                    for client in row.clients.all()
+                )
+                entries.append({
+                    'id': row.id,
+                    'category': 'standby',
+                    'user_id': row.user_id,
+                    'user_name': _display_name(row.user),
+                    'work_date': row.date.isoformat(),
+                    'payroll_month': payroll_month,
+                    'carried_over_from_month': carried_from,
+                    'hours': hours_val,
+                    'start_time': row.start_time.strftime('%H:%M') if row.start_time else None,
+                    'end_time': row.end_time.strftime('%H:%M') if row.end_time else None,
+                    'status': row.status,
+                    'clients': client_names,
+                    'decided_at': row.approved_at.isoformat() if row.approved_at else None,
+                })
+                if row.status != 'rejected':
+                    summary['standby_hours'] += hours_val
+                    summary['standby_shifts'] += 1
+                    if carried_from:
+                        summary['carried_count'] += 1
+                if row.status == 'pending':
+                    summary['pending_count'] += 1
+                elif row.status == 'approved':
+                    summary['approved_count'] += 1
+                elif row.status == 'rejected':
+                    summary['rejected_count'] += 1
+                rollup = member_meta.get(row.user_id)
+                if rollup is not None:
+                    if row.status != 'rejected':
+                        rollup['standby_hours'] += hours_val
+                        rollup['standby_shifts'] += 1
+                        if carried_from:
+                            rollup['carried_count'] += 1
+                    if row.status == 'pending':
+                        rollup['pending_count'] += 1
+
+        summary['overtime_hours'] = round(summary['overtime_hours'], 2)
+        summary['standby_hours'] = round(summary['standby_hours'], 2)
+        for rollup in member_meta.values():
+            rollup['overtime_hours'] = round(rollup['overtime_hours'], 2)
+            rollup['standby_hours'] = round(rollup['standby_hours'], 2)
+
+        entries.sort(key=lambda item: (item['work_date'], item['id']), reverse=True)
+        member_rows = sorted(
+            member_meta.values(),
+            key=lambda item: (-(item['overtime_hours'] + item['standby_hours']), item['user_name'].lower()),
+        )
+
+        return Response({
+            'line_manager_id': target_lm_id,
+            'month': month_key,
+            'period_status': 'closed' if close is not None else 'open',
+            'closed_at': close.closed_at.isoformat() if close is not None else None,
+            'summary': summary,
+            'members': member_rows,
+            'entries': entries,
+            'business_today': today.isoformat(),
+        })
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=['get'], url_path=r'line-managers/(?P<lm_id>\d+)/team')
