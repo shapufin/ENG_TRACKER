@@ -8,6 +8,7 @@ import { ErrorCard } from "@/components/ui/ErrorCard";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchField } from "@/components/ui/SearchField";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
   TABLE_BODY_CELL_CLASS,
@@ -300,34 +301,16 @@ export const PmTeamAvailabilityPage: React.FC = () => {
       >
         <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
           <div className="flex flex-wrap items-end gap-2">
-            <div
-              role="group"
-              aria-label="Date range presets"
-              className="border-border bg-muted/40 inline-flex rounded-lg border p-0.5"
-            >
-              {(
-                [
-                  { id: "today", label: "Today" },
-                  { id: "next_14d", label: "Next 14 days" },
-                  { id: "this_month", label: "This month" },
-                ] as Array<{ id: AvailabilityPreset; label: string }>
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={preset === item.id}
-                  onClick={() => applyPreset(item.id)}
-                  className={cn(
-                    "focus-visible:ring-primary/40 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                    preset === item.id
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedSwitch
+              ariaLabel="Date range presets"
+              value={preset}
+              onChange={applyPreset}
+              options={[
+                { value: "today", label: "Today" },
+                { value: "next_14d", label: "Next 14 days" },
+                { value: "this_month", label: "This month" },
+              ]}
+            />
             <div className="flex items-end gap-2">
               <div className="space-y-1">
                 <Label htmlFor="pm-avail-from" className="text-muted-foreground text-xs">
@@ -357,41 +340,19 @@ export const PmTeamAvailabilityPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Group availability by"
-              className="border-border bg-muted/40 inline-flex rounded-lg border p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={grouping === "line_manager"}
-                onClick={() => {
-                  setGrouping("line_manager");
-                  setSelectedClient(null);
-                }}
-                className={cn(
-                  "focus-visible:ring-primary/40 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                  grouping === "line_manager"
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                By Line Manager
-              </button>
-              <button
-                type="button"
-                aria-pressed={grouping === "client"}
-                onClick={() => setGrouping("client")}
-                className={cn(
-                  "focus-visible:ring-primary/40 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                  grouping === "client"
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                By Client
-              </button>
-            </div>
+            <SegmentedSwitch
+              ariaLabel="Group availability by"
+              tone="ink"
+              value={grouping}
+              onChange={(next) => {
+                setGrouping(next);
+                if (next === "line_manager") setSelectedClient(null);
+              }}
+              options={[
+                { value: "line_manager", label: "By Line Manager" },
+                { value: "client", label: "By Client" },
+              ]}
+            />
             <Button
               type="button"
               variant="outline"

@@ -75,7 +75,7 @@ export function PmEmployeeDrawer({
           {memberName}
         </Button>
       </DialogTrigger>
-      <DialogContent side="right" size="panel">
+      <DialogContent side="right" size="panel-md">
         <DialogTitle>{memberName}</DialogTitle>
         <DialogDescription>Read-only team member details</DialogDescription>
         {lookup && roster.isLoading ? (

@@ -71,7 +71,7 @@ export function PmLineManagerLeaveDrawer({
           Leave history &amp; balance
         </Button>
       </DialogTrigger>
-      <DialogContent side="right" size="panel">
+      <DialogContent side="right" size="panel-lg">
         <DialogTitle>{manager.name} · Leave history</DialogTitle>
         <DialogDescription>
           Full Line Manager leave history while currently paired.

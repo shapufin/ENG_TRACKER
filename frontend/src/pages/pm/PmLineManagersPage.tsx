@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { SearchField } from "@/components/ui/SearchField";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import {
   TABLE_BODY_CELL_CLASS,
   TABLE_BODY_DIVIDER_CLASS,
@@ -147,34 +148,17 @@ export const PmLineManagersPage: React.FC = () => {
               aria-label="Search Line Managers by name, team, or assigned client"
               className="sm:w-64"
             />
-            <div
-              role="group"
-              aria-label="Filter paired Line Managers"
-              className="border-border bg-muted/40 inline-flex rounded-lg border p-0.5"
-            >
-              {(
-                [
-                  { id: "all", label: `All (${counts.all})` },
-                  { id: "pending", label: `Pending leave (${counts.pending})` },
-                  { id: "away", label: `Away today (${counts.away})` },
-                ] as Array<{ id: ManagerFilter; label: string }>
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={filter === tab.id}
-                  onClick={() => setFilter(tab.id)}
-                  className={cn(
-                    "focus-visible:ring-primary/40 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                    filter === tab.id
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedSwitch<ManagerFilter>
+              ariaLabel="Filter paired Line Managers"
+              size="xs"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: `All (${counts.all})` },
+                { value: "pending", label: `Pending leave (${counts.pending})` },
+                { value: "away", label: `Away today (${counts.away})` },
+              ]}
+            />
           </div>
         </div>
 

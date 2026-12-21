@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/SearchField";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -407,24 +408,16 @@ export function PmLineManagerDetailPage() {
                       Reset filters
                     </Button>
                   </div>
-                  <div role="group" aria-label="Leave display" className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant={leaveView === "timeline" ? "default" : "outline"}
-                      aria-pressed={leaveView === "timeline"}
-                      onClick={() => setLeaveView("timeline")}
-                    >
-                      Timeline
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={leaveView === "list" ? "default" : "outline"}
-                      aria-pressed={leaveView === "list"}
-                      onClick={() => setLeaveView("list")}
-                    >
-                      List
-                    </Button>
-                  </div>
+                  <SegmentedSwitch
+                    ariaLabel="Leave display"
+                    tone="ink"
+                    value={leaveView}
+                    onChange={setLeaveView}
+                    options={[
+                      { value: "timeline", label: "Timeline" },
+                      { value: "list", label: "List" },
+                    ]}
+                  />
                   {leave.isLoading ? (
                     <p role="status" aria-busy="true">
                       Loading leave…

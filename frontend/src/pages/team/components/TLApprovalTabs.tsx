@@ -66,10 +66,11 @@ export const TLApprovalTabs: React.FC<TLApprovalTabsProps> = ({
   return (
     <Tabs
       value={activeTab}
+      variant="underline"
       layoutId={LAYOUT_ID.tlApprovalTabs}
       onValueChange={(v) => onActiveTabChange(v as Tab)}
     >
-      <TabsList className="grid w-full grid-cols-3">
+      <TabsList className="w-full">
         {TABS.map(({ key, label }) => (
           <TabsTrigger key={key} value={key} density="compact">
             {label} ({queries[key].data?.length || 0})

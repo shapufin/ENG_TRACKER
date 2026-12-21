@@ -44,7 +44,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent side="right" size="panel">
+      <DialogContent side="right" size="panel-md">
         {resolved ? (
           <div className="space-y-4">
             <div className="space-y-1 pr-6">
