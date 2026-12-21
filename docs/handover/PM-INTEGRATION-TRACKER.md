@@ -13,10 +13,13 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
 - **Phase 1 commit:**
   - `e42b97b5` — `feat(pm): Phase 1 backend PM workspace, governance explorer, and read-only ticket/skills scope`
   - `3e31ae68` — `docs(pm): record Phase 1 commit and trim AGENTS.md under 60 lines`
-- **Phases 2–4 & UI Sweeps 1–3 commits:**
+- **Phases 2–4 & UI Sweeps 1–6 / Visual Parity commits:**
   - `5a4c9ad1` — `feat(pm): Phases 2-4 PM workspace, detail/drawers, scorecard, and leave-note privacy`
   - `3a8823ca` — `feat(ui): Sweeps 1-2 additive primitives, PM adoption, and OT/Standby polish`
   - `139a4809` — `feat(ui): Sweep 3 mono subtitles and bulk selected CSV export`
+  - `f361f212` — `feat(export): Option A POST selected-rows CSV parity with frozen columns`
+  - `79e58ee3` — `feat(ui): Sweeps 4-6 drawer width contract, SegmentedSwitch, and TLApprovalTabs underline`
+  - `c3632823` — `feat(pm,ui): mockup parity rebuild, real SLA & read-only OT/Standby, unified sidebars` (Opus 5.5 `APPROVE`)
 - **Local DB (`db.sqlite3`) migrations:** `permissions.0009_seed_project_manager_role` `[X]`, `permissions.0010` rolled back and deleted, `users.0033_pm_line_manager_assignment` `[X]` (`1` existing pairing row preserved)
 - **Verified Phase 0 gates (2026-12-20):**
   - `py -3.14 manage.py check` — 0 issues (0 silenced)
@@ -70,5 +73,5 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
 2. Verify repo state in PowerShell: `git branch --show-current` (`feat/PM-INTEGRATION`), `git status --short`, `git log --oneline origin/main..HEAD`.
 3. Verify DB state: `py -3.14 manage.py showmigrations permissions users` (`0009` and `0033` `[X]`), `py -3.14 manage.py migrate --check`.
 4. Read `.agents/skills/full-audit/SKILL.md` and `ui-mimic` `SKILL.md` before starting the next phase.
-5. Phases 0–4 and UI Sweeps 1–3 are committed on `feat/PM-INTEGRATION` (`139a4809`). Remaining non-blocking notes are tracked in `.devin/audits/pm-phase4-2026-12-21/round-1.md`.
+5. Phases 0–4, UI Sweeps 1–6, and the mockup parity / unified sidebars pass are committed on `feat/PM-INTEGRATION` (`c3632823`). Remaining non-blocking notes are tracked in `.devin/audits/pm-phase4-2026-12-21/round-1.md`.
 6. Never use `git add -A`, never commit to `main-local`, never push unless requested, and use `py -3.14` for all Django commands.
