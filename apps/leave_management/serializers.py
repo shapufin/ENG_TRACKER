@@ -4,6 +4,7 @@ Leave management app serializers.
 
 from rest_framework import serializers
 from .models import LeaveBalance, LeaveRequest, GlobalSettings, count_request_days
+from .services.pm_privacy import redact_pm_leave_notes
 
 HALF_DAY_PERIODS = ("morning", "afternoon")
 
@@ -171,6 +172,12 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
             # decide the status, and a request cannot be handed to another user.
             'user', 'status', 'rejection_reason',
         ]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if self.context.get('pm_redact_leave_notes'):
+            redact_pm_leave_notes(data, instance, self.context['pm_notes_today'])
+        return data
     
     def validate(self, data):
         instance = self.instance

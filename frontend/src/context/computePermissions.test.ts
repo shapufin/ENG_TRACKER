@@ -65,6 +65,12 @@ describe("computePermissions", () => {
     expect(result.primaryDashboard).toBe("employee");
   });
 
+  it("a Project Manager with Control Room access is not a CR-only user", () => {
+    const result = computeFor({ roles: ["project_manager"], has_control_room_access: true });
+    expect(result.isCRUser).toBe(false);
+    expect(result.isEmployee).toBe(true);
+  });
+
   it("identifies a superuser and grants admin-level access", () => {
     const result = computeFor({ is_superuser: true });
     expect(result.isSuperuser).toBe(true);

@@ -69,6 +69,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         collapsed={collapsed}
         onItemClick={onItemClick}
         badge={badgeMap?.[item.path]}
+        badgeLabel={item.path === "/pm/team-availability" ? "away today" : undefined}
       />
     );
   };

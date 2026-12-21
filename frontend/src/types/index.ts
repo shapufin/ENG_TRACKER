@@ -432,6 +432,7 @@ export interface LeaveRequest {
   approved_at: string | null;
   balance_id?: number | null;
   rejection_reason: string;
+  submitted_at?: string | null;
   created_at: string;
   updated_at: string;
 }

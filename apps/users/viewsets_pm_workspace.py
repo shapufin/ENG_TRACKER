@@ -19,6 +19,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from apps.leave_management.models import LeaveBalance, LeaveRequest
+from apps.leave_management.services.pm_privacy import redact_pm_leave_notes
 from apps.leave_management.models.core import global_holiday_dates, leave_days_in_window, plain_days
 from apps.leave_management.services.carry_over import ensure_year_end_rollover
 from apps.overtime.models import Client
@@ -292,6 +293,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 # PM decides paired Line Manager leave; employees' reasons stay redacted.
                 item['reason'] = row.reason
                 item['rejection_reason'] = row.rejection_reason
+                redact_pm_leave_notes(item, row, today)
             results.append(item)
 
         return Response({

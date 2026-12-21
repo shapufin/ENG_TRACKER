@@ -20,6 +20,7 @@ import { CommandPalette } from "./CommandPalette";
 import { navItemToPaletteItem } from "./paletteItems";
 import { HeaderProfileMenu } from "./HeaderProfileMenu";
 import { useVisibleNavItems } from "./hooks/useVisibleNavItems";
+import { usePmSidebarBadges } from "./hooks/usePmSidebarBadges";
 import { MaintenanceBanner } from "./MaintenanceBanner";
 import { usePendingApprovalCount } from "@/hooks/usePendingApprovalCount";
 import { useSiteBranding } from "@/hooks/useSiteBranding";
@@ -37,6 +38,7 @@ export const AppShell = React.memo(() => {
     isHBPROnly,
     isHROnly,
     isTeamLeader,
+    isProjectManager,
     isEmployee,
     isSuperuser,
     isCRAdmin,
@@ -52,11 +54,13 @@ export const AppShell = React.memo(() => {
         ? "HR"
         : isTeamLeader
           ? "Team Leader"
-          : isHBPR
-            ? "HR Business Partner"
-            : isCRUser || isCRAdmin
-              ? "Control Room"
-              : "Employee";
+          : isProjectManager
+            ? "Project Manager"
+            : isHBPR
+              ? "HR Business Partner"
+              : isCRUser || isCRAdmin
+                ? "Control Room"
+                : "Employee";
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -83,7 +87,8 @@ export const AppShell = React.memo(() => {
     isCRUser,
     isHBPROnly,
     activePluginNames,
-    isHROnly
+    isHROnly,
+    isProjectManager
   );
   const handleLogout = useLogout();
   const { pinnedPaths, customized, setPinned, reset } = usePinnedTabs(user?.id, visibleItems);
@@ -126,6 +131,18 @@ export const AppShell = React.memo(() => {
   // Pending-approvals nav badge (mockup: amber count pill). Reuses the
   // approval dashboard's pending-months cache; 0 renders no badge.
   const { total: pendingApprovalTotal } = usePendingApprovalCount(isTeamLeader);
+  const pmBadges = usePmSidebarBadges(isProjectManager);
+  const badgeMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    if (pendingApprovalTotal > 0) map["/team/approvals"] = pendingApprovalTotal;
+    if (pmBadges.pendingDecisionsCount > 0) {
+      map["/pm/line-managers"] = pmBadges.pendingDecisionsCount;
+    }
+    if (pmBadges.awayTodayCount > 0) {
+      map["/pm/team-availability"] = pmBadges.awayTodayCount;
+    }
+    return map;
+  }, [pendingApprovalTotal, pmBadges.awayTodayCount, pmBadges.pendingDecisionsCount]);
 
   return (
     <div className="bg-background text-foreground flex h-dvh overflow-hidden">
@@ -140,7 +157,7 @@ export const AppShell = React.memo(() => {
         onCloseMobile={() => setMobileOpen(false)}
         user={user}
         roleSubtitle={roleSubtitle}
-        badgeMap={pendingApprovalTotal > 0 ? { "/team/approvals": pendingApprovalTotal } : {}}
+        badgeMap={badgeMap}
         onLogout={handleLogout}
       />
 
@@ -206,7 +223,7 @@ export const AppShell = React.memo(() => {
         <MobileBottomNav
           items={visibleItems}
           pinnedPaths={pinnedPaths}
-          badgeMap={pendingApprovalTotal > 0 ? { "/team/approvals": pendingApprovalTotal } : {}}
+          badgeMap={badgeMap}
           onOpenMore={() => setMobileOpen(true)}
           moreOpen={mobileOpen}
         />

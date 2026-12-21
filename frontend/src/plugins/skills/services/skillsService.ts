@@ -99,6 +99,7 @@ export const userSkillService = {
   list: async (filters?: UserSkillFilters): Promise<PaginatedResponse<UserSkill>> => {
     const params: Record<string, string> = {};
     if (filters) {
+      addDefinedParam(params, "page", filters.page);
       addDefinedParam(params, "user_id", filters.user_id);
       addDefinedParam(params, "skill_id", filters.skill_id);
       addDefinedParam(params, "category", filters.category);

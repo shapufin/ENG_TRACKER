@@ -102,6 +102,7 @@ export interface SkillListFilters {
 }
 
 export interface UserSkillFilters {
+  page?: number;
   user_id?: number;
   skill_id?: number;
   category?: string;

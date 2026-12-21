@@ -31,9 +31,10 @@ const computeRoles = (user: any) => {
   // is /control-room/dashboard (the CR plugin page); they should NOT see
   // standard employee nav (overtime/standby/leave/calendar). A CR admin is
   // NOT a CR user — their home is /admin/users. A user who is BOTH a CR
-  // user and a TL/HR/admin is treated as the higher role (isCRUser=false).
+  // user and a TL/HR/PM/admin is treated as the higher role (isCRUser=false).
   const isCRUser =
-    hasControlRoomAccess && !anyRole(isCRAdmin, isTeamLeader, isHR, isHBPR, isAdmin, isSuperuser);
+    hasControlRoomAccess &&
+    !anyRole(isCRAdmin, isTeamLeader, isHR, isHBPR, isProjectManager, isAdmin, isSuperuser);
   return {
     isItalianTL,
     isAlbanianTL,

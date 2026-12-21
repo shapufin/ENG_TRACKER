@@ -19,6 +19,7 @@ interface SidebarNavLinkProps {
   /** Pending-count badge (e.g. open approvals). Rendered as an amber pill;
    * hidden when 0/absent or when the sidebar is collapsed. */
   badge?: number;
+  badgeLabel?: string;
 }
 
 /**
@@ -44,9 +45,12 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
   onItemClick,
   collapsed: collapsedProp,
   badge,
+  badgeLabel = "pending approvals",
 }) => {
   const contextCollapsed = useSidebarCollapsed();
   const collapsed = collapsedProp ?? contextCollapsed;
+  const collapsedLabel =
+    badge !== undefined && badge > 0 ? `${label}, ${badge} ${badgeLabel}` : label;
   const activeBarTransition = useMotionTransition({ type: "spring", stiffness: 400, damping: 30 });
 
   const className = `group relative flex items-center h-8 gap-2.5 rounded-lg px-2.5 pointer-coarse:h-10 text-sm font-medium transition-colors ${
@@ -69,7 +73,7 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
       {!collapsed && badge !== undefined && badge > 0 && (
         <span
           role="status"
-          aria-label={`${badge} pending approvals`}
+          aria-label={`${badge} ${badgeLabel}`}
           className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text ml-auto rounded-full border px-1.5 font-mono text-xs font-bold"
         >
           {badge}
@@ -103,6 +107,7 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
               to={to}
               onClick={onItemClick}
               role="menuitem"
+              aria-label={collapsedLabel}
               aria-current={isActive ? "page" : undefined}
               className={className}
             >
@@ -113,7 +118,7 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
             side="right"
             className="border-border bg-popover text-popover-foreground rounded-md px-2 py-1 text-xs font-medium shadow-md"
           >
-            {label}
+            {collapsedLabel}
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>

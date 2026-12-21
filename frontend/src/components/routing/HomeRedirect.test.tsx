@@ -16,6 +16,7 @@ const renderHome = () =>
         <Route path="/" element={<HomeRedirect />} />
         <Route path="/dashboard" element={<div>Employee Dashboard</div>} />
         <Route path="/control-room/dashboard" element={<div>CR Dashboard</div>} />
+        <Route path="/pm/line-managers" element={<div>PM Line Managers</div>} />
         <Route path="/admin/users" element={<div>Admin Users</div>} />
       </Routes>
     </MemoryRouter>
@@ -82,6 +83,65 @@ describe("HomeRedirect", () => {
       isSuperuser: false,
       isHR: false,
       isTeamLeader: false,
+      isProjectManager: false,
+    } as any);
+    renderHome();
+    expect(screen.getByText("Employee Dashboard")).toBeInTheDocument();
+  });
+
+  it("redirects PM-only user to /pm/line-managers", () => {
+    vi.mocked(usePermissions).mockReturnValue({
+      isCRUser: false,
+      isCRAdmin: false,
+      isAdmin: false,
+      isSuperuser: false,
+      isHR: false,
+      isTeamLeader: false,
+      isProjectManager: true,
+    } as any);
+    renderHome();
+    expect(screen.getByText("PM Line Managers")).toBeInTheDocument();
+  });
+
+  it("keeps multi-role PM + Team Leader on /dashboard", () => {
+    vi.mocked(usePermissions).mockReturnValue({
+      isCRUser: false,
+      isCRAdmin: false,
+      isAdmin: false,
+      isSuperuser: false,
+      isHR: false,
+      isTeamLeader: true,
+      isProjectManager: true,
+    } as any);
+    renderHome();
+    expect(screen.getByText("Employee Dashboard")).toBeInTheDocument();
+  });
+
+  it("keeps multi-role PM + admin or HR on /dashboard", () => {
+    vi.mocked(usePermissions).mockReturnValue({
+      isCRUser: false,
+      isCRAdmin: false,
+      isAdmin: true,
+      isSuperuser: false,
+      isHR: true,
+      isHBPR: false,
+      isTeamLeader: false,
+      isProjectManager: true,
+    } as any);
+    renderHome();
+    expect(screen.getByText("Employee Dashboard")).toBeInTheDocument();
+  });
+
+  it("does not redirect multi-role HBPR + PM to /pm/line-managers", () => {
+    vi.mocked(usePermissions).mockReturnValue({
+      isCRUser: false,
+      isCRAdmin: false,
+      isAdmin: false,
+      isSuperuser: false,
+      isHR: false,
+      isHBPR: true,
+      isTeamLeader: false,
+      isProjectManager: true,
     } as any);
     renderHome();
     expect(screen.getByText("Employee Dashboard")).toBeInTheDocument();

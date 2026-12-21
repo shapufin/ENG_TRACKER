@@ -16,11 +16,19 @@ import {
   Wallet,
 } from "lucide-react";
 
-export type NavSection = "core" | "leadership" | "hr" | "skills-kpi" | "system";
+export type NavSection = "management" | "core" | "leadership" | "hr" | "skills-kpi" | "system";
 
-export const NAV_SECTION_ORDER: NavSection[] = ["core", "leadership", "hr", "skills-kpi", "system"];
+export const NAV_SECTION_ORDER: NavSection[] = [
+  "management",
+  "core",
+  "leadership",
+  "hr",
+  "skills-kpi",
+  "system",
+];
 
 export const NAV_SECTION_LABELS: Record<NavSection, string> = {
+  management: "Management",
   core: "Workspace",
   leadership: "Leadership",
   hr: "HR",
@@ -35,7 +43,9 @@ export interface NavItem {
   /** Static sidebar section this item groups under (rendered as a mono
    * uppercase label by SidebarNav). Required so new items cannot skip it. */
   section: NavSection;
-  roles?: ("employee" | "team_leader" | "hr" | "admin" | "superuser")[];
+  roles?: ("employee" | "team_leader" | "project_manager" | "hr" | "admin" | "superuser")[];
+  /** Visible strictly when the user holds the `project_manager` role (mirrors backend IsProjectManager). */
+  pmOnly?: boolean;
   /** When true, the item is only active on an exact path match (not
    * `startsWith`). Use for paths that are prefixes of other nav items
    * (e.g. `/admin` is a prefix of `/admin/plugins`). */
@@ -68,6 +78,32 @@ export interface NavItem {
 }
 
 const allNavItems: NavItem[] = [
+  // Management (Project Manager workspace)
+  {
+    path: "/pm/line-managers",
+    label: "Line Managers",
+    icon: Users,
+    section: "management",
+    roles: ["project_manager"],
+    pmOnly: true,
+  },
+  {
+    path: "/pm/team-availability",
+    label: "Team availability",
+    icon: CalendarDays,
+    section: "management",
+    roles: ["project_manager"],
+    pmOnly: true,
+  },
+  {
+    path: "/pm/scorecard",
+    label: "PM Scorecard",
+    icon: FolderKanban,
+    section: "management",
+    roles: ["project_manager"],
+    pmOnly: true,
+    pluginName: "tl_scorecard",
+  },
   // Workspace (Core operations & daily attendance)
   {
     path: "/dashboard",
@@ -244,7 +280,8 @@ export const useVisibleNavItems = (
   isCRUser: boolean = false,
   isHBPROnly: boolean = false,
   activePluginNames?: string[],
-  isHROnly: boolean = false
+  isHROnly: boolean = false,
+  isProjectManager: boolean = false
 ) =>
   useMemo(() => {
     // A CR-only admin (cr_admin role, no other elevated role) uses the
@@ -262,6 +299,13 @@ export const useVisibleNavItems = (
     // their higher role's nav.
     const isCRScoped = isCRUser || isCROnlyAdmin;
     return allNavItems.filter((item) => {
+      if (item.pmOnly) {
+        if (!isProjectManager) return false;
+        if (item.pluginName && activePluginNames && !activePluginNames.includes(item.pluginName)) {
+          return false;
+        }
+        return true;
+      }
       if (isCRScoped && !item.crUserVisible) return false;
       if (isHBPROnly && item.hbprHidden) return false;
       if (isHROnly && item.hrOnlyHidden) return false;
@@ -273,6 +317,7 @@ export const useVisibleNavItems = (
       if (isAdmin && item.roles.includes("admin")) return true;
       if (isHR && item.roles.includes("hr")) return true;
       if (isTeamLeader && item.roles.includes("team_leader")) return true;
+      if (isProjectManager && item.roles.includes("project_manager")) return true;
       if (isEmployee && item.roles.includes("employee")) return true;
       return false;
     });
@@ -286,5 +331,6 @@ export const useVisibleNavItems = (
     isCRUser,
     isHBPROnly,
     isHROnly,
+    isProjectManager,
     activePluginNames,
   ]);

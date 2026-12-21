@@ -14,6 +14,14 @@ const base = {
 };
 
 describe("SidebarNavLink badge", () => {
+  it("announces the meaning of an availability badge", () => {
+    render(
+      <MemoryRouter>
+        <SidebarNavLink {...base} badge={3} badgeLabel="away today" />
+      </MemoryRouter>
+    );
+    expect(screen.getByLabelText("3 away today")).toBeInTheDocument();
+  });
   it("renders an amber pending-count badge with an accessible label", () => {
     render(
       <MemoryRouter>
@@ -46,7 +54,9 @@ describe("SidebarNavLink badge", () => {
         <SidebarNavLink {...base} badge={3} collapsed />
       </MemoryRouter>
     );
-    expect(screen.queryByLabelText(/pending approvals/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Pending Approvals, 3 pending approvals" })
+    ).toBeInTheDocument();
   });
 });
 

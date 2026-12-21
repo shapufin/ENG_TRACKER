@@ -64,10 +64,26 @@ const homePathFor = (user: User): string => {
   // users). is_cr_admin() is True for is_staff users too, so the is_staff check MUST come first.
   if (user.is_cr_admin) return "/admin/users";
   // CR user (non-admin with ControlRoomAccess): standby coverage for their scoped teams.
-  if (user.has_control_room_access) return "/control-room/dashboard";
+  // A Project Manager keeps the PM workspace (same rule as `isCRUser`).
+  if (user.has_control_room_access && !user.roles?.includes("project_manager")) {
+    return "/control-room/dashboard";
+  }
   // An HBPR-only user has no dashboard. After the CR checks: an HBPR who also holds
   // ControlRoomAccess still lands on the CR home.
-  if (computePermissions(user).isHBPROnly) return "/hbpr";
+  const perms = computePermissions(user);
+  if (perms.isHBPROnly) return "/hbpr";
+  if (
+    perms.isProjectManager &&
+    !perms.isAdmin &&
+    !perms.isSuperuser &&
+    !perms.isHR &&
+    !perms.isHBPR &&
+    !perms.isTeamLeader &&
+    !perms.isCRAdmin &&
+    !perms.isCRUser
+  ) {
+    return "/pm/line-managers";
+  }
   return "/dashboard";
 };
 

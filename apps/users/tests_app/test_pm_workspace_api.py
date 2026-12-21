@@ -188,6 +188,8 @@ class PmWorkspaceApiTests(TestCase):
         self.assertEqual([row['days_in_window'] for row in employee_pending], [1, 1, 1, 1])
 
     def test_leave_window_redacts_employee_reasons_and_limits_history_to_lms(self):
+        sick = LeaveRequest.objects.create(user=self.lm_a, request_type='sick', status='pending', start_date=date(2026, 12, 18), end_date=date(2026, 12, 18), reason='sick private')
+        old_pending = LeaveRequest.objects.create(user=self.lm_a, request_type='vacation', status='pending', start_date=date(2026, 11, 18), end_date=date(2026, 11, 18), reason='past private')
         self.api.force_authenticate(self.pm)
         res = self.api.get('/api/users/pm-workspace/leave/?from=2026-11-01&to=2026-12-31&history=all')
         self.assertEqual(res.status_code, 200)
@@ -204,8 +206,11 @@ class PmWorkspaceApiTests(TestCase):
         self.assertNotIn('rejection_reason', emp_row)
 
         lm_row = by_id[self.lm_rejected.id]
-        self.assertEqual(lm_row['reason'], 'LM old reason')
-        self.assertEqual(lm_row['rejection_reason'], 'Coverage conflict')
+        self.assertEqual(lm_row['reason'], '')
+        self.assertEqual(lm_row['rejection_reason'], '')
+        self.assertEqual(by_id[sick.id]['reason'], '')
+        self.assertEqual(by_id[old_pending.id]['reason'], '')
+        self.assertEqual(by_id[self.lm_pending.id]['reason'], 'LM personal reason')
 
     def test_leave_window_rejects_invalid_or_oversized_ranges(self):
         self.api.force_authenticate(self.pm)

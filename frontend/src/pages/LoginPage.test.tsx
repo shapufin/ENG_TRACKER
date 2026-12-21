@@ -192,6 +192,63 @@ describe("LoginPage redirect logic", () => {
     await submitLogin();
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/control-room/dashboard"));
   });
+
+  it("lands a PM-only user on /pm/line-managers", async () => {
+    loginMock.mockResolvedValue({
+      access: "a",
+      refresh: "r",
+      user: {
+        id: 7,
+        username: "pmuser",
+        roles: ["project_manager"],
+        is_superuser: false,
+        is_staff: false,
+        is_cr_admin: false,
+        has_control_room_access: false,
+      },
+    });
+    renderPage();
+    await submitLogin();
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/pm/line-managers"));
+  });
+
+  it("lands a PM with Control Room access on the PM home", async () => {
+    loginMock.mockResolvedValue({
+      access: "a",
+      refresh: "r",
+      user: {
+        id: 9,
+        username: "pmcr",
+        roles: ["project_manager"],
+        is_superuser: false,
+        is_staff: false,
+        is_cr_admin: false,
+        has_control_room_access: true,
+      },
+    });
+    renderPage();
+    await submitLogin();
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/pm/line-managers"));
+  });
+
+  it("keeps a PM who is also a Team Leader on /dashboard", async () => {
+    loginMock.mockResolvedValue({
+      access: "a",
+      refresh: "r",
+      user: {
+        id: 8,
+        username: "pmtl",
+        roles: ["project_manager", "albanian_tl"],
+        is_superuser: false,
+        is_staff: false,
+        is_cr_admin: false,
+        has_control_room_access: false,
+      },
+    });
+    renderPage();
+    await submitLogin();
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/dashboard"));
+  });
 });
 
 describe("LoginPage during maintenance", () => {

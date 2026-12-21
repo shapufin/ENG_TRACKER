@@ -181,6 +181,58 @@ class PmRequestsQueueTests(PmLeaveTestBase):
 
     QUEUE = f'{URL}pm_requests/'
 
+    def test_pm_queue_hides_historical_and_sick_notes_without_altering_owner_data(self):
+        future = LeaveRequest.objects.create(user=self.lm, request_type='vacation', status='pending', start_date=date(2026, 12, 8), end_date=date(2026, 12, 8), reason='future note')
+        sick = LeaveRequest.objects.create(user=self.lm, request_type='sick', status='pending', start_date=date(2026, 12, 9), end_date=date(2026, 12, 9), reason='sick private')
+        past = LeaveRequest.objects.create(user=self.lm, request_type='vacation', status='pending', start_date=date(2026, 11, 20), end_date=date(2026, 11, 20), reason='past private')
+        rejected = LeaveRequest.objects.create(user=self.lm, request_type='vacation', status='rejected', start_date=date(2026, 11, 19), end_date=date(2026, 11, 19), reason='old private', rejection_reason='rejected private')
+        self.api.force_authenticate(user=self.pm)
+        response = self.api.get(self.QUEUE)
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = {row['id']: row for row in response.data['results']}
+        self.assertEqual(rows[future.id]['reason'], 'future note')
+        for item in (sick, past, rejected):
+            self.assertEqual(rows[item.id]['reason'], '')
+            self.assertEqual(rows[item.id]['rejection_reason'], '')
+        self.api.force_authenticate(user=self.lm)
+        own = self.api.get(f'{URL}{sick.id}/')
+        self.assertEqual(own.status_code, 200, own.data)
+        self.assertEqual(own.data['reason'], 'sick private')
+
+    def test_pm_decision_response_hides_notes(self):
+        leave = self._request(self.lm, request_type='sick', reason='sick private')
+        response = self._act(self.pm, leave, 'reject', rejection_reason='private decision')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['reason'], '')
+        self.assertEqual(response.data['rejection_reason'], '')
+        stored = LeaveRequest.objects.get(pk=leave)
+        self.assertEqual(stored.reason, 'sick private')
+        self.assertEqual(stored.rejection_reason, 'private decision')
+
+    def test_pm_queue_note_visibility_at_business_day_boundary(self):
+        today = LeaveRequest.objects.create(
+            user=self.lm, request_type='vacation', status='pending',
+            start_date=date(2026, 11, 25), end_date=date(2026, 11, 25), reason='today note',
+        )
+        yesterday = LeaveRequest.objects.create(
+            user=self.lm, request_type='vacation', status='pending',
+            start_date=date(2026, 11, 24), end_date=date(2026, 11, 24), reason='past note',
+        )
+        self.api.force_authenticate(user=self.pm)
+        response = self.api.get(self.QUEUE)
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = {row['id']: row for row in response.data['results']}
+        self.assertEqual(rows[today.id]['reason'], 'today note')
+        self.assertEqual(rows[yesterday.id]['reason'], '')
+
+    def test_other_role_authority_keeps_its_existing_decision_response(self):
+        assign_role(self.manager, 'project_manager')
+        leave = self._request(self.lm, request_type='sick', reason='independent access')
+        response = self._act(self.manager, leave, 'reject', rejection_reason='decision note')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['reason'], 'independent access')
+        self.assertEqual(response.data['rejection_reason'], 'decision note')
+
     def _ids(self, **params):
         self.api.force_authenticate(user=self.pm)
         response = self.api.get(self.QUEUE, params)

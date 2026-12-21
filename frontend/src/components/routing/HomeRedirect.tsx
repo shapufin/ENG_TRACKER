@@ -11,7 +11,16 @@ import { usePermissions } from "@/context/PermissionContext";
  *   (ProtectedRoute then sends unauthenticated users to /login)
  */
 export const HomeRedirect: React.FC = () => {
-  const { isCRUser, isCRAdmin, isAdmin, isSuperuser, isHR, isTeamLeader } = usePermissions();
+  const {
+    isCRUser,
+    isCRAdmin,
+    isAdmin,
+    isSuperuser,
+    isHR,
+    isHBPR,
+    isTeamLeader,
+    isProjectManager,
+  } = usePermissions();
 
   if (isCRUser) {
     return <Navigate to="/control-room/dashboard" replace />;
@@ -21,6 +30,19 @@ export const HomeRedirect: React.FC = () => {
   // Control Room sidebar exposes both dashboard and access management.
   if (isCRAdmin && !isAdmin && !isSuperuser && !isHR && !isTeamLeader) {
     return <Navigate to="/control-room/dashboard" replace />;
+  }
+
+  if (
+    isProjectManager &&
+    !isAdmin &&
+    !isSuperuser &&
+    !isHR &&
+    !isHBPR &&
+    !isTeamLeader &&
+    !isCRUser &&
+    !isCRAdmin
+  ) {
+    return <Navigate to="/pm/line-managers" replace />;
   }
 
   return <Navigate to="/dashboard" replace />;

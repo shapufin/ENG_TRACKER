@@ -232,6 +232,21 @@ export const leaveService = {
     return data;
   },
 
+  async getPmRequests(params?: {
+    user?: number;
+    page?: number;
+    page_size?: number;
+    status?: string;
+    request_type?: string;
+    year?: number;
+  }): Promise<PaginatedResponse<LeaveRequest>> {
+    const { data } = await api.get<PaginatedResponse<LeaveRequest>>(
+      "/leave-management/requests/pm_requests/",
+      { params }
+    );
+    return data;
+  },
+
   async getUserBalanceSummary(): Promise<LeaveBalanceSummary> {
     const { data } = await api.get<LeaveBalanceSummary>(
       "/leave-management/balances/user_balance_summary/"

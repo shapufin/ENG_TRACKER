@@ -898,7 +898,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             self._current_balances_prefetch()
         )
         page = self.paginate_queryset(queryset)
-        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+        context = {**self.get_serializer_context(), 'pm_redact_leave_notes': True, 'pm_notes_today': business_today()}
+        return self.get_paginated_response(self.get_serializer(page, many=True, context=context).data)
 
     def _mark_pm_only(self, user, request_obj):
         """Flag a decision whose only authority is the Project Manager branch:
@@ -906,6 +907,12 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         from apps.permissions.services.permission_service import permission_service
 
         request_obj._pending_only = not permission_service.can_approve(user, request_obj, include_pm=False)
+
+    def _decision_response(self, request_obj):
+        context = self.get_serializer_context()
+        if getattr(request_obj, '_pending_only', False):
+            context.update(pm_redact_leave_notes=True, pm_notes_today=business_today())
+        return Response(self.get_serializer(request_obj, context=context).data)
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
@@ -916,7 +923,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         self._mark_pm_only(request.user, request_obj)
         self.perform_approve(request_obj, request.user, expected_status=self._expected_status(request))
 
-        return Response(self.get_serializer(request_obj).data)
+        return self._decision_response(request_obj)
 
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
@@ -930,7 +937,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             request_obj, request.user, rejection_reason, expected_status=self._expected_status(request),
         )
 
-        return Response(self.get_serializer(request_obj).data)
+        return self._decision_response(request_obj)
 
     @staticmethod
     def _expected_status(request):

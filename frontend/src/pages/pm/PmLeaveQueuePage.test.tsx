@@ -1,0 +1,214 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { PmLeaveQueuePage } from "./PmLeaveQueuePage";
+import { leaveService } from "@/services/leaveService";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
+import type { LeaveRequest } from "@/types";
+
+vi.mock("sonner", () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+vi.mock("@/services/pmWorkspaceService", () => ({
+  pmWorkspaceService: {
+    getLineManagers: vi.fn(),
+    getLeaveWindow: vi.fn(),
+  },
+}));
+
+vi.mock("@/services/leaveService", () => ({
+  leaveService: {
+    getPmRequests: vi.fn(),
+    approve: vi.fn(),
+    reject: vi.fn(),
+  },
+}));
+
+vi.mock("@/components/ui/select", () => ({
+  Select: ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value: string;
+    onValueChange: (val: string) => void;
+    children: React.ReactNode;
+  }) => {
+    const items: Array<{ value: string; label: string }> = [];
+    let id = "";
+    const walk = (node: React.ReactNode) => {
+      if (!node) return;
+      if (Array.isArray(node)) {
+        node.forEach(walk);
+        return;
+      }
+      if (typeof node === "object" && "props" in node) {
+        const el = node as { props: Record<string, unknown> };
+        if (typeof el.props.id === "string") id = el.props.id;
+        if (typeof el.props.value === "string" && typeof el.props.children === "string") {
+          items.push({ value: el.props.value, label: el.props.children });
+        }
+        walk(el.props.children as React.ReactNode);
+      }
+    };
+    walk(children);
+    return (
+      <select id={id} value={value} onChange={(e) => onValueChange(e.target.value)}>
+        {items.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+    );
+  },
+  SelectTrigger: () => null,
+  SelectValue: () => null,
+  SelectContent: ({ children }: { children: React.ReactNode }) => children,
+  SelectItem: () => null,
+}));
+
+const makeReq = (overrides: Partial<LeaveRequest>): LeaveRequest =>
+  ({
+    id: 1,
+    user: 10,
+    user_full_name: "Bledi Kola",
+    team_name: "Alpha",
+    request_type: "vacation",
+    start_date: "2026-12-16",
+    end_date: "2026-12-18",
+    days_requested: 3,
+    status: "pending",
+    submitted_at: "2026-12-12T10:00:00Z",
+    created_at: "2026-12-12T10:00:00Z",
+    ...overrides,
+  }) as LeaveRequest;
+
+const renderPage = () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/pm/leave"]}>
+        <PmLeaveQueuePage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+};
+
+describe("PmLeaveQueuePage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-15",
+      results: [
+        {
+          id: 10,
+          name: "Bledi Kola",
+          team_name: "Alpha",
+          seniority: "Lead",
+          clients: ["Acme"],
+          team_size: 4,
+          away_today: 0,
+          on_leave_today: false,
+          pending_leave_count: 1,
+          oldest_pending_days: 3,
+          balance: { year: 2026, allowance: 20, carry_over: 0, used: 2, pending: 3, remaining: 15 },
+        },
+      ],
+    });
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockResolvedValue({
+      business_today: "2026-12-15",
+      from: "2026-12-16",
+      to: "2026-12-18",
+      results: [],
+    });
+    vi.mocked(leaveService.getPmRequests).mockResolvedValue({
+      count: 25,
+      next: "?page=2",
+      previous: null,
+      results: [makeReq({ id: 1 })],
+    });
+  });
+
+  it("renders pending queue with approve action and pagination", async () => {
+    vi.mocked(leaveService.approve).mockResolvedValue(makeReq({ id: 1, status: "approved" }));
+    renderPage();
+
+    const queue = await screen.findByRole("region", { name: "Waiting for your decision" });
+    expect(await screen.findByText("25 requests")).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 of 2")).toBeInTheDocument();
+
+    const table = await within(queue).findByRole("table");
+    const approveBtn = await within(table).findByRole("button", {
+      name: /Approve leave for Bledi Kola/i,
+    });
+    fireEvent.click(approveBtn);
+    await waitFor(() => expect(leaveService.approve).toHaveBeenCalledWith(1, "pending"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() =>
+      expect(leaveService.getPmRequests).toHaveBeenCalledWith({
+        page: 2,
+        page_size: 20,
+        status: "pending",
+      })
+    );
+  });
+
+  it("resets to page 1 on status/type/year filter changes and shows read-only history rows", async () => {
+    vi.mocked(leaveService.getPmRequests).mockImplementation(async (params) => {
+      if (params?.status === "approved") {
+        return {
+          count: 1,
+          next: null,
+          previous: null,
+          results: [
+            makeReq({
+              id: 9,
+              status: "approved",
+              approved_by_name: "PM Owner",
+              approved_at: "2026-12-14T11:00:00Z",
+              reason: "Family trip",
+              rejection_reason: "Private decision",
+            }),
+          ],
+        };
+      }
+      return { count: 25, next: "?page=2", previous: null, results: [makeReq({ id: 1 })] };
+    });
+
+    renderPage();
+    await screen.findByText("Page 1 of 2");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() =>
+      expect(leaveService.getPmRequests).toHaveBeenCalledWith({
+        page: 2,
+        page_size: 20,
+        status: "pending",
+      })
+    );
+
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "approved" } });
+    const history = await screen.findByRole("region", { name: "Line Manager leave history" });
+    expect(within(history).getAllByText("PM Owner").length).toBeGreaterThan(0);
+    expect(within(history).queryByText(/Family trip|Private decision/)).not.toBeInTheDocument();
+    expect(within(history).queryByRole("button", { name: /Approve/i })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Request type"), { target: { value: "sick" } });
+    await waitFor(() =>
+      expect(leaveService.getPmRequests).toHaveBeenLastCalledWith({
+        page: 1,
+        page_size: 20,
+        status: "approved",
+        request_type: "sick",
+      })
+    );
+  });
+});
