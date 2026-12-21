@@ -1,11 +1,13 @@
 import { useMemo } from "react";
-import { Badge } from "@/components/ui/badge";
+import { CornerDownRight } from "lucide-react";
 import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
+import { toneTextClass } from "@/components/ui/tone";
 import { DescriptionColumn } from "@/components/admin/DescriptionColumn";
 import { UserCell } from "@/components/admin/UserCell";
 import { TicketIdBadges } from "@/components/ui/TicketIdBadges";
 import { createCrudActionsColumn } from "@/components/ui/tableColumnHelpers";
 import { formatDateDDMMYYYY, isPastMonth } from "@/lib/date-format-utils";
+import { cn } from "@/lib/utils";
 import { OvertimeHoursBadge } from "@/pages/overtime/components/OvertimeHoursBadge";
 import type { OvertimeLog } from "@/types";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
@@ -29,7 +31,9 @@ export const useOvertimeColumns = (
         meta: { priority: 1 },
         header: "Date",
         size: 110,
-        cell: ({ row }) => formatDateDDMMYYYY(row.original.date),
+        cell: ({ row }) => (
+          <span className="font-mono tabular-nums">{formatDateDDMMYYYY(row.original.date)}</span>
+        ),
       },
       ...(canViewTeamData
         ? [
@@ -75,15 +79,18 @@ export const useOvertimeColumns = (
         size: 105,
         cell: ({ row }) =>
           row.original.is_carried_over ? (
-            <Badge
-              variant="outline"
-              className="whitespace-nowrap"
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap",
+                toneTextClass.warning
+              )}
               title={`Carried to ${row.original.requested_period_label ?? "next period"}`}
             >
+              <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               Next month
-            </Badge>
+            </span>
           ) : (
-            <span className="text-muted-foreground whitespace-nowrap">Same month</span>
+            <span className="text-muted-foreground text-xs whitespace-nowrap">Same month</span>
           ),
       },
       {

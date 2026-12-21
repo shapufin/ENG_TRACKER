@@ -189,8 +189,13 @@ export function PmLineManagerDetailPage() {
               onRetry={() => void team.refetch()}
             />
           ) : (
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList>
+            <Tabs
+              value={tab}
+              onValueChange={setTab}
+              variant="underline"
+              layoutId="pm-lm-detail-tabs"
+            >
+              <TabsList className="w-full">
                 <TabsTrigger value="team">Team</TabsTrigger>
                 <TabsTrigger value="leave">Leave</TabsTrigger>
                 <TabsTrigger value="skills">Skills</TabsTrigger>

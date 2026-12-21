@@ -51,3 +51,29 @@ describe("Button control-icon-sm", () => {
     expect(cls).toContain("w-[var(--control-h-sm)]");
   });
 });
+
+describe("Button semantic action variants and xs size", () => {
+  it("renders tinted approve and reject variants using tone tokens with no dark: overrides", () => {
+    const { rerender } = render(<Button variant="approve">Approve</Button>);
+    const approveCls = screen.getByRole("button", { name: "Approve" }).className;
+    expect(approveCls).toContain("bg-tone-success-surface");
+    expect(approveCls).toContain("border-tone-success-border");
+    expect(approveCls).toContain("text-tone-success-text");
+    expect(approveCls).not.toContain("dark:");
+
+    rerender(<Button variant="reject">Reject</Button>);
+    const rejectCls = screen.getByRole("button", { name: "Reject" }).className;
+    expect(rejectCls).toContain("bg-tone-danger-surface");
+    expect(rejectCls).toContain("border-tone-danger-border");
+    expect(rejectCls).toContain("text-tone-danger-text");
+    expect(rejectCls).not.toContain("dark:");
+  });
+
+  it("renders the compact h-7 xs size", () => {
+    render(<Button size="xs">Compact</Button>);
+    const cls = screen.getByRole("button", { name: "Compact" }).className;
+    expect(cls).toContain("h-7");
+    expect(cls).toContain("text-xs");
+    expect(cls).toContain("rounded-md");
+  });
+});

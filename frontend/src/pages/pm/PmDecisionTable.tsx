@@ -541,24 +541,25 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                           <div className="inline-flex items-center justify-end gap-2">
                             <Button
                               type="button"
-                              size="sm"
+                              size="xs"
+                              variant="approve"
                               disabled={isBusy}
                               aria-label={`Approve leave for ${rowLabel}`}
                               onClick={() => approveMutate(row.id)}
                             >
-                              <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
                               {activeRequestId === row.id && isApproving ? "Approving…" : "Approve"}
                             </Button>
                             <Button
                               type="button"
-                              size="sm"
-                              variant="outline"
+                              size="xs"
+                              variant="reject"
                               disabled={isBusy}
                               id={`pm-reject-trigger-table-${row.id}`}
                               aria-label={`Reject leave for ${rowLabel}`}
                               onClick={() => handleOpenReject(row.id, "table")}
                             >
-                              <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
                               Reject
                             </Button>
                           </div>
@@ -641,23 +642,26 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                     <Button
                       type="button"
                       size="sm"
+                      variant="approve"
+                      className="gap-1"
                       disabled={isBusy}
                       aria-label={`Approve leave for ${rowLabel}`}
                       onClick={() => approveMutate(row.id)}
                     >
-                      <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       Approve
                     </Button>
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant="reject"
+                      className="gap-1"
                       disabled={isBusy}
                       id={`pm-reject-trigger-cards-${row.id}`}
                       aria-label={`Reject leave for ${rowLabel}`}
                       onClick={() => handleOpenReject(row.id, "cards")}
                     >
-                      <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                       Reject
                     </Button>
                   </div>

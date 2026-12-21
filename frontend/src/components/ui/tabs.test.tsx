@@ -78,4 +78,59 @@ describe("Tabs segmented control", () => {
     expect(alpha.querySelector('span[aria-hidden="true"]')).toBeNull();
     expect(beta.querySelector('span[aria-hidden="true"]')).not.toBeNull();
   });
+
+  it("renders underline variant with bottom border and static active underline when layoutId is omitted", () => {
+    render(
+      <Tabs defaultValue="a" variant="underline">
+        <TabsList aria-label="Underline Sections">
+          <TabsTrigger value="a">Alpha</TabsTrigger>
+          <TabsTrigger value="b" density="compact">
+            Beta
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    );
+    const list = screen.getByRole("tablist", { name: "Underline Sections" });
+    expect(list.className).toContain("border-b");
+    expect(list.className).toContain("bg-transparent");
+    const alpha = screen.getByRole("tab", { name: "Alpha" });
+    const beta = screen.getByRole("tab", { name: "Beta" });
+    expect(alpha.className).toContain("data-[state=active]:after:opacity-100");
+    expect(alpha.className).toContain("data-[state=active]:text-primary");
+    expect(alpha.className).toContain("focus-visible:ring-inset");
+    expect(alpha.className).toContain("-mb-px");
+    expect(alpha.className).toContain("motion-reduce:transition-none");
+    expect(alpha.querySelector('span[aria-hidden="true"]')).toBeNull();
+    expect(beta.className).toContain("text-xs");
+  });
+
+  it("renders animated underline indicator when variant='underline' and layoutId is set", () => {
+    const { rerender } = render(
+      <Tabs value="a" variant="underline" layoutId="test-tabs-underline">
+        <TabsList aria-label="Motion Underline">
+          <TabsTrigger value="a">Alpha</TabsTrigger>
+          <TabsTrigger value="b">Beta</TabsTrigger>
+        </TabsList>
+      </Tabs>
+    );
+    const alpha = screen.getByRole("tab", { name: "Alpha" });
+    const beta = screen.getByRole("tab", { name: "Beta" });
+    expect(alpha.className).not.toContain("data-[state=active]:after:opacity-100");
+    const indicatorA = alpha.querySelector('span[aria-hidden="true"]');
+    expect(indicatorA).not.toBeNull();
+    expect(indicatorA?.className).toContain("bg-primary");
+    expect(indicatorA?.className).toContain("h-0.5");
+    expect(beta.querySelector('span[aria-hidden="true"]')).toBeNull();
+
+    rerender(
+      <Tabs value="b" variant="underline" layoutId="test-tabs-underline">
+        <TabsList aria-label="Motion Underline">
+          <TabsTrigger value="a">Alpha</TabsTrigger>
+          <TabsTrigger value="b">Beta</TabsTrigger>
+        </TabsList>
+      </Tabs>
+    );
+    expect(alpha.querySelector('span[aria-hidden="true"]')).toBeNull();
+    expect(beta.querySelector('span[aria-hidden="true"]')).not.toBeNull();
+  });
 });

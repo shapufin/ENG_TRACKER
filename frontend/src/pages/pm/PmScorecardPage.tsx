@@ -313,8 +313,13 @@ export function PmScorecardPage() {
         </Button>
       </header>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ScorecardTab)}>
-        <TabsList>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as ScorecardTab)}
+        variant="underline"
+        layoutId="pm-scorecard-tabs"
+      >
+        <TabsList className="w-full">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="records">Records &amp; shared notes</TabsTrigger>
         </TabsList>

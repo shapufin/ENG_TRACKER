@@ -87,8 +87,13 @@ export function PmEmployeeDrawer({
             onRetry={() => void roster.refetch()}
           />
         ) : resolvedMember ? (
-          <Tabs value={tab} onValueChange={setTab}>
-            <TabsList>
+          <Tabs
+            value={tab}
+            onValueChange={setTab}
+            variant="underline"
+            layoutId="pm-employee-drawer-tabs"
+          >
+            <TabsList className="w-full">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="tickets">Tickets</TabsTrigger>
               <TabsTrigger value="leave">Leave</TabsTrigger>
