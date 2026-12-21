@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { RejectConfirmDialog } from "./HoursLogDialogs";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { HoursLogBulkActionBar, RejectConfirmDialog } from "./HoursLogDialogs";
 
 describe("RejectConfirmDialog", () => {
   it("exposes the reason field to assistive tech by name, not just placeholder", () => {
@@ -15,5 +15,35 @@ describe("RejectConfirmDialog", () => {
       />
     );
     expect(screen.getByRole("textbox", { name: "Rejection reason" })).toBeInTheDocument();
+  });
+});
+
+describe("HoursLogBulkActionBar", () => {
+  it("omits Export CSV when onExportSelected is not provided", () => {
+    render(
+      <HoursLogBulkActionBar
+        selectedCount={2}
+        onClear={vi.fn()}
+        onDelete={vi.fn()}
+        isPending={false}
+      />
+    );
+    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Selected" })).toBeInTheDocument();
+  });
+
+  it("renders Export CSV and calls onExportSelected when clicked", () => {
+    const onExportSelected = vi.fn();
+    render(
+      <HoursLogBulkActionBar
+        selectedCount={2}
+        onClear={vi.fn()}
+        onDelete={vi.fn()}
+        onExportSelected={onExportSelected}
+        isPending={false}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(onExportSelected).toHaveBeenCalledTimes(1);
   });
 });

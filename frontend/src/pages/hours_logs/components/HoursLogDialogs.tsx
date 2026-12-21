@@ -3,7 +3,7 @@ import React from "react";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BulkActionBar } from "@/components/ui/BulkActionBar";
-import { Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 
 interface DeleteConfirmDialogProps {
   open: boolean;
@@ -103,6 +103,7 @@ interface HoursLogBulkActionBarProps {
   selectedCount: number;
   onClear: () => void;
   onDelete: () => void;
+  onExportSelected?: () => void;
   isPending: boolean;
 }
 
@@ -110,12 +111,24 @@ export const HoursLogBulkActionBar: React.FC<HoursLogBulkActionBarProps> = ({
   selectedCount,
   onClear,
   onDelete,
+  onExportSelected,
   isPending,
 }) => (
   <BulkActionBar
     selectedCount={selectedCount}
     onClear={onClear}
     actions={[
+      ...(onExportSelected
+        ? [
+            {
+              label: "Export CSV",
+              icon: Download,
+              variant: "outline" as const,
+              onClick: onExportSelected,
+              disabled: isPending,
+            },
+          ]
+        : []),
       {
         label: "Delete Selected",
         icon: Trash2,

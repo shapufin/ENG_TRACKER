@@ -25,6 +25,7 @@ import { HoursLogConfirmDialogs } from "@/pages/hours_logs/components/HoursLogCo
 import { HoursLogKpiStrip } from "@/pages/hours_logs/components/HoursLogKpiStrip";
 import { useHoursLogWorkspace } from "@/pages/hours_logs/components/useHoursLogWorkspace";
 import { buildHoursLogDayGroups } from "@/pages/hours_logs/components/hoursLogDayGroups";
+import { exportData } from "@/utils/exportUtils";
 import { useOvertimeHoursPreview, previewNote } from "./hooks/useOvertimeHoursPreview";
 
 const OVERTIME_CARD = {
@@ -241,6 +242,42 @@ export const OvertimePage: React.FC = () => {
       .filter((id) => valid.has(id));
   }, [rowSelection, workspace.filteredLogs]);
 
+  const handleExportSelected = useCallback(() => {
+    const idSet = new Set(selectedIds);
+    const rows = workspace.filteredLogs.filter((l) => idSet.has(l.id));
+    if (rows.length === 0) return;
+    exportData(rows, "overtime-selected", "csv", {
+      headers: [
+        "Date",
+        "Employee",
+        "Client",
+        "Start",
+        "End",
+        "Hours",
+        "Status",
+        "Payroll",
+        "Tickets",
+        "Description",
+      ],
+      rowMapper: (l) => [
+        l.date,
+        l.user_full_name || l.user_name || "",
+        l.client_name || "",
+        l.start_time || "",
+        l.end_time || "",
+        String(l.hours ?? ""),
+        l.status ? `${l.status[0].toUpperCase()}${l.status.slice(1)}` : "",
+        l.is_carried_over
+          ? l.requested_period_label
+            ? `Next month (${l.requested_period_label})`
+            : "Next month"
+          : "Same month",
+        (l.ticket_references ?? []).join(", "),
+        l.description || "",
+      ],
+    });
+  }, [selectedIds, workspace.filteredLogs]);
+
   if (isLoading) return <LoadingCard rows={4} className="min-h-[300px]" />;
   if (!logs)
     return (
@@ -262,9 +299,19 @@ export const OvertimePage: React.FC = () => {
     <PageShell
       title="Overtime"
       subtitle={
-        customDateRange
-          ? `Showing ${customDateRange.from} to ${customDateRange.to} · ${blockLabel}`
-          : `Showing current month · ${blockLabel}`
+        customDateRange ? (
+          <>
+            Showing{" "}
+            <span className="font-mono tabular-nums">
+              {customDateRange.from} to {customDateRange.to}
+            </span>{" "}
+            · <span className="font-mono tabular-nums">{blockLabel}</span>
+          </>
+        ) : (
+          <>
+            Showing current month · <span className="font-mono tabular-nums">{blockLabel}</span>
+          </>
+        )
       }
       actions={
         <div className="flex flex-wrap items-center gap-2">
@@ -310,6 +357,7 @@ export const OvertimePage: React.FC = () => {
       <HoursLogBulkActionBar
         selectedCount={selectedIds.length}
         onClear={clearSelection}
+        onExportSelected={handleExportSelected}
         onDelete={() => setBulkDeleteOpen(true)}
         isPending={bulkDeleteMutation.isPending}
       />
