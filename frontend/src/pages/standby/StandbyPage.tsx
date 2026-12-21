@@ -28,7 +28,6 @@ import { HoursLogConfirmDialogs } from "@/pages/hours_logs/components/HoursLogCo
 import { HoursLogKpiStrip } from "@/pages/hours_logs/components/HoursLogKpiStrip";
 import { useHoursLogWorkspace } from "@/pages/hours_logs/components/useHoursLogWorkspace";
 import { buildHoursLogDayGroups } from "@/pages/hours_logs/components/hoursLogDayGroups";
-import { exportData } from "@/utils/exportUtils";
 
 const STANDBY_CARD = {
   title: "date",
@@ -289,28 +288,20 @@ export const StandbyPage: React.FC = () => {
       .filter((id) => valid.has(id));
   }, [rowSelection, workspace.filteredLogs]);
 
+  const [isExporting, setIsExporting] = useState(false);
+
   const handleExportSelected = useCallback(() => {
-    const idSet = new Set(selectedIds);
-    const rows = workspace.filteredLogs.filter((l) => idSet.has(l.id));
-    if (rows.length === 0) return;
-    exportData(rows, "standby-selected", "csv", {
-      headers: ["Date", "Employee", "Start", "End", "Hours", "Status", "Payroll", "Description"],
-      rowMapper: (l) => [
-        l.date,
-        l.user_full_name || l.user_name || "",
-        l.start_time || "",
-        l.end_time || "",
-        String(l.hours ?? ""),
-        l.status ? `${l.status[0].toUpperCase()}${l.status.slice(1)}` : "",
-        l.is_carried_over
-          ? l.requested_period_label
-            ? `Next month (${l.requested_period_label})`
-            : "Next month"
-          : "Same month",
-        l.description || "",
-      ],
-    });
-  }, [selectedIds, workspace.filteredLogs]);
+    if (selectedIds.length === 0 || isExporting) return;
+    setIsExporting(true);
+    void standbyService
+      .exportSelectedCsv(selectedIds)
+      .catch(() => {
+        toast.error("Could not export selected standby entries. Please retry.");
+      })
+      .finally(() => {
+        setIsExporting(false);
+      });
+  }, [selectedIds, isExporting]);
 
   const renderGroupActions = useCallback(
     (items: StandbyLog[]) => {
@@ -473,6 +464,7 @@ export const StandbyPage: React.FC = () => {
         selectedCount={selectedIds.length}
         onClear={clearSelection}
         onExportSelected={handleExportSelected}
+        isExporting={isExporting}
         onDelete={() => setBulkDeleteOpen(true)}
         isPending={bulkDeleteMutation.isPending}
       />

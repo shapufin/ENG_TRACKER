@@ -11,6 +11,15 @@ import {
   type PmScorecardOverview,
 } from "@/services/pmScorecardService";
 import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
+import { toast } from "sonner";
+
+vi.mock("sonner", () => ({
+  toast: {
+    error: vi.fn(),
+    warning: vi.fn(),
+    success: vi.fn(),
+  },
+}));
 
 vi.mock("@/services/pmScorecardService", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/pmScorecardService")>();
@@ -124,7 +133,11 @@ describe("PmScorecardPage", () => {
       page_size: 8,
       results: [restrictedRecord, pipRecord],
     });
-    vi.mocked(pmScorecardService.getAllRecords).mockResolvedValue([restrictedRecord, pipRecord]);
+    vi.mocked(pmScorecardService.getAllRecords).mockResolvedValue({
+      rows: [restrictedRecord, pipRecord],
+      totalCount: 2,
+      truncated: false,
+    });
     vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(restrictedRecord);
   });
 
@@ -202,10 +215,11 @@ describe("PmScorecardPage", () => {
       page_size: 8,
       results: [restrictedRecord],
     });
-    vi.mocked(pmScorecardService.getAllRecords).mockResolvedValueOnce([
-      restrictedRecord,
-      pipRecord,
-    ]);
+    vi.mocked(pmScorecardService.getAllRecords).mockResolvedValueOnce({
+      rows: [restrictedRecord, pipRecord],
+      totalCount: 10,
+      truncated: false,
+    });
     renderPage();
 
     await screen.findByText("PIPs awaiting decision");
@@ -220,6 +234,32 @@ describe("PmScorecardPage", () => {
     );
     await waitFor(() => expect(triggerCsvDownload).toHaveBeenCalledTimes(1));
     expect(vi.mocked(triggerCsvDownload).mock.calls[0][1]).toContain("PIP — Ana Member");
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("warns when records CSV export is truncated at the page cap", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockResolvedValueOnce({
+      count: 2500,
+      page: 1,
+      page_size: 8,
+      results: [restrictedRecord],
+    });
+    vi.mocked(pmScorecardService.getAllRecords).mockResolvedValueOnce({
+      rows: [restrictedRecord, pipRecord],
+      totalCount: 2500,
+      truncated: true,
+    });
+    renderPage();
+
+    await screen.findByText("PIPs awaiting decision");
+    fireEvent.click(screen.getByRole("button", { name: /PIPs awaiting decision/i }));
+    const exportBtn = await screen.findByRole("button", { name: /Export records CSV \(2500\)/i });
+    fireEvent.click(exportBtn);
+
+    await waitFor(() => expect(triggerCsvDownload).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      "Exported the first 2 of 2500 matching records. Narrow filters to export the rest."
+    );
   });
 
   it("keeps selected Line Manager when Clear filters is clicked", async () => {

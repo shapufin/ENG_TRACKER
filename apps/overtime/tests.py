@@ -841,6 +841,86 @@ class OvertimeLogExportTests(TestCase):
         body = _streaming_body(response)
         self.assertIn('Email ref ABC', body)
 
+    def test_export_filters_by_ids_within_scope(self):
+        """Passing ids returns only matching rows the caller is allowed to see."""
+        kept = OvertimeLog.objects.create(
+            user=self.employee, client=self.client_obj,
+            date=date(2026, 6, 10), hours=2, status='approved',
+            description='ot-keep-by-id',
+        )
+        OvertimeLog.objects.create(
+            user=self.employee, client=self.client_obj,
+            date=date(2026, 6, 11), hours=1, status='pending',
+            description='ot-drop-by-id',
+        )
+        other_row = OvertimeLog.objects.create(
+            user=self.other, client=self.client_obj,
+            date=date(2026, 6, 12), hours=3, status='approved',
+            description='ot-other-secret',
+        )
+        self.client.force_authenticate(user=self.employee)
+        response = self.client.get(
+            '/api/overtime/logs/export/',
+            {'ids': f'{kept.id},{other_row.id}', 'ignore_date_filter': 'true'},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = _streaming_body(response)
+        self.assertIn('ot-keep-by-id', body)
+        self.assertNotIn('ot-drop-by-id', body)
+        self.assertNotIn('ot-other-secret', body)
+
+    def test_export_rejects_invalid_ids_param(self):
+        self.client.force_authenticate(user=self.staff)
+        for bad in ('', 'abc', '1,-2', '1,,2', '²'):
+            r = self.client.get('/api/overtime/logs/export/', {'ids': bad})
+            self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, bad)
+        too_many = ','.join(str(i) for i in range(1, 1002))
+        r = self.client.get('/api/overtime/logs/export/', {'ids': too_many})
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_export_staff_ids_allows_other_user_and_deduplicates(self):
+        row = OvertimeLog.objects.create(
+            user=self.other, client=self.client_obj,
+            date=date(2026, 6, 12), hours=3, status='approved',
+            description='ot-staff-visible-by-id',
+        )
+        self.client.force_authenticate(user=self.staff)
+        response = self.client.get(
+            '/api/overtime/logs/export/',
+            {'ids': f'{row.id},{row.id}', 'ignore_date_filter': 'true'},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        lines = _streaming_body(response).strip().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertIn('ot-staff-visible-by-id', lines[1])
+
+    def test_export_post_filters_by_ids_within_scope_and_validates(self):
+        kept = OvertimeLog.objects.create(
+            user=self.employee, client=self.client_obj,
+            date=date(2026, 6, 10), hours=2, status='approved',
+            description='ot-post-keep',
+        )
+        other_row = OvertimeLog.objects.create(
+            user=self.other, client=self.client_obj,
+            date=date(2026, 6, 12), hours=3, status='approved',
+            description='ot-post-other',
+        )
+        self.client.force_authenticate(user=self.employee)
+        response = self.client.post(
+            '/api/overtime/logs/export/?ignore_date_filter=true',
+            {'ids': [kept.id, other_row.id, kept.id]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        lines = _streaming_body(response).strip().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertIn('ot-post-keep', lines[1])
+        self.assertNotIn('ot-post-other', '\n'.join(lines))
+
+        for bad in ({}, {'ids': []}, {'ids': [True]}, {'ids': ['1']}, {'ids': [-1]}, {'ids': list(range(1, 1002))}):
+            r = self.client.post('/api/overtime/logs/export/', bad, format='json')
+            self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, bad)
+
 
 class OvertimeOverlapValidationTests(TestCase):
     """Time-overlap validation replaces the old unique_overtime_per_day_client

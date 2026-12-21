@@ -93,16 +93,18 @@ export const pmScorecardService = {
 
   async getAllRecords(
     params: Omit<PmGovernanceRecordsParams, "page" | "page_size"> = {}
-  ): Promise<PmGovernanceRecord[]> {
+  ): Promise<{ rows: PmGovernanceRecord[]; totalCount: number; truncated: boolean }> {
     const pageSize = 100;
     const maxPages = 20;
     const rows: PmGovernanceRecord[] = [];
+    let totalCount = 0;
     for (let page = 1; page <= maxPages; page += 1) {
       const data = await pmScorecardService.getRecords({ ...params, page, page_size: pageSize });
+      totalCount = data.count;
       rows.push(...data.results);
       if (rows.length >= data.count || data.results.length === 0) break;
     }
-    return rows;
+    return { rows, totalCount, truncated: rows.length < totalCount };
   },
 
   async getRecordDetail(kind: PmGovernanceKind, recordId: number): Promise<PmGovernanceRecord> {

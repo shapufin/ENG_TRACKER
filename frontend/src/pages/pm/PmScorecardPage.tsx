@@ -270,11 +270,20 @@ export function PmScorecardPage() {
     }
     setIsExporting(true);
     try {
-      const allMatching = await pmScorecardService.getAllRecords(recordFilterParams);
+      const {
+        rows: allMatching,
+        totalCount: matchedTotal,
+        truncated,
+      } = await pmScorecardService.getAllRecords(recordFilterParams);
       triggerCsvDownload(
         `pm-scorecard-records-${todayIso}.csv`,
         buildScorecardRecordsCsv(allMatching)
       );
+      if (truncated) {
+        toast.warning(
+          `Exported the first ${allMatching.length} of ${matchedTotal} matching records. Narrow filters to export the rest.`
+        );
+      }
     } catch {
       toast.error("Could not export governance records. Please retry.");
     } finally {

@@ -73,10 +73,13 @@ export const useStandbyColumns = (
                 "inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap",
                 toneTextClass.warning
               )}
-              title={`Carried to ${row.original.requested_period_label ?? "next period"}`}
+              title={`Carried to ${row.original.requested_period_label || "next period"}`}
             >
               <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               Next month
+              <span className="sr-only">
+                {` (carried to ${row.original.requested_period_label || "next period"})`}
+              </span>
             </span>
           ) : (
             <span className="text-muted-foreground text-xs whitespace-nowrap">Same month</span>

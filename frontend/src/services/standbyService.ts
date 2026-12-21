@@ -61,11 +61,25 @@ export const standbyService = {
     status?: string;
     ignore_date_filter?: string;
     user?: string;
+    ids?: string;
   }): Promise<void> {
     const response = await api.get("/standby/logs/export/", {
       params,
       responseType: "blob",
     });
+    downloadBlobResponse(response.data, "standby_logs.csv");
+  },
+
+  /**
+   * Stream selected standby logs as CSV via POST body so large selections
+   * never hit the request-line URL length limit.
+   */
+  async exportSelectedCsv(ids: number[]): Promise<void> {
+    const response = await api.post(
+      "/standby/logs/export/",
+      { ids },
+      { params: { ignore_date_filter: "true" }, responseType: "blob" }
+    );
     downloadBlobResponse(response.data, "standby_logs.csv");
   },
 

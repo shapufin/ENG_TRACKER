@@ -104,6 +104,7 @@ interface HoursLogBulkActionBarProps {
   onClear: () => void;
   onDelete: () => void;
   onExportSelected?: () => void;
+  isExporting?: boolean;
   isPending: boolean;
 }
 
@@ -112,6 +113,7 @@ export const HoursLogBulkActionBar: React.FC<HoursLogBulkActionBarProps> = ({
   onClear,
   onDelete,
   onExportSelected,
+  isExporting = false,
   isPending,
 }) => (
   <BulkActionBar
@@ -125,7 +127,7 @@ export const HoursLogBulkActionBar: React.FC<HoursLogBulkActionBarProps> = ({
               icon: Download,
               variant: "outline" as const,
               onClick: onExportSelected,
-              disabled: isPending,
+              disabled: isPending || isExporting,
             },
           ]
         : []),

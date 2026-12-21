@@ -46,4 +46,19 @@ describe("HoursLogBulkActionBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     expect(onExportSelected).toHaveBeenCalledTimes(1);
   });
+
+  it("disables Export CSV while isExporting is true", () => {
+    render(
+      <HoursLogBulkActionBar
+        selectedCount={2}
+        onClear={vi.fn()}
+        onDelete={vi.fn()}
+        onExportSelected={vi.fn()}
+        isExporting
+        isPending={false}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete Selected" })).not.toBeDisabled();
+  });
 });
