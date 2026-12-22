@@ -234,11 +234,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                         <p className="text-muted-foreground mt-2.5 text-xs">
                           {vacationYear} allowance to date
                           {totalYearlyEntitlement > totalDays && (
-                            <>
-                              {" "}
-                              ({formatCompactDays(totalYearlyEntitlement)}d total yearly
-                              entitlement)
-                            </>
+                            <> ({formatCompactDays(totalYearlyEntitlement)}d full-year allowance)</>
                           )}{" "}
                           · resets 1 Jan · carry-over expires 31 Mar
                         </p>

@@ -95,6 +95,16 @@ future-year balance row never shadows the current year. On the backend,
 `LeaveBalance` row in memory and only calls `ensure_current_year_balance` after validation passes.
 Pinned by `apps/leave_management/test_future_year_balance.py`.
 
+Vacation accrual (`apps/leave_management/models/core.py`, `MONTHLY_VACATION_ACCRUAL_RATE = Decimal('1.83')`):
+`LeaveBalance.get_yearly_entitlement()` and `LeaveBalance.get_monthly_accrued_days()` multiply
+pro-rated calendar months by `1.83` and round with `ROUND_HALF_UP` (≥ `.5` rounds up, `< .5` rounds
+down), capped at `total_days` / yearly entitlement. Partial start and ongoing months use exact
+calendar day fractions (`_month_day_fraction`). Values (`yearly_entitlement`, `accrued_days`,
+`live_accrued_balance`, `effective_available_days`) are computed dynamically on read — no DB
+migration or backfill is needed when the rate changes. Pinned by
+`apps/leave_management/test_accrued_days_api.py` and
+`plugins/payroll/tests/test_year_2027_simulation.py`.
+
 ## TL scorecard metrics (`plugins/tl_scorecard/services.py`, 2026-11-19)
 
 - **Leave SLA "decided within 2 business days"**: Mon-Fri days after the submission day up

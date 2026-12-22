@@ -150,13 +150,13 @@ class Year2027Simulation(TestCase):
             for person in (self.old, self.mid, self.new):  # each person's first visit creates their 2027 row
                 _api(person).get(BALANCES + 'user_balance_summary/')
 
-            # 2. 2027 accrual restarts with the monthly model (1.8 days/month, rounded up):
-            # 4 days into January is 0.23 of a month, so every person has accrued 1 day.
+            # 2. 2027 accrual restarts with the monthly model (1.83 days/month, rounded half up):
+            # 4 days into January is 4/31 * 1.83 = 0.236 days, so every person has accrued 0 days.
             current = {u.pk: LeaveBalance.objects.get(user=u, year=2027, is_carry_over=False)
                        for u in (self.old, self.mid, self.new)}
-            self.assertEqual(current[self.old.pk].get_monthly_accrued_days(), Decimal('1'))
-            self.assertEqual(current[self.mid.pk].get_monthly_accrued_days(), Decimal('1'))
-            self.assertEqual(current[self.new.pk].get_monthly_accrued_days(), Decimal('1'))
+            self.assertEqual(current[self.old.pk].get_monthly_accrued_days(), Decimal('0'))
+            self.assertEqual(current[self.mid.pk].get_monthly_accrued_days(), Decimal('0'))
+            self.assertEqual(current[self.new.pk].get_monthly_accrued_days(), Decimal('0'))
             # The yearly entitlement is still a full 12 months in the new year for a 2026 hire.
             self.assertEqual(current[self.mid.pk].get_yearly_entitlement(), Decimal('22'))
             self.assertEqual(current[self.old.pk].used_days, Decimal('0'))   # a fresh year

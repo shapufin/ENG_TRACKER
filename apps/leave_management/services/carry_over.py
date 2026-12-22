@@ -49,10 +49,8 @@ def is_closed_year(year: int, settings_obj=None) -> bool:
     return applied is not None and year <= applied - 1
 
 
-def _entitled_at_year_end(balance: LeaveBalance, year: int) -> Decimal:
-    if balance.accrual_start_date:
-        return Decimal(balance.get_monthly_accrued_days(date(year, 12, 31)))
-    return Decimal(balance.total_days)
+def _entitled_at_year_end(balance: LeaveBalance) -> Decimal:
+    return Decimal(balance.get_yearly_entitlement())
 
 
 def apply_year_end_carry_over(today=None) -> dict:
@@ -91,7 +89,7 @@ def apply_year_end_carry_over(today=None) -> dict:
                     counts['created'] += 1
                     continue
                 leftover = (
-                    _entitled_at_year_end(closed, closed_year)
+                    _entitled_at_year_end(closed)
                     - Decimal(closed.used_days) - Decimal(closed.pending_days)
                 )
                 if leftover <= ZERO:

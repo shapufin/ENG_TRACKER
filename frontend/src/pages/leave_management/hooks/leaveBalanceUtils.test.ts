@@ -37,13 +37,20 @@ describe("getRemainingDays", () => {
     ).toBe(12.5);
   });
 
-  it("ignores carry-over rows", () => {
+  it("includes active previous-year carry-over and ignores wrong-year carry-over rows", () => {
     expect(
       getRemainingDays([
-        row({ id: 2, is_carry_over: true, available_days: 99 }),
+        row({ id: 2, is_carry_over: true, year: CURRENT_YEAR, available_days: 99 }),
+        row({
+          id: 3,
+          is_carry_over: true,
+          year: CURRENT_YEAR - 1,
+          available_days: 3,
+          effective_available_days: 3,
+        }),
         row({ id: 1, available_days: 7 }),
       ])
-    ).toBe(7);
+    ).toBe(10);
   });
 
   it("ignores future-year rows returned first by -year ordering", () => {

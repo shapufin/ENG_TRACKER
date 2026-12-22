@@ -60,10 +60,10 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
       {formData.request_type === "vacation" && typeof remainingDays === "number" && (
         <div
           role="status"
-          aria-label={`Allowance remaining ${remainingDays} days`}
+          aria-label={`Full-year allowance remaining ${remainingDays} days`}
           className="border-primary/20 bg-primary/10 flex items-center justify-between rounded-xl border p-3 text-xs"
         >
-          <span className="text-muted-foreground">Allowance remaining</span>
+          <span className="text-muted-foreground">Full-year allowance remaining</span>
           <span className="text-foreground font-mono font-bold">{remainingDays} days</span>
         </div>
       )}
