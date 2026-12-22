@@ -18,13 +18,16 @@ Privacy guardrails:
 from __future__ import annotations
 
 from datetime import date
+from io import BytesIO
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 from django.db.models import BigIntegerField, Case, CharField, Count, DateField, F, Func, Prefetch, Q, TextField, Value, When
 from django.db.models.functions import Cast, Coalesce, Collate, Concat, NullIf
 from django.db.models.sql.constants import CURSOR
+from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
+from openpyxl import Workbook
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
@@ -36,6 +39,7 @@ from apps.users.pm_permissions import IsProjectManager
 from apps.users.services.pm_scope import get_pm_scope
 from apps.users.services.team_leaders import italian_tl_user_ids
 from core.mixins.permissions import PluginEnabledMixin
+from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
 from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
@@ -45,6 +49,13 @@ User = get_user_model()
 VALID_KINDS = ('meeting', 'idle', 'absence', 'review', 'pip', 'promotion')
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+# Above this a workbook is refused, never cut short.
+EXPORT_MAX_ROWS = 20_000
+EXPORT_BATCH = 500
+KIND_LABELS = {
+    'meeting': 'Meeting', 'idle': 'Idle', 'absence': 'Absence', 'review': 'Review', 'pip': 'PIP',
+    'promotion': 'Promotion',
+}
 SEARCH_KEY_BATCH_SIZE = 512
 _STRIP_CHARS = ''.join(chr(value) for value in (
     *range(0x09, 0x0E), *range(0x1C, 0x21), 0x85, 0xA0, 0x1680,
@@ -680,6 +691,7 @@ def _load_lm_users(lm_ids: set[int]) -> dict[int, User]:
 
 class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated, IsProjectManager]
+    throttle_scope = None  # only the workbook action sets one
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=['get'], url_path='overview')
@@ -751,6 +763,35 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             'line_managers': per_lm,
         })
 
+    @staticmethod
+    def _record_query(request):
+        """Parse the shared filters once, so the list and the workbook cannot differ."""
+        kind = (request.query_params.get('type') or '').strip().lower() or None
+        if kind is not None and kind not in VALID_KINDS:
+            raise ValidationError({'type': f'Invalid record type "{kind}".'})
+        status_filter = (request.query_params.get('status') or '').strip().lower().replace(' ', '_') or None
+        if kind == 'pip' and status_filter == 'in_progress':
+            status_filter = 'active'
+        if kind == 'meeting' and status_filter not in (None, 'all', 'one_on_one', 'team_meeting', 'team_ops'):
+            raise ValidationError({'status': 'Invalid meeting status.'})
+        lm_id = _parse_positive_int(request.query_params.get('line_manager_id'), 'line_manager_id')
+        date_from = _parse_optional_date(request.query_params.get('from'), 'from')
+        date_to = _parse_optional_date(request.query_params.get('to'), 'to')
+        if date_from and date_to and date_to < date_from:
+            raise ValidationError({'to': '"to" must be on or after "from".'})
+        search = (request.query_params.get('search') or '').strip().lower()
+
+        today = business_today()
+        scope = get_pm_scope(request.user, on=today)
+        if lm_id is not None and lm_id not in scope.line_manager_ids:
+            raise NotFound('Line Manager not found in your paired scope.')
+        lm_users = _load_lm_users(scope.line_manager_ids)
+        key_queries = _record_key_querysets(
+            scope, lm_users, lm_filter=lm_id, kind_filter=kind, status_filter=status_filter,
+            date_from=date_from, date_to=date_to, search=search,
+        )
+        return scope, lm_users, lm_id, search, key_queries
+
     @extend_schema(
         parameters=[
             OpenApiParameter('line_manager_id', OpenApiTypes.INT, required=False),
@@ -766,35 +807,12 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
     )
     @action(detail=False, methods=['get'], url_path='records')
     def records(self, request):
-        kind = (request.query_params.get('type') or '').strip().lower() or None
-        if kind is not None and kind not in VALID_KINDS:
-            raise ValidationError({'type': f'Invalid record type "{kind}".'})
-        status_filter = (request.query_params.get('status') or '').strip().lower().replace(' ', '_') or None
-        if kind == 'pip' and status_filter == 'in_progress':
-            status_filter = 'active'
-        if kind == 'meeting' and status_filter not in (None, 'all', 'one_on_one', 'team_meeting', 'team_ops'):
-            raise ValidationError({'status': 'Invalid meeting status.'})
-        lm_id = _parse_positive_int(request.query_params.get('line_manager_id'), 'line_manager_id')
-        date_from = _parse_optional_date(request.query_params.get('from'), 'from')
-        date_to = _parse_optional_date(request.query_params.get('to'), 'to')
-        if date_from and date_to and date_to < date_from:
-            raise ValidationError({'to': '"to" must be on or after "from".'})
-        search = (request.query_params.get('search') or '').strip().lower()
         page = _parse_positive_int(request.query_params.get('page'), 'page', default=1) or 1
         page_size = _parse_positive_int(
             request.query_params.get('page_size'), 'page_size', default=DEFAULT_PAGE_SIZE, maximum=MAX_PAGE_SIZE
         ) or DEFAULT_PAGE_SIZE
-
-        today = business_today()
-        scope = get_pm_scope(request.user, on=today)
-        if lm_id is not None and lm_id not in scope.line_manager_ids:
-            raise NotFound('Line Manager not found in your paired scope.')
-        lm_users = _load_lm_users(scope.line_manager_ids)
+        scope, lm_users, lm_id, search, key_queries = self._record_query(request)
         start = (page - 1) * page_size
-        key_queries = _record_key_querysets(
-            scope, lm_users, lm_filter=lm_id, kind_filter=kind, status_filter=status_filter,
-            date_from=date_from, date_to=date_to, search=search,
-        )
         if key_queries and search:
             keys = key_queries[0].union(*key_queries[1:], all=True) if len(key_queries) > 1 else key_queries[0]
             total, results = _search_record_page(
@@ -817,6 +835,58 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             'page_size': page_size,
             'results': results,
         })
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    @action(detail=False, methods=['get'], url_path='records/export', throttle_scope='export')
+    def records_export(self, request):
+        """Every matching record as one workbook: complete, or refused with a reason."""
+        scope, lm_users, lm_id, search, key_queries = self._record_query(request)
+        rows, total = [], 0
+        if key_queries:
+            keys = key_queries[0].union(*key_queries[1:], all=True) if len(key_queries) > 1 else key_queries[0]
+            keys = keys.order_by('-_pm_date', '-_pm_sort')
+            if search:
+                total, rows = _search_record_page(keys, scope, search, 0, EXPORT_MAX_ROWS)
+            else:
+                key_rows = list(keys[:EXPORT_MAX_ROWS + 1])
+                total = len(key_rows)
+        if total > EXPORT_MAX_ROWS:
+            raise ValidationError({
+                'detail': f'More than {EXPORT_MAX_ROWS:,} records match. Narrow the filters and export again.'
+            })
+        if not search and total:
+            for start in range(0, total, EXPORT_BATCH):
+                selected: dict[str, list[int]] = {}
+                for key in key_rows[start:start + EXPORT_BATCH]:
+                    selected.setdefault(key['_pm_kind'], []).append(key['_pm_id'])
+                rows += _serialize_records_for_scope(scope, lm_users, lm_filter=lm_id, record_ids=selected)
+
+        book = Workbook()
+        sheet = book.active
+        sheet.title = 'Records'
+        sheet.append([
+            'Date', 'Type', 'Subtype', 'Line Manager', 'Team', 'Person', 'Record', 'Status',
+            'Decision Owner', 'Note for PM', 'Shared Summary',
+        ])
+        for row in rows:
+            sheet.append(xlsx_safe_row([
+                row['recorded_date'], KIND_LABELS[row['kind']], '1-on-1' if row['is_one_on_one'] else '',
+                row['line_manager_name'], row['team_name'] or '', row['person_name'], row['title'],
+                row['status_label'], row['decision_owner'] or '', row['pm_note'] or '', row['shared_summary'] or '',
+            ]))
+        sheet.freeze_panes = 'A2'
+        sheet.auto_filter.ref = sheet.dimensions
+        for column, width in zip('ABCDEFGHIJK', (12, 12, 10, 26, 24, 26, 36, 20, 16, 50, 50)):
+            sheet.column_dimensions[column].width = width
+        output = BytesIO()
+        book.save(output)
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        filename = f'pm-scorecard-records-{business_today().isoformat()}.xlsx'
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=['get'], url_path=r'records/(?P<kind>[a-z]+)/(?P<pk>\d+)')

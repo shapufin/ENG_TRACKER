@@ -215,7 +215,11 @@ WIDENED_EXTRA = {
 }
 # Aggregates, exports and per-viewer payloads with no owner key or name: the walker
 # cannot prove their scope, which the owning app's own tests cover.
-AGGREGATE_ROUTES = {}
+AGGREGATE_ROUTES = {
+    '/api/plugins/tl_scorecard/pm/records/export/': (
+        'an xlsx of the PM records list, built from the same scoped query; rows, privacy and refusals '
+        'are pinned in test_pm_records_export.py'),
+}
 for _url in (
     '/api/dashboard/preferences/', '/api/plugins/management/user_permissions/',
     '/api/plugins/notifications/notifications/preferences/',
