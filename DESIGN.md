@@ -376,3 +376,20 @@ Companion engineering audit: `.devin/tracking/engineering-audit-2026-09-11.md`
 (dependencies, security, N+1/perf, write-loops, infra, indexes — all clean
 or already-fixed). Session closed out; see both tracking files' "Closing
 status"/"Recommendation" sections for what's left for a future pass.
+
+## Component Swap & Density Map (Single Entry Point)
+
+Quick reference for adjusting density or swapping shared primitives without hunting across docs:
+
+| Primitive | Source file | Current density / contract | Companion doc / gate |
+| --- | --- | --- | --- |
+| `Button` | `frontend/src/components/ui/button.tsx` | `default: h-9 px-3.5`, `sm: h-8 px-3 text-xs`, `xs: h-7 px-2.5 text-xs`, `icon: h-8 w-8`, `lg: h-10 px-6` + `control-*` token sizes | `button.test.tsx`, `control-audit.mjs` |
+| `Card` | `frontend/src/components/ui/card.tsx` | `rounded-xl border shadow-card`, `p-4 sm:p-5`, `CardTitle: text-lg`, `CardDescription: text-xs` | — |
+| `Input` / `Select` / `SearchField` | `frontend/src/components/ui/controlSurface.ts` | `--control-h` (`36px` / `h-9`), `--control-radius` (`0.5rem`), `border-control-edge` | `docs/ui-control-kit.md`, `tokens.test.ts`, `control-audit.mjs` |
+| `SegmentedSwitch` | `frontend/src/components/ui/SegmentedSwitch.tsx` | `tone: "primary" \| "ink"`, `size: "xs" \| "sm"`, `role="group"`, `aria-pressed` | `SegmentedSwitch.test.tsx` |
+| `Tabs` | `frontend/src/components/ui/tabs.tsx` | `variant: "pill" \| "underline"` (with `layoutId` indicator) | `tabs.test.tsx` |
+| `Dialog` / drawers | `frontend/src/components/ui/dialog.tsx`, `DetailDrawer.tsx` | `side="right"`, `size: "panel" (480px) \| "panel-md" (540px) \| "panel-lg" (580px)` | `dialog.test.tsx`, `modal-audit.mjs` |
+| `Table` | `frontend/src/components/ui/tableStyles.ts` | Shared header/body/action cell classes (never inline `<thead>` classes) | `docs/table-header-contract.md`, `table-header-audit.mjs` |
+| `Sidebar` & `AdminSidebar` | `frontend/src/components/layout/{Sidebar,AdminSidebar,SidebarNavLink,SidebarSection,SidebarProfileMenu}.tsx` | `244 / 68px`, flat `bg-card`, `min-h-[56px]`, full-row active pill (`bg-primary/10 ring-1`), `badgeTone` + collapsed dot | `Sidebar*.test.tsx`, `AdminSidebar.test.tsx` |
+| `StatusBadge` / tones | `frontend/src/components/ui/StatusBadge.tsx`, `tone.ts` | Semantic `toneSurfaceClass` / `toneFillClass` / `toneTextClass` (never raw hex or `dark:`) | `docs/ui-parity-workflow.md` |
+| Tokens | `frontend/src/index.css`, `frontend/tailwind.config.js` | Light `:root` `--primary` cobalt `230 80% 55%`; Plus Jakarta Sans + JetBrains Mono (`font-mono tabular-nums` on KPIs) | `frontend/src/theme/tokens.test.ts` |

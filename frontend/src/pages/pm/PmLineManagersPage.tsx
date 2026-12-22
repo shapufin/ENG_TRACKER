@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Download, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -15,7 +15,12 @@ import {
   TABLE_ROW_HOVER_CLASS,
 } from "@/components/ui/tableStyles";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
-import { getInitials, shiftIsoDate } from "@/lib/pmLeaveUtils";
+import {
+  buildLineManagersCsv,
+  getInitials,
+  shiftIsoDate,
+  triggerCsvDownload,
+} from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
 import { leaveService } from "@/services/leaveService";
 import { pmWorkspaceService, type PmLineManagerSummary } from "@/services/pmWorkspaceService";
@@ -174,6 +179,21 @@ export const PmLineManagersPage: React.FC = () => {
                 { value: "healthy", label: `Healthy (${counts.healthy})` },
               ]}
             />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={lmQuery.isLoading || lmQuery.isError || filteredManagers.length === 0}
+              onClick={() =>
+                triggerCsvDownload(
+                  `pm-line-managers-${todayIso}.csv`,
+                  buildLineManagersCsv(filteredManagers)
+                )
+              }
+            >
+              <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              Export table CSV ({filteredManagers.length})
+            </Button>
           </div>
         </div>
 
@@ -236,7 +256,7 @@ export const PmLineManagersPage: React.FC = () => {
                 <tbody className={TABLE_BODY_DIVIDER_CLASS}>
                   {filteredManagers.map((lm) => {
                     const status = slaStatusOf(lm);
-                    const waitingOnHim = lm.waiting_on_him ?? 0;
+                    const teamQueueCount = lm.team_queue_count ?? 0;
                     return (
                       <tr key={lm.id} className={TABLE_ROW_HOVER_CLASS}>
                         <td className={TABLE_BODY_CELL_CLASS}>
@@ -275,7 +295,7 @@ export const PmLineManagersPage: React.FC = () => {
                                   : "text-foreground"
                             )}
                           >
-                            {waitingOnHim}
+                            {teamQueueCount}
                           </span>
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
@@ -348,7 +368,7 @@ export const PmLineManagersPage: React.FC = () => {
                       <div>
                         <span className="text-muted-foreground block">Team queue</span>
                         <span className="text-foreground font-mono font-medium tabular-nums">
-                          {lm.waiting_on_him ?? 0}
+                          {lm.team_queue_count ?? 0}
                         </span>
                       </div>
                       <div>

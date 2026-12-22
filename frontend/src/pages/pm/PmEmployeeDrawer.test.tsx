@@ -15,6 +15,36 @@ vi.mock("@/plugins/ticket_kpi/services/ticketKPIService", () => ({
 }));
 
 describe("PmEmployeeDrawer", () => {
+  it("can open directly to a person's skill ratings", async () => {
+    vi.mocked(userSkillService.list).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [{ id: 1, skill_name: "Python", level: 4 }],
+    } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmEmployeeDrawer
+          member={{
+            id: 9,
+            name: "Employee A",
+            team_name: null,
+            seniority: null,
+            techs: [],
+            clients: [],
+            on_leave_today: false,
+            balance: null,
+          }}
+          today="2026-12-20"
+          initialTab="skills"
+        />
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Employee A" }));
+    expect(await screen.findByText("Python")).toBeInTheDocument();
+    expect(userSkillService.list).toHaveBeenCalledWith({ user_id: 9, page: 1 });
+  });
   it("loads a selected employee through their paired manager roster", async () => {
     vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
       line_manager_id: 3,
@@ -151,7 +181,15 @@ describe("PmEmployeeDrawer", () => {
           results:
             filters?.page === 2
               ? [{ id: 2, skill_name: "Testing", level: 3 }]
-              : [{ id: 1, skill_name: "Python", level: 4, notes: "PRIVATE NOTE" }],
+              : [
+                  {
+                    id: 1,
+                    skill_name: "Python",
+                    category_name: "Development",
+                    level: 4,
+                    notes: "PRIVATE NOTE",
+                  },
+                ],
         }) as never
     );
     vi.mocked(ticketKPIService.getMonthlySummary).mockResolvedValue({
@@ -181,6 +219,12 @@ describe("PmEmployeeDrawer", () => {
     expect(screen.queryByText(/PRIVATE REASON|OTHER PERSON/)).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Skills" }), { button: 0 });
     expect(await screen.findByText("Python")).toBeInTheDocument();
+    expect(screen.getByText("Development")).toBeInTheDocument();
+    expect(screen.getByText("Page average 4.0/5")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: /Python proficiency/i })).toHaveAttribute(
+      "aria-valuenow",
+      "4"
+    );
     expect(screen.getByText("4/5")).toBeInTheDocument();
     expect(screen.queryByText(/PRIVATE NOTE/)).not.toBeInTheDocument();
     const next = screen.getByRole("button", { name: "Next skills page" });

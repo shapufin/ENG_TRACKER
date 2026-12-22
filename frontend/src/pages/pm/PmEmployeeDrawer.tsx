@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { toneFillClass } from "@/components/ui/tone";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   formatLeaveTypeLabel,
@@ -36,7 +37,7 @@ export function PmEmployeeDrawer({
   | { member?: never; lookup: { id: number; name: string; managerId: number } }
 ) & {
   today: string;
-  initialTab?: "overview" | "leave";
+  initialTab?: "overview" | "leave" | "skills";
   initialLeaveMonth?: { year: number; month: number };
   triggerLabel?: string;
 }) {
@@ -316,26 +317,59 @@ export function PmEmployeeDrawer({
                 </>
               ) : skills.data?.results.length ? (
                 <div className="space-y-3">
+                  <div className="border-border border-b pb-3">
+                    <h3 className="text-foreground text-sm font-semibold">Skill proficiency</h3>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      Recorded ratings on a five-point scale, shown by page.
+                    </p>
+                  </div>
                   <p className="text-muted-foreground font-mono text-xs tabular-nums">
                     {skills.isPlaceholderData
                       ? `Loading page ${skillsPage}…`
                       : `Page ${skillsPage} · ${skills.data.count} ratings`}
                   </p>
+                  {!skills.isPlaceholderData && (
+                    <p className="text-foreground text-xs font-medium tabular-nums">
+                      Page average{" "}
+                      {(
+                        skills.data.results.reduce((sum, skill) => sum + skill.level, 0) /
+                        skills.data.results.length
+                      ).toFixed(1)}
+                      /5
+                    </p>
+                  )}
                   <ul className="divide-border border-border divide-y rounded-lg border">
                     {skills.data.results.map((skill) => (
-                      <li
-                        key={skill.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
-                      >
-                        <span className="text-foreground truncate font-medium">
-                          {skill.skill_name ?? "Skill"}
-                        </span>
-                        <Badge
-                          variant={skill.level >= 4 ? "default" : "secondary"}
-                          className="shrink-0 font-mono tabular-nums"
+                      <li key={skill.id} className="space-y-2 px-3 py-3 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-foreground font-medium break-words">
+                              {skill.skill_name ?? "Skill"}
+                            </p>
+                            {skill.category_name && (
+                              <p className="text-muted-foreground mt-0.5">{skill.category_name}</p>
+                            )}
+                          </div>
+                          <Badge
+                            variant={skill.level >= 4 ? "default" : "secondary"}
+                            className="shrink-0 font-mono tabular-nums"
+                          >
+                            {skill.level}/5
+                          </Badge>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label={`${skill.skill_name ?? "Skill"} proficiency`}
+                          aria-valuemin={0}
+                          aria-valuemax={5}
+                          aria-valuenow={skill.level}
+                          className="bg-muted h-2 overflow-hidden rounded-full"
                         >
-                          {skill.level}/5
-                        </Badge>
+                          <div
+                            className={`${toneFillClass.info} h-full rounded-full`}
+                            style={{ width: `${Math.min(100, Math.max(0, skill.level * 20))}%` }}
+                          />
+                        </div>
                       </li>
                     ))}
                   </ul>

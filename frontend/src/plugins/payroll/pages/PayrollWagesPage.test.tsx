@@ -154,10 +154,10 @@ describe("PayrollWagesPage", () => {
 
     await waitFor(() => {
       const assigned = screen.getByLabelText("Assigned", { selector: '[role="status"]' });
-      expect(assigned.className).toContain("bg-success/10");
+      expect(assigned.className).toContain("bg-tone-success-surface");
       const missing = screen.getByLabelText("Missing wage", { selector: '[role="status"]' });
-      expect(missing.className).toContain("bg-warning/10");
-      expect(missing.className).not.toContain("bg-destructive/10");
+      expect(missing.className).toContain("bg-tone-warning-surface");
+      expect(missing.className).not.toContain("bg-tone-destructive-surface");
     });
   });
 

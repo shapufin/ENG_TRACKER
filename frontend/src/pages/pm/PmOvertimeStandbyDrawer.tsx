@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Lock } from "lucide-react";
+import { Download, Lock } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DetailDrawerHero, DetailDrawerMetricCard } from "@/components/ui/DetailDrawer";
 import {
   Dialog,
@@ -11,7 +13,12 @@ import {
 } from "@/components/ui/dialog";
 import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { getInitials } from "@/lib/pmLeaveUtils";
+import {
+  filterPmHoursExportEntries,
+  getInitials,
+  triggerBlobDownload,
+} from "@/lib/pmLeaveUtils";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import type {
   PmOvertimeStandbyEntry,
   PmOvertimeStandbyMemberRollup,
@@ -20,37 +27,63 @@ import type {
 type EntryFilter = "all" | "overtime" | "standby" | "carried";
 
 interface PmOvertimeStandbyDrawerProps {
+  managerId: number;
   member: PmOvertimeStandbyMemberRollup | null;
   month: string;
   entries: PmOvertimeStandbyEntry[];
   open: boolean;
+  onCloseAutoFocus: (event: Event) => void;
   onOpenChange: (open: boolean) => void;
 }
 
 export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = ({
+  managerId,
   member,
   month,
   entries,
   open,
+  onCloseAutoFocus,
   onOpenChange,
 }) => {
   const [filter, setFilter] = useState<EntryFilter>("all");
+  const [isExporting, setIsExporting] = useState(false);
 
-  const memberEntries = useMemo(() => {
-    if (!member) return [];
-    return entries.filter((entry) => entry.user_id === member.user_id);
+  const entriesByFilter = useMemo(() => {
+    const memberEntries = member ? entries.filter((entry) => entry.user_id === member.user_id) : [];
+    return {
+      all: memberEntries,
+      overtime: memberEntries.filter((entry) => entry.category === "overtime"),
+      standby: memberEntries.filter((entry) => entry.category === "standby"),
+      carried: filterPmHoursExportEntries(memberEntries, true),
+    };
   }, [entries, member]);
-
-  const filtered = useMemo(() => {
-    if (filter === "all") return memberEntries;
-    if (filter === "overtime") return memberEntries.filter((e) => e.category === "overtime");
-    if (filter === "standby") return memberEntries.filter((e) => e.category === "standby");
-    return memberEntries.filter((e) => Boolean(e.carried_over_from_month));
-  }, [filter, memberEntries]);
+  const filtered = entriesByFilter[filter];
+  const exportWorkbook = async () => {
+    if (!member || isExporting) return;
+    setIsExporting(true);
+    try {
+      const workbook = await pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook(
+        managerId,
+        month,
+        member.user_id
+      );
+      triggerBlobDownload(`pm-ot-standby-employee-${member.user_id}-${month}.xlsx`, workbook);
+    } catch {
+      toast.error("Could not export this employee's hours workbook. Please retry.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent side="right" size="panel-lg">
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setFilter("all");
+        onOpenChange(nextOpen);
+      }}
+    >
+      <DialogContent side="right" size="panel-lg" onCloseAutoFocus={onCloseAutoFocus}>
         {member && (
           <div className="flex h-full flex-col gap-5">
             <DialogHeader className="border-border border-b pb-4 text-left">
@@ -94,10 +127,10 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
                   value={filter}
                   onChange={setFilter}
                   options={[
-                    { value: "all", label: `All (${memberEntries.length})` },
-                    { value: "overtime", label: `Overtime (${member.overtime_count})` },
-                    { value: "standby", label: `Standby (${member.standby_shifts})` },
-                    { value: "carried", label: `Carried (${member.carried_count})` },
+                    { value: "all", label: `All (${entriesByFilter.all.length})` },
+                    { value: "overtime", label: `Overtime (${entriesByFilter.overtime.length})` },
+                    { value: "standby", label: `Standby (${entriesByFilter.standby.length})` },
+                    { value: "carried", label: `Carried (${entriesByFilter.carried.length})` },
                   ]}
                 />
                 <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
@@ -163,6 +196,19 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
                   ))}
                 </ul>
               )}
+            </div>
+            <div className="border-border mt-auto flex justify-end border-t pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                disabled={isExporting}
+                onClick={exportWorkbook}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                {isExporting ? "Preparing workbook…" : "Export employee workbook (.xlsx)"}
+              </Button>
             </div>
           </div>
         )}

@@ -1,10 +1,21 @@
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Download, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { Input } from "@/components/ui/input";
 import { KpiStrip } from "@/components/ui/KpiStrip";
+import { SearchField } from "@/components/ui/SearchField";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   TABLE_BODY_CELL_CLASS,
   TABLE_BODY_DIVIDER_CLASS,
@@ -12,11 +23,19 @@ import {
   TABLE_HEAD_ROW_CLASS,
   TABLE_ROW_HOVER_CLASS,
 } from "@/components/ui/tableStyles";
-import { csvCell } from "@/lib/csvSafe";
-import { getInitials, triggerCsvDownload } from "@/lib/pmLeaveUtils";
+import { toneFillClass } from "@/components/ui/tone";
+import {
+  buildPmHoursCsv,
+  buildPmHoursSummaryCsv,
+  filterPmHoursExportEntries,
+  getInitials,
+  triggerBlobDownload,
+  triggerCsvDownload,
+} from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
 import {
   pmWorkspaceService,
+  type PmOvertimeStandbyEntry,
   type PmOvertimeStandbyMemberRollup,
 } from "@/services/pmWorkspaceService";
 import { PmOvertimeStandbyDrawer } from "./PmOvertimeStandbyDrawer";
@@ -33,13 +52,45 @@ function shiftMonthKey(monthKey: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-function formatMonthLabel(monthKey: string): string {
-  const [y, m] = monthKey.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y, m - 1, 1)));
+const categoryOptions = [
+  { value: "all", label: "All" },
+  { value: "overtime", label: "Overtime" },
+  { value: "standby", label: "Standby" },
+] as const;
+
+type CategoryFilter = (typeof categoryOptions)[number]["value"];
+const MIN_MONTH = "2000-01";
+const MAX_MONTH = "2100-12";
+
+function sumMemberEntries(entries: PmOvertimeStandbyEntry[]) {
+  const total = {
+    overtime_hours: 0,
+    overtime_count: 0,
+    standby_hours: 0,
+    standby_shifts: 0,
+    carried_count: 0,
+    pending_count: 0,
+  };
+  for (const entry of entries) {
+    if (entry.status === "rejected") continue;
+    if (entry.category === "overtime") {
+      total.overtime_hours += entry.hours;
+      total.overtime_count += 1;
+    } else {
+      total.standby_hours += entry.hours;
+      total.standby_shifts += 1;
+    }
+    if (entry.carried_over_from_month) total.carried_count++;
+    if (entry.status === "pending") total.pending_count++;
+  }
+  return total;
+}
+
+function exportSlug(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
@@ -48,8 +99,15 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
   initialMonthKey,
 }) => {
   const [monthKey, setMonthKey] = useState(initialMonthKey);
+  const [monthDraft, setMonthDraft] = useState(initialMonthKey);
+  const [isWorkbookExporting, setIsWorkbookExporting] = useState(false);
   const [carriedOnly, setCarriedOnly] = useState(false);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<CategoryFilter>("all");
+  const [clientFilter, setClientFilter] = useState("all");
   const [selectedMember, setSelectedMember] = useState<PmOvertimeStandbyMemberRollup | null>(null);
+  const drawerTrigger = useRef<HTMLButtonElement>(null);
+  const searchId = useId();
 
   const query = useQuery({
     queryKey: ["pm", "workspace", "line-managers", managerId, "overtime-standby", monthKey],
@@ -57,52 +115,89 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
   });
 
   const data = query.data;
-  const maxOt = useMemo(
-    () => Math.max(1, ...(data?.members ?? []).map((m) => m.overtime_hours)),
-    [data]
-  );
-  const maxSb = useMemo(
-    () => Math.max(1, ...(data?.members ?? []).map((m) => m.standby_hours)),
-    [data]
-  );
+  const searchTerm = search.trim().toLowerCase();
+  const selectedClient = clientFilter === "all" ? "" : clientFilter.slice("client:".length);
+  const hasTableFilters = Boolean(searchTerm || selectedClient || category !== "all");
+  const isFiltered = hasTableFilters || carriedOnly;
+  const clients = useMemo(() => {
+    const names = new Set([
+      ...(data?.members.flatMap((member) => member.clients) ?? []),
+      ...(data?.entries.flatMap((entry) => entry.clients) ?? []),
+    ]);
+    if (selectedClient) names.add(selectedClient);
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [data, selectedClient]);
 
-  const rows = useMemo(() => {
-    const list = data?.members ?? [];
-    if (carriedOnly) return list.filter((m) => m.carried_count > 0);
-    return list;
-  }, [carriedOnly, data]);
-
-  const handleExportCsv = () => {
-    if (!data) return;
-    const header = [
-      "Category",
-      "Employee",
-      "Work Date",
-      "Payroll Month",
-      "Carried From",
-      "Start",
-      "End",
-      "Hours",
-      "Status",
-      "Clients",
-    ].map(csvCell);
-    const body = data.entries.map((entry) =>
-      [
-        entry.category,
-        entry.user_name,
-        entry.work_date,
-        entry.payroll_month,
-        entry.carried_over_from_month ?? "",
-        entry.start_time ?? "",
-        entry.end_time ?? "",
-        entry.hours.toFixed(2),
-        entry.status,
-        entry.clients.join("; "),
-      ].map(csvCell)
+  const { rows, exportEntries } = useMemo(() => {
+    const members = data?.members ?? [];
+    const matchingMemberIds = new Set(
+      members
+        .filter((member) =>
+          [member.user_name, member.team_name, member.seniority]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase()
+            .includes(searchTerm)
+        )
+        .map((member) => member.user_id)
     );
-    const csv = [header.join(","), ...body.map((r) => r.join(","))].join("\n");
-    const slug = managerName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    triggerCsvDownload(`pm-ot-standby-${slug}-${monthKey}.csv`, csv);
+    const exportEntries = filterPmHoursExportEntries(data?.entries ?? [], carriedOnly).filter(
+      (entry) =>
+        (category === "all" || entry.category === category) &&
+        (!selectedClient || entry.clients.includes(selectedClient)) &&
+        (!searchTerm ||
+          matchingMemberIds.has(entry.user_id) ||
+          entry.clients.some((client) => client.toLowerCase().includes(searchTerm)))
+    );
+    const entriesByMemberId = new Map<number, PmOvertimeStandbyEntry[]>();
+    for (const entry of exportEntries) {
+      const entries = entriesByMemberId.get(entry.user_id);
+      if (entries) entries.push(entry);
+      else entriesByMemberId.set(entry.user_id, [entry]);
+    }
+
+    const allowMembersWithoutEntries = category === "all" && !selectedClient && !carriedOnly;
+    const rows = members.flatMap((member) => {
+      const entries = entriesByMemberId.get(member.user_id) ?? [];
+      if (
+        entries.length === 0 &&
+        !(allowMembersWithoutEntries && matchingMemberIds.has(member.user_id))
+      ) {
+        return [];
+      }
+      return [{ member, entries, totals: isFiltered ? sumMemberEntries(entries) : member }];
+    });
+    return { rows, exportEntries };
+  }, [carriedOnly, category, data, isFiltered, searchTerm, selectedClient]);
+
+  const maxOt = Math.max(1, ...rows.map(({ totals }) => totals.overtime_hours));
+  const maxSb = Math.max(1, ...rows.map(({ totals }) => totals.standby_hours));
+  const exportReady = data?.month === monthKey && !query.isError;
+  const exportCsv = (slug: string, entries: PmOvertimeStandbyEntry[]) => {
+    if (!exportReady || entries.length === 0) return;
+    triggerCsvDownload(`pm-ot-standby-${slug}-${monthKey}.csv`, buildPmHoursCsv(entries));
+  };
+  const exportSummaryCsv = () => {
+    if (!exportReady || rows.length === 0) return;
+    triggerCsvDownload(
+      `pm-ot-standby-team-summary-${managerId}-${monthKey}.csv`,
+      buildPmHoursSummaryCsv(rows)
+    );
+  };
+  const exportWorkbook = async () => {
+    if (!exportReady || isWorkbookExporting) return;
+    setIsWorkbookExporting(true);
+    try {
+      const workbook = await pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook(
+        managerId,
+        monthKey
+      );
+      triggerBlobDownload(`pm-ot-standby-manager-${managerId}-${monthKey}.xlsx`, workbook);
+    } catch {
+      toast.error("Could not export the team hours workbook. Please retry.");
+    } finally {
+      setIsWorkbookExporting(false);
+    }
   };
 
   return (
@@ -116,32 +211,74 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
               size="icon"
               className="h-8 w-8 rounded-r-none"
               aria-label="Previous month"
-              onClick={() => setMonthKey((prev) => shiftMonthKey(prev, -1))}
+              disabled={monthKey <= MIN_MONTH}
+              onClick={() => {
+                const month = shiftMonthKey(monthKey, -1);
+                setMonthKey(month);
+                setMonthDraft(month);
+              }}
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <span className="text-foreground min-w-[140px] px-2 text-center font-mono text-xs font-medium tabular-nums">
-              {formatMonthLabel(monthKey)}
-            </span>
+            <Input
+              type="month"
+              aria-label="Select hours month"
+              min={MIN_MONTH}
+              max={MAX_MONTH}
+              value={monthDraft}
+              onChange={(event) => {
+                const value = event.target.value;
+                setMonthDraft(value);
+                if (
+                  /^\d{4}-(0[1-9]|1[0-2])$/.test(value) &&
+                  value >= MIN_MONTH &&
+                  value <= MAX_MONTH
+                ) {
+                  setMonthKey(value);
+                }
+              }}
+              onBlur={() => setMonthDraft(monthKey)}
+              className="h-8 w-40 rounded-none border-0 font-mono text-xs tabular-nums"
+            />
             <Button
               type="button"
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-l-none"
               aria-label="Next month"
-              onClick={() => setMonthKey((prev) => shiftMonthKey(prev, 1))}
+              disabled={monthKey >= MAX_MONTH}
+              onClick={() => {
+                const month = shiftMonthKey(monthKey, 1);
+                setMonthKey(month);
+                setMonthDraft(month);
+              }}
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
+          <span className="sr-only" aria-live="polite">
+            Selected month {monthKey}
+          </span>
 
           {data && (
-            <Badge
-              variant={data.period_status === "closed" ? "secondary" : "outline"}
-              className="capitalize"
-            >
-              {data.period_status === "closed" ? "Closed" : "Open"}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Badge
+                variant={data.period_status === "closed" ? "secondary" : "outline"}
+                className="capitalize"
+              >
+                {data.period_status === "closed" ? "Closed" : "Open"}
+              </Badge>
+              {data.period_status === "closed" && data.closed_at && (
+                <span className="text-muted-foreground text-xs">
+                  Finalized{" "}
+                  {new Intl.DateTimeFormat(undefined, {
+                    timeZone: "Europe/Tirane",
+                    dateStyle: "medium",
+                  }).format(new Date(data.closed_at))}{" "}
+                  by {data.closed_by_name ?? "Unknown"}
+                </span>
+              )}
+            </div>
           )}
           <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
             <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -154,11 +291,36 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
           variant="outline"
           size="sm"
           className="gap-1.5"
-          disabled={!data || data.entries.length === 0}
-          onClick={handleExportCsv}
+          disabled={!exportReady || exportEntries.length === 0}
+          onClick={() =>
+            exportCsv(exportSlug(managerName) || `manager-${managerId}`, exportEntries)
+          }
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          Export CSV
+          Export {hasTableFilters ? "filtered" : carriedOnly ? "carried" : "all"} entries CSV (
+          {exportEntries.length})
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={!exportReady || rows.length === 0}
+          onClick={exportSummaryCsv}
+        >
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          Export visible team summary CSV ({rows.length})
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={!exportReady || isWorkbookExporting}
+          onClick={exportWorkbook}
+        >
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          {isWorkbookExporting ? "Preparing workbook…" : "Export full month workbook (.xlsx)"}
         </Button>
       </div>
 
@@ -205,11 +367,66 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
             aria-label="Team Overtime and Standby summary"
             className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
           >
+            <div className="border-border/70 flex flex-wrap items-center gap-2 border-b px-4 py-3">
+              <SearchField
+                aria-label="Search overtime and standby"
+                className="w-64 max-w-full"
+                controlSize="sm"
+                id={searchId}
+                onChange={setSearch}
+                placeholder="Search employee or client…"
+                value={search}
+              />
+              <SegmentedSwitch
+                ariaLabel="Filter by record category"
+                options={categoryOptions}
+                size="xs"
+                tone="ink"
+                value={category}
+                onChange={setCategory}
+              />
+              <Select value={clientFilter} onValueChange={setClientFilter}>
+                <SelectTrigger
+                  aria-label="Filter overtime and standby by client"
+                  className="w-40 text-xs"
+                  controlSize="sm"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All team clients</SelectItem>
+                  {clients.map((client) => (
+                    <SelectItem key={client} value={`client:${client}`}>
+                      {client}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {isFiltered && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="control-sm"
+                  className="text-xs"
+                  onClick={() => {
+                    setSearch("");
+                    setCategory("all");
+                    setClientFilter("all");
+                    setCarriedOnly(false);
+                    document.getElementById(searchId)?.focus();
+                  }}
+                >
+                  Reset filters
+                </Button>
+              )}
+            </div>
             {rows.length === 0 ? (
               <p className="text-muted-foreground p-8 text-center text-sm">
-                {carriedOnly
-                  ? "No carried-over entries in this month."
-                  : "No team members or logged entries for this month."}
+                {hasTableFilters
+                  ? "No entries match the current filters."
+                  : carriedOnly
+                    ? "No carried-over entries in this month."
+                    : "No team members or logged entries for this month."}
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -224,7 +441,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                     </tr>
                   </thead>
                   <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                    {rows.map((member) => (
+                    {rows.map(({ member, entries, totals }) => (
                       <tr key={member.user_id} className={TABLE_ROW_HOVER_CLASS}>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-2.5">
@@ -252,14 +469,14 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                               className="bg-muted h-1 w-20 overflow-hidden rounded-full"
                             >
                               <div
-                                className="bg-primary h-full rounded-full"
+                                className={cn(toneFillClass.accent, "h-full rounded-full")}
                                 style={{
-                                  width: `${Math.min(100, (member.overtime_hours / maxOt) * 100)}%`,
+                                  width: `${Math.min(100, (totals.overtime_hours / maxOt) * 100)}%`,
                                 }}
                               />
                             </div>
                             <span className="text-foreground font-mono text-xs tabular-nums">
-                              {member.overtime_hours.toFixed(1)}h
+                              {totals.overtime_hours.toFixed(1)}h
                             </span>
                           </div>
                         </td>
@@ -270,21 +487,21 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                               className="bg-muted h-1 w-20 overflow-hidden rounded-full"
                             >
                               <div
-                                className="bg-foreground/70 h-full rounded-full"
+                                className={cn(toneFillClass.neutral, "h-full rounded-full")}
                                 style={{
-                                  width: `${Math.min(100, (member.standby_hours / maxSb) * 100)}%`,
+                                  width: `${Math.min(100, (totals.standby_hours / maxSb) * 100)}%`,
                                 }}
                               />
                             </div>
                             <span className="text-foreground font-mono text-xs tabular-nums">
-                              {member.standby_hours.toFixed(1)}h
+                              {totals.standby_hours.toFixed(1)}h
                             </span>
                           </div>
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
-                          {member.carried_count > 0 ? (
+                          {totals.carried_count > 0 ? (
                             <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-                              {member.carried_count} carried
+                              {totals.carried_count} carried
                             </Badge>
                           ) : (
                             <span className="text-muted-foreground font-mono text-xs tabular-nums">
@@ -293,14 +510,36 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                           )}
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMember(member)}
-                            className="text-primary inline-flex items-center gap-0.5 text-xs font-medium hover:underline"
-                          >
-                            View
-                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="control-icon-sm"
+                              aria-label={`Export CSV for ${member.user_name}`}
+                              disabled={!exportReady || entries.length === 0}
+                              onClick={() => {
+                                const name = exportSlug(member.user_name) || "employee";
+                                exportCsv(`${name}-${member.user_id}`, entries);
+                              }}
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="control-sm"
+                              aria-haspopup="dialog"
+                              aria-label={`View ${member.user_name} entries`}
+                              className="gap-0.5 text-xs"
+                              onClick={(event) => {
+                                drawerTrigger.current = event.currentTarget;
+                                setSelectedMember(member);
+                              }}
+                            >
+                              View
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -311,10 +550,15 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
           </section>
 
           <PmOvertimeStandbyDrawer
+            managerId={managerId}
             member={selectedMember}
             month={monthKey}
             entries={data.entries}
             open={selectedMember !== null}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              drawerTrigger.current?.focus();
+            }}
             onOpenChange={(open) => {
               if (!open) setSelectedMember(null);
             }}

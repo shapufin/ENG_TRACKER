@@ -10,10 +10,13 @@ leave stays on the leave endpoints; OT/standby remain strictly read-only (R4).
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+from io import BytesIO
 
 from django.contrib.auth import get_user_model
 from django.db.models import Prefetch, Q
+from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
+from openpyxl import Workbook
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
@@ -25,11 +28,12 @@ from apps.leave_management.models.core import global_holiday_dates, leave_days_i
 from apps.leave_management.services.carry_over import ensure_year_end_rollover
 from apps.overtime.models import Client, OvertimeLog
 from apps.standby.models import StandbyLog
+from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
 from .services.leader_ownership import leader_user_ids, owned_by_leader_q
 from .services.pm_scope import get_pm_scope, is_pm
-from .models import ApprovalPeriodClose, TeamMembership, Tech
+from .models import ApprovalPeriodCloseMember, TeamMembership, Tech
 
 User = get_user_model()
 
@@ -54,6 +58,42 @@ class IsProjectManager(permissions.BasePermission):
 
 def _display_name(user) -> str:
     return user.get_full_name() or user.username
+
+
+def _team_period_close(period_start: date, member_ids: set[int]):
+    """Return closure metadata only when every currently scoped member is snapshotted closed."""
+    if not member_ids:
+        return None, None
+
+    memberships = list(
+        ApprovalPeriodCloseMember.objects.filter(
+            close__boundary__period=period_start,
+            user_id__in=member_ids,
+        )
+        .select_related('close__closed_by')
+        .order_by('user_id', 'close__closed_at', 'close_id')
+    )
+    earliest_close_by_user = {}
+    for membership in memberships:
+        earliest_close_by_user.setdefault(membership.user_id, membership.close)
+    if set(earliest_close_by_user) != member_ids:
+        return None, None
+
+    # A later redundant close must not rewrite the date a member was first closed.
+    closes = {close.pk: close for close in earliest_close_by_user.values()}
+    if len(closes) == 1:
+        close = next(iter(closes.values()))
+        if close.scope_type == 'auto_cutoff':
+            closed_by_name = 'System'
+        elif close.closed_by:
+            closed_by_name = _display_name(close.closed_by)
+        else:
+            closed_by_name = 'Unknown'
+    else:
+        closed_by_name = 'Multiple scopes'
+
+    closed_at = max(close.closed_at for close in closes.values())
+    return closed_at, closed_by_name
 
 
 def _parse_iso_date(value: str | None, param_name: str) -> date:
@@ -163,7 +203,8 @@ def _team_sla_metrics(
 
     def _empty_metrics() -> dict:
         return {
-            'waiting_on_him': 0,
+            'team_queue_count': 0,
+            'waiting_on_him': 0,  # Backward-compatible API alias.
             'pending_leave_team_count': 0,
             'pending_overtime_count': 0,
             'pending_standby_count': 0,
@@ -249,7 +290,8 @@ def _team_sla_metrics(
             series.append({'date': day.isoformat(), 'pending_count': count, 'breached': breached})
 
         metrics[lm_id] = {
-            'waiting_on_him': waiting,
+            'team_queue_count': waiting,
+            'waiting_on_him': waiting,  # Backward-compatible API alias.
             'pending_leave_team_count': pending_leave,
             'pending_overtime_count': pending_ot,
             'pending_standby_count': pending_sb,
@@ -350,6 +392,8 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
     @extend_schema(
         parameters=[
             OpenApiParameter('month', OpenApiTypes.STR, required=False, description='YYYY-MM (defaults to current business month)'),
+            OpenApiParameter('export', OpenApiTypes.STR, required=False, description='Use xlsx for a scoped workbook download.'),
+            OpenApiParameter('user_id', OpenApiTypes.INT, required=False, description='Optional paired team member ID for an employee workbook.'),
         ],
         responses={200: OpenApiTypes.OBJECT},
     )
@@ -384,17 +428,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 'pending_count': 0,
             }
 
-        close = (
-            ApprovalPeriodClose.objects.filter(
-                boundary__period=period_start,
-                scope_key__in=(
-                    f'managed-user:{target_lm_id}',
-                    f'system:auto-cutoff:{period_start.isoformat()}',
-                ),
-            )
-            .order_by('-closed_at')
-            .first()
-        )
+        closed_at, closed_by_name = _team_period_close(period_start, member_ids)
 
         period_q = (
             Q(resolved_settlement_period__gte=period_start, resolved_settlement_period__lte=period_end)
@@ -540,16 +574,126 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
             key=lambda item: (-(item['overtime_hours'] + item['standby_hours']), item['user_name'].lower()),
         )
 
-        return Response({
+        payload = {
             'line_manager_id': target_lm_id,
             'month': month_key,
-            'period_status': 'closed' if close is not None else 'open',
-            'closed_at': close.closed_at.isoformat() if close is not None else None,
+            'period_status': 'closed' if closed_at is not None else 'open',
+            'closed_at': closed_at.isoformat() if closed_at else None,
+            'closed_by_name': closed_by_name,
             'summary': summary,
             'members': member_rows,
             'entries': entries,
             'business_today': today.isoformat(),
-        })
+        }
+        export_format = request.query_params.get('export')
+        if export_format not in (None, 'xlsx'):
+            raise ValidationError({'export': 'Only xlsx export is supported.'})
+        if export_format is None:
+            return Response(payload)
+
+        export_user_id = request.query_params.get('user_id')
+        export_closed_at = closed_at
+        export_closed_by_name = closed_by_name
+        if export_user_id:
+            try:
+                export_user_id = int(export_user_id)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({'user_id': 'Must be a valid user ID.'}) from exc
+            if export_user_id not in member_ids:
+                raise NotFound('Employee not found in this paired team.')
+            member_rows = [member for member in member_rows if member['user_id'] == export_user_id]
+            if not member_rows:
+                raise NotFound('Employee not found in this paired team.')
+            export_closed_at, export_closed_by_name = _team_period_close(
+                period_start,
+                {export_user_id},
+            )
+            entries = [entry for entry in entries if entry['user_id'] == export_user_id]
+            member = member_rows[0]
+            summary = {
+                'overtime_hours': member['overtime_hours'],
+                'overtime_count': member['overtime_count'],
+                'standby_hours': member['standby_hours'],
+                'standby_shifts': member['standby_shifts'],
+                'carried_count': member['carried_count'],
+                'pending_count': member['pending_count'],
+                'approved_count': sum(entry['status'] == 'approved' for entry in entries),
+                'rejected_count': sum(entry['status'] == 'rejected' for entry in entries),
+            }
+
+        workbook = Workbook()
+        summary_sheet = workbook.active
+        summary_sheet.title = 'Summary'
+        summary_rows = [
+            ['Line Manager ID', target_lm_id],
+            ['Selected month', month_key],
+            ['Period status', 'Closed' if export_closed_at else 'Open'],
+            [
+                'Closed at',
+                export_closed_at.astimezone(business_tz()).isoformat(timespec='minutes')
+                if export_closed_at
+                else '',
+            ],
+            ['Closed by', export_closed_by_name or ''],
+            ['Overtime hours', summary['overtime_hours']],
+            ['Overtime entries', summary['overtime_count']],
+            ['Standby hours', summary['standby_hours']],
+            ['Standby shifts', summary['standby_shifts']],
+            ['Carried entries', summary['carried_count']],
+            ['Pending entries', summary['pending_count']],
+            ['Approved entries', summary['approved_count']],
+            ['Rejected entries', summary['rejected_count']],
+        ]
+        if export_user_id:
+            summary_rows.insert(0, ['Employee', member_rows[0]['user_name']])
+        for row in summary_rows:
+            summary_sheet.append(xlsx_safe_row(row))
+        summary_sheet.column_dimensions['A'].width = 24
+        summary_sheet.column_dimensions['B'].width = 28
+
+        team_sheet = workbook.create_sheet('Employee' if export_user_id else 'Team')
+        team_headers = [
+            'Employee', 'Team', 'Seniority', 'Clients', 'Overtime hours', 'Overtime entries',
+            'Standby hours', 'Standby shifts', 'Carried entries', 'Pending entries',
+        ]
+        team_sheet.append(xlsx_safe_row(team_headers))
+        for member in member_rows:
+            team_sheet.append(xlsx_safe_row([
+                member['user_name'], member['team_name'], member['seniority'], ', '.join(member['clients']),
+                member['overtime_hours'], member['overtime_count'], member['standby_hours'],
+                member['standby_shifts'], member['carried_count'], member['pending_count'],
+            ]))
+        team_sheet.freeze_panes = 'A2'
+        team_sheet.auto_filter.ref = team_sheet.dimensions
+        for column, width in {'A': 28, 'B': 24, 'C': 16, 'D': 32, 'E': 16, 'F': 18, 'G': 16, 'H': 16, 'I': 16, 'J': 16}.items():
+            team_sheet.column_dimensions[column].width = width
+
+        entries_sheet = workbook.create_sheet('Entries')
+        entry_headers = [
+            'Employee', 'Work date', 'Category', 'Payroll month', 'Carried from', 'Hours',
+            'Start', 'End', 'Status', 'Clients',
+        ]
+        entries_sheet.append(xlsx_safe_row(entry_headers))
+        for entry in entries:
+            entries_sheet.append(xlsx_safe_row([
+                entry['user_name'], entry['work_date'], entry['category'].title(), entry['payroll_month'],
+                entry['carried_over_from_month'] or '', entry['hours'], entry['start_time'] or '',
+                entry['end_time'] or '', entry['status'].title(), ', '.join(entry['clients']),
+            ]))
+        entries_sheet.freeze_panes = 'A2'
+        entries_sheet.auto_filter.ref = entries_sheet.dimensions
+        for column, width in {'A': 28, 'B': 14, 'C': 14, 'D': 16, 'E': 16, 'F': 12, 'G': 12, 'H': 12, 'I': 14, 'J': 32}.items():
+            entries_sheet.column_dimensions[column].width = width
+
+        output = BytesIO()
+        workbook.save(output)
+        response = HttpResponse(
+            output.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        subject = f'employee-{export_user_id}' if export_user_id else f'lm-{target_lm_id}'
+        response['Content-Disposition'] = f'attachment; filename="pm-ot-standby-{subject}-{month_key}.xlsx"'
+        return response
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=['get'], url_path=r'line-managers/(?P<lm_id>\d+)/team')

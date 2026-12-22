@@ -1,10 +1,12 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from io import BytesIO
 
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
 from apps.dashboard.models.calendar import PublicHoliday
@@ -12,7 +14,15 @@ from apps.leave_management.models import LeaveBalance, LeaveRequest
 from apps.overtime.models import Client, OvertimeLog
 from apps.standby.models import StandbyLog
 from apps.permissions.services.role_service import assign_role
-from apps.users.models import ApprovalPeriodBoundary, ApprovalPeriodClose, Team, TeamMembership, Tech
+from apps.users.models import (
+    ApprovalPeriodBoundary,
+    ApprovalPeriodClose,
+    ApprovalPeriodCloseMember,
+    Team,
+    TeamMembership,
+    Tech,
+)
+from apps.users.services.approval_periods import finalize_period
 from apps.users.services.pm_assignments import assign_pm
 from core.utils.clock_testing import pin_clock
 
@@ -263,7 +273,8 @@ class PmWorkspaceApiTests(TestCase):
         self.assertEqual(lm['id'], self.lm_a.id)
         self.assertEqual(lm['pending_overtime_count'], 1)
         self.assertEqual(lm['pending_standby_count'], 0)
-        self.assertGreaterEqual(lm['waiting_on_him'], 1)
+        self.assertGreaterEqual(lm['team_queue_count'], 1)
+        self.assertEqual(lm['waiting_on_him'], lm['team_queue_count'])
         self.assertEqual(lm['sla_threshold'], 5)
         self.assertEqual(len(lm['sla_series_30d']), 30)
         self.assertEqual(lm['sla_series_30d'][-1]['date'], '2026-12-15')
@@ -293,6 +304,8 @@ class PmWorkspaceApiTests(TestCase):
             evidence='CALL-SECRET',
         )
         sb.clients.add(client)
+        formula_client = Client.objects.create(name='=2+2', code='FORMULA_PM')
+        sb.clients.add(formula_client)
         # Rejected rows must NOT be counted in hour totals or carried count.
         OvertimeLog.objects.create(
             user=self.emp_a,
@@ -363,15 +376,118 @@ class PmWorkspaceApiTests(TestCase):
             for forbidden in ('description', 'evidence', 'ticket_references', 'reference_code', 'rejection_reason'):
                 self.assertNotIn(forbidden, entry)
 
-        # System auto-cutoff close marks the month closed even without closed_by=lm_a.
+        # A global cutoff row does not close this team's month unless its
+        # membership snapshot includes the paired team's employees.
         boundary, _ = ApprovalPeriodBoundary.objects.get_or_create(period=date(2026, 12, 1))
-        ApprovalPeriodClose.objects.create(
+        system_close = ApprovalPeriodClose.objects.create(
             boundary=boundary,
-            closed_at=datetime(2026, 12, 6, 0, 0, tzinfo=timezone.utc),
+            closed_at=datetime(2027, 1, 4, 23, 30, tzinfo=timezone.utc),
             closed_by=None,
             scope_type='auto_cutoff',
             scope_key='system:auto-cutoff:2026-12-01',
         )
+        ApprovalPeriodCloseMember.objects.create(close=system_close, user=self.emp_b)
         closed_res = self.api.get(f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12')
         self.assertEqual(closed_res.status_code, 200)
-        self.assertEqual(closed_res.data['period_status'], 'closed')
+        self.assertEqual(closed_res.data['period_status'], 'open')
+        self.assertIsNone(closed_res.data['closed_by_name'])
+        ApprovalPeriodCloseMember.objects.filter(close=system_close).update(user=self.emp_a)
+        matching_system_close = self.api.get(
+            f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12'
+        )
+        self.assertEqual(matching_system_close.data['period_status'], 'closed')
+        self.assertEqual(matching_system_close.data['closed_by_name'], 'System')
+
+        xlsx_res = self.api.get(
+            f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12&export=xlsx'
+        )
+        self.assertEqual(xlsx_res.status_code, 200)
+        self.assertEqual(
+            xlsx_res['Content-Type'],
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        workbook = load_workbook(BytesIO(xlsx_res.content), read_only=True, data_only=False)
+        self.assertEqual(workbook.sheetnames, ['Summary', 'Team', 'Entries'])
+        summary_values = list(workbook['Summary'].values)
+        self.assertIn(('Closed at', '2027-01-05T00:30+01:00'), summary_values)
+        entry_values = list(workbook['Entries'].values)
+        flattened = [value for row in entry_values for value in row if value is not None]
+        self.assertIn('Klodian Spahiu', flattened)
+        self.assertTrue(any(str(value).startswith("'=2+2") for value in flattened))
+        self.assertNotIn('Unpaired Member', flattened)
+
+        self.assertNotIn('Confidential incident note', flattened)
+        self.assertNotIn('CALL-SECRET', flattened)
+        self.assertNotIn('Refused entry', flattened)
+        self.assertFalse(any(cell.data_type == 'f' for row in workbook['Entries'].iter_rows() for cell in row))
+        workbook.close()
+
+        employee_xlsx = self.api.get(
+            f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12&export=xlsx&user_id={self.emp_a.id}'
+        )
+        self.assertEqual(employee_xlsx.status_code, 200)
+        employee_workbook = load_workbook(BytesIO(employee_xlsx.content), read_only=True)
+        self.assertEqual(employee_workbook.sheetnames, ['Summary', 'Employee', 'Entries'])
+        employee_values = [value for row in employee_workbook['Entries'].values for value in row]
+        self.assertIn('Klodian Spahiu', employee_values)
+        self.assertNotIn('Unpaired Member', employee_values)
+        employee_workbook.close()
+
+        out_of_scope_xlsx = self.api.get(
+            f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12&export=xlsx&user_id={self.emp_b.id}'
+        )
+        self.assertEqual(out_of_scope_xlsx.status_code, 404)
+
+    def test_overtime_standby_close_attribution_uses_team_close_membership(self):
+        manager = _mk('pmw_hours_manager', 'italian_tl', first_name='Team', last_name='Manager')
+        self.emp_a.profile.italian_tl = manager
+        self.emp_a.profile.save(update_fields=['italian_tl'])
+        finalize_period(manager, date(2026, 12, 1))
+        first_close = ApprovalPeriodClose.objects.get(
+            boundary__period=date(2026, 12, 1),
+            closed_by=manager,
+        )
+        first_close.closed_at = datetime(2027, 1, 2, 23, 30, tzinfo=timezone.utc)
+        first_close.save(update_fields=['closed_at'])
+        later_close = ApprovalPeriodClose.objects.create(
+            boundary=first_close.boundary,
+            closed_at=datetime(2027, 1, 20, 12, 0, tzinfo=timezone.utc),
+            closed_by=self.admin,
+            scope_type='managed_scope',
+            scope_key=f'managed-user:{self.admin.id}',
+        )
+        ApprovalPeriodCloseMember.objects.create(close=later_close, user=self.emp_a)
+
+        self.api.force_authenticate(self.pm)
+        res = self.api.get(
+            f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12'
+        )
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['period_status'], 'closed')
+        self.assertEqual(res.data['closed_by_name'], 'Team Manager')
+        self.assertEqual(res.data['closed_at'], '2027-01-02T23:30:00+00:00')
+
+        new_member = _mk('pmw_new_team_member', 'employee')
+        new_member.profile.albanian_tl = self.lm_a
+        new_member.profile.save(update_fields=['albanian_tl'])
+        TeamMembership.objects.create(
+            user_profile=new_member.profile,
+            team=Team.objects.get(code='PMW_A'),
+            is_primary_team=True,
+        )
+        team_open = self.api.get(
+            f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12'
+        )
+        self.assertEqual(team_open.data['period_status'], 'open')
+
+        employee_xlsx = self.api.get(
+            f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12&export=xlsx&user_id={self.emp_a.id}'
+        )
+        self.assertEqual(employee_xlsx.status_code, 200)
+        employee_workbook = load_workbook(BytesIO(employee_xlsx.content), read_only=True)
+        employee_summary = list(employee_workbook['Summary'].values)
+        self.assertIn(('Period status', 'Closed'), employee_summary)
+        self.assertIn(('Closed at', '2027-01-03T00:30+01:00'), employee_summary)
+        self.assertIn(('Closed by', 'Team Manager'), employee_summary)
+        employee_workbook.close()

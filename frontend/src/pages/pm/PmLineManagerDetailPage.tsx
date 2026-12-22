@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   CalendarDays,
   Clock,
+  Download,
   FileText,
   GraduationCap,
   Lock,
@@ -35,13 +36,14 @@ import {
 import { cn } from "@/lib/utils";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
+  buildTeamAvailabilityCsv,
   formatLeaveTypeLabel,
   formatShortDateRange,
   getInitials,
   getMonthRangeIso,
   shiftYearMonth,
+  triggerCsvDownload,
 } from "@/lib/pmLeaveUtils";
-import { pmScorecardService } from "@/services/pmScorecardService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { leaveService } from "@/services/leaveService";
 import { matrixService } from "@/plugins/skills/services/skillsService";
@@ -52,6 +54,7 @@ import { PmDecisionTable } from "./PmDecisionTable";
 import { PmLineManagerLeaveDrawer } from "./PmLineManagerLeaveDrawer";
 import { PmOvertimeStandbyTab } from "./PmOvertimeStandbyTab";
 import { PmSlaChartCard } from "./PmSlaChartCard";
+import { loadLatestSharedNote } from "./pmLatestSharedNote";
 
 async function loadSkillsMatrix(managerId: number): Promise<TeamMatrixRow[]> {
   const rows = new Map<number, TeamMatrixRow>();
@@ -137,18 +140,24 @@ export function PmLineManagerDetailPage() {
     queryFn: () => loadSkillsMatrix(id),
     enabled: validId && Boolean(manager) && Boolean(team.data) && tab === "skills",
   });
-  const sharedNotes = useQuery({
-    queryKey: ["pm", "scorecard", "latest-note", id],
-    queryFn: () => pmScorecardService.getRecords({ line_manager_id: id, page: 1, page_size: 10 }),
+  const sharedMeetingNotes = useQuery({
+    queryKey: ["pm", "scorecard", "latest-note", id, "meeting"],
+    queryFn: () => loadLatestSharedNote(id, "meeting"),
     enabled: validId && Boolean(manager),
     retry: false,
   });
-  const latestSharedNote = (sharedNotes.data?.results ?? []).find(
-    (rec) =>
-      (rec.kind === "meeting" || rec.kind === "pip") &&
-      rec.shared_summary &&
-      rec.shared_summary.trim().length > 0
-  );
+  const sharedPipNotes = useQuery({
+    queryKey: ["pm", "scorecard", "latest-note", id, "pip"],
+    queryFn: () => loadLatestSharedNote(id, "pip"),
+    enabled: validId && Boolean(manager),
+    retry: false,
+  });
+  const latestSharedNote =
+    sharedMeetingNotes.isSuccess && sharedPipNotes.isSuccess
+      ? [sharedMeetingNotes.data, sharedPipNotes.data]
+          .filter((rec) => rec != null)
+          .sort((a, b) => b.recorded_date.localeCompare(a.recorded_date))[0]
+      : undefined;
   const currentMonthKey = `${todayYear}-${String(todayMonth).padStart(2, "0")}`;
   const teamMembers = team.data?.results ?? [];
   const clientCounts = new Map<string, number>();
@@ -292,6 +301,17 @@ export function PmLineManagerDetailPage() {
           </header>
 
           <PmSlaChartCard manager={manager} />
+
+          {(sharedMeetingNotes.isError || sharedPipNotes.isError) && (
+            <ErrorCard
+              title="Latest shared note unavailable"
+              message="The latest published meeting or PIP summary could not be checked."
+              onRetry={() => {
+                if (sharedMeetingNotes.isError) void sharedMeetingNotes.refetch();
+                if (sharedPipNotes.isError) void sharedPipNotes.refetch();
+              }}
+            />
+          )}
 
           {latestSharedNote && (
             <section
@@ -576,6 +596,7 @@ export function PmLineManagerDetailPage() {
                         <tbody className={TABLE_BODY_DIVIDER_CLASS}>
                           {teamSkills.map((row) => {
                             const displayName = row.full_name || row.username;
+                            const member = teamMembers.find((item) => item.id === row.user_id);
                             return (
                               <tr key={row.user_id} className={TABLE_ROW_HOVER_CLASS}>
                                 <td className={TABLE_BODY_CELL_CLASS}>
@@ -586,9 +607,17 @@ export function PmLineManagerDetailPage() {
                                     >
                                       {getInitials(displayName)}
                                     </span>
-                                    <span className="text-foreground truncate font-medium">
-                                      {displayName}
-                                    </span>
+                                    {member ? (
+                                      <PmEmployeeDrawer
+                                        member={member}
+                                        today={today}
+                                        initialTab="skills"
+                                      />
+                                    ) : (
+                                      <span className="text-foreground truncate font-medium">
+                                        {displayName}
+                                      </span>
+                                    )}
                                   </div>
                                 </td>
                                 <td className={TABLE_BODY_CELL_CLASS}>
@@ -636,10 +665,31 @@ export function PmLineManagerDetailPage() {
               </TabsContent>
               <TabsContent value="leave">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-foreground font-semibold">
-                    Line Manager leave · {manager.name}
-                  </h2>
-                  <PmLineManagerLeaveDrawer key={manager.id} manager={manager} today={today} />
+                  <div>
+                    <h2 className="text-foreground font-semibold">
+                      Line Manager leave · {manager.name}
+                    </h2>
+                    <p className="text-muted-foreground text-xs">
+                      Decide your paired Line Manager's requests; team leave is read-only.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <PmLineManagerLeaveDrawer
+                      key={manager.id}
+                      manager={manager}
+                      today={today}
+                      triggerLabel={
+                        manager.balance
+                          ? `${manager.balance.remaining}d left · ${manager.balance.year} balance`
+                          : "Leave history & balance"
+                      }
+                    />
+                    <Button variant="ghost" size="sm" asChild>
+                      <Link to="/pm/leave">
+                        PM leave workspace <ArrowUpRight aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
                 <PmDecisionTable
                   requests={(pending.data?.results ?? []).filter(
@@ -654,7 +704,6 @@ export function PmLineManagerDetailPage() {
                   isLoading={pending.isLoading}
                   isError={pending.isError}
                   onRetry={() => void pending.refetch()}
-                  showViewAll
                 />
                 <section
                   aria-label="Team leave"
@@ -779,6 +828,30 @@ export function PmLineManagerDetailPage() {
                       { value: "list", label: "List" },
                     ]}
                   />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={leave.isLoading || leave.isError || filteredRows.length === 0}
+                    onClick={() => {
+                      const csv = buildTeamAvailabilityCsv(
+                        filteredRows.map((row) => ({
+                          groupLabel: manager.name,
+                          row,
+                          bucketLabel:
+                            row.status === "approved"
+                              ? "Approved"
+                              : row.is_line_manager
+                                ? "Pending your decision"
+                                : "Pending Line Manager decision",
+                        }))
+                      );
+                      triggerCsvDownload(`pm-team-leave-${id}-${range.from.slice(0, 7)}.csv`, csv);
+                    }}
+                  >
+                    <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                    Export manager and team leave CSV ({filteredRows.length}) ·{" "}
+                    {range.from.slice(0, 7)}
+                  </Button>
                   {leave.isLoading ? (
                     <p role="status" aria-busy="true">
                       Loading leave…

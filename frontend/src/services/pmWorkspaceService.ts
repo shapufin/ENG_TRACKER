@@ -29,7 +29,7 @@ export interface PmLineManagerSummary {
   pending_leave_count: number;
   oldest_pending_days: number | null;
   balance: PmLeaveBalance | null;
-  waiting_on_him?: number;
+  team_queue_count?: number;
   pending_leave_team_count?: number;
   pending_overtime_count?: number;
   pending_standby_count?: number;
@@ -87,6 +87,7 @@ export interface PmLineManagerOvertimeStandbyResponse {
   month: string;
   period_status: "closed" | "open";
   closed_at: string | null;
+  closed_by_name: string | null;
   summary: PmOvertimeStandbySummary;
   members: PmOvertimeStandbyMemberRollup[];
   entries: PmOvertimeStandbyEntry[];
@@ -177,6 +178,18 @@ export const pmWorkspaceService = {
       `${BASE}/line-managers/${lmId}/overtime-standby/`,
       { params: month ? { month } : undefined }
     );
+    return data;
+  },
+
+  async downloadLineManagerOvertimeStandbyWorkbook(
+    lmId: number,
+    month: string,
+    userId?: number
+  ): Promise<Blob> {
+    const { data } = await api.get<Blob>(`${BASE}/line-managers/${lmId}/overtime-standby/`, {
+      params: { month, export: "xlsx", ...(userId ? { user_id: userId } : {}) },
+      responseType: "blob",
+    });
     return data;
   },
 };

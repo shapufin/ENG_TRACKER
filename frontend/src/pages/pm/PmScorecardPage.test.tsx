@@ -12,6 +12,11 @@ import {
 } from "@/services/pmScorecardService";
 import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
 import { toast } from "sonner";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
+
+vi.mock("@/services/pmWorkspaceService", () => ({
+  pmWorkspaceService: { getLineManagers: vi.fn() },
+}));
 
 vi.mock("sonner", () => ({
   toast: {
@@ -126,6 +131,10 @@ const renderPage = () => {
 describe("PmScorecardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-21",
+      results: [],
+    });
     vi.mocked(pmScorecardService.getOverview).mockResolvedValue(overviewFixture);
     vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
       count: 2,
@@ -141,10 +150,135 @@ describe("PmScorecardPage", () => {
     vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(restrictedRecord);
   });
 
+  it("shows real paired-manager approval queue signals", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-21",
+      results: [
+        {
+          id: 9,
+          name: "Bledi Kola",
+          sla_status: "breached",
+          team_queue_count: 6,
+          sla_threshold: 5,
+        },
+        {
+          id: 10,
+          name: "Manager B",
+          sla_status: "near_sla",
+          team_queue_count: 4,
+          sla_threshold: 5,
+          oldest_team_pending_days: 2,
+        },
+        { id: 11, name: "Manager C" },
+      ],
+    } as never);
+    renderPage();
+    expect(await screen.findByText(/1 above threshold/)).toBeInTheDocument();
+    expect(screen.getByText(/6 pending · threshold 5/)).toBeInTheDocument();
+    expect(screen.getByText(/threshold 5/)).toBeInTheDocument();
+    expect(screen.getByText(/oldest pending 2d/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Queue status is unavailable for some Line Managers/)
+    ).toBeInTheDocument();
+  });
+
+  it("distinguishes no paired managers from an all-clear", async () => {
+    renderPage();
+    expect(await screen.findByText("No paired Line Managers to assess.")).toBeInTheDocument();
+  });
+
+  it("shows near-threshold counts and healthy queue counts accurately", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-21",
+      results: [
+        {
+          id: 9,
+          name: "Near Manager",
+          sla_status: "near_sla",
+          team_queue_count: 4,
+          oldest_team_pending_days: 1,
+        },
+        {
+          id: 10,
+          name: "Healthy Manager",
+          sla_status: "healthy",
+          team_queue_count: 2,
+          oldest_team_pending_days: 0,
+        },
+      ],
+    } as never);
+    renderPage();
+    expect(
+      await screen.findByText(/0 above threshold · 1 approaching · 1 within threshold/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/4 pending/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/All paired Line Manager queues are within threshold/)
+    ).not.toBeInTheDocument();
+  });
+
+  it("states when every paired queue is within threshold", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-21",
+      results: [{ id: 9, name: "Healthy Manager", sla_status: "healthy", team_queue_count: 2 }],
+    } as never);
+    renderPage();
+    expect(await screen.findByText(/1 within threshold/)).toBeInTheDocument();
+    expect(
+      screen.getByText("All paired Line Manager queues are within threshold.")
+    ).toBeInTheDocument();
+  });
+
+  it("keeps loaded queue data visible when a refresh fails and retries", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const rows = {
+      business_today: "2026-12-21",
+      results: [
+        {
+          id: 9,
+          name: "Bledi Kola",
+          sla_status: "breached",
+          team_queue_count: 6,
+          sla_threshold: 5,
+        },
+      ],
+    };
+    vi.mocked(pmWorkspaceService.getLineManagers)
+      .mockResolvedValueOnce(rows as never)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(rows as never);
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/pm/scorecard"]}>
+          <PmScorecardPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText(/1 above threshold/)).toBeInTheDocument();
+    await client.invalidateQueries({ queryKey: ["pm", "workspace", "line-managers"] });
+    expect(
+      await screen.findByText(/Refresh failed; showing the last loaded queue status/)
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Team approval queues" })).getByText(/6 pending/)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(pmWorkspaceService.getLineManagers).toHaveBeenCalledTimes(3));
+  });
+
+  it("does not present a failed queue lookup as healthy", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockRejectedValue(new Error("unavailable"));
+    renderPage();
+    expect(await screen.findByText(/Queue status is unavailable/)).toBeInTheDocument();
+    expect(screen.queryByText(/No Line Managers are over/)).not.toBeInTheDocument();
+  });
+
   it("renders factual overview KPIs without fabricated SLA labels and exports overview CSV", async () => {
     renderPage();
 
     expect(await screen.findByText("Oldest waiting 3d")).toBeInTheDocument();
+    expect(screen.getByText("Governance records")).toBeInTheDocument();
+    expect(screen.queryByText("Shared governance records")).not.toBeInTheDocument();
     const signals = screen.getByRole("region", { name: "Needs attention" });
     expect(within(signals).getByText("PIPs awaiting decision")).toBeInTheDocument();
     expect(within(signals).getByText("Unaddressed absences")).toBeInTheDocument();
@@ -253,7 +387,9 @@ describe("PmScorecardPage", () => {
 
     await screen.findByText("PIPs awaiting decision");
     fireEvent.click(screen.getByRole("button", { name: /PIPs awaiting decision/i }));
-    const exportBtn = await screen.findByRole("button", { name: /Export records CSV \(2500\)/i });
+    const exportBtn = await screen.findByRole("button", {
+      name: /Export first 2,000 of 2,500 records CSV/i,
+    });
     fireEvent.click(exportBtn);
 
     await waitFor(() => expect(triggerCsvDownload).toHaveBeenCalledTimes(1));
@@ -310,5 +446,17 @@ describe("PmScorecardPage", () => {
     ]);
     expect(recCsv).toContain("'@SUM(A1:A2)");
     expect(recCsv).toContain("'+1+1");
+  });
+
+  it("includes subtype and summary visibility in governance exports", () => {
+    const csv = buildScorecardRecordsCsv([
+      { ...pipRecord, subtype: "follow_up" },
+      restrictedRecord,
+    ]);
+    expect(csv).toContain("Subtype");
+    expect(csv).toContain("Summary visibility");
+    expect(csv).toContain("follow_up");
+    expect(csv).toContain("Shared");
+    expect(csv).toContain("Restricted or unavailable");
   });
 });

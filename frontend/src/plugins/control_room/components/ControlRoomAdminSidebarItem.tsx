@@ -10,7 +10,8 @@ const ControlRoomAdminSidebarItem: React.FC = () => {
   const isActive =
     location.pathname === "/admin/control-room" ||
     location.pathname.startsWith("/admin/control-room/") ||
-    location.pathname.startsWith("/control-room/access");
+    location.pathname === "/control-room/access" ||
+    location.pathname.startsWith("/control-room/access/");
 
   if (!isAdmin && !isSuperuser && !isCRAdmin) return null;
 

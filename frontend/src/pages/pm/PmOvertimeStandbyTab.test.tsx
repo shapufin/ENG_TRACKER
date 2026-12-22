@@ -1,0 +1,382 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { triggerBlobDownload, triggerCsvDownload } from "@/lib/pmLeaveUtils";
+import {
+  pmWorkspaceService,
+  type PmLineManagerOvertimeStandbyResponse,
+} from "@/services/pmWorkspaceService";
+import { PmOvertimeStandbyTab } from "./PmOvertimeStandbyTab";
+
+vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pmLeaveUtils")>()),
+  triggerBlobDownload: vi.fn(),
+  triggerCsvDownload: vi.fn(),
+}));
+vi.mock("@/services/pmWorkspaceService", () => ({
+  pmWorkspaceService: {
+    getLineManagerOvertimeStandby: vi.fn(),
+    downloadLineManagerOvertimeStandbyWorkbook: vi.fn(),
+  },
+}));
+
+describe("PmOvertimeStandbyTab export", () => {
+  it("downloads the full scoped month workbook", async () => {
+    const workbook = new Blob(["workbook"]);
+    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
+      line_manager_id: 3,
+      month: "2026-12",
+      period_status: "open",
+      closed_at: null,
+      closed_by_name: null,
+      summary: {
+        overtime_hours: 0,
+        overtime_count: 0,
+        standby_hours: 0,
+        standby_shifts: 0,
+        carried_count: 0,
+        pending_count: 0,
+        approved_count: 0,
+        rejected_count: 0,
+      },
+      members: [],
+      entries: [],
+      business_today: "2026-12-20",
+    });
+    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue(
+      workbook
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab managerId={3} managerName="Manager" initialMonthKey="2026-12" />
+      </QueryClientProvider>
+    );
+    const workbookButton = await screen.findByRole("button", {
+      name: "Export full month workbook (.xlsx)",
+    });
+    await waitFor(() => expect(workbookButton).toBeEnabled());
+    fireEvent.click(workbookButton);
+    await waitFor(() =>
+      expect(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).toHaveBeenCalledWith(
+        3,
+        "2026-12"
+      )
+    );
+    expect(vi.mocked(triggerBlobDownload)).toHaveBeenCalledWith(
+      "pm-ot-standby-manager-3-2026-12.xlsx",
+      workbook
+    );
+  });
+
+  it("keeps month selection inside the API's supported years", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockClear();
+    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
+      month: "2000-01",
+      period_status: "open",
+      summary: {},
+      members: [],
+      entries: [],
+    } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab managerId={3} managerName="Manager" initialMonthKey="2000-01" />
+      </QueryClientProvider>
+    );
+    expect(screen.getByRole("button", { name: "Previous month" })).toBeDisabled();
+    const picker = screen.getByLabelText("Select hours month");
+    fireEvent.change(picker, { target: { value: "2100-12" } });
+    expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+    fireEvent.change(picker, { target: { value: "2101-01" } });
+    await waitFor(() =>
+      expect(pmWorkspaceService.getLineManagerOvertimeStandby).toHaveBeenCalledWith(3, "2100-12")
+    );
+    expect(pmWorkspaceService.getLineManagerOvertimeStandby).not.toHaveBeenCalledWith(3, "2101-01");
+  });
+  it("allows selecting a month directly and loads that period", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
+      month: "2026-12",
+      period_status: "open",
+      summary: {},
+      members: [],
+      entries: [],
+    } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab managerId={3} managerName="Manager" initialMonthKey="2026-12" />
+      </QueryClientProvider>
+    );
+    fireEvent.change(screen.getByLabelText("Select hours month"), {
+      target: { value: "2025-04" },
+    });
+    await waitFor(() =>
+      expect(pmWorkspaceService.getLineManagerOvertimeStandby).toHaveBeenCalledWith(3, "2025-04")
+    );
+  });
+  it("exports all entries, or only non-rejected carried entries after filtering", async () => {
+    const entry = {
+      id: 1,
+      category: "overtime",
+      user_id: 1,
+      user_name: "Employee",
+      work_date: "2026-11-30",
+      payroll_month: "2026-12",
+      carried_over_from_month: "2026-11",
+      hours: 2,
+      start_time: null,
+      end_time: null,
+      status: "approved",
+      clients: [],
+      decided_at: null,
+    };
+    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
+      line_manager_id: 3,
+      month: "2026-12",
+      period_status: "open",
+      closed_at: null,
+      closed_by_name: null,
+      summary: {
+        overtime_hours: 2,
+        overtime_count: 1,
+        standby_hours: 0,
+        standby_shifts: 0,
+        carried_count: 1,
+        pending_count: 0,
+        approved_count: 1,
+        rejected_count: 1,
+      },
+      members: [],
+      entries: [
+        entry,
+        { ...entry, id: 2, user_name: "Rejected", status: "rejected" },
+        { ...entry, id: 3, user_name: "Current", carried_over_from_month: null },
+      ],
+      business_today: "2026-12-20",
+    } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab managerId={3} managerName="经理" initialMonthKey="2026-12" />
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /export all entries csv \(3\)/i }));
+    expect(vi.mocked(triggerCsvDownload).mock.calls[0][0]).toBe(
+      "pm-ot-standby-manager-3-2026-12.csv"
+    );
+    expect(vi.mocked(triggerCsvDownload).mock.calls[0][1]).toContain("Rejected");
+    fireEvent.click(screen.getByRole("button", { name: /carried from prior month/i }));
+    fireEvent.click(screen.getByRole("button", { name: /export carried entries csv \(1\)/i }));
+    const filteredCsv = vi.mocked(triggerCsvDownload).mock.calls[1][1];
+    expect(filteredCsv).toContain("Employee");
+    expect(filteredCsv).not.toContain("Rejected");
+    expect(filteredCsv).not.toContain("Current");
+  });
+});
+
+describe("PmOvertimeStandbyTab team breakdown", () => {
+  const member = {
+    user_id: 1,
+    user_name: "Avery Example",
+    team_name: "Support",
+    seniority: "Senior",
+    clients: ["North", "West"],
+    overtime_hours: 5,
+    overtime_count: 2,
+    standby_hours: 4,
+    standby_shifts: 1,
+    carried_count: 1,
+    pending_count: 0,
+  };
+  const entry = {
+    id: 1,
+    category: "overtime",
+    user_id: 1,
+    user_name: "Avery Example",
+    work_date: "2026-12-01",
+    payroll_month: "2026-12",
+    carried_over_from_month: null,
+    hours: 2,
+    start_time: null,
+    end_time: null,
+    status: "approved",
+    clients: ["North"],
+    decided_at: null,
+  } as const;
+  const data: PmLineManagerOvertimeStandbyResponse = {
+    line_manager_id: 3,
+    month: "2026-12",
+    period_status: "closed",
+    closed_at: null,
+      closed_by_name: null,
+    business_today: "2026-12-20",
+    summary: {
+      overtime_hours: 13,
+      overtime_count: 3,
+      standby_hours: 4,
+      standby_shifts: 1,
+      carried_count: 1,
+      pending_count: 0,
+      approved_count: 4,
+      rejected_count: 1,
+    },
+    members: [
+      member,
+      {
+        ...member,
+        user_id: 2,
+        user_name: "Blake Example",
+        overtime_hours: 8,
+        overtime_count: 1,
+        standby_hours: 0,
+        standby_shifts: 0,
+        carried_count: 0,
+      },
+    ],
+    entries: [
+      { ...entry, clients: ["North"], carried_over_from_month: "2026-11" },
+      { ...entry, id: 2, clients: ["West"], hours: 3 },
+      { ...entry, id: 3, category: "standby", clients: ["North", "West"], hours: 4 },
+      {
+        ...entry,
+        id: 4,
+        clients: ["North"],
+        hours: 7,
+        status: "rejected",
+        carried_over_from_month: "2026-11",
+      },
+      { ...entry, id: 5, user_id: 2, user_name: "Blake Example", clients: ["North"], hours: 8 },
+    ],
+  };
+
+  function renderTab() {
+    vi.mocked(triggerCsvDownload).mockClear();
+    vi.mocked(triggerBlobDownload).mockClear();
+    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue(data);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab
+          managerId={3}
+          managerName="Example manager"
+          initialMonthKey="2026-12"
+        />
+      </QueryClientProvider>
+    );
+  }
+
+  it("exports only the selected employee workbook from the ledger drawer", async () => {
+    const workbook = new Blob(["employee workbook"]);
+    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue(
+      workbook
+    );
+    renderTab();
+    const row = await screen.findByRole("row", { name: /avery example/i });
+    fireEvent.click(within(row).getByRole("button", { name: "View Avery Example entries" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Export employee workbook (.xlsx)" })
+    );
+    await waitFor(() =>
+      expect(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).toHaveBeenCalledWith(
+        3,
+        "2026-12",
+        1
+      )
+    );
+    expect(triggerBlobDownload).toHaveBeenCalledWith(
+      "pm-ot-standby-employee-1-2026-12.xlsx",
+      workbook
+    );
+  });
+
+  it("combines the category, client and search filters and exports the matching employee entries", async () => {
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    renderTab();
+    const client = await screen.findByRole("combobox", {
+      name: /filter overtime and standby by client/i,
+    });
+    fireEvent.keyDown(client, { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "North" }));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /filter by record category/i })).getByRole(
+        "button",
+        { name: "Overtime" }
+      )
+    );
+    const search = screen.getByRole("searchbox", { name: /search overtime and standby/i });
+    fireEvent.change(search, { target: { value: " aVeRy " } });
+
+    const employeeRow = screen.getByRole("row", { name: /avery example/i });
+    expect(within(employeeRow).getByText("2.0h")).toBeInTheDocument();
+    expect(within(employeeRow).getByText("0.0h")).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /blake example/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /export filtered entries csv \(2\)/i })
+    ).toBeEnabled();
+    fireEvent.click(
+      within(employeeRow).getByRole("button", { name: /export csv for avery example/i })
+    );
+    expect(triggerCsvDownload).toHaveBeenCalledWith(
+      "pm-ot-standby-avery-example-1-2026-12.csv",
+      expect.stringContaining("7.00")
+    );
+    const csv = vi.mocked(triggerCsvDownload).mock.calls[0][1];
+    expect(csv).toContain("2.00");
+    fireEvent.click(screen.getByRole("button", { name: "Export visible team summary CSV (1)" }));
+    expect(triggerCsvDownload).toHaveBeenLastCalledWith(
+      "pm-ot-standby-team-summary-3-2026-12.csv",
+      expect.stringContaining("Avery Example")
+    );
+    expect(csv).not.toContain("West");
+    expect(csv).not.toContain("3.00");
+    expect(csv).not.toContain("Blake Example");
+
+    fireEvent.change(search, { target: { value: "no match" } });
+    expect(screen.getByText("No entries match the current filters.")).toBeInTheDocument();
+    const reset = screen.getByRole("button", { name: "Reset filters" });
+    reset.focus();
+    fireEvent.click(reset);
+    expect(screen.getByRole("row", { name: /blake example/i })).toBeInTheDocument();
+    expect(search).toHaveFocus();
+  });
+
+  it("counts the ledger categories by displayed entries and excludes rejected entries from Carried", async () => {
+    renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "View Avery Example entries" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Avery Example" }));
+
+    fireEvent.click(dialog.getByRole("button", { name: "Overtime (3)" }));
+    expect(dialog.getAllByRole("listitem")).toHaveLength(3);
+    expect(dialog.getByText("Rejected")).toBeInTheDocument();
+
+    fireEvent.click(dialog.getByRole("button", { name: "Carried (1)" }));
+    expect(dialog.getAllByRole("listitem")).toHaveLength(1);
+    expect(dialog.queryByText("Rejected")).not.toBeInTheDocument();
+  });
+
+  it("restores focus to the employee's view button when closing the ledger", async () => {
+    renderTab();
+    const view = await screen.findByRole("button", { name: "View Avery Example entries" });
+    view.focus();
+    fireEvent.click(view);
+    const dialog = await screen.findByRole("dialog", { name: "Avery Example" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(view).toHaveFocus());
+  });
+
+  it("starts each employee ledger with All entries selected", async () => {
+    renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "View Avery Example entries" }));
+    const firstDialog = await screen.findByRole("dialog", { name: "Avery Example" });
+    fireEvent.click(within(firstDialog).getByRole("button", { name: "Standby (1)" }));
+    fireEvent.keyDown(firstDialog, { key: "Escape" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "View Blake Example entries" }));
+    const secondDialog = within(await screen.findByRole("dialog", { name: "Blake Example" }));
+    expect(
+      secondDialog.getByRole("button", { name: "All (1)", pressed: true })
+    ).toBeInTheDocument();
+    expect(secondDialog.getByRole("listitem")).toHaveTextContent("8.0h");
+  });
+});

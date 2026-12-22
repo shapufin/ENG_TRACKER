@@ -1,6 +1,11 @@
 import { csvCell } from "@/lib/csvSafe";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
-import type { PmLineManagerSummary, PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
+import type {
+  PmLineManagerSummary,
+  PmOvertimeStandbyEntry,
+  PmOvertimeStandbyMemberRollup,
+  PmWorkspaceLeaveRow,
+} from "@/services/pmWorkspaceService";
 import type { LeaveRequest } from "@/types";
 
 export type AvailabilityPreset = "today" | "next_14d" | "this_month";
@@ -190,6 +195,141 @@ export function formatLeaveTypeLabel(requestType: string): string {
   return requestType.replace(/_/g, " ");
 }
 
+/** Export exactly the filtered Line Manager rows shown on the page. */
+export function buildLineManagersCsv(rows: PmLineManagerSummary[]): string {
+  const lines = [
+    [
+      "Line Manager",
+      "Team",
+      "Team members",
+      "Clients",
+      "SLA status",
+      "Team queue",
+      "Waiting on you",
+      "Away today",
+    ]
+      .map(csvCell)
+      .join(","),
+  ];
+  const labels = { breached: "Breached", near_sla: "Near SLA", healthy: "Healthy" } as const;
+  for (const row of rows) {
+    lines.push(
+      [
+        row.name,
+        row.team_name ?? "",
+        row.team_size,
+        row.clients.join(", "),
+        row.sla_status ? labels[row.sla_status] : "Unavailable",
+        row.team_queue_count ?? "",
+        row.pending_leave_count,
+        row.away_today,
+      ]
+        .map(csvCell)
+        .join(",")
+    );
+  }
+  return lines.join("\r\n");
+}
+
+/** Match the server's carried count, which excludes rejected entries. */
+export function filterPmHoursExportEntries(
+  entries: PmOvertimeStandbyEntry[],
+  carriedOnly: boolean
+): PmOvertimeStandbyEntry[] {
+  return carriedOnly
+    ? entries.filter(
+        (entry) => Boolean(entry.carried_over_from_month) && entry.status !== "rejected"
+      )
+    : entries;
+}
+
+/** Export all entries or restrict them to a supplied member set. */
+export function buildPmHoursCsv(
+  entries: PmOvertimeStandbyEntry[],
+  visibleIds?: Set<number>
+): string {
+  const header = [
+    "Category",
+    "Employee",
+    "Work Date",
+    "Payroll Month",
+    "Carried From",
+    "Start",
+    "End",
+    "Hours",
+    "Status",
+    "Clients",
+  ];
+  const lines = [header.map(csvCell).join(",")];
+  for (const entry of entries) {
+    if (visibleIds && !visibleIds.has(entry.user_id)) continue;
+    lines.push(
+      [
+        entry.category,
+        entry.user_name,
+        entry.work_date,
+        entry.payroll_month,
+        entry.carried_over_from_month ?? "",
+        entry.start_time ?? "",
+        entry.end_time ?? "",
+        entry.hours.toFixed(2),
+        entry.status,
+        entry.clients.join("; "),
+      ]
+        .map(csvCell)
+        .join(",")
+    );
+  }
+  return lines.join("\r\n");
+}
+
+export function buildPmHoursSummaryCsv(
+  rows: {
+    member: PmOvertimeStandbyMemberRollup;
+    totals: Pick<
+      PmOvertimeStandbyMemberRollup,
+      | "overtime_hours"
+      | "overtime_count"
+      | "standby_hours"
+      | "standby_shifts"
+      | "carried_count"
+      | "pending_count"
+    >;
+  }[]
+): string {
+  const header = [
+    "Employee",
+    "Team",
+    "Seniority",
+    "Clients",
+    "Overtime Hours",
+    "Overtime Entries",
+    "Standby Hours",
+    "Standby Shifts",
+    "Carried Entries",
+    "Pending Entries",
+  ];
+  return [
+    header.map(csvCell).join(","),
+    ...rows.map(({ member, totals }) =>
+      [
+        member.user_name,
+        member.team_name ?? "",
+        member.seniority ?? "",
+        member.clients.join("; "),
+        totals.overtime_hours.toFixed(2),
+        totals.overtime_count,
+        totals.standby_hours.toFixed(2),
+        totals.standby_shifts,
+        totals.carried_count,
+        totals.pending_count,
+      ]
+        .map(csvCell)
+        .join(",")
+    ),
+  ].join("\r\n");
+}
+
 export function buildPendingDecisionsCsv(
   rows: LeaveRequest[],
   lmMap: Map<number, PmLineManagerSummary>,
@@ -205,6 +345,8 @@ export function buildPendingDecisionsCsv(
     "Waiting (days)",
     "Status",
     "Submitted At",
+    "Balance year",
+    "Remaining balance",
   ];
   const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
@@ -222,6 +364,8 @@ export function buildPendingDecisionsCsv(
         waitingDays ?? "",
         row.status,
         row.submitted_at ?? row.created_at ?? "",
+        lm?.balance?.year ?? "",
+        lm?.balance?.remaining ?? "",
       ]
         .map(csvCell)
         .join(",")
@@ -270,6 +414,17 @@ export function buildTeamAvailabilityCsv(
 
 export function triggerCsvDownload(filename: string, csvContent: string): void {
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
+}
+
+export function triggerBlobDownload(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;

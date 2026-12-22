@@ -146,12 +146,14 @@ export function buildScorecardRecordsCsv(rows: PmGovernanceRecord[]): string {
   const header = [
     "Date",
     "Type",
+    "Subtype",
     "Title",
     "Person",
     "Line Manager",
     "Team",
     "Status",
     "Decision Owner",
+    "Summary visibility",
     "Shared Summary",
   ];
   const lines = [header.map(csvCell).join(",")];
@@ -160,12 +162,14 @@ export function buildScorecardRecordsCsv(rows: PmGovernanceRecord[]): string {
       [
         row.recorded_date,
         row.is_one_on_one ? "Meeting (1-on-1)" : PM_RECORD_TYPE_LABELS[row.kind],
+        row.subtype ?? "",
         row.title,
         row.person_name,
         row.line_manager_name,
         row.team_name ?? "",
         row.status_label,
         row.decision_owner ?? "",
+        row.shared_summary ? "Shared" : "Restricted or unavailable",
         row.shared_summary ?? "Summary restricted or unavailable",
       ]
         .map(csvCell)

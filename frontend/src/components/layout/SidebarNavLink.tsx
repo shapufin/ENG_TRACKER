@@ -28,10 +28,8 @@ interface SidebarNavLinkProps {
  * plugin-injected sidebar items.
  *
  * Collapsed-mode invariants:
- * - The 3px active indicator bar is hidden when collapsed. The active item
- *   already shows `bg-primary/10` + `text-foreground`, so the bar (which sits
- *   at the link's far-left edge) is redundant and looks detached from the
- *   centered icon.
+ * - Active state uses a full-row pill (`bg-primary/10 ring-1 ring-inset ring-primary/25`),
+ *   keeping the icon `text-primary` and a compact corner dot for non-zero badges.
  * - The hover label is rendered via a Radix Tooltip portal (`side="right"`)
  *   instead of an absolutely-positioned `left-full` div. The nav container
  *   uses `overflow-y-auto` (which forces `overflow-x` to `auto` per CSS
@@ -95,7 +93,7 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
       {collapsed && badge !== undefined && badge > 0 && (
         <span
           aria-hidden="true"
-          className={`absolute top-1.5 right-1.5 z-10 h-2 w-2 rounded-full ${badgeTone === "neutral" ? "bg-muted-foreground" : "bg-primary"}`}
+          className={`absolute top-1.5 right-1.5 z-10 h-2 w-2 rounded-full ${badgeTone === "neutral" ? "bg-muted-foreground" : badgeTone === "warning" ? "bg-tone-warning-text" : "bg-primary"}`}
         />
       )}
     </>

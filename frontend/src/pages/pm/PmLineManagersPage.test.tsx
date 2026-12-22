@@ -7,6 +7,12 @@ import { PmLineManagersPage } from "./PmLineManagersPage";
 import { leaveService } from "@/services/leaveService";
 import { pmWorkspaceService, type PmLineManagerSummary } from "@/services/pmWorkspaceService";
 import type { LeaveRequest } from "@/types";
+import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
+
+vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pmLeaveUtils")>()),
+  triggerCsvDownload: vi.fn(),
+}));
 
 vi.mock("sonner", () => ({
   toast: {
@@ -154,6 +160,17 @@ describe("PmLineManagersPage", () => {
         makePending(5, 11, "Elona Deda"),
       ],
     });
+  });
+
+  it("exports the filtered manager table with its displayed scope", async () => {
+    renderPage();
+    const search = await screen.findByRole("searchbox", { name: /search line managers/i });
+    fireEvent.change(search, { target: { value: "Bledi" } });
+    fireEvent.click(screen.getByRole("button", { name: /export table csv \(1\)/i }));
+    const [filename, csv] = vi.mocked(triggerCsvDownload).mock.calls[0];
+    expect(filename).toBe("pm-line-managers-2026-12-15.csv");
+    expect(csv).toContain("Bledi Kola");
+    expect(csv).not.toContain("Elona Deda");
   });
 
   it("links paired Line Managers to their detail page", async () => {

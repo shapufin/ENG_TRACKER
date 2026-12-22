@@ -6,6 +6,14 @@ import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { matrixService } from "@/plugins/skills/services/skillsService";
 import { leaveService } from "@/services/leaveService";
 import { PmLineManagerDetailPage } from "./PmLineManagerDetailPage";
+import { loadLatestSharedNote } from "./pmLatestSharedNote";
+import { pmScorecardService } from "@/services/pmScorecardService";
+import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
+
+vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pmLeaveUtils")>()),
+  triggerCsvDownload: vi.fn(),
+}));
 
 vi.mock("@/services/pmWorkspaceService", () => ({
   pmWorkspaceService: {
@@ -43,6 +51,26 @@ vi.mock("@/components/ui/select", () => ({
 }));
 
 describe("PmLineManagerDetailPage", () => {
+  it("finds the newest shared note beyond a page of restricted records", async () => {
+    const fetch = vi.spyOn(pmScorecardService, "getRecords");
+    fetch.mockResolvedValueOnce({
+      count: 101,
+      page: 1,
+      page_size: 100,
+      results: Array.from({ length: 100 }, () => ({ shared_summary: null })),
+    } as never);
+    fetch.mockResolvedValueOnce({
+      count: 101,
+      page: 2,
+      page_size: 100,
+      results: [{ shared_summary: "Published note" }],
+    } as never);
+    expect(await loadLatestSharedNote(3, "meeting")).toMatchObject({
+      shared_summary: "Published note",
+    });
+    expect(fetch).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    fetch.mockRestore();
+  });
   it("keeps the manager switcher available if the team endpoint rejects the current pairing", async () => {
     vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
       business_today: "2026-12-20",
@@ -95,6 +123,8 @@ describe("PmLineManagerDetailPage", () => {
           id: 1,
           user_id: 9,
           user_name: "Employee A",
+          clients: [],
+          days_in_window: 2,
           line_manager_ids: [3],
           start_date: "2026-12-30",
           end_date: "2027-01-03",
@@ -105,6 +135,8 @@ describe("PmLineManagerDetailPage", () => {
           id: 2,
           user_id: 99,
           user_name: "Outside employee",
+          clients: [],
+          days_in_window: 2,
           line_manager_ids: [4],
           start_date: "2026-12-30",
           end_date: "2027-01-03",
@@ -115,6 +147,7 @@ describe("PmLineManagerDetailPage", () => {
           id: 3,
           user_id: 3,
           user_name: "Manager A",
+          days_in_window: 1,
           is_line_manager: true,
           line_manager_ids: [],
           clients: ["Client B"],
@@ -201,6 +234,15 @@ describe("PmLineManagerDetailPage", () => {
     expect(await screen.findByText("Employee A")).toBeInTheDocument();
     expect(pmWorkspaceService.getLineManagerTeam).toHaveBeenCalledWith(3);
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Leave" }), { button: 0 });
+    const exportButton = await screen.findByRole("button", {
+      name: /export manager and team leave csv \(2\).*2026-12/i,
+    });
+    fireEvent.click(exportButton);
+    const [filename, csv] = vi.mocked(triggerCsvDownload).mock.calls[0];
+    expect(filename).toBe("pm-team-leave-3-2026-12.csv");
+    expect(csv).toContain("Employee A");
+    expect(csv).toContain("Manager A");
+    expect(csv).not.toContain("Outside employee");
     expect(screen.getByRole("button", { name: /Leave history & balance/i })).toBeInTheDocument();
     expect(
       (await screen.findAllByRole("button", { name: /Approve leave for Manager A/i })).length

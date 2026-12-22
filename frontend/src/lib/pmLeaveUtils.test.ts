@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildPendingDecisionsCsv,
+  buildLineManagersCsv,
+  buildPmHoursCsv,
+  buildPmHoursSummaryCsv,
+  filterPmHoursExportEntries,
   buildTeamAvailabilityCsv,
   classifyAvailabilityBucket,
   computeRequestOverlaps,
@@ -69,6 +73,87 @@ const makeLm = (overrides: Partial<PmLineManagerSummary> = {}): PmLineManagerSum
 });
 
 describe("pmLeaveUtils", () => {
+  it("exports Line Manager table data safely, including team and SLA counts", () => {
+    const csv = buildLineManagersCsv([
+      makeLm({
+        name: "=Example",
+        clients: ["Acme", "Beta"],
+        team_queue_count: 3,
+        sla_status: "near_sla",
+      }),
+    ]);
+    expect(csv).toContain(
+      "Line Manager,Team,Team members,Clients,SLA status,Team queue,Waiting on you,Away today"
+    );
+    expect(csv).toContain("'=Example");
+    expect(csv).toContain('"Acme, Beta"');
+    expect(csv).toContain("Near SLA,3,1,1");
+  });
+
+  it("includes the available current-year balance in pending decision exports", () => {
+    const request = {
+      user: 2,
+      request_type: "vacation",
+      start_date: "2026-12-15",
+      end_date: "2026-12-16",
+      days_requested: 2,
+      status: "pending",
+    } as LeaveRequest;
+    const csv = buildPendingDecisionsCsv([request], new Map([[2, makeLm()]]), "2026-12-15");
+    expect(csv).toContain("Balance year,Remaining balance");
+    expect(csv).toContain(",2026,15");
+  });
+
+  it("exports only entries belonging to the visible overtime and standby rows", () => {
+    const entry = {
+      id: 1,
+      category: "overtime",
+      user_id: 1,
+      user_name: "=Example",
+      work_date: "2026-12-01",
+      payroll_month: "2026-12",
+      carried_over_from_month: null,
+      start_time: null,
+      end_time: null,
+      hours: 2,
+      status: "approved",
+      decided_at: null,
+      clients: [],
+    } satisfies import("@/services/pmWorkspaceService").PmOvertimeStandbyEntry;
+    const csv = buildPmHoursCsv(
+      [entry, { ...entry, id: 2, user_id: 2, user_name: "Hidden" }],
+      new Set([1])
+    );
+    expect(csv).toContain("'=Example");
+    expect(csv).not.toContain("Hidden");
+    expect(csv).toContain("2.00");
+    expect(buildPmHoursCsv([entry, { ...entry, user_id: 2, user_name: "Other" }])).toContain(
+      "Other"
+    );
+    const carried = { ...entry, carried_over_from_month: "2026-11" };
+    expect(
+      filterPmHoursExportEntries([entry, carried, { ...carried, status: "rejected" }], true)
+    ).toEqual([carried]);
+    expect(filterPmHoursExportEntries([entry, carried], false)).toHaveLength(2);
+  });
+  it("exports a formula-safe summary of the rows currently visible in the table", () => {
+    const member = {
+      user_id: 1,
+      user_name: "Avery Example",
+      team_name: "=Hidden formula",
+      seniority: "Senior",
+      clients: ["North"],
+      overtime_hours: 5,
+      overtime_count: 2,
+      standby_hours: 4,
+      standby_shifts: 1,
+      carried_count: 1,
+      pending_count: 0,
+    } satisfies import("@/services/pmWorkspaceService").PmOvertimeStandbyMemberRollup;
+    const csv = buildPmHoursSummaryCsv([{ member, totals: member }]);
+    expect(csv).toContain("Employee,Team,Seniority,Clients,Overtime Hours");
+    expect(csv).toContain("Avery Example,'=Hidden formula,Senior,North,5.00,2");
+  });
   it("builds inclusive months across leap years and year boundaries", () => {
     expect(getMonthRangeIso(2024, 1)).toEqual({ from: "2024-02-01", to: "2024-02-29" });
     expect(buildMonthDays(2026, 2)).toHaveLength(31);

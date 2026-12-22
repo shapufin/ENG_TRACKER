@@ -31,9 +31,11 @@ import type { PmLineManagerSummary } from "@/services/pmWorkspaceService";
 export function PmLineManagerLeaveDrawer({
   manager,
   today = currentBusinessDateISO(),
+  triggerLabel = "Leave history & balance",
 }: {
   manager: PmLineManagerSummary;
   today?: string;
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -75,7 +77,7 @@ export function PmLineManagerLeaveDrawer({
     >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          Leave history &amp; balance
+          {triggerLabel}
         </Button>
       </DialogTrigger>
       <DialogContent side="right" size="panel-lg">

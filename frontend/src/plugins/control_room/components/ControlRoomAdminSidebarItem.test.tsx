@@ -60,7 +60,8 @@ describe("ControlRoomAdminSidebarItem", () => {
     );
 
     const accessLink = screen.getByRole("menuitem", { name: "Control Room Access" });
-    expect(accessLink.className).toContain("bg-primary/10");
+    expect(accessLink.className).toContain("text-foreground");
+    expect(accessLink.className).not.toContain("bg-primary/10");
   });
 
   it("active state uses text-foreground for link text, text-primary for icon", () => {

@@ -48,6 +48,7 @@ import {
   triggerCsvDownload,
 } from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import {
   PM_RECORD_TYPE_LABELS,
   buildScorecardOverviewCsv,
@@ -70,6 +71,7 @@ type PeriodPreset =
   | "custom";
 
 const PAGE_SIZE = 8;
+const MAX_EXPORT_ROWS = 2_000;
 
 const STATUS_OPTIONS_BY_TYPE: Partial<
   Record<PmGovernanceKind, Array<{ value: string; label: string }>>
@@ -123,6 +125,17 @@ export function PmScorecardPage() {
   const [page, setPage] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<PmGovernanceRecord | null>(null);
+
+  const queueQuery = useQuery({
+    queryKey: ["pm", "workspace", "line-managers"],
+    queryFn: pmWorkspaceService.getLineManagers,
+    enabled: activeTab === "overview",
+  });
+  const queueManagers = queueQuery.data?.results ?? [];
+  const overThreshold = queueManagers.filter((manager) => manager.sla_status === "breached");
+  const nearThreshold = queueManagers.filter((manager) => manager.sla_status === "near_sla");
+  const unknownQueueStatus = queueManagers.some((manager) => manager.sla_status == null);
+  const withinThreshold = queueManagers.filter((manager) => manager.sla_status === "healthy");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -336,7 +349,9 @@ export function PmScorecardPage() {
               ? `Export overview CSV (${managers.length})`
               : isExporting
                 ? "Exporting CSV…"
-                : `Export records CSV (${totalCount})`}
+                : totalCount > MAX_EXPORT_ROWS
+                  ? `Export first ${MAX_EXPORT_ROWS.toLocaleString()} of ${totalCount.toLocaleString()} records CSV`
+                  : `Export records CSV (${totalCount})`}
           </Button>
         </div>
       </header>
@@ -407,12 +422,96 @@ export function PmScorecardPage() {
                   },
                   {
                     id: "shared-records",
-                    label: "Shared governance records",
+                    label: "Governance records",
                     value: String(overviewQuery.data.total_records),
                     subtext: "Private 1-on-1 notes excluded",
                   },
                 ]}
               />
+
+              <section
+                aria-label="Team approval queues"
+                className="border-border bg-card space-y-2 rounded-xl border p-4 shadow-xs"
+              >
+                <h2 className="text-foreground text-sm font-semibold">Team approval queues</h2>
+                <p className="text-muted-foreground text-xs">
+                  Team requests awaiting each Line Manager's decision.
+                </p>
+                {queueQuery.isPending && !queueQuery.data ? (
+                  <p className="text-muted-foreground text-xs" role="status">
+                    Loading queue status…
+                  </p>
+                ) : queueQuery.isError && !queueQuery.data ? (
+                  <p className="text-muted-foreground text-xs" role="alert">
+                    Queue status is unavailable.{" "}
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() => void queueQuery.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  </p>
+                ) : queueManagers.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">
+                    No paired Line Managers to assess.
+                  </p>
+                ) : (
+                  <>
+                    {queueQuery.isError && (
+                      <p className="text-tone-warning-text text-xs" role="alert">
+                        Refresh failed; showing the last loaded queue status.{" "}
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          disabled={queueQuery.isFetching}
+                          onClick={() => void queueQuery.refetch()}
+                        >
+                          {queueQuery.isFetching ? "Retrying…" : "Retry"}
+                        </Button>
+                      </p>
+                    )}
+                    <p className="text-muted-foreground text-xs">
+                      {overThreshold.length} above threshold · {nearThreshold.length} approaching ·{" "}
+                      {withinThreshold.length} within threshold
+                      {unknownQueueStatus && " · some unavailable"}
+                    </p>
+                    <ul className="space-y-1 text-xs">
+                      {[...overThreshold, ...nearThreshold].map((manager) => (
+                        <li key={manager.id}>
+                          <Link
+                            className="text-primary underline"
+                            to={`/pm/line-managers/${manager.id}`}
+                          >
+                            {manager.name}
+                          </Link>
+                          {manager.team_queue_count != null && (
+                            <> · {manager.team_queue_count} pending</>
+                          )}
+                          {manager.sla_status === "breached" && manager.sla_threshold != null && (
+                            <> · threshold {manager.sla_threshold}</>
+                          )}
+                          {manager.sla_status === "near_sla" && (
+                            <> · oldest pending {manager.oldest_team_pending_days ?? "unknown"}d</>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {unknownQueueStatus && (
+                      <p className="text-muted-foreground text-xs">
+                        Queue status is unavailable for some Line Managers.
+                      </p>
+                    )}
+                    {!overThreshold.length && !nearThreshold.length && !unknownQueueStatus && (
+                      <p className="text-muted-foreground text-xs">
+                        All paired Line Manager queues are within threshold.
+                      </p>
+                    )}
+                  </>
+                )}
+              </section>
 
               <section
                 aria-label="Needs attention"
