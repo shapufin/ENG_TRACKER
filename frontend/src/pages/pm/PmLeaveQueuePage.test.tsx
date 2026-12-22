@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { PmLeaveQueuePage } from "./PmLeaveQueuePage";
 import { leaveService } from "@/services/leaveService";
+import { pmMetricsService } from "@/services/pmMetricsService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import type { LeaveRequest } from "@/types";
 
@@ -26,6 +27,12 @@ vi.mock("@/services/leaveService", () => ({
     getPmRequests: vi.fn(),
     approve: vi.fn(),
     reject: vi.fn(),
+  },
+}));
+
+vi.mock("@/services/pmMetricsService", () => ({
+  pmMetricsService: {
+    getSla: vi.fn(),
   },
 }));
 
@@ -135,6 +142,12 @@ describe("PmLeaveQueuePage", () => {
       previous: null,
       results: [makeReq({ id: 1 })],
     });
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue({
+      business_today: "2026-12-15",
+      line_managers: [],
+      own_decisions: {},
+      pending_leave_due: [],
+    } as never);
   });
 
   it("renders pending queue with approve action and pagination", async () => {
@@ -210,5 +223,56 @@ describe("PmLeaveQueuePage", () => {
         request_type: "sick",
       })
     );
+  });
+
+  it("shows the real SLA due status per request", async () => {
+    vi.mocked(leaveService.getPmRequests).mockResolvedValue({
+      count: 3,
+      next: null,
+      previous: null,
+      results: [
+        makeReq({ id: 1, submitted_at: "2026-12-12T10:00:00Z" }),
+        makeReq({
+          id: 2,
+          user: 11,
+          user_full_name: "Elona Deda",
+          submitted_at: "2026-12-14T10:00:00Z",
+        }),
+        makeReq({
+          id: 3,
+          user: 12,
+          user_full_name: "Geri Hoxha",
+          submitted_at: "2026-12-10T10:00:00Z",
+        }),
+      ],
+    });
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue({
+      business_today: "2026-12-15",
+      line_managers: [],
+      own_decisions: {},
+      pending_leave_due: [
+        { leave_request_id: 1, due_on: "2026-12-14", due_status: "overdue" },
+        { leave_request_id: 2, due_on: "2026-12-15", due_status: "due_today" },
+        { leave_request_id: 3, due_on: "2026-12-18", due_status: "on_track" },
+      ],
+    } as never);
+    renderPage();
+
+    const queue = await screen.findByRole("region", { name: "Waiting for your decision" });
+    expect(
+      (await within(queue).findAllByText(/Overdue · due 14\/12\/2026/)).length
+    ).toBeGreaterThan(0);
+    expect(within(queue).getAllByText("Due today").length).toBeGreaterThan(0);
+    expect(within(queue).getAllByText(/Due 18\/12\/2026/).length).toBeGreaterThan(0);
+    expect(within(queue).queryByText(/5d waiting/)).not.toBeInTheDocument();
+  });
+
+  it("falls back to neutral waiting time when the SLA feed fails", async () => {
+    vi.mocked(pmMetricsService.getSla).mockRejectedValue(new Error("sla down"));
+    renderPage();
+
+    const queue = await screen.findByRole("region", { name: "Waiting for your decision" });
+    expect((await within(queue).findAllByText("3d waiting")).length).toBeGreaterThan(0);
+    expect(within(queue).queryByText(/Overdue|Due today/)).not.toBeInTheDocument();
   });
 });

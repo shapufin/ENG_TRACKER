@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
@@ -264,14 +264,16 @@ describe("PmLineManagerDetailPage", () => {
       screen.queryByRole("button", { name: /Manager A.*pending.*25\/12\/2026/i })
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "List" }));
-    expect(await screen.findByText(/30\/12\/2026/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Employee A" })).toBeInTheDocument();
+    expect((await screen.findAllByText(/30\/12\/2026/)).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByRole("button", { name: "Open Employee A" })).length
+    ).toBeGreaterThan(0);
     expect(screen.queryByText(/25\/12\/2026/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Search team leave"), { target: { value: "" } });
     fireEvent.change(screen.getByRole("combobox", { name: "Leave status" }), {
       target: { value: "pending" },
     });
-    expect(screen.getByText(/25\/12\/2026/)).toBeInTheDocument();
+    expect(screen.getAllByText(/25\/12\/2026/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/30\/12\/2026/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
     expect(
@@ -350,5 +352,93 @@ describe("PmLineManagerDetailPage", () => {
     expect(matrixService.matrix).toHaveBeenCalledWith({ albanian_tl: 4, page: 2, page_size: 100 });
     expect(matrixService.matrix).toHaveBeenCalledWith({ italian_tl: 4, page: 2, page_size: 100 });
     expect(screen.getAllByText("Python")).toHaveLength(1);
+  });
+
+  const mockLeaveTab = () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-20",
+      results: [
+        {
+          id: 3,
+          name: "Manager A",
+          team_name: "Alpha",
+          balance: { year: 2026, allowance: 20, carry_over: 0, used: 5, pending: 2, remaining: 13 },
+        },
+      ],
+    } as never);
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
+      line_manager_id: 3,
+      business_today: "2026-12-20",
+      results: [
+        {
+          id: 9,
+          name: "Employee A",
+          team_name: "Alpha",
+          clients: ["Client A"],
+          techs: [],
+          seniority: "Mid",
+          on_leave_today: false,
+          balance: { year: 2026, allowance: 20, carry_over: 5, used: 4, pending: 1, remaining: 20 },
+        },
+      ],
+    } as never);
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockResolvedValue({
+      from: "2026-12-01",
+      to: "2026-12-31",
+      business_today: "2026-12-20",
+      results: [
+        {
+          id: 5,
+          user_id: 9,
+          user_name: "Employee A",
+          clients: [],
+          days_in_window: 2,
+          line_manager_ids: [3],
+          start_date: "2026-12-30",
+          end_date: "2027-01-03",
+          status: "approved",
+          request_type: "vacation",
+        },
+      ],
+    } as never);
+  };
+
+  const renderDetail = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/pm/line-managers/3"]}>
+          <Routes>
+            <Route path="/pm/line-managers/:managerId" element={<PmLineManagerDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+  };
+
+  it("shows the upcoming leave section and the team leave list columns", async () => {
+    mockLeaveTab();
+    vi.mocked(leaveService.getPmRequests).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    } as never);
+    renderDetail();
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Leave" }), { button: 0 });
+
+    const upcoming = await screen.findByRole("region", { name: "Upcoming approved leave" });
+    expect(
+      within(upcoming).getByRole("button", { name: /View balance and full history/i })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    const teamLeave = await screen.findByRole("region", { name: "Team leave" });
+    for (const header of ["Person", "Dates", "Days", "Type", "Status", "Balance"]) {
+      expect(within(teamLeave).getByRole("columnheader", { name: header })).toBeInTheDocument();
+    }
+    expect(within(teamLeave).getAllByText("20 of 25").length).toBeGreaterThan(0);
+    expect(
+      (await within(teamLeave).findAllByRole("button", { name: /Open Employee A/i })).length
+    ).toBeGreaterThan(0);
   });
 });

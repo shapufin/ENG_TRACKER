@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,16 +17,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { currentBusinessDateISO, currentBusinessYear } from "@/lib/date-format-utils";
-import { DetailDrawerHero, DetailDrawerMetricCard } from "@/components/ui/DetailDrawer";
+import { DetailDrawerHero } from "@/components/ui/DetailDrawer";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
   canShowPmLeaveNote,
   formatLeaveTypeLabel,
   formatShortDateRange,
   getInitials,
+  shiftIsoDate,
 } from "@/lib/pmLeaveUtils";
 import { leaveService } from "@/services/leaveService";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import type { PmLineManagerSummary } from "@/services/pmWorkspaceService";
+import { PmDecisionTable } from "./PmDecisionTable";
+import { PmLeaveBalanceHero } from "./PmLeaveBalanceHero";
+import { PmUpcomingApprovedLeave } from "./PmUpcomingApprovedLeave";
 
 export function PmLineManagerLeaveDrawer({
   manager,
@@ -67,6 +72,36 @@ export function PmLineManagerLeaveDrawer({
     },
   });
   const rows = (history.data?.results ?? []).filter((row) => row.user === manager.id);
+
+  const pendingParams = { user: manager.id, status: "pending", page: 1, page_size: 50 };
+  const pending = useQuery({
+    queryKey: ["pm", "leave", pendingParams],
+    queryFn: () => leaveService.getPmRequests(pendingParams),
+    enabled: open,
+  });
+  const pendingRows = useMemo(
+    () =>
+      (pending.data?.results ?? []).filter(
+        (row) => row.user === manager.id && row.status === "pending"
+      ),
+    [pending.data, manager.id]
+  );
+  const overlapWindow = useMemo(() => {
+    if (pendingRows.length === 0) return null;
+    let minStart = pendingRows[0].start_date;
+    let maxEnd = pendingRows[0].end_date;
+    for (const req of pendingRows) {
+      if (req.start_date < minStart) minStart = req.start_date;
+      if (req.end_date > maxEnd) maxEnd = req.end_date;
+    }
+    const maxEndCap = shiftIsoDate(minStart, 399);
+    return { from: minStart, to: maxEnd > maxEndCap ? maxEndCap : maxEnd };
+  }, [pendingRows]);
+  const overlap = useQuery({
+    queryKey: ["pm", "workspace", "leave", overlapWindow],
+    queryFn: () => pmWorkspaceService.getLeaveWindow(overlapWindow!),
+    enabled: open && Boolean(overlapWindow),
+  });
   return (
     <Dialog
       open={open}
@@ -95,23 +130,41 @@ export function PmLineManagerLeaveDrawer({
             Full Line Manager leave history while currently paired.
           </DialogDescription>
         </div>
-        <section aria-label="Annual leave balance" className="grid grid-cols-3 gap-2.5">
-          <DetailDrawerMetricCard
-            label="Remaining"
-            value={manager.balance ? `${manager.balance.remaining}d` : "—"}
-            helper={`Year ${manager.balance?.year ?? currentYear}`}
-          />
-          <DetailDrawerMetricCard
-            label="Used"
-            value={manager.balance ? `${manager.balance.used}d` : "—"}
-            helper="approved leave"
-          />
-          <DetailDrawerMetricCard
-            label="Pending"
-            value={manager.balance ? `${manager.balance.pending}d` : "—"}
-            helper="reserved"
-          />
+        <PmLeaveBalanceHero balance={manager.balance} />
+        <PmDecisionTable
+          requests={pendingRows}
+          totalCount={pending.data?.count ?? pendingRows.length}
+          lineManagers={[manager]}
+          windowRows={overlap.data?.results ?? []}
+          overlapWindow={overlap.data ?? overlapWindow ?? undefined}
+          overlapStatus={
+            overlapWindow === null
+              ? "ready"
+              : overlap.isError
+                ? "error"
+                : overlap.isPending
+                  ? "loading"
+                  : "ready"
+          }
+          todayIso={today}
+          isLoading={pending.isLoading}
+          isError={pending.isError}
+          onRetry={() => void pending.refetch()}
+          title="Pending your decision"
+        />
+        <section aria-label="Upcoming approved leave" className="space-y-2">
+          <h3 className="text-foreground text-xs font-semibold">Upcoming approved leave</h3>
+          <div className="border-border rounded-lg border">
+            <PmUpcomingApprovedLeave
+              managerId={manager.id}
+              managerName={manager.name}
+              today={today}
+            />
+          </div>
         </section>
+        <p className="text-muted-foreground text-xs">
+          Showing the full history while you are paired with {manager.name}.
+        </p>
         <div className="flex flex-wrap gap-2">
           <Select
             name="History status"

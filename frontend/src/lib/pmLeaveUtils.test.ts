@@ -105,6 +105,25 @@ describe("pmLeaveUtils", () => {
     expect(csv).toContain(",2026,15");
   });
 
+  it("adds real SLA due date and status columns to pending decision exports", () => {
+    const request = {
+      id: 42,
+      user: 2,
+      request_type: "vacation",
+      start_date: "2026-12-15",
+      end_date: "2026-12-16",
+      days_requested: 2,
+      status: "pending",
+    } as LeaveRequest;
+    const csv = buildPendingDecisionsCsv([request], new Map([[2, makeLm()]]), "2026-12-15", [
+      { leave_request_id: 42, due_on: "2026-12-14", due_status: "overdue" },
+    ]);
+    expect(csv).toContain("Due date,Due status");
+    expect(csv).toContain(",2026-12-14,Overdue");
+    const noDue = buildPendingDecisionsCsv([request], new Map(), "2026-12-15");
+    expect(noDue.split("\r\n")[1].endsWith(",,")).toBe(true);
+  });
+
   it("exports hours entries formula-safe, with the month status on every row", () => {
     const entry = {
       id: 1,

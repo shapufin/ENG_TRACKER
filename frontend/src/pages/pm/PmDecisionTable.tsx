@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -42,6 +42,7 @@ import {
 } from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
 import { leaveService } from "@/services/leaveService";
+import { pmMetricsService } from "@/services/pmMetricsService";
 import type { PmLineManagerSummary, PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
 import type { LeaveRequest } from "@/types";
 
@@ -57,6 +58,9 @@ interface PmDecisionTableProps {
   maxVisibleRows?: number;
   showViewAll?: boolean;
   showHeader?: boolean;
+  title?: string;
+  /** Paired team roster; enables "client: people with leave of assigned" chips. */
+  roster?: ReadonlyArray<{ id: number; clients: string[] }>;
   /** Whether `windowRows` is real data; anything else must never read as "no overlaps". */
   overlapStatus?: "ready" | "loading" | "error";
   overlapWindow?: { from: string; to: string };
@@ -88,6 +92,8 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
   maxVisibleRows,
   showViewAll = false,
   showHeader = true,
+  title = "Waiting for your decision",
+  roster,
   overlapStatus = "ready",
   overlapWindow,
 }) => {
@@ -125,6 +131,16 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
     for (const lm of lineManagers) map.set(lm.id, lm);
     return map;
   }, [lineManagers]);
+
+  const slaQuery = useQuery({
+    queryKey: ["pm", "sla"],
+    queryFn: () => pmMetricsService.getSla(),
+  });
+  const dueById = useMemo(
+    () =>
+      new Map((slaQuery.data?.pending_leave_due ?? []).map((row) => [row.leave_request_id, row])),
+    [slaQuery.data]
+  );
 
   const invalidatePmData = () => {
     void queryClient.invalidateQueries({ queryKey: ["pm"] });
@@ -210,10 +226,63 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
   };
 
   const handleExportCsv = () => {
-    const csv = buildPendingDecisionsCsv(requests, lmMap, todayIso);
+    const csv = buildPendingDecisionsCsv(
+      requests,
+      lmMap,
+      todayIso,
+      slaQuery.data?.pending_leave_due
+    );
     triggerCsvDownload(
       `pm-pending-decisions-${requests.length}-of-${totalCount}-${todayIso}.csv`,
       csv
+    );
+  };
+
+  const renderDueStatus = (row: LeaveRequest) => {
+    const waitDays = waitingDaysFromTimestamp(row.submitted_at ?? row.created_at, todayIso);
+    const due = dueById.get(row.id);
+    const chip =
+      "border inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap tabular-nums";
+    if (due) {
+      if (due.due_status === "overdue") {
+        return (
+          <span
+            className={cn(
+              chip,
+              "border-tone-danger-border bg-tone-danger-surface text-tone-danger-text"
+            )}
+          >
+            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Overdue · due {formatShortDateRange(due.due_on, due.due_on)}
+          </span>
+        );
+      }
+      if (due.due_status === "due_today") {
+        return (
+          <span
+            className={cn(
+              chip,
+              "border-tone-warning-border bg-tone-warning-surface text-tone-warning-text"
+            )}
+          >
+            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Due today
+          </span>
+        );
+      }
+      return (
+        <span className={cn(chip, "border-border bg-muted/40 text-muted-foreground")}>
+          Due {formatShortDateRange(due.due_on, due.due_on)}
+        </span>
+      );
+    }
+    if (waitDays === null) {
+      return <span className="text-muted-foreground font-mono text-xs">Unavailable</span>;
+    }
+    return (
+      <span className={cn(chip, "border-border bg-muted/40 text-muted-foreground")}>
+        {waitDays === 0 ? "Submitted today" : `${waitDays}d waiting`}
+      </span>
     );
   };
 
@@ -225,6 +294,14 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
     const isVacation = row.request_type === "vacation";
     const showNote = canShowPmLeaveNote(row, todayIso);
     const submittedStamp = row.submitted_at ?? row.created_at;
+    const awayUserIds = new Set(overlaps.teamOverlaps.map((ov) => ov.user_id));
+    const clientChipLabel = (client: string) => {
+      if (!roster) return client;
+      const assigned = roster.filter((member) => member.clients.includes(client));
+      if (assigned.length === 0) return client;
+      const away = assigned.filter((member) => awayUserIds.has(member.id)).length;
+      return `${client}: ${away} of ${assigned.length} with leave`;
+    };
 
     return (
       <div className="bg-muted/40 border-border/60 space-y-3 border-t px-4 py-3 text-sm">
@@ -279,7 +356,17 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                     key={ov.id}
                     className="flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
-                    <span className="text-foreground font-medium">{ov.user_name}</span>
+                    <span className="min-w-0">
+                      <span className="text-foreground font-medium">{ov.user_name}</span>
+                      {ov.seniority && (
+                        <span className="text-muted-foreground"> · {ov.seniority}</span>
+                      )}
+                      {ov.clients.length > 0 && (
+                        <span className="text-muted-foreground block truncate text-xs">
+                          {ov.clients.join(", ")}
+                        </span>
+                      )}
+                    </span>
                     <span className="text-muted-foreground font-mono tabular-nums">
                       {formatShortDateRange(ov.start_date, ov.end_date)} ·{" "}
                       {ov.status === "pending" ? "Pending LM" : "Approved"}
@@ -302,7 +389,17 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                     key={ov.id}
                     className="flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
-                    <span className="text-foreground font-medium">{ov.user_name}</span>
+                    <span className="min-w-0">
+                      <span className="text-foreground font-medium">{ov.user_name}</span>
+                      {ov.seniority && (
+                        <span className="text-muted-foreground"> · {ov.seniority}</span>
+                      )}
+                      {ov.clients.length > 0 && (
+                        <span className="text-muted-foreground block truncate text-xs">
+                          {ov.clients.join(", ")}
+                        </span>
+                      )}
+                    </span>
                     <span className="text-muted-foreground font-mono tabular-nums">
                       {formatShortDateRange(ov.start_date, ov.end_date)} ·{" "}
                       {ov.status === "pending" ? "Pending" : "Approved"}
@@ -319,7 +416,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             <span className="text-muted-foreground text-xs font-medium uppercase">Clients:</span>
             {overlaps.affectedClients.map((client) => (
               <Badge key={client} variant="outline" className="text-xs font-normal">
-                {client}
+                {clientChipLabel(client)}
               </Badge>
             ))}
           </div>
@@ -383,7 +480,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
     <section
       ref={sectionRef}
       tabIndex={-1}
-      aria-label="Waiting for your decision"
+      aria-label={title}
       className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
     >
       <span className="sr-only" role="status">
@@ -393,7 +490,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
       {showHeader && (
         <div className="border-border/70 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-foreground text-base font-semibold">Waiting for your decision</h2>
+            <h2 className="text-foreground text-base font-semibold">{title}</h2>
             <Badge variant="secondary" className="font-mono text-xs tabular-nums">
               {totalCount} pending
             </Badge>
@@ -465,10 +562,6 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                 {visibleRows.map((row) => {
                   const lm = lmMap.get(row.user);
                   const displayName = requestName(row, lmMap);
-                  const waitDays = waitingDaysFromTimestamp(
-                    row.submitted_at ?? row.created_at,
-                    todayIso
-                  );
                   const overlaps = computeRequestOverlaps(row, windowRows, lm?.clients ?? []);
                   const overlapNotice = noticeFor(row);
                   const isExpanded = expandedId === row.id;
@@ -505,27 +598,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                             {balanceText ? ` · ${balanceText}` : ""}
                           </p>
                         </td>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          {waitDays === null ? (
-                            <span className="text-muted-foreground font-mono text-xs">
-                              Unavailable
-                            </span>
-                          ) : waitDays >= 5 ? (
-                            <span className="border-tone-danger-border bg-tone-danger-surface text-tone-danger-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap tabular-nums">
-                              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              Overdue · {waitDays}d
-                            </span>
-                          ) : waitDays >= 2 ? (
-                            <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap tabular-nums">
-                              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              {waitDays}d waiting
-                            </span>
-                          ) : (
-                            <span className="border-border bg-muted/40 text-muted-foreground inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-                              {waitDays === 0 ? "Submitted today" : `On track · ${waitDays}d`}
-                            </span>
-                          )}
-                        </td>
+                        <td className={TABLE_BODY_CELL_CLASS}>{renderDueStatus(row)}</td>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <button
                             type="button"
@@ -604,10 +677,6 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             {visibleRows.map((row) => {
               const lm = lmMap.get(row.user);
               const displayName = requestName(row, lmMap);
-              const waitDays = waitingDaysFromTimestamp(
-                row.submitted_at ?? row.created_at,
-                todayIso
-              );
               const overlaps = computeRequestOverlaps(row, windowRows, lm?.clients ?? []);
               const overlapNotice = noticeFor(row);
               const isExpanded = expandedId === row.id;
@@ -631,11 +700,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                       {formatDays(row.days_requested)}
                     </span>
                     <span className="text-muted-foreground font-mono tabular-nums">
-                      {waitDays === null
-                        ? "Unavailable"
-                        : waitDays === 0
-                          ? "Today"
-                          : `${waitDays}d waiting`}
+                      {renderDueStatus(row)}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

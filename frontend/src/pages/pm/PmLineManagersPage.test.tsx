@@ -210,7 +210,7 @@ describe("PmLineManagersPage", () => {
       within(table).getByText(/13d left · pending days already reserved/i)
     ).toBeInTheDocument();
     expect(within(table).getByText("Ana Member")).toBeInTheDocument();
-    expect(within(table).getByText("Delta")).toBeInTheDocument();
+    expect(within(table).getAllByText("Delta").length).toBeGreaterThan(0);
   });
 
   it("does not project annual balance deductions for sick leave requests", async () => {

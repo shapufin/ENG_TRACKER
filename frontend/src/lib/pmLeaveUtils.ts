@@ -339,11 +339,24 @@ export function buildPmHoursSummaryCsv(
   ].join("\r\n");
 }
 
+export function pmDueStatusLabel(dueStatus: string): string {
+  if (dueStatus === "overdue") return "Overdue";
+  if (dueStatus === "due_today") return "Due today";
+  if (dueStatus === "on_track") return "On track";
+  return dueStatus;
+}
+
 export function buildPendingDecisionsCsv(
   rows: LeaveRequest[],
   lmMap: Map<number, PmLineManagerSummary>,
-  todayIso: string
+  todayIso: string,
+  dueRows?: ReadonlyArray<{
+    leave_request_id: number;
+    due_on: string;
+    due_status: string;
+  }>
 ): string {
+  const dueById = new Map((dueRows ?? []).map((row) => [row.leave_request_id, row]));
   const header = [
     "Line Manager",
     "Team",
@@ -356,12 +369,15 @@ export function buildPendingDecisionsCsv(
     "Submitted At",
     "Balance year",
     "Remaining balance",
+    "Due date",
+    "Due status",
   ];
   const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
     const lm = lmMap.get(row.user);
     const name = row.user_full_name || row.user_name || lm?.name || `User #${row.user}`;
     const waitingDays = waitingDaysFromTimestamp(row.submitted_at ?? row.created_at, todayIso);
+    const due = dueById.get(row.id);
     lines.push(
       [
         name,
@@ -375,6 +391,8 @@ export function buildPendingDecisionsCsv(
         row.submitted_at ?? row.created_at ?? "",
         lm?.balance?.year ?? "",
         lm?.balance?.remaining ?? "",
+        due?.due_on ?? "",
+        due ? pmDueStatusLabel(due.due_status) : "",
       ]
         .map(csvCell)
         .join(",")

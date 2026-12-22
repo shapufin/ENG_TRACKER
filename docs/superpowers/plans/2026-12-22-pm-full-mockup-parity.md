@@ -17,7 +17,7 @@
   Tests: roles 403/404, no money key in the payload, cross-midnight, Saturday is a weekday, 'category' rule set, unimported month, split total equals the workspace total.
 - [x] **P4 Scorecard page (G3, G5).** Split `PmScorecardPage.tsx` into `PmScorecardOverview.tsx` and `PmScorecardRecords.tsx`; `PmRecordDetailDrawer.tsx`.
   "Your decisions" strip, sortable table (decision health, waiting, breaches, tickets, trend, records), "Reset status only", person opens the employee drawer.
-- [ ] **P5 Leave (G1, G6).** `PmLineManagerDetailPage.tsx`, `PmLineManagerLeaveDrawer.tsx`, `PmDecisionTable.tsx`, new `PmLeaveBalanceHero.tsx`.
+- [x] **P5 Leave (G1, G6).** `PmLineManagerDetailPage.tsx`, `PmLineManagerLeaveDrawer.tsx`, `PmDecisionTable.tsx`, new `PmLeaveBalanceHero.tsx`.
   Upcoming approved leave, balance hero with allowance, carry-over and projection, decisions inside the drawer, vacations list with days and balance, client coverage and seniority in overlaps, real due status.
 - [ ] **P6 Skills, overtime and employee drawer (G2, G4, G5).** New `PmSkillsTab.tsx`, `PmOvertimeStandbyTab.tsx`, `PmEmployeeDrawer.tsx`.
   Coverage cards from the most-rated skills, Summary/Full matrix; latest closed month by default; hours split; ticket trend and Performance link.

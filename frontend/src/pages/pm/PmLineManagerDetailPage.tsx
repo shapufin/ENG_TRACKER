@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/SearchField";
 import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
@@ -51,6 +52,7 @@ import type { TeamMatrixRow } from "@/plugins/skills/types/skills";
 import { PmTeamLeaveTimeline } from "./PmTeamLeaveTimeline";
 import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
 import { PmDecisionTable } from "./PmDecisionTable";
+import { PmUpcomingApprovedLeave } from "./PmUpcomingApprovedLeave";
 import { PmLineManagerLeaveDrawer } from "./PmLineManagerLeaveDrawer";
 import { PmOvertimeStandbyTab } from "./PmOvertimeStandbyTab";
 import { PmSlaChartCard } from "./PmSlaChartCard";
@@ -202,6 +204,10 @@ export function PmLineManagerDetailPage() {
           .includes(search))
     );
   });
+  const balanceFor = (userId: number) =>
+    userId === id
+      ? (manager?.balance ?? null)
+      : (teamMembers.find((member) => member.id === userId)?.balance ?? null);
 
   return (
     <div className="space-y-5">
@@ -704,7 +710,30 @@ export function PmLineManagerDetailPage() {
                   isLoading={pending.isLoading}
                   isError={pending.isError}
                   onRetry={() => void pending.refetch()}
+                  title="Pending your decision"
+                  roster={team.data?.results}
                 />
+                <section
+                  aria-label="Upcoming approved leave"
+                  className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+                >
+                  <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+                    <h2 className="text-foreground text-sm font-semibold">
+                      Upcoming approved leave
+                    </h2>
+                    <PmLineManagerLeaveDrawer
+                      key={`upcoming-${manager.id}`}
+                      manager={manager}
+                      today={today}
+                      triggerLabel="View balance and full history"
+                    />
+                  </div>
+                  <PmUpcomingApprovedLeave
+                    managerId={manager.id}
+                    managerName={manager.name}
+                    today={today}
+                  />
+                </section>
                 <section
                   aria-label="Team leave"
                   className="border-border bg-card space-y-3 rounded-xl border p-4"
@@ -880,42 +909,163 @@ export function PmLineManagerDetailPage() {
                       />
                     </>
                   ) : filteredRows.length ? (
-                    <ul className="divide-border divide-y">
-                      {filteredRows.map((row) => {
-                        const member = team.data?.results.find((item) => item.id === row.user_id);
-                        return (
-                          <li
-                            key={row.id}
-                            className="flex flex-wrap items-center justify-between gap-2 py-3"
-                          >
-                            <div>
-                              {row.user_id === manager.id ? (
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-medium">{row.user_name}</span>
-                                  <PmLineManagerLeaveDrawer manager={manager} today={today} />
+                    <>
+                      <div className="hidden overflow-x-auto md:block">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className={TABLE_HEAD_ROW_CLASS}>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Person</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Dates</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Days</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Type</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Balance</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>
+                                <span className="sr-only">Open</span>
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className={TABLE_BODY_DIVIDER_CLASS}>
+                            {filteredRows.map((row) => {
+                              const member = team.data?.results.find(
+                                (item) => item.id === row.user_id
+                              );
+                              const isManagerRow = row.user_id === manager.id;
+                              const balance = balanceFor(row.user_id);
+                              const balanceTotal = balance
+                                ? balance.allowance + balance.carry_over
+                                : null;
+                              return (
+                                <tr key={row.id} className={TABLE_ROW_HOVER_CLASS}>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <div className="flex items-center gap-2.5">
+                                      <span
+                                        aria-hidden="true"
+                                        className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                                      >
+                                        {getInitials(row.user_name)}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <p className="text-foreground truncate font-medium">
+                                          {row.user_name}
+                                        </p>
+                                        <p className="text-muted-foreground truncate text-xs">
+                                          {isManagerRow ? "Line Manager" : "Employee"}
+                                          {row.team_name ? ` · ${row.team_name}` : ""}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <span className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
+                                      {formatShortDateRange(row.start_date, row.end_date)}
+                                    </span>
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                                      {row.days_in_window}d
+                                    </span>
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <span className="text-foreground text-xs whitespace-nowrap">
+                                      {formatLeaveTypeLabel(row.request_type)}
+                                    </span>
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <StatusBadge
+                                      variant={row.status === "approved" ? "approved" : "pending"}
+                                      isCompact
+                                    />
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                                      {balance && balanceTotal !== null
+                                        ? `${balance.remaining} of ${balanceTotal}`
+                                        : "Unavailable"}
+                                    </span>
+                                  </td>
+                                  <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
+                                    {isManagerRow ? (
+                                      <PmLineManagerLeaveDrawer
+                                        manager={manager}
+                                        today={today}
+                                        triggerLabel="Open"
+                                      />
+                                    ) : member ? (
+                                      <PmEmployeeDrawer
+                                        member={member}
+                                        today={today}
+                                        initialTab="leave"
+                                        initialLeaveMonth={month}
+                                        triggerLabel="Open"
+                                      />
+                                    ) : (
+                                      <span className="text-muted-foreground text-xs">—</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="divide-border/50 divide-y md:hidden">
+                        {filteredRows.map((row) => {
+                          const member = team.data?.results.find((item) => item.id === row.user_id);
+                          const isManagerRow = row.user_id === manager.id;
+                          const balance = balanceFor(row.user_id);
+                          const balanceTotal = balance
+                            ? balance.allowance + balance.carry_over
+                            : null;
+                          return (
+                            <div key={row.id} className="space-y-2 p-4">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-foreground truncate text-sm font-medium">
+                                    {row.user_name}
+                                  </p>
+                                  <p className="text-muted-foreground truncate text-xs">
+                                    {isManagerRow ? "Line Manager" : "Employee"}
+                                    {row.team_name ? ` · ${row.team_name}` : ""}
+                                  </p>
                                 </div>
-                              ) : member ? (
-                                <PmEmployeeDrawer
-                                  member={member}
-                                  today={today}
-                                  initialTab="leave"
-                                  initialLeaveMonth={month}
+                                <StatusBadge
+                                  variant={row.status === "approved" ? "approved" : "pending"}
+                                  isCompact
                                 />
-                              ) : (
-                                <p className="font-medium">{row.user_name}</p>
-                              )}
-                              <p className="text-muted-foreground text-xs">
+                              </div>
+                              <p className="text-foreground font-mono text-xs tabular-nums">
                                 {formatShortDateRange(row.start_date, row.end_date)} ·{" "}
-                                {formatLeaveTypeLabel(row.request_type)}
+                                {row.days_in_window}d · {formatLeaveTypeLabel(row.request_type)}
                               </p>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                                  Balance:{" "}
+                                  {balance && balanceTotal !== null
+                                    ? `${balance.remaining} of ${balanceTotal}`
+                                    : "Unavailable"}
+                                </span>
+                                {isManagerRow ? (
+                                  <PmLineManagerLeaveDrawer
+                                    manager={manager}
+                                    today={today}
+                                    triggerLabel="Open"
+                                  />
+                                ) : member ? (
+                                  <PmEmployeeDrawer
+                                    member={member}
+                                    today={today}
+                                    initialTab="leave"
+                                    initialLeaveMonth={month}
+                                    triggerLabel="Open"
+                                  />
+                                ) : null}
+                              </div>
                             </div>
-                            <Badge variant="outline">
-                              {row.status === "pending" ? "Pending" : "Approved"}
-                            </Badge>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                          );
+                        })}
+                      </div>
+                    </>
                   ) : (
                     <p className="text-muted-foreground text-sm">
                       No recorded leave matches the current filters.
