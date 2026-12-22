@@ -442,4 +442,28 @@ describe("PmLineManagerDetailPage", () => {
       (await within(teamLeave).findAllByRole("button", { name: /Open Employee A/i })).length
     ).toBeGreaterThan(0);
   });
+
+  it("exports the team vacations shown on screen with totals and balances", async () => {
+    mockLeaveTab();
+    vi.mocked(leaveService.getPmRequests).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    } as never);
+    renderDetail();
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Leave" }), { button: 0 });
+    await screen.findByRole("region", { name: "Team leave" });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Export manager and team leave CSV \(1\)/i })
+    );
+    const [filename, csv] = vi.mocked(triggerCsvDownload).mock.calls[0];
+    expect(filename).toBe("pm-team-leave-3-2026-12.csv");
+    expect(csv.split("\r\n")[0]).toContain(
+      "Month,Person,Role,Team,Clients,Start,End,Days in month,Total days,Leave type,Status,Balance left,Balance total"
+    );
+    expect(csv).toContain(
+      "December 2026,Employee A,Employee,,,2026-12-30,2027-01-03,2,Unavailable,Annual leave,Approved,20,25"
+    );
+  });
 });

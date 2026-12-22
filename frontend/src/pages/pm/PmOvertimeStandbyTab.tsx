@@ -1,7 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Download, Lock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -235,6 +235,23 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
       `pm-ot-standby-team-summary-${managerId}-${monthKey}${fileSuffix}.csv`,
       buildPmHoursSummaryCsv(rows, isOpenMonth)
     );
+  };
+  const exportMemberWorkbook = async (member: PmOvertimeStandbyMemberRollup) => {
+    if (!exportReady) return;
+    try {
+      const workbook = await pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook(
+        managerId,
+        monthKey,
+        member.user_id
+      );
+      const name = exportSlug(member.user_name) || "employee";
+      triggerBlobDownload(
+        `pm-ot-standby-${name}-${member.user_id}-${monthKey}${fileSuffix}.xlsx`,
+        workbook
+      );
+    } catch {
+      toast.error("Could not export the employee workbook. Please retry.");
+    }
   };
   const exportWorkbook = async () => {
     if (!exportReady || isWorkbookExporting) return;
@@ -620,6 +637,16 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                               }}
                             >
                               <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="control-icon-sm"
+                              aria-label={`Export Excel for ${member.user_name}`}
+                              disabled={!exportReady}
+                              onClick={() => void exportMemberWorkbook(member)}
+                            >
+                              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
                             </Button>
                             <Button
                               type="button"

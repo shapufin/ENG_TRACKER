@@ -232,6 +232,18 @@ describe("PmTeamAvailabilityPage", () => {
     );
   });
 
+  it("names Line Managers and the date range in the availability CSV", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: "All (3)" });
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV \(3\)/i }));
+    const csv = vi.mocked(triggerCsvDownload).mock.calls[0][1];
+    expect(csv.split("\r\n")[0]).toContain("Line Manager,Date range");
+    expect(csv).toContain("Bledi Kola");
+    const from = (screen.getByLabelText("From") as HTMLInputElement).value;
+    const to = (screen.getByLabelText("To") as HTMLInputElement).value;
+    expect(csv).toContain(`${from} to ${to}`);
+  });
+
   it("counts people, not requests, per client and shows how many are assigned", async () => {
     const member = (id: number, clients: string[]) => ({
       id,

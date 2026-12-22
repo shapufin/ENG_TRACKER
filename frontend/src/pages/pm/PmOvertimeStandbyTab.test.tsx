@@ -671,4 +671,25 @@ describe("PmOvertimeStandbyDrawer exports", () => {
     await waitFor(() => expect(pmWorkspaceService.getLineManagerTeam).toHaveBeenCalledWith(3));
     expect(dialog.queryByRole("button", { name: /Open full profile/ })).not.toBeInTheDocument();
   });
+
+  it("exports one employee's Excel workbook beside their CSV", async () => {
+    const workbook = new Blob(["employee workbook"]);
+    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue(
+      workbook
+    );
+    renderTab();
+    const row = await screen.findByRole("row", { name: /avery example/i });
+    fireEvent.click(within(row).getByRole("button", { name: "Export Excel for Avery Example" }));
+    await waitFor(() =>
+      expect(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).toHaveBeenCalledWith(
+        3,
+        "2026-12",
+        1
+      )
+    );
+    expect(triggerBlobDownload).toHaveBeenCalledWith(
+      "pm-ot-standby-avery-example-1-2026-12.xlsx",
+      workbook
+    );
+  });
 });

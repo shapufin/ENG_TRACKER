@@ -1,5 +1,8 @@
 import api from "@/lib/api";
 import { csvCell } from "@/lib/csvSafe";
+import { parseFilenameFromDisposition } from "@/lib/download";
+import type { PmSlaLineManager, PmTicketsLineManager } from "@/services/pmMetricsService";
+import type { PmLineManagerSummary } from "@/services/pmWorkspaceService";
 
 export type PmGovernanceKind = "meeting" | "idle" | "absence" | "review" | "pip" | "promotion";
 
@@ -114,9 +117,61 @@ export const pmScorecardService = {
     const { data } = await api.get<PmGovernanceRecord>(`${BASE}/records/${kind}/${recordId}/`);
     return data;
   },
+
+  /**
+   * Every matching record as one workbook. The server refuses above its row
+   * ceiling with a 400 whose body is a Blob, so the message is read as text.
+   */
+  async exportRecords(
+    params: Omit<PmGovernanceRecordsParams, "page" | "page_size"> = {}
+  ): Promise<{ blob: Blob; filename: string }> {
+    try {
+      const { data, headers } = await api.get<Blob>(`${BASE}/records/export/`, {
+        params,
+        responseType: "blob",
+      });
+      return {
+        blob: data,
+        filename: parseFilenameFromDisposition(
+          headers["content-disposition"],
+          "pm-scorecard-records.xlsx"
+        ),
+      };
+    } catch (error) {
+      const body = (error as { response?: { data?: unknown } } | null)?.response?.data;
+      if (body instanceof Blob) {
+        const payload: unknown = await body
+          .text()
+          .then(JSON.parse)
+          .catch(() => null);
+        const detail =
+          payload && typeof payload === "object" && "detail" in payload
+            ? (payload as { detail?: unknown }).detail
+            : null;
+        const message = Array.isArray(detail)
+          ? detail.filter((part): part is string => typeof part === "string").join(" ")
+          : typeof detail === "string"
+            ? detail
+            : "";
+        if (message.trim()) throw new Error(message, { cause: error });
+      }
+      throw error;
+    }
+  },
 };
 
-export function buildScorecardOverviewCsv(rows: PmScorecardLineManagerRow[]): string {
+export interface PmScorecardOverviewCsvContext {
+  slaById?: ReadonlyMap<number, PmSlaLineManager>;
+  ticketsById?: ReadonlyMap<number, PmTicketsLineManager>;
+  queueById?: ReadonlyMap<number, PmLineManagerSummary>;
+}
+
+const UNAVAILABLE = "Unavailable";
+
+export function buildScorecardOverviewCsv(
+  rows: PmScorecardLineManagerRow[],
+  context: PmScorecardOverviewCsvContext = {}
+): string {
   const header = [
     "Line Manager",
     "Team",
@@ -126,9 +181,31 @@ export function buildScorecardOverviewCsv(rows: PmScorecardLineManagerRow[]): st
     "Unaddressed Absences",
     "Active PIPs",
     "PIPs Awaiting Approval",
+    "Clients",
+    "On time %",
+    "Leave on time %",
+    "Overtime on time %",
+    "Standby on time %",
+    "Waiting",
+    "Oldest waiting (days)",
+    "Breaches (30d)",
+    "Tickets closed (30d)",
+    "Ticket SLA breaches (30d)",
+    "People with ticket upload",
+    "Queue status",
   ];
+  // undefined: the source did not load. null: it did, and there is nothing to report;
+  // the file then says so in the same words as the screen.
+  const known = (value: number | null | undefined, whenNull: string) =>
+    value === undefined ? UNAVAILABLE : (value ?? whenNull);
+  const pct = (value: number | null | undefined) =>
+    value == null ? known(value, "No decisions") : `${value}%`;
+  const queueLabels = { breached: "Breached", near_sla: "Near SLA", healthy: "Healthy" } as const;
   const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
+    const sla = context.slaById?.get(row.id);
+    const tickets = context.ticketsById?.get(row.id);
+    const queue = context.queueById?.get(row.id);
     lines.push(
       [
         row.name,
@@ -139,6 +216,18 @@ export function buildScorecardOverviewCsv(rows: PmScorecardLineManagerRow[]): st
         row.unaddressed_absence_count,
         row.active_pip_count,
         row.awaiting_pip_count,
+        queue ? queue.clients.join("; ") : UNAVAILABLE,
+        pct(sla?.on_time_pct),
+        pct(sla?.types.leave.on_time_pct),
+        pct(sla?.types.overtime.on_time_pct),
+        pct(sla?.types.standby.on_time_pct),
+        known(sla?.waiting, UNAVAILABLE),
+        known(sla?.oldest_waiting_days, "None waiting"),
+        known(sla?.breaches, UNAVAILABLE),
+        known(tickets?.resolved, "No upload"),
+        known(tickets?.sla_breaches, tickets?.resolved == null ? "No upload" : "SLA unknown"),
+        known(tickets?.employees_with_data, UNAVAILABLE),
+        queue?.sla_status ? queueLabels[queue.sla_status] : UNAVAILABLE,
       ]
         .map(csvCell)
         .join(",")

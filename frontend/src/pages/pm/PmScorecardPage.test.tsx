@@ -10,7 +10,7 @@ import {
   type PmGovernanceRecord,
   type PmScorecardOverview,
 } from "@/services/pmScorecardService";
-import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
+import { triggerBlobDownload, triggerCsvDownload } from "@/lib/pmLeaveUtils";
 import { toast } from "sonner";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { pmMetricsService } from "@/services/pmMetricsService";
@@ -78,6 +78,7 @@ vi.mock("@/services/pmScorecardService", async (importOriginal) => {
       getRecords: vi.fn(),
       getAllRecords: vi.fn(),
       getRecordDetail: vi.fn(),
+      exportRecords: vi.fn(),
     },
   };
 });
@@ -87,6 +88,7 @@ vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => {
   return {
     ...actual,
     triggerCsvDownload: vi.fn(),
+    triggerBlobDownload: vi.fn(),
   };
 });
 
@@ -255,7 +257,7 @@ describe("PmScorecardPage", () => {
   it("does not export while the visible search is waiting to apply", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /PIPs awaiting decision/i }));
-    const exportButton = await screen.findByRole("button", { name: /Export records CSV/i });
+    const exportButton = await screen.findByRole("button", { name: /Export records \(/i });
     fireEvent.change(screen.getByLabelText("Search governance records"), {
       target: { value: "narrow search" },
     });
@@ -473,8 +475,9 @@ describe("PmScorecardPage", () => {
 
     await screen.findByText("PIPs awaiting decision");
     fireEvent.click(screen.getByRole("button", { name: /PIPs awaiting decision/i }));
-    const exportBtn = await screen.findByRole("button", { name: /Export records CSV \(10\)/i });
-    fireEvent.click(exportBtn);
+    const exportBtn = await screen.findByRole("button", { name: /Export records \(10\)/i });
+    fireEvent.pointerDown(exportBtn, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Export records CSV \(10\)/i }));
 
     await waitFor(() =>
       expect(pmScorecardService.getAllRecords).toHaveBeenCalledWith(
@@ -502,14 +505,54 @@ describe("PmScorecardPage", () => {
 
     await screen.findByText("PIPs awaiting decision");
     fireEvent.click(screen.getByRole("button", { name: /PIPs awaiting decision/i }));
-    const exportBtn = await screen.findByRole("button", {
-      name: /Export first 2,000 of 2,500 records CSV/i,
-    });
-    fireEvent.click(exportBtn);
+    const exportBtn = await screen.findByRole("button", { name: /Export records \(2500\)/i });
+    fireEvent.pointerDown(exportBtn, { button: 0, ctrlKey: false });
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /Export first 2,000 of 2,500 records CSV/i })
+    );
 
     await waitFor(() => expect(triggerCsvDownload).toHaveBeenCalledTimes(1));
     expect(toast.warning).toHaveBeenCalledWith(
       "Exported the first 2 of 2500 matching records. Narrow filters to export the rest."
+    );
+  });
+
+  it("exports the records workbook and shows the server's 400 message", async () => {
+    const workbook = new Blob(["xlsx"]);
+    vi.mocked(pmScorecardService.exportRecords).mockResolvedValue({
+      blob: workbook,
+      filename: "records-2026-12-21.xlsx",
+    });
+    renderPage();
+    await screen.findByText("PIPs awaiting decision");
+    fireEvent.click(screen.getByRole("button", { name: /PIPs awaiting decision/i }));
+    fireEvent.pointerDown(await screen.findByRole("button", { name: /Export records \(2\)/i }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Export records (.xlsx)" }));
+
+    await waitFor(() =>
+      expect(pmScorecardService.exportRecords).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "pip", status: "awaiting_approval" })
+      )
+    );
+    expect(triggerBlobDownload).toHaveBeenCalledWith("records-2026-12-21.xlsx", workbook);
+
+    vi.mocked(pmScorecardService.exportRecords).mockRejectedValue(
+      new Error("More than 20,000 records match. Narrow the filters and export again.", {
+        cause: new Error("400"),
+      })
+    );
+    fireEvent.pointerDown(await screen.findByRole("button", { name: /Export records \(2\)/i }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Export records (.xlsx)" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "More than 20,000 records match. Narrow the filters and export again."
+      )
     );
   });
 
@@ -715,6 +758,69 @@ describe("PmScorecardPage", () => {
     expect(rowNames()).toEqual(["Zed Manager", "Amy Manager", "Mid Manager"]);
     fireEvent.click(within(ticketsHeader).getByRole("button"));
     expect(rowNames()).toEqual(["Amy Manager", "Zed Manager", "Mid Manager"]);
+  });
+
+  it("merges SLA, ticket and queue columns into the overview CSV in on-screen order", async () => {
+    vi.mocked(pmScorecardService.getOverview).mockResolvedValue({
+      ...overviewFixture,
+      line_managers: [lmRow(9, "Zed Manager", 5), lmRow(10, "Amy Manager", 3)],
+    });
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-21",
+      results: [
+        { id: 9, name: "Zed Manager", clients: ["Acme"], sla_status: "healthy" },
+        { id: 10, name: "Amy Manager", clients: ["Beta", "Gamma"], sla_status: "near_sla" },
+      ],
+    } as never);
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue({
+      ...slaFixture,
+      line_managers: [
+        slaRowFor(9, {
+          on_time_pct: 88,
+          breaches: 1,
+          waiting: 3,
+          oldest_waiting_days: 2,
+          types: {
+            leave: { judged: 5, on_time: 4, on_time_pct: 80, breaches: 0 },
+            overtime: { judged: 2, on_time: 2, on_time_pct: 100, breaches: 0 },
+            standby: slaTypeZero,
+          },
+        }),
+        slaRowFor(10, {
+          on_time_pct: 60,
+          breaches: 5,
+          waiting: 7,
+          oldest_waiting_days: 5,
+          types: {
+            leave: { judged: 3, on_time: 2, on_time_pct: 60, breaches: 1 },
+            overtime: slaTypeZero,
+            standby: { judged: 2, on_time: 1, on_time_pct: 50, breaches: 1 },
+          },
+        }),
+      ],
+    });
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
+      ...ticketsFixture,
+      line_managers: [
+        { id: 9, resolved: 12, sla_breaches: 1, employees_with_data: 3, team_size: 4 },
+        { id: 10, resolved: null, sla_breaches: null, employees_with_data: 0, team_size: 4 },
+      ],
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Export overview CSV \(2\)/i }));
+    const csv = vi.mocked(triggerCsvDownload).mock.calls[0][1];
+    const lines = csv.split("\r\n");
+    expect(lines[0]).toContain(
+      "Clients,On time %,Leave on time %,Overtime on time %,Standby on time %,Waiting,Oldest waiting (days),Breaches (30d),Tickets closed (30d),Ticket SLA breaches (30d),People with ticket upload,Queue status"
+    );
+    // Default sort is most breaches first: Amy (5) before Zed (1).
+    expect(lines[1]).toBe(
+      "Amy Manager,Alpha,3,3,0,0,0,0,Beta; Gamma,60%,60%,No decisions,50%,7,5,5,No upload,No upload,0,Near SLA"
+    );
+    expect(lines[2]).toBe(
+      "Zed Manager,Alpha,3,5,0,0,0,0,Acme,88%,80%,100%,No decisions,3,2,1,12,1,3,Healthy"
+    );
   });
 
   it("keeps the page working and isolates SLA failures to their cells", async () => {

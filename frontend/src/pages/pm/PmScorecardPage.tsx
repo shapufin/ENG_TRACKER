@@ -5,9 +5,22 @@ import { toast } from "sonner";
 import { ArrowLeft, Download, FileText, Lock, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
-import { getMonthRangeIso, shiftIsoDate, triggerCsvDownload } from "@/lib/pmLeaveUtils";
+import {
+  getMonthRangeIso,
+  shiftIsoDate,
+  triggerBlobDownload,
+  triggerCsvDownload,
+} from "@/lib/pmLeaveUtils";
 import {
   buildScorecardOverviewCsv,
   buildScorecardRecordsCsv,
@@ -17,10 +30,13 @@ import {
   type PmGovernanceRecord,
   type PmGovernanceRecordsParams,
 } from "@/services/pmScorecardService";
+import { pmMetricsService } from "@/services/pmMetricsService";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { PmRecordDetailDrawer } from "./PmRecordDetailDrawer";
 import { PmScorecardOverview } from "./PmScorecardOverview";
 import { PmScorecardRecords } from "./PmScorecardRecords";
 import { PM_SCORECARD_STATUS_OPTIONS, type PeriodPreset } from "./pmScorecardFilters";
+import { DEFAULT_SORT, sortScorecardRows, type SortState } from "./pmScorecardSort";
 
 type ScorecardTab = "overview" | "records";
 
@@ -59,6 +75,7 @@ export function PmScorecardPage() {
   const [page, setPage] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<PmGovernanceRecord | null>(null);
+  const [overviewSort, setOverviewSort] = useState<SortState>(DEFAULT_SORT);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -72,9 +89,39 @@ export function PmScorecardPage() {
     queryFn: () => pmScorecardService.getOverview(),
   });
 
+  // Shared with PmScorecardOverview through the same query keys: one fetch each.
+  const queueQuery = useQuery({
+    queryKey: ["pm", "workspace", "line-managers"],
+    queryFn: pmWorkspaceService.getLineManagers,
+  });
+  const slaQuery = useQuery({
+    queryKey: ["pm", "sla"],
+    queryFn: pmMetricsService.getSla,
+  });
+  const ticketsQuery = useQuery({
+    queryKey: ["pm", "tickets"],
+    queryFn: pmMetricsService.getTickets,
+  });
+
   const todayIso = overviewQuery.data?.business_today ?? currentBusinessDateISO();
   const currentYear = Number(todayIso.slice(0, 4));
   const managers = useMemo(() => overviewQuery.data?.line_managers ?? [], [overviewQuery.data]);
+  const slaById = useMemo(
+    () => new Map((slaQuery.data?.line_managers ?? []).map((row) => [row.id, row])),
+    [slaQuery.data]
+  );
+  const ticketsById = useMemo(
+    () => new Map((ticketsQuery.data?.line_managers ?? []).map((row) => [row.id, row])),
+    [ticketsQuery.data]
+  );
+  const queueById = useMemo(
+    () => new Map((queueQuery.data?.results ?? []).map((row) => [row.id, row])),
+    [queueQuery.data]
+  );
+  const sortedManagersForExport = useMemo(
+    () => sortScorecardRows(managers, overviewSort, slaById, ticketsById),
+    [managers, overviewSort, slaById, ticketsById]
+  );
   const selectedManager = useMemo(
     () =>
       managerFilter === "all"
@@ -227,14 +274,14 @@ export function PmScorecardPage() {
   }
   if (search.trim()) activeFilterParts.push(`Search: "${search.trim()}"`);
 
-  const handleExport = async () => {
-    if (activeTab === "overview") {
-      triggerCsvDownload(
-        `pm-scorecard-overview-${todayIso}.csv`,
-        buildScorecardOverviewCsv(managers)
-      );
-      return;
-    }
+  const handleOverviewExport = () => {
+    triggerCsvDownload(
+      `pm-scorecard-overview-${todayIso}.csv`,
+      buildScorecardOverviewCsv(sortedManagersForExport, { slaById, ticketsById, queueById })
+    );
+  };
+
+  const handleRecordsCsvExport = async () => {
     setIsExporting(true);
     try {
       const {
@@ -253,6 +300,23 @@ export function PmScorecardPage() {
       }
     } catch {
       toast.error("Could not export governance records. Please retry.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleRecordsWorkbookExport = async () => {
+    setIsExporting(true);
+    try {
+      const { blob, filename } = await pmScorecardService.exportRecords(recordFilterParams);
+      triggerBlobDownload(filename, blob);
+    } catch (error) {
+      toast.error(
+        // Only the server's own explanation carries a cause; a bare network error is not for users.
+        error instanceof Error && error.cause
+          ? error.message
+          : "Could not export governance records. Please retry."
+      );
     } finally {
       setIsExporting(false);
     }
@@ -291,23 +355,48 @@ export function PmScorecardPage() {
               Governance signals and shared records for your paired Line Managers.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={exportDisabled}
-            onClick={handleExport}
-            className="self-start sm:self-auto"
-          >
-            <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-            {activeTab === "overview"
-              ? `Export overview CSV (${managers.length})`
-              : isExporting
-                ? "Exporting CSV…"
-                : totalCount > MAX_EXPORT_ROWS
-                  ? `Export first ${MAX_EXPORT_ROWS.toLocaleString()} of ${totalCount.toLocaleString()} records CSV`
-                  : `Export records CSV (${totalCount})`}
-          </Button>
+          {activeTab === "overview" ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={exportDisabled}
+              onClick={handleOverviewExport}
+              className="self-start sm:self-auto"
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Export overview CSV ({managers.length})
+            </Button>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={exportDisabled}
+                  className="self-start sm:self-auto"
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  {isExporting ? "Exporting…" : `Export records (${totalCount})`}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+                  Records &amp; shared notes
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void handleRecordsWorkbookExport()}>
+                  Export records (.xlsx)
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void handleRecordsCsvExport()}>
+                  {totalCount > MAX_EXPORT_ROWS
+                    ? `Export first ${MAX_EXPORT_ROWS.toLocaleString()} of ${totalCount.toLocaleString()} records CSV`
+                    : `Export records CSV (${totalCount})`}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </header>
 
@@ -346,6 +435,11 @@ export function PmScorecardPage() {
             onRetry={() => void overviewQuery.refetch()}
             onViewRecords={viewManagerRecords}
             onOpenSignalRecords={openSignalRecords}
+            queueQuery={queueQuery}
+            slaQuery={slaQuery}
+            ticketsQuery={ticketsQuery}
+            sort={overviewSort}
+            onSortChange={setOverviewSort}
           />
         </TabsContent>
 

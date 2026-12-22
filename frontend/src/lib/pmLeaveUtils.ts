@@ -207,6 +207,9 @@ export function buildLineManagersCsv(rows: PmLineManagerSummary[]): string {
       "Team queue",
       "Waiting on you",
       "Away today",
+      "On leave today",
+      "Leave balance left",
+      "Leave balance total",
     ]
       .map(csvCell)
       .join(","),
@@ -223,6 +226,9 @@ export function buildLineManagersCsv(rows: PmLineManagerSummary[]): string {
         row.team_queue_count ?? "",
         row.pending_leave_count,
         row.away_today,
+        row.on_leave_today ? "Yes" : "No",
+        row.balance?.remaining ?? "Unavailable",
+        row.balance ? row.balance.allowance + row.balance.carry_over : "Unavailable",
       ]
         .map(csvCell)
         .join(",")
@@ -366,6 +372,7 @@ export function buildPendingDecisionsCsv(
     "Days",
     "Waiting (days)",
     "Status",
+    "Reason",
     "Submitted At",
     "Balance year",
     "Remaining balance",
@@ -388,6 +395,7 @@ export function buildPendingDecisionsCsv(
         row.days_requested,
         waitingDays ?? "",
         row.status,
+        canShowPmLeaveNote(row, todayIso) ? (row.reason?.trim() ?? "") : "Not shown",
         row.submitted_at ?? row.created_at ?? "",
         lm?.balance?.year ?? "",
         lm?.balance?.remaining ?? "",
@@ -402,7 +410,12 @@ export function buildPendingDecisionsCsv(
 }
 
 export function buildTeamAvailabilityCsv(
-  rows: Array<{ groupLabel: string; row: PmWorkspaceLeaveRow; bucketLabel: string }>
+  rows: Array<{ groupLabel: string; row: PmWorkspaceLeaveRow; bucketLabel: string }>,
+  options: {
+    lineManagerNamesById?: ReadonlyMap<number, string>;
+    from?: string;
+    to?: string;
+  } = {}
 ): string {
   const header = [
     "Group",
@@ -415,10 +428,22 @@ export function buildTeamAvailabilityCsv(
     "End Date",
     "Days in Window",
     "Status",
+    "Line Manager",
+    "Date range",
   ];
+  const dateRange =
+    options.from && options.to
+      ? options.from === options.to
+        ? options.from
+        : `${options.from} to ${options.to}`
+      : "";
   const lines = [header.map(csvCell).join(",")];
   for (const entry of rows) {
     const { groupLabel, row, bucketLabel } = entry;
+    const lineManagerNames = row.line_manager_ids
+      .map((id) => options.lineManagerNamesById?.get(id))
+      .filter((name): name is string => Boolean(name))
+      .join("; ");
     lines.push(
       [
         groupLabel,
@@ -431,6 +456,64 @@ export function buildTeamAvailabilityCsv(
         row.end_date,
         row.days_in_window,
         bucketLabel,
+        lineManagerNames,
+        dateRange,
+      ]
+        .map(csvCell)
+        .join(",")
+    );
+  }
+  return lines.join("\r\n");
+}
+
+/** Team vacations list: one row per leave entry shown in Timeline or List. */
+export function buildTeamVacationsCsv(
+  rows: PmWorkspaceLeaveRow[],
+  options: {
+    monthLabel: string;
+    lineManagerId: number;
+    balanceFor: (
+      userId: number
+    ) => { remaining: number; allowance: number; carry_over: number } | null;
+  }
+): string {
+  const header = [
+    "Month",
+    "Person",
+    "Role",
+    "Team",
+    "Clients",
+    "Start",
+    "End",
+    "Days in month",
+    "Total days",
+    "Leave type",
+    "Status",
+    "Balance left",
+    "Balance total",
+  ];
+  const lines = [header.map(csvCell).join(",")];
+  for (const row of rows) {
+    const balance = options.balanceFor(row.user_id);
+    lines.push(
+      [
+        options.monthLabel,
+        row.user_name,
+        row.user_id === options.lineManagerId ? "Line Manager" : "Employee",
+        row.team_name ?? "",
+        row.clients.join("; "),
+        row.start_date,
+        row.end_date,
+        row.days_in_window,
+        row.days_counted ?? "Unavailable",
+        formatLeaveTypeLabel(row.request_type),
+        row.status === "approved"
+          ? "Approved"
+          : row.is_line_manager
+            ? "Pending your decision"
+            : "Pending Line Manager decision",
+        balance?.remaining ?? "Unavailable",
+        balance ? balance.allowance + balance.carry_over : "Unavailable",
       ]
         .map(csvCell)
         .join(",")

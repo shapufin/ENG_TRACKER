@@ -309,7 +309,11 @@ export const PmTeamAvailabilityPage: React.FC = () => {
   );
 
   const handleExportCsv = () => {
-    const csv = buildTeamAvailabilityCsv(exportEntries);
+    const csv = buildTeamAvailabilityCsv(exportEntries, {
+      lineManagerNamesById: new Map(lineManagers.map((lm) => [lm.id, lm.name])),
+      from: dateFrom,
+      to: dateTo,
+    });
     triggerCsvDownload(`team-availability-${dateFrom}-to-${dateTo}.csv`, csv);
   };
 

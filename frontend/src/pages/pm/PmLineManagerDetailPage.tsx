@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/tableStyles";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
-  buildTeamAvailabilityCsv,
+  buildTeamVacationsCsv,
   formatLeaveTypeLabel,
   formatShortDateRange,
   getInitials,
@@ -726,18 +726,11 @@ export function PmLineManagerDetailPage() {
                     variant="outline"
                     disabled={leave.isLoading || leave.isError || filteredRows.length === 0}
                     onClick={() => {
-                      const csv = buildTeamAvailabilityCsv(
-                        filteredRows.map((row) => ({
-                          groupLabel: manager.name,
-                          row,
-                          bucketLabel:
-                            row.status === "approved"
-                              ? "Approved"
-                              : row.is_line_manager
-                                ? "Pending your decision"
-                                : "Pending Line Manager decision",
-                        }))
-                      );
+                      const csv = buildTeamVacationsCsv(filteredRows, {
+                        monthLabel,
+                        lineManagerId: manager.id,
+                        balanceFor,
+                      });
                       triggerCsvDownload(`pm-team-leave-${id}-${range.from.slice(0, 7)}.csv`, csv);
                     }}
                   >

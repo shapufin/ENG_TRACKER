@@ -6,6 +6,7 @@ import {
   buildPmHoursSummaryCsv,
   filterPmHoursExportEntries,
   buildTeamAvailabilityCsv,
+  buildTeamVacationsCsv,
   classifyAvailabilityBucket,
   computeRequestOverlaps,
   diffIsoDays,
@@ -84,7 +85,7 @@ describe("pmLeaveUtils", () => {
       }),
     ]);
     expect(csv).toContain(
-      "Line Manager,Team,Team members,Clients,SLA status,Team queue,Waiting on you,Away today"
+      "Line Manager,Team,Team members,Clients,SLA status,Team queue,Waiting on you,Away today,On leave today,Leave balance left,Leave balance total"
     );
     expect(csv).toContain("'=Example");
     expect(csv).toContain('"Acme, Beta"');
@@ -356,6 +357,92 @@ describe("pmLeaveUtils", () => {
     expect(availCsv).toContain("'-1+2,");
     expect(availCsv).toContain(",'@SUM(A1:A2),");
     expect(availCsv).toContain('"\'=1,2"');
+  });
+
+  it("adds on-leave and balance columns to the paired Line Manager export", () => {
+    const csv = buildLineManagersCsv([makeLm({ on_leave_today: true })]);
+    expect(csv.split("\r\n")[1]).toContain(",Yes,15,22");
+    const empty = buildLineManagersCsv([makeLm({ on_leave_today: false, balance: null })]);
+    expect(empty.split("\r\n")[1]).toContain(",No,Unavailable,Unavailable");
+  });
+
+  it("exports a decision reason only when the PM may see it", () => {
+    const base = {
+      id: 1,
+      user: 2,
+      request_type: "vacation",
+      start_date: "2026-12-15",
+      end_date: "2026-12-16",
+      days_requested: 2,
+      status: "pending",
+      reason: "Family trip",
+    } as LeaveRequest;
+    expect(buildPendingDecisionsCsv([base], new Map(), "2026-12-15")).toContain(",Family trip,");
+    const sick = buildPendingDecisionsCsv(
+      [{ ...base, request_type: "sick" }],
+      new Map(),
+      "2026-12-15"
+    );
+    expect(sick).toContain(",Not shown,");
+    expect(sick).not.toContain("Family trip");
+    const past = buildPendingDecisionsCsv(
+      [{ ...base, end_date: "2026-12-14" }],
+      new Map(),
+      "2026-12-15"
+    );
+    expect(past).toContain(",Not shown,");
+  });
+
+  it("names every Line Manager and the date range in availability exports", () => {
+    const csv = buildTeamAvailabilityCsv(
+      [
+        {
+          groupLabel: "Acme",
+          row: makeWindowRow({ line_manager_ids: [2, 3] }),
+          bucketLabel: "Away now",
+        },
+      ],
+      {
+        lineManagerNamesById: new Map([
+          [2, "Bledi Kola"],
+          [3, "Arta Lekaj"],
+        ]),
+        from: "2026-12-15",
+        to: "2026-12-28",
+      }
+    );
+    expect(csv.split("\r\n")[0]).toContain("Line Manager,Date range");
+    expect(csv).toContain("Bledi Kola; Arta Lekaj");
+    expect(csv).toContain("2026-12-15 to 2026-12-28");
+  });
+
+  it("exports team vacations with total days, balances and Unavailable fallbacks", () => {
+    const csv = buildTeamVacationsCsv(
+      [
+        makeWindowRow({
+          id: 1,
+          user_id: 2,
+          user_name: "=Bledi Kola",
+          days_counted: null,
+          clients: ["Acme", "Beta"],
+        }),
+        makeWindowRow({ id: 2, user_id: 10 }),
+      ],
+      {
+        monthLabel: "December 2026",
+        lineManagerId: 2,
+        balanceFor: (userId) =>
+          userId === 10 ? { remaining: 5, allowance: 20, carry_over: 2 } : null,
+      }
+    );
+    expect(csv.split("\r\n")[0]).toContain(
+      "Month,Person,Role,Team,Clients,Start,End,Days in month,Total days,Leave type,Status,Balance left,Balance total"
+    );
+    expect(csv).toContain("December 2026,'=Bledi Kola,Line Manager,Alpha,Acme; Beta");
+    expect(csv).toContain(",Unavailable,Annual leave,Approved,Unavailable,Unavailable");
+    expect(csv).toContain(
+      "December 2026,Ana Hoxha,Employee,Alpha,Acme,2026-12-10,2026-12-12,3,3,Annual leave,Approved,5,22"
+    );
   });
 });
 

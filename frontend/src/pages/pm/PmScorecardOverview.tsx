@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -33,30 +33,24 @@ import { toneTextClass, type Tone } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
 import { getInitials } from "@/lib/pmLeaveUtils";
 import {
-  pmMetricsService,
   type PmSlaLineManager,
   type PmSlaResponse,
   type PmSlaTypeTally,
   type PmTicketsLineManager,
+  type PmTicketsResponse,
 } from "@/services/pmMetricsService";
 import {
-  pmWorkspaceService,
   type PmLineManagerSummary,
+  type PmLineManagersResponse,
   type PmSlaDayPoint,
 } from "@/services/pmWorkspaceService";
 import type {
   PmGovernanceKind,
-  PmScorecardLineManagerRow,
   PmScorecardOverview as PmScorecardOverviewData,
 } from "@/services/pmScorecardService";
 import type { PeriodPreset } from "./pmScorecardFilters";
+import { sortScorecardRows, type SortDir, type SortKey, type SortState } from "./pmScorecardSort";
 
-type SortKey = "name" | "health" | "waiting" | "breaches" | "tickets" | "records";
-type SortDir = "asc" | "desc";
-interface SortState {
-  key: SortKey;
-  dir: SortDir;
-}
 type MetricPhase = "loading" | "error" | "ready";
 
 const SORT_OPTIONS: Array<{ value: string; label: string }> = [
@@ -81,6 +75,11 @@ interface PmScorecardOverviewProps {
   onRetry: () => void;
   onViewRecords: (lineManagerId: number) => void;
   onOpenSignalRecords: (type: PmGovernanceKind, status: string, period: PeriodPreset) => void;
+  queueQuery: UseQueryResult<PmLineManagersResponse>;
+  slaQuery: SlaQuery;
+  ticketsQuery: UseQueryResult<PmTicketsResponse>;
+  sort: SortState;
+  onSortChange: (sort: SortState) => void;
 }
 
 function MetricLoading() {
@@ -291,22 +290,12 @@ export function PmScorecardOverview({
   onRetry,
   onViewRecords,
   onOpenSignalRecords,
+  queueQuery,
+  slaQuery,
+  ticketsQuery,
+  sort,
+  onSortChange,
 }: PmScorecardOverviewProps) {
-  const [sort, setSort] = useState<SortState>({ key: "breaches", dir: "desc" });
-
-  const queueQuery = useQuery({
-    queryKey: ["pm", "workspace", "line-managers"],
-    queryFn: pmWorkspaceService.getLineManagers,
-  });
-  const slaQuery = useQuery({
-    queryKey: ["pm", "sla"],
-    queryFn: pmMetricsService.getSla,
-  });
-  const ticketsQuery = useQuery({
-    queryKey: ["pm", "tickets"],
-    queryFn: pmMetricsService.getTickets,
-  });
-
   const queueManagers: PmLineManagerSummary[] = useMemo(
     () => queueQuery.data?.results ?? [],
     [queueQuery.data]
@@ -337,55 +326,22 @@ export function PmScorecardOverview({
   const slaPhase = phaseOf(slaQuery);
   const ticketsPhase = phaseOf(ticketsQuery);
 
-  const metricValue = useCallback(
-    (lm: PmScorecardLineManagerRow, key: SortKey): number | null => {
-      const sla = slaById.get(lm.id);
-      const tickets = ticketsById.get(lm.id);
-      switch (key) {
-        case "health":
-          return sla?.on_time_pct ?? null;
-        case "waiting":
-          return sla?.waiting ?? null;
-        case "breaches":
-          return sla?.breaches ?? null;
-        case "tickets":
-          return tickets?.resolved ?? null;
-        case "records":
-          return lm.record_count;
-        default:
-          return null;
-      }
-    },
-    [slaById, ticketsById]
+  const sortedManagers = useMemo(
+    () => sortScorecardRows(managers, sort, slaById, ticketsById),
+    [managers, sort, slaById, ticketsById]
   );
 
-  const sortedManagers = useMemo(() => {
-    const dirMul = sort.dir === "asc" ? 1 : -1;
-    return [...managers].sort((a, b) => {
-      if (sort.key === "name") {
-        return a.name.localeCompare(b.name) * dirMul;
-      }
-      const va = metricValue(a, sort.key);
-      const vb = metricValue(b, sort.key);
-      if (va == null && vb == null) return a.name.localeCompare(b.name);
-      if (va == null) return 1;
-      if (vb == null) return -1;
-      if (va !== vb) return (va - vb) * dirMul;
-      return a.name.localeCompare(b.name);
-    });
-  }, [managers, sort, metricValue]);
-
   const handleSort = (key: SortKey) => {
-    setSort((prev) =>
-      prev.key === key
-        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+    onSortChange(
+      sort.key === key
+        ? { key, dir: sort.dir === "asc" ? "desc" : "asc" }
         : { key, dir: key === "name" ? "asc" : "desc" }
     );
   };
 
   const handleMobileSort = (value: string) => {
     const [key, dir] = value.split(":") as [SortKey, SortDir];
-    setSort({ key, dir });
+    onSortChange({ key, dir });
   };
 
   if (isLoading) {
