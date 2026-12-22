@@ -13,10 +13,53 @@ import {
 import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
 import { toast } from "sonner";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
+import { pmMetricsService } from "@/services/pmMetricsService";
+import type { PmSlaResponse, PmTicketsResponse } from "@/services/pmMetricsService";
 
 vi.mock("@/services/pmWorkspaceService", () => ({
-  pmWorkspaceService: { getLineManagers: vi.fn() },
+  pmWorkspaceService: { getLineManagers: vi.fn(), getLineManagerTeam: vi.fn() },
 }));
+
+vi.mock("@/services/pmMetricsService", () => ({
+  pmMetricsService: { getSla: vi.fn(), getTickets: vi.fn() },
+}));
+
+vi.mock("@/components/ui/select", async () => {
+  const React = await import("react");
+  const SelectContext = React.createContext<{
+    value: string;
+    onValueChange: (value: string) => void;
+  } | null>(null);
+  return {
+    Select: ({
+      children,
+      value,
+      onValueChange,
+    }: {
+      children: React.ReactNode;
+      value: string;
+      onValueChange: (value: string) => void;
+    }) => (
+      <SelectContext.Provider value={{ value, onValueChange }}>
+        <select value={value} onChange={(event) => onValueChange(event.target.value)}>
+          {children}
+        </select>
+      </SelectContext.Provider>
+    ),
+    SelectTrigger: ({
+      children,
+      "aria-label": ariaLabel,
+    }: {
+      children?: React.ReactNode;
+      "aria-label"?: string;
+    }) => <span aria-label={ariaLabel}>{children}</span>,
+    SelectValue: () => null,
+    SelectContent: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+    SelectItem: ({ value, children }: { value: string; children?: React.ReactNode }) => (
+      <option value={value}>{children}</option>
+    ),
+  };
+});
 
 vi.mock("sonner", () => ({
   toast: {
@@ -116,6 +159,46 @@ const pipRecord: PmGovernanceRecord = {
   metadata: { closed_on: null },
 };
 
+const slaTypeZero = { judged: 0, on_time: 0, on_time_pct: null, breaches: 0 };
+
+const slaFixture: PmSlaResponse = {
+  business_today: "2026-12-21",
+  window_days: 30,
+  line_managers: [
+    {
+      id: 9,
+      on_time_pct: 88,
+      breaches: 1,
+      overdue_now: 0,
+      waiting: 3,
+      oldest_waiting_days: 2,
+      types: {
+        leave: { judged: 5, on_time: 4, on_time_pct: 80, breaches: 0 },
+        overtime: { judged: 2, on_time: 2, on_time_pct: 100, breaches: 0 },
+        standby: slaTypeZero,
+      },
+    },
+  ],
+  own_decisions: {
+    open: 2,
+    oldest_waiting_days: 4,
+    overdue_now: 1,
+    decided: 9,
+    on_time_pct: 88,
+    breaches: 1,
+    deadline_working_days: 3,
+  },
+  pending_leave_due: [],
+};
+
+const ticketsFixture: PmTicketsResponse = {
+  business_today: "2026-12-21",
+  from: "2026-11-22",
+  to: "2026-12-21",
+  line_managers: [{ id: 9, resolved: 12, sla_breaches: 1, employees_with_data: 3, team_size: 4 }],
+  employees: [],
+};
+
 const renderPage = () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -149,6 +232,24 @@ describe("PmScorecardPage", () => {
       truncated: false,
     });
     vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(restrictedRecord);
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue(slaFixture);
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue(ticketsFixture);
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
+      line_manager_id: 9,
+      business_today: "2026-12-21",
+      results: [
+        {
+          id: 21,
+          name: "Ana Member",
+          team_name: "Alpha",
+          seniority: null,
+          techs: [],
+          clients: [],
+          on_leave_today: false,
+          balance: null,
+        },
+      ],
+    });
   });
 
   it("does not export while the visible search is waiting to apply", async () => {
@@ -287,7 +388,7 @@ describe("PmScorecardPage", () => {
   it("renders factual overview KPIs without fabricated SLA labels and exports overview CSV", async () => {
     renderPage();
 
-    expect(await screen.findByText("Oldest waiting 3d")).toBeInTheDocument();
+    expect(await screen.findByText("Oldest pending")).toBeInTheDocument();
     expect(screen.getByText("Governance records")).toBeInTheDocument();
     expect(screen.queryByText("Shared governance records")).not.toBeInTheDocument();
     const signals = screen.getByRole("region", { name: "Needs attention" });
@@ -469,5 +570,252 @@ describe("PmScorecardPage", () => {
     expect(csv).toContain("follow_up");
     expect(csv).toContain("Shared");
     expect(csv).toContain("Restricted or unavailable");
+  });
+
+  const lmRow = (id: number, name: string, recordCount: number) => ({
+    id,
+    name,
+    team_name: "Alpha",
+    team_size: 3,
+    record_count: recordCount,
+    open_idle_count: 0,
+    unaddressed_absence_count: 0,
+    active_pip_count: 0,
+    awaiting_pip_count: 0,
+  });
+
+  const slaRowFor = (
+    id: number,
+    overrides: Partial<PmSlaResponse["line_managers"][number]> = {}
+  ): PmSlaResponse["line_managers"][number] => ({
+    id,
+    on_time_pct: null,
+    breaches: 0,
+    overdue_now: 0,
+    waiting: 0,
+    oldest_waiting_days: null,
+    types: { leave: slaTypeZero, overtime: slaTypeZero, standby: slaTypeZero },
+    ...overrides,
+  });
+
+  it("shows the your-decisions strip and per-manager SLA and ticket metrics", async () => {
+    vi.mocked(pmScorecardService.getOverview).mockResolvedValue({
+      ...overviewFixture,
+      line_managers: [lmRow(9, "Zed Manager", 5), lmRow(10, "Amy Manager", 3)],
+    });
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue({
+      ...slaFixture,
+      line_managers: [
+        slaRowFor(9, {
+          on_time_pct: 88,
+          breaches: 1,
+          waiting: 3,
+          oldest_waiting_days: 2,
+          types: {
+            leave: { judged: 5, on_time: 4, on_time_pct: 80, breaches: 0 },
+            overtime: { judged: 2, on_time: 2, on_time_pct: 100, breaches: 0 },
+            standby: slaTypeZero,
+          },
+        }),
+        slaRowFor(10),
+      ],
+    });
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
+      ...ticketsFixture,
+      line_managers: [
+        { id: 9, resolved: 12, sla_breaches: 1, employees_with_data: 3, team_size: 4 },
+        { id: 10, resolved: null, sla_breaches: null, employees_with_data: 0, team_size: 4 },
+      ],
+    });
+    renderPage();
+
+    const strip = await screen.findByRole("region", { name: "Your decisions" });
+    expect(await within(strip).findByText("Pending yours")).toBeInTheDocument();
+    expect(within(strip).getByText("4d")).toBeInTheDocument();
+    expect(within(strip).getByText("1 open now")).toBeInTheDocument();
+    expect(within(strip).getByText("88% on time")).toBeInTheDocument();
+    expect(
+      within(strip).getByText(/Line Manager leave only · due within 3 working days/)
+    ).toBeInTheDocument();
+
+    const table = await screen.findByRole("table");
+    // Default sort is most breaches first, so Zed Manager (1 breach) precedes Amy Manager.
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(within(rows[0]).getByRole("link")).toHaveTextContent("Zed Manager");
+    expect(within(rows[1]).getByRole("link")).toHaveTextContent("Amy Manager");
+    expect(within(table).getByText("Watch")).toBeInTheDocument();
+    expect(within(table).getByText("Leave 80% · Overtime 100% · Standby —")).toBeInTheDocument();
+    expect(within(table).getByText("oldest 2d")).toBeInTheDocument();
+    expect(within(table).getByText("No decisions")).toBeInTheDocument();
+    expect(within(table).getByText("No upload")).toBeInTheDocument();
+    expect(within(table).getByText("· 1 breach")).toBeInTheDocument();
+    // Three of four people uploaded: the total must not look complete.
+    expect(within(table).getByText("3 of 4 people uploaded")).toBeInTheDocument();
+  });
+
+  it("sorts nullable metric columns with nulls last in both directions", async () => {
+    vi.mocked(pmScorecardService.getOverview).mockResolvedValue({
+      ...overviewFixture,
+      line_managers: [
+        lmRow(9, "Zed Manager", 5),
+        lmRow(10, "Mid Manager", 3),
+        lmRow(11, "Amy Manager", 4),
+      ],
+    });
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue({
+      ...slaFixture,
+      line_managers: [
+        slaRowFor(9, { on_time_pct: 88, breaches: 0 }),
+        slaRowFor(10),
+        slaRowFor(11, { on_time_pct: 60, breaches: 0 }),
+      ],
+    });
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
+      ...ticketsFixture,
+      line_managers: [
+        { id: 9, resolved: 20, sla_breaches: 0, employees_with_data: 3, team_size: 4 },
+        { id: 10, resolved: null, sla_breaches: null, employees_with_data: 0, team_size: 4 },
+        { id: 11, resolved: 5, sla_breaches: null, employees_with_data: 2, team_size: 4 },
+      ],
+    });
+    renderPage();
+
+    const table = await screen.findByRole("table");
+    const rowNames = () =>
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => within(row).getByRole("link").textContent);
+
+    expect(within(table).getByText("· SLA unknown")).toBeInTheDocument();
+    const healthHeader = within(table).getByRole("columnheader", {
+      name: /Decision health/,
+    });
+    fireEvent.click(within(healthHeader).getByRole("button"));
+    expect(healthHeader).toHaveAttribute("aria-sort", "descending");
+    expect(rowNames()).toEqual(["Zed Manager", "Amy Manager", "Mid Manager"]);
+
+    fireEvent.click(within(healthHeader).getByRole("button"));
+    expect(healthHeader).toHaveAttribute("aria-sort", "ascending");
+    expect(rowNames()).toEqual(["Amy Manager", "Zed Manager", "Mid Manager"]);
+
+    const ticketsHeader = within(table).getByRole("columnheader", {
+      name: /Tickets 30d/,
+    });
+    fireEvent.click(within(ticketsHeader).getByRole("button"));
+    expect(rowNames()).toEqual(["Zed Manager", "Amy Manager", "Mid Manager"]);
+    fireEvent.click(within(ticketsHeader).getByRole("button"));
+    expect(rowNames()).toEqual(["Amy Manager", "Zed Manager", "Mid Manager"]);
+  });
+
+  it("keeps the page working and isolates SLA failures to their cells", async () => {
+    vi.mocked(pmMetricsService.getSla).mockRejectedValue(new Error("plugin disabled"));
+    renderPage();
+
+    const strip = await screen.findByRole("region", { name: "Your decisions" });
+    expect(await within(strip).findByText("Unavailable")).toBeInTheDocument();
+
+    const table = await screen.findByRole("table");
+    await waitFor(() =>
+      expect(within(table).getAllByText("Unavailable").length).toBeGreaterThanOrEqual(3)
+    );
+    // Tickets plugin still works.
+    expect(within(table).getByText("· 1 breach")).toBeInTheDocument();
+    expect(within(table).getByText("12")).toBeInTheDocument();
+
+    const callsBefore = vi.mocked(pmMetricsService.getSla).mock.calls.length;
+    fireEvent.click(within(strip).getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(vi.mocked(pmMetricsService.getSla).mock.calls.length).toBeGreaterThan(callsBefore)
+    );
+  });
+
+  it("keeps the page working and isolates ticket failures to their cells", async () => {
+    vi.mocked(pmMetricsService.getTickets).mockRejectedValue(new Error("plugin disabled"));
+    renderPage();
+
+    const table = await screen.findByRole("table");
+    await waitFor(() => expect(within(table).getAllByText("Unavailable").length).toBe(1));
+    expect(within(table).getByText("Watch")).toBeInTheDocument();
+    expect(within(table).getByText("88%")).toBeInTheDocument();
+    expect(within(table).queryByText("No upload")).not.toBeInTheDocument();
+  });
+
+  it("shows null-state copy for missing decisions and uploads", async () => {
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue({
+      ...slaFixture,
+      line_managers: [slaRowFor(9)],
+      own_decisions: {
+        open: 0,
+        oldest_waiting_days: null,
+        overdue_now: 0,
+        decided: 0,
+        on_time_pct: null,
+        breaches: 0,
+        deadline_working_days: 3,
+      },
+    });
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
+      ...ticketsFixture,
+      line_managers: [
+        { id: 9, resolved: null, sla_breaches: null, employees_with_data: 0, team_size: 4 },
+      ],
+    });
+    renderPage();
+
+    const strip = await screen.findByRole("region", { name: "Your decisions" });
+    expect(await within(strip).findByText("No decisions yet")).toBeInTheDocument();
+
+    const table = await screen.findByRole("table");
+    expect(await within(table).findByText("No decisions")).toBeInTheDocument();
+    expect(within(table).getByText("No upload")).toBeInTheDocument();
+    expect(within(table).queryByText("Watch")).not.toBeInTheDocument();
+  });
+
+  it("Reset status clears only the status filter and keeps the other filters", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "View records" }));
+    await screen.findByText(/Scoped to/i);
+
+    const typeSelect = screen
+      .getByLabelText("Record type filter")
+      .closest("select") as HTMLSelectElement;
+    fireEvent.change(typeSelect, { target: { value: "pip" } });
+
+    const periodSelect = screen
+      .getByLabelText("Period filter")
+      .closest("select") as HTMLSelectElement;
+    fireEvent.change(periodSelect, { target: { value: "last_30d" } });
+
+    fireEvent.change(screen.getByLabelText("Search governance records"), {
+      target: { value: "goals" },
+    });
+    await screen.findByText(/Active filters:.*Search: "goals"/i);
+
+    const statusSelect = screen
+      .getByLabelText("Status filter")
+      .closest("select") as HTMLSelectElement;
+    fireEvent.change(statusSelect, { target: { value: "awaiting_approval" } });
+    await screen.findByText(/Status: Awaiting approval/i);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset status" }));
+
+    await waitFor(() => {
+      const lastCall = vi.mocked(pmScorecardService.getRecords).mock.calls.at(-1)?.[0];
+      expect(lastCall).toEqual(
+        expect.objectContaining({
+          line_manager_id: 9,
+          type: "pip",
+          search: "goals",
+          page: 1,
+          page_size: 8,
+        })
+      );
+      expect(lastCall).not.toHaveProperty("status");
+      expect(lastCall).toHaveProperty("from");
+      expect(lastCall).toHaveProperty("to");
+    });
+    expect(screen.queryByRole("button", { name: "Reset status" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Scoped to/i)).toBeInTheDocument();
   });
 });

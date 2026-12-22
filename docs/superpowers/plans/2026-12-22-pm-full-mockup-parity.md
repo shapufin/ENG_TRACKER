@@ -15,7 +15,7 @@
 - [x] **P3 Tickets and hours split backend (G4, G5).** New `plugins/ticket_kpi/viewsets_pm.py`, `plugins/payroll/viewsets_pm.py`, `urls.py`, tests.
   Tickets: resolved and SLA breaches over 30 days, daily series per employee; a month without an import is null, closed tickets without a timestamp are counted and reported apart. Hours: day / evening / night / weekend-holiday from the month's banded rules, same period filter and owner rule as the workspace; no banded rules or calendar = unavailable; hours only.
   Tests: roles 403/404, no money key in the payload, cross-midnight, Saturday is a weekday, 'category' rule set, unimported month, split total equals the workspace total.
-- [ ] **P4 Scorecard page (G3, G5).** Split `PmScorecardPage.tsx` into `PmScorecardOverview.tsx` and `PmScorecardRecords.tsx`; `PmRecordDetailDrawer.tsx`.
+- [x] **P4 Scorecard page (G3, G5).** Split `PmScorecardPage.tsx` into `PmScorecardOverview.tsx` and `PmScorecardRecords.tsx`; `PmRecordDetailDrawer.tsx`.
   "Your decisions" strip, sortable table (decision health, waiting, breaches, tickets, trend, records), "Reset status only", person opens the employee drawer.
 - [ ] **P5 Leave (G1, G6).** `PmLineManagerDetailPage.tsx`, `PmLineManagerLeaveDrawer.tsx`, `PmDecisionTable.tsx`, new `PmLeaveBalanceHero.tsx`.
   Upcoming approved leave, balance hero with allowance, carry-over and projection, decisions inside the drawer, vacations list with days and balance, client coverage and seniority in overlaps, real due status.

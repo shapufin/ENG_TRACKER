@@ -26,6 +26,7 @@ def build_pm_tickets(scope) -> dict:
         imported[user_id].add(month)
 
     resolved, breached = defaultdict(lambda: defaultdict(int)), defaultdict(int)
+    judged = defaultdict(int)  # closed tickets whose export says whether the SLA was met
     window = (datetime.combine(first, time.min, tzinfo=tz), datetime.combine(today, time.max, tzinfo=tz))
     tickets = NormalizedTicket.objects.filter(batch__user_id__in=scope.member_ids, batch__is_overridden=False)
     for user_id, status, resolved_at, sla_breached in tickets.filter(resolved_at__range=window).values_list(
@@ -34,6 +35,7 @@ def build_pm_tickets(scope) -> dict:
         if status_group(status) == 'closed':
             resolved[user_id][resolved_at.astimezone(tz).date()] += 1
             breached[user_id] += int(sla_breached is True)
+            judged[user_id] += int(sla_breached is not None)
     # Closed tickets whose export had no closing time cannot be placed on a day.
     undated = defaultdict(int)
     for user_id, status in tickets.filter(resolved_at__isnull=True, batch__month__in=months).values_list(
@@ -44,10 +46,11 @@ def build_pm_tickets(scope) -> dict:
     employees = {}
     for user_id in sorted(scope.member_ids):
         known = bool(imported[user_id] or resolved[user_id])
+        sla_known = known and (judged[user_id] > 0 or not resolved[user_id])
         employees[user_id] = {
             'id': user_id,
             'resolved': sum(resolved[user_id].values()) if known else None,
-            'sla_breaches': breached[user_id] if known else None,
+            'sla_breaches': breached[user_id] if sla_known else None,
             'closed_without_date': undated[user_id] if known else None,
             'missing_months': [month.strftime('%Y-%m') for month in months if month not in imported[user_id]],
             'daily': [resolved[user_id].get(day, 0) for day in days] if known else None,
@@ -57,10 +60,11 @@ def build_pm_tickets(scope) -> dict:
     for lm_id in sorted(scope.line_manager_ids):
         team = [employees[user_id] for user_id in sorted(scope.members_by_lm.get(lm_id, ()))]
         known = [row for row in team if row['resolved'] is not None]
+        judged_rows = [row['sla_breaches'] for row in known if row['sla_breaches'] is not None]
         line_managers.append({
             'id': lm_id,
             'resolved': sum(row['resolved'] for row in known) if known else None,
-            'sla_breaches': sum(row['sla_breaches'] for row in known) if known else None,
+            'sla_breaches': sum(judged_rows) if judged_rows else None,
             'employees_with_data': len(known),
             'team_size': len(team),
         })

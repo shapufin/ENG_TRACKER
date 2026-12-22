@@ -17,6 +17,8 @@ import {
   pmScorecardService,
   type PmGovernanceRecord,
 } from "@/services/pmScorecardService";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
+import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
 
 const METADATA_LABELS: Record<string, string> = {
   idle_week: "Idle week",
@@ -43,6 +45,14 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
   });
 
   const resolved = detailQuery.data ?? record;
+  const canOpenPerson = resolved?.is_person_employee === true && resolved.person_id != null;
+  const personTeamQuery = useQuery({
+    queryKey: ["pm", "workspace", "line-managers", resolved?.line_manager_id, "team"],
+    queryFn: () => pmWorkspaceService.getLineManagerTeam(resolved!.line_manager_id),
+    enabled: open && canOpenPerson,
+  });
+  const personMember =
+    personTeamQuery.data?.results.find((member) => member.id === resolved?.person_id) ?? null;
   const metadataEntries = resolved
     ? Object.entries(resolved.metadata ?? {}).filter(
         ([key, value]) => Boolean(value) && key in METADATA_LABELS
@@ -96,7 +106,16 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
               </div>
               <div>
                 <dt className="text-muted-foreground text-xs uppercase">Relevant person</dt>
-                <dd className="text-foreground mt-0.5 font-medium">{resolved.person_name}</dd>
+                <dd className="text-foreground mt-0.5 font-medium">
+                  {canOpenPerson && personMember && personTeamQuery.data ? (
+                    <PmEmployeeDrawer
+                      member={personMember}
+                      today={personTeamQuery.data.business_today}
+                    />
+                  ) : (
+                    resolved.person_name
+                  )}
+                </dd>
               </div>
               {resolved.team_name && (
                 <div>

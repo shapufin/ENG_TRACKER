@@ -99,6 +99,14 @@ class PmTicketsTests(TestCase):
         team = data['line_managers'][0]
         self.assertEqual((team['resolved'], team['employees_with_data'], team['team_size']), (0, 1, 2))
 
+    def test_breaches_are_unknown_when_the_upload_has_no_sla_information(self):
+        batch = self._batch(self.emp, date(2026, 12, 1))
+        self._ticket(batch, date(2026, 12, 10))
+        team = self._get()['line_managers'][0]
+        self.assertEqual((team['resolved'], team['sla_breaches']), (1, None))
+        self._ticket(batch, date(2026, 12, 11), breached=False)
+        self.assertEqual(self._get()['line_managers'][0]['sla_breaches'], 0)
+
     def test_query_count_does_not_grow_with_the_team(self):
         self._ticket(self._batch(self.emp, date(2026, 12, 1)), date(2026, 12, 10))
         with CaptureQueriesContext(connection) as small:
