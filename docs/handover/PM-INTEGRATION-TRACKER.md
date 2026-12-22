@@ -64,6 +64,11 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
 
 ## 2a. Verified Data and Export Boundaries
 
+- Plugin endpoints for the PM pages (all bounded by `get_pm_scope`, `PluginEnabledMixin` only, gate `apps/users/pm_permissions.py`):
+  - `/api/plugins/engagement/pm/sla/`: deadlines, breaches and waiting per Line Manager, the PM's own decisions, due date per pending request.
+  - `/api/plugins/ticket_kpi/pm/tickets/`: closed tickets and SLA breaches over 30 days; no upload is `null`, `missing_months` names the gap, closed tickets without a closing time are counted in `closed_without_date`.
+  - `/api/plugins/payroll/pm/line-managers/{id}/overtime-bands/?month=`: approved overtime hours by day, evening, night, Sunday/holiday and untimed; `available: false` with a reason when the month has no banded rules or work calendar; never a wage, rate or amount.
+- The workspace ledger and the band split share one row filter, `apps/users/services/pm_hours.py`; do not copy it.
 - Overtime and standby hours are reported as approved and pending apart (screen, CSV, workbook); the average decision time counts only the paired Line Manager's own decisions; client counts in Team availability are people, not requests.
 
 - The PM detail overtime/standby tab calls `/users/pm-workspace/line-managers/{id}/overtime-standby/?month=YYYY-MM`; it is read-only and scoped to the current paired Line Manager's active team. CSVs are assembled in the browser. `?export=xlsx` returns an `.xlsx` workbook with `Summary`, `Team` and `Entries` sheets; adding `user_id` produces a single paired employee's workbook and returns 404 for an out-of-scope user. Workbook text is formula-safe. Neither export includes wages, descriptions, evidence, reference codes or rejection reasons. There is no finalization control in the PM workspace.

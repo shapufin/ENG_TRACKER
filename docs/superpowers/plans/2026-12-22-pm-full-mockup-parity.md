@@ -12,7 +12,7 @@
 - [x] **P2 SLA backend (F7, G3).** New `plugins/engagement/viewsets_pm.py` + test, `urls.py`.
   Per Line Manager, rolling 30 days: leave, overtime and standby on-time %, breaches, waiting, oldest, 14-day trend, due date per pending item. PM's own decisions: open, oldest, breaches, decided, on-time %, breach at 3 working days.
   `sla.deadline_for` for Line Managers; owner rule for overtime/standby only, leave has none; fall back to `created_at` when `submitted_at` is null. Tests: on time, late, pending past deadline, moved employee, null timestamp, no decisions gives null, constant query count, waiting equals the workspace count.
-- [ ] **P3 Tickets and hours split backend (G4, G5).** New `plugins/ticket_kpi/viewsets_pm.py`, `plugins/payroll/viewsets_pm.py`, `urls.py`, tests.
+- [x] **P3 Tickets and hours split backend (G4, G5).** New `plugins/ticket_kpi/viewsets_pm.py`, `plugins/payroll/viewsets_pm.py`, `urls.py`, tests.
   Tickets: resolved and SLA breaches over 30 days, daily series per employee; a month without an import is null, closed tickets without a timestamp are counted and reported apart. Hours: day / evening / night / weekend-holiday from the month's banded rules, same period filter and owner rule as the workspace; no banded rules or calendar = unavailable; hours only.
   Tests: roles 403/404, no money key in the payload, cross-midnight, Saturday is a weekday, 'category' rule set, unimported month, split total equals the workspace total.
 - [ ] **P4 Scorecard page (G3, G5).** Split `PmScorecardPage.tsx` into `PmScorecardOverview.tsx` and `PmScorecardRecords.tsx`; `PmRecordDetailDrawer.tsx`.

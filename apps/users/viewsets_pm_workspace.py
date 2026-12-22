@@ -32,7 +32,7 @@ from apps.standby.models import StandbyLog
 from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
-from .services.leader_ownership import leader_user_ids, owned_by_leader_q
+from .services.pm_hours import team_month_q
 from .pm_permissions import IsProjectManager
 from .services.pm_scope import get_pm_scope
 from .models import ApprovalPeriodCloseMember, TeamMembership, Tech
@@ -439,21 +439,6 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
 
         closed_at, closed_by_name = _team_period_close(period_start, member_ids)
 
-        period_q = (
-            Q(resolved_settlement_period__gte=period_start, resolved_settlement_period__lte=period_end)
-            | Q(
-                resolved_settlement_period__isnull=True,
-                requested_processing_period__gte=period_start,
-                requested_processing_period__lte=period_end,
-            )
-            | Q(
-                resolved_settlement_period__isnull=True,
-                requested_processing_period__isnull=True,
-                date__gte=period_start,
-                date__lte=period_end,
-            )
-        )
-
         entries: list[dict] = []
         summary = {
             **dict.fromkeys(HOUR_FIELDS, 0.0),
@@ -466,10 +451,9 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
         }
 
         if member_ids:
-            leaders = leader_user_ids()
-            owner_q = owned_by_leader_q(target_lm_id, leaders=leaders)
+            month_q = team_month_q(target_lm_id, member_ids, period_start, period_end)
             ot_rows = (
-                OvertimeLog.objects.filter(period_q, owner_q, user_id__in=member_ids)
+                OvertimeLog.objects.filter(month_q)
                 .select_related('user', 'client')
                 .order_by('-date', '-id')
             )
@@ -520,7 +504,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                         rollup['pending_count'] += 1
 
             sb_rows = (
-                StandbyLog.objects.filter(period_q, owner_q, user_id__in=member_ids)
+                StandbyLog.objects.filter(month_q)
                 .select_related('user')
                 .prefetch_related('clients')
                 .order_by('-date', '-id')
