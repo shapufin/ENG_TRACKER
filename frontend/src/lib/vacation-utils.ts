@@ -1,5 +1,6 @@
 import type { LeaveBalance, LeaveBalanceDetail, LeaveBalanceSummary } from "@/types";
 import type { VacationBalanceBreakdown, BalanceDetail } from "./vacation-types";
+import { currentBusinessYear } from "./date-format-utils";
 
 const toNum = (v: string | number | undefined | null): number => {
   if (v == null) return 0;
@@ -93,14 +94,22 @@ const buildBreakdown = (
 };
 
 export const deriveVacationBalanceFromBalances = (
-  balances?: LeaveBalance[] | null
+  balances?: LeaveBalance[] | null,
+  year: number = currentBusinessYear()
 ): VacationBalanceBreakdown | null => {
   if (!balances || balances.length === 0) return null;
   const vacationBalances = balances.filter((balance) => balance.leave_type === "vacation");
   if (!vacationBalances.length) return null;
 
-  const current = vacationBalances.find((balance) => !balance.is_carry_over);
-  const carry = vacationBalances.find((balance) => Boolean(balance.is_carry_over));
+  // Match the target business year (carry-over rows are stored under year - 1)
+  // so future-year rows returned first by `-year` ordering never shadow current data.
+  const current = vacationBalances.find(
+    (balance) => !balance.is_carry_over && balance.year === year
+  );
+  const carry = vacationBalances.find(
+    (balance) => Boolean(balance.is_carry_over) && balance.year === year - 1
+  );
+  if (!current && !carry) return null;
 
   return buildBreakdown(
     current ? toBalanceDetailFromBalance(current) : undefined,

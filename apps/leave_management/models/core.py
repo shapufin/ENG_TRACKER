@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -620,17 +620,33 @@ def recount_leave_on_holiday_delete(sender, instance, **kwargs):
         _recount_after_holiday_change({instance.date})
 
 
+@receiver(pre_save, sender='users.UserProfile')
+def capture_previous_hire_date(sender, instance, **kwargs):
+    """Capture previous hire_date so post_save only syncs accrual_start_date on change."""
+    if kwargs.get('raw') or not instance.pk:
+        return
+    update_fields = kwargs.get('update_fields')
+    if update_fields is not None and 'hire_date' not in update_fields:
+        return
+    instance._previous_hire_date = (
+        sender.objects.filter(pk=instance.pk).values_list('hire_date', flat=True).first()
+    )
+
+
 @receiver(post_save, sender='users.UserProfile')
 def auto_create_leave_balance(sender, instance, created, **kwargs):
-    """Auto-create current year leave balance when hire_date is set."""
+    """Auto-create current year leave balance when hire_date is set,
+    and keep its accrual_start_date in sync when hire_date changes."""
     if kwargs.get('raw'):
         return
     if not instance.hire_date:
         return
     year = timezone.now().year
     user = instance.user
-    # Only create if no current year leave balance exists
-    if not LeaveBalance.objects.filter(user=user, leave_type='vacation', year=year).exists():
+    existing = LeaveBalance.objects.filter(
+        user=user, leave_type='vacation', year=year, is_carry_over=False
+    )
+    if not existing.exists():
         settings, _ = GlobalSettings.objects.get_or_create(pk=1)
         LeaveBalance.objects.create(
             user=user,
@@ -639,3 +655,12 @@ def auto_create_leave_balance(sender, instance, created, **kwargs):
             total_days=settings.default_yearly_leave_days,
             accrual_start_date=instance.hire_date,
         )
+        return
+    update_fields = kwargs.get('update_fields')
+    if not created and (update_fields is None or 'hire_date' in update_fields):
+        prev_hire_date = getattr(instance, '_previous_hire_date', None)
+        if prev_hire_date != instance.hire_date:
+            existing.exclude(accrual_start_date=instance.hire_date).update(
+                accrual_start_date=instance.hire_date,
+                updated_at=timezone.now(),
+            )
