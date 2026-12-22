@@ -333,8 +333,10 @@ from datetime import time as _time  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 
 from apps.overtime.models import Client as OvertimeClient, OvertimeLog  # noqa: E402
+from apps.dashboard.models.calendar import PublicHoliday  # noqa: E402
+from django.core.exceptions import ValidationError  # noqa: E402
 from plugins.payroll.models import (  # noqa: E402
-    PayrollConfiguration, PayrollRun, PayrollRunEntry, WageAssignment,
+    PayrollConfiguration, PayrollRun, PayrollRunEntry, PayrollWorkCalendar, PayrollWorkday, WageAssignment,
 )
 from plugins.payroll.services.payroll_service import finalize_run, generate_draft_run  # noqa: E402
 
@@ -395,6 +397,58 @@ class BandedRunPersistenceTests(TestCase):
         self.assertEqual(entries.count(), 2)
         total = sum(e.overtime_amount for e in entries)
         self.assertEqual(total.quantize(Decimal('0.01')), run.lines.get().overtime_amount)
+
+    def _night_shift(self, day):
+        """22:00-02:00, four paid hours: two before midnight, two after."""
+        OvertimeLog.objects.create(
+            user=self.employee, client=self.client_obj, date=day, start_time=_time(22), end_time=_time(2),
+            hours=4, requested_processing_period=date(2026, 12, 1), status='approved',
+        )
+
+    def _mark_holiday(self, day, mirrored=True):
+        PublicHoliday.objects.bulk_create([PublicHoliday(name='Holiday', date=day)])
+        if mirrored:
+            calendar, _ = PayrollWorkCalendar.objects.get_or_create(
+                country=PayrollConfiguration.get_singleton().country, year=day.year, defaults={'is_active': True},
+            )
+            PayrollWorkday.objects.update_or_create(
+                calendar=calendar, date=day,
+                defaults={'is_holiday': True, 'is_working_day': False, 'standard_hours': Decimal('0')},
+            )
+
+    def _december_bands(self):
+        line = self._generate(self.banded, month=12).lines.get()
+        return {c['code']: Decimal(c['hours']) for c in line.overtime_breakdown['categories']}
+
+    def test_hours_after_midnight_on_a_holiday_get_the_holiday_rate(self):
+        # Nobody has an entry dated 25 December: the holiday must still be found.
+        self._mark_holiday(date(2026, 12, 25))
+        self._night_shift(date(2026, 12, 24))
+        self.assertEqual(self._december_bands(), {'ot_night': Decimal('2'), 'wh_ot_night': Decimal('2')})
+
+    def test_new_year_uses_the_next_years_calendar(self):
+        self._mark_holiday(date(2027, 1, 1))
+        self._night_shift(date(2026, 12, 31))
+        self.assertEqual(self._december_bands(), {'ot_night': Decimal('2'), 'wh_ot_night': Decimal('2')})
+
+    def test_an_unmarked_holiday_after_midnight_refuses_the_draft(self):
+        self._mark_holiday(date(2027, 1, 1), mirrored=False)
+        self._night_shift(date(2026, 12, 31))
+        with self.assertRaisesMessage(ValidationError, '2027-01-01'):
+            self._generate(self.banded, month=12)
+
+    def test_category_pricing_is_not_blocked_by_the_next_days_holiday(self):
+        self._mark_holiday(date(2027, 1, 1), mirrored=False)
+        self._night_shift(date(2026, 12, 31))
+        self.assertEqual(self._generate(self.legacy, month=12).lines.count(), 1)
+
+    def test_a_shift_that_ends_before_midnight_ignores_the_next_days_holiday(self):
+        self._mark_holiday(date(2027, 1, 1), mirrored=False)
+        OvertimeLog.objects.create(
+            user=self.employee, client=self.client_obj, date=date(2026, 12, 31), start_time=_time(22),
+            end_time=_time(0), hours=2, requested_processing_period=date(2026, 12, 1), status='approved',
+        )
+        self.assertEqual(self._december_bands(), {'ot_night': Decimal('2')})
 
     def test_finalize_freezes_the_same_amounts(self):
         run = self._generate(self.banded)
