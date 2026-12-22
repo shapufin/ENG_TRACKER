@@ -578,3 +578,71 @@ class OneOnOneSkip(models.Model):
 
     def __str__(self):
         return f'Skipped 1-on-1 {self.slot_date}'
+
+
+class MeetingPlan(models.Model):
+    """A Line Manager's recurring squad meeting or Manager meeting.
+
+    Like ``OneOnOnePlan``: configuration only. It never creates a ``Meeting``; the due slot
+    is computed (``meeting_plans.next_slots``) and the leader logs it or skips it.
+    """
+    MEETING_TYPE_CHOICES = [('tl_sync', 'Manager meeting'), ('team_meeting', 'Squad meeting')]
+
+    leader = models.ForeignKey(User, on_delete=models.CASCADE, related_name='meeting_plans')
+    meeting_type = models.CharField(max_length=20, choices=MEETING_TYPE_CHOICES)
+    team = models.ForeignKey(Team, null=True, blank=True, on_delete=models.CASCADE, related_name='meeting_plans')
+    counterparty = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.CASCADE, related_name='meeting_plans_as_counterparty',
+    )
+    cadence = models.CharField(max_length=20, choices=OneOnOnePlan.CADENCE_CHOICES)
+    cadence_day_of_week = models.PositiveSmallIntegerField(null=True, blank=True)
+    cadence_nth_week = models.SmallIntegerField(null=True, blank=True)
+    effective_from = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'tl_scorecard_meeting_plans'
+        ordering = ['meeting_type', 'id']
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(meeting_type='team_meeting', team__isnull=False, counterparty__isnull=True)
+                    | models.Q(meeting_type='tl_sync', team__isnull=True, counterparty__isnull=False)
+                ),
+                name='meeting_plan_one_target',
+            ),
+            models.UniqueConstraint(
+                fields=['leader', 'team'], condition=models.Q(meeting_type='team_meeting'),
+                name='unique_squad_meeting_plan',
+            ),
+            models.UniqueConstraint(
+                fields=['leader', 'counterparty'], condition=models.Q(meeting_type='tl_sync'),
+                name='unique_manager_meeting_plan',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.get_meeting_type_display()} plan of {self.leader_id} ({self.cadence})'
+
+
+class MeetingPlanSkip(models.Model):
+    """A due squad or Manager meeting the leader chose not to hold, with the reason.
+
+    History: it survives its plan, and the team or Manager it was with. It is not a held
+    meeting and never counts toward a KPI.
+    """
+    leader = models.ForeignKey(User, on_delete=models.CASCADE, related_name='meeting_plan_skips')
+    meeting_type = models.CharField(max_length=20, choices=MeetingPlan.MEETING_TYPE_CHOICES)
+    team = models.ForeignKey(Team, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    counterparty = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    slot_date = models.DateField()
+    reason = models.TextField()
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'tl_scorecard_meeting_plan_skips'
+        ordering = ['-slot_date', '-id']
+
+    def __str__(self):
+        return f'Skipped {self.meeting_type} {self.slot_date}'

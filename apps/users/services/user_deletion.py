@@ -35,6 +35,7 @@ HOUSEKEEPING_MODELS = frozenset({
     'users.UserMFA',
     'users.WebAuthnChallenge',
     'users.WebAuthnCredential',
+    'tl_scorecard.MeetingPlan',  # a schedule, not history; skips are kept
     'tl_scorecard.OneOnOnePlan',  # a schedule, not history; skips are kept
     'users.UserProfile',
 })

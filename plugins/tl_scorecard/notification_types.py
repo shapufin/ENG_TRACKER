@@ -542,3 +542,31 @@ class OneOnOneDue(NotificationType):
     def dedupe_key(self, context, user):
         year, week, _ = context['today'].isocalendar()
         return f'one-on-one-due:{user.id}:{year}-{week}'
+
+
+class PlannedMeetingDue(NotificationType):
+    """A Line Manager's recurring squad or Manager meetings are due or overdue."""
+    event_type = 'scorecard_planned_meeting_due'
+    label = 'Squad and Manager meetings due'
+    description = (
+        'Sent to a Line Manager when a recurring squad meeting or Manager meeting is due or overdue, '
+        'at most once a week.'
+    )
+    category = 'team'
+    notification_type = 'info'
+    push_by_default = False
+    link = '/tl-scorecard?tab=team'
+
+    def recipients(self, context):
+        return User.objects.filter(id=context['leader_id'], is_active=True)
+
+    def title(self, context):
+        return 'Meetings due'
+
+    def message(self, context):
+        count = context['count']
+        return f'{count} planned meeting{"" if count == 1 else "s"} {"is" if count == 1 else "are"} due. Log or skip each one.'
+
+    def dedupe_key(self, context, user):
+        year, week, _ = context['today'].isocalendar()
+        return f'planned-meeting-due:{user.id}:{year}-{week}'
