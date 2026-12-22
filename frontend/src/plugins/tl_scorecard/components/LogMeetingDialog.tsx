@@ -14,8 +14,10 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import { userService } from "@/services/userService";
 import type { Meeting, MeetingKind } from "../types/tlScorecard";
+import { tlScorecardService } from "../services/tlScorecardService";
 import { OptionSelect, type SelectOption } from "./MemberSelectField";
 
 type MeetingType = MeetingKind;
@@ -31,6 +33,7 @@ interface LogMeetingDialogProps {
     notes: string;
     reference_url?: string;
     onboarding_discussed?: boolean;
+    pm_note?: string;
   }) => Promise<void>;
   /** In edit mode type, counterparty and team are fixed; `onCreate` receives the edited values. */
   mode?: "create" | "edit";
@@ -39,7 +42,7 @@ interface LogMeetingDialogProps {
   prefill?: { counterparty: number; occurredOn?: string };
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => currentBusinessDateISO();
 
 export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
   open,
@@ -70,13 +73,43 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
   const [onboardingDiscussed, setOnboardingDiscussed] = useState<boolean>(
     initial?.onboarding_discussed ?? false
   );
+  const [pmNote, setPmNote] = useState(initial?.pm_note ?? "");
+  const [pmName, setPmName] = useState<string | null>(null);
+  const [pmLoaded, setPmLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const needsCounterparty = meetingType === "one_on_one" || meetingType === "tl_sync";
   const needsTeam = meetingType === "team_meeting";
   const teams = user?.teams ?? [];
 
-  // A one-on-one is with someone on your team; a TL sync is with an Italy team leader.
+  // A staff member editing someone else's meeting never sees or sends pm_note.
+  const isOtherOrganizer =
+    isEdit && initial != null && (user?.id == null || initial.organizer !== user.id);
+
+  // The PM note only exists when a Project Manager is paired with this Line Manager.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => tlScorecardService.getMyProjectManager())
+      .then((result) => {
+        if (!cancelled) setPmName(result?.name?.trim() || null);
+      })
+      .catch(() => {
+        if (!cancelled) setPmName(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPmLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  const showPmNote = !isOtherOrganizer && Boolean(pmName);
+  const readOnlyPmNote = pmLoaded && !showPmNote && isEdit && Boolean(initial?.pm_note?.trim());
+
+  // A one-on-one is with someone on your team; a Manager meeting is with a Manager.
   useEffect(() => {
     if (!open || isEdit || !needsCounterparty) return;
     let cancelled = false;
@@ -126,12 +159,14 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
         notes,
         reference_url: referenceUrl.trim(),
         onboarding_discussed: meetingType === "one_on_one" ? onboardingDiscussed : false,
+        ...(showPmNote ? { pm_note: pmNote } : {}),
       });
       if (!isEdit) {
         setNotes("");
         setCounterpartyId(null);
         setReferenceUrl("");
         setOnboardingDiscussed(false);
+        setPmNote("");
       }
       onOpenChange(false);
     } catch {
@@ -146,7 +181,7 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
       open={open}
       onOpenChange={onOpenChange}
       title={isEdit ? "Edit meeting" : "Log a meeting"}
-      description="Logs a 1-on-1 (individual meeting), TL sync or team meeting — private notes stay visible only to you and staff."
+      description="Logs a 1-on-1 (individual meeting), Manager meeting or squad meeting — private notes stay visible only to you and staff."
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
       submitLabel={isEdit ? "Save changes" : "Log meeting"}
@@ -189,8 +224,8 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="one_on_one">1-on-1 (Individual meeting)</SelectItem>
-                  <SelectItem value="tl_sync">TL sync (Technical Lead in Italy)</SelectItem>
-                  <SelectItem value="team_meeting">Team meeting</SelectItem>
+                  <SelectItem value="tl_sync">Manager meeting</SelectItem>
+                  <SelectItem value="team_meeting">Squad meeting</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -198,16 +233,14 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
             {needsCounterparty && (
               <div className="space-y-2">
                 <FieldLabel htmlFor="meeting-counterparty" required>
-                  {meetingType === "one_on_one" ? "Team member" : "Italy team leader"}
+                  {meetingType === "one_on_one" ? "Team member" : "Manager"}
                 </FieldLabel>
                 <OptionSelect
                   id="meeting-counterparty"
                   value={counterpartyId}
                   options={options}
                   placeholder={
-                    meetingType === "one_on_one"
-                      ? "Select a team member..."
-                      : "Select a team leader..."
+                    meetingType === "one_on_one" ? "Select a team member..." : "Select a Manager..."
                   }
                   onChange={setCounterpartyId}
                 />
@@ -235,7 +268,7 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
             )}
             {needsTeam && teams.length === 0 && (
               <p role="alert" className="text-tone-danger-text text-xs">
-                You are not assigned to a team, so a team meeting cannot be logged.
+                You are not assigned to a team, so a squad meeting cannot be logged.
               </p>
             )}
           </>
@@ -282,6 +315,37 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
             rows={3}
           />
         </div>
+
+        {showPmNote && (
+          <div className="space-y-2">
+            <FieldLabel htmlFor="meeting-pm-note">Note for your Project Manager</FieldLabel>
+            <Textarea
+              id="meeting-pm-note"
+              value={pmNote}
+              onChange={(e) => setPmNote(e.target.value)}
+              rows={2}
+            />
+            <p className="text-muted-foreground text-xs">
+              Shared with {pmName} when you save. Nobody else sees it except administrators.
+            </p>
+          </div>
+        )}
+
+        {readOnlyPmNote && (
+          <div className="space-y-2">
+            <FieldLabel htmlFor="meeting-pm-note-readonly">
+              Note for your Project Manager
+            </FieldLabel>
+            <Textarea
+              id="meeting-pm-note-readonly"
+              value={initial?.pm_note ?? ""}
+              readOnly
+              disabled
+              rows={2}
+            />
+            <p className="text-muted-foreground text-xs">This note cannot be changed here.</p>
+          </div>
+        )}
 
         <div className="space-y-2">
           <FieldLabel htmlFor="meeting-reference">Reference link</FieldLabel>

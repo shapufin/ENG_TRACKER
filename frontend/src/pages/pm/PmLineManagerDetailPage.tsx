@@ -306,6 +306,7 @@ export function PmLineManagerDetailPage() {
                   <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
                     Latest shared note ·{" "}
                     <span className="text-foreground font-semibold normal-case">
+                      {latestSharedNote.pm_note?.trim() ? "Note for you" : "Shared summary"} ·{" "}
                       {latestSharedNote.title}
                     </span>{" "}
                     <span className="font-mono normal-case tabular-nums">
@@ -313,7 +314,7 @@ export function PmLineManagerDetailPage() {
                     </span>
                   </p>
                   <p className="text-foreground mt-0.5 truncate text-xs">
-                    {latestSharedNote.shared_summary}
+                    {latestSharedNote.pm_note?.trim() || latestSharedNote.shared_summary}
                   </p>
                 </div>
               </div>

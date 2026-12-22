@@ -46,8 +46,8 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     tracked_fields = ('occurred_on', 'shared_summary', 'shared_at')
     MEETING_TYPE_CHOICES = [
         ('one_on_one', 'One-on-one'),
-        ('tl_sync', 'TL Sync'),
-        ('team_meeting', 'Team Meeting'),
+        ('tl_sync', 'Manager meeting'),
+        ('team_meeting', 'Squad meeting'),
     ]
 
     meeting_type = models.CharField(max_length=20, choices=MEETING_TYPE_CHOICES)

@@ -129,7 +129,14 @@ export const tlScorecardService = {
     notes: string;
     reference_url?: string;
     onboarding_discussed?: boolean;
+    pm_note?: string;
   }) => api.post(`${BASE}/meetings/`, data),
+
+  /** The caller's own Project Manager, or null when none is paired. */
+  getMyProjectManager: () =>
+    api
+      .get<{ name: string | null }>(`${BASE}/meetings/project-manager/`)
+      .then((response) => response.data),
 
   createIdleFlag: (data: {
     employee: number;

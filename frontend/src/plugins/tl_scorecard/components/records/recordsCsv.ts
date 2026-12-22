@@ -10,6 +10,7 @@ export const RECORDS_CSV_COLUMNS = [
   "Focus",
   "State",
   "Onboarding discussed",
+  "Note for PM",
 ] as const;
 
 /** Excel/Sheets run a cell starting with these as a formula; prefix `'` so free text stays text. */
@@ -28,6 +29,7 @@ export const recordsToCsv = (config: KindConfig<RecordRow>, rows: RecordRow[]): 
   for (const row of rows) {
     const onboardingValue =
       config.key === "meetings" ? ((row as Meeting).onboarding_discussed ? "Yes" : "No") : "";
+    const pmNote = config.key === "meetings" ? ((row as Meeting).pm_note ?? "") : "";
     lines.push(
       [
         String(row.id),
@@ -38,6 +40,7 @@ export const recordsToCsv = (config: KindConfig<RecordRow>, rows: RecordRow[]): 
           config.focus(row) ?? "",
           config.state(row).label,
           onboardingValue,
+          pmNote,
         ].map(neutralise),
       ]
         .map(escape)

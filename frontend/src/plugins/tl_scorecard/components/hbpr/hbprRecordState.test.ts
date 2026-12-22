@@ -4,8 +4,8 @@ import { hbprRecordState } from "./hbprRecordState";
 
 describe("hbprRecordState", () => {
   it.each([
-    ["meetings", "team_meeting", "Team meeting", "neutral"],
-    ["meetings", "tl_sync", "TL sync", "info"],
+    ["meetings", "team_meeting", "Squad meeting", "neutral"],
+    ["meetings", "tl_sync", "Manager meeting", "info"],
     ["idle-flags", "open", "Open", "warning"],
     ["idle-flags", "resolved", "Resolved", "success"],
     ["absences", "addressed", "Addressed", "success"],

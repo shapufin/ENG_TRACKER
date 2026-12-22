@@ -25,9 +25,9 @@ export const hbprRecordState = (
 ): HbprRecordBadge => {
   switch (resource) {
     case "meetings":
-      if (status === "tl_sync") return { label: "TL sync", tone: "info", icon: CircleDot };
+      if (status === "tl_sync") return { label: "Manager meeting", tone: "info", icon: CircleDot };
       if (status === "team_meeting")
-        return { label: "Team meeting", tone: "neutral", icon: CircleDot };
+        return { label: "Squad meeting", tone: "neutral", icon: CircleDot };
       return { label: humanize(status), tone: "neutral", icon: CircleDot };
     case "idle-flags":
       return status === "resolved"

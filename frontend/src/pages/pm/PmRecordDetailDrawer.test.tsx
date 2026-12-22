@@ -121,4 +121,59 @@ describe("PmRecordDetailDrawer person link", () => {
     expect(pmWorkspaceService.getLineManagerTeam).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Ana Member" })).not.toBeInTheDocument();
   });
+
+  it("shows a note for the PM first, then the shared summary", async () => {
+    const record = {
+      ...personRecord,
+      pm_note: "Please look at the goals.",
+      shared_summary: "Weekly sync notes.",
+    };
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(record);
+    renderDrawer(record);
+
+    const note = await screen.findByText("Note for you");
+    expect(screen.getByText("Please look at the goals.")).toBeInTheDocument();
+    expect(screen.getByText("Weekly sync notes.")).toBeInTheDocument();
+    const summary = screen.getByText("Shared summary");
+    expect(note.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows only the shared summary when there is no PM note", async () => {
+    const record = { ...personRecord, pm_note: null };
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(record);
+    renderDrawer(record);
+
+    expect(await screen.findByText("Weekly sync notes.")).toBeInTheDocument();
+    expect(screen.queryByText("Note for you")).not.toBeInTheDocument();
+  });
+
+  it("shows only the PM note when no summary was shared", async () => {
+    const record = {
+      ...personRecord,
+      pm_note: "Only the PM note.",
+      shared_summary: null,
+    };
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(record);
+    renderDrawer(record);
+
+    expect(await screen.findByText("Only the PM note.")).toBeInTheDocument();
+    expect(screen.getByText("Summary restricted or unavailable")).toBeInTheDocument();
+  });
+
+  it("explains that a squad summary is never shared with PMs", async () => {
+    const record = {
+      ...personRecord,
+      subtype: "team_meeting",
+      pm_note: "Squad context.",
+      shared_summary: null,
+    };
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(record);
+    renderDrawer(record);
+
+    expect(await screen.findByText("Squad context.")).toBeInTheDocument();
+    expect(
+      screen.getByText("The squad summary is not shared with Project Managers.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Summary restricted or unavailable")).not.toBeInTheDocument();
+  });
 });

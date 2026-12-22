@@ -1,14 +1,15 @@
 import React, { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import { EditRecordDialog } from "./EditRecordDialog";
 import { errorMessage } from "./errorMessage";
 import { LogIdleStatusUpdateDialog } from "./LogIdleStatusUpdateDialog";
+import { meetingShareCopy } from "./meetingShareCopy";
 import { NoteActionDialog } from "./NoteActionDialog";
 import { RecordDetailDialog } from "./RecordDetailDialog";
-import type { IdleFlag } from "../../types/tlScorecard";
+import type { IdleFlag, Meeting } from "../../types/tlScorecard";
 import type { KindConfig, RecordActionId, RecordRow, Viewer } from "./recordKinds";
 
 interface NoteAction {
@@ -30,11 +31,11 @@ const NOTE_ACTIONS: Partial<Record<RecordActionId, NoteAction>> = {
     call: (id, note) => tlScorecardService.shareMeeting(id, note),
   },
   reject: {
-    title: "Return PIP to the team leader",
+    title: "Return PIP to the Line Manager",
     fieldLabel: "Reason",
     submitLabel: "Return PIP",
     required: true,
-    success: "PIP returned to the team leader",
+    success: "PIP returned to the Line Manager",
     call: (id, note) => tlScorecardService.rejectPIPRecord(id, note),
   },
   cancel: {
@@ -88,6 +89,19 @@ export const useRecordActions = (viewer: Viewer) => {
   const [pending, setPending] = useState<Pending | null>(null);
   const [detail, setDetail] = useState<Pick<Pending, "config" | "record"> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Sharing a meeting summary needs the paired PM's name for the helper text.
+  const shareRecord = pending?.action === "share" ? (pending.record as Meeting) : null;
+  const pmQuery = useQuery({
+    queryKey: ["tl-scorecard", "my-project-manager"],
+    queryFn: () => tlScorecardService.getMyProjectManager(),
+    enabled: shareRecord !== null,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+  const shareCopy = shareRecord
+    ? meetingShareCopy(shareRecord, pmQuery.data ? pmQuery.data.name?.trim() || null : undefined)
+    : null;
 
   const perform = async (fn: () => Promise<unknown>, success: string) => {
     try {
@@ -199,7 +213,8 @@ export const useRecordActions = (viewer: Viewer) => {
           onOpenChange={(open) => !open && close()}
           title={noteAction.title}
           description={pending.config.title(pending.record)}
-          fieldLabel={noteAction.fieldLabel}
+          fieldLabel={shareCopy?.fieldLabel ?? noteAction.fieldLabel}
+          helper={shareCopy?.helper}
           submitLabel={noteAction.submitLabel}
           required={noteAction.required}
           onSubmit={(note) =>

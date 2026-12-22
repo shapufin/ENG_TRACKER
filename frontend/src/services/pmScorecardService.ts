@@ -49,6 +49,8 @@ export interface PmGovernanceRecord {
   team_name: string | null;
   decision_owner: string | null;
   shared_summary: string | null;
+  /** The Line Manager's note for their paired Project Manager. */
+  pm_note?: string | null;
   metadata: Record<string, string | null | undefined>;
 }
 
@@ -158,6 +160,7 @@ export function buildScorecardRecordsCsv(rows: PmGovernanceRecord[]): string {
     "Decision Owner",
     "Summary visibility",
     "Shared Summary",
+    "Note for PM",
   ];
   const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
@@ -174,6 +177,7 @@ export function buildScorecardRecordsCsv(rows: PmGovernanceRecord[]): string {
         row.decision_owner ?? "",
         row.shared_summary ? "Shared" : "Restricted or unavailable",
         row.shared_summary ?? "Summary restricted or unavailable",
+        row.pm_note ?? "",
       ]
         .map(csvCell)
         .join(",")

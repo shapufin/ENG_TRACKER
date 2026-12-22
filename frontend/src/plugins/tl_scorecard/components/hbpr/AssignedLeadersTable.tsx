@@ -175,7 +175,7 @@ export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ lead
             <span className="bg-tone-success-text h-1.5 w-1.5 rounded-full" aria-hidden="true" />
           </h2>
           <span className="text-muted-foreground text-xs">
-            {plural(leaders.length, "team leader", "team leaders")}
+            {plural(leaders.length, "Line Manager", "Line Managers")}
           </span>
         </div>
         <DataTable

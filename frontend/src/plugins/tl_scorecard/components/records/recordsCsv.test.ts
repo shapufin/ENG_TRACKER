@@ -84,4 +84,12 @@ describe("recordsToCsv", () => {
     // Non-meeting kind leaves the cell empty
     expect(lines[1].endsWith(",")).toBe(true);
   });
+
+  it("adds the organizer's note for the Project Manager as its own safe column", () => {
+    const csv = recordsToCsv(byKey("meetings"), [
+      { id: 1, occurred_on: "2026-12-18", meeting_type: "one_on_one", pm_note: "=1+1" } as never,
+    ]);
+    expect(RECORDS_CSV_COLUMNS).toContain("Note for PM");
+    expect(csv).toContain("'=1+1");
+  });
 });

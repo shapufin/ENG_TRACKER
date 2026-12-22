@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { SearchX } from "lucide-react";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -6,26 +6,44 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { SearchField } from "@/components/ui/SearchField";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { avatarSeed } from "../avatarSeed";
-import type { MyNextOneOnOne, MyOneOnOne } from "../../types/myRecords";
+import type { MyNextOneOnOne } from "../../types/myRecords";
 
-const matches = (o: MyOneOnOne, q: string) =>
-  [o.summary, o.with_name, o.occurred_on, formatDateDDMMYYYY(o.occurred_on)].some((v) =>
-    v.toLowerCase().includes(q)
-  );
+/** The fields every shared-meeting timeline entry has in common. */
+export interface TimelineEntry {
+  id: number;
+  occurred_on: string;
+  with_name: string;
+  summary: string;
+  /** Squad meetings name the squad they were held with. */
+  team_name?: string;
+}
+
+const matches = (entry: TimelineEntry, q: string) =>
+  [
+    entry.summary,
+    entry.with_name,
+    entry.team_name ?? "",
+    entry.occurred_on,
+    formatDateDDMMYYYY(entry.occurred_on),
+  ].some((v) => v.toLowerCase().includes(q));
 
 export const OneOnOneTimeline: React.FC<{
-  items: MyOneOnOne[];
+  items: TimelineEntry[];
   next?: MyNextOneOnOne | null;
-}> = ({ items, next = null }) => {
+  /** Section heading; defaults to the 1-on-1 list. */
+  title?: string;
+  emptyText?: string;
+}> = ({ items, next = null, title = "1-on-1s", emptyText }) => {
   const [query, setQuery] = useState("");
+  const headingId = useId();
   const q = query.trim().toLowerCase();
   const sorted = [...items]
     .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))
     .filter((o) => !q || matches(o, q));
   return (
-    <section aria-labelledby="my-121-heading" className="space-y-3">
-      <h2 id="my-121-heading" className="text-lg font-semibold">
-        1-on-1s
+    <section aria-labelledby={headingId} className="space-y-3">
+      <h2 id={headingId} className="text-lg font-semibold">
+        {title}
       </h2>
       {next && (
         <p
@@ -41,12 +59,12 @@ export const OneOnOneTimeline: React.FC<{
       )}
       {items.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          Summaries your team leader shares will appear here.
+          {emptyText ?? "Summaries your Line Manager shares will appear here."}
         </p>
       ) : (
         <>
           <SearchField
-            aria-label="Search 1-on-1s"
+            aria-label={`Search ${title}`}
             placeholder="Search by keyword or date"
             value={query}
             onChange={setQuery}
@@ -54,7 +72,7 @@ export const OneOnOneTimeline: React.FC<{
           {sorted.length === 0 ? (
             <EmptyState
               icon={SearchX}
-              title="No 1-on-1s match"
+              title={`No ${title.toLowerCase()} match`}
               description="Try another keyword or date."
               className="py-8"
             />
@@ -69,6 +87,9 @@ export const OneOnOneTimeline: React.FC<{
                     <p className="text-sm font-medium">
                       <time dateTime={o.occurred_on}>{formatDateDDMMYYYY(o.occurred_on)}</time>
                       <span className="text-muted-foreground font-normal"> with {o.with_name}</span>
+                      {o.team_name && (
+                        <span className="text-muted-foreground font-normal"> · {o.team_name}</span>
+                      )}
                     </p>
                     <p className="text-sm break-words whitespace-pre-wrap">{o.summary}</p>
                   </GlassCard>

@@ -423,6 +423,9 @@ describe("PmScorecardPage", () => {
     expect(
       await screen.findByText(/Active filters: Type: PIP · Status: Awaiting approval/i)
     ).toBeInTheDocument();
+    // A shared summary must not hide what the PIP is waiting for.
+    expect((await screen.findAllByText("Awaiting approval")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Shared")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Status filter")).toBeInTheDocument();
   });
 
@@ -570,6 +573,12 @@ describe("PmScorecardPage", () => {
     expect(csv).toContain("follow_up");
     expect(csv).toContain("Shared");
     expect(csv).toContain("Restricted or unavailable");
+  });
+
+  it("includes the PM note in governance exports", () => {
+    const csv = buildScorecardRecordsCsv([{ ...pipRecord, pm_note: "Note for the PM" }]);
+    expect(csv).toContain("Note for PM");
+    expect(csv).toContain("Note for the PM");
   });
 
   const lmRow = (id: number, name: string, recordCount: number) => ({

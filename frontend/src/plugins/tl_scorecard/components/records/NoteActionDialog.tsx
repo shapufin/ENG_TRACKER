@@ -9,6 +9,8 @@ interface NoteActionDialogProps {
   title: string;
   description?: string;
   fieldLabel: string;
+  /** Optional second line under the field (who reads a shared summary). */
+  helper?: string;
   submitLabel: string;
   required: boolean;
   onSubmit: (note: string) => Promise<void>;
@@ -21,6 +23,7 @@ export const NoteActionDialog: React.FC<NoteActionDialogProps> = ({
   title,
   description,
   fieldLabel,
+  helper,
   submitLabel,
   required,
   onSubmit,
@@ -63,6 +66,7 @@ export const NoteActionDialog: React.FC<NoteActionDialogProps> = ({
           onChange={(e) => setNote(e.target.value)}
           rows={3}
         />
+        {helper && <p className="text-muted-foreground text-xs">{helper}</p>}
       </div>
     </FormDialog>
   );

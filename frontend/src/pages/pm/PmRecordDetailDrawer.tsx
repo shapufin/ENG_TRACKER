@@ -58,6 +58,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
         ([key, value]) => Boolean(value) && key in METADATA_LABELS
       )
     : [];
+  const isSquadMeeting = resolved?.kind === "meeting" && resolved.subtype === "team_meeting";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -139,6 +140,17 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
               ))}
             </dl>
 
+            {resolved.pm_note?.trim() && (
+              <section aria-label="Note for you" className="space-y-1.5">
+                <h3 className="text-muted-foreground text-xs font-medium uppercase">
+                  Note for you
+                </h3>
+                <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
+                  {resolved.pm_note}
+                </p>
+              </section>
+            )}
+
             <section aria-label="Shared summary" className="space-y-1.5">
               <h3 className="text-muted-foreground text-xs font-medium uppercase">
                 Shared summary
@@ -147,6 +159,11 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
                 <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
                   {resolved.shared_summary}
                 </p>
+              ) : isSquadMeeting ? (
+                <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
+                  <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>The squad summary is not shared with Project Managers.</span>
+                </div>
               ) : (
                 <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
                   <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />

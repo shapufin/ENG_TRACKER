@@ -204,6 +204,8 @@ export interface Meeting {
   notes: string;
   shared_summary: string;
   shared_at: string | null;
+  /** Note for the paired Project Manager; blank for everyone but the organizer and staff. */
+  pm_note?: string;
   attendees?: MeetingAttendee[];
   notes_published_at?: string | null;
   reference_url?: string;

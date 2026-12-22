@@ -89,7 +89,7 @@ describe("RecordDetailDialog — meetings", () => {
   it("shows the full record: type, title, untruncated private notes, shared summary and attendees", () => {
     renderDialog("meetings", MEETING);
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Team meeting on 2026-09-02")).toBeInTheDocument();
+    expect(within(dialog).getByText("Squad meeting on 2026-09-02")).toBeInTheDocument();
     expect(within(dialog).getByText("Summary shared")).toBeInTheDocument();
     // Full multi-line notes, not the truncated table preview.
     expect(within(dialog).getByText(/Talked about the new sprint goals/)).toBeInTheDocument();

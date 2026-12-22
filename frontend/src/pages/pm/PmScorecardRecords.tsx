@@ -303,6 +303,7 @@ export function PmScorecardRecords({
                 <tbody className={TABLE_BODY_DIVIDER_CLASS}>
                   {records.map((rec) => {
                     const isSelected = selectedRecord?.id === rec.id;
+                    const hasNote = Boolean(rec.pm_note?.trim() || rec.shared_summary?.trim());
                     return (
                       <tr
                         key={rec.id}
@@ -331,7 +332,7 @@ export function PmScorecardRecords({
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-1.5">
                             <span className="text-foreground font-medium">{rec.title}</span>
-                            {rec.shared_summary === null && (
+                            {!hasNote && (
                               <Lock
                                 role="img"
                                 className="text-muted-foreground h-3.5 w-3.5 shrink-0"
@@ -342,7 +343,7 @@ export function PmScorecardRecords({
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <Badge variant="secondary" className="text-xs whitespace-nowrap">
-                            {rec.status_label}
+                            {rec.kind === "meeting" && hasNote ? "Shared" : rec.status_label}
                           </Badge>
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, TABLE_ACTIONS_CELL_CLASS)}>
@@ -364,49 +365,52 @@ export function PmScorecardRecords({
             </div>
 
             <div className="divide-border/50 divide-y md:hidden">
-              {records.map((rec) => (
-                <div key={rec.id} className="space-y-2 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className="text-xs">
-                        {PM_RECORD_TYPE_LABELS[rec.kind]}
-                        {rec.is_one_on_one ? " · 1-on-1" : ""}
-                      </Badge>
-                      <Badge variant="secondary" className="text-xs">
-                        {rec.status_label}
-                      </Badge>
+              {records.map((rec) => {
+                const hasNote = Boolean(rec.pm_note?.trim() || rec.shared_summary?.trim());
+                return (
+                  <div key={rec.id} className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className="text-xs">
+                          {PM_RECORD_TYPE_LABELS[rec.kind]}
+                          {rec.is_one_on_one ? " · 1-on-1" : ""}
+                        </Badge>
+                        <Badge variant="secondary" className="text-xs">
+                          {rec.kind === "meeting" && hasNote ? "Shared" : rec.status_label}
+                        </Badge>
+                      </div>
+                      <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                        {formatShortDateRange(rec.recorded_date, rec.recorded_date)}
+                      </span>
                     </div>
-                    <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                      {formatShortDateRange(rec.recorded_date, rec.recorded_date)}
-                    </span>
+                    <p className="text-foreground flex items-center gap-1.5 text-sm font-medium">
+                      {rec.title}
+                      {!hasNote && (
+                        <Lock
+                          role="img"
+                          className="text-muted-foreground h-3.5 w-3.5 shrink-0"
+                          aria-label="Summary restricted or unavailable"
+                        />
+                      )}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-muted-foreground">
+                        {rec.person_name}
+                        {!selectedManager ? ` · ${rec.line_manager_name}` : ""}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={`View ${rec.title}`}
+                        onClick={() => onSelectRecord(rec)}
+                      >
+                        View
+                      </Button>
+                    </div>
                   </div>
-                  <p className="text-foreground flex items-center gap-1.5 text-sm font-medium">
-                    {rec.title}
-                    {rec.shared_summary === null && (
-                      <Lock
-                        role="img"
-                        className="text-muted-foreground h-3.5 w-3.5 shrink-0"
-                        aria-label="Summary restricted or unavailable"
-                      />
-                    )}
-                  </p>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-muted-foreground">
-                      {rec.person_name}
-                      {!selectedManager ? ` · ${rec.line_manager_name}` : ""}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-label={`View ${rec.title}`}
-                      onClick={() => onSelectRecord(rec)}
-                    >
-                      View
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5">

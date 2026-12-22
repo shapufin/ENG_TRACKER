@@ -49,7 +49,7 @@ export const ACTION_LABELS: Record<RecordActionId, string> = {
   resolve: "Mark resolved",
   address: "Mark addressed",
   approve: "Approve",
-  reject: "Return to team leader",
+  reject: "Return to Line Manager",
   complete: "Complete",
   cancel: "Cancel plan",
   promote: "Promote",
@@ -110,8 +110,8 @@ const define = <T extends RecordRow>(config: KindConfig<T>) =>
 const name = (value: string | null) => value ?? "Unknown";
 const MEETING_LABELS = {
   one_on_one: "1-on-1 (Individual meeting)",
-  tl_sync: "Manager sync",
-  team_meeting: "Team meeting",
+  tl_sync: "Manager meeting",
+  team_meeting: "Squad meeting",
 } as const;
 
 const owns = (viewer: Viewer, ownerId: number | null) =>
