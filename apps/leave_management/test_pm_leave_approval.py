@@ -4,10 +4,12 @@ Spec 2026-11-23 §3.6, owner rulings R4 (never overtime or standby), R5 (own Lin
 Managers' leave only) and R6 (never employee data).
 """
 from datetime import date, timedelta
-from unittest import mock
+import threading
+from unittest import mock, skipUnless
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import connection, connections
+from django.test import TestCase, TransactionTestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -17,7 +19,7 @@ from apps.permissions.services.permission_service import permission_service
 from apps.permissions.services.role_service import assign_role
 from apps.standby.models import StandbyLog
 from apps.users.models import PmLineManagerAssignment
-from apps.users.services.pm_assignments import assign_pm
+from apps.users.services.pm_assignments import assign_pm, end_pm_assignment
 from core.utils.clock_testing import pin_clock
 from core.utils.timezone_local import business_today
 
@@ -328,3 +330,58 @@ class PmRequestsQueueTests(PmLeaveTestBase):
             )
         with self.assertNumQueries(len(one_row.captured_queries)):
             self.api.get(self.QUEUE)
+
+
+@skipUnless(connection.vendor == 'postgresql', 'row locks are only real on PostgreSQL')
+class PmLeaveConcurrencyTests(TransactionTestCase):
+    """PostgreSQL-only race check: approve vs. end_pm_assignment under row locks."""
+
+    def test_concurrent_approve_and_end_pairing_leaves_consistent_state(self):
+        self.addCleanup(pin_clock(date(2026, 12, 1)))
+        admin = _user('pmlc_admin', is_staff=True)
+        pm = _user('pmlc_pm', 'project_manager')
+        lm = _user('pmlc_lm', 'albanian_tl')
+        LeaveBalance.objects.create(
+            user=lm, leave_type='vacation', year=2026, total_days=25, accrual_start_date=date(2000, 1, 1),
+        )
+        pairing = assign_pm(line_manager=lm, project_manager=pm, effective_from=date(2026, 12, 1), actor=admin)
+        lm_api = APIClient()
+        lm_api.force_authenticate(user=lm)
+        leave_id = lm_api.post(URL, WEEK, format='json').data['id']
+
+        barrier = threading.Barrier(2)
+        results = {}
+
+        def approve_worker():
+            try:
+                api = APIClient()
+                api.force_authenticate(user=pm)
+                barrier.wait()
+                results['approve'] = api.post(f'{URL}{leave_id}/approve/', {}, format='json').status_code
+            finally:
+                connections.close_all()
+
+        def end_worker():
+            try:
+                barrier.wait()
+                end_pm_assignment(pairing, effective_to=date(2026, 12, 1), actor=admin)
+                results['end'] = 'ok'
+            except Exception as exc:  # pragma: no cover - surfaced by assertion below
+                results['end'] = f'err:{exc}'
+            finally:
+                connections.close_all()
+
+        t1 = threading.Thread(target=approve_worker)
+        t2 = threading.Thread(target=end_worker)
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        self.assertEqual(results.get('end'), 'ok', results)
+        self.assertIn(results.get('approve'), (200, 403), results)
+        leave = LeaveRequest.objects.get(pk=leave_id)
+        if results['approve'] == 200:
+            self.assertEqual(leave.status, 'approved')
+        else:
+            self.assertEqual(leave.status, 'pending')

@@ -194,12 +194,14 @@ def cancel_pm_assignment(assignment, *, actor, request=None) -> None:
         if PmLineManagerAssignment.objects.filter(
             line_manager_id=row.line_manager_id, effective_from__gt=superseded.effective_to,
         ).exclude(pk=row.pk).exists():
-            raise ValidationError('A later pairing prevents restoring the replaced pairing.')
-        _refuse_closed(superseded.effective_to)
-        problem = pm_assignment_error(superseded.project_manager_id, superseded.line_manager_id)
-        if problem:
-            reopen_skip_reason = problem
+            reopen_skip_reason = 'A later pairing prevents restoring the replaced pairing.'
             superseded = None
+        else:
+            _refuse_closed(superseded.effective_to)
+            problem = pm_assignment_error(superseded.project_manager_id, superseded.line_manager_id)
+            if problem:
+                reopen_skip_reason = problem
+                superseded = None
     new_values = {'cancelled': True}
     if reopen_skip_reason:
         new_values.update({'reopened': False, 'reason': reopen_skip_reason})

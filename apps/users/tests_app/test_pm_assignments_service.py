@@ -283,6 +283,32 @@ class PmAssignmentCancelRestoresTests(TestCase):
         self.assertEqual(entry.new_values.get('reopened'), False)
         self.assertTrue(entry.new_values.get('reason'))
 
+    def test_cancelling_replacement_with_unlinked_later_pairing_deletes_without_reopening(self):
+        wrong = assign_pm(
+            line_manager=self.lm, project_manager=self.pm_b,
+            effective_from=self.today + timedelta(days=2), actor=self.admin,
+        )
+        # End wrong and create an unlinked later pairing starting after original.effective_to.
+        wrong.effective_to = self.today + timedelta(days=3)
+        wrong.save(update_fields=['effective_to', 'updated_at'])
+        later = PmLineManagerAssignment.objects.create(
+            line_manager=self.lm, project_manager=self.pm_a,
+            effective_from=self.today + timedelta(days=4),
+        )
+        cancel_pm_assignment(wrong, actor=self.admin)
+        self.assertFalse(PmLineManagerAssignment.objects.filter(pk=wrong.pk).exists())
+        self.assertTrue(PmLineManagerAssignment.objects.filter(pk=later.pk).exists())
+        self.original.refresh_from_db()
+        self.assertEqual(self.original.effective_to, self.today + timedelta(days=1))
+        entry = AuditLog.objects.filter(
+            action='DELETE',
+            model_name='pm_line_manager_assignment',
+            extra_data__operation='pm_assignment_changed',
+        ).order_by('-id').first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.new_values.get('reopened'), False)
+        self.assertTrue(entry.new_values.get('reason'))
+
 
 class PmAssignmentDateBoundTests(FrozenPmClockMixin, TestCase):
     """Owner ruling M2 (2026-11-24): pairing dates never reach a closed month or year.

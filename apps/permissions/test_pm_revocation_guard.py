@@ -1,8 +1,11 @@
 """Roles that an open PM pairing depends on cannot be revoked (spec §3.3)."""
 from datetime import date, timedelta
-from unittest import mock
+import threading
+from unittest import mock, skipUnless
 
 from django.contrib.auth.models import User
+from django.db import connection, connections
+from django.test import TransactionTestCase
 from rest_framework.test import APITestCase
 
 from apps.permissions.models import UserRole
@@ -111,3 +114,53 @@ class PmRevocationGuardTests(FrozenPmClockMixin, APITestCase):
     def test_bulk_flag_must_be_boolean(self):
         res = self._bulk(self.pm, is_project_manager='yes')
         self.assertEqual(res.status_code, 400, res.data)
+
+
+@skipUnless(connection.vendor == 'postgresql', 'row locks are only real on PostgreSQL')
+class PmRevocationConcurrencyTests(TransactionTestCase):
+    """PostgreSQL-only race check: revoke_role vs. assign_pm under lock_person."""
+
+    def test_concurrent_revoke_and_assign_never_leaves_open_pairing_without_role(self):
+        admin = _user('prgc_admin')
+        admin.is_staff = True
+        admin.is_superuser = True
+        admin.save(update_fields=['is_staff', 'is_superuser'])
+        pm = _user('prgc_pm', 'project_manager')
+        lm = _user('prgc_lm', 'albanian_tl')
+
+        barrier = threading.Barrier(2)
+        outcomes = {}
+
+        def revoke_worker():
+            try:
+                barrier.wait()
+                revoke_role(pm, 'project_manager')
+                outcomes['revoke'] = 'ok'
+            except PmAssignmentRevokeBlockedError:
+                outcomes['revoke'] = 'blocked'
+            finally:
+                connections.close_all()
+
+        def assign_worker():
+            try:
+                barrier.wait()
+                assign_pm(line_manager=lm, project_manager=pm, effective_from=business_today(), actor=admin)
+                outcomes['assign'] = 'ok'
+            except Exception:
+                outcomes['assign'] = 'blocked'
+            finally:
+                connections.close_all()
+
+        t1 = threading.Thread(target=revoke_worker)
+        t2 = threading.Thread(target=assign_worker)
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        self.assertIn(outcomes.get('revoke'), ('ok', 'blocked'), outcomes)
+        self.assertIn(outcomes.get('assign'), ('ok', 'blocked'), outcomes)
+        from apps.users.models import PmLineManagerAssignment
+        has_open = PmLineManagerAssignment.objects.filter(project_manager=pm, effective_to__isnull=True).exists()
+        if has_open:
+            self.assertTrue(has_role(_fresh(pm), 'project_manager'))

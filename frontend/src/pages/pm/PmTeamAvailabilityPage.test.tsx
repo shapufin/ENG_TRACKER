@@ -143,7 +143,7 @@ describe("PmTeamAvailabilityPage", () => {
   it("reports roster loading errors instead of showing an incomplete team", async () => {
     vi.mocked(pmWorkspaceService.getLineManagerTeam).mockRejectedValue(new Error("unavailable"));
     renderPage();
-    expect(await screen.findByText(/Could not load team roster/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Could not load roster for Bledi Kola/i)).toBeInTheDocument();
   });
 
   it("renders mutually exclusive status counts, redacts reasons, and omits employee decision buttons", async () => {
@@ -264,5 +264,51 @@ describe("PmTeamAvailabilityPage", () => {
 
     expect(await screen.findByText("Could not load team availability")).toBeInTheDocument();
     expect(screen.getByText(/Errors are never shown as zero absences/i)).toBeInTheDocument();
+  });
+
+  it("scopes roster errors to the affected Line Manager section", async () => {
+    const lm2: PmLineManagerSummary = {
+      ...lineManagers[0],
+      id: 20,
+      name: "Arben Duka",
+      team_name: "Beta",
+    };
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValueOnce({
+      business_today: "2026-12-15",
+      results: [lineManagers[0], lm2],
+    });
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockImplementation(async (lmId) => {
+      if (lmId === 20) throw new Error("roster down");
+      return {
+        line_manager_id: 10,
+        business_today: "2026-12-15",
+        results: [
+          {
+            id: 99,
+            name: "Gerti Leka",
+            team_name: "Alpha",
+            seniority: "Senior",
+            clients: ["Acme"],
+            techs: [],
+            on_leave_today: false,
+            balance: {
+              year: 2026,
+              allowance: 20,
+              carry_over: 0,
+              used: 0,
+              pending: 0,
+              remaining: 20,
+            },
+          },
+        ],
+      };
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Could not load roster for Arben Duka")).toBeInTheDocument();
+    const alphaSection = screen.getByRole("region", { name: "Bledi Kola team availability" });
+    expect(within(alphaSection).getByText("Gerti Leka")).toBeInTheDocument();
+    expect(within(alphaSection).queryByText(/Could not load roster/i)).not.toBeInTheDocument();
   });
 });

@@ -20,7 +20,9 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
   - `f361f212` — `feat(export): Option A POST selected-rows CSV parity with frozen columns`
   - `79e58ee3` — `feat(ui): Sweeps 4-6 drawer width contract, SegmentedSwitch, and TLApprovalTabs underline`
   - `c3632823` — `feat(pm,ui): mockup parity rebuild, real SLA & read-only OT/Standby, unified sidebars` (Opus 5.5 `APPROVE`)
-- **Local DB (`db.sqlite3`) migrations:** `permissions.0009_seed_project_manager_role` `[X]`, `permissions.0010` rolled back and deleted, `users.0033_pm_line_manager_assignment` `[X]` (`1` existing pairing row preserved)
+  - `4fcb64ad` — `Harden PM locking, replaces history, and PM page guards` (Opus 5.6 blocking Medium fixed)
+- **Migrations added:** `permissions.0009_seed_project_manager_role` `[X]`, `permissions.0010` rolled back and deleted, `users.0033_pm_line_manager_assignment` `[X]`, `users.0034_pmlinemanagerassignment_replaces` `[X]` (`replaces` FK `RESTRICT` + `replacement_history_known`).
+- **Pre-0034 deploy check:** before applying `users.0034` on production, check for pre-0034 future-dated `PmLineManagerAssignment` rows (`effective_from > today`, `replacement_history_known = False`) that have an adjacent ended pairing (`effective_to = effective_from - 1 day`); resolve those manually before cancelling.
 - **Verified Phase 0 gates (2026-12-20):**
   - `py -3.14 manage.py check` — 0 issues (0 silenced)
   - `py -3.14 manage.py makemigrations --check --dry-run` — `No changes detected`
@@ -84,7 +86,7 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
 
 1. Read `AGENTS.md`, `CLAUDE.md`, `docs/workflow-invariants.md` item 103, this tracker, and `PM_MOCKUP/DESIGN.md`.
 2. Verify repo state in PowerShell: `git branch --show-current` (`feat/PM-INTEGRATION`), `git status --short`, `git log --oneline origin/main..HEAD`.
-3. Verify DB state: `py -3.14 manage.py showmigrations permissions users` (`0009` and `0033` `[X]`), `py -3.14 manage.py migrate --check`.
+3. Verify DB state: `py -3.14 manage.py showmigrations permissions users` (`0009`, `0033`, and `0034` `[X]`), `py -3.14 manage.py migrate --check`.
 4. Read `.agents/skills/full-audit/SKILL.md` and `ui-mimic` `SKILL.md` before starting the next phase.
-5. Phases 0–4, UI Sweeps 1–6, and the mockup parity / unified sidebars pass are committed on `feat/PM-INTEGRATION` (`c3632823`). Remaining non-blocking notes are tracked in `.devin/audits/pm-phase4-2026-12-21/round-1.md`.
+5. Phases 0–4, UI Sweeps 1–6, mockup parity, unified sidebars, PM hardening (`4fcb64ad`), and Opus 5.6 Low follow-ups are committed on `feat/PM-INTEGRATION`. Postgres-only `TransactionTestCase` race checks (`PmLeaveConcurrencyTests`, `PmRevocationConcurrencyTests`) run in CI `backend-postgres`. Remaining non-blocking notes are tracked in `.devin/audits/pm-phase4-2026-12-21/round-1.md`.
 6. Never use `git add -A`, never commit to `main-local`, never push unless requested, and use `py -3.14` for all Django commands.

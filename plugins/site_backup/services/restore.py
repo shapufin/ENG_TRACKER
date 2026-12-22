@@ -124,7 +124,10 @@ def privilege_changes(by_model, labels, delete_missing=()) -> list:
             for field in fields:
                 new_value = getattr(obj, field)
                 if current is None:
-                    if field not in ('password', 'is_active') and new_value is True:
+                    if (
+                        field not in ('password', 'is_active', 'replacement_history_known')
+                        and new_value is True
+                    ):
                         changes.append({
                             'model': label, 'pk': obj.pk, 'name': name, 'field': field,
                             'from': None, 'to': True,

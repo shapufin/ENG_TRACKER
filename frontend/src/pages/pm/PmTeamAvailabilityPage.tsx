@@ -127,6 +127,15 @@ export const PmTeamAvailabilityPage: React.FC = () => {
       enabled: grouping === "line_manager" && statusFilter === "all",
     })),
   });
+  const rosterQueryByLm = useMemo(() => {
+    const map = new Map<number, (typeof rosterQueries)[number]>();
+    const lms = lmQuery.data?.results ?? [];
+    lms.forEach((lm, idx) => {
+      const q = rosterQueries[idx];
+      if (q) map.set(lm.id, q);
+    });
+    return map;
+  }, [lmQuery.data?.results, rosterQueries]);
   const rosterByLm = useMemo(() => {
     const map = new Map<number, import("@/services/pmWorkspaceService").PmTeamMember[]>();
     for (const q of rosterQueries) {
@@ -326,8 +335,8 @@ export const PmTeamAvailabilityPage: React.FC = () => {
   const isLoading = lmQuery.isLoading || (rangeError === null && leaveQuery.isLoading);
   const hasError = lmQuery.isError || leaveQuery.isError;
   const needsRosters = grouping === "line_manager" && statusFilter === "all";
-  const rosterError = needsRosters && rosterQueries.some((query) => query.isError);
-  const rosterLoading = needsRosters && rosterQueries.some((query) => query.isLoading);
+  const rosterLoading =
+    needsRosters && rosterQueries.some((query) => query.isLoading && !query.data);
 
   return (
     <div className="space-y-5">
@@ -487,14 +496,6 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             void leaveQuery.refetch();
           }}
         />
-      ) : rosterError ? (
-        <ErrorCard
-          title="Could not load team roster"
-          message="Team availability may be incomplete. Please retry."
-          onRetry={() => {
-            rosterQueries.filter((query) => query.isError).forEach((query) => void query.refetch());
-          }}
-        />
       ) : isLoading || rosterLoading ? (
         <div className="space-y-3" aria-busy="true" aria-label="Loading team availability">
           {[0, 1].map((idx) => (
@@ -526,6 +527,8 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                         .includes(qLower);
                     })
                   : [];
+              const lmRosterQuery = needsRosters ? rosterQueryByLm.get(lm.id) : undefined;
+              const lmRosterError = Boolean(lmRosterQuery?.isError && !lmRosterQuery?.data);
               const hasAnyRow = entries.length > 0 || workingMembers.length > 0;
               return (
                 <section
@@ -571,10 +574,21 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </Link>
                   </div>
+                  {lmRosterError && (
+                    <div className="border-border/60 border-b p-3">
+                      <ErrorCard
+                        title={`Could not load roster for ${lm.name}`}
+                        message="Team availability for this manager may be incomplete. Please retry."
+                        onRetry={() => void lmRosterQuery?.refetch()}
+                      />
+                    </div>
+                  )}
                   {!hasAnyRow ? (
-                    <p className="text-muted-foreground px-5 py-6 text-xs">
-                      No recorded leave in this range matching the active filters.
-                    </p>
+                    lmRosterError ? null : (
+                      <p className="text-muted-foreground px-5 py-6 text-xs">
+                        No recorded leave in this range matching the active filters.
+                      </p>
+                    )
                   ) : (
                     <>
                       <div className="hidden overflow-x-auto md:block">
