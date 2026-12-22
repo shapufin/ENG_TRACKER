@@ -283,7 +283,11 @@ AGGREGATE_ROUTES['/api/plugins/skills/progression/summary/'] = (
     'plugins/skills/tests/test_progression_api.py')
 # Row models too costly to populate in this world; the walker still checks the route
 # returns no foreign owner ids.
-NOT_POPULATED_ROUTES = {}
+NOT_POPULATED_ROUTES = {
+    '/api/plugins/tl_scorecard/meeting-plans/': (
+        "the caller's own recurring meetings only; privacy between leaders is pinned in "
+        'test_meeting_plans.py'),
+}
 for _url in (
     '/api/plugins/onboarding/clients/', '/api/plugins/onboarding/documents/',
     '/api/plugins/onboarding/folders/', '/api/plugins/onboarding/folders/search/',

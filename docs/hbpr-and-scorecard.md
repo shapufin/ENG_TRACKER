@@ -597,3 +597,11 @@ The year pack is downloaded from the Performance page (`GET /api/plugins/ticket_
 - The PM sees a squad meeting only when it has a `pm_note`, also after its team was deleted.
 - `summary_open_to_participants` is set by the share action only. Squad and Manager summaries shared before 2026-12-22 stay closed until shared again, because nobody on the other side could read them then.
 - A new PM of the same Line Manager reads the earlier notes too; a former PM reads none. Pinned by `test_meeting_pm_note.py`.
+
+## Recurring squad and Manager meetings (2026-12-23)
+
+`MeetingPlan` (`/api/plugins/tl_scorecard/meeting-plans/`, `meeting_plans.py`) schedules a squad meeting per team or a Manager meeting per Manager: weekly, biweekly or monthly, with the shared maths of `core/utils/cadence.py`. The 1-on-1 plans are separate and unchanged.
+
+- A plan never creates a `Meeting`. The leader logs the meeting or skips a due slot with a reason (`MeetingPlanSkip`, kept when the plan, team or Manager goes). A skip is never a held meeting and changes no KPI or target (Manager syncs stay 26 / 45 a year).
+- The next slot moves past public holidays and the leader's own approved whole-day leave.
+- Plans are private to their leader. An archived team or a departed Manager makes a plan `inactive`: no due date, no reminder. One reminder a week at most (`PlannedMeetingDue`). Pinned by `test_meeting_plans.py`.
