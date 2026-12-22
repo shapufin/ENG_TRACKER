@@ -13,9 +13,14 @@ interface SkipOneOnOneDialogProps {
   /** True when the slot is overdue: offers to skip every overdue slot with the one reason. */
   overdue?: boolean;
   onSkip: (reason: string, allDue: boolean) => Promise<void>;
+  /** Wording overrides so a planned squad or Manager meeting reuses this dialog. */
+  title?: string;
+  description?: string;
+  submitLabel?: string;
+  reasonPlaceholder?: string;
 }
 
-/** A skipped 1-on-1 needs a reason. It is not a held meeting and does not count as one. */
+/** A skipped meeting needs a reason. It is not a held meeting and does not count as one. */
 export const SkipOneOnOneDialog: React.FC<SkipOneOnOneDialogProps> = ({
   open,
   onOpenChange,
@@ -23,6 +28,10 @@ export const SkipOneOnOneDialog: React.FC<SkipOneOnOneDialogProps> = ({
   dueOn,
   overdue = false,
   onSkip,
+  title = "Skip this 1-on-1",
+  description,
+  submitLabel = "Skip 1-on-1",
+  reasonPlaceholder = "Why this 1-on-1 will not happen...",
 }) => {
   const [reason, setReason] = useState("");
   const [allDue, setAllDue] = useState(false);
@@ -47,11 +56,14 @@ export const SkipOneOnOneDialog: React.FC<SkipOneOnOneDialogProps> = ({
       open={open}
       onOpenChange={onOpenChange}
       size="md"
-      title="Skip this 1-on-1"
-      description={`${employeeName}, due ${formatDateDDMMYYYY(dueOn)}. A skipped 1-on-1 moves the schedule on but does not count as held.`}
+      title={title}
+      description={
+        description ??
+        `${employeeName}, due ${formatDateDDMMYYYY(dueOn)}. A skipped 1-on-1 moves the schedule on but does not count as held.`
+      }
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
-      submitLabel="Skip 1-on-1"
+      submitLabel={submitLabel}
       submitDisabled={!reason.trim()}
     >
       <div className="space-y-2">
@@ -62,7 +74,7 @@ export const SkipOneOnOneDialog: React.FC<SkipOneOnOneDialogProps> = ({
           id="oo-skip-reason"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Why this 1-on-1 will not happen..."
+          placeholder={reasonPlaceholder}
           rows={3}
         />
         {overdue && (

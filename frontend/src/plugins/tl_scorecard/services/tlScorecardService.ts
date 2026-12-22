@@ -22,6 +22,8 @@ import type {
   HbprPartnership,
   IdleFlag,
   Meeting,
+  MeetingPlan,
+  MeetingPlanPayload,
   PromotionFlag,
   ReviewDelivery,
   Scorecard,
@@ -173,6 +175,20 @@ export const tlScorecardService = {
   /** Skip the 1-on-1 that is due now; a reason is required and it is not a held meeting. */
   skipOneOnOne: (data: { employee: number; reason: string; all_due?: boolean }) =>
     api.post(`${BASE}/one-on-one-plans/skip/`, data),
+
+  /** The caller's own recurring squad and Manager meetings, with the next slot. */
+  listMeetingPlans: () => api.get<MeetingPlan[]>(`${BASE}/meeting-plans/`),
+
+  /** Creates the plan for a squad or Manager, or replaces its schedule. */
+  saveMeetingPlan: (data: MeetingPlanPayload) =>
+    api.post<MeetingPlan>(`${BASE}/meeting-plans/`, data),
+
+  /** Removes the schedule only: logged meetings and skips stay. */
+  removeMeetingPlan: (id: number) => api.delete(`${BASE}/meeting-plans/${id}/`),
+
+  /** Skips the slot that is due now; a reason is required and it is not a held meeting. */
+  skipMeetingPlan: (id: number, reason: string) =>
+    api.post<MeetingPlan>(`${BASE}/meeting-plans/${id}/skip/`, { reason }),
 
   getEscalations: (leaderId?: number) =>
     api.get<EscalationCandidate[]>(`${BASE}/escalations/`, { params: leaderParams(leaderId) }),

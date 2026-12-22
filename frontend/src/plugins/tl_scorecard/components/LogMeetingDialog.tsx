@@ -38,8 +38,13 @@ interface LogMeetingDialogProps {
   /** In edit mode type, counterparty and team are fixed; `onCreate` receives the edited values. */
   mode?: "create" | "edit";
   initial?: Meeting;
-  /** Create mode: start as a 1-on-1 with this person on this date (a due 1-on-1 slot). */
-  prefill?: { counterparty: number; occurredOn?: string };
+  /** Create mode: start from a planned slot (1-on-1, squad or Manager meeting) on a date. */
+  prefill?: {
+    meetingType?: MeetingType;
+    counterparty?: number;
+    team?: number;
+    occurredOn?: string;
+  };
 }
 
 const todayIso = () => currentBusinessDateISO();
@@ -55,13 +60,13 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
   const isEdit = mode === "edit";
   const { user } = useAuth();
   const [meetingType, setMeetingType] = useState<MeetingType>(
-    initial?.meeting_type ?? "one_on_one"
+    initial?.meeting_type ?? prefill?.meetingType ?? "one_on_one"
   );
   const [counterpartyId, setCounterpartyId] = useState<number | null>(
     initial?.counterparty ?? prefill?.counterparty ?? null
   );
   const [teamId, setTeamId] = useState<number | null>(
-    initial?.team ?? user?.teams?.[0]?.id ?? null
+    initial?.team ?? prefill?.team ?? user?.teams?.[0]?.id ?? null
   );
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);

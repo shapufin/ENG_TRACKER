@@ -10,6 +10,7 @@ import type { TeamMemberSummary } from "../../types/tlScorecard";
 vi.mock("../../services/tlScorecardService", () => ({
   tlScorecardService: {
     getTeamMembers: vi.fn(),
+    listMeetingPlans: vi.fn(),
   },
 }));
 
@@ -100,6 +101,9 @@ describe("TeamTab", () => {
     );
     (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: [MEMBER, OTHER],
+    });
+    (tlScorecardService.listMeetingPlans as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [],
     });
   });
 

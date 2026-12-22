@@ -27,6 +27,7 @@ import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { LogMeetingDialog } from "../LogMeetingDialog";
 import { errorMessage } from "../records/errorMessage";
 import { OneOnOnePlanDialog } from "./OneOnOnePlanDialog";
+import { RecurringMeetings } from "./RecurringMeetings";
 import { SkipOneOnOneDialog } from "./SkipOneOnOneDialog";
 import { TeamMemberDetailPanel } from "./TeamMemberDetailPanel";
 import { ONE_ON_ONE_STATUS_LABEL, ONE_ON_ONE_STATUS_TONE } from "./oneOnOneMeta";
@@ -235,7 +236,12 @@ const buildColumns = (
  * The TL's team: one row per scoreable member, with a read-only detail panel.
  * The roster is one request; opening a member reads the row already loaded.
  */
-export const TeamTab: React.FC = () => {
+interface TeamTabProps {
+  /** The owner's authoring surface only; an HBPR viewing someone else never gets it. */
+  canManageRecurringMeetings?: boolean;
+}
+
+export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = true }) => {
   const queryClient = useQueryClient();
   // Only the id is kept: the panel reads the member from the latest roster, so a skip, a log or a
   // schedule change made from the panel shows at once instead of the row as it was when opened.
@@ -317,14 +323,17 @@ export const TeamTab: React.FC = () => {
   const members = teamQuery.data;
   if (members.length === 0) {
     return (
-      <GlassCard animateOnMount={false} className="p-0">
-        <EmptyState
-          icon={Users}
-          title="No team members yet"
-          description="Team members appear here once they are assigned to your team."
-          className="py-10"
-        />
-      </GlassCard>
+      <div className="space-y-6">
+        <RecurringMeetings canManage={canManageRecurringMeetings} />
+        <GlassCard animateOnMount={false} className="p-0">
+          <EmptyState
+            icon={Users}
+            title="No team members yet"
+            description="Team members appear here once they are assigned to your team."
+            className="py-10"
+          />
+        </GlassCard>
+      </div>
     );
   }
 
@@ -384,6 +393,8 @@ export const TeamTab: React.FC = () => {
           />
         </div>
       </SectionBand>
+
+      <RecurringMeetings canManage={canManageRecurringMeetings} />
 
       <SectionBand
         divider
