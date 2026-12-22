@@ -5,6 +5,7 @@ import { toneFillClass, toneSurfaceClass, toneTextClass } from "@/components/ui/
 import { Plane, Check, Calendar } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { deriveVacationBalanceFromBalances } from "@/lib/vacation-balance";
+import { currentBusinessYear } from "@/lib/date-format-utils";
 import type { LeaveBalance } from "@/types";
 
 interface LeaveStatsCardsProps {
@@ -69,12 +70,17 @@ export const LeaveStatsCards: React.FC<LeaveStatsCardsProps> = ({
   isLoading,
   isTeamLeader,
 }) => {
-  const vacationBreakdown = deriveVacationBalanceFromBalances(balances);
+  const currentYear = currentBusinessYear();
+  const vacationBreakdown = deriveVacationBalanceFromBalances(balances, currentYear);
   const vacationBalance = (balances ?? []).find(
-    (b) => b.leave_type === "vacation" && !b.is_carry_over
+    (b) => b.leave_type === "vacation" && !b.is_carry_over && b.year === currentYear
   );
   const totalUsedDays = (balances ?? [])
-    .filter((b) => b.leave_type === "vacation")
+    .filter(
+      (b) =>
+        b.leave_type === "vacation" &&
+        (b.is_carry_over ? b.year === currentYear - 1 : b.year === currentYear)
+    )
     .reduce((sum, b) => sum + (Number(b.used_days) || 0), 0);
   const hasLiveAccrual =
     vacationBreakdown?.current?.liveAccruedBalance !== undefined ||

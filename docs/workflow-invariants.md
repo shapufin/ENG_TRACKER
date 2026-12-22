@@ -84,6 +84,17 @@ reserved and are not carried twice; days released later in a closed year flow ba
 year's carry row. Pinned by `test_carry_over.py` and, for cost, `test_carry_over_query_budget.py`.
 Plan: `docs/superpowers/plans/2026-10-13-leave-carryover-and-holidays.md`.
 
+Future-year vacation balances (`LeaveBalance.Meta.ordering = ['user', '-year', 'leave_type']`):
+`GET /api/leave-management/balances/` returns newest years first and keeps all years so Admin
+and carry-over rows (`is_carry_over=True`, stored under `year = current_year - 1`) remain visible.
+Employee-facing balance pickers (`deriveVacationBalanceFromBalances`, `getRemainingDays`,
+`LeaveStatsCards`, and `memberRemainingDays` in `useCalendarPageData`) must filter by the active
+business year (`currentBusinessYear()`, `Europe/Tirane`) and `year - 1` for carry-over so a
+future-year balance row never shadows the current year. On the backend,
+`LeaveRequestViewSet._validate_vacation_request` evaluates a future year without an existing
+`LeaveBalance` row in memory and only calls `ensure_current_year_balance` after validation passes.
+Pinned by `apps/leave_management/test_future_year_balance.py`.
+
 ## TL scorecard metrics (`plugins/tl_scorecard/services.py`, 2026-11-19)
 
 - **Leave SLA "decided within 2 business days"**: Mon-Fri days after the submission day up

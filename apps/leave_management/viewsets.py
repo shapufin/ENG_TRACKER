@@ -954,14 +954,39 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             raise ValidationError('Vacation requests must include at least one weekday.')
 
         year = start_date.year
-        ensure_current_year_balance(user, year)
+        existing = LeaveBalance.objects.filter(
+            user=user, leave_type='vacation', is_carry_over=False, year=year,
+        ).first()
+        if existing is not None:
+            current_available = existing.get_effective_available_days()
+        elif year > business_today().year:
+            # Don't persist a future-year LeaveBalance row until validation passes.
+            settings_obj = GlobalSettings.objects.filter(pk=1).first()
+            default_days = (
+                settings_obj.default_yearly_leave_days
+                if settings_obj is not None
+                else Decimal(str(GlobalSettings._meta.get_field('default_yearly_leave_days').default))
+            )
+            profile = getattr(user, 'profile', None)
+            hire_date = (
+                getattr(profile, 'hire_date', None)
+                or (user.date_joined.date() if getattr(user, 'date_joined', None) else business_today())
+            )
+            projected = LeaveBalance(
+                user=user,
+                leave_type='vacation',
+                is_carry_over=False,
+                year=year,
+                total_days=default_days,
+                accrual_start_date=hire_date,
+            )
+            current_available = projected.get_effective_available_days()
+        else:
+            existing = ensure_current_year_balance(user, year)
+            current_available = existing.get_effective_available_days()
 
         # Same split rule as deduction: carry covers weekdays up to its expiry.
         plan = plan_vacation_split(user.id, start_date, end_date, is_half_day)
-        current = LeaveBalance.objects.filter(
-            user=user, leave_type='vacation', is_carry_over=False, year=year,
-        ).first()
-        current_available = current.get_effective_available_days() if current else Decimal('0')
         if plan['current_days'] > current_available:
             carry_part = ''
             if plan['carry_days'] > 0:
@@ -974,6 +999,9 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 f"{float(plan['current_days'])}d from the {year} balance, "
                 f"which has {float(current_available)}d available."
             )
+
+        if existing is None:
+            ensure_current_year_balance(user, year)
 
     def _ensure_no_overlap(
         self, user, start_date, end_date, exclude_request_id=None, is_half_day=False, half_day_period=None

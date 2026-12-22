@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { LeaveStatsCards } from "./LeaveStatsCards";
+import { currentBusinessYear } from "@/lib/date-format-utils";
 import type { LeaveBalance } from "@/types";
+
+const CURRENT_YEAR = currentBusinessYear();
 
 vi.mock("@/components/ui/AnimatedNumber", () => ({
   AnimatedNumber: ({ value, suffix }: any) => (
@@ -15,8 +18,20 @@ vi.mock("@/components/ui/AnimatedNumber", () => ({
 describe("LeaveStatsCards", () => {
   it("renders counts and balances", () => {
     const balances: LeaveBalance[] = [
-      { leave_type: "vacation", used_days: 5, effective_available_days: 10, is_carry_over: false },
-      { leave_type: "vacation", used_days: 3, effective_available_days: 0, is_carry_over: true },
+      {
+        leave_type: "vacation",
+        year: CURRENT_YEAR,
+        used_days: 5,
+        effective_available_days: 10,
+        is_carry_over: false,
+      },
+      {
+        leave_type: "vacation",
+        year: CURRENT_YEAR - 1,
+        used_days: 3,
+        effective_available_days: 0,
+        is_carry_over: true,
+      },
     ] as LeaveBalance[];
     render(
       <LeaveStatsCards pendingCount={2} approvedCount={4} balances={balances} isLoading={false} />
@@ -70,6 +85,7 @@ describe("LeaveStatsCards", () => {
     const balances: LeaveBalance[] = [
       {
         leave_type: "vacation",
+        year: CURRENT_YEAR,
         used_days: 5,
         total_days: 22,
         effective_available_days: 16,
@@ -98,6 +114,7 @@ describe("LeaveStatsCards", () => {
     const balances: LeaveBalance[] = [
       {
         leave_type: "vacation",
+        year: CURRENT_YEAR,
         used_days: 12,
         total_days: 20,
         effective_available_days: 8,
@@ -107,6 +124,7 @@ describe("LeaveStatsCards", () => {
       },
       {
         leave_type: "vacation",
+        year: CURRENT_YEAR - 1,
         used_days: 0,
         total_days: 2,
         effective_available_days: 2,
@@ -119,5 +137,33 @@ describe("LeaveStatsCards", () => {
     );
     expect(screen.getByText("8d")).toBeInTheDocument();
     expect(screen.getByText("12d")).toBeInTheDocument();
+  });
+
+  it("ignores future-year balance rows returned first by -year ordering", () => {
+    const balances: LeaveBalance[] = [
+      {
+        leave_type: "vacation",
+        year: CURRENT_YEAR + 1,
+        used_days: 0,
+        total_days: 22,
+        effective_available_days: 22,
+        is_carry_over: false,
+      },
+      {
+        leave_type: "vacation",
+        year: CURRENT_YEAR,
+        used_days: 9,
+        total_days: 22,
+        effective_available_days: 13,
+        is_carry_over: false,
+      },
+    ] as LeaveBalance[];
+
+    render(
+      <LeaveStatsCards pendingCount={0} approvedCount={2} balances={balances} isLoading={false} />
+    );
+    expect(screen.getByText("13d")).toBeInTheDocument();
+    expect(screen.getByText("9d")).toBeInTheDocument();
+    expect(screen.queryByText("22d")).not.toBeInTheDocument();
   });
 });
