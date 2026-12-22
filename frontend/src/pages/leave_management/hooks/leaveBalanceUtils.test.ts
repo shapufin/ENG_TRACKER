@@ -1,13 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { getRemainingDays } from "./leaveBalanceUtils";
+import { currentBusinessYear } from "@/lib/date-format-utils";
 import type { LeaveBalance } from "@/types";
+
+const CURRENT_YEAR = currentBusinessYear();
 
 const row = (overrides: Partial<LeaveBalance> = {}): LeaveBalance =>
   ({
     id: 1,
     user: 7,
     leave_type: "vacation",
-    year: 2026,
+    year: CURRENT_YEAR,
     total_days: 22,
     used_days: 3,
     pending_days: 0,
@@ -39,6 +42,15 @@ describe("getRemainingDays", () => {
       getRemainingDays([
         row({ id: 2, is_carry_over: true, available_days: 99 }),
         row({ id: 1, available_days: 7 }),
+      ])
+    ).toBe(7);
+  });
+
+  it("ignores future-year rows returned first by -year ordering", () => {
+    expect(
+      getRemainingDays([
+        row({ id: 9, year: CURRENT_YEAR + 1, available_days: 22, effective_available_days: 22 }),
+        row({ id: 1, year: CURRENT_YEAR, available_days: 7, effective_available_days: 7 }),
       ])
     ).toBe(7);
   });

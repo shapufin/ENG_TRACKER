@@ -217,10 +217,10 @@ export const useCalendarPageData = (
   const memberRemainingDays = useMemo(() => {
     const map = new Map<number, number>();
     teamBalances.forEach((b) => {
-      if (!map.has(b.user)) {
+      if (!map.has(b.user) && b.vacation_balance) {
         map.set(
           b.user,
-          b.vacation_balance?.liveAccruedBalance ?? b.vacation_balance?.remainingDays ?? 0
+          b.vacation_balance.liveAccruedBalance ?? b.vacation_balance.remainingDays ?? 0
         );
       }
     });
