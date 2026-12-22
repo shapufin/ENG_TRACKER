@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildPendingDecisionsCsv,
   buildLineManagersCsv,
@@ -21,6 +21,7 @@ import {
   shiftIsoDate,
   waitingDaysFromTimestamp,
   canShowPmLeaveNote,
+  triggerCsvDownload,
 } from "./pmLeaveUtils";
 import type { PmLineManagerSummary, PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
 import type { LeaveRequest } from "@/types";
@@ -104,7 +105,7 @@ describe("pmLeaveUtils", () => {
     expect(csv).toContain(",2026,15");
   });
 
-  it("exports only entries belonging to the visible overtime and standby rows", () => {
+  it("exports hours entries formula-safe, with the month status on every row", () => {
     const entry = {
       id: 1,
       category: "overtime",
@@ -120,16 +121,11 @@ describe("pmLeaveUtils", () => {
       decided_at: null,
       clients: [],
     } satisfies import("@/services/pmWorkspaceService").PmOvertimeStandbyEntry;
-    const csv = buildPmHoursCsv(
-      [entry, { ...entry, id: 2, user_id: 2, user_name: "Hidden" }],
-      new Set([1])
-    );
+    const csv = buildPmHoursCsv([entry], true);
     expect(csv).toContain("'=Example");
-    expect(csv).not.toContain("Hidden");
     expect(csv).toContain("2.00");
-    expect(buildPmHoursCsv([entry, { ...entry, user_id: 2, user_name: "Other" }])).toContain(
-      "Other"
-    );
+    expect(csv.split("\r\n")[1]).toMatch(/,Provisional \(open\)$/);
+    expect(buildPmHoursCsv([entry], false).split("\r\n")[1]).toMatch(/,Closed$/);
     const carried = { ...entry, carried_over_from_month: "2026-11" };
     expect(
       filterPmHoursExportEntries([entry, carried, { ...carried, status: "rejected" }], true)
@@ -144,15 +140,21 @@ describe("pmLeaveUtils", () => {
       seniority: "Senior",
       clients: ["North"],
       overtime_hours: 5,
+      approved_overtime_hours: 3,
+      pending_overtime_hours: 2,
       overtime_count: 2,
       standby_hours: 4,
+      approved_standby_hours: 4,
+      pending_standby_hours: 0,
       standby_shifts: 1,
       carried_count: 1,
       pending_count: 0,
     } satisfies import("@/services/pmWorkspaceService").PmOvertimeStandbyMemberRollup;
-    const csv = buildPmHoursSummaryCsv([{ member, totals: member }]);
-    expect(csv).toContain("Employee,Team,Seniority,Clients,Overtime Hours");
-    expect(csv).toContain("Avery Example,'=Hidden formula,Senior,North,5.00,2");
+    const csv = buildPmHoursSummaryCsv([{ member, totals: member }], true);
+    expect(csv).toContain(
+      "Employee,Team,Seniority,Clients,Approved Overtime Hours,Pending Overtime Hours"
+    );
+    expect(csv).toContain("Avery Example,'=Hidden formula,Senior,North,3.00,2.00,2,4.00,0.00");
   });
   it("builds inclusive months across leap years and year boundaries", () => {
     expect(getMonthRangeIso(2024, 1)).toEqual({ from: "2024-02-01", to: "2024-02-29" });
@@ -335,5 +337,21 @@ describe("pmLeaveUtils", () => {
     expect(availCsv).toContain("'-1+2,");
     expect(availCsv).toContain(",'@SUM(A1:A2),");
     expect(availCsv).toContain('"\'=1,2"');
+  });
+});
+
+describe("triggerCsvDownload", () => {
+  it("starts the file with a UTF-8 mark so Excel reads ë and ç", async () => {
+    let saved: Blob | undefined;
+    const create = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      saved = blob as Blob;
+      return "blob:csv";
+    });
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    triggerCsvDownload("names.csv", "Përparim Çela");
+    const bytes = new Uint8Array(await saved!.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    [create, revoke, click].forEach((spy) => spy.mockRestore());
   });
 });

@@ -107,6 +107,10 @@ class PmScorecardApiTests(TestCase):
         res = self.api.get('/api/plugins/tl_scorecard/pm/overview/')
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data['signals']['pips_awaiting_approval'], 1)
+        row = next(r for r in res.data['line_managers'] if r['id'] == self.lm.id)
+        # Same split as the Records status filter: awaiting is never also active.
+        self.assertEqual(row['awaiting_pip_count'], 1)
+        self.assertEqual(row['active_pip_count'], 0)
         self.assertEqual(res.data['signals']['unaddressed_absences'], 1)
         self.assertEqual(res.data['signals']['idle_this_month'], 1)
         self.assertEqual([lm['id'] for lm in res.data['line_managers']], [self.lm.id])

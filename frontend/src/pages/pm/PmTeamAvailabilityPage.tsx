@@ -124,7 +124,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
     queries: (lmQuery.data?.results ?? []).map((lm) => ({
       queryKey: ["pm", "workspace", "line-managers", lm.id, "team"],
       queryFn: () => pmWorkspaceService.getLineManagerTeam(lm.id),
-      enabled: grouping === "line_manager" && statusFilter === "all",
+      enabled: grouping === "client" || statusFilter === "all",
     })),
   });
   const rosterQueryByLm = useMemo(() => {
@@ -248,17 +248,38 @@ export const PmTeamAvailabilityPage: React.FC = () => {
     return groups;
   }, [filteredRows, lineManagers, todayIso]);
 
+  // People, not requests: two requests by one person are one person away.
   const clientCounts = useMemo(() => {
-    const map = new Map<string, number>();
+    const onLeave = new Map<string, Set<number>>();
     for (const row of filteredRows) {
-      const uniqueClients =
-        row.clients.length > 0 ? Array.from(new Set(row.clients)) : ["Unassigned"];
-      for (const client of uniqueClients) {
-        map.set(client, (map.get(client) ?? 0) + 1);
+      for (const client of row.clients.length > 0 ? row.clients : ["Unassigned"]) {
+        onLeave.set(client, (onLeave.get(client) ?? new Set()).add(row.user_id));
       }
     }
-    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [filteredRows]);
+    // The total is shown only when every roster is loaded, never a partial one.
+    const rostersReady = lineManagers.every((lm) => rosterByLm.has(lm.id));
+    // Seeded with the people away, so a stale roster can never show "2 of 1".
+    const assigned = new Map(Array.from(onLeave, ([client, ids]) => [client, new Set(ids)]));
+    if (rostersReady) {
+      const people = [...lineManagers, ...Array.from(rosterByLm.values()).flat()];
+      for (const person of people) {
+        for (const client of person.clients.length > 0 ? person.clients : ["Unassigned"]) {
+          assigned.set(client, (assigned.get(client) ?? new Set()).add(person.id));
+        }
+      }
+    }
+    return Array.from(onLeave.entries())
+      .map(([client, people]) => ({
+        client,
+        away: people.size,
+        assigned: rostersReady ? (assigned.get(client)?.size ?? null) : null,
+      }))
+      .sort((x, y) => x.client.localeCompare(y.client));
+  }, [filteredRows, lineManagers, rosterByLm]);
+  const peopleWithLeave = useMemo(
+    () => new Set(filteredRows.map((row) => row.user_id)).size,
+    [filteredRows]
+  );
 
   const clientEntries = useMemo(() => {
     const seen = new Set<string>();
@@ -817,6 +838,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             <button
               type="button"
               aria-pressed={selectedClient === null}
+              aria-label={`All clients: ${peopleWithLeave} ${peopleWithLeave === 1 ? "person" : "people"} with leave`}
               onClick={() => setSelectedClient(null)}
               className={cn(
                 "focus-visible:ring-primary/40 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
@@ -825,13 +847,18 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                   : "border-border text-muted-foreground hover:text-foreground"
               )}
             >
-              All clients ({filteredRows.length})
+              All clients · {peopleWithLeave}
             </button>
-            {clientCounts.map(([client, count]) => (
+            {clientCounts.map(({ client, away, assigned }) => (
               <button
                 key={client}
                 type="button"
                 aria-pressed={selectedClient === client}
+                aria-label={
+                  assigned === null
+                    ? `${client}: ${away} ${away === 1 ? "person" : "people"} with leave`
+                    : `${client}: ${away} of ${assigned} people with leave`
+                }
                 onClick={() => setSelectedClient(client)}
                 className={cn(
                   "focus-visible:ring-primary/40 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
@@ -840,7 +867,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                     : "border-border text-muted-foreground hover:text-foreground"
                 )}
               >
-                {client} ({count})
+                {client} · {assigned === null ? away : `${away}/${assigned}`}
               </button>
             ))}
           </div>

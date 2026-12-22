@@ -15,6 +15,7 @@ from io import BytesIO
 from django.contrib.auth import get_user_model
 from django.db.models import Prefetch, Q
 from django.http import HttpResponse
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from openpyxl import Workbook
 from rest_framework import permissions, viewsets
@@ -47,6 +48,17 @@ SLA_PENDING_THRESHOLD = 5
 SLA_NEAR_PENDING_THRESHOLD = 4
 SLA_NEAR_AGE_DAYS = 3
 SLA_WINDOW_DAYS = 30
+
+
+HOUR_FIELDS = tuple(
+    f'{prefix}{kind}_hours' for kind in ('overtime', 'standby') for prefix in ('', 'approved_', 'pending_')
+)
+
+
+def _add_hours(bucket: dict, kind: str, status: str, hours: float) -> None:
+    """Add one non-rejected row; the unprefixed total is approved plus pending."""
+    bucket[f'{kind}_hours'] += hours
+    bucket[f"{'approved' if status == 'approved' else 'pending'}_{kind}_hours"] += hours
 
 
 class IsProjectManager(permissions.BasePermission):
@@ -225,12 +237,12 @@ def _team_sla_metrics(
         rows = (
             model.objects.filter(user_id__in=member_ids)
             .filter(Q(status='pending') | Q(approved_at__gte=window_start_dt))
-            .values_list('user_id', 'status', 'submitted_at', 'created_at', 'approved_at')
+            .values_list('user_id', 'status', 'submitted_at', 'created_at', 'approved_at', 'approved_by_id')
         )
         grouped: dict[int, list[tuple]] = {}
-        for user_id, status, submitted_at, created_at, approved_at in rows:
+        for user_id, status, submitted_at, created_at, approved_at, decider_id in rows:
             stamp = submitted_at or created_at
-            grouped.setdefault(user_id, []).append((kind, status, stamp, approved_at))
+            grouped.setdefault(user_id, []).append((kind, status, stamp, approved_at, decider_id))
         return grouped
 
     by_user: dict[int, list[tuple]] = {}
@@ -248,7 +260,7 @@ def _team_sla_metrics(
         daily_counts = [0] * SLA_WINDOW_DAYS
 
         for member_id in lm_member_ids:
-            for kind, status, stamp, approved_at in by_user.get(member_id, ()):
+            for kind, status, stamp, approved_at, decider_id in by_user.get(member_id, ()):
                 submitted_date = stamp.astimezone(tz).date() if stamp is not None else None
                 decided_date = approved_at.astimezone(tz).date() if approved_at is not None else None
 
@@ -263,7 +275,11 @@ def _team_sla_metrics(
                         age_days = max(0, (today - submitted_date).days)
                         if oldest_days is None or age_days > oldest_days:
                             oldest_days = age_days
-                elif approved_at is not None and stamp is not None and approved_at >= window_start_dt:
+                elif (
+                    # Decisions by HR, an admin or a former leader are not this leader's speed.
+                    decider_id == lm_id and approved_at is not None
+                    and stamp is not None and approved_at >= window_start_dt
+                ):
                     delta_h = max(0.0, (approved_at - stamp).total_seconds() / 3600.0)
                     decision_hours.append(delta_h)
 
@@ -420,9 +436,8 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 'team_name': _primary_team_name(profile),
                 'seniority': profile.get_seniority_level_display() if profile and profile.seniority_level else None,
                 'clients': sorted(client.name for client in profile.clients.all()) if profile else [],
-                'overtime_hours': 0.0,
+                **dict.fromkeys(HOUR_FIELDS, 0.0),
                 'overtime_count': 0,
-                'standby_hours': 0.0,
                 'standby_shifts': 0,
                 'carried_count': 0,
                 'pending_count': 0,
@@ -447,9 +462,8 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
 
         entries: list[dict] = []
         summary = {
-            'overtime_hours': 0.0,
+            **dict.fromkeys(HOUR_FIELDS, 0.0),
             'overtime_count': 0,
-            'standby_hours': 0.0,
             'standby_shifts': 0,
             'carried_count': 0,
             'pending_count': 0,
@@ -491,7 +505,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                     'decided_at': row.approved_at.isoformat() if row.approved_at else None,
                 })
                 if row.status != 'rejected':
-                    summary['overtime_hours'] += hours_val
+                    _add_hours(summary, 'overtime', row.status, hours_val)
                     summary['overtime_count'] += 1
                     if carried_from:
                         summary['carried_count'] += 1
@@ -504,7 +518,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 rollup = member_meta.get(row.user_id)
                 if rollup is not None:
                     if row.status != 'rejected':
-                        rollup['overtime_hours'] += hours_val
+                        _add_hours(rollup, 'overtime', row.status, hours_val)
                         rollup['overtime_count'] += 1
                         if carried_from:
                             rollup['carried_count'] += 1
@@ -542,7 +556,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                     'decided_at': row.approved_at.isoformat() if row.approved_at else None,
                 })
                 if row.status != 'rejected':
-                    summary['standby_hours'] += hours_val
+                    _add_hours(summary, 'standby', row.status, hours_val)
                     summary['standby_shifts'] += 1
                     if carried_from:
                         summary['carried_count'] += 1
@@ -555,18 +569,16 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 rollup = member_meta.get(row.user_id)
                 if rollup is not None:
                     if row.status != 'rejected':
-                        rollup['standby_hours'] += hours_val
+                        _add_hours(rollup, 'standby', row.status, hours_val)
                         rollup['standby_shifts'] += 1
                         if carried_from:
                             rollup['carried_count'] += 1
                     if row.status == 'pending':
                         rollup['pending_count'] += 1
 
-        summary['overtime_hours'] = round(summary['overtime_hours'], 2)
-        summary['standby_hours'] = round(summary['standby_hours'], 2)
-        for rollup in member_meta.values():
-            rollup['overtime_hours'] = round(rollup['overtime_hours'], 2)
-            rollup['standby_hours'] = round(rollup['standby_hours'], 2)
+        for bucket in (summary, *member_meta.values()):
+            for field in HOUR_FIELDS:
+                bucket[field] = round(bucket[field], 2)
 
         entries.sort(key=lambda item: (item['work_date'], item['id']), reverse=True)
         member_rows = sorted(
@@ -611,9 +623,8 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
             entries = [entry for entry in entries if entry['user_id'] == export_user_id]
             member = member_rows[0]
             summary = {
-                'overtime_hours': member['overtime_hours'],
+                **{field: member[field] for field in HOUR_FIELDS},
                 'overtime_count': member['overtime_count'],
-                'standby_hours': member['standby_hours'],
                 'standby_shifts': member['standby_shifts'],
                 'carried_count': member['carried_count'],
                 'pending_count': member['pending_count'],
@@ -627,7 +638,11 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
         summary_rows = [
             ['Line Manager ID', target_lm_id],
             ['Selected month', month_key],
-            ['Period status', 'Closed' if export_closed_at else 'Open'],
+            ['Period status', 'Closed' if export_closed_at else 'Provisional (open)'],
+            *([] if export_closed_at else [['Notice', (
+                f'Hours as of {timezone.now().astimezone(business_tz()):%Y-%m-%d %H:%M} Europe/Tirane; '
+                'they may still change or move to a later payroll month. Do not use as final payroll.'
+            )]]),
             [
                 'Closed at',
                 export_closed_at.astimezone(business_tz()).isoformat(timespec='minutes')
@@ -635,9 +650,11 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 else '',
             ],
             ['Closed by', export_closed_by_name or ''],
-            ['Overtime hours', summary['overtime_hours']],
+            ['Approved overtime hours', summary['approved_overtime_hours']],
+            ['Pending overtime hours', summary['pending_overtime_hours']],
             ['Overtime entries', summary['overtime_count']],
-            ['Standby hours', summary['standby_hours']],
+            ['Approved standby hours', summary['approved_standby_hours']],
+            ['Pending standby hours', summary['pending_standby_hours']],
             ['Standby shifts', summary['standby_shifts']],
             ['Carried entries', summary['carried_count']],
             ['Pending entries', summary['pending_count']],
@@ -653,19 +670,21 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
 
         team_sheet = workbook.create_sheet('Employee' if export_user_id else 'Team')
         team_headers = [
-            'Employee', 'Team', 'Seniority', 'Clients', 'Overtime hours', 'Overtime entries',
-            'Standby hours', 'Standby shifts', 'Carried entries', 'Pending entries',
+            'Employee', 'Team', 'Seniority', 'Clients', 'Approved overtime hours', 'Pending overtime hours',
+            'Overtime entries', 'Approved standby hours', 'Pending standby hours', 'Standby shifts',
+            'Carried entries', 'Pending entries',
         ]
         team_sheet.append(xlsx_safe_row(team_headers))
         for member in member_rows:
             team_sheet.append(xlsx_safe_row([
                 member['user_name'], member['team_name'], member['seniority'], ', '.join(member['clients']),
-                member['overtime_hours'], member['overtime_count'], member['standby_hours'],
-                member['standby_shifts'], member['carried_count'], member['pending_count'],
+                member['approved_overtime_hours'], member['pending_overtime_hours'], member['overtime_count'],
+                member['approved_standby_hours'], member['pending_standby_hours'], member['standby_shifts'],
+                member['carried_count'], member['pending_count'],
             ]))
         team_sheet.freeze_panes = 'A2'
         team_sheet.auto_filter.ref = team_sheet.dimensions
-        for column, width in {'A': 28, 'B': 24, 'C': 16, 'D': 32, 'E': 16, 'F': 18, 'G': 16, 'H': 16, 'I': 16, 'J': 16}.items():
+        for column, width in {'A': 28, 'B': 24, 'C': 16, 'D': 32, **dict.fromkeys('EFGHIJKL', 24)}.items():
             team_sheet.column_dimensions[column].width = width
 
         entries_sheet = workbook.create_sheet('Entries')
@@ -692,7 +711,10 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
         subject = f'employee-{export_user_id}' if export_user_id else f'lm-{target_lm_id}'
-        response['Content-Disposition'] = f'attachment; filename="pm-ot-standby-{subject}-{month_key}.xlsx"'
+        suffix = '' if export_closed_at else '-provisional'
+        response['Content-Disposition'] = (
+            f'attachment; filename="pm-ot-standby-{subject}-{month_key}{suffix}.xlsx"'
+        )
         return response
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})

@@ -18,6 +18,7 @@ export interface PmScorecardLineManagerRow {
   open_idle_count: number;
   unaddressed_absence_count: number;
   active_pip_count: number;
+  awaiting_pip_count: number;
 }
 
 export interface PmScorecardOverview {
@@ -122,6 +123,7 @@ export function buildScorecardOverviewCsv(rows: PmScorecardLineManagerRow[]): st
     "Open Idle",
     "Unaddressed Absences",
     "Active PIPs",
+    "PIPs Awaiting Approval",
   ];
   const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
@@ -134,6 +136,7 @@ export function buildScorecardOverviewCsv(rows: PmScorecardLineManagerRow[]): st
         row.open_idle_count,
         row.unaddressed_absence_count,
         row.active_pip_count,
+        row.awaiting_pip_count,
       ]
         .map(csvCell)
         .join(",")

@@ -31,8 +31,12 @@ describe("PmOvertimeStandbyTab export", () => {
       closed_by_name: null,
       summary: {
         overtime_hours: 0,
+        approved_overtime_hours: 0,
+        pending_overtime_hours: 0,
         overtime_count: 0,
         standby_hours: 0,
+        approved_standby_hours: 0,
+        pending_standby_hours: 0,
         standby_shifts: 0,
         carried_count: 0,
         pending_count: 0,
@@ -64,7 +68,7 @@ describe("PmOvertimeStandbyTab export", () => {
       )
     );
     expect(vi.mocked(triggerBlobDownload)).toHaveBeenCalledWith(
-      "pm-ot-standby-manager-3-2026-12.xlsx",
+      "pm-ot-standby-manager-3-2026-12-provisional.xlsx",
       workbook
     );
   });
@@ -139,8 +143,12 @@ describe("PmOvertimeStandbyTab export", () => {
       closed_by_name: null,
       summary: {
         overtime_hours: 2,
+        approved_overtime_hours: 2,
+        pending_overtime_hours: 0,
         overtime_count: 1,
         standby_hours: 0,
+        approved_standby_hours: 0,
+        pending_standby_hours: 0,
         standby_shifts: 0,
         carried_count: 1,
         pending_count: 0,
@@ -163,7 +171,7 @@ describe("PmOvertimeStandbyTab export", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: /export all entries csv \(3\)/i }));
     expect(vi.mocked(triggerCsvDownload).mock.calls[0][0]).toBe(
-      "pm-ot-standby-manager-3-2026-12.csv"
+      "pm-ot-standby-manager-3-2026-12-provisional.csv"
     );
     expect(vi.mocked(triggerCsvDownload).mock.calls[0][1]).toContain("Rejected");
     fireEvent.click(screen.getByRole("button", { name: /carried from prior month/i }));
@@ -183,8 +191,12 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
     seniority: "Senior",
     clients: ["North", "West"],
     overtime_hours: 5,
+    approved_overtime_hours: 5,
+    pending_overtime_hours: 0,
     overtime_count: 2,
     standby_hours: 4,
+    approved_standby_hours: 4,
+    pending_standby_hours: 0,
     standby_shifts: 1,
     carried_count: 1,
     pending_count: 0,
@@ -209,12 +221,16 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
     month: "2026-12",
     period_status: "closed",
     closed_at: null,
-      closed_by_name: null,
+    closed_by_name: null,
     business_today: "2026-12-20",
     summary: {
       overtime_hours: 13,
+      approved_overtime_hours: 13,
+      pending_overtime_hours: 0,
       overtime_count: 3,
       standby_hours: 4,
+      approved_standby_hours: 4,
+      pending_standby_hours: 0,
       standby_shifts: 1,
       carried_count: 1,
       pending_count: 0,
@@ -228,8 +244,12 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
         user_id: 2,
         user_name: "Blake Example",
         overtime_hours: 8,
+        approved_overtime_hours: 8,
+        pending_overtime_hours: 0,
         overtime_count: 1,
         standby_hours: 0,
+        approved_standby_hours: 0,
+        pending_standby_hours: 0,
         standby_shifts: 0,
         carried_count: 0,
       },
@@ -265,6 +285,30 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
       </QueryClientProvider>
     );
   }
+
+  it("shows pending hours apart from approved ones and marks an open month provisional", async () => {
+    vi.mocked(triggerCsvDownload).mockClear();
+    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
+      ...data,
+      period_status: "open",
+      summary: { ...data.summary, approved_overtime_hours: 9, pending_overtime_hours: 4 },
+      members: [{ ...member, approved_overtime_hours: 2, pending_overtime_hours: 3 }],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab managerId={3} managerName="Manager" initialMonthKey="2026-12" />
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText(/This month is provisional/)).toBeInTheDocument();
+    expect(screen.getByText("9.0h")).toBeInTheDocument();
+    expect(screen.getByText(/4\.0h pending/)).toBeInTheDocument();
+    const row = screen.getByRole("row", { name: /avery example/i });
+    expect(within(row).getByText("2.0h")).toBeInTheDocument();
+    expect(within(row).getByText("+3.0h pending")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /team summary csv/i }));
+    expect(vi.mocked(triggerCsvDownload).mock.calls[0][0]).toMatch(/2026-12-provisional\.csv$/);
+  });
 
   it("exports only the selected employee workbook from the ledger drawer", async () => {
     const workbook = new Blob(["employee workbook"]);

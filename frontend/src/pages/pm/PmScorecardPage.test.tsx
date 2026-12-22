@@ -67,6 +67,7 @@ const overviewFixture: PmScorecardOverview = {
       open_idle_count: 1,
       unaddressed_absence_count: 2,
       active_pip_count: 1,
+      awaiting_pip_count: 0,
     },
   ],
 };

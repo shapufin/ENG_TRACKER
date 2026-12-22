@@ -13,11 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import {
-  filterPmHoursExportEntries,
-  getInitials,
-  triggerBlobDownload,
-} from "@/lib/pmLeaveUtils";
+import { filterPmHoursExportEntries, getInitials, triggerBlobDownload } from "@/lib/pmLeaveUtils";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import type {
   PmOvertimeStandbyEntry,
@@ -31,6 +27,7 @@ interface PmOvertimeStandbyDrawerProps {
   member: PmOvertimeStandbyMemberRollup | null;
   month: string;
   entries: PmOvertimeStandbyEntry[];
+  isOpenMonth: boolean;
   open: boolean;
   onCloseAutoFocus: (event: Event) => void;
   onOpenChange: (open: boolean) => void;
@@ -41,6 +38,7 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
   member,
   month,
   entries,
+  isOpenMonth,
   open,
   onCloseAutoFocus,
   onOpenChange,
@@ -67,7 +65,10 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
         month,
         member.user_id
       );
-      triggerBlobDownload(`pm-ot-standby-employee-${member.user_id}-${month}.xlsx`, workbook);
+      triggerBlobDownload(
+        `pm-ot-standby-employee-${member.user_id}-${month}${isOpenMonth ? "-provisional" : ""}.xlsx`,
+        workbook
+      );
     } catch {
       toast.error("Could not export this employee's hours workbook. Please retry.");
     } finally {
@@ -103,14 +104,14 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
             <div className="flex-1 space-y-5">
               <div className="grid grid-cols-3 gap-2.5">
                 <DetailDrawerMetricCard
-                  label="Overtime"
-                  value={`${member.overtime_hours.toFixed(1)}h`}
-                  helper={`${member.overtime_count} entr${member.overtime_count === 1 ? "y" : "ies"}`}
+                  label="Approved overtime"
+                  value={`${member.approved_overtime_hours.toFixed(1)}h`}
+                  helper={`${member.pending_overtime_hours.toFixed(1)}h pending`}
                 />
                 <DetailDrawerMetricCard
-                  label="Standby"
-                  value={`${member.standby_hours.toFixed(1)}h`}
-                  helper={`${member.standby_shifts} shift${member.standby_shifts === 1 ? "" : "s"}`}
+                  label="Approved standby"
+                  value={`${member.approved_standby_hours.toFixed(1)}h`}
+                  helper={`${member.pending_standby_hours.toFixed(1)}h pending`}
                 />
                 <DetailDrawerMetricCard
                   label="Carried"

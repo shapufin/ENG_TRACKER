@@ -63,18 +63,28 @@ export interface PmOvertimeStandbyMemberRollup {
   team_name: string | null;
   seniority: string | null;
   clients: string[];
+  /** Approved plus pending; rejected entries never count. */
   overtime_hours: number;
+  approved_overtime_hours: number;
+  pending_overtime_hours: number;
   overtime_count: number;
   standby_hours: number;
+  approved_standby_hours: number;
+  pending_standby_hours: number;
   standby_shifts: number;
   carried_count: number;
   pending_count: number;
 }
 
 export interface PmOvertimeStandbySummary {
+  /** Approved plus pending; rejected entries never count. */
   overtime_hours: number;
+  approved_overtime_hours: number;
+  pending_overtime_hours: number;
   overtime_count: number;
   standby_hours: number;
+  approved_standby_hours: number;
+  pending_standby_hours: number;
   standby_shifts: number;
   carried_count: number;
   pending_count: number;

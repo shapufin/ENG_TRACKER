@@ -244,10 +244,9 @@ export function filterPmHoursExportEntries(
 }
 
 /** Export all entries or restrict them to a supplied member set. */
-export function buildPmHoursCsv(
-  entries: PmOvertimeStandbyEntry[],
-  visibleIds?: Set<number>
-): string {
+const periodStatusLabel = (isOpen: boolean) => (isOpen ? "Provisional (open)" : "Closed");
+
+export function buildPmHoursCsv(entries: PmOvertimeStandbyEntry[], isOpen: boolean): string {
   const header = [
     "Category",
     "Employee",
@@ -259,10 +258,10 @@ export function buildPmHoursCsv(
     "Hours",
     "Status",
     "Clients",
+    "Period Status",
   ];
   const lines = [header.map(csvCell).join(",")];
   for (const entry of entries) {
-    if (visibleIds && !visibleIds.has(entry.user_id)) continue;
     lines.push(
       [
         entry.category,
@@ -275,6 +274,7 @@ export function buildPmHoursCsv(
         entry.hours.toFixed(2),
         entry.status,
         entry.clients.join("; "),
+        periodStatusLabel(isOpen),
       ]
         .map(csvCell)
         .join(",")
@@ -288,26 +288,32 @@ export function buildPmHoursSummaryCsv(
     member: PmOvertimeStandbyMemberRollup;
     totals: Pick<
       PmOvertimeStandbyMemberRollup,
-      | "overtime_hours"
+      | "approved_overtime_hours"
+      | "pending_overtime_hours"
       | "overtime_count"
-      | "standby_hours"
+      | "approved_standby_hours"
+      | "pending_standby_hours"
       | "standby_shifts"
       | "carried_count"
       | "pending_count"
     >;
-  }[]
+  }[],
+  isOpen: boolean
 ): string {
   const header = [
     "Employee",
     "Team",
     "Seniority",
     "Clients",
-    "Overtime Hours",
+    "Approved Overtime Hours",
+    "Pending Overtime Hours",
     "Overtime Entries",
-    "Standby Hours",
+    "Approved Standby Hours",
+    "Pending Standby Hours",
     "Standby Shifts",
     "Carried Entries",
     "Pending Entries",
+    "Period Status",
   ];
   return [
     header.map(csvCell).join(","),
@@ -317,12 +323,15 @@ export function buildPmHoursSummaryCsv(
         member.team_name ?? "",
         member.seniority ?? "",
         member.clients.join("; "),
-        totals.overtime_hours.toFixed(2),
+        totals.approved_overtime_hours.toFixed(2),
+        totals.pending_overtime_hours.toFixed(2),
         totals.overtime_count,
-        totals.standby_hours.toFixed(2),
+        totals.approved_standby_hours.toFixed(2),
+        totals.pending_standby_hours.toFixed(2),
         totals.standby_shifts,
         totals.carried_count,
         totals.pending_count,
+        periodStatusLabel(isOpen),
       ]
         .map(csvCell)
         .join(",")
@@ -412,8 +421,9 @@ export function buildTeamAvailabilityCsv(
   return lines.join("\r\n");
 }
 
+/** The leading UTF-8 mark makes Excel read ë and ç correctly. */
 export function triggerCsvDownload(filename: string, csvContent: string): void {
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob([`\ufeff${csvContent}`], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;

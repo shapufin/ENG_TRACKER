@@ -678,7 +678,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         members_by_lm = scope.members_by_lm
         querysets = _scoped_record_querysets(scope)
         summary = {lm_id: {'record_count': 0, 'open_idle_count': 0, 'unaddressed_absence_count': 0,
-                           'active_pip_count': 0} for lm_id in scope.line_manager_ids}
+                           'active_pip_count': 0, 'awaiting_pip_count': 0} for lm_id in scope.line_manager_ids}
         signals = {'pips_awaiting_approval': 0, 'unaddressed_absences': 0, 'idle_this_month': 0}
         owners = {'meeting': 'organizer_id', 'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
                   'review': 'leader_id', 'pip': 'tl_id', 'promotion': 'nominated_by_id'}
@@ -692,7 +692,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
                 aggregates['unaddressed'] = Count('pk', filter=Q(addressed_on__isnull=True))
             elif kind == 'pip':
                 aggregates.update(awaiting=Count('pk', filter=awaiting),
-                                  active=Count('pk', filter=Q(status='active') | awaiting))
+                                  active=Count('pk', filter=Q(status='active', approved_at__isnull=False)))
             for counts in queryset.order_by().values(owners[kind]).annotate(**aggregates):
                 leader_id = counts[owners[kind]]
                 summary[leader_id]['record_count'] += counts['total']
@@ -704,6 +704,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
                     signals['unaddressed_absences'] += counts['unaddressed']
                 elif kind == 'pip':
                     summary[leader_id]['active_pip_count'] += counts['active']
+                    summary[leader_id]['awaiting_pip_count'] += counts['awaiting']
                     signals['pips_awaiting_approval'] += counts['awaiting']
 
         pending_rows = LeaveRequest.objects.filter(

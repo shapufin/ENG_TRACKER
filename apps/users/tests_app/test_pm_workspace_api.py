@@ -252,11 +252,19 @@ class PmWorkspaceApiTests(TestCase):
             date=date(2026, 12, 12),
             hours=Decimal('4.00'),
             status='approved',
+            approved_by=self.lm_a,
             approved_at=datetime(2026, 12, 13, 8, 0, tzinfo=timezone.utc),
         )
         StandbyLog.objects.filter(pk=sb.pk).update(
             submitted_at=datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
         )
+        # A decision by HR, an admin or a former leader is not this Line Manager's speed.
+        other = OvertimeLog.objects.create(
+            user=self.emp_a, client=client, date=date(2026, 12, 9), hours=Decimal('1.00'),
+            status='approved', approved_by=self.lm_b,
+            approved_at=datetime(2026, 12, 14, 8, 0, tzinfo=timezone.utc),
+        )
+        OvertimeLog.objects.filter(pk=other.pk).update(submitted_at=datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc))
         # Unpaired LM's team row must NOT leak into lm_a's metrics.
         OvertimeLog.objects.create(
             user=self.emp_b,
@@ -365,6 +373,11 @@ class PmWorkspaceApiTests(TestCase):
         self.assertEqual(res.data['period_status'], 'open')
         self.assertEqual(res.data['summary']['overtime_hours'], 3.0)
         self.assertEqual(res.data['summary']['standby_hours'], 6.0)
+        for bucket in (res.data['summary'], res.data['members'][0]):
+            self.assertEqual(bucket['approved_overtime_hours'], 3.0)
+            self.assertEqual(bucket['pending_overtime_hours'], 0.0)
+            self.assertEqual(bucket['approved_standby_hours'], 0.0)
+            self.assertEqual(bucket['pending_standby_hours'], 6.0)
         self.assertEqual(res.data['summary']['carried_count'], 1)
         self.assertEqual(res.data['summary']['rejected_count'], 1)
         self.assertEqual(len(res.data['entries']), 3)
@@ -375,6 +388,15 @@ class PmWorkspaceApiTests(TestCase):
         for entry in res.data['entries']:
             for forbidden in ('description', 'evidence', 'ticket_references', 'reference_code', 'rejection_reason'):
                 self.assertNotIn(forbidden, entry)
+
+        # An open month can still be exported, but the file must say it is not final.
+        open_xlsx = self.api.get(
+            f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12&export=xlsx'
+        )
+        self.assertIn('2026-12-provisional.xlsx', open_xlsx['Content-Disposition'])
+        open_rows = dict(row[:2] for row in load_workbook(BytesIO(open_xlsx.content))['Summary'].values)
+        self.assertEqual(open_rows['Period status'], 'Provisional (open)')
+        self.assertIn('Do not use as final payroll', open_rows['Notice'])
 
         # A global cutoff row does not close this team's month unless its
         # membership snapshot includes the paired team's employees.
@@ -408,8 +430,11 @@ class PmWorkspaceApiTests(TestCase):
         )
         workbook = load_workbook(BytesIO(xlsx_res.content), read_only=True, data_only=False)
         self.assertEqual(workbook.sheetnames, ['Summary', 'Team', 'Entries'])
+        self.assertNotIn('provisional', xlsx_res['Content-Disposition'])
         summary_values = list(workbook['Summary'].values)
         self.assertIn(('Closed at', '2027-01-05T00:30+01:00'), summary_values)
+        self.assertIn(('Approved overtime hours', 3), summary_values)
+        self.assertIn(('Pending standby hours', 6), summary_values)
         entry_values = list(workbook['Entries'].values)
         flattened = [value for row in entry_values for value in row if value is not None]
         self.assertIn('Klodian Spahiu', flattened)

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Download, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { InfoCallout } from "@/components/ui/InfoCallout";
 import { Input } from "@/components/ui/input";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { SearchField } from "@/components/ui/SearchField";
@@ -64,9 +65,11 @@ const MAX_MONTH = "2100-12";
 
 function sumMemberEntries(entries: PmOvertimeStandbyEntry[]) {
   const total = {
-    overtime_hours: 0,
+    approved_overtime_hours: 0,
+    pending_overtime_hours: 0,
     overtime_count: 0,
-    standby_hours: 0,
+    approved_standby_hours: 0,
+    pending_standby_hours: 0,
     standby_shifts: 0,
     carried_count: 0,
     pending_count: 0,
@@ -74,10 +77,12 @@ function sumMemberEntries(entries: PmOvertimeStandbyEntry[]) {
   for (const entry of entries) {
     if (entry.status === "rejected") continue;
     if (entry.category === "overtime") {
-      total.overtime_hours += entry.hours;
+      if (entry.status === "approved") total.approved_overtime_hours += entry.hours;
+      else total.pending_overtime_hours += entry.hours;
       total.overtime_count += 1;
     } else {
-      total.standby_hours += entry.hours;
+      if (entry.status === "approved") total.approved_standby_hours += entry.hours;
+      else total.pending_standby_hours += entry.hours;
       total.standby_shifts += 1;
     }
     if (entry.carried_over_from_month) total.carried_count++;
@@ -85,6 +90,13 @@ function sumMemberEntries(entries: PmOvertimeStandbyEntry[]) {
   }
   return total;
 }
+
+const PendingHours: React.FC<{ hours: number }> = ({ hours }) =>
+  hours > 0 ? (
+    <span className="text-muted-foreground font-mono text-xs whitespace-nowrap tabular-nums">
+      +{hours.toFixed(1)}h pending
+    </span>
+  ) : null;
 
 function exportSlug(name: string) {
   return name
@@ -170,18 +182,23 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
     return { rows, exportEntries };
   }, [carriedOnly, category, data, isFiltered, searchTerm, selectedClient]);
 
-  const maxOt = Math.max(1, ...rows.map(({ totals }) => totals.overtime_hours));
-  const maxSb = Math.max(1, ...rows.map(({ totals }) => totals.standby_hours));
+  const maxOt = Math.max(1, ...rows.map(({ totals }) => totals.approved_overtime_hours));
+  const maxSb = Math.max(1, ...rows.map(({ totals }) => totals.approved_standby_hours));
+  const isOpenMonth = data?.period_status !== "closed";
+  const fileSuffix = isOpenMonth ? "-provisional" : "";
   const exportReady = data?.month === monthKey && !query.isError;
   const exportCsv = (slug: string, entries: PmOvertimeStandbyEntry[]) => {
     if (!exportReady || entries.length === 0) return;
-    triggerCsvDownload(`pm-ot-standby-${slug}-${monthKey}.csv`, buildPmHoursCsv(entries));
+    triggerCsvDownload(
+      `pm-ot-standby-${slug}-${monthKey}${fileSuffix}.csv`,
+      buildPmHoursCsv(entries, isOpenMonth)
+    );
   };
   const exportSummaryCsv = () => {
     if (!exportReady || rows.length === 0) return;
     triggerCsvDownload(
-      `pm-ot-standby-team-summary-${managerId}-${monthKey}.csv`,
-      buildPmHoursSummaryCsv(rows)
+      `pm-ot-standby-team-summary-${managerId}-${monthKey}${fileSuffix}.csv`,
+      buildPmHoursSummaryCsv(rows, isOpenMonth)
     );
   };
   const exportWorkbook = async () => {
@@ -192,7 +209,10 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
         managerId,
         monthKey
       );
-      triggerBlobDownload(`pm-ot-standby-manager-${managerId}-${monthKey}.xlsx`, workbook);
+      triggerBlobDownload(
+        `pm-ot-standby-manager-${managerId}-${monthKey}${fileSuffix}.xlsx`,
+        workbook
+      );
     } catch {
       toast.error("Could not export the team hours workbook. Please retry.");
     } finally {
@@ -266,7 +286,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                 variant={data.period_status === "closed" ? "secondary" : "outline"}
                 className="capitalize"
               >
-                {data.period_status === "closed" ? "Closed" : "Open"}
+                {data.period_status === "closed" ? "Closed" : "Provisional · Open"}
               </Badge>
               {data.period_status === "closed" && data.closed_at && (
                 <span className="text-muted-foreground text-xs">
@@ -337,20 +357,26 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
         />
       ) : data ? (
         <>
+          {isOpenMonth && (
+            <InfoCallout
+              tone="warning"
+              label="This month is provisional. Hours may still change, and pending or late entries can move to a later payroll month. Do not use it as final payroll."
+            />
+          )}
           <KpiStrip
             ariaLabel="Team overtime and standby summary metrics"
             items={[
               {
                 id: "overtime",
-                label: "Overtime hours",
-                value: `${data.summary.overtime_hours.toFixed(1)}h`,
-                subtext: `${data.summary.overtime_count} entr${data.summary.overtime_count === 1 ? "y" : "ies"}`,
+                label: "Approved overtime",
+                value: `${data.summary.approved_overtime_hours.toFixed(1)}h`,
+                subtext: `${data.summary.pending_overtime_hours.toFixed(1)}h pending · ${data.summary.overtime_count} entr${data.summary.overtime_count === 1 ? "y" : "ies"}`,
               },
               {
                 id: "standby",
-                label: "Standby coverage",
-                value: `${data.summary.standby_hours.toFixed(1)}h`,
-                subtext: `${data.summary.standby_shifts} shift${data.summary.standby_shifts === 1 ? "" : "s"}`,
+                label: "Approved standby",
+                value: `${data.summary.approved_standby_hours.toFixed(1)}h`,
+                subtext: `${data.summary.pending_standby_hours.toFixed(1)}h pending · ${data.summary.standby_shifts} shift${data.summary.standby_shifts === 1 ? "" : "s"}`,
               },
               {
                 id: "carried",
@@ -471,13 +497,14 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                               <div
                                 className={cn(toneFillClass.accent, "h-full rounded-full")}
                                 style={{
-                                  width: `${Math.min(100, (totals.overtime_hours / maxOt) * 100)}%`,
+                                  width: `${Math.min(100, (totals.approved_overtime_hours / maxOt) * 100)}%`,
                                 }}
                               />
                             </div>
                             <span className="text-foreground font-mono text-xs tabular-nums">
-                              {totals.overtime_hours.toFixed(1)}h
+                              {totals.approved_overtime_hours.toFixed(1)}h
                             </span>
+                            <PendingHours hours={totals.pending_overtime_hours} />
                           </div>
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
@@ -489,13 +516,14 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                               <div
                                 className={cn(toneFillClass.neutral, "h-full rounded-full")}
                                 style={{
-                                  width: `${Math.min(100, (totals.standby_hours / maxSb) * 100)}%`,
+                                  width: `${Math.min(100, (totals.approved_standby_hours / maxSb) * 100)}%`,
                                 }}
                               />
                             </div>
                             <span className="text-foreground font-mono text-xs tabular-nums">
-                              {totals.standby_hours.toFixed(1)}h
+                              {totals.approved_standby_hours.toFixed(1)}h
                             </span>
+                            <PendingHours hours={totals.pending_standby_hours} />
                           </div>
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
@@ -554,6 +582,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
             member={selectedMember}
             month={monthKey}
             entries={data.entries}
+            isOpenMonth={isOpenMonth}
             open={selectedMember !== null}
             onCloseAutoFocus={(event) => {
               event.preventDefault();

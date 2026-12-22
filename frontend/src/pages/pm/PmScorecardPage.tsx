@@ -675,6 +675,12 @@ export function PmScorecardPage() {
                               </td>
                               <td className={cn(TABLE_BODY_CELL_CLASS, "font-mono tabular-nums")}>
                                 {lm.active_pip_count}
+                                {lm.awaiting_pip_count > 0 && (
+                                  <span className="text-muted-foreground text-xs">
+                                    {" "}
+                                    +{lm.awaiting_pip_count} awaiting
+                                  </span>
+                                )}
                               </td>
                               <td className={cn(TABLE_BODY_CELL_CLASS, TABLE_ACTIONS_CELL_CLASS)}>
                                 <Button
@@ -725,7 +731,9 @@ export function PmScorecardPage() {
                           </div>
                           <p className="text-muted-foreground font-mono text-xs tabular-nums">
                             {lm.record_count} records · {lm.open_idle_count} idle ·{" "}
-                            {lm.unaddressed_absence_count} absences · {lm.active_pip_count} PIPs
+                            {lm.unaddressed_absence_count} absences · {lm.active_pip_count} active
+                            PIPs
+                            {lm.awaiting_pip_count > 0 && ` · ${lm.awaiting_pip_count} awaiting`}
                           </p>
                         </div>
                       ))}

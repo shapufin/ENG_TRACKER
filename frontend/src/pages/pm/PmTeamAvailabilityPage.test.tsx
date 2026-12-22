@@ -204,10 +204,14 @@ describe("PmTeamAvailabilityPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "By Client" }));
     const clientSection = await screen.findByRole("region", { name: "Availability by client" });
     expect(
-      within(clientSection).getByRole("button", { name: "All clients (3)" })
+      within(clientSection).getByRole("button", { name: "All clients: 3 people with leave" })
     ).toBeInTheDocument();
-    expect(within(clientSection).getByRole("button", { name: "Acme (2)" })).toBeInTheDocument();
-    expect(within(clientSection).getByRole("button", { name: "Beta (2)" })).toBeInTheDocument();
+    expect(
+      within(clientSection).getByRole("button", { name: "Acme: 2 of 2 people with leave" })
+    ).toBeInTheDocument();
+    expect(
+      within(clientSection).getByRole("button", { name: "Beta: 2 of 3 people with leave" })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Export CSV \(3\)/i }));
     expect(triggerCsvDownload).toHaveBeenCalledTimes(1);
@@ -215,7 +219,9 @@ describe("PmTeamAvailabilityPage", () => {
     expect(csv).toContain(",'=SUM(A1),");
     expect(csv.trim().split("\r\n")).toHaveLength(4);
 
-    fireEvent.click(within(clientSection).getByRole("button", { name: "Acme (2)" }));
+    fireEvent.click(
+      within(clientSection).getByRole("button", { name: "Acme: 2 of 2 people with leave" })
+    );
     expect(screen.getByRole("button", { name: /Export CSV \(2\)/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
@@ -224,6 +230,42 @@ describe("PmTeamAvailabilityPage", () => {
       "aria-pressed",
       "true"
     );
+  });
+
+  it("counts people, not requests, per client and shows how many are assigned", async () => {
+    const member = (id: number, clients: string[]) => ({
+      id,
+      name: `Member ${id}`,
+      team_name: "Alpha",
+      seniority: null,
+      techs: [],
+      clients,
+      on_leave_today: false,
+      balance: null,
+    });
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
+      line_manager_id: 10,
+      business_today: "2026-12-15",
+      results: [member(21, ["Acme", "Beta"]), member(22, ["Beta"]), member(23, ["Acme"])],
+    });
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockResolvedValue({
+      business_today: "2026-12-15",
+      from: "2026-12-15",
+      to: "2026-12-28",
+      results: [
+        ...leaveRows,
+        { ...leaveRows[1], id: 4, start_date: "2026-12-22", end_date: "2026-12-22" },
+      ],
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "By Client" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Beta: 2 of 3 people with leave" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "All clients: 3 people with leave" })
+    ).toBeInTheDocument();
   });
 
   it("rejects ranges exceeding 400 days and swaps when To precedes From", async () => {
