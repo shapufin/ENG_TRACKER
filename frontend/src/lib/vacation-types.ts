@@ -3,7 +3,7 @@ export interface VacationBalanceBreakdown {
   usedDays: number;
   pendingDays: number;
   totalDays: number;
-  /** Days earned so far (1.8 per month, rounded up); equals totalDays when fully accrued. */
+  /** Days earned so far (1.83 per month, rounded half up); equals totalDays when fully accrued. */
   accruedDays?: number;
   /** Live balance of accrued days minus used and pending (can be negative if borrowing against future accrual). */
   liveAccruedBalance?: number;

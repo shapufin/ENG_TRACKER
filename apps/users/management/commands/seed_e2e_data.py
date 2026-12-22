@@ -274,7 +274,7 @@ class Command(BaseCommand):
         calendar.team = team
         calendar.save(update_fields=["name", "team"])
 
-        # Long-tenured staff: vacation accrues 1.8 days/month from the hire date
+        # Long-tenured staff: vacation accrues 1.83 days/month from the hire date
         # (capped at 12 months), and an unset hire date would default to "today" on
         # the first leave request, leaving only ~2 requestable days.
         hire_date = date(business_today().year - 2, 1, 1)

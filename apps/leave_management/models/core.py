@@ -4,8 +4,9 @@ Leave management app core models.
 This module contains models for leave tracking including requests and balance.
 """
 
+import calendar
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -19,6 +20,23 @@ from core.utils.timezone_local import (
     DEFAULT_BUSINESS_TIMEZONE, clear_business_tz_cache, validate_business_timezone,
 )
 from core.utils.timezone_local import business_today
+
+MONTHLY_VACATION_ACCRUAL_RATE = Decimal('1.83')
+
+
+def _month_day_fraction(year: int, month: int, start_day: int, end_day: int | None = None) -> Decimal:
+    """Return the fraction of calendar days covered in a month (inclusive)."""
+    days_in_month = calendar.monthrange(year, month)[1]
+    effective_end = days_in_month if end_day is None else min(end_day, days_in_month)
+    worked_days = max(0, effective_end - start_day + 1)
+    return Decimal(str(worked_days)) / Decimal(str(days_in_month))
+
+
+def _round_vacation_days(months: Decimal) -> Decimal:
+    """Convert accrued months to whole vacation days using half-up rounding."""
+    return (MONTHLY_VACATION_ACCRUAL_RATE * months).quantize(
+        Decimal('1'), rounding=ROUND_HALF_UP
+    )
 
 
 def count_business_days(start_date, end_date) -> int:
@@ -276,11 +294,8 @@ class LeaveBalance(BaseModel):
         Total vacation days the user is eligible for until the end of the year (Dec 31).
         Existing staff (hired before current year) get the full statutory entitlement (22d, or self.total_days).
         New hires in the current year get pro-rated entitlement from hire_date to Dec 31:
-        Partial start month is pro-rated by worked days in that month + remaining full months * 1.8.
+        (partial start month + remaining full months) * 1.83, rounded half up.
         """
-        import calendar
-        from decimal import Decimal, ROUND_UP
-
         if not self.accrual_start_date or self.is_carry_over:
             return Decimal(str(self.total_days))
 
@@ -296,26 +311,19 @@ class LeaveBalance(BaseModel):
             return Decimal('0')
 
         # Hired during this year: calculate pro-rata from hire date to Dec 31
-        start_m = hire.month
-        days_in_start = calendar.monthrange(year, start_m)[1]
-        days_worked_in_start = max(0, days_in_start - hire.day + 1)
-        start_fraction = Decimal(str(days_worked_in_start)) / Decimal(str(days_in_start))
-
-        remaining_full_months = 12 - start_m
+        start_fraction = _month_day_fraction(year, hire.month, hire.day)
+        remaining_full_months = 12 - hire.month
         total_months = start_fraction + Decimal(str(remaining_full_months))
-        entitlement = (Decimal('1.8') * total_months).quantize(Decimal('1'), rounding=ROUND_UP)
+        entitlement = _round_vacation_days(total_months)
         return min(entitlement, Decimal(str(self.total_days)))
 
     def get_monthly_accrued_days(self, reference_date=None) -> Decimal:
         """
         Calculate accrued days earned up to reference_date (default: today).
-        Albanian law: 1.8 days per month, always round up.
+        Accrual rate: 1.83 days per month, rounded half up.
         Mid-month hires are pro-rated based on days worked in the starting month.
         Ongoing month is pro-rated based on days elapsed up to reference_date.
         """
-        import calendar
-        from decimal import Decimal, ROUND_UP
-
         if reference_date is None:
             reference_date = business_today()
 
@@ -339,31 +347,20 @@ class LeaveBalance(BaseModel):
         entitled = self.get_yearly_entitlement()
 
         if effective_start.month == ref.month and effective_start.year == ref.year:
-            days_in_m = calendar.monthrange(year, effective_start.month)[1]
-            active_days = max(0, ref.day - effective_start.day + 1)
-            frac = Decimal(str(active_days)) / Decimal(str(days_in_m))
-            accrued = (frac * Decimal('1.8')).quantize(Decimal('1'), rounding=ROUND_UP)
-            return min(accrued, entitled)
+            total_months = _month_day_fraction(year, effective_start.month, effective_start.day, ref.day)
+            return min(_round_vacation_days(total_months), entitled)
 
-        days_in_start = calendar.monthrange(year, effective_start.month)[1]
-        days_worked_in_start = max(0, days_in_start - effective_start.day + 1)
-        start_frac = Decimal(str(days_worked_in_start)) / Decimal(str(days_in_start))
-
+        start_frac = _month_day_fraction(year, effective_start.month, effective_start.day)
         intermediate_months = max(0, ref.month - effective_start.month - 1)
-
-        days_in_ref = calendar.monthrange(year, ref.month)[1]
-        ref_frac = Decimal(str(min(ref.day, days_in_ref))) / Decimal(str(days_in_ref))
-
+        ref_frac = _month_day_fraction(year, ref.month, 1, ref.day)
         total_months = start_frac + Decimal(str(intermediate_months)) + ref_frac
-        accrued = (Decimal('1.8') * total_months).quantize(Decimal('1'), rounding=ROUND_UP)
-        return min(accrued, entitled)
+        return min(_round_vacation_days(total_months), entitled)
 
     def get_live_accrued_balance(self, reference_date=None) -> Decimal:
         """
         Live available balance to date: accrued so far minus used and pending.
         Can be negative if the user has taken vacation ahead of monthly accrual.
         """
-        from decimal import Decimal
         accrued = self.get_monthly_accrued_days(reference_date)
         used = Decimal(str(self.used_days)) + Decimal(str(self.pending_days))
         return accrued - used
@@ -387,10 +384,6 @@ class LeaveBalance(BaseModel):
             used = Decimal(str(self.used_days)) + Decimal(str(self.pending_days))
             return max(Decimal('0'), entitled - used)
         return self.available_days
-    
-    def can_request_days(self, days):
-        """Check if user can request specified number of days."""
-        return self.available_days >= days
 
     class Meta:
         db_table = 'leave_balances'

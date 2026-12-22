@@ -461,7 +461,7 @@ export interface LeaveBalance {
   pending_days: number;
   available_days: number;
   effective_available_days?: number;
-  /** Earned so far this year (monthly accrual, rounded up); the whole allowance without accrual. */
+  /** Earned so far this year (1.83 per month, rounded half up); the whole allowance without accrual. */
   accrued_days?: number;
   yearly_entitlement?: number;
   live_accrued_balance?: number;
