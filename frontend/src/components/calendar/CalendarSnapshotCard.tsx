@@ -89,7 +89,7 @@ export const CalendarSnapshotCard: React.FC<CalendarSnapshotCardProps> = ({
       </div>
 
       <p className="text-muted-foreground mt-1 font-mono text-xs">
-        Total vacation entitlement:{" "}
+        Full-year allowance:{" "}
         <strong className="text-foreground font-semibold">{formatDays(totalEligible)}d</strong>
       </p>
 

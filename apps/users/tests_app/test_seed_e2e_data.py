@@ -85,7 +85,7 @@ class SeedE2EDataTests(TestCase):
         self.assertEqual(before, (User.objects.count(), UserRole.objects.count(), Team.objects.count()))
 
     def test_fixture_employees_have_full_vacation_accrual(self):
-        # Vacation accrues 1.8 days/month from the hire date (capped at 12 months); a
+        # Vacation accrues 1.83 days/month from the hire date (capped at 12 months); a
         # fixture "hired today" could only ever request ~2 days, which made the leave
         # workflow specs depend on the calendar.
         from apps.leave_management.viewsets import ensure_current_year_balance

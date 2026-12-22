@@ -18,7 +18,7 @@ describe("CalendarSnapshotCard", () => {
     expect(screen.getByText("16")).toBeInTheDocument();
     expect(screen.getByText(/\/ 22d left/)).toBeInTheDocument();
     expect(screen.getByText("73% left")).toBeInTheDocument();
-    expect(screen.getByText("Total vacation entitlement:")).toBeInTheDocument();
+    expect(screen.getByText("Full-year allowance:")).toBeInTheDocument();
     expect(screen.getByText("22d")).toBeInTheDocument();
   });
 
@@ -40,7 +40,7 @@ describe("CalendarSnapshotCard", () => {
     expect(screen.getByText("8")).toBeInTheDocument();
     expect(screen.getByText(/\/ 13d left/)).toBeInTheDocument();
     expect(screen.getByText("62% left")).toBeInTheDocument();
-    expect(screen.getByText("Total vacation entitlement:")).toBeInTheDocument();
+    expect(screen.getByText("Full-year allowance:")).toBeInTheDocument();
     expect(screen.getByText("22d")).toBeInTheDocument();
     // Used is removed from the card to keep it clean (available in modal)
     expect(screen.queryByText(/used:/i)).not.toBeInTheDocument();
