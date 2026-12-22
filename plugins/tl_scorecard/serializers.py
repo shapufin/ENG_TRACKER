@@ -204,7 +204,7 @@ class MeetingSerializer(serializers.ModelSerializer):
             'team', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
             'shared_summary', 'shared_at',
             'recorded_by', 'recorded_by_name', 'recorded_at', 'attendees',
-            'onboarding_discussed',
+            'onboarding_discussed', 'pm_note',
         ]
         read_only_fields = [
             'id', 'organizer', 'recorded_by', 'recorded_at', 'shared_summary', 'shared_at',
@@ -220,6 +220,17 @@ class MeetingSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {'onboarding_discussed': 'Only a one-on-one meeting can be an onboarding meeting.'}
             )
+        note = (attrs.get('pm_note') or '').strip()
+        if note and note != (instance.pm_note if instance else ''):
+            from apps.users.services.pm_scope import current_pm_id
+
+            organizer = instance.organizer if instance else _viewer(self)
+            if current_pm_id(organizer) is None:
+                raise serializers.ValidationError(
+                    {'pm_note': 'No Project Manager is paired with this Line Manager, so nobody could read this note.'}
+                )
+        if 'pm_note' in attrs:
+            attrs['pm_note'] = note
         return attrs
 
     def to_representation(self, instance):
@@ -235,6 +246,10 @@ class MeetingSerializer(serializers.ModelSerializer):
         if not allowed:
             data['notes'] = ''
             data['reference_url'] = ''
+        # Narrower than `notes`: attending the meeting does not open it. Blanked, not
+        # removed, because the CSV download takes its columns from the first row.
+        if not (_is_staff(viewer) or (viewer is not None and viewer.id == instance.organizer_id)):
+            data['pm_note'] = ''
         return data
 
     def get_organizer_name(self, obj):

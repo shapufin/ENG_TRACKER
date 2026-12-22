@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from django.contrib.auth.models import User
 from django.db import IntegrityError
 from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
@@ -57,7 +58,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
     search_fields = (
         'counterparty__first_name', 'counterparty__last_name', 'shared_summary',
     )
-    private_search_fields = ('notes',)
+    private_search_fields = ('notes', 'pm_note')
 
     def base_queryset(self):
         return Meeting.objects.select_related(
@@ -98,15 +99,26 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
 
     @action(detail=True, methods=['post'])
     def share(self, request, pk=None):
-        """Publish a summary the counterparty may read. `notes` stays private."""
+        """Publish a summary for the other side: the employee, the Manager or the squad.
+
+        `notes` and `pm_note` are never part of it."""
         meeting = self.get_object()
         summary = (request.data.get('summary') or '').strip()
         if not summary:
             raise ValidationError({'summary': 'A summary is required.'})
         meeting.shared_summary = summary
         meeting.shared_at = timezone.now()
-        meeting.save(update_fields=['shared_summary', 'shared_at'])
+        meeting.summary_open_to_participants = True
+        meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
         return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
+
+    @action(detail=False, methods=['get'], url_path='project-manager', pagination_class=None)
+    def project_manager(self, request):
+        """Who reads the caller's notes for their Project Manager, or null when unpaired."""
+        from apps.users.services.pm_scope import current_pm_id
+
+        pm = User.objects.filter(pk=current_pm_id(request.user)).first()
+        return Response({'name': (pm.get_full_name() or pm.username) if pm else None})
 
 
 class MeetingAttendeeViewSet(HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):

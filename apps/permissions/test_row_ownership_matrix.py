@@ -142,6 +142,9 @@ WIDENED_ROUTES = {
     '/api/plugins/ticket_kpi/pm/tickets/': (
         'PM Scorecard: 30-day ticket counts of the paired teams (owner ruling 2026-12-18); '
         'everyone else gets 403'),
+    '/api/plugins/tl_scorecard/meetings/project-manager/': (
+        "the name of the caller's own Project Manager, already public on the org chart (R7), so the "
+        'meeting form can say who reads the note (owner ruling 2026-12-22)'),
     '/api/plugins/tl_scorecard/pm/overview/': (
         'PM Scorecard overview: paired Line Managers and governance signal counts '
         '(owner ruling 2026-12-18); everyone else gets 403'),
@@ -195,6 +198,7 @@ WIDENED_EXTRA = {
     '/api/users/pm-workspace/leave/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/plugins/engagement/pm/sla/': {'PM': ('tl_a',)},
     '/api/plugins/ticket_kpi/pm/tickets/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/tl_scorecard/meetings/project-manager/': {'TL_A': ('pm',)},
     '/api/plugins/tl_scorecard/pm/overview/': {'PM': ('tl_a',)},
     '/api/plugins/tl_scorecard/pm/records/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/plugins/skills/user-skills/': {'PM': ('tl_a', 'a1', 'a2')},

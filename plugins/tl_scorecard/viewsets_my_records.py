@@ -36,6 +36,43 @@ def _one_on_ones(user):
     ]
 
 
+def _team_meetings(user):
+    """Shared summaries of squad meetings held by the reader's CURRENT leaders for a team
+    the reader is in. Team membership alone is calendar-only and must not open them."""
+    from apps.users.models import TeamMembership
+
+    profile = getattr(user, 'profile', None)
+    if profile is None:
+        return []
+    leader_ids = [i for i in (profile.albanian_tl_id, profile.italian_tl_id) if i]
+    team_ids = TeamMembership.objects.filter(
+        user_profile=profile, is_deleted=False, team__is_active=True, team__is_deleted=False,
+    ).values('team_id')
+    meetings = Meeting.objects.filter(
+        meeting_type='team_meeting', organizer_id__in=leader_ids, team_id__in=team_ids,
+        shared_at__isnull=False, summary_open_to_participants=True,
+    ).select_related('organizer', 'team').order_by('-occurred_on', '-id')
+    return [
+        {
+            'id': m.id, 'occurred_on': m.occurred_on, 'with_name': _name(m.organizer),
+            'team_name': m.team.name, 'summary': m.shared_summary,
+        }
+        for m in meetings
+    ]
+
+
+def _manager_syncs(user):
+    """Shared summaries of the syncs Line Managers held with this Manager."""
+    meetings = Meeting.objects.filter(
+        meeting_type='tl_sync', counterparty=user,
+        shared_at__isnull=False, summary_open_to_participants=True,
+    ).select_related('organizer').order_by('-occurred_on', '-id')
+    return [
+        {'id': m.id, 'occurred_on': m.occurred_on, 'with_name': _name(m.organizer), 'summary': m.shared_summary}
+        for m in meetings
+    ]
+
+
 def _next_one_on_one(user):
     """The date of the employee's next recurring 1-on-1 with their CURRENT leader.
 
@@ -105,6 +142,8 @@ class MyRecordsViewSet(HrOnlyBlockedMixin, HbprBlockedMixin, PluginEnabledMixin,
         return Response({
             'one_on_ones': _one_on_ones(user),
             'next_one_on_one': _next_one_on_one(user),
+            'team_meetings': _team_meetings(user),
+            'manager_syncs': _manager_syncs(user),
             'pips': _pips(user),
             'epr_cycles': _epr_cycles(user),
         })

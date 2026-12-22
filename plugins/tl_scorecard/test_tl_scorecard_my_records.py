@@ -137,13 +137,15 @@ class MyRecordsTests(TestCase):
             self.assertNotIn(leaked, text)
 
     def test_nothing_else_is_ever_exposed(self):
-        self.assertEqual(set(self._get(self.emp).data), {'one_on_ones', 'next_one_on_one', 'pips', 'epr_cycles'})
+        self.assertEqual(set(self._get(self.emp).data), {
+            'one_on_ones', 'next_one_on_one', 'team_meetings', 'manager_syncs', 'pips', 'epr_cycles'})
 
     def test_a_user_with_no_records_gets_empty_lists(self):
         stranger = _make_user('stranger_mr')
         self.assertEqual(
             self._get(stranger).data,
-            {'one_on_ones': [], 'next_one_on_one': None, 'pips': [], 'epr_cycles': []})
+            {'one_on_ones': [], 'next_one_on_one': None, 'team_meetings': [], 'manager_syncs': [],
+             'pips': [], 'epr_cycles': []})
 
 
 class MyRecordsPureHrTests(TestCase):

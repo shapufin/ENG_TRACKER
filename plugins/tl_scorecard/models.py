@@ -67,6 +67,13 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     # record; `notes_published_at` is the 24h team-meeting KPI clock, not this.
     shared_summary = models.TextField(blank=True)
     shared_at = models.DateTimeField(null=True, blank=True)
+    # Whether the squad (team meeting) or the Manager (sync) may read `shared_summary`.
+    # Set by the share action only: older summaries were shared while nobody on the
+    # other side could read them, so they stay closed until shared again.
+    summary_open_to_participants = models.BooleanField(default=False)
+    # The Line Manager's note for their Project Manager, shared on save. Only the
+    # organizer, staff and the paired PM ever read it (owner ruling 2026-12-22).
+    pm_note = models.TextField(blank=True)
 
     class Meta:
         db_table = 'tl_scorecard_meetings'

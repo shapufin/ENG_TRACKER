@@ -582,3 +582,18 @@ The year pack is downloaded from the Performance page (`GET /api/plugins/ticket_
 - **Records category rail & table column fit (`RecordsTab.tsx`, `RecordListPanel.tsx`):** Desktop uses a `lg:grid-cols-[216px_minmax(0,1fr)]` sticky rail with the **Resolved rate** ring in the footer (`All {RECORD_CONFIGS.length} categories`) and the filter toolbar inside the right column. `RecordListPanel` allocates `size: 215` for `type` so `whitespace-nowrap` badges like `"1-on-1 (Individual meeting)"` do not bleed onto `With` in fixed `<td>` cells (`size: 96` on `actions`).
 - **Visualize KPI container grid (`TLScorecardVisualizationPage.tsx`):** **This month at a glance** uses `<div className="@container">` with `@sm:grid-cols-2 @3xl:grid-cols-4` (both on the named `rem` scale — do not mix `@sm:` with arbitrary `@[px]:` variants) so the 700px Visualize dialog stays 2-column without `ProgressRing`/label overlap while wider mounts expand to 4 columns.
 - **Header & HBPR Well 3 (`TLScorecardHeader.tsx`, `HbprPartnershipSection.tsx`):** Header side padding relies on `AppShell` (`px-*` not duplicated), `Visualize` carries explicit `no-underline`, and Well 3 renders milestone `Badge`s without duplicate outer text labels.
+
+## Who reads what a Line Manager writes about a meeting (2026-12-22)
+
+| Text | Readers |
+| --- | --- |
+| `notes` | organizer, attendees, staff |
+| `pm_note` ("Note for your Project Manager") | organizer, staff, the currently paired Project Manager |
+| `shared_summary`, 1-on-1 | the employee, the paired PM |
+| `shared_summary`, Manager meeting (`tl_sync`) | the Manager (My Records), the assigned HBPR, the paired PM |
+| `shared_summary`, squad meeting (`team_meeting`) | members of that team led by that leader (My Records), the assigned HBPR; **never the PM** |
+
+- `pm_note` is shared by saving it. It is refused while no PM is paired, blank in `MeetingSerializer` for everyone else (HBPR, attendees, CSV), and only privately searchable. A note-only edit alerts nobody.
+- The PM sees a squad meeting only when it has a `pm_note`, also after its team was deleted.
+- `summary_open_to_participants` is set by the share action only. Squad and Manager summaries shared before 2026-12-22 stay closed until shared again, because nobody on the other side could read them then.
+- A new PM of the same Line Manager reads the earlier notes too; a former PM reads none. Pinned by `test_meeting_pm_note.py`.

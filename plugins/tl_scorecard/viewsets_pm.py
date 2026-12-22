@@ -10,6 +10,8 @@ Privacy guardrails:
   selected or returned.
 - ``Meeting.shared_summary`` is returned only when ``shared_at`` is set;
   otherwise ``None`` (rendered as "Summary restricted or unavailable").
+- A squad meeting appears only when the Line Manager wrote a ``pm_note``, and its
+  ``shared_summary`` is never returned: that text is for the squad (ruling 2026-12-22).
 - ``EPR`` is intentionally excluded (separate scorecard domain per DESIGN.md §4).
 """
 
@@ -102,8 +104,10 @@ def _lm_for_record(owner_user_id: int | None, scope) -> list[int]:
     return scope.member_to_lm_ids.get(owner_user_id, [])
 
 
-def _search_haystack(title, person, line_manager, team, kind, status_label, shared_summary):
-    return ' '.join([title, person, line_manager, team or '', kind, status_label, shared_summary or '']).lower()
+def _search_haystack(title, person, line_manager, team, kind, status_label, shared_summary, pm_note):
+    return ' '.join([
+        title, person, line_manager, team or '', kind, status_label, shared_summary or '', pm_note or '',
+    ]).lower()
 
 
 def _matches_filters(item: dict, *, lm_id: int | None, kind: str | None, status_filter: str | None, date_from: date | None, date_to: date | None, search: str) -> bool:
@@ -127,7 +131,7 @@ def _matches_filters(item: dict, *, lm_id: int | None, kind: str | None, status_
     if search:
         haystack = _search_haystack(
             item['title'], item['person_name'], item['line_manager_name'], item['team_name'],
-            item['kind'], item['status_label'], item['shared_summary'],
+            item['kind'], item['status_label'], item['shared_summary'], item['pm_note'],
         )
         if search not in haystack:
             return False
@@ -152,7 +156,7 @@ def _scoped_record_querysets(scope, *, lm_filter: int | None = None):
             meeting_type='tl_sync', organizer_id__in=leaders,
             counterparty_id__in=italian_tl_user_ids(), counterparty__is_active=True,
         )
-        | Q(meeting_type='team_meeting', organizer_id__in=leaders, team__isnull=True)
+        | (Q(meeting_type='team_meeting', organizer_id__in=leaders) & ~Q(pm_note=''))
     )
     return {
         'meeting': Meeting.objects.filter(meetings),
@@ -208,6 +212,7 @@ def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_fil
 
         if kind == 'meeting':
             effective_status = Case(
+                When(~Q(pm_note=''), then=Value('shared')),
                 When(Q(shared_at__isnull=False) & ~Q(shared_summary=''), then=Value('shared')),
                 default=Value('restricted'), output_field=CharField(),
             )
@@ -253,9 +258,11 @@ def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_fil
                     When(meeting_type='one_on_one', then=Value('1-on-1')),
                     default=_record_label('meeting_type', Meeting.MEETING_TYPE_CHOICES), output_field=TextField(),
                 )
-                shared = Case(When(shared_at__isnull=False, then=F('shared_summary')),
+                shared = Case(When(Q(shared_at__isnull=False) & ~Q(meeting_type='team_meeting'),
+                                   then=F('shared_summary')),
                               default=Value(''), output_field=TextField())
-                team = Value('', output_field=TextField())
+                team = Case(When(meeting_type='team_meeting', then=Coalesce(F('team__name'), Value(''))),
+                            default=Value(''), output_field=TextField())
             else:
                 person = _record_search_name(person_prefix)
                 title_prefix = {'idle': 'Idle flag — ', 'absence': 'Unplanned absence — ',
@@ -309,6 +316,8 @@ def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_fil
                 _pm_response_status=Cast(F('_pm_status'), output_field=TextField()),
                 _pm_label=Cast(label, output_field=TextField()),
                 _pm_summary=NullIf(shared, Value(''), output_field=TextField()),
+                _pm_note_text=(NullIf(F('pm_note'), Value(''), output_field=TextField()) if kind == 'meeting'
+                               else Value(None, output_field=TextField())),
                 _pm_subtype=Cast(subtype, output_field=TextField()),
                 _pm_decision=Value(decision, output_field=TextField()),
                 _pm_meta_date=metadata_date,
@@ -321,7 +330,7 @@ def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_fil
             sort_key = Collate(sort_key, 'BINARY' if connection.vendor == 'sqlite' else 'C')
         projected = [
             '_pm_person_id', '_pm_person_name', '_pm_owner', '_pm_lm_name', '_pm_team',
-            '_pm_title', '_pm_response_status', '_pm_label', '_pm_summary', '_pm_subtype', '_pm_decision',
+            '_pm_title', '_pm_response_status', '_pm_label', '_pm_summary', '_pm_note_text', '_pm_subtype', '_pm_decision',
             '_pm_meta_date', '_pm_period', '_pm_recipient',
         ] if search else []
         queryset = queryset.order_by().annotate(
@@ -352,7 +361,8 @@ def _record_from_projection(row, scope):
         'is_person_employee': row['_pm_person_id'] in scope.member_ids,
         'line_manager_ids': [row['_pm_owner']], 'line_manager_id': row['_pm_owner'],
         'line_manager_name': row['_pm_lm_name'], 'team_name': row['_pm_team'],
-        'decision_owner': row['_pm_decision'], 'shared_summary': row['_pm_summary'], 'metadata': metadata,
+        'decision_owner': row['_pm_decision'], 'shared_summary': row['_pm_summary'], 'pm_note': row['_pm_note_text'],
+        'metadata': metadata,
     }
 
 
@@ -373,7 +383,7 @@ def _search_record_page(keys, scope, search, start, page_size):
                 row = dict(zip(names, values))
                 haystack = _search_haystack(
                     row['_pm_title'], row['_pm_person_name'], row['_pm_lm_name'], row['_pm_team'],
-                    row['_pm_kind'], row['_pm_label'], row['_pm_summary'],
+                    row['_pm_kind'], row['_pm_label'], row['_pm_summary'], row['_pm_note_text'],
                 )
                 if search in haystack:
                     if start <= total < start + page_size:
@@ -416,9 +426,9 @@ def _serialize_records_for_scope(
     # 1. Meetings: the person shown must remain in the current PM scope.
     meetings = _select((
         querysets['meeting']
-        .select_related('organizer', 'counterparty')
-        .only('id', 'meeting_type', 'organizer_id', 'counterparty_id', 'team_id', 'occurred_on',
-              'shared_summary', 'shared_at', *_name_fields('organizer'), *_name_fields('counterparty'))
+        .select_related('organizer', 'counterparty', 'team')
+        .only('id', 'meeting_type', 'organizer_id', 'counterparty_id', 'team_id', 'team__name', 'occurred_on',
+              'shared_summary', 'shared_at', 'pm_note', *_name_fields('organizer'), *_name_fields('counterparty'))
         .distinct()
     ), 'meeting')
     for row in meetings:
@@ -435,7 +445,9 @@ def _serialize_records_for_scope(
             person_name = person.get_full_name() or 'Manager'
         else:
             person_name = _display_name(person)
-        shared = row.shared_summary if (row.shared_at and row.shared_summary) else None
+        is_squad = row.meeting_type == 'team_meeting'
+        shared = row.shared_summary if (row.shared_at and row.shared_summary and not is_squad) else None
+        pm_note = row.pm_note or None
         records.append({
             'id': f'meeting-{row.id}',
             'record_id': row.id,
@@ -444,7 +456,7 @@ def _serialize_records_for_scope(
             'subtype': row.meeting_type,
             'title': row.get_meeting_type_display(),
             'recorded_date': row.occurred_on.isoformat(),
-            'status': 'shared' if shared is not None else 'restricted',
+            'status': 'shared' if (shared or pm_note) else 'restricted',
             'status_label': '1-on-1' if is_one_on_one else row.get_meeting_type_display(),
             'person_id': person.id if person and person.id in scope.all_visible_user_ids else None,
             'person_name': person_name,
@@ -455,6 +467,7 @@ def _serialize_records_for_scope(
             'team_name': row.team.name if row.meeting_type == 'team_meeting' and row.team_id else None,
             'decision_owner': None,
             'shared_summary': shared,
+            'pm_note': pm_note,
             'metadata': {},
         })
 
@@ -490,6 +503,7 @@ def _serialize_records_for_scope(
             'team_name': team_name,
             'decision_owner': 'Line Manager',
             'shared_summary': row.productivity_task or None,
+            'pm_note': None,
             'metadata': {
                 'idle_week': row.flagged_on.isoformat(),
                 'resolved_on': row.resolved_on.isoformat() if row.resolved_on else None,
@@ -528,6 +542,7 @@ def _serialize_records_for_scope(
             'team_name': team_name,
             'decision_owner': 'Line Manager',
             'shared_summary': None,
+            'pm_note': None,
             'metadata': {
                 'absence_dates': row.absence_date.isoformat(),
                 'addressed_on': row.addressed_on.isoformat() if row.addressed_on else None,
@@ -559,6 +574,7 @@ def _serialize_records_for_scope(
             'team_name': team_name,
             'decision_owner': 'Ops / GM',
             'shared_summary': f'Delivered to {row.recipient} for {row.period}.',
+            'pm_note': None,
             'metadata': {'period': row.period, 'recipient': row.recipient},
         })
 
@@ -600,6 +616,7 @@ def _serialize_records_for_scope(
             'team_name': team_name,
             'decision_owner': 'Staff / HR',
             'shared_summary': row.shared_notes or None,
+            'pm_note': None,
             'metadata': {
                 'closed_on': row.closed_on.isoformat() if row.closed_on else None,
             },
@@ -637,6 +654,7 @@ def _serialize_records_for_scope(
             'team_name': team_name,
             'decision_owner': 'Staff / HR',
             'shared_summary': row.decision_note or None,
+            'pm_note': None,
             'metadata': {
                 'decided_on': row.decided_on.isoformat() if row.decided_on else None,
             },

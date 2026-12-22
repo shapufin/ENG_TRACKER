@@ -226,7 +226,9 @@ class PmScorecardApiTests(TestCase):
         self.assertEqual(self.api.get(f'/api/plugins/tl_scorecard/pm/records/meeting/{meeting.id}/').status_code, 404)
 
     def test_team_meeting_filter_excludes_one_on_ones(self):
-        Meeting.objects.create(meeting_type='team_meeting', organizer=self.lm, occurred_on=date(2026, 12, 9))
+        Meeting.objects.create(
+            meeting_type='team_meeting', organizer=self.lm, occurred_on=date(2026, 12, 9), pm_note='For the PM',
+        )
         self.api.force_authenticate(self.pm)
         response = self.api.get('/api/plugins/tl_scorecard/pm/records/?type=meeting&status=team_meeting')
         self.assertEqual(response.status_code, 200)
