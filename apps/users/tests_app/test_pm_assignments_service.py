@@ -235,6 +235,54 @@ class PmAssignmentCancelRestoresTests(TestCase):
         self.original.refresh_from_db()
         self.assertEqual(self.original.effective_to, self.today - timedelta(days=5))
 
+    def test_an_independently_ended_adjacent_pairing_is_not_reopened(self):
+        end_pm_assignment(self.original, effective_to=self.today, actor=self.admin)
+        later = assign_pm(line_manager=self.lm, project_manager=self.pm_b,
+                          effective_from=self.today + timedelta(days=1), actor=self.admin)
+        cancel_pm_assignment(later, actor=self.admin)
+        self.original.refresh_from_db()
+        self.assertEqual(self.original.effective_to, self.today)
+
+    def test_cannot_cancel_pairing_with_a_scheduled_successor(self):
+        middle = assign_pm(line_manager=self.lm, project_manager=self.pm_b,
+                           effective_from=self.today + timedelta(days=2), actor=self.admin)
+        assign_pm(line_manager=self.lm, project_manager=self.pm_a,
+                  effective_from=self.today + timedelta(days=3), actor=self.admin)
+        with self.assertRaises(ValidationError):
+            cancel_pm_assignment(middle, actor=self.admin)
+
+    def test_ambiguous_legacy_replacement_requires_manual_review(self):
+        later = assign_pm(line_manager=self.lm, project_manager=self.pm_b,
+                          effective_from=self.today + timedelta(days=1), actor=self.admin)
+        PmLineManagerAssignment.objects.filter(pk=later.pk).update(
+            replaces=None, replacement_history_known=False,
+        )
+        later.refresh_from_db()
+        with self.assertRaises(ValidationError):
+            cancel_pm_assignment(later, actor=self.admin)
+        self.original.refresh_from_db()
+        self.assertEqual(self.original.effective_to, self.today)
+
+    def test_cancelling_replacement_with_deactivated_predecessor_deletes_without_reopening(self):
+        wrong = assign_pm(
+            line_manager=self.lm, project_manager=self.pm_b,
+            effective_from=self.today + timedelta(days=2), actor=self.admin,
+        )
+        self.pm_a.is_active = False
+        self.pm_a.save(update_fields=['is_active'])
+        cancel_pm_assignment(wrong, actor=self.admin)
+        self.assertFalse(PmLineManagerAssignment.objects.filter(pk=wrong.pk).exists())
+        self.original.refresh_from_db()
+        self.assertEqual(self.original.effective_to, self.today + timedelta(days=1))
+        entry = AuditLog.objects.filter(
+            action='DELETE',
+            model_name='pm_line_manager_assignment',
+            extra_data__operation='pm_assignment_changed',
+        ).order_by('-id').first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.new_values.get('reopened'), False)
+        self.assertTrue(entry.new_values.get('reason'))
+
 
 class PmAssignmentDateBoundTests(FrozenPmClockMixin, TestCase):
     """Owner ruling M2 (2026-11-24): pairing dates never reach a closed month or year.

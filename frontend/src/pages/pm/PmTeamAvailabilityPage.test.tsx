@@ -123,6 +123,11 @@ const renderPage = () => {
 describe("PmTeamAvailabilityPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
+      line_manager_id: 10,
+      business_today: "2026-12-15",
+      results: [],
+    });
     vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
       business_today: "2026-12-15",
       results: lineManagers,
@@ -133,6 +138,12 @@ describe("PmTeamAvailabilityPage", () => {
       to: "2026-12-28",
       results: leaveRows,
     });
+  });
+
+  it("reports roster loading errors instead of showing an incomplete team", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockRejectedValue(new Error("unavailable"));
+    renderPage();
+    expect(await screen.findByText(/Could not load team roster/i)).toBeInTheDocument();
   });
 
   it("renders mutually exclusive status counts, redacts reasons, and omits employee decision buttons", async () => {

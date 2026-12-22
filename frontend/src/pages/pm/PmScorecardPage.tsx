@@ -246,6 +246,7 @@ export function PmScorecardPage() {
     setCustomTo("");
     setSearch("");
     setDebouncedSearch("");
+    setManagerFilter("all");
     setPage(1);
     setActiveTab("records");
   };
@@ -311,7 +312,12 @@ export function PmScorecardPage() {
   const exportDisabled =
     activeTab === "overview"
       ? managers.length === 0
-      : totalCount === 0 || recordsQuery.isError || isExporting;
+      : totalCount === 0 ||
+        recordsQuery.isError ||
+        recordsQuery.isFetching ||
+        recordsQuery.isPlaceholderData ||
+        search.trim() !== debouncedSearch ||
+        isExporting;
 
   return (
     <div className="space-y-5">

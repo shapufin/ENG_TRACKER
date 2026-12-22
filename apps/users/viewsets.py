@@ -666,6 +666,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
         with transaction.atomic():
             profiles = list(
                 UserProfile.objects.filter(user_id__in=user_ids).select_related('user')
+                .order_by('user_id').select_for_update(no_key=True, of=('self',))
             )
             found_ids = {profile.user_id for profile in profiles}
             missing_ids = sorted(set(user_ids) - found_ids)

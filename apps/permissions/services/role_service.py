@@ -248,6 +248,9 @@ def find_blocked_hbpr_revocations_bulk(candidates, new_state: dict) -> list[dict
 @transaction.atomic
 def revoke_role(user, role_code: str, team=None) -> int:
     """Deactivate matching role assignments while preserving assignment history."""
+    from core.utils.row_lock import lock_person
+
+    lock_person(user.pk)
     _assert_no_active_hbpr_assignment(user, role_code)
     _assert_no_active_pm_assignment(user, role_code)
     role = Role.objects.get(code=role_code)

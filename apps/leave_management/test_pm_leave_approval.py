@@ -83,6 +83,24 @@ class PmCanApproveTests(PmLeaveTestBase):
         self.assertEqual(float(balance.used_days), 5.0)
         self.assertEqual(LeaveRequest.objects.get(pk=leave).approved_by, self.pm)
 
+    def test_pm_authority_is_rechecked_before_approval(self):
+        leave = self._request(self.lm)
+        with mock.patch('apps.leave_management.viewsets.LeaveRequestViewSet._can_approve',
+                        side_effect=[True, False]):
+            response = self._act(self.pm, leave, 'approve')
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(LeaveRequest.objects.get(pk=leave).status, 'pending')
+
+    def test_bulk_pm_authority_is_refreshed_after_locking(self):
+        leave = self._request(self.lm)
+        self.api.force_authenticate(user=self.pm)
+        with mock.patch('apps.users.services.pm_scope.pm_line_manager_ids',
+                        side_effect=[{self.lm.id}, set()]):
+            response = self.api.post(f'{URL}bulk_approve/', {'ids': [leave]}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['approved_count'], 0)
+        self.assertEqual(LeaveRequest.objects.get(pk=leave).status, 'pending')
+
     def test_pm_can_reject_paired_line_manager_leave(self):
         leave = self._request(self.lm)
         response = self._act(self.pm, leave, 'reject', rejection_reason='Team cover')
@@ -138,7 +156,7 @@ class PmCanApproveTests(PmLeaveTestBase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['approved_count'], 1)
         self.assertEqual(response.data['failed_ids'], [emp_leave])
-        self.assertEqual(spy.call_count, 1)
+        self.assertEqual(spy.call_count, 2)
         self.assertEqual(LeaveRequest.objects.get(pk=emp_leave).status, 'pending')
 
     def test_manager_still_approves_line_manager_leave(self):
@@ -180,6 +198,26 @@ class PmRequestsQueueTests(PmLeaveTestBase):
     """Task 3: ``GET pm_requests/`` lists the paired Line Managers' requests only."""
 
     QUEUE = f'{URL}pm_requests/'
+
+    def test_pm_queue_search_does_not_match_hidden_sick_notes(self):
+        LeaveRequest.objects.create(
+            user=self.lm, request_type='sick', status='pending',
+            start_date=date(2026, 12, 9), end_date=date(2026, 12, 9), reason='private-needle',
+        )
+        self.api.force_authenticate(user=self.pm)
+        response = self.api.get(self.QUEUE, {'search': 'private-needle'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 0)
+
+    def test_unauthorized_decision_response_does_not_depend_on_hidden_note_search(self):
+        leave = LeaveRequest.objects.create(
+            user=self.lm2, request_type='sick', status='pending',
+            start_date=date(2026, 12, 9), end_date=date(2026, 12, 9), reason='private-needle',
+        )
+        self.api.force_authenticate(user=self.pm)
+        matched = self.api.post(f'{URL}{leave.id}/approve/?search=private-needle', {}, format='json')
+        missed = self.api.post(f'{URL}{leave.id}/approve/?search=not-present', {}, format='json')
+        self.assertEqual(matched.status_code, missed.status_code)
 
     def test_pm_queue_hides_historical_and_sick_notes_without_altering_owner_data(self):
         future = LeaveRequest.objects.create(user=self.lm, request_type='vacation', status='pending', start_date=date(2026, 12, 8), end_date=date(2026, 12, 8), reason='future note')

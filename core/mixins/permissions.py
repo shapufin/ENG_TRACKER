@@ -433,6 +433,9 @@ def parse_bulk_ids(raw_ids) -> list[int]:
 class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePermissionMixin):
     """Mixin to provide common bulk actions: approve, reject, delete."""
 
+    def _prepare_bulk_decisions(self, actor, queryset):
+        """Acquire any domain-specific locks before locking decision rows."""
+
     @decorators.action(detail=False, methods=['post'])
     def bulk_approve(self, request):
         """Approve multiple entries at once."""
@@ -442,7 +445,9 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
         failed_ids = []
 
         with transaction.atomic(), actor_team_scope_cached(request.user):
-            queryset = self.get_queryset().filter(id__in=ids, status='pending').select_for_update(of=('self',))
+            queryset = self.get_queryset().filter(id__in=ids, status='pending')
+            self._prepare_bulk_decisions(request.user, queryset)
+            queryset = queryset.select_for_update(of=('self',))
 
             for obj in queryset:
                 if _frozen_year_of(obj) is not None:
@@ -472,7 +477,9 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
         failed_ids = []
 
         with transaction.atomic(), actor_team_scope_cached(request.user):
-            queryset = self.get_queryset().filter(id__in=ids, status='pending').select_for_update(of=('self',))
+            queryset = self.get_queryset().filter(id__in=ids, status='pending')
+            self._prepare_bulk_decisions(request.user, queryset)
+            queryset = queryset.select_for_update(of=('self',))
 
             for obj in queryset:
                 if _frozen_year_of(obj) is not None:

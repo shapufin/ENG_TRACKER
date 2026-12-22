@@ -11,7 +11,7 @@ from django.apps import apps as django_apps
 from django.conf import settings
 from django.core.management.color import no_style
 from django.db import connection, transaction
-from django.db.models import ProtectedError, Q
+from django.db.models import ProtectedError, Q, RestrictedError
 from django.utils import timezone
 
 from .archive import open_archive, read_db_objects, read_manifest
@@ -58,6 +58,7 @@ PRIVILEGE_FIELDS = {
     # A PM pairing lets the PM decide the Line Manager's leave (spec 2026-11-23).
     'users.pmlinemanagerassignment': (
         'project_manager_id', 'line_manager_id', 'effective_from', 'effective_to',
+        'replaces_id', 'replacement_history_known',
     ),
 }
 ROLE_GRANT_MODEL = 'permissions.userrole'
@@ -450,7 +451,7 @@ def _commit_rows(expanded, graph, delete_missing, by_model, result) -> None:
         try:
             _archive_retention_guard(label, missing)
             deleted_count, _ = missing.delete()
-        except ProtectedError:
+        except (ProtectedError, RestrictedError):
             raise RestoreError(
                 f'Cannot delete the {label} rows missing from the backup: other '
                 'records that must be kept still reference them. Nothing was restored.'

@@ -150,6 +150,16 @@ describe("PmScorecardPage", () => {
     vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(restrictedRecord);
   });
 
+  it("does not export while the visible search is waiting to apply", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /PIPs awaiting decision/i }));
+    const exportButton = await screen.findByRole("button", { name: /Export records CSV/i });
+    fireEvent.change(screen.getByLabelText("Search governance records"), {
+      target: { value: "narrow search" },
+    });
+    expect(exportButton).toBeDisabled();
+  });
+
   it("shows real paired-manager approval queue signals", async () => {
     vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
       business_today: "2026-12-21",

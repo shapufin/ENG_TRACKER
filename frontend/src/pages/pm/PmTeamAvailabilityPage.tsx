@@ -325,6 +325,9 @@ export const PmTeamAvailabilityPage: React.FC = () => {
 
   const isLoading = lmQuery.isLoading || (rangeError === null && leaveQuery.isLoading);
   const hasError = lmQuery.isError || leaveQuery.isError;
+  const needsRosters = grouping === "line_manager" && statusFilter === "all";
+  const rosterError = needsRosters && rosterQueries.some((query) => query.isError);
+  const rosterLoading = needsRosters && rosterQueries.some((query) => query.isLoading);
 
   return (
     <div className="space-y-5">
@@ -484,7 +487,15 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             void leaveQuery.refetch();
           }}
         />
-      ) : isLoading ? (
+      ) : rosterError ? (
+        <ErrorCard
+          title="Could not load team roster"
+          message="Team availability may be incomplete. Please retry."
+          onRetry={() => {
+            rosterQueries.filter((query) => query.isError).forEach((query) => void query.refetch());
+          }}
+        />
+      ) : isLoading || rosterLoading ? (
         <div className="space-y-3" aria-busy="true" aria-label="Loading team availability">
           {[0, 1].map((idx) => (
             <div key={idx} className="bg-muted h-32 animate-pulse rounded-xl" />

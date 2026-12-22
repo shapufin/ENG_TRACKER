@@ -1,5 +1,6 @@
 """Roles that an open PM pairing depends on cannot be revoked (spec §3.3)."""
 from datetime import date, timedelta
+from unittest import mock
 
 from django.contrib.auth.models import User
 from rest_framework.test import APITestCase
@@ -54,6 +55,14 @@ class PmRevocationGuardTests(FrozenPmClockMixin, APITestCase):
             revoke_role(self.pm, 'project_manager')
         with self.assertRaises(PmAssignmentRevokeBlockedError):
             revoke_role(self.lm, 'albanian_tl')
+
+    def test_role_revocation_locks_person_before_checking_pairings(self):
+        order = []
+        with mock.patch('core.utils.row_lock.lock_person', side_effect=lambda user_id: order.append('lock')), \
+             mock.patch('apps.permissions.services.role_service._assert_no_active_pm_assignment',
+                        side_effect=lambda user, role: order.append('check')):
+            revoke_role(self.pm, 'project_manager')
+        self.assertEqual(order, ['lock', 'check'])
 
     def test_edit_form_cannot_revoke_a_paired_pm(self):
         res = self._update(self.pm, [])

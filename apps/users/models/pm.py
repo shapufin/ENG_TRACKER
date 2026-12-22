@@ -34,6 +34,13 @@ class PmLineManagerAssignment(TrackedFieldsMixin, BaseModel):
     effective_from = models.DateField()
     # The LAST day in effect (inclusive); NULL = open-ended.
     effective_to = models.DateField(null=True, blank=True)
+    # Only an explicitly recorded replacement can restore its predecessor.
+    replaces = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.RESTRICT,
+        related_name='replacement_assignments',
+    )
+    # False identifies pre-migration rows whose replacement history is unknown.
+    replacement_history_known = models.BooleanField(default=False)
     assigned_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

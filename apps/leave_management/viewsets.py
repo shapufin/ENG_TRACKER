@@ -393,6 +393,13 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
     search_fields = ['user__username', 'reason']
     filterset_class = LeaveRequestFilter
 
+    def filter_queryset(self, queryset):
+        # Decision lookups must not expose whether an inaccessible note matched
+        # caller-supplied search or filter parameters before authorization.
+        if self.action in {'approve', 'reject'}:
+            return queryset
+        return super().filter_queryset(queryset)
+
     def get_serializer_class(self):
         if self.action == 'create':
             return LeaveRequestCreateSerializer
@@ -866,7 +873,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         """
         reserve_vacation_days(request_obj)
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], search_fields=['user__username'])
     def pm_requests(self, request):
         """Leave requests of the Line Managers paired with this Project Manager today.
 
@@ -908,6 +915,17 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
         request_obj._pending_only = not permission_service.can_approve(user, request_obj, include_pm=False)
 
+    def _prepare_bulk_decisions(self, actor, queryset):
+        from apps.users.services.pm_scope import pm_line_manager_ids
+        from core.utils.row_lock import lock_person
+
+        candidates = set(queryset.values_list('user_id', flat=True)) & pm_line_manager_ids(actor)
+        if candidates:
+            for user_id in sorted(candidates | {actor.pk}):
+                lock_person(user_id)
+            candidates &= pm_line_manager_ids(actor)
+        actor._bulk_pm_line_manager_ids = candidates
+
     def _decision_response(self, request_obj):
         context = self.get_serializer_context()
         if getattr(request_obj, '_pending_only', False):
@@ -915,17 +933,26 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         return Response(self.get_serializer(request_obj, context=context).data)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def approve(self, request, pk=None):
         request_obj = self.get_object()
         if not self._can_approve(request.user, request_obj):
             return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
 
         self._mark_pm_only(request.user, request_obj)
+        if request_obj._pending_only:
+            from core.utils.row_lock import lock_person
+
+            for user_id in sorted({request.user.pk, request_obj.user_id}):
+                lock_person(user_id)
+            if not self._can_approve(request.user, request_obj):
+                return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
         self.perform_approve(request_obj, request.user, expected_status=self._expected_status(request))
 
         return self._decision_response(request_obj)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def reject(self, request, pk=None):
         request_obj = self.get_object()
         if not self._can_approve(request.user, request_obj):
@@ -933,6 +960,13 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
         rejection_reason = request.data.get('rejection_reason', '')
         self._mark_pm_only(request.user, request_obj)
+        if request_obj._pending_only:
+            from core.utils.row_lock import lock_person
+
+            for user_id in sorted({request.user.pk, request_obj.user_id}):
+                lock_person(user_id)
+            if not self._can_approve(request.user, request_obj):
+                return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
         self.perform_reject(
             request_obj, request.user, rejection_reason, expected_status=self._expected_status(request),
         )

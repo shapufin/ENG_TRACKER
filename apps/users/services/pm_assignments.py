@@ -105,6 +105,10 @@ def assign_pm(*, line_manager, project_manager, effective_from: date, actor, req
     """
     if not isinstance(effective_from, date):
         raise ValidationError('effective_from must be a date.')
+    from core.utils.row_lock import lock_person
+
+    for user_id in sorted({line_manager.pk, project_manager.pk}):
+        lock_person(user_id)
     problem = pm_assignment_error(project_manager.pk, line_manager.pk)
     if problem:
         raise ValidationError(problem)
@@ -130,6 +134,8 @@ def assign_pm(*, line_manager, project_manager, effective_from: date, actor, req
         line_manager=line_manager,
         effective_from=effective_from,
         assigned_by=actor,
+        replaces=open_row,
+        replacement_history_known=True,
     )
     _audit(
         row, 'CREATE', None,
@@ -142,6 +148,9 @@ def assign_pm(*, line_manager, project_manager, effective_from: date, actor, req
 @transaction.atomic
 def end_pm_assignment(assignment, *, effective_to: date, actor, request=None):
     """Close a pairing on ``effective_to`` (its last day); the row stays as history."""
+    from core.utils.row_lock import lock_person
+
+    lock_person(assignment.line_manager_id)
     row = PmLineManagerAssignment.objects.select_for_update().get(pk=assignment.pk)
     if row.effective_to is not None:
         raise ValidationError('This pairing has already ended.')
@@ -163,21 +172,41 @@ def cancel_pm_assignment(assignment, *, actor, request=None) -> None:
     that pairing is reopened, so a cancelled replacement leaves the Line Manager
     exactly as before (whole-change review I1).
     """
+    from core.utils.row_lock import lock_person
+
+    lock_person(assignment.line_manager_id)
     row = PmLineManagerAssignment.objects.select_for_update().get(pk=assignment.pk)
     if row.effective_from <= business_today():
         raise ValidationError('This pairing has already started; end it instead.')
-    superseded = (
-        PmLineManagerAssignment.objects.select_for_update()
-        .filter(line_manager_id=row.line_manager_id, effective_to=row.effective_from - timedelta(days=1))
-        .exclude(pk=row.pk)
-        .first()
-        if row.effective_to is None
-        else None
-    )
+    if row.replacement_assignments.exists():
+        raise ValidationError('Cancel the later replacement before cancelling this pairing.')
+    if not row.replacement_history_known and PmLineManagerAssignment.objects.filter(
+        line_manager_id=row.line_manager_id, effective_to=row.effective_from - timedelta(days=1),
+    ).exclude(pk=row.pk).exists():
+        raise ValidationError('This older pairing has ambiguous replacement history; review it before cancelling.')
+    superseded = None
+    reopen_skip_reason = None
+    if row.replaces_id is not None:
+        superseded = PmLineManagerAssignment.objects.select_for_update().get(pk=row.replaces_id)
+        if (superseded.line_manager_id != row.line_manager_id
+                or superseded.effective_to != row.effective_from - timedelta(days=1)):
+            raise ValidationError('The replaced pairing has changed and cannot be restored automatically.')
+        if PmLineManagerAssignment.objects.filter(
+            line_manager_id=row.line_manager_id, effective_from__gt=superseded.effective_to,
+        ).exclude(pk=row.pk).exists():
+            raise ValidationError('A later pairing prevents restoring the replaced pairing.')
+        _refuse_closed(superseded.effective_to)
+        problem = pm_assignment_error(superseded.project_manager_id, superseded.line_manager_id)
+        if problem:
+            reopen_skip_reason = problem
+            superseded = None
+    new_values = {'cancelled': True}
+    if reopen_skip_reason:
+        new_values.update({'reopened': False, 'reason': reopen_skip_reason})
     _audit(
         row, 'DELETE',
         {'project_manager_id': row.project_manager_id, 'effective_from': row.effective_from.isoformat()},
-        {'cancelled': True}, actor, request,
+        new_values, actor, request,
     )
     row.delete()
     if superseded is not None:
