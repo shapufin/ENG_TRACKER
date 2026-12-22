@@ -66,6 +66,44 @@ class AccruedDaysTests(TestCase):
         LeaveBalance.objects.create(user=self.emp, leave_type='vacation', year=self.year, total_days=22)
         self.assertEqual(float(self._row()['accrued_days']), 22.0)
 
+    def test_updating_hire_date_syncs_existing_accrual_start_date(self):
+        from datetime import date
+
+        profile = self.emp.profile
+        profile.hire_date = date(self.year, 11, 12)
+        profile.save(update_fields=['hire_date'])
+
+        balance = LeaveBalance.objects.get(
+            user=self.emp, leave_type='vacation', year=self.year, is_carry_over=False
+        )
+        self.assertEqual(balance.accrual_start_date, date(self.year, 11, 12))
+
+        # Backdate hire_date to a previous year: accrual_start_date must follow.
+        profile.hire_date = date(self.year - 2, 11, 12)
+        profile.save(update_fields=['hire_date'])
+        balance.refresh_from_db()
+        self.assertEqual(balance.accrual_start_date, date(self.year - 2, 11, 12))
+        self.assertEqual(float(balance.get_yearly_entitlement()), 22.0)
+
+    def test_saving_unrelated_profile_field_preserves_custom_accrual_start_date(self):
+        from datetime import date
+
+        profile = self.emp.profile
+        profile.hire_date = date(self.year, 11, 12)
+        profile.save()
+
+        balance = LeaveBalance.objects.get(
+            user=self.emp, leave_type='vacation', year=self.year, is_carry_over=False
+        )
+        custom_start = date(self.year - 1, 1, 1)
+        balance.accrual_start_date = custom_start
+        balance.save(update_fields=['accrual_start_date'])
+
+        profile.phone = '+355691234567'
+        profile.save()
+        balance.refresh_from_db()
+        self.assertEqual(balance.accrual_start_date, custom_start)
+
 
 class RolloverOnTheAdminListTests(TestCase):
     """The admin balances list can be the first read of a new year: it must roll the year over."""
