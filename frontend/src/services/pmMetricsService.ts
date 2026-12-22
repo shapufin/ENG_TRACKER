@@ -70,8 +70,30 @@ export interface PmTicketsResponse {
   employees: PmTicketsEmployee[];
 }
 
+export interface PmOvertimeBandHours {
+  day: number;
+  evening: number;
+  night: number;
+  weekend_holiday: number;
+  untimed: number;
+}
+
+export interface PmOvertimeBandsMember extends PmOvertimeBandHours {
+  user_id: number;
+}
+
+export interface PmOvertimeBandsResponse {
+  line_manager_id: number;
+  month: string;
+  available: boolean;
+  reason: string | null;
+  total: PmOvertimeBandHours | null;
+  members: PmOvertimeBandsMember[];
+}
+
 const ENGAGEMENT_PM_BASE = "/plugins/engagement/pm";
 const TICKET_KPI_PM_BASE = "/plugins/ticket_kpi/pm";
+const PAYROLL_PM_BASE = "/plugins/payroll/pm";
 
 export const pmMetricsService = {
   async getSla(): Promise<PmSlaResponse> {
@@ -81,6 +103,14 @@ export const pmMetricsService = {
 
   async getTickets(): Promise<PmTicketsResponse> {
     const { data } = await api.get<PmTicketsResponse>(`${TICKET_KPI_PM_BASE}/tickets/`);
+    return data;
+  },
+
+  async getOvertimeBands(lmId: number, month: string): Promise<PmOvertimeBandsResponse> {
+    const { data } = await api.get<PmOvertimeBandsResponse>(
+      `${PAYROLL_PM_BASE}/line-managers/${lmId}/overtime-bands/`,
+      { params: { month } }
+    );
     return data;
   },
 };

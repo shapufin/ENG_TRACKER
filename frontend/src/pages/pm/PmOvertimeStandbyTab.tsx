@@ -34,6 +34,7 @@ import {
   triggerCsvDownload,
 } from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
+import { pmMetricsService } from "@/services/pmMetricsService";
 import {
   pmWorkspaceService,
   type PmOvertimeStandbyEntry,
@@ -110,8 +111,10 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
   managerName,
   initialMonthKey,
 }) => {
-  const [monthKey, setMonthKey] = useState(initialMonthKey);
-  const [monthDraft, setMonthDraft] = useState(initialMonthKey);
+  const previousMonthKey = shiftMonthKey(initialMonthKey, -1);
+  const candidateMonthKey = previousMonthKey >= MIN_MONTH ? previousMonthKey : initialMonthKey;
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const [monthDraftOverride, setMonthDraftOverride] = useState<string | null>(null);
   const [isWorkbookExporting, setIsWorkbookExporting] = useState(false);
   const [carriedOnly, setCarriedOnly] = useState(false);
   const [search, setSearch] = useState("");
@@ -121,12 +124,44 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
   const drawerTrigger = useRef<HTMLButtonElement>(null);
   const searchId = useId();
 
+  // Default to the latest closed month: the previous month when it is closed,
+  // otherwise the current month. A manual pick is never overridden.
+  const candidateQuery = useQuery({
+    queryKey: [
+      "pm",
+      "workspace",
+      "line-managers",
+      managerId,
+      "overtime-standby",
+      candidateMonthKey,
+    ],
+    queryFn: () => pmWorkspaceService.getLineManagerOvertimeStandby(managerId, candidateMonthKey),
+    enabled: pickedMonth === null,
+  });
+  const monthKey =
+    pickedMonth ??
+    (candidateQuery.data?.period_status === "closed" || !candidateQuery.isSuccess
+      ? candidateMonthKey
+      : initialMonthKey);
+  const monthDraft = monthDraftOverride ?? monthKey;
   const query = useQuery({
     queryKey: ["pm", "workspace", "line-managers", managerId, "overtime-standby", monthKey],
     queryFn: () => pmWorkspaceService.getLineManagerOvertimeStandby(managerId, monthKey),
   });
 
   const data = query.data;
+  const showLatestClosedNote =
+    pickedMonth === null &&
+    candidateMonthKey !== initialMonthKey &&
+    monthKey === candidateMonthKey &&
+    data?.month === candidateMonthKey &&
+    data.period_status === "closed";
+
+  const bandsQuery = useQuery({
+    queryKey: ["pm", "overtime-bands", managerId, monthKey],
+    queryFn: () => pmMetricsService.getOvertimeBands(managerId, monthKey),
+    enabled: !query.isLoading && data?.month === monthKey,
+  });
   const searchTerm = search.trim().toLowerCase();
   const selectedClient = clientFilter === "all" ? "" : clientFilter.slice("client:".length);
   const hasTableFilters = Boolean(searchTerm || selectedClient || category !== "all");
@@ -234,8 +269,8 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
               disabled={monthKey <= MIN_MONTH}
               onClick={() => {
                 const month = shiftMonthKey(monthKey, -1);
-                setMonthKey(month);
-                setMonthDraft(month);
+                setPickedMonth(month);
+                setMonthDraftOverride(null);
               }}
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -248,17 +283,18 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
               value={monthDraft}
               onChange={(event) => {
                 const value = event.target.value;
-                setMonthDraft(value);
+                setMonthDraftOverride(value);
                 if (
                   /^\d{4}-(0[1-9]|1[0-2])$/.test(value) &&
                   value >= MIN_MONTH &&
                   value <= MAX_MONTH
                 ) {
-                  setMonthKey(value);
+                  setPickedMonth(value);
                 }
               }}
-              onBlur={() => setMonthDraft(monthKey)}
-              className="h-8 w-40 rounded-none border-0 font-mono text-xs tabular-nums"
+              onBlur={() => setMonthDraftOverride(null)}
+              controlSize="sm"
+              className="w-40 rounded-none border-0 font-mono text-xs tabular-nums"
             />
             <Button
               type="button"
@@ -269,8 +305,8 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
               disabled={monthKey >= MAX_MONTH}
               onClick={() => {
                 const month = shiftMonthKey(monthKey, 1);
-                setMonthKey(month);
-                setMonthDraft(month);
+                setPickedMonth(month);
+                setMonthDraftOverride(null);
               }}
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -280,7 +316,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
             Selected month {monthKey}
           </span>
 
-          {data && (
+          {data && data.month === monthKey && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <Badge
                 variant={data.period_status === "closed" ? "secondary" : "outline"}
@@ -304,6 +340,9 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
             <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Read-only · Approvals stay with team leadership
           </span>
+          {showLatestClosedNote && (
+            <span className="text-muted-foreground text-xs">Showing the latest closed month</span>
+          )}
         </div>
 
         <Button
@@ -344,7 +383,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
         </Button>
       </div>
 
-      {query.isLoading ? (
+      {query.isLoading || (pickedMonth === null && candidateQuery.isPending) ? (
         <div className="space-y-3" aria-busy="true">
           <div className="bg-muted h-20 animate-pulse rounded-xl" />
           <div className="bg-muted h-48 animate-pulse rounded-xl" />
@@ -388,6 +427,36 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
               },
             ]}
           />
+
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span className="font-medium">Approved overtime split</span>
+            {bandsQuery.isLoading ? (
+              <span>Loading split…</span>
+            ) : bandsQuery.isError ? (
+              <span className="inline-flex items-center gap-1.5">
+                Split unavailable
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="control-xs"
+                  onClick={() => void bandsQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              </span>
+            ) : bandsQuery.data?.available === false ? (
+              <span>{bandsQuery.data.reason ?? "Split unavailable"}</span>
+            ) : bandsQuery.data?.total ? (
+              <span className="font-mono tabular-nums">
+                Day {bandsQuery.data.total.day.toFixed(1)}h · Evening{" "}
+                {bandsQuery.data.total.evening.toFixed(1)}h · Night{" "}
+                {bandsQuery.data.total.night.toFixed(1)}h · Sunday/holiday{" "}
+                {bandsQuery.data.total.weekend_holiday.toFixed(1)}h
+                {bandsQuery.data.total.untimed > 0 &&
+                  ` · No times recorded ${bandsQuery.data.total.untimed.toFixed(1)}h`}
+              </span>
+            ) : null}
+          </div>
 
           <section
             aria-label="Team Overtime and Standby summary"
@@ -581,6 +650,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
             managerId={managerId}
             member={selectedMember}
             month={monthKey}
+            today={data.business_today}
             entries={data.entries}
             isOpenMonth={isOpenMonth}
             open={selectedMember !== null}

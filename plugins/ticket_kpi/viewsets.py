@@ -2407,6 +2407,10 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
         qs = KPIEvidence.objects.all().select_related('user', 'reviewed_by').prefetch_related('clients')
 
         if not (is_admin or is_hr or is_tl):
+            # Asking for someone else's documents must return nothing, not the viewer's own
+            # under that person's name (a Project Manager opens team members' pages).
+            if self.request.query_params.get('user_id') not in (None, '', str(user.id)):
+                return KPIEvidence.objects.none()
             qs = qs.filter(user=user)
         else:
             target_user_id = self.request.query_params.get('user_id')

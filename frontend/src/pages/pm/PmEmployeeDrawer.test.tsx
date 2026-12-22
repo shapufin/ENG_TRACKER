@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
+import { pmMetricsService } from "@/services/pmMetricsService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { userSkillService } from "@/plugins/skills/services/skillsService";
 import { ticketKPIService } from "@/plugins/ticket_kpi/services/ticketKPIService";
@@ -13,8 +15,34 @@ vi.mock("@/plugins/skills/services/skillsService", () => ({ userSkillService: { 
 vi.mock("@/plugins/ticket_kpi/services/ticketKPIService", () => ({
   ticketKPIService: { getMonthlySummary: vi.fn() },
 }));
+vi.mock("@/services/pmMetricsService", () => ({
+  pmMetricsService: { getTickets: vi.fn(), getOvertimeBands: vi.fn() },
+}));
+
+const member = {
+  id: 9,
+  name: "Employee A",
+  team_name: "Alpha",
+  seniority: null,
+  techs: [],
+  clients: [],
+  on_leave_today: false,
+  balance: null,
+};
+
+const pmTicketsEmpty = {
+  business_today: "2026-12-20",
+  from: "2026-11-21",
+  to: "2026-12-20",
+  line_managers: [],
+  employees: [],
+};
 
 describe("PmEmployeeDrawer", () => {
+  beforeEach(() => {
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue(pmTicketsEmpty as never);
+  });
+
   it("can open directly to a person's skill ratings", async () => {
     vi.mocked(userSkillService.list).mockResolvedValue({
       count: 1,
@@ -25,20 +53,22 @@ describe("PmEmployeeDrawer", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <PmEmployeeDrawer
-          member={{
-            id: 9,
-            name: "Employee A",
-            team_name: null,
-            seniority: null,
-            techs: [],
-            clients: [],
-            on_leave_today: false,
-            balance: null,
-          }}
-          today="2026-12-20"
-          initialTab="skills"
-        />
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            member={{
+              id: 9,
+              name: "Employee A",
+              team_name: null,
+              seniority: null,
+              techs: [],
+              clients: [],
+              on_leave_today: false,
+              balance: null,
+            }}
+            today="2026-12-20"
+            initialTab="skills"
+          />
+        </MemoryRouter>
       </QueryClientProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: "Employee A" }));
@@ -65,7 +95,12 @@ describe("PmEmployeeDrawer", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <PmEmployeeDrawer lookup={{ id: 9, name: "Employee A", managerId: 3 }} today="2026-12-20" />
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            lookup={{ id: 9, name: "Employee A", managerId: 3 }}
+            today="2026-12-20"
+          />
+        </MemoryRouter>
       </QueryClientProvider>
     );
     expect(pmWorkspaceService.getLineManagerTeam).not.toHaveBeenCalled();
@@ -80,11 +115,13 @@ describe("PmEmployeeDrawer", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <PmEmployeeDrawer
-          lookup={{ id: 9, name: "Employee A", managerId: 3 }}
-          today="2026-12-20"
-          initialTab="leave"
-        />
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            lookup={{ id: 9, name: "Employee A", managerId: 3 }}
+            today="2026-12-20"
+            initialTab="leave"
+          />
+        </MemoryRouter>
       </QueryClientProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: "Employee A" }));
@@ -98,21 +135,23 @@ describe("PmEmployeeDrawer", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <PmEmployeeDrawer
-          member={{
-            id: 9,
-            name: "Employee A",
-            team_name: null,
-            seniority: null,
-            techs: [],
-            clients: [],
-            on_leave_today: false,
-            balance: null,
-          }}
-          today="2026-12-20"
-          initialTab="leave"
-          initialLeaveMonth={{ year: 2025, month: 11 }}
-        />
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            member={{
+              id: 9,
+              name: "Employee A",
+              team_name: null,
+              seniority: null,
+              techs: [],
+              clients: [],
+              on_leave_today: false,
+              balance: null,
+            }}
+            today="2026-12-20"
+            initialTab="leave"
+            initialLeaveMonth={{ year: 2025, month: 11 }}
+          />
+        </MemoryRouter>
       </QueryClientProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
@@ -126,19 +165,21 @@ describe("PmEmployeeDrawer", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <PmEmployeeDrawer
-          member={{
-            id: 9,
-            name: "Employee A",
-            team_name: "Alpha",
-            seniority: null,
-            techs: [],
-            clients: ["Client A"],
-            on_leave_today: false,
-            balance: null,
-          }}
-          today="2026-12-20"
-        />
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            member={{
+              id: 9,
+              name: "Employee A",
+              team_name: "Alpha",
+              seniority: null,
+              techs: [],
+              clients: ["Client A"],
+              on_leave_today: false,
+              balance: null,
+            }}
+            today="2026-12-20"
+          />
+        </MemoryRouter>
       </QueryClientProvider>
     );
     const trigger = screen.getByRole("button", { name: /Employee A/i });
@@ -198,19 +239,21 @@ describe("PmEmployeeDrawer", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <PmEmployeeDrawer
-          member={{
-            id: 9,
-            name: "Employee A",
-            team_name: "Alpha",
-            seniority: null,
-            techs: [],
-            clients: [],
-            on_leave_today: false,
-            balance: null,
-          }}
-          today="2026-12-20"
-        />
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            member={{
+              id: 9,
+              name: "Employee A",
+              team_name: "Alpha",
+              seniority: null,
+              techs: [],
+              clients: [],
+              on_leave_today: false,
+              balance: null,
+            }}
+            today="2026-12-20"
+          />
+        </MemoryRouter>
       </QueryClientProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
@@ -253,19 +296,21 @@ describe("PmEmployeeDrawer", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <PmEmployeeDrawer
-          member={{
-            id: 9,
-            name: "Employee A",
-            team_name: "Alpha",
-            seniority: null,
-            techs: [],
-            clients: [],
-            on_leave_today: false,
-            balance: null,
-          }}
-          today="2026-12-20"
-        />
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            member={{
+              id: 9,
+              name: "Employee A",
+              team_name: "Alpha",
+              seniority: null,
+              techs: [],
+              clients: [],
+              on_leave_today: false,
+              balance: null,
+            }}
+            today="2026-12-20"
+          />
+        </MemoryRouter>
       </QueryClientProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
@@ -277,5 +322,78 @@ describe("PmEmployeeDrawer", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(await screen.findByRole("button", { name: /Employee A/i }));
     expect(await screen.findByText(/Python/)).toBeInTheDocument();
+  });
+
+  const openTicketsTab = async () => {
+    vi.mocked(ticketKPIService.getMonthlySummary).mockResolvedValue({
+      data: { has_data: true, total_tickets: 5, closed_tickets: 3, open_tickets: 2 },
+    } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PmEmployeeDrawer member={member} today="2026-12-20" initialTab="tickets" />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
+    await screen.findByText("Total");
+  };
+
+  it("shows the last-30-days summary with missing months and undated closes", async () => {
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
+      ...pmTicketsEmpty,
+      employees: [
+        {
+          id: 9,
+          resolved: 7,
+          sla_breaches: null,
+          closed_without_date: 2,
+          missing_months: ["2026-11"],
+          daily: [
+            0, 1, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0,
+          ],
+        },
+      ],
+    } as never);
+    await openTicketsTab();
+    expect(await screen.findByText("SLA unknown")).toBeInTheDocument();
+    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(screen.getByText("No upload for 2026-11")).toBeInTheDocument();
+    expect(screen.getByText("2 closed tickets have no closing time")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Last 30 days: 7 closed tickets\. Busiest day 2026-12-08 with 3 closed\./)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open full performance/ })).toHaveAttribute(
+      "href",
+      "/ticket-kpi/dashboard?user_id=9&month=2026-12"
+    );
+  });
+
+  it("shows the unknown state when there is no ticket upload in the window", async () => {
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
+      ...pmTicketsEmpty,
+      employees: [
+        {
+          id: 9,
+          resolved: null,
+          sla_breaches: null,
+          closed_without_date: null,
+          missing_months: ["2026-11", "2026-12"],
+          daily: null,
+        },
+      ],
+    } as never);
+    await openTicketsTab();
+    expect(await screen.findByText("No ticket upload in the last 30 days")).toBeInTheDocument();
+    expect(screen.queryByText("SLA unknown")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open full performance/ })).toBeInTheDocument();
+  });
+
+  it("hides the performance link when the member is outside the PM ticket scope", async () => {
+    await openTicketsTab();
+    await waitFor(() => expect(pmMetricsService.getTickets).toHaveBeenCalled());
+    expect(screen.queryByRole("link", { name: /Open full performance/ })).not.toBeInTheDocument();
   });
 });

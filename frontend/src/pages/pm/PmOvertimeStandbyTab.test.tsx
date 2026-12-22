@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { triggerBlobDownload, triggerCsvDownload } from "@/lib/pmLeaveUtils";
+import { pmMetricsService } from "@/services/pmMetricsService";
 import {
   pmWorkspaceService,
   type PmLineManagerOvertimeStandbyResponse,
@@ -17,36 +18,75 @@ vi.mock("@/services/pmWorkspaceService", () => ({
   pmWorkspaceService: {
     getLineManagerOvertimeStandby: vi.fn(),
     downloadLineManagerOvertimeStandbyWorkbook: vi.fn(),
+    getLineManagerTeam: vi.fn(),
   },
 }));
+vi.mock("@/services/pmMetricsService", () => ({
+  pmMetricsService: { getOvertimeBands: vi.fn() },
+}));
+
+const zeroSummary = {
+  overtime_hours: 0,
+  approved_overtime_hours: 0,
+  pending_overtime_hours: 0,
+  overtime_count: 0,
+  standby_hours: 0,
+  approved_standby_hours: 0,
+  pending_standby_hours: 0,
+  standby_shifts: 0,
+  carried_count: 0,
+  pending_count: 0,
+  approved_count: 0,
+  rejected_count: 0,
+};
+
+const bandsOk = {
+  line_manager_id: 3,
+  month: "2026-12",
+  available: true,
+  reason: null,
+  total: { day: 1.5, evening: 2, night: 0.5, weekend_holiday: 3, untimed: 0 },
+  members: [],
+};
+
+/**
+ * Echoes the requested month and reports the previous month (2026-11) as
+ * `prevMonthStatus`, so the tab's latest-closed-month default resolves to
+ * `initialMonthKey` (2026-12) unless a test says otherwise.
+ */
+function mockOvertimeStandby(data: object = {}, prevMonthStatus: "open" | "closed" = "open") {
+  const overrides = data as Record<string, unknown>;
+  vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockImplementation(
+    async (_lm, month) =>
+      ({
+        line_manager_id: 3,
+        closed_at: null,
+        closed_by_name: null,
+        business_today: "2026-12-20",
+        members: [],
+        entries: [],
+        ...overrides,
+        month,
+        period_status:
+          month === "2026-11" ? prevMonthStatus : ((overrides.period_status as string) ?? "open"),
+        summary: { ...zeroSummary, ...((overrides.summary as object) ?? {}) },
+      }) as never
+  );
+}
+
+beforeEach(() => {
+  vi.mocked(pmMetricsService.getOvertimeBands).mockResolvedValue(bandsOk as never);
+  vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
+    line_manager_id: 3,
+    business_today: "2026-12-20",
+    results: [],
+  });
+});
 
 describe("PmOvertimeStandbyTab export", () => {
   it("downloads the full scoped month workbook", async () => {
     const workbook = new Blob(["workbook"]);
-    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
-      line_manager_id: 3,
-      month: "2026-12",
-      period_status: "open",
-      closed_at: null,
-      closed_by_name: null,
-      summary: {
-        overtime_hours: 0,
-        approved_overtime_hours: 0,
-        pending_overtime_hours: 0,
-        overtime_count: 0,
-        standby_hours: 0,
-        approved_standby_hours: 0,
-        pending_standby_hours: 0,
-        standby_shifts: 0,
-        carried_count: 0,
-        pending_count: 0,
-        approved_count: 0,
-        rejected_count: 0,
-      },
-      members: [],
-      entries: [],
-      business_today: "2026-12-20",
-    });
+    mockOvertimeStandby();
     vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue(
       workbook
     );
@@ -74,14 +114,7 @@ describe("PmOvertimeStandbyTab export", () => {
   });
 
   it("keeps month selection inside the API's supported years", async () => {
-    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockClear();
-    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
-      month: "2000-01",
-      period_status: "open",
-      summary: {},
-      members: [],
-      entries: [],
-    } as never);
+    mockOvertimeStandby();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -99,13 +132,7 @@ describe("PmOvertimeStandbyTab export", () => {
     expect(pmWorkspaceService.getLineManagerOvertimeStandby).not.toHaveBeenCalledWith(3, "2101-01");
   });
   it("allows selecting a month directly and loads that period", async () => {
-    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
-      month: "2026-12",
-      period_status: "open",
-      summary: {},
-      members: [],
-      entries: [],
-    } as never);
+    mockOvertimeStandby();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -135,12 +162,7 @@ describe("PmOvertimeStandbyTab export", () => {
       clients: [],
       decided_at: null,
     };
-    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
-      line_manager_id: 3,
-      month: "2026-12",
-      period_status: "open",
-      closed_at: null,
-      closed_by_name: null,
+    mockOvertimeStandby({
       summary: {
         overtime_hours: 2,
         approved_overtime_hours: 2,
@@ -155,14 +177,12 @@ describe("PmOvertimeStandbyTab export", () => {
         approved_count: 1,
         rejected_count: 1,
       },
-      members: [],
       entries: [
         entry,
         { ...entry, id: 2, user_name: "Rejected", status: "rejected" },
         { ...entry, id: 3, user_name: "Current", carried_over_from_month: null },
       ],
-      business_today: "2026-12-20",
-    } as never);
+    });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -273,7 +293,7 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
   function renderTab() {
     vi.mocked(triggerCsvDownload).mockClear();
     vi.mocked(triggerBlobDownload).mockClear();
-    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue(data);
+    mockOvertimeStandby(data);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -288,7 +308,7 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
 
   it("shows pending hours apart from approved ones and marks an open month provisional", async () => {
     vi.mocked(triggerCsvDownload).mockClear();
-    vi.mocked(pmWorkspaceService.getLineManagerOvertimeStandby).mockResolvedValue({
+    mockOvertimeStandby({
       ...data,
       period_status: "open",
       summary: { ...data.summary, approved_overtime_hours: 9, pending_overtime_hours: 4 },
@@ -422,5 +442,233 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
       secondDialog.getByRole("button", { name: "All (1)", pressed: true })
     ).toBeInTheDocument();
     expect(secondDialog.getByRole("listitem")).toHaveTextContent("8.0h");
+  });
+});
+
+describe("PmOvertimeStandbyTab latest closed month", () => {
+  function renderTab() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab managerId={3} managerName="Manager" initialMonthKey="2026-12" />
+      </QueryClientProvider>
+    );
+  }
+
+  it("stays on the previous month and says so when it is already closed", async () => {
+    mockOvertimeStandby({ period_status: "closed" }, "closed");
+    renderTab();
+    expect(await screen.findByText("Showing the latest closed month")).toBeInTheDocument();
+    expect(screen.getByLabelText("Select hours month")).toHaveValue("2026-11");
+    await waitFor(() =>
+      expect(pmMetricsService.getOvertimeBands).toHaveBeenCalledWith(3, "2026-11")
+    );
+  });
+
+  it("falls back to the current month when the previous month is still open", async () => {
+    mockOvertimeStandby();
+    renderTab();
+    await waitFor(() =>
+      expect(pmWorkspaceService.getLineManagerOvertimeStandby).toHaveBeenCalledWith(3, "2026-12")
+    );
+    expect(await screen.findByLabelText("Select hours month")).toHaveValue("2026-12");
+    expect(screen.queryByText("Showing the latest closed month")).not.toBeInTheDocument();
+    expect(await screen.findByText(/This month is provisional/)).toBeInTheDocument();
+  });
+
+  it("never changes the month again after the user picks one", async () => {
+    mockOvertimeStandby({ period_status: "closed" }, "closed");
+    renderTab();
+    const picker = await screen.findByLabelText("Select hours month");
+    await waitFor(() => expect(picker).toHaveValue("2026-11"));
+    fireEvent.change(picker, { target: { value: "2026-09" } });
+    await waitFor(() =>
+      expect(pmWorkspaceService.getLineManagerOvertimeStandby).toHaveBeenCalledWith(3, "2026-09")
+    );
+    expect(picker).toHaveValue("2026-09");
+    expect(screen.queryByText("Showing the latest closed month")).not.toBeInTheDocument();
+  });
+});
+
+describe("PmOvertimeStandbyTab approved overtime split", () => {
+  const member = {
+    user_id: 1,
+    user_name: "Avery Example",
+    team_name: "Support",
+    seniority: "Senior",
+    clients: [],
+    overtime_hours: 5,
+    approved_overtime_hours: 5,
+    pending_overtime_hours: 0,
+    overtime_count: 1,
+    standby_hours: 0,
+    approved_standby_hours: 0,
+    pending_standby_hours: 0,
+    standby_shifts: 0,
+    carried_count: 0,
+    pending_count: 0,
+  };
+  const entry = {
+    id: 1,
+    category: "overtime",
+    user_id: 1,
+    user_name: "Avery Example",
+    work_date: "2026-12-01",
+    payroll_month: "2026-12",
+    carried_over_from_month: null,
+    hours: 2,
+    start_time: "18:00",
+    end_time: "20:00",
+    status: "approved",
+    clients: [],
+    decided_at: null,
+  } as const;
+
+  function renderTab() {
+    mockOvertimeStandby({
+      period_status: "closed",
+      members: [member],
+      entries: [entry],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab managerId={3} managerName="Manager" initialMonthKey="2026-12" />
+      </QueryClientProvider>
+    );
+  }
+
+  it("shows the team band totals when bands are available", async () => {
+    renderTab();
+    expect(
+      await screen.findByText(/Day 1\.5h · Evening 2\.0h · Night 0\.5h · Sunday\/holiday 3\.0h/)
+    ).toBeInTheDocument();
+    expect(pmMetricsService.getOvertimeBands).toHaveBeenCalledWith(3, "2026-12");
+  });
+
+  it("shows the backend reason when bands are unavailable", async () => {
+    vi.mocked(pmMetricsService.getOvertimeBands).mockResolvedValue({
+      ...bandsOk,
+      available: false,
+      reason: "Time bands need the payroll plugin migration.",
+      total: null,
+    } as never);
+    renderTab();
+    expect(
+      await screen.findByText("Time bands need the payroll plugin migration.")
+    ).toBeInTheDocument();
+  });
+
+  it("shows Split unavailable with retry when the bands request fails", async () => {
+    vi.mocked(pmMetricsService.getOvertimeBands).mockRejectedValue(new Error("boom"));
+    renderTab();
+    expect(await screen.findByText("Split unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("shows the employee band split inside the drawer", async () => {
+    vi.mocked(pmMetricsService.getOvertimeBands).mockResolvedValue({
+      ...bandsOk,
+      members: [{ user_id: 1, day: 2, evening: 0, night: 0, weekend_holiday: 0, untimed: 1 }],
+    } as never);
+    renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "View Avery Example entries" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Avery Example" }));
+    expect(
+      await dialog.findByText(/Day 2\.0h · Evening 0\.0h · Night 0\.0h · Sunday\/holiday 0\.0h/)
+    ).toBeInTheDocument();
+    expect(dialog.getByText(/No times recorded 1\.0h/)).toBeInTheDocument();
+  });
+});
+
+describe("PmOvertimeStandbyDrawer exports", () => {
+  const member = {
+    user_id: 1,
+    user_name: "Avery Example",
+    team_name: "Support",
+    seniority: "Senior",
+    clients: [],
+    overtime_hours: 2,
+    approved_overtime_hours: 2,
+    pending_overtime_hours: 0,
+    overtime_count: 1,
+    standby_hours: 0,
+    approved_standby_hours: 0,
+    pending_standby_hours: 0,
+    standby_shifts: 0,
+    carried_count: 0,
+    pending_count: 0,
+  };
+  const entry = {
+    id: 1,
+    category: "overtime",
+    user_id: 1,
+    user_name: "Avery Example",
+    work_date: "2026-12-01",
+    payroll_month: "2026-12",
+    carried_over_from_month: null,
+    hours: 2,
+    start_time: null,
+    end_time: null,
+    status: "approved",
+    clients: [],
+    decided_at: null,
+  } as const;
+
+  function renderTab() {
+    mockOvertimeStandby({ period_status: "closed", members: [member], entries: [entry] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PmOvertimeStandbyTab managerId={3} managerName="Manager" initialMonthKey="2026-12" />
+      </QueryClientProvider>
+    );
+  }
+
+  it("exports the entries shown by the drawer filter as employee CSV", async () => {
+    vi.mocked(triggerCsvDownload).mockClear();
+    renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "View Avery Example entries" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Avery Example" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Overtime (1)" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Export employee CSV" }));
+    expect(triggerCsvDownload).toHaveBeenCalledWith(
+      "pm-ot-standby-employee-1-2026-12.csv",
+      expect.stringContaining("Avery Example")
+    );
+  });
+
+  it("links to the full profile only when the member is in the loaded roster", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
+      line_manager_id: 3,
+      business_today: "2026-12-20",
+      results: [
+        {
+          id: 1,
+          name: "Avery Example",
+          team_name: "Support",
+          seniority: "Senior",
+          techs: [],
+          clients: [],
+          on_leave_today: false,
+          balance: null,
+        },
+      ],
+    });
+    renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "View Avery Example entries" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Avery Example" }));
+    expect(
+      await dialog.findByRole("button", { name: "Open full profile Avery Example" })
+    ).toBeInTheDocument();
+  });
+
+  it("omits the profile link when the member is not in the roster", async () => {
+    renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "View Avery Example entries" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Avery Example" }));
+    await dialog.findByRole("button", { name: "Export employee CSV" });
+    await waitFor(() => expect(pmWorkspaceService.getLineManagerTeam).toHaveBeenCalledWith(3));
+    expect(dialog.queryByRole("button", { name: /Open full profile/ })).not.toBeInTheDocument();
   });
 });

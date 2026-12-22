@@ -61,6 +61,8 @@ type DashboardWorkspaceProps = Pick<
   | "viewUserId"
 > & {
   effectiveUserId?: number;
+  /** Documents stay with the member, their leaders, HR and admins. */
+  showDocuments: boolean;
   extraBreakdowns: Record<string, Record<string, number>>;
 };
 
@@ -77,6 +79,7 @@ function DashboardWorkspace({
   isFilteredView,
   viewUserId,
   effectiveUserId,
+  showDocuments,
   extraBreakdowns,
 }: DashboardWorkspaceProps) {
   const [activeTab, setActiveTab] = useState("records");
@@ -120,9 +123,11 @@ function DashboardWorkspace({
           <TabsTrigger value="records" density="compact">
             Ticket Records
           </TabsTrigger>
-          <TabsTrigger value="documents" density="compact">
-            Documents
-          </TabsTrigger>
+          {showDocuments && (
+            <TabsTrigger value="documents" density="compact">
+              Documents
+            </TabsTrigger>
+          )}
         </TabsList>
         <TabsContent
           ref={recordsPanel}
@@ -142,12 +147,14 @@ function DashboardWorkspace({
             }}
           />
         </TabsContent>
-        <TabsContent value="documents" forceMount className="data-[state=inactive]:hidden">
-          <TicketKPIEvidenceSection
-            month={selectedMonth}
-            userId={isFilteredView ? viewUserId : undefined}
-          />
-        </TabsContent>
+        {showDocuments && (
+          <TabsContent value="documents" forceMount className="data-[state=inactive]:hidden">
+            <TicketKPIEvidenceSection
+              month={selectedMonth}
+              userId={isFilteredView ? viewUserId : undefined}
+            />
+          </TabsContent>
+        )}
       </Tabs>
     </>
   );
@@ -190,8 +197,11 @@ export const TicketKPIDashboardPage: React.FC = () => {
       .sort((a, b) => a.localeCompare(b));
     return dropRepeatedBreakdowns(pick(all, [...shown, ...standard, ...rest]), shown);
   }, [fieldBreakdowns]);
-  const { isTeamLeader } = usePermissions();
+  const { isTeamLeader, isHR, isProjectManager } = usePermissions();
   const isLeaderOrAdmin = Boolean(isTeamLeader || user?.is_staff || user?.is_superuser);
+  // A Project Manager reads a team member's tickets only: no documents, year pack or team page.
+  const isPmView = isFilteredView && isProjectManager && !isLeaderOrAdmin && !isHR;
+  const goBack = () => navigate(isPmView ? "/pm/line-managers" : "/ticket-kpi/team");
 
   const members =
     isFilteredView && isTeamLeader && squadMembers?.some((member) => member.id === viewUserId)
@@ -225,17 +235,19 @@ export const TicketKPIDashboardPage: React.FC = () => {
             selectedYear={selectedYear}
             onViewModeChange={setViewMode}
             onYearChange={setSelectedYear}
-            onBack={() => navigate("/ticket-kpi/team")}
+            onBack={goBack}
             memberName={viewUserDisplayName}
             memberId={viewUserId}
             members={members}
             onMemberChange={openMember}
           />
-          <YearPackDialog
-            memberId={isFilteredView ? viewUserId : undefined}
-            viewerId={user?.id}
-            memberName={isFilteredView ? viewUserDisplayName : undefined}
-          />
+          {!isPmView && (
+            <YearPackDialog
+              memberId={isFilteredView ? viewUserId : undefined}
+              viewerId={user?.id}
+              memberName={isFilteredView ? viewUserDisplayName : undefined}
+            />
+          )}
           {(!isFilteredView || isLeaderOrAdmin) && (
             <Button variant="outline" size="sm" onClick={handleUpload}>
               <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -265,8 +277,9 @@ export const TicketKPIDashboardPage: React.FC = () => {
             }
             action={
               isFilteredView ? (
-                <Button variant="outline" onClick={() => navigate("/ticket-kpi/team")}>
-                  <ArrowLeft className="mr-2 h-4 w-4" /> Back to Team
+                <Button variant="outline" onClick={goBack}>
+                  <ArrowLeft className="mr-2 h-4 w-4" />{" "}
+                  {isPmView ? "Back to Line Managers" : "Back to Team"}
                 </Button>
               ) : (
                 <Button onClick={() => navigate("/ticket-kpi/upload")}>
@@ -276,11 +289,13 @@ export const TicketKPIDashboardPage: React.FC = () => {
               )
             }
           />
-          <TicketKPIEvidenceSection
-            key={effectiveUserId}
-            month={selectedMonth}
-            userId={isFilteredView ? viewUserId : undefined}
-          />
+          {!isPmView && (
+            <TicketKPIEvidenceSection
+              key={effectiveUserId}
+              month={selectedMonth}
+              userId={isFilteredView ? viewUserId : undefined}
+            />
+          )}
         </>
       ) : (
         <>
@@ -295,6 +310,7 @@ export const TicketKPIDashboardPage: React.FC = () => {
             key={effectiveUserId}
             {...dashboard}
             effectiveUserId={effectiveUserId}
+            showDocuments={!isPmView}
             extraBreakdowns={extraBreakdowns}
           />
         </>

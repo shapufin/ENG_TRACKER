@@ -19,7 +19,7 @@
   "Your decisions" strip, sortable table (decision health, waiting, breaches, tickets, trend, records), "Reset status only", person opens the employee drawer.
 - [x] **P5 Leave (G1, G6).** `PmLineManagerDetailPage.tsx`, `PmLineManagerLeaveDrawer.tsx`, `PmDecisionTable.tsx`, new `PmLeaveBalanceHero.tsx`.
   Upcoming approved leave, balance hero with allowance, carry-over and projection, decisions inside the drawer, vacations list with days and balance, client coverage and seniority in overlaps, real due status.
-- [ ] **P6 Skills, overtime and employee drawer (G2, G4, G5).** New `PmSkillsTab.tsx`, `PmOvertimeStandbyTab.tsx`, `PmEmployeeDrawer.tsx`.
+- [x] **P6 Skills, overtime and employee drawer (G2, G4, G5).** New `PmSkillsTab.tsx`, `PmOvertimeStandbyTab.tsx`, `PmEmployeeDrawer.tsx`.
   Coverage cards from the most-rated skills, Summary/Full matrix; latest closed month by default; hours split; ticket trend and Performance link.
 - [ ] **P7 Meeting notes for the PM (F1, F2, F9).** `models.py` + migration (`Meeting.pm_note`), `serializers.py`, `viewsets/records.py`, `signals.py`, `viewsets_my_records.py`, `viewsets_pm.py`, `LogMeetingDialog.tsx`, `useRecordActions.tsx`, `MyRecordsPage.tsx`.
   "Note for your Project Manager" is shared on save, shown and accepted only while a PM is paired. The PM sees a squad meeting only when it has a PM note, and never its summary; 1-on-1 and Manager meetings show the shared summary plus the note. Squad summaries reach the squad of that leader (leader link, not `Meeting.team` alone), Manager summaries reach the Manager; dialogs name the readers.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -20,9 +21,11 @@ import {
   formatShortDateRange,
   getInitials,
   getMonthRangeIso,
+  shiftIsoDate,
 } from "@/lib/pmLeaveUtils";
 import { userSkillService } from "@/plugins/skills/services/skillsService";
 import { ticketKPIService } from "@/plugins/ticket_kpi/services/ticketKPIService";
+import { pmMetricsService } from "@/services/pmMetricsService";
 import { pmWorkspaceService, type PmTeamMember } from "@/services/pmWorkspaceService";
 
 export function PmEmployeeDrawer({
@@ -37,7 +40,7 @@ export function PmEmployeeDrawer({
   | { member?: never; lookup: { id: number; name: string; managerId: number } }
 ) & {
   today: string;
-  initialTab?: "overview" | "leave" | "skills";
+  initialTab?: "overview" | "tickets" | "leave" | "skills";
   initialLeaveMonth?: { year: number; month: number };
   triggerLabel?: string;
 }) {
@@ -73,6 +76,19 @@ export function PmEmployeeDrawer({
     queryFn: async () => (await ticketKPIService.getMonthlySummary(range.from, memberId)).data,
     enabled: open && Boolean(resolvedMember) && tab === "tickets",
   });
+  const pmTickets = useQuery({
+    queryKey: ["pm", "tickets"],
+    queryFn: () => pmMetricsService.getTickets(),
+    enabled: open && Boolean(resolvedMember) && tab === "tickets",
+  });
+  const ticketWindow = pmTickets.data?.employees.find((row) => row.id === memberId);
+  const canOpenPerformance = pmTickets.data?.employees.some((row) => row.id === memberId) ?? false;
+  const daily = ticketWindow?.daily ?? null;
+  const dailyTotal = daily?.reduce((sum, count) => sum + count, 0) ?? 0;
+  const dailyMax = daily ? Math.max(0, ...daily) : 0;
+  const busiestIndex = daily && dailyMax > 0 ? daily.indexOf(dailyMax) : -1;
+  const busiestDate =
+    busiestIndex >= 0 && pmTickets.data ? shiftIsoDate(pmTickets.data.from, busiestIndex) : null;
   const leaveRows = (leave.data?.results ?? []).filter((row) => row.user_id === memberId);
   return (
     <Dialog
@@ -236,6 +252,88 @@ export function PmEmployeeDrawer({
                     helper="in progress"
                   />
                 </div>
+              ) : null}
+              {pmTickets.isLoading ? (
+                <div className="bg-muted h-20 animate-pulse rounded-lg" role="status" />
+              ) : pmTickets.isError ? (
+                <ErrorCard
+                  title="Last 30 days unavailable"
+                  message="The last-30-days ticket summary could not be loaded."
+                  onRetry={() => void pmTickets.refetch()}
+                />
+              ) : ticketWindow ? (
+                <section aria-label="Last 30 days" className="space-y-2">
+                  <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                    Last 30 days
+                  </h3>
+                  {ticketWindow.resolved === null ? (
+                    <p className="border-border text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
+                      No ticket upload in the last 30 days
+                    </p>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <DetailDrawerMetricCard
+                          label="Closed"
+                          value={String(ticketWindow.resolved)}
+                          helper="last 30 days"
+                        />
+                        <DetailDrawerMetricCard
+                          label="SLA breaches"
+                          value={
+                            ticketWindow.sla_breaches === null
+                              ? "SLA unknown"
+                              : String(ticketWindow.sla_breaches)
+                          }
+                          helper="last 30 days"
+                        />
+                      </div>
+                      {daily && daily.length > 0 && (
+                        <div className="space-y-1">
+                          <div aria-hidden="true" className="flex h-14 items-end gap-0.5">
+                            {daily.map((count, index) => (
+                              <div
+                                key={index}
+                                className={`${toneFillClass.info} w-full rounded-t-sm`}
+                                style={{
+                                  height:
+                                    count > 0
+                                      ? `${Math.max(10, (count / Math.max(1, dailyMax)) * 100)}%`
+                                      : "0%",
+                                }}
+                              />
+                            ))}
+                          </div>
+                          <p className="sr-only">
+                            {`Last 30 days: ${dailyTotal} closed tickets.`}
+                            {busiestDate
+                              ? ` Busiest day ${busiestDate} with ${dailyMax} closed.`
+                              : ""}
+                          </p>
+                        </div>
+                      )}
+                      {ticketWindow.missing_months.length > 0 && (
+                        <p className="text-muted-foreground text-xs">
+                          No upload for {ticketWindow.missing_months.join(", ")}
+                        </p>
+                      )}
+                      {(ticketWindow.closed_without_date ?? 0) > 0 && (
+                        <p className="text-muted-foreground text-xs">
+                          {ticketWindow.closed_without_date} closed tickets have no closing time
+                        </p>
+                      )}
+                    </>
+                  )}
+                  {canOpenPerformance && (
+                    <Link
+                      to={`/ticket-kpi/dashboard?user_id=${memberId}&month=${today.slice(0, 7)}`}
+                      className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                    >
+                      Open full performance
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                </section>
               ) : null}
             </TabsContent>
             <TabsContent value="leave" className="space-y-3 pt-3">

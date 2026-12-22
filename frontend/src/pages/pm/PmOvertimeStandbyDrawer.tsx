@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Download, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -13,12 +14,20 @@ import {
 } from "@/components/ui/dialog";
 import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { filterPmHoursExportEntries, getInitials, triggerBlobDownload } from "@/lib/pmLeaveUtils";
+import {
+  buildPmHoursCsv,
+  filterPmHoursExportEntries,
+  getInitials,
+  triggerBlobDownload,
+  triggerCsvDownload,
+} from "@/lib/pmLeaveUtils";
+import { pmMetricsService } from "@/services/pmMetricsService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import type {
   PmOvertimeStandbyEntry,
   PmOvertimeStandbyMemberRollup,
 } from "@/services/pmWorkspaceService";
+import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
 
 type EntryFilter = "all" | "overtime" | "standby" | "carried";
 
@@ -26,6 +35,7 @@ interface PmOvertimeStandbyDrawerProps {
   managerId: number;
   member: PmOvertimeStandbyMemberRollup | null;
   month: string;
+  today: string;
   entries: PmOvertimeStandbyEntry[];
   isOpenMonth: boolean;
   open: boolean;
@@ -37,6 +47,7 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
   managerId,
   member,
   month,
+  today,
   entries,
   isOpenMonth,
   open,
@@ -56,6 +67,21 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
     };
   }, [entries, member]);
   const filtered = entriesByFilter[filter];
+
+  const bandsQuery = useQuery({
+    queryKey: ["pm", "overtime-bands", managerId, month],
+    queryFn: () => pmMetricsService.getOvertimeBands(managerId, month),
+    enabled: open && member !== null,
+  });
+  const memberBands = bandsQuery.data?.members.find((row) => row.user_id === member?.user_id);
+
+  const roster = useQuery({
+    queryKey: ["pm", "workspace", "line-managers", managerId, "team"],
+    queryFn: () => pmWorkspaceService.getLineManagerTeam(managerId),
+    enabled: open && member !== null,
+  });
+  const profileMember = roster.data?.results.find((item) => item.id === member?.user_id);
+
   const exportWorkbook = async () => {
     if (!member || isExporting) return;
     setIsExporting(true);
@@ -74,6 +100,14 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
     } finally {
       setIsExporting(false);
     }
+  };
+
+  const exportEmployeeCsv = () => {
+    if (!member || filtered.length === 0) return;
+    triggerCsvDownload(
+      `pm-ot-standby-employee-${member.user_id}-${month}${isOpenMonth ? "-provisional" : ""}.csv`,
+      buildPmHoursCsv(filtered, isOpenMonth)
+    );
   };
 
   return (
@@ -118,6 +152,37 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
                   value={String(member.carried_count)}
                   helper="from prior month"
                 />
+              </div>
+
+              <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <span className="font-medium">Approved overtime split</span>
+                {bandsQuery.isLoading ? (
+                  <span>Loading split…</span>
+                ) : bandsQuery.isError ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    Split unavailable
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="control-xs"
+                      onClick={() => void bandsQuery.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  </span>
+                ) : bandsQuery.data?.available === false ? (
+                  <span>{bandsQuery.data.reason ?? "Split unavailable"}</span>
+                ) : memberBands ? (
+                  <span className="font-mono tabular-nums">
+                    Day {memberBands.day.toFixed(1)}h · Evening {memberBands.evening.toFixed(1)}h ·
+                    Night {memberBands.night.toFixed(1)}h · Sunday/holiday{" "}
+                    {memberBands.weekend_holiday.toFixed(1)}h
+                    {memberBands.untimed > 0 &&
+                      ` · No times recorded ${memberBands.untimed.toFixed(1)}h`}
+                  </span>
+                ) : bandsQuery.data?.available ? (
+                  <span>No approved overtime this month</span>
+                ) : null}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,7 +263,18 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
                 </ul>
               )}
             </div>
-            <div className="border-border mt-auto flex justify-end border-t pt-4">
+            <div className="border-border mt-auto flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                disabled={filtered.length === 0}
+                onClick={exportEmployeeCsv}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Export employee CSV
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -210,6 +286,13 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {isExporting ? "Preparing workbook…" : "Export employee workbook (.xlsx)"}
               </Button>
+              {profileMember && (
+                <PmEmployeeDrawer
+                  member={profileMember}
+                  today={today}
+                  triggerLabel="Open full profile"
+                />
+              )}
             </div>
           </div>
         )}

@@ -9,6 +9,7 @@ from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import PluginPermission
 from apps.users.services.pm_assignments import assign_pm
 from core.utils.clock_testing import pin_clock
+from plugins.ticket_kpi.models import KPIEvidence
 from plugins.ticket_kpi.viewsets import _check_cross_user_access
 
 User = get_user_model()
@@ -99,3 +100,13 @@ class PmTicketKpiReadScopeTests(TestCase):
             'month': '2026-12-01', 'user_id': self.lm.id,
         })
         self.assertEqual(response.status_code, 403)
+
+    def test_a_members_documents_never_return_the_viewers_own(self):
+        KPIEvidence.objects.create(user=self.pm, month=date(2026, 12, 1))
+        client = APIClient()
+        client.force_authenticate(self.pm)
+        url = '/api/plugins/ticket_kpi/evidence/'
+        rows = lambda response: response.data['results'] if 'results' in response.data else response.data  # noqa: E731
+        self.assertEqual(len(rows(client.get(url, {'user_id': self.emp.id}))), 0)
+        self.assertEqual(len(rows(client.get(url, {'user_id': self.pm.id}))), 1)
+        self.assertEqual(len(rows(client.get(url))), 1)

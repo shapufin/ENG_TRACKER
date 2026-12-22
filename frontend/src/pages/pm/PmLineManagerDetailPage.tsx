@@ -34,7 +34,6 @@ import {
   TABLE_HEAD_ROW_CLASS,
   TABLE_ROW_HOVER_CLASS,
 } from "@/components/ui/tableStyles";
-import { cn } from "@/lib/utils";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
   buildTeamAvailabilityCsv,
@@ -47,34 +46,15 @@ import {
 } from "@/lib/pmLeaveUtils";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { leaveService } from "@/services/leaveService";
-import { matrixService } from "@/plugins/skills/services/skillsService";
-import type { TeamMatrixRow } from "@/plugins/skills/types/skills";
 import { PmTeamLeaveTimeline } from "./PmTeamLeaveTimeline";
 import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
 import { PmDecisionTable } from "./PmDecisionTable";
 import { PmUpcomingApprovedLeave } from "./PmUpcomingApprovedLeave";
 import { PmLineManagerLeaveDrawer } from "./PmLineManagerLeaveDrawer";
 import { PmOvertimeStandbyTab } from "./PmOvertimeStandbyTab";
+import { PmSkillsTab } from "./PmSkillsTab";
 import { PmSlaChartCard } from "./PmSlaChartCard";
 import { loadLatestSharedNote } from "./pmLatestSharedNote";
-
-async function loadSkillsMatrix(managerId: number): Promise<TeamMatrixRow[]> {
-  const rows = new Map<number, TeamMatrixRow>();
-  for (const filters of [{ albanian_tl: managerId }, { italian_tl: managerId }]) {
-    const seen = new Set<string>();
-    let page = 1;
-    for (;;) {
-      const result = await matrixService.matrix({ ...filters, page, page_size: 100 });
-      for (const row of result.results) rows.set(row.user_id, row);
-      if (!result.next) break;
-      if (seen.has(result.next) || result.results.length === 0)
-        throw new Error("Skills pagination did not advance");
-      seen.add(result.next);
-      page += 1;
-    }
-  }
-  return Array.from(rows.values());
-}
 
 export function PmLineManagerDetailPage() {
   const { managerId } = useParams();
@@ -137,11 +117,6 @@ export function PmLineManagerDetailPage() {
       leaveService.getPmRequests({ user: id, status: "pending", page: 1, page_size: 50 }),
     enabled: validId && Boolean(manager) && tab === "leave",
   });
-  const skills = useQuery({
-    queryKey: ["pm", "skills", "matrix", id],
-    queryFn: () => loadSkillsMatrix(id),
-    enabled: validId && Boolean(manager) && Boolean(team.data) && tab === "skills",
-  });
   const sharedMeetingNotes = useQuery({
     queryKey: ["pm", "scorecard", "latest-note", id, "meeting"],
     queryFn: () => loadLatestSharedNote(id, "meeting"),
@@ -183,8 +158,6 @@ export function PmLineManagerDetailPage() {
       .toLowerCase()
       .includes(q);
   });
-  const teamIds = new Set(team.data?.results.map((member) => member.id) ?? []);
-  const teamSkills = (skills.data ?? []).filter((row) => teamIds.has(row.user_id));
   const monthRows = (leave.data?.results ?? []).filter(
     (row) =>
       (row.status === "pending" || row.status === "approved") &&
@@ -557,117 +530,7 @@ export function PmLineManagerDetailPage() {
                 />
               </TabsContent>
               <TabsContent value="skills">
-                <section
-                  aria-label="Team skills"
-                  className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
-                >
-                  <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-foreground text-sm font-semibold">Team skills</h2>
-                      {teamSkills.length > 0 && (
-                        <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-                          {teamSkills.length}
-                        </Badge>
-                      )}
-                    </div>
-                    <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      Read-only ratings
-                    </span>
-                  </div>
-                  {skills.isLoading ? (
-                    <div className="space-y-2 p-4" role="status" aria-busy="true">
-                      {[0, 1, 2].map((i) => (
-                        <div key={i} className="bg-muted h-10 animate-pulse rounded-md" />
-                      ))}
-                    </div>
-                  ) : skills.isError ? (
-                    <div className="p-4">
-                      <ErrorCard
-                        title="Skills unavailable"
-                        message="Team skills could not be loaded."
-                        onRetry={() => void skills.refetch()}
-                      />
-                    </div>
-                  ) : teamSkills.length ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className={TABLE_HEAD_ROW_CLASS}>
-                            <th className={TABLE_HEAD_CELL_CLASS}>Employee</th>
-                            <th className={TABLE_HEAD_CELL_CLASS}>Rated skills</th>
-                            <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Count</th>
-                          </tr>
-                        </thead>
-                        <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                          {teamSkills.map((row) => {
-                            const displayName = row.full_name || row.username;
-                            const member = teamMembers.find((item) => item.id === row.user_id);
-                            return (
-                              <tr key={row.user_id} className={TABLE_ROW_HOVER_CLASS}>
-                                <td className={TABLE_BODY_CELL_CLASS}>
-                                  <div className="flex items-center gap-2.5">
-                                    <span
-                                      aria-hidden="true"
-                                      className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                                    >
-                                      {getInitials(displayName)}
-                                    </span>
-                                    {member ? (
-                                      <PmEmployeeDrawer
-                                        member={member}
-                                        today={today}
-                                        initialTab="skills"
-                                      />
-                                    ) : (
-                                      <span className="text-foreground truncate font-medium">
-                                        {displayName}
-                                      </span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className={TABLE_BODY_CELL_CLASS}>
-                                  {row.skills.length ? (
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {row.skills.map((skill) => (
-                                        <Badge
-                                          key={skill.user_skill_id}
-                                          variant={skill.level >= 4 ? "default" : "outline"}
-                                          className="gap-1 text-xs font-normal"
-                                        >
-                                          <span>{skill.skill_name}</span>
-                                          <span className="font-mono font-semibold tabular-nums">
-                                            {skill.level}/5
-                                          </span>
-                                        </Badge>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <span className="text-muted-foreground text-xs">
-                                      No ratings recorded
-                                    </span>
-                                  )}
-                                </td>
-                                <td
-                                  className={cn(
-                                    TABLE_BODY_CELL_CLASS,
-                                    "text-muted-foreground text-right font-mono text-xs tabular-nums"
-                                  )}
-                                >
-                                  {row.skills.length}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground p-8 text-center text-sm">
-                      No team skills available.
-                    </p>
-                  )}
-                </section>
+                <PmSkillsTab managerId={manager.id} teamMembers={teamMembers} today={today} />
               </TabsContent>
               <TabsContent value="leave">
                 <div className="flex flex-wrap items-center justify-between gap-2">
