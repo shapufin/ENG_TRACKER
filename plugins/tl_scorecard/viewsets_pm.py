@@ -30,7 +30,8 @@ from rest_framework.response import Response
 
 from apps.leave_management.models import LeaveRequest
 from apps.users.models import TeamMembership
-from apps.users.services.pm_scope import get_pm_scope, is_pm
+from apps.users.pm_permissions import IsProjectManager
+from apps.users.services.pm_scope import get_pm_scope
 from apps.users.services.team_leaders import italian_tl_user_ids
 from core.mixins.permissions import PluginEnabledMixin
 from core.utils.timezone_local import business_today, business_tz
@@ -47,13 +48,6 @@ _STRIP_CHARS = ''.join(chr(value) for value in (
     *range(0x09, 0x0E), *range(0x1C, 0x21), 0x85, 0xA0, 0x1680,
     *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000,
 ))
-
-
-class IsProjectManager(permissions.BasePermission):
-    message = 'Only Project Managers can access this endpoint.'
-
-    def has_permission(self, request, view):
-        return is_pm(request.user)
 
 
 def _display_name(user) -> str:

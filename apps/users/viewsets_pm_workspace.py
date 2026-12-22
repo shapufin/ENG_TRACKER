@@ -33,7 +33,8 @@ from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
 from .services.leader_ownership import leader_user_ids, owned_by_leader_q
-from .services.pm_scope import get_pm_scope, is_pm
+from .pm_permissions import IsProjectManager
+from .services.pm_scope import get_pm_scope
 from .models import ApprovalPeriodCloseMember, TeamMembership, Tech
 
 User = get_user_model()
@@ -59,13 +60,6 @@ def _add_hours(bucket: dict, kind: str, status: str, hours: float) -> None:
     """Add one non-rejected row; the unprefixed total is approved plus pending."""
     bucket[f'{kind}_hours'] += hours
     bucket[f"{'approved' if status == 'approved' else 'pending'}_{kind}_hours"] += hours
-
-
-class IsProjectManager(permissions.BasePermission):
-    message = 'Only Project Managers can access this endpoint.'
-
-    def has_permission(self, request, view):
-        return is_pm(request.user)
 
 
 def _display_name(user) -> str:

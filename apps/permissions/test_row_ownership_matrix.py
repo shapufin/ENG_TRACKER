@@ -136,6 +136,9 @@ WIDENED_ROUTES = {
     '/api/users/pm-workspace/leave/': (
         'PM workspace: leave window for paired Line Managers and their active team members '
         '(employee reasons redacted; owner ruling 2026-12-18); everyone else gets 403'),
+    '/api/plugins/engagement/pm/sla/': (
+        'PM Scorecard: decision deadlines of the paired Line Managers as counts, no names '
+        '(owner ruling 2026-12-22); everyone else gets 403'),
     '/api/plugins/tl_scorecard/pm/overview/': (
         'PM Scorecard overview: paired Line Managers and governance signal counts '
         '(owner ruling 2026-12-18); everyone else gets 403'),
@@ -187,6 +190,7 @@ WIDENED_EXTRA = {
     '/api/leave-management/requests/pm_requests/': {'PM': ('tl_a',)},
     '/api/users/pm-workspace/line-managers/': {'PM': ('tl_a',)},
     '/api/users/pm-workspace/leave/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/engagement/pm/sla/': {'PM': ('tl_a',)},
     '/api/plugins/tl_scorecard/pm/overview/': {'PM': ('tl_a',)},
     '/api/plugins/tl_scorecard/pm/records/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/plugins/skills/user-skills/': {'PM': ('tl_a', 'a1', 'a2')},

@@ -9,7 +9,7 @@
 **Review focus:** former leader's decisions; plugin disabled at runtime (403, UI "Unavailable"); person with two clients; month with only pending rows; unpaired id 404.
 
 - [x] **P1 Correct the numbers (F3-F6, F8).** Approved and pending hours apart on screen, CSV and workbook; open months marked Provisional with a `-provisional` file name (senior: a late joiner reopens closed months, so the mockup's gate would hide history); decision time = own decisions only; people per client; awaiting PIPs counted apart; CSV BOM.
-- [ ] **P2 SLA backend (F7, G3).** New `plugins/engagement/viewsets_pm.py` + test, `urls.py`.
+- [x] **P2 SLA backend (F7, G3).** New `plugins/engagement/viewsets_pm.py` + test, `urls.py`.
   Per Line Manager, rolling 30 days: leave, overtime and standby on-time %, breaches, waiting, oldest, 14-day trend, due date per pending item. PM's own decisions: open, oldest, breaches, decided, on-time %, breach at 3 working days.
   `sla.deadline_for` for Line Managers; owner rule for overtime/standby only, leave has none; fall back to `created_at` when `submitted_at` is null. Tests: on time, late, pending past deadline, moved employee, null timestamp, no decisions gives null, constant query count, waiting equals the workspace count.
 - [ ] **P3 Tickets and hours split backend (G4, G5).** New `plugins/ticket_kpi/viewsets_pm.py`, `plugins/payroll/viewsets_pm.py`, `urls.py`, tests.
