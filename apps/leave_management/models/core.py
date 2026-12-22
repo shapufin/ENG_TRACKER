@@ -361,7 +361,6 @@ class LeaveBalance(BaseModel):
         Live available balance to date: accrued so far minus used and pending.
         Can be negative if the user has taken vacation ahead of monthly accrual.
         """
-        from decimal import Decimal
         accrued = self.get_monthly_accrued_days(reference_date)
         used = Decimal(str(self.used_days)) + Decimal(str(self.pending_days))
         return accrued - used
@@ -385,10 +384,6 @@ class LeaveBalance(BaseModel):
             used = Decimal(str(self.used_days)) + Decimal(str(self.pending_days))
             return max(Decimal('0'), entitled - used)
         return self.available_days
-    
-    def can_request_days(self, days):
-        """Check if user can request specified number of days."""
-        return self.available_days >= days
 
     class Meta:
         db_table = 'leave_balances'
