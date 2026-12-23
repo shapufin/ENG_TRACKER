@@ -329,6 +329,7 @@ export function PmEmployeeDrawer({
                   {canOpenPerformance && (
                     <Link
                       to={`/ticket-kpi/dashboard?user_id=${memberId}&month=${today.slice(0, 7)}`}
+                      state={{ memberName: resolvedMember?.name }}
                       className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
                     >
                       Open full performance

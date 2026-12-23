@@ -151,6 +151,7 @@ export function PmLineManagerLeaveDrawer({
           isError={pending.isError}
           onRetry={() => void pending.refetch()}
           title="Pending your decision"
+          compact
         />
         <section aria-label="Upcoming approved leave" className="space-y-2">
           <h3 className="text-foreground text-xs font-semibold">Upcoming approved leave</h3>

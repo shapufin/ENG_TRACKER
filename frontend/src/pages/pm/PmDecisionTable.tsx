@@ -59,6 +59,8 @@ interface PmDecisionTableProps {
   showViewAll?: boolean;
   showHeader?: boolean;
   title?: string;
+  /** Cards at every width, for a drawer: the table is wider than the panel. */
+  compact?: boolean;
   /** Paired team roster; enables "client: people with leave of assigned" chips. */
   roster?: ReadonlyArray<{ id: number; clients: string[] }>;
   /** Whether `windowRows` is real data; anything else must never read as "no overlaps". */
@@ -93,6 +95,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
   showViewAll = false,
   showHeader = true,
   title = "Waiting for your decision",
+  compact = false,
   roster,
   overlapStatus = "ready",
   overlapWindow,
@@ -483,7 +486,8 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
       ref={sectionRef}
       tabIndex={-1}
       aria-label={title}
-      className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+      // shrink-0: inside a drawer's flex column the clipped card would collapse to a line.
+      className="border-border bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs"
     >
       <span className="sr-only" role="status">
         {decisionAnnouncement.message &&
@@ -549,7 +553,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
         </div>
       ) : (
         <>
-          <div className="hidden overflow-x-auto md:block">
+          <div className={cn("hidden overflow-x-auto", !compact && "md:block")}>
             <table className="w-full text-sm">
               <thead>
                 <tr className={TABLE_HEAD_ROW_CLASS}>
@@ -675,7 +679,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             </table>
           </div>
 
-          <div className="divide-border/50 divide-y md:hidden">
+          <div className={cn("divide-border/50 divide-y", !compact && "md:hidden")}>
             {visibleRows.map((row) => {
               const lm = lmMap.get(row.user);
               const displayName = requestName(row, lmMap);

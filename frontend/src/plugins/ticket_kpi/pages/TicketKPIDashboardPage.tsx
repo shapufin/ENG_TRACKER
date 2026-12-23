@@ -241,6 +241,7 @@ export const TicketKPIDashboardPage: React.FC = () => {
             onViewModeChange={setViewMode}
             onYearChange={setSelectedYear}
             onBack={goBack}
+            backLabel={isPmView ? "Back to Line Managers" : "Back to Team"}
             memberName={viewUserDisplayName}
             memberId={viewUserId}
             members={members}
