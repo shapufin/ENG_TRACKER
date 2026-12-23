@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PayrollCalendarPage } from "./PayrollCalendarPage";
 import * as payrollService from "../services/payrollService";
 import * as usePluginPermissions from "@/hooks/usePluginPermissions";
+import { toast } from "sonner";
+import { handleApiError } from "@/lib/error-handler";
 
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual("react-router-dom");
@@ -169,7 +171,7 @@ describe("PayrollCalendarPage", () => {
       { wrapper }
     );
     await waitFor(() => {
-      expect(screen.getByText(/No work calendars found/)).toBeInTheDocument();
+      expect(screen.getByText(/Use Create year/)).toBeInTheDocument();
     });
   });
 
@@ -291,5 +293,104 @@ describe("PayrollCalendarPage", () => {
         "Epiphany"
       );
     });
+  });
+});
+
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <PayrollCalendarPage />
+    </MemoryRouter>,
+    { wrapper }
+  );
+
+describe("PayrollCalendarPage create year", () => {
+  const created = { ...mockCalendar, id: 2, year: 2027, workdays: [] };
+
+  it("hides the button and shows a neutral empty state without configure", async () => {
+    vi.mocked(usePluginPermissions.usePluginPermissions).mockReturnValue({
+      canManage: () => false,
+      canView: () => true,
+      canConfigure: () => false,
+      canExport: () => false,
+      permissions: [],
+      hasPermission: () => false,
+      error: null,
+      isLoading: false,
+    });
+    vi.spyOn(payrollService.payrollService, "getWorkCalendars").mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText(/Ask a payroll administrator/)).toBeInTheDocument();
+    expect(screen.queryByText("Create year")).not.toBeInTheDocument();
+  });
+
+  it("prefills the current business year when there is no calendar", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Already 2027 in Tirane.
+    vi.setSystemTime(new Date("2026-12-31T23:30:00Z"));
+    try {
+      vi.spyOn(payrollService.payrollService, "getWorkCalendars").mockResolvedValue([]);
+      renderPage();
+      await screen.findByText(/Use Create year/);
+      fireEvent.click(screen.getByRole("button", { name: "Create year" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByLabelText("Year")).toHaveValue(2027);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("creates the year after the latest one and selects it", async () => {
+    vi.spyOn(payrollService.payrollService, "getWorkCalendars")
+      .mockResolvedValueOnce([mockCalendar])
+      .mockResolvedValue([mockCalendar, created]);
+    const create = vi
+      .spyOn(payrollService.payrollService, "createWorkCalendarYear")
+      .mockResolvedValue(created);
+    renderPage();
+    await screen.findByText("AL 2026");
+    fireEvent.click(screen.getByRole("button", { name: "Create year" }));
+    const dialog = await screen.findByRole("dialog");
+    const input = within(dialog).getByLabelText("Year");
+    expect(input).toHaveValue(2027);
+    const submit = within(dialog).getByRole("button", { name: "Create" });
+    fireEvent.change(input, { target: { value: "2027.5" } });
+    expect(submit).toBeDisabled();
+    fireEvent.change(input, { target: { value: "2027" } });
+    fireEvent.click(submit);
+
+    expect(await screen.findByText("AL 2027")).toBeInTheDocument();
+    expect(create).toHaveBeenCalledWith(2027);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(toast.success).toHaveBeenCalledWith("Work calendar for 2027 created");
+  });
+
+  it("opens on the current business year when next year already exists", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-23T10:00:00Z"));
+    try {
+      // The API lists the newest year first.
+      vi.spyOn(payrollService.payrollService, "getWorkCalendars").mockResolvedValue([
+        created,
+        mockCalendar,
+      ]);
+      renderPage();
+      expect(await screen.findByText("AL 2026")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the dialog open on error", async () => {
+    vi.spyOn(payrollService.payrollService, "getWorkCalendars").mockResolvedValue([mockCalendar]);
+    const failure = new Error("no holidays");
+    vi.spyOn(payrollService.payrollService, "createWorkCalendarYear").mockRejectedValue(failure);
+    renderPage();
+    await screen.findByText("AL 2026");
+    fireEvent.click(screen.getByRole("button", { name: "Create year" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(handleApiError).toHaveBeenCalledWith(failure));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

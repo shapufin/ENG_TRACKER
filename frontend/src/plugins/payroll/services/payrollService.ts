@@ -208,6 +208,13 @@ export const payrollService = {
     return normalizeList(data);
   },
 
+  async createWorkCalendarYear(year: number): Promise<PayrollWorkCalendar> {
+    const { data } = await api.post<PayrollWorkCalendar>(`${BASE}/work-calendar/create_year/`, {
+      year,
+    });
+    return data;
+  },
+
   async generateWorkCalendarYear(id: number): Promise<{ status: string; workday_count: number }> {
     const { data } = await api.post<{ status: string; workday_count: number }>(
       `${BASE}/work-calendar/${id}/generate_year/`

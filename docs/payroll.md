@@ -320,7 +320,8 @@ via the next run's carry-in or a new draft run, per product decision.
 
 - **Payroll work calendar** (`PayrollWorkCalendar/Workday`) is **authoritative
   for payroll calculations**. Seeded for Albania 2026
-  (`seed_payroll_calendar`). Regenerate uses fixed-date holidays; manually
+  (`seed_payroll_calendar`); later years are created with **Create year** on the
+  Work Calendar page (`create_year`). Regenerate uses fixed-date holidays; manually
   added non-fixed-date holidays survive regenerate (update_or_create only
   touches fixed-date entries). CRUD + `generate_year` (atomic) +
   `month_summary` + `sync_holidays`.

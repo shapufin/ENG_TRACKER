@@ -4,7 +4,7 @@
  */
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, RefreshCcw } from "lucide-react";
+import { CalendarDays, Plus, RefreshCcw } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageShell } from "@/components/layout/PageShell";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -79,6 +79,8 @@ export const PayrollCalendarPage: React.FC = () => {
   const [newHolidayDate, setNewHolidayDate] = useState("");
   const [newHolidayName, setNewHolidayName] = useState("");
   const [editHolidayName, setEditHolidayName] = useState("");
+  const [createYearOpen, setCreateYearOpen] = useState(false);
+  const [newYear, setNewYear] = useState("");
 
   const {
     data: calendars,
@@ -90,12 +92,13 @@ export const PayrollCalendarPage: React.FC = () => {
     queryFn: () => payrollService.getWorkCalendars(),
   });
 
-  // Derive the effective calendar ID: explicit selection → active → first.
+  // Derive the effective calendar ID: explicit selection, active this year, any active, first.
   const effectiveCalendarId = useMemo(() => {
     if (selectedCalendarId !== null) return selectedCalendarId;
     if (calendars && calendars.length > 0) {
-      const active = calendars.find((c) => c.is_active);
-      return (active ?? calendars[0]).id;
+      const active = calendars.filter((c) => c.is_active);
+      const thisYear = Number(currentBusinessMonthKey().slice(0, 4));
+      return (active.find((c) => c.year === thisYear) ?? active[0] ?? calendars[0]).id;
     }
     return null;
   }, [selectedCalendarId, calendars]);
@@ -124,6 +127,19 @@ export const PayrollCalendarPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ["payroll-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["payroll-calendar-month-summary"] });
       toast.success("Work calendar regenerated");
+    },
+    onError: (error) => handleApiError(error),
+  });
+
+  const createYearMutation = useMutation({
+    mutationFn: (year: number) => payrollService.createWorkCalendarYear(year),
+    onSuccess: async (calendar) => {
+      queryClient.invalidateQueries({ queryKey: ["payroll-calendar-month-summary"] });
+      // Wait for the new row, so the selection never points at a calendar not yet listed.
+      await queryClient.invalidateQueries({ queryKey: ["payroll-calendars"] });
+      setSelectedCalendarId(calendar.id);
+      setCreateYearOpen(false);
+      toast.success(`Work calendar for ${calendar.year} created`);
     },
     onError: (error) => handleApiError(error),
   });
@@ -259,6 +275,18 @@ export const PayrollCalendarPage: React.FC = () => {
   const monthHolidays = useMemo(() => monthWorkdays.filter((w) => w.is_holiday), [monthWorkdays]);
 
   // --- Dialog helpers ----------------------------------------------------------
+  const newYearNumber = Number(newYear);
+  const newYearValid =
+    Number.isInteger(newYearNumber) && newYearNumber >= 2000 && newYearNumber <= 2100;
+
+  const openCreateYear = () => {
+    const latest = availableYears[availableYears.length - 1];
+    setNewYear(
+      String(latest === undefined ? Number(currentBusinessMonthKey().slice(0, 4)) : latest + 1)
+    );
+    setCreateYearOpen(true);
+  };
+
   const openAddHoliday = () => {
     if (selectedCalendar) {
       setNewHolidayDate(isoDate(selectedCalendar.year, selectedMonth, 1));
@@ -337,7 +365,12 @@ export const PayrollCalendarPage: React.FC = () => {
       title="Work Calendar"
       subtitle="Visual payroll work calendar. Holidays automatically sync with the global company holiday catalog and leave tracking."
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canConfigurePayroll && (
+            <Button size="sm" onClick={openCreateYear}>
+              <Plus className="mr-2 h-4 w-4" /> Create year
+            </Button>
+          )}
           {canConfigurePayroll && effectiveCalendarId !== null && (
             <Button
               variant="outline"
@@ -533,11 +566,52 @@ export const PayrollCalendarPage: React.FC = () => {
       ) : (
         <GlassCard className="p-6">
           <p className="text-muted-foreground py-8 text-center">
-            No work calendars found. Run the seed_payroll_calendar management command to create the
-            Albania 2026 calendar.
+            {canConfigurePayroll
+              ? "No work calendars yet. Use Create year to add the first one."
+              : "No work calendars yet. Ask a payroll administrator to create one."}
           </p>
         </GlassCard>
       )}
+
+      {/* Create year dialog */}
+      <Dialog open={createYearOpen} onOpenChange={setCreateYearOpen}>
+        <DialogContent size="sm">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>Create year</DialogTitle>
+            <DialogDescription>
+              Enter the year&apos;s public holidays in Company Holidays first, because the calendar
+              marks them as days off.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 py-1">
+            <Label htmlFor="new-calendar-year">Year</Label>
+            <Input
+              id="new-calendar-year"
+              type="number"
+              min={2000}
+              max={2100}
+              step={1}
+              value={newYear}
+              onChange={(e) => setNewYear(e.target.value)}
+            />
+          </div>
+          <DialogFooter className="shrink-0 border-t pt-4">
+            <Button
+              variant="outline"
+              onClick={() => setCreateYearOpen(false)}
+              disabled={createYearMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => createYearMutation.mutate(newYearNumber)}
+              disabled={createYearMutation.isPending || !newYearValid}
+            >
+              {createYearMutation.isPending ? "Creating..." : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Holiday dialog */}
       <Dialog open={addHolidayOpen} onOpenChange={setAddHolidayOpen}>
