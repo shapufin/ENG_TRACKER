@@ -67,7 +67,8 @@ test("/hr/team-leaders lists plain employees only, with summary cards", async ({
   await page.goto("/hr/team-leaders");
   await expect(page.getByText("Without any TL")).toBeVisible();
   await expect(page.getByText("Assignable Employees", { exact: true })).toBeVisible();
-  const body = page.locator("table");
+  // A table on desktop, cards on a phone (mobile redesign #286): check the page body.
+  const body = page.getByRole("main");
   await expect(body).toContainText("e2e_employee_a");
   for (const hidden of ["e2e_super", "e2e_admin", "e2e_hr", "e2e_tl", "e2e_hbpr"]) {
     await expect(body.getByText(hidden, { exact: true })).toHaveCount(0);

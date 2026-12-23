@@ -13,7 +13,10 @@ function displayDate(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
-test("employee submits a Recovery Holiday without vacation-only controls", async ({ page }) => {
+test("employee submits a Recovery Holiday without vacation-only controls", async ({
+  page,
+  isMobile,
+}) => {
   await loginAsRole(page, "employeeA");
   await page.getByRole("link", { name: "Request Time Off" }).click();
   await page.getByRole("button", { name: "New Request" }).click();
@@ -32,17 +35,28 @@ test("employee submits a Recovery Holiday without vacation-only controls", async
   await dialog.getByRole("button", { name: "Save" }).click();
 
   await expect(dialog).toBeHidden();
+  // A table row on desktop, a tappable card on a phone.
   const row = page
-    .getByRole("row")
+    .getByRole(isMobile ? "button" : "row")
     .filter({ hasText: "Recovery Holiday" })
     .filter({ hasText: displayDate(date) });
   await expect(row).toContainText("Recovery Holiday");
 
   const requestMonth = date.slice(0, 7);
+  // On a phone the sidebar is a closed drawer.
+  if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
   await page.locator('a[href="/calendar"]').first().click();
   await expect(page.locator('header[aria-label="Calendar controls"]')).toBeVisible();
   if (requestMonth !== new Date().toISOString().slice(0, 7)) {
     await page.getByRole("button", { name: "Next month" }).click();
+  }
+
+  // A phone opens the calendar as a list; the day grid and its filter chips below are desktop-only.
+  if (isMobile) {
+    await expect(
+      page.getByRole("main").getByText("Browser check: Recovery Holiday").first()
+    ).toBeVisible();
+    return;
   }
 
   const dateLabel = new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {

@@ -43,14 +43,19 @@ test.describe("row actions pill", () => {
     await loginAsUser(page, E2E_CREDENTIALS.admin);
     await page.goto("/admin/users");
 
-    const firstAction = page
-      .getByRole("toolbar", { name: "Row actions" })
-      .first()
-      .getByRole("button")
-      .first();
-    await firstAction.focus();
+    await page.waitForLoadState("networkidle").catch(() => undefined);
     const toolbar = page.getByRole("toolbar", { name: "Row actions" }).first();
-    await expect.poll(() => opacityOf(toolbar)).toBe("1");
+    const firstAction = toolbar.getByRole("button").first();
+    // Programmatic focus is :focus-visible only after keyboard input (the login ended on a
+    // mouse click), and the list refetches after load, which can replace the focused row.
+    // Both made this flaky (2026-11-25): set keyboard modality, then focus inside the poll.
+    await page.keyboard.press("Shift");
+    await expect
+      .poll(async () => {
+        await firstAction.focus();
+        return opacityOf(toolbar);
+      })
+      .toBe("1");
   });
 
   test("coarse pointer (mobile) keeps the Actions column and no pill", async ({
@@ -60,7 +65,12 @@ test.describe("row actions pill", () => {
     await loginAsUser(page, E2E_CREDENTIALS.admin);
     await page.goto("/admin/users");
 
-    await expect(page.locator("table").first()).toBeVisible();
+    // A phone shows cards (mobile redesign #278): each card carries its actions,
+    // visible without hover, and no floating pill exists.
+    const edit = page.getByRole("button", { name: "Edit user e2e_employee_a" });
+    await expect(edit).toBeVisible();
+    // Polled: the list refetches after load and can swap the card under a one-shot read.
+    await expect.poll(() => opacityOf(edit)).toBe("1");
     await expect(page.getByRole("toolbar", { name: "Row actions" })).toHaveCount(0);
   });
 

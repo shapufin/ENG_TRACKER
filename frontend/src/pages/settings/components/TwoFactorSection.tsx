@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useIsPresent } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
@@ -358,7 +359,9 @@ export const TwoFactorSection: React.FC = () => {
   const wantsSetup =
     (location.state as { openMfaSetup?: boolean } | null)?.openMfaSetup ||
     location.hash === "#two-factor";
-  const canSetUp = data?.enabled === false;
+  // The page transition first draws this page inside the outgoing one: that copy must not use up the request.
+  const isPresent = useIsPresent();
+  const canSetUp = isPresent && data?.enabled === false;
   useEffect(() => {
     if (!wantsSetup || !canSetUp) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect

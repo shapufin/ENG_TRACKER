@@ -417,8 +417,9 @@ test.describe("Admin", () => {
     await page.goto("/admin/hbpr-assignments");
     await settle(page);
     await expect(page.getByRole("heading", { name: /HBPR assignments/i })).toBeVisible();
-    // History is retained, so the pair may appear in more than one row.
-    await expect(page.getByRole("cell", { name: "E2E TeamLeaderB" }).first()).toBeVisible();
+    // History is retained, so the pair may appear in more than one row. A table cell on
+    // desktop, a card on a phone (mobile redesign #287): match the text in the page body.
+    await expect(page.getByRole("main").getByText("E2E TeamLeaderB").first()).toBeVisible();
   });
 
   test("runs the assignment lifecycle: duplicate rejected, reassign, no delete", async ({
