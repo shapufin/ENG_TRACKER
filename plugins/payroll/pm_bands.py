@@ -7,13 +7,17 @@ from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
+
 from apps.overtime.models import OvertimeLog
 from apps.users.services.pm_hours import team_month_q
 
-from .models import PayrollConfiguration, PayrollRuleSet, PayrollWorkday
-from .services.calculator import _is_weekend
+from .models import PayrollConfiguration, PayrollRuleSet
+from .services.calculator import OvertimeEntryInput, _is_weekend
 from .services.overtime_bands import slice_overtime_entry
-from .services.payroll_service import _build_overtime_band_rules, _resolve_work_calendar
+from .services.payroll_service import (
+    _build_overtime_band_rules, _get_source_holidays, _resolve_work_calendar, _runs_past_midnight,
+)
 
 BANDS = ('day', 'evening', 'night', 'weekend_holiday', 'untimed')
 
@@ -38,14 +42,21 @@ def build_overtime_bands(line_manager_id: int, member_ids, start, end) -> dict:
         OvertimeLog.objects.filter(team_month_q(line_manager_id, member_ids, start, end), status='approved')
         .values_list('user_id', 'date', 'hours', 'start_time', 'end_time')
     )
-    days = {day + timedelta(days=offset) for _, day, *_ in rows for offset in (0, 1)}
-    calendars = {year: _resolve_work_calendar(config, year) for year in {row[1].year for row in rows}}
-    if None in calendars.values():
+    entries = [
+        OvertimeEntryInput(date=day, hours=hours, start_time=start_time, end_time=end_time)
+        for _, day, hours, start_time, end_time in rows
+    ]
+    years = {start.year} | {entry.date.year for entry in entries} | {
+        # A New Year's Eve shift needs the next year's calendar too.
+        (entry.date + timedelta(days=1)).year for entry in entries
+        if _runs_past_midnight(entry.start_time, entry.end_time)
+    }
+    if any(_resolve_work_calendar(config, year) is None for year in years):
         return _unavailable('The work calendar for this period is missing.')
-    holidays = set(
-        PayrollWorkday.objects.filter(calendar__in=calendars.values(), date__in=days, is_holiday=True)
-        .values_list('date', flat=True)
-    )
+    try:
+        holidays = _get_source_holidays(config, entries)
+    except ValidationError:  # payroll refuses this month for the same reason
+        return _unavailable('The work calendar does not mark every public holiday of this period.')
 
     def special(day):
         return _is_weekend(day) or day in holidays

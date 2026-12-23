@@ -46,7 +46,7 @@ def build_pm_tickets(scope) -> dict:
     employees = {}
     for user_id in sorted(scope.member_ids):
         known = bool(imported[user_id] or resolved[user_id])
-        sla_known = known and (judged[user_id] > 0 or not resolved[user_id])
+        sla_known = known and (judged[user_id] > 0 or not (resolved[user_id] or undated[user_id]))
         employees[user_id] = {
             'id': user_id,
             'resolved': sum(resolved[user_id].values()) if known else None,

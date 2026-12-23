@@ -25,7 +25,7 @@ from apps.users.services.approval_periods import (
     auto_finalize_approval_periods,
     work_date_cutoff,
 )
-from core.utils.timezone_local import business_tz
+from core.utils.timezone_local import business_today, business_tz
 
 from ..models import (
     PayrollConfiguration,
@@ -1009,9 +1009,12 @@ def create_automatic_draft_run(year: int, month: int) -> Optional[PayrollRun]:
     except IntegrityError:
         return None  # another worker created it first
     except ValidationError as exc:
-        # The calendar does not cover this month's holidays; nothing is created and the
-        # next tick retries once HR fixes the calendar.
-        logger.error('Automatic payroll draft %s-%02d skipped: %s', year, month, '; '.join(exc.messages))
+        # The calendar does not cover the holidays this month touches; nothing is created and
+        # the next tick retries once HR fixes it. After the cutoff it no longer retries, so
+        # HR must hear about it now, not find an empty month later.
+        reason = '; '.join(exc.messages)
+        logger.error('Automatic payroll draft %s-%02d skipped: %s', year, month, reason)
+        _notify_draft_refused(year, month, reason)
         return None
     return run
 
@@ -1038,6 +1041,20 @@ def auto_finalize_run(run: PayrollRun, reason: str) -> bool:
         return False
     _notify_hr(run, 'finalized', reason=reason)
     return True
+
+
+def _notify_draft_refused(year: int, month: int, error: str) -> None:
+    """Tell HR and administrators, once a day, that no draft could be created. Never raises."""
+    try:
+        from plugins.notifications.types.hr_period import HrPayrollDraftRefusedNotification
+    except ImportError:
+        return
+    try:
+        HrPayrollDraftRefusedNotification().dispatch({
+            'period': date(year, month, 1), 'error': error, 'today': business_today(),
+        })
+    except Exception:
+        logger.warning('Could not notify about the refused draft of %s-%02d.', year, month, exc_info=True)
 
 
 def _notify_hr(run: PayrollRun, outcome: str, **context) -> None:

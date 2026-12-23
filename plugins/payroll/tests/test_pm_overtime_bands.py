@@ -106,6 +106,22 @@ class PmOvertimeBandsTests(TestCase):
         total = self._get()['total']
         self.assertEqual((total['night'], total['weekend_holiday']), (2.0, 2.0))
 
+    def test_new_years_eve_reads_the_next_years_calendar(self):
+        self._overtime(date(2026, 12, 31), time(22), time(2), hours='4')
+        self.assertFalse(self._get()['available'])  # no 2027 calendar: unknown, not "night"
+        following = PayrollWorkCalendar.objects.create(country=self.calendar.country, year=2027, is_active=True)
+        PayrollWorkday.objects.create(
+            calendar=following, date=date(2027, 1, 1), is_holiday=True, is_working_day=False,
+            standard_hours=Decimal('0'),
+        )
+        total = self._get()['total']
+        self.assertEqual((total['night'], total['weekend_holiday']), (2.0, 2.0))
+
+    def test_a_month_without_overtime_or_calendar_is_unknown(self):
+        self.assertTrue(self._get()['available'])
+        PayrollWorkCalendar.objects.update(is_active=False)
+        self.assertFalse(self._get()['available'])
+
     def test_total_equals_the_workspace_approved_hours(self):
         self._overtime(date(2026, 12, 2), time(17), time(20), hours='3')
         self._overtime(date(2026, 12, 3), time(17), time(19), status='pending')

@@ -3,8 +3,9 @@
 Line Managers are judged by the same deadlines as their engagement score
 (``sla.deadline_for``). A request counts once: decided inside the window's
 submissions, or still waiting past its deadline whatever its age. Overtime and
-standby decisions follow the owner rule; leave has no owner rule, so every
-decision on a member's leave counts, as in the engagement snapshots.
+standby decisions follow the owner rule, so a decision stays with the Line Manager who
+made it after the employee moves; only its count is reported. Leave has no owner rule,
+so every decision on a member's leave counts, as in the engagement snapshots.
 """
 from collections import defaultdict
 from datetime import timedelta
@@ -69,12 +70,16 @@ def build_pm_sla(pm, scope):
     window_start = _local_midnight(today - timedelta(days=WINDOW_DAYS - 1))
     lm_ids = sorted(scope.line_manager_ids)
 
-    recent = Q(status='pending') | Q(status__in=DECIDED_STATUSES, submitted_at__gte=window_start)
+    submitted = Q(submitted_at__gte=window_start) | Q(submitted_at__isnull=True, created_at__gte=window_start)
+    members = Q(user_id__in=scope.member_ids)
+    recent = Q(status='pending') & members | Q(status__in=DECIDED_STATUSES) & submitted & members
+    decided_by_lm = Q(status__in=DECIDED_STATUSES, approved_by_id__in=lm_ids) & submitted
     fields = ('user_id', 'status', 'submitted_at', 'created_at', 'approved_at', 'approved_by_id')
     rows = {
         kind: list(
             _TYPE_CONFIG[kind]['model'].objects
-            .filter(recent, user_id__in=scope.member_ids, is_deleted=False).values_list(*fields)
+            .filter(recent if kind == 'leave' else recent | decided_by_lm, is_deleted=False)
+            .values_list(*fields)
         )
         for kind in REQUEST_TYPES
     }
@@ -90,7 +95,7 @@ def build_pm_sla(pm, scope):
     stamps = [row[2] or row[3] for kind_rows in rows.values() for row in kind_rows]
     stamps += [row[3] or row[4] for row in own_rows]
     first_day = min([window_start, *stamps]).astimezone(business_tz()).date()
-    holidays = _holidays_by_leader(lm_ids, first_day, today + timedelta(days=HOLIDAY_MARGIN_DAYS))
+    holidays = _holidays_by_leader([*lm_ids, pm.id], first_day, today + timedelta(days=HOLIDAY_MARGIN_DAYS))
 
     leaders = leader_user_ids()
     links = {
@@ -103,14 +108,17 @@ def build_pm_sla(pm, scope):
     for kind, kind_rows in rows.items():
         for user_id, status, submitted_at, created_at, approved_at, decider_id in kind_rows:
             stamp = submitted_at or created_at
-            for lm_id in scope.member_to_lm_ids.get(user_id, ()):
+            if status != 'pending' and kind != 'leave':
+                owner = owner_leader_id(status, decider_id, *links.get(user_id, (None, None)), leaders)
+                # A leader's own entries are not a queue they answer for.
+                credited = (owner,) if owner in tallies and owner != user_id else ()
+            else:
+                credited = scope.member_to_lm_ids.get(user_id, ())
+            for lm_id in credited:
                 if status == 'pending':
                     waiting[lm_id] += 1
                     oldest[lm_id] = max(oldest.get(lm_id, 0), _age_days(stamp, today))
-                elif approved_at is None or (
-                    kind != 'leave'
-                    and owner_leader_id(status, decider_id, *links[user_id], leaders) != lm_id
-                ):
+                elif approved_at is None:
                     continue
                 _judge(
                     tallies[lm_id][kind], deadline_for(kind, stamp, holidays[lm_id]),
@@ -138,9 +146,9 @@ def build_pm_sla(pm, scope):
         })
 
     own, decided, own_oldest, due = _new_tally(), _new_tally(), None, []
-    for row_id, user_id, status, submitted_at, created_at, approved_at, _ in own_rows:
+    for row_id, _user_id, status, submitted_at, created_at, approved_at, _ in own_rows:
         stamp = submitted_at or created_at
-        deadline = deadline_for('pm_leave', stamp, holidays[user_id])
+        deadline = deadline_for('pm_leave', stamp, holidays[pm.id])  # the PM's own calendar
         if status != 'pending':
             _judge(own, deadline, approved_at, now)
             _judge(decided, deadline, approved_at, now)

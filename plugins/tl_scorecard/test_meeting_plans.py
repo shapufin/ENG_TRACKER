@@ -128,6 +128,13 @@ class MeetingPlanTests(TestCase):
         self.assertIn('team', self._save(team=None).data)
         self.assertEqual(MeetingPlan.objects.count(), 0)
 
+    def test_only_a_line_manager_can_plan(self):
+        TeamMembership.objects.create(user_profile=self.manager.profile, team=self.team)
+        admin = User.objects.create_user(username='mp_admin', password='pw', is_staff=True)
+        for user in (self.manager, admin):
+            self.assertEqual(self._save(self._api(user)).status_code, 400)
+        self.assertEqual(MeetingPlan.objects.count(), 0)
+
     def test_plans_are_private_to_their_leader(self):
         plan_id = self._save().data['id']
         other = self._api(self.other_lm)
@@ -147,7 +154,12 @@ class MeetingPlanTests(TestCase):
         self._manager_plan()
         Team.objects.filter(pk=self.team.pk).update(is_active=False)
         User.objects.filter(pk=self.manager.pk).update(is_active=False)
-        self.assertEqual({row['status'] for row in self.api.get(URL).data}, {'inactive'})
+        rows = self.api.get(URL).data
+        self.assertEqual({row['status'] for row in rows}, {'inactive'})
+        for row in rows:
+            response = self.api.post(f"{URL}{row['id']}/skip/", {'reason': 'x'}, format='json')
+            self.assertEqual(response.status_code, 400)
+        self.assertEqual(MeetingPlanSkip.objects.count(), 0)
         self.assertEqual(process_meeting_plan_reminders(), 0)
 
     def test_one_reminder_a_week_with_the_count(self):

@@ -223,6 +223,6 @@ the aging buckets and the evidence-only signals. The weights are duplicated in
 
 `GET /api/plugins/engagement/pm/sla/` (`pm_sla.py`, `viewsets_pm.py`) gives a Project Manager a rolling 30-day view of their paired Line Managers and of their own leave decisions. It is read-only, uses `PluginEnabledMixin` alone (a PM holds no engagement grant) and stores nothing.
 
-- Line Managers use the same deadlines as the score above. Overtime and standby follow the owner rule; leave has none. A pending request past its deadline counts whatever its age, so `waiting` always equals the workspace queue.
-- The PM's own leave decisions have 3 working days (`SLA_WORKING_DAYS['pm_leave']`, owner ruling 2026-12-22). Only decisions the PM made count; a self-approved leave is not the PM's decision.
+- Line Managers use the same deadlines as the score above. Overtime and standby follow the owner rule, so a decision stays counted for the Line Manager who made it after the employee moves (a count only, no identity); leave has none. A pending request past its deadline counts whatever its age, so `waiting` always equals the workspace queue.
+- The PM's own leave decisions have 3 working days (`SLA_WORKING_DAYS['pm_leave']`, owner ruling 2026-12-22). Only decisions the PM made count; a self-approved leave is not the PM's decision. The deadline skips the holidays of the PM's own calendars.
 - No judged request gives `null`, never 100%. Pinned by `test_pm_sla.py`.

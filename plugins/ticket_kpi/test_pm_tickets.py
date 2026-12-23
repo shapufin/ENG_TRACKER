@@ -107,6 +107,11 @@ class PmTicketsTests(TestCase):
         self._ticket(batch, date(2026, 12, 11), breached=False)
         self.assertEqual(self._get()['line_managers'][0]['sla_breaches'], 0)
 
+    def test_only_undated_closed_tickets_leave_breaches_unknown(self):
+        self._ticket(self._batch(self.emp, date(2026, 12, 1)), breached=True)
+        mine = next(row for row in self._get()['employees'] if row['id'] == self.emp.id)
+        self.assertEqual((mine['resolved'], mine['closed_without_date'], mine['sla_breaches']), (0, 1, None))
+
     def test_query_count_does_not_grow_with_the_team(self):
         self._ticket(self._batch(self.emp, date(2026, 12, 1)), date(2026, 12, 10))
         with CaptureQueriesContext(connection) as small:

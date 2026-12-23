@@ -123,6 +123,25 @@ class PmSlaTests(TestCase):
         self._overtime(_at(7), _at(14), self.other_lm, user=self.foreign)
         self.assertEqual(self._row()['types']['overtime']['judged'], 0)
 
+    def test_a_decision_stays_with_its_line_manager_after_the_employee_moves(self):
+        self._overtime(_at(7), _at(14), self.lm)
+        self.emp.profile.albanian_tl = self.other_lm
+        self.emp.profile.save(update_fields=['albanian_tl'])
+        self._overtime(_at(14))  # the new pending request belongs to the new Line Manager
+        row = self._row()
+        self.assertEqual((row['types']['overtime']['judged'], row['breaches']), (1, 1))
+        self.assertEqual(row['waiting'], 0)
+
+    def test_a_line_managers_own_entry_is_not_their_queue(self):
+        self._overtime(_at(7), _at(14), self.lm, user=self.lm)
+        self.assertEqual(self._row()['types']['overtime']['judged'], 0)
+
+    def test_a_decided_request_without_a_submission_time_still_counts(self):
+        row = self._leave(self.emp, None, _at(11), self.lm)
+        LeaveRequest.objects.filter(pk=row.pk).update(created_at=_at(10))
+        self.assertEqual(self._row()['types']['leave'], {
+            'judged': 1, 'on_time': 0, 'on_time_pct': 0.0, 'breaches': 1})
+
     def test_requests_older_than_thirty_days_count_only_while_still_waiting(self):
         old = datetime(2026, 11, 2, 9, tzinfo=timezone.utc)
         self._overtime(old, datetime(2026, 11, 20, 9, tzinfo=timezone.utc), self.lm)

@@ -14,7 +14,7 @@ from apps.leave_management.models import LeaveRequest
 from apps.leave_management.models.core import global_holiday_dates
 from apps.users.models import TeamMembership
 from apps.users.services.leader_ownership import leader_user_ids
-from apps.users.services.team_leaders import italian_tl_user_ids
+from apps.users.services.team_leaders import albanian_tl_user_ids, italian_tl_user_ids
 from core.utils.cadence import next_due_slot, schedule_errors
 from core.utils.timezone_local import business_today
 
@@ -55,7 +55,9 @@ def usable(plans) -> list:
 
 
 def set_plan(leader, *, meeting_type, team=None, counterparty=None, cadence, day_of_week, nth_week, effective_from=None):
-    """Create or replace the plan for one squad or one Manager."""
+    """Create or replace a Line Manager's plan for one squad or one Manager."""
+    if leader.id not in albanian_tl_user_ids(among={leader.id}, include_linked=True):
+        raise ValidationError({'non_field_errors': 'Only a Line Manager can plan these meetings.'})
     if meeting_type == 'team_meeting':
         if team is None or (leader.id, team.id) not in _leader_teams({leader.id}):
             raise ValidationError({'team': 'Choose one of your own active teams.'})
@@ -147,6 +149,8 @@ def skip_slot(plan, *, reason, today=None) -> MeetingPlanSkip:
     today = today or business_today()
     # The row lock makes a double click skip one slot, not two.
     plan = MeetingPlan.objects.select_for_update().get(pk=plan.pk)
+    if not usable([plan]):
+        raise ValidationError({'slot': 'This plan is paused: its team is archived or its Manager is no longer active.'})
     slot = next_slots([plan], today=today)[plan.id]
     if slot.due_on > today:
         raise ValidationError({'slot': 'The next meeting is not due yet, so it cannot be skipped.'})

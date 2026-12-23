@@ -504,18 +504,6 @@ class HbprMeetingChanged(NotificationType):
         return f'hbpr-meeting:{meeting.pk}:{meeting.updated_at.isoformat()}:user:{user.id}'
 
 
-# Every type this plugin registers. signals.connect()/disconnect() use it to
-# re-register and unregister the set as a unit (class bodies only run once per
-# process, so REGISTRY must be restored explicitly after a disable/enable cycle).
-ALL_TYPES = (
-    RecordShared, PipStarted, EprStageShared, PipAwaitingApproval, PipDecided,
-    PipClosed, FlagRaised, PromotionNominated, HbprCadenceEvidenceRecorded,
-    HbprEprEvidenceRecorded, HbprReviewDelivered, PromotionDecided,
-    HbprCadenceDue, HbprCadenceOverdue,
-    HbprAssignmentChanged, FlagResolved, EprStageCompleted, HbprMeetingChanged,
-)
-
-
 class OneOnOneDue(NotificationType):
     """One or more of a Line Manager's recurring 1-on-1s are due or overdue."""
     event_type = 'scorecard_one_on_one_due'
@@ -570,3 +558,16 @@ class PlannedMeetingDue(NotificationType):
     def dedupe_key(self, context, user):
         year, week, _ = context['today'].isocalendar()
         return f'planned-meeting-due:{user.id}:{year}-{week}'
+
+
+# Every type this plugin registers. signals.connect()/disconnect() use it to
+# re-register and unregister the set as a unit (class bodies only run once per
+# process, so REGISTRY must be restored explicitly after a disable/enable cycle).
+ALL_TYPES = (
+    RecordShared, PipStarted, EprStageShared, PipAwaitingApproval, PipDecided,
+    PipClosed, FlagRaised, PromotionNominated, HbprCadenceEvidenceRecorded,
+    HbprEprEvidenceRecorded, HbprReviewDelivered, PromotionDecided,
+    HbprCadenceDue, HbprCadenceOverdue,
+    HbprAssignmentChanged, FlagResolved, EprStageCompleted, HbprMeetingChanged,
+    OneOnOneDue, PlannedMeetingDue,
+)
