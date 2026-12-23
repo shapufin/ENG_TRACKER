@@ -18,8 +18,8 @@ Single source of truth: `frontend/src/components/ui/tableStyles.ts`.
 | Constant | Use |
 |---|---|
 | `TABLE_HEAD_ROW_CLASS` | header row: transparent, separated by its bottom border only |
-| `TABLE_HEAD_CELL_CLASS` | header cell: `text-foreground px-4 py-3 text-left font-medium whitespace-nowrap` |
-| `TABLE_HEAD_CELL_CHECKBOX_CLASS` | the selection cell: `w-10 px-4 py-3 text-left font-medium` (weight set so the cell does not fall back to the UA bold default) |
+| `TABLE_HEAD_CELL_CLASS` | header cell: `text-foreground px-4 py-2.5 text-left font-medium whitespace-nowrap` |
+| `TABLE_HEAD_CELL_CHECKBOX_CLASS` | the selection cell: `w-10 px-4 py-2.5 text-left font-medium` (weight set so the cell does not fall back to the UA bold default) |
 | `TABLE_HEAD_GRID_CLASS` | header row of a div-grid table (compose with the grid template) |
 | `TABLE_BODY_CELL_CLASS` | body cell: `px-4 py-2 align-middle` |
 | `TABLE_ROW_HOVER_CLASS` | body row hover: `hover:bg-table-hover transition-colors` |

@@ -48,7 +48,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   })).filter((group) => group.items.length > 0 || group.hasInjectedItems);
 
   const isItemActive = (item: NavItem) =>
-    item.exact ? location.pathname === item.path : location.pathname.startsWith(item.path);
+    item.exact
+      ? location.pathname === item.path
+      : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
 
   // The section holding the current route stays open; plugin-injected links
   // are not in `items`, so their section is read from the DOM.
@@ -69,6 +71,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         collapsed={collapsed}
         onItemClick={onItemClick}
         badge={badgeMap?.[item.path]}
+        badgeLabel={item.path === "/pm/team-availability" ? "away today" : undefined}
       />
     );
   };

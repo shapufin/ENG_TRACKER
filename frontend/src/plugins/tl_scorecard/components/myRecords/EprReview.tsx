@@ -93,7 +93,7 @@ const Goals: React.FC<{ goals: MyEprCycle["goals"] }> = ({ goals }) => (
 const SharedSummaries: React.FC<{ summaries: MyEprCycle["stage_summaries"] }> = ({ summaries }) =>
   summaries.length > 0 ? (
     <div>
-      <h4 className={SUBHEAD}>Shared by your team leader</h4>
+      <h4 className={SUBHEAD}>Shared by your Line Manager</h4>
       <ul className="mt-2 space-y-2">
         {summaries.map((s) => (
           <li

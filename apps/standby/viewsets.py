@@ -451,7 +451,7 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
         obj.refresh_from_db()
         self.invalidate_related_cache()
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get', 'post'])
     def export(self, request):
         """Stream the full filtered standby log queryset as CSV.
 
@@ -480,6 +480,39 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
         from django.http import StreamingHttpResponse
 
         queryset = self.filter_queryset(self.get_queryset()).select_related('user')
+
+        if request.method == 'POST':
+            raw_ids = request.data.get('ids') if hasattr(request.data, 'get') else None
+            if not isinstance(raw_ids, list) or not raw_ids or any(
+                isinstance(x, bool) or not isinstance(x, int) or x <= 0 or x > 2**63 - 1
+                for x in raw_ids
+            ):
+                return Response({'detail': 'Invalid ids parameter.'}, status=status.HTTP_400_BAD_REQUEST)
+            parsed_ids = list(dict.fromkeys(raw_ids))
+            if len(parsed_ids) > 1000:
+                return Response(
+                    {'detail': 'Too many ids requested (max 1000).'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            queryset = queryset.filter(pk__in=parsed_ids)
+        else:
+            ids_param = request.query_params.get('ids')
+            if ids_param is not None:
+                raw_tokens = [part.strip() for part in ids_param.split(',')]
+                if not raw_tokens or any(
+                    not (tok.isascii() and tok.isdigit() and len(tok) <= 19)
+                    or int(tok) <= 0
+                    or int(tok) > 2**63 - 1
+                    for tok in raw_tokens
+                ):
+                    return Response({'detail': 'Invalid ids parameter.'}, status=status.HTTP_400_BAD_REQUEST)
+                parsed_ids = list(dict.fromkeys(int(tok) for tok in raw_tokens))
+                if len(parsed_ids) > 1000:
+                    return Response(
+                        {'detail': 'Too many ids requested (max 1000).'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                queryset = queryset.filter(pk__in=parsed_ids)
 
         def _format_hours(value) -> str:
             """Match JS ``String(Number(value))`` behavior."""

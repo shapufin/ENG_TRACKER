@@ -20,7 +20,7 @@ export type HbprView = "overview" | "leaders" | "records" | "evidence";
 
 const VIEWS: { value: HbprView; label: string }[] = [
   { value: "overview", label: "Overview" },
-  { value: "leaders", label: "Team leaders" },
+  { value: "leaders", label: "Line Managers" },
   { value: "records", label: "Records" },
   { value: "evidence", label: "Partnership log" },
 ];

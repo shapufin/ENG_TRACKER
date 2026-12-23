@@ -60,22 +60,26 @@ const GrowthSummary: React.FC<{ data: MyRecords }> = ({ data }) => {
 export const MyRecordsPage: React.FC = () => {
   const query = useQuery({ queryKey: ["tl-scorecard", "my-records"], queryFn: getMyRecords });
   const data = query.data;
+  const squadMeetings = data?.team_meetings ?? [];
+  const managerSyncs = data?.manager_syncs ?? [];
   const isEmpty =
     !!data &&
     !data.one_on_ones.length &&
     !data.next_one_on_one &&
     !data.pips.length &&
-    !data.epr_cycles.length;
+    !data.epr_cycles.length &&
+    !squadMeetings.length &&
+    !managerSyncs.length;
 
   return (
-    <PageShell title="My records" subtitle="What your team leader has shared about your growth">
+    <PageShell title="My records" subtitle="What your Line Manager has shared about your growth">
       <div className="mx-auto w-full max-w-3xl space-y-6">
         {data ? (
           isEmpty ? (
             <EmptyState
               icon={FileText}
               title="Nothing shared yet"
-              description="Summaries your team leader shares will appear here."
+              description="Summaries your Line Manager shares will appear here."
             />
           ) : (
             <>
@@ -88,6 +92,16 @@ export const MyRecordsPage: React.FC = () => {
                   <TabsTrigger value="one-on-ones" className="min-h-11 sm:min-h-9">
                     1-on-1 feedback
                   </TabsTrigger>
+                  {squadMeetings.length > 0 && (
+                    <TabsTrigger value="squad-meetings" className="min-h-11 sm:min-h-9">
+                      Squad meetings
+                    </TabsTrigger>
+                  )}
+                  {managerSyncs.length > 0 && (
+                    <TabsTrigger value="manager-syncs" className="min-h-11 sm:min-h-9">
+                      Meetings with Line Managers
+                    </TabsTrigger>
+                  )}
                   {data.pips.length > 0 && (
                     <TabsTrigger value="coaching" className="min-h-11 sm:min-h-9">
                       Improvement &amp; coaching
@@ -99,13 +113,31 @@ export const MyRecordsPage: React.FC = () => {
                     <EprReview cycles={data.epr_cycles} />
                   ) : (
                     <p className="text-muted-foreground text-sm">
-                      Your review cycles will appear here once your team leader starts one.
+                      Your review cycles will appear here once your Line Manager starts one.
                     </p>
                   )}
                 </TabsContent>
                 <TabsContent value="one-on-ones" className="mt-4">
                   <OneOnOneTimeline items={data.one_on_ones} next={data.next_one_on_one} />
                 </TabsContent>
+                {squadMeetings.length > 0 && (
+                  <TabsContent value="squad-meetings" className="mt-4">
+                    <OneOnOneTimeline
+                      items={squadMeetings}
+                      title="Squad meetings"
+                      emptyText="Summaries your Line Manager shares with the squad will appear here."
+                    />
+                  </TabsContent>
+                )}
+                {managerSyncs.length > 0 && (
+                  <TabsContent value="manager-syncs" className="mt-4">
+                    <OneOnOneTimeline
+                      items={managerSyncs}
+                      title="Meetings with Line Managers"
+                      emptyText="Summaries your Line Manager shares will appear here."
+                    />
+                  </TabsContent>
+                )}
                 {data.pips.length > 0 && (
                   <TabsContent value="coaching" className="mt-4">
                     <ImprovementPlan pips={data.pips} />

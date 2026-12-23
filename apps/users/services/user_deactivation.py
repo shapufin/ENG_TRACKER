@@ -35,6 +35,12 @@ def deactivation_warnings(user):
             f'{user.username} has {hbpr} open HBPR assignment{"" if hbpr == 1 else "s"}: '
             'the HBPR loses this scope when the Line Manager is deactivated; end or reassign it.'
         )
+    pm = _open_pm_assignments(user)
+    if pm:
+        warnings.append(
+            f'{user.username} has {pm} open Project Manager pairing{"" if pm == 1 else "s"}: '
+            'a deactivated user drops out of the pairing at once; end or reassign it on PM Assignments.'
+        )
     return warnings
 
 
@@ -49,6 +55,16 @@ def _pending_requests_of_linked_members(user):
         model.objects.filter(linked, status='pending').count()
         for model in (OvertimeLog, StandbyLog, LeaveRequest)
     )
+
+
+def _open_pm_assignments(user):
+    """Open PM pairings where ``user`` is the Project Manager or the Line Manager."""
+    from apps.users.models import PmLineManagerAssignment
+    from apps.users.services.pm_assignments import unfinished_q
+
+    return PmLineManagerAssignment.objects.filter(
+        unfinished_q(), Q(project_manager=user) | Q(line_manager=user)
+    ).count()
 
 
 def _open_hbpr_assignments(user):

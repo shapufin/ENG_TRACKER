@@ -40,7 +40,7 @@ export function ScorecardPrintHeader({
       <PrintKpiStrip
         items={[
           { label: "Team size", value: score.team_size },
-          { label: "Team meetings held", value: score.meetings.team_meetings_held },
+          { label: "Squad meetings held", value: score.meetings.team_meetings_held },
           { label: "Management reviews", value: score.review_deliveries_ytd },
           {
             label: "Escalation risks",
@@ -98,9 +98,9 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
         formatCategory={formatMonthTick}
         integer
         series={[
-          { key: "team_meetings_held", label: "Team meetings held", color: 1, bar: true },
+          { key: "team_meetings_held", label: "Squad meetings held", color: 1, bar: true },
           { key: "team_meetings_with_hrbp", label: "With HRBP", color: 2, bar: true },
-          { key: "tl_sync_count", label: "Manager syncs", color: 5, bar: true },
+          { key: "tl_sync_count", label: "Manager meetings", color: 5, bar: true },
         ]}
       />
       <PrintSeriesFigure

@@ -28,7 +28,7 @@ class NotificationType:
     # Admin-facing explanation of exactly who gets this notification and
     # when. Shown in the Django admin and the custom admin GUI.
     description: str = ''
-    # 'own' (anyone), 'team' (TLs/HR/staff) or 'oversight' (HBPR/HR/staff).
+    # 'own' (anyone), 'team' (TLs/HR/staff), 'oversight' (HBPR/HR/staff), 'hr' or 'pm' (Project Managers).
     category: str = 'own'
     link: Optional[str] = None
     # Sensitive types are push-off until the recipient opts in; in-app is unaffected.

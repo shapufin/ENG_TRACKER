@@ -41,6 +41,7 @@ from apps.plugins.models import Plugin
 from apps.reports.models import GeneratedReport
 from apps.standby.models import StandbyLog, StandbyPattern
 from apps.users.models import Team, TeamMembership, UserProfile
+from apps.users.models import PmLineManagerAssignment
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from apps.users.services.hbpr_scope import get_hbpr_scope
 from core.utils.timezone_local import business_today
@@ -62,12 +63,12 @@ OWNER_KEYS = {
     'team_leader', 'team_leader_id', 'leader', 'leader_id', 'organizer', 'organizer_id',
     'generated_by', 'generated_by_id', 'respondent', 'tl', 'tl_id', 'recorded_by',
     'flagged_by', 'nominated_by', 'albanian_tl', 'italian_tl', 'hbpr', 'created_by',
-    'approved_by',
+    'approved_by', 'person_id', 'line_manager_id', 'line_manager_ids',
 }
 # Keys that name someone's team leader: an employee may see their own leader there.
 LEADER_KEYS = {
     'team_leader', 'team_leader_id', 'leader', 'leader_id', 'albanian_tl', 'italian_tl',
-    'tl', 'tl_id',
+    'tl', 'tl_id', 'line_manager_id', 'line_manager_ids',
 }
 # Routes that expose the employee's own leader (profile, org chart), also by name.
 OWN_LEADER_ROUTES = {
@@ -81,7 +82,7 @@ SKIPPED_PREFIXES = ('/api/schema/', '/api/docs/', '/api/redoc/', '/api/auth/')
 # Nested team objects describe a team (reference data), not a row owner.
 NESTED_REFERENCE_KEYS = {'team', 'teams', 'teams_detail', 'primary_team', 'led_teams'}
 # Routes whose row ``id`` is itself a user id.
-ID_IS_USER_ROUTES = {'/api/users/users/', '/api/users/users/me/'}
+ID_IS_USER_ROUTES = {'/api/users/users/', '/api/users/users/me/', '/api/users/pm-workspace/line-managers/'}
 
 # Rows with no owner key: shared reference data, justified one by one.
 REFERENCE_ROUTES = {
@@ -120,6 +121,48 @@ for _url in (
         if 'calendar-workspaces' in _url else '')
 # Intentionally wider than the owner rule, with the invariant that sanctions it.
 WIDENED_ROUTES = {
+    '/api/plugins/notifications/notifications/': (
+        "a user's own alerts: the PM's 'Line Manager leave to review' names the paired "
+        'Line Manager whose leave it must decide (PR3); the list is self-only'),
+    '/api/plugins/organigrama/tree/': (
+        'owner ruling R7 (2026-11-24): a Line Manager node carries "PM: name" on the full and '
+        "HBPR trees; a leader's name is not confidential, like the TL names"),
+    '/api/leave-management/requests/pm_requests/': (
+        "a Project Manager's queue: the leave of the Line Managers paired with them today "
+        '(owner ruling R5, PR3); everyone else gets 403'),
+    '/api/users/pm-workspace/line-managers/': (
+        'PM workspace: paired Line Managers today (owner ruling 2026-12-18, PM_MOCKUP); '
+        'everyone else gets 403'),
+    '/api/users/pm-workspace/leave/': (
+        'PM workspace: leave window for paired Line Managers and their active team members '
+        '(employee reasons redacted; owner ruling 2026-12-18); everyone else gets 403'),
+    '/api/plugins/engagement/pm/sla/': (
+        'PM Scorecard: decision deadlines of the paired Line Managers as counts, no names '
+        '(owner ruling 2026-12-22); everyone else gets 403'),
+    '/api/plugins/ticket_kpi/pm/tickets/': (
+        'PM Scorecard: 30-day ticket counts of the paired teams (owner ruling 2026-12-18); '
+        'everyone else gets 403'),
+    '/api/plugins/tl_scorecard/meetings/project-manager/': (
+        "the name of the caller's own Project Manager, already public on the org chart (R7), so the "
+        'meeting form can say who reads the note (owner ruling 2026-12-22)'),
+    '/api/plugins/tl_scorecard/pm/overview/': (
+        'PM Scorecard overview: paired Line Managers and governance signal counts '
+        '(owner ruling 2026-12-18); everyone else gets 403'),
+    '/api/plugins/tl_scorecard/pm/records/': (
+        'PM Scorecard records explorer: 6 governance kinds with private notes excluded '
+        'and EPR omitted (owner ruling 2026-12-18); everyone else gets 403'),
+    '/api/plugins/skills/user-skills/': (
+        'PM reads paired Line Managers and active team skills read-only '
+        '(owner ruling 2026-12-18, PM_MOCKUP); can_edit_user_skill remains False'),
+    '/api/plugins/skills/history/': (
+        'PM reads paired Line Managers and active team skill history read-only '
+        '(owner ruling 2026-12-18, PM_MOCKUP)'),
+    '/api/plugins/skills/matrix/matrix/': (
+        'PM reads paired Line Managers and active team skills matrix read-only '
+        '(owner ruling 2026-12-18, PM_MOCKUP)'),
+    '/api/plugins/skills/export/export/': (
+        'PM exports paired Line Managers and active team skills matrix read-only '
+        '(owner ruling 2026-12-18, PM_MOCKUP)'),
     '/api/users/users/albanian_team_leaders/': (
         "a team leader's name is not confidential (register S-4 / M-2 ruling); the list is "
         'for staff, HR and TLs only (employees, HBPR-only and CR-only get 403); staff and HR '
@@ -148,6 +191,20 @@ COMPANY_WIDE_REFERENCE = {
 # Per-role exemptions of WIDENED_ROUTES: world attributes whose rows that role may
 # read there. '*' means every user, 'team_b' that the response may name team B. Anything else still fails.
 WIDENED_EXTRA = {
+    '/api/plugins/notifications/notifications/': {'PM': ('tl_a',)},
+    '/api/plugins/organigrama/tree/': {'HBPR': ('pm',)},
+    '/api/leave-management/requests/pm_requests/': {'PM': ('tl_a',)},
+    '/api/users/pm-workspace/line-managers/': {'PM': ('tl_a',)},
+    '/api/users/pm-workspace/leave/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/engagement/pm/sla/': {'PM': ('tl_a',)},
+    '/api/plugins/ticket_kpi/pm/tickets/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/tl_scorecard/meetings/project-manager/': {'TL_A': ('pm',)},
+    '/api/plugins/tl_scorecard/pm/overview/': {'PM': ('tl_a',)},
+    '/api/plugins/tl_scorecard/pm/records/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/skills/user-skills/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/skills/history/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/skills/matrix/matrix/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/skills/export/export/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/users/users/albanian_team_leaders/': {'TL_A': ('tl_b',)},
     '/api/users/users/italian_team_leaders/': {'TL_A': ('tl_b',)},
     '/api/users/users/eligible_for_control_room/': {
@@ -158,7 +215,11 @@ WIDENED_EXTRA = {
 }
 # Aggregates, exports and per-viewer payloads with no owner key or name: the walker
 # cannot prove their scope, which the owning app's own tests cover.
-AGGREGATE_ROUTES = {}
+AGGREGATE_ROUTES = {
+    '/api/plugins/tl_scorecard/pm/records/export/': (
+        'an xlsx of the PM records list, built from the same scoped query; rows, privacy and refusals '
+        'are pinned in test_pm_records_export.py'),
+}
 for _url in (
     '/api/dashboard/preferences/', '/api/plugins/management/user_permissions/',
     '/api/plugins/notifications/notifications/preferences/',
@@ -222,7 +283,11 @@ AGGREGATE_ROUTES['/api/plugins/skills/progression/summary/'] = (
     'plugins/skills/tests/test_progression_api.py')
 # Row models too costly to populate in this world; the walker still checks the route
 # returns no foreign owner ids.
-NOT_POPULATED_ROUTES = {}
+NOT_POPULATED_ROUTES = {
+    '/api/plugins/tl_scorecard/meeting-plans/': (
+        "the caller's own recurring meetings only; privacy between leaders is pinned in "
+        'test_meeting_plans.py'),
+}
 for _url in (
     '/api/plugins/onboarding/clients/', '/api/plugins/onboarding/documents/',
     '/api/plugins/onboarding/folders/', '/api/plugins/onboarding/folders/search/',
@@ -313,9 +378,11 @@ def collect_owner_hits(payload, usernames, path='$'):
                 if owner is not None:
                     hits.setdefault(owner, []).append((f'{path}.{key} (parent owner)', key))
             if key in OWNER_KEYS:
-                owner = _user_id(value, usernames)
-                if owner is not None:
-                    hits.setdefault(owner, []).append((f'{path}.{key}', key))
+                values = value if key == 'line_manager_ids' and isinstance(value, list) else [value]
+                for item in values:
+                    owner = _user_id(item, usernames)
+                    if owner is not None:
+                        hits.setdefault(owner, []).append((f'{path}.{key}', key))
             if isinstance(value, (dict, list)) and key not in NESTED_REFERENCE_KEYS:
                 _merge(hits, collect_owner_hits(value, usernames, f'{path}.{key}'))
     return hits
@@ -356,6 +423,9 @@ def route_variants(cls, url):
     year = business_today().year
     leaders = [{'leader_id': cls.tl_a.id}, {'leader_id': cls.tl_b.id}]
     return {
+        '/api/users/pm-workspace/leave/': [{
+            'from': (business_today() - timedelta(days=7)).isoformat(), 'to': business_today().isoformat(),
+        }],
         '/api/plugins/engagement/metrics/export/': [{'month': month}],
         '/api/plugins/ticket_kpi/dashboard/categories/': [{'month': month}],
         '/api/plugins/ticket_kpi/dashboard/monthly_summary/': [{'month': month}],
@@ -456,7 +526,7 @@ def find_leaks(user, url, allowed_ids, params=None, leader_id=None):
     return set(find_foreign(hits, allowed_ids, url, leader_id=leader_id))
 
 
-ROLES = ('A1', 'TL_A', 'HBPR', 'CR')
+ROLES = ('A1', 'TL_A', 'HBPR', 'CR', 'PM')
 # Pseudo owner id for "the response names team B"; never inside any allowed set.
 FOREIGN_TEAM = 0
 
@@ -487,7 +557,7 @@ def reload_plugin_urls():
 
 def build_world(cls):
     """Team A (TL_A, A1, A2), team B (TL_B, B1) and one user per scoped role."""
-    for code in ('employee', 'hbpr', 'italian_tl', 'albanian_tl', 'hr', 'admin', 'cr_admin'):
+    for code in ('employee', 'hbpr', 'italian_tl', 'albanian_tl', 'hr', 'admin', 'cr_admin', 'project_manager'):
         Role.objects.get_or_create(code=code, defaults={'name': code})
     call_command('sync_plugins', verbosity=0)
     call_command('seed_plugin_permissions', verbosity=0)
@@ -510,6 +580,8 @@ def build_world(cls):
     cls.superuser.save()
     cls.cr = _make_user('m_cr', 'cr_admin')
     cls.hbpr = _make_user('m_hbpr', 'hbpr')
+    # A Project Manager paired with TL_A (PR3): reaches TL_A's leave in its own queue only.
+    cls.pm = _make_user('m_pm', 'project_manager')
 
     cls.team_a = Team.objects.create(name='Matrix A', code='MXA', team_leader=cls.tl_a)
     cls.team_b = Team.objects.create(name='Matrix B', code='MXB', team_leader=cls.tl_b)
@@ -532,6 +604,8 @@ def build_world(cls):
     cls.foreign_assignment = HbprAlbanianTlAssignment.objects.create(
         hbpr=_make_user('m_hbpr_other', 'hbpr'), albanian_tl=cls.tl_b,
         cadence='weekly', effective_from=start)
+    PmLineManagerAssignment.objects.create(
+        project_manager=cls.pm, line_manager=cls.tl_a, effective_from=start)
     access = ControlRoomAccess.objects.create(user=cls.cr, is_active=True)
     ControlRoomTeamScope.objects.create(access=access, team=cls.team_a)
     CalendarWorkspace.objects.create(name='Matrix A calendar', code='MXA_CAL', team=cls.team_a)
@@ -658,6 +732,13 @@ class WalkerCatchesAnUnscopedRouteTests(TestCase):
                     find_leaks(self.a1, '/api/leaky-keys/', {self.a1.id}, {'key': key}),
                     {self.b1.id})
 
+    def test_pm_owner_keys_include_scalar_and_list_ids(self):
+        for key in ('person_id', 'line_manager_id', 'line_manager_ids'):
+            value = [self.b1.id] if key.endswith('_ids') else self.b1.id
+            with self.subTest(key=key):
+                hits = collect_owner_hits({key: value}, {self.b1.username: self.b1.id})
+                self.assertIn(self.b1.id, hits)
+
     def test_an_employee_may_see_their_leader_only_under_a_leader_key(self):
         url = '/api/leaky-keys/'
         for key in ('albanian_tl', 'italian_tl', 'team_leader', 'tl'):
@@ -691,8 +772,10 @@ class RowOwnershipMatrixTests(TestCase):
             'HBPR': set(get_hbpr_scope(cls.hbpr).user_ids) | {cls.hbpr.id},
             'CR': scope_service.get_allowed_user_ids(
                 cls.cr, scope_service.get_allowed_team_ids(cls.cr)) | {cls.cr.id},
+            # Only themselves: TL_A's leave is allowed on the PM queue alone (WIDENED_EXTRA).
+            'PM': {cls.pm.id},
         }
-        cls.users = {'A1': cls.a1, 'TL_A': cls.tl_a, 'HBPR': cls.hbpr, 'CR': cls.cr}
+        cls.users = {'A1': cls.a1, 'TL_A': cls.tl_a, 'HBPR': cls.hbpr, 'CR': cls.cr, 'PM': cls.pm}
         cache.clear()
         cls.routes = walk_routes()
         # The year pack renders its summary through Chromium; stand in for it at the HTTP boundary.
@@ -764,7 +847,7 @@ class RowOwnershipMatrixTests(TestCase):
         usernames = {u.username: u.id for u in User.objects.all()}
         # (owner of the probed row, roles that must be refused). B1 is out of scope for
         # everyone; TL_A's rows are in scope for TL_A, HBPR and CR but not for an employee.
-        targets = ((self.b1, ROLES), (self.tl_a, ('A1',)))
+        targets = ((self.b1, ROLES), (self.tl_a, ('A1', 'PM')))
         checked = {self.b1.id: 0, self.tl_a.id: 0}
         for route in self.routes:
             if route.url in declared:

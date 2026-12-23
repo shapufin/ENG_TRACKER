@@ -12,6 +12,8 @@ export interface PermissionContextType {
   isHBPROnly: boolean;
   /** HR and no other elevating role. Mirrors the backend `is_hr_only`. */
   isHROnly: boolean;
+  /** Holds the Project Manager role (leads paired Line Managers; not a team leader). */
+  isProjectManager: boolean;
   isAdmin: boolean;
   isSuperuser: boolean;
   isCRAdmin: boolean;

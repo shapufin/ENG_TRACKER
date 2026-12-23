@@ -296,7 +296,9 @@ def _assign_team_to_profile(profile: UserProfile, team: Team) -> None:
 # A ``roles`` list that omits a managed code revokes it, so every admin entry
 # point (user form create/edit/bulk, importer) must send ``hbpr`` to keep it.
 # Only staff reach these paths: granting HBPR is never self-service.
-MANAGED_ROLE_CODES = frozenset({'employee', 'italian_tl', 'albanian_tl', 'hr', 'cr_admin', 'hbpr'})
+MANAGED_ROLE_CODES = frozenset(
+    {'employee', 'italian_tl', 'albanian_tl', 'hr', 'cr_admin', 'hbpr', 'project_manager'}
+)
 
 
 LM_ABOVE_LM_ERROR = 'A Line Manager cannot have a Line Manager above them.'

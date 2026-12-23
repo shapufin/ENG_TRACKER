@@ -432,6 +432,7 @@ export interface LeaveRequest {
   approved_at: string | null;
   balance_id?: number | null;
   rejection_reason: string;
+  submitted_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -902,7 +903,8 @@ export type TLFilter =
   | "albanian_tl"
   | "hbpr"
   | "hr"
-  | "cr_admin";
+  | "cr_admin"
+  | "project_manager";
 
 /** A user who still has the blocked TL as their italian_tl/albanian_tl —
  * must be reassigned or cleared before that TL role can be revoked. */

@@ -20,6 +20,7 @@ interface TicketKPIHeaderProps {
   onYearChange: (year: number) => void;
   onMonthChange: (month: string) => void;
   onBack: () => void;
+  backLabel?: string;
   memberName?: string;
   /** The member whose page is open; omit on the caller's own page. */
   memberId?: number;
@@ -36,6 +37,7 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
   onYearChange,
   onMonthChange,
   onBack,
+  backLabel = "Back to Team",
   memberName,
   memberId,
   members,
@@ -54,7 +56,7 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
     <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
       {isFilteredView && (
         <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> Back to Team
+          <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> {backLabel}
         </Button>
       )}
       {isFilteredView && memberName && !(members && memberIndex >= 0 && onMemberChange) && (

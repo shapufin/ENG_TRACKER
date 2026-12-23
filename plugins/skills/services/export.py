@@ -28,7 +28,7 @@ class Echo:
         return value
 
 
-def export_matrix_csv(visible_ids, category_code=None, search=None):
+def export_matrix_csv(visible_ids, category_code=None, search=None, *, notes_visible_user_ids=None):
     """Return a StreamingHttpResponse with the team skill matrix as CSV.
 
     Columns: Username, Skill, Category, Level, Notes.
@@ -71,7 +71,7 @@ def export_matrix_csv(visible_ids, category_code=None, search=None):
             r.skill.name,
             r.skill.category.name,
             str(r.level),
-            r.notes,
+            r.notes if notes_visible_user_ids is None or r.user_id in notes_visible_user_ids else '',
         ])
 
     pseudo_buffer = Echo()

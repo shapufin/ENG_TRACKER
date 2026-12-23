@@ -1953,7 +1953,7 @@ def _review_batch_or_reason(batch, user, reviewed_at) -> Optional[str]:
     return None
 
 
-def _check_cross_user_access(request, target_user_id):
+def _check_cross_user_access(request, target_user_id, *, allow_pm_dashboard=False):
     """Validate that `request.user` may access `target_user_id`'s data.
 
     Returns (target_user, None) on success, or (None, Response) on denial.
@@ -1969,8 +1969,11 @@ def _check_cross_user_access(request, target_user_id):
     is_admin = request.user.is_staff or request.user.is_superuser
     is_hr = hasattr(request.user, 'profile') and request.user.profile.is_hr
     is_tl = hasattr(request.user, 'profile') and has_team_leader_role(request.user)
+    from apps.users.services.pm_scope import get_pm_scope, is_pm
 
-    if not (is_admin or is_hr or is_tl):
+    is_pm_read = allow_pm_dashboard and is_pm(request.user)
+
+    if not (is_admin or is_hr or is_tl or is_pm_read):
         return None, Response(
             {'error': 'Permission denied'},
             status=status.HTTP_403_FORBIDDEN,
@@ -1984,12 +1987,18 @@ def _check_cross_user_access(request, target_user_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    # TLs are scoped to their own team members.
-    if is_tl and not (is_admin or is_hr) and not _is_tl_for_user(request.user, target_user):
-        return None, Response(
-            {'error': "You can only view your team members' data"},
-            status=status.HTTP_403_FORBIDDEN,
+    # TLs are scoped to their own team members; PMs are read-only for paired LMs & their teams.
+    if not (is_admin or is_hr):
+        allowed_by_tl = is_tl and _is_tl_for_user(request.user, target_user)
+        allowed_by_pm = (
+            is_pm_read and target_user.id in get_pm_scope(request.user).all_visible_user_ids
+            and target_user.id not in italian_tl_user_ids(among={target_user.id})
         )
+        if not (allowed_by_tl or allowed_by_pm):
+            return None, Response(
+                {'error': "You can only view your team members' data"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
     return target_user, None
 
@@ -1999,7 +2008,9 @@ def _dashboard_target(request):
     if not user_id:
         return request.user, None
     user_id, err = _safe_int(user_id, 'user_id')
-    return (None, err) if err else _check_cross_user_access(request, user_id)
+    return (None, err) if err else _check_cross_user_access(
+        request, user_id, allow_pm_dashboard=request.method in ('GET', 'HEAD')
+    )
 
 
 def _parse_dashboard_year(value):
@@ -2396,6 +2407,10 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
         qs = KPIEvidence.objects.all().select_related('user', 'reviewed_by').prefetch_related('clients')
 
         if not (is_admin or is_hr or is_tl):
+            # Asking for someone else's documents must return nothing, not the viewer's own
+            # under that person's name (a Project Manager opens team members' pages).
+            if self.request.query_params.get('user_id') not in (None, '', str(user.id)):
+                return KPIEvidence.objects.none()
             qs = qs.filter(user=user)
         else:
             target_user_id = self.request.query_params.get('user_id')

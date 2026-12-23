@@ -17,7 +17,8 @@ from datetime import datetime, time, timedelta
 from core.utils.timezone_local import business_tz
 
 # Overtime SLA must match plugins/tl_scorecard/services.py OT_SLA_WORKING_DAYS
-SLA_WORKING_DAYS = {'overtime': 2, 'standby': 5}
+# `pm_leave`: a Project Manager deciding a paired Line Manager's leave (owner ruling 2026-12-22).
+SLA_WORKING_DAYS = {'overtime': 2, 'standby': 5, 'pm_leave': 3}
 RESPONSIVENESS_FULL_CREDIT = 0.25
 RESPONSIVENESS_ZERO_CREDIT = 1.0
 

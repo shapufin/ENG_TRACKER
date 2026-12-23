@@ -16,15 +16,21 @@ const buttonVariants = cva(
           "border border-border/80 bg-secondary/70 text-secondary-foreground shadow-2xs hover:bg-secondary hover:border-border-focus",
         ghost: "hover:bg-accent/70 hover:text-foreground",
         link: "text-primary underline-offset-4 hover:text-primary-hover hover:underline",
+        /** Tinted inline approval/rejection actions backed by semantic tone tokens. */
+        approve:
+          "border border-tone-success-border bg-tone-success-surface text-tone-success-text shadow-2xs hover:bg-tone-success-border",
+        reject:
+          "border border-tone-danger-border bg-tone-danger-surface text-tone-danger-text shadow-2xs hover:bg-tone-danger-border",
         /** Opt-in hero CTA. Use once per surface — page header or modal submit. */
         gradient:
           "bg-linear-to-r from-accent-violet to-primary text-primary-foreground shadow-lg shadow-accent-violet/25 hover:brightness-110",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
+        default: "h-9 px-3.5 py-2",
+        sm: "h-8 rounded-md px-3 text-xs",
+        xs: "h-7 gap-1 rounded-md px-2.5 text-xs",
+        lg: "h-10 rounded-md px-6",
+        icon: "h-8 w-8",
         // Token-backed heights so a toolbar's buttons align with its fields (controlSurface.ts).
         "control-sm": "h-[var(--control-h-sm)] rounded-[var(--control-radius)] px-3",
         control: "h-[var(--control-h)] rounded-[var(--control-radius)] px-4",

@@ -5,6 +5,23 @@ export interface MyOneOnOne {
   summary: string;
 }
 
+/** A squad meeting summary shared with the members of that squad. */
+export interface MyTeamMeeting {
+  id: number;
+  occurred_on: string;
+  with_name: string;
+  team_name: string;
+  summary: string;
+}
+
+/** A Manager meeting summary (the counterparty is a Manager). */
+export interface MyManagerSync {
+  id: number;
+  occurred_on: string;
+  with_name: string;
+  summary: string;
+}
+
 export interface MyPip {
   id: number;
   status: "active" | "completed" | "cancelled";
@@ -36,4 +53,6 @@ export interface MyRecords {
   next_one_on_one: MyNextOneOnOne | null;
   pips: MyPip[];
   epr_cycles: MyEprCycle[];
+  team_meetings?: MyTeamMeeting[];
+  manager_syncs?: MyManagerSync[];
 }

@@ -1,0 +1,188 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { Lock } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ErrorCard } from "@/components/ui/ErrorCard";
+import { formatShortDateRange } from "@/lib/pmLeaveUtils";
+import {
+  PM_RECORD_TYPE_LABELS,
+  pmScorecardService,
+  type PmGovernanceRecord,
+} from "@/services/pmScorecardService";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
+import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
+
+const METADATA_LABELS: Record<string, string> = {
+  idle_week: "Idle week",
+  resolved_on: "Resolved on",
+  absence_dates: "Absence date",
+  addressed_on: "Addressed on",
+  period: "Period",
+  recipient: "Recipient",
+  closed_on: "Closed on",
+  decided_on: "Decided on",
+};
+
+interface PmRecordDetailDrawerProps {
+  record: PmGovernanceRecord | null;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDrawerProps) {
+  const open = record !== null;
+  const detailQuery = useQuery({
+    queryKey: ["pm", "scorecard", "record", record?.kind, record?.record_id],
+    queryFn: () => pmScorecardService.getRecordDetail(record!.kind, record!.record_id),
+    enabled: open,
+  });
+
+  const resolved = detailQuery.data ?? record;
+  const canOpenPerson = resolved?.is_person_employee === true && resolved.person_id != null;
+  const personTeamQuery = useQuery({
+    queryKey: ["pm", "workspace", "line-managers", resolved?.line_manager_id, "team"],
+    queryFn: () => pmWorkspaceService.getLineManagerTeam(resolved!.line_manager_id),
+    enabled: open && canOpenPerson,
+  });
+  const personMember =
+    personTeamQuery.data?.results.find((member) => member.id === resolved?.person_id) ?? null;
+  const metadataEntries = resolved
+    ? Object.entries(resolved.metadata ?? {}).filter(
+        ([key, value]) => Boolean(value) && key in METADATA_LABELS
+      )
+    : [];
+  const isSquadMeeting = resolved?.kind === "meeting" && resolved.subtype === "team_meeting";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent side="right" size="panel-md">
+        {resolved ? (
+          <div className="space-y-4">
+            <div className="space-y-1 pr-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="text-xs">
+                  {PM_RECORD_TYPE_LABELS[resolved.kind]}
+                  {resolved.is_one_on_one ? " (1-on-1)" : ""}
+                </Badge>
+                <Badge variant="secondary" className="text-xs">
+                  {resolved.status_label}
+                </Badge>
+                <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                  {formatShortDateRange(resolved.recorded_date, resolved.recorded_date)}
+                </span>
+              </div>
+              <DialogTitle className="text-lg font-semibold">{resolved.title}</DialogTitle>
+              <DialogDescription className="text-muted-foreground text-xs">
+                Read-only shared governance summary. Private 1-on-1 notes are never exposed to
+                Project Managers.
+              </DialogDescription>
+            </div>
+
+            {detailQuery.isError && (
+              <ErrorCard
+                title="Could not refresh record details"
+                message="Showing the latest loaded summary. Retry to fetch fresh details."
+                onRetry={() => void detailQuery.refetch()}
+              />
+            )}
+
+            <dl className="border-border grid gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground text-xs uppercase">Line Manager</dt>
+                <dd className="mt-0.5 font-medium">
+                  <Link
+                    to={`/pm/line-managers/${resolved.line_manager_id}`}
+                    className="text-primary hover:underline"
+                  >
+                    {resolved.line_manager_name}
+                  </Link>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground text-xs uppercase">Relevant person</dt>
+                <dd className="text-foreground mt-0.5 font-medium">
+                  {canOpenPerson && personMember && personTeamQuery.data ? (
+                    <PmEmployeeDrawer
+                      member={personMember}
+                      today={personTeamQuery.data.business_today}
+                    />
+                  ) : (
+                    resolved.person_name
+                  )}
+                </dd>
+              </div>
+              {resolved.team_name && (
+                <div>
+                  <dt className="text-muted-foreground text-xs uppercase">Team</dt>
+                  <dd className="text-foreground mt-0.5">{resolved.team_name}</dd>
+                </div>
+              )}
+              {resolved.decision_owner && (
+                <div>
+                  <dt className="text-muted-foreground text-xs uppercase">Decision owner</dt>
+                  <dd className="text-foreground mt-0.5">{resolved.decision_owner}</dd>
+                </div>
+              )}
+              {metadataEntries.map(([key, value]) => (
+                <div key={key}>
+                  <dt className="text-muted-foreground text-xs uppercase">
+                    {METADATA_LABELS[key]}
+                  </dt>
+                  <dd className="text-foreground mt-0.5 font-mono text-xs tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {resolved.pm_note?.trim() && (
+              <section aria-label="Note for you" className="space-y-1.5">
+                <h3 className="text-muted-foreground text-xs font-medium uppercase">
+                  Note for you
+                </h3>
+                <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
+                  {resolved.pm_note}
+                </p>
+              </section>
+            )}
+
+            <section aria-label="Shared summary" className="space-y-1.5">
+              <h3 className="text-muted-foreground text-xs font-medium uppercase">
+                Shared summary
+              </h3>
+              {resolved.shared_summary ? (
+                <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
+                  {resolved.shared_summary}
+                </p>
+              ) : isSquadMeeting ? (
+                <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
+                  <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>The squad summary is not shared with Project Managers.</span>
+                </div>
+              ) : (
+                <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
+                  <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Summary restricted or unavailable</span>
+                </div>
+              )}
+              <p className="text-muted-foreground text-xs">
+                Private 1-on-1 notes remain hidden from Project Manager views.
+              </p>
+            </section>
+
+            <DialogFooter className="border-border border-t pt-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

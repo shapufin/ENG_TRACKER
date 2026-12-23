@@ -62,7 +62,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   renderSkillsReadiness,
 }) => {
   const queryClient = useQueryClient();
-  const { isAdmin, isSuperuser, isTeamLeader } = usePermissions();
+  const { isAdmin, isSuperuser, isTeamLeader, isAlbanianTL, isItalianTL } = usePermissions();
   const { user } = useAuth();
   // The API gates PIP approve/reject, promotion decide and evidence authoring on
   // `is_staff or is_superuser`; `isAdmin` is `is_staff` only.
@@ -384,7 +384,10 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
 
   const renderTabBody = () => {
     if (tab === "team") {
-      return <TeamTab />;
+      // Only a Line Manager plans squad and Manager meetings (the API refuses anyone else).
+      return (
+        <TeamTab canManageRecurringMeetings={isAlbanianTL || (isTeamLeader && !isItalianTL)} />
+      );
     }
 
     if (tab === "records") {

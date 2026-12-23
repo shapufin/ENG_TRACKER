@@ -204,6 +204,8 @@ export interface Meeting {
   notes: string;
   shared_summary: string;
   shared_at: string | null;
+  /** Note for the paired Project Manager; blank for everyone but the organizer and staff. */
+  pm_note?: string;
   attendees?: MeetingAttendee[];
   notes_published_at?: string | null;
   reference_url?: string;
@@ -612,6 +614,42 @@ export interface OneOnOnePlan {
 
 export interface OneOnOneSchedulePayload {
   employee_ids: number[];
+  cadence: "weekly" | "biweekly" | "monthly";
+  cadence_day_of_week: number | null;
+  cadence_nth_week: number | null;
+}
+
+export type MeetingPlanType = "team_meeting" | "tl_sync";
+
+export type MeetingPlanStatus = "overdue" | "due" | "upcoming" | "inactive";
+
+/** A recurring squad meeting or Manager meeting (GET meeting-plans/). */
+export interface MeetingPlan {
+  id: number;
+  meeting_type: MeetingPlanType;
+  /** The squad, for a squad meeting; null otherwise. */
+  team: number | null;
+  /** The Manager, for a Manager meeting; null otherwise. */
+  counterparty: number | null;
+  /** The squad's or Manager's display name. */
+  with_name: string;
+  cadence: "weekly" | "biweekly" | "monthly";
+  cadence_day_of_week: number | null;
+  cadence_nth_week: number | null;
+  cadence_display: string;
+  /** Null when the plan is inactive (archived team or departed Manager). */
+  next_due_on: string | null;
+  status: MeetingPlanStatus;
+  /** The date the slot moved from, and why (public holiday or the leader's own leave). */
+  moved_from: string | null;
+  moved_reason: "holiday" | "leave" | null;
+}
+
+/** Create or replace the plan for one squad or one Manager (POST meeting-plans/). */
+export interface MeetingPlanPayload {
+  meeting_type: MeetingPlanType;
+  team: number | null;
+  counterparty: number | null;
   cadence: "weekly" | "biweekly" | "monthly";
   cadence_day_of_week: number | null;
   cadence_nth_week: number | null;

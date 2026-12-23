@@ -28,6 +28,13 @@ describe("UserFilterTabs", () => {
     expect(screen.queryByRole("button", { name: "CR Admin" })).not.toBeInTheDocument();
   });
 
+  it("has a Project Manager tab that selects the project_manager filter", () => {
+    const onFilterChange = vi.fn();
+    render(<UserFilterTabs filter="employee" onFilterChange={onFilterChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Project Manager" }));
+    expect(onFilterChange).toHaveBeenCalledWith("project_manager");
+  });
+
   it("shows the CR Admin tab only when the control_room plugin is active", () => {
     render(<UserFilterTabs filter="employee" onFilterChange={vi.fn()} showCRAdmin />);
     expect(screen.getByRole("button", { name: "CR Admin" })).toBeInTheDocument();

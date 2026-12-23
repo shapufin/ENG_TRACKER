@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { PluginSlot } from "@/components/plugins/PluginSlot";
 import { usePlugins } from "@/context/PluginContext";
 import { useSiteBranding } from "@/hooks/useSiteBranding";
-import { ChevronLeft, ChevronRight, Search, Shield, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Search, Shield, X } from "lucide-react";
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { useMobileSidebarFocus } from "./useMobileSidebarFocus";
 import { SidebarSection } from "./SidebarSection";
@@ -112,12 +112,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       ref={sidebarRef}
       id="admin-mobile-sidebar"
       initial={false}
-      animate={{ width: collapsed ? 76 : 264 }}
+      animate={{ width: collapsed ? 68 : 244 }}
       transition={collapseTransition}
-      className={`border-border/60 bg-surface-sunken fixed inset-y-0 left-0 z-50 flex flex-col border-r backdrop-blur-xl md:static ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
+      className={`border-border bg-card fixed inset-y-0 left-0 z-50 flex flex-col border-r md:static ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
     >
       <div
-        className={`border-border/30 flex items-center border-b px-3 py-2 ${collapsed ? "flex-col gap-2" : "justify-between"}`}
+        className={`border-border/70 flex min-h-[56px] items-center border-b px-3 py-2 ${collapsed ? "flex-col gap-2" : "justify-between"}`}
       >
         <div
           className={`flex min-w-0 items-center gap-2.5 text-base font-bold ${collapsed ? "justify-center" : ""}`}
@@ -166,10 +166,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </button>
           <button
             onClick={onToggleCollapse}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground hidden rounded-md p-1 md:block"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground hidden rounded-lg p-1.5 transition-colors md:block"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>

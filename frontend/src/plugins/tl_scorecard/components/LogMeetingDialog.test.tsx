@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { LogMeetingDialog } from "./LogMeetingDialog";
 import { userService } from "@/services/userService";
+import { tlScorecardService } from "../services/tlScorecardService";
 import type { Meeting } from "../types/tlScorecard";
 
 // Radix Checkbox measures itself; jsdom has no ResizeObserver.
@@ -59,6 +60,10 @@ vi.mock("@/services/userService", () => ({
   },
 }));
 
+vi.mock("../services/tlScorecardService", () => ({
+  tlScorecardService: { getMyProjectManager: vi.fn() },
+}));
+
 const MEMBER = { id: 10, user: { id: 20, username: "member1", full_name: "Member One" } };
 const ITALY_TL = {
   id: 77,
@@ -76,6 +81,7 @@ describe("LogMeetingDialog", () => {
     auth.teams = [{ id: 5, name: "Team A" }];
     mocked(userService.getMyTeamMembers).mockResolvedValue([MEMBER]);
     mocked(userService.getItalianTeamLeaders).mockResolvedValue([ITALY_TL]);
+    mocked(tlScorecardService.getMyProjectManager).mockResolvedValue({ name: "Pia Manager" });
   });
 
   it("uses the standard form width, not the confirm-prompt width", () => {
@@ -117,7 +123,7 @@ describe("LogMeetingDialog", () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
 
-    pick("TL sync (Technical Lead in Italy)");
+    pick("Manager meeting");
     await waitFor(() =>
       expect(screen.getByRole("option", { name: "Italy Lead" })).toBeInTheDocument()
     );
@@ -136,7 +142,7 @@ describe("LogMeetingDialog", () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
 
-    pick("Team meeting");
+    pick("Squad meeting");
     expect(screen.queryByRole("combobox", { name: /team member/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
 
@@ -154,7 +160,7 @@ describe("LogMeetingDialog", () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
 
-    pick("Team meeting");
+    pick("Squad meeting");
     pick("Team B");
     fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
 
@@ -249,7 +255,7 @@ describe("LogMeetingDialog", () => {
     expect(checkbox).toBeChecked();
 
     // Switch to TL sync: checkbox is gone
-    pick("TL sync (Technical Lead in Italy)");
+    pick("Manager meeting");
     expect(
       screen.queryByRole("checkbox", { name: /onboarding conversation/i })
     ).not.toBeInTheDocument();
@@ -301,5 +307,141 @@ describe("LogMeetingDialog", () => {
 
     const checkbox = screen.getByRole("checkbox", { name: /onboarding conversation/i });
     expect(checkbox).toBeChecked();
+  });
+
+  it("hides the PM note when no Project Manager is paired and never sends pm_note", async () => {
+    mocked(tlScorecardService.getMyProjectManager).mockResolvedValue({ name: null });
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
+
+    await waitFor(() => expect(tlScorecardService.getMyProjectManager).toHaveBeenCalled());
+    expect(screen.queryByLabelText("Note for your Project Manager")).not.toBeInTheDocument();
+
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: "Member One" })).toBeInTheDocument()
+    );
+    pick("Member One");
+    fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate.mock.calls[0][0]).not.toHaveProperty("pm_note");
+  });
+
+  it("hides the PM note when the Project Manager request fails", async () => {
+    mocked(tlScorecardService.getMyProjectManager).mockRejectedValue(new Error("offline"));
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
+
+    await waitFor(() => expect(tlScorecardService.getMyProjectManager).toHaveBeenCalled());
+    expect(screen.queryByLabelText("Note for your Project Manager")).not.toBeInTheDocument();
+
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: "Member One" })).toBeInTheDocument()
+    );
+    pick("Member One");
+    fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate.mock.calls[0][0]).not.toHaveProperty("pm_note");
+  });
+
+  it("shows the PM note with its helper for every meeting type and sends it", async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
+
+    const field = await screen.findByLabelText("Note for your Project Manager");
+    expect(field).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Shared with Pia Manager when you save. Nobody else sees it except administrators."
+      )
+    ).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "Context for the PM" } });
+
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: "Member One" })).toBeInTheDocument()
+    );
+    pick("Member One");
+    fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ pm_note: "Context for the PM" })
+    );
+  });
+
+  it("prefills the PM note in edit mode and clears it when emptied", async () => {
+    const initial = {
+      id: 3,
+      meeting_type: "one_on_one",
+      organizer: 1,
+      organizer_name: "Me",
+      counterparty: 20,
+      counterparty_name: "Member One",
+      team: null,
+      occurred_on: "2026-09-02",
+      notes: "old",
+      shared_summary: "",
+      shared_at: null,
+      pm_note: "Old note",
+    } as Meeting;
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <LogMeetingDialog
+        open
+        mode="edit"
+        initial={initial}
+        onOpenChange={() => {}}
+        onCreate={onCreate}
+      />
+    );
+
+    const field = await screen.findByLabelText("Note for your Project Manager");
+    expect(field).toHaveValue("Old note");
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate.mock.calls[0][0]).toEqual(expect.objectContaining({ pm_note: "" }));
+  });
+
+  it("hides the PM note when staff edit someone else's meeting", async () => {
+    const initial = {
+      id: 3,
+      meeting_type: "one_on_one",
+      organizer: 99,
+      organizer_name: "Somebody Else",
+      counterparty: 20,
+      counterparty_name: "Member One",
+      team: null,
+      occurred_on: "2026-09-02",
+      notes: "old",
+      shared_summary: "",
+      shared_at: null,
+      pm_note: "",
+    } as Meeting;
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <LogMeetingDialog
+        open
+        mode="edit"
+        initial={initial}
+        onOpenChange={() => {}}
+        onCreate={onCreate}
+      />
+    );
+
+    await waitFor(() => expect(tlScorecardService.getMyProjectManager).toHaveBeenCalled());
+    expect(screen.queryByLabelText("Note for your Project Manager")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate.mock.calls[0][0]).not.toHaveProperty("pm_note");
+  });
+
+  it("defaults the date to the Tirane business day just after midnight", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
+    try {
+      render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
+      expect(screen.getByLabelText(/^Date/)).toHaveValue("2026-11-01");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -21,15 +21,21 @@ describe("StatusBadge", () => {
   // Text colour comes from the tone scale, which already carries the AA
   // light-mode (-700 range) and lighter dark-mode values — so no `dark:`
   // variant should appear at the callsite.
-  it("uses tone tokens for text, with no dark: variant", () => {
-    const { container: pending } = render(<StatusBadge variant="pending" />);
-    const { container: approved } = render(<StatusBadge variant="approved" />);
-    const { container: rejected } = render(<StatusBadge variant="rejected" />);
-    expect(pending.firstElementChild?.className).toContain("text-tone-warning-text");
-    expect(approved.firstElementChild?.className).toContain("text-tone-success-text");
-    expect(rejected.firstElementChild?.className).toContain("text-tone-danger-text");
-    for (const c of [pending, approved, rejected]) {
-      expect(c.firstElementChild?.className).not.toContain("dark:");
+  it("uses tone surface tokens for pill badges with no dark: variant", () => {
+    const cases: [Parameters<typeof StatusBadge>[0]["variant"], string][] = [
+      ["pending", "warning"],
+      ["approved", "success"],
+      ["rejected", "danger"],
+      ["cancelled", "neutral"],
+    ];
+    for (const [variant, tone] of cases) {
+      const { container, unmount } = render(<StatusBadge variant={variant} />);
+      const cls = container.firstElementChild?.className ?? "";
+      expect(cls).toContain(`bg-tone-${tone}-surface`);
+      expect(cls).toContain(`border-tone-${tone}-border`);
+      expect(cls).toContain(`text-tone-${tone}-text`);
+      expect(cls).not.toContain("dark:");
+      unmount();
     }
   });
 

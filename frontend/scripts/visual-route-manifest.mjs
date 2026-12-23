@@ -39,6 +39,7 @@ export const ROLE_FIXTURES = {
   tl_hr: { username: "e2e_tl_hr" },
   admin: { username: "e2e_admin" },
   hbpr: { username: "e2e_hbpr" },
+  pm: { username: "e2e_pm" },
   cr_user: null, // NO FIXTURE — no deterministic CR identity in seed_e2e_data
   cr_admin: { username: "e2e_cr" }, // seeded by seed_e2e_data (extra_roles: cr_admin)
 };
@@ -148,6 +149,46 @@ export const ROUTES = [
     mockup: "settings.html",
     extraction: "settings",
     adminExtractionSuspect: true,
+  },
+  {
+    path: "/pm/line-managers",
+    label: "pm-line-managers",
+    layout: "app",
+    roles: ["pm"],
+    expectedHeading: "Line Managers",
+    mockup: "NONE",
+    extraction: "NONE",
+    note: "Project Manager workspace behind PMRoute; mockup is PM_MOCKUP (untracked)",
+  },
+  {
+    path: "/pm/team-availability",
+    label: "pm-team-availability",
+    layout: "app",
+    roles: ["pm"],
+    expectedHeading: "Team availability",
+    mockup: "NONE",
+    extraction: "NONE",
+    note: "Project Manager workspace behind PMRoute; mockup is PM_MOCKUP (untracked)",
+  },
+  {
+    path: "/pm/leave",
+    label: "pm-leave",
+    layout: "app",
+    roles: ["pm"],
+    expectedHeading: "Line Manager Leave Queue",
+    mockup: "NONE",
+    extraction: "NONE",
+    note: "Project Manager workspace behind PMRoute; mockup is PM_MOCKUP (untracked)",
+  },
+  {
+    path: "/pm/scorecard",
+    label: "pm-scorecard",
+    layout: "app",
+    roles: ["pm"],
+    expectedHeading: "PM Scorecard",
+    mockup: "NONE",
+    extraction: "NONE",
+    note: "Project Manager workspace behind PMRoute; mockup is PM_MOCKUP (untracked)",
   },
   // ---- App shell plugin routes ----
   {
@@ -449,6 +490,16 @@ export const ROUTES = [
     mockup: "NONE",
     extraction: "NONE",
     note: "admin-managed HBPR <-> Line Manager assignments (2026-10-02); /admin/* is SuperuserRoute-gated so hr is excluded by design",
+  },
+  {
+    path: "/admin/pm-assignments",
+    label: "admin-pm-assignments",
+    layout: "admin",
+    roles: ["admin"],
+    expectedHeading: "PM Assignments",
+    mockup: "NONE",
+    extraction: "NONE",
+    note: "admin-managed Project Manager <-> Line Manager pairings",
   },
   // ---- Admin shell plugin routes ----
   {

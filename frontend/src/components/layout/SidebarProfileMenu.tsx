@@ -54,13 +54,16 @@ export const SidebarProfileMenu: React.FC<SidebarProfileMenuProps> = ({
       ref={triggerRef}
       type="button"
       aria-label={`Account menu, ${displayName}`}
-      className={`hover:bg-accent focus-visible:ring-ring flex h-10 items-center gap-2.5 rounded-lg text-left transition-colors outline-none focus-visible:ring-2 ${collapsed ? "w-10 justify-center" : "w-full px-2"}`}
+      className={`hover:bg-accent focus-visible:ring-ring flex h-11 items-center gap-2.5 rounded-lg text-left transition-colors outline-none focus-visible:ring-2 ${collapsed ? "w-10 justify-center" : "border-border/50 bg-muted/60 w-full border px-2.5"}`}
     >
-      <span className="bg-primary/10 text-primary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
+      <span className="bg-primary text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold">
         {initials}
       </span>
       {!collapsed && (
-        <span className="min-w-0 flex-1 truncate text-sm font-medium" title={displayName}>
+        <span
+          className="text-foreground min-w-0 flex-1 truncate text-xs font-semibold"
+          title={displayName}
+        >
           {displayName}
         </span>
       )}

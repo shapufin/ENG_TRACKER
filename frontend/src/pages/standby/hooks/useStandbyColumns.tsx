@@ -1,12 +1,13 @@
 import { useMemo } from "react";
-import { CalendarClock } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { CalendarClock, CornerDownRight } from "lucide-react";
 import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
+import { toneTextClass } from "@/components/ui/tone";
 import { DescriptionColumn } from "@/components/admin/DescriptionColumn";
 import { UserCell } from "@/components/admin/UserCell";
 import { createCrudActionsColumn } from "@/components/ui/tableColumnHelpers";
 import { StandbyDateCell, StandbyHoursCell } from "@/components/standby/StandbyDayCells";
 import { isPastMonth } from "@/lib/date-format-utils";
+import { cn } from "@/lib/utils";
 import type { StandbyLog } from "@/types";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 
@@ -67,15 +68,21 @@ export const useStandbyColumns = (
         size: 105,
         cell: ({ row }) =>
           row.original.is_carried_over ? (
-            <Badge
-              variant="outline"
-              className="whitespace-nowrap"
-              title={`Carried to ${row.original.requested_period_label ?? "next period"}`}
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap",
+                toneTextClass.warning
+              )}
+              title={`Carried to ${row.original.requested_period_label || "next period"}`}
             >
+              <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               Next month
-            </Badge>
+              <span className="sr-only">
+                {` (carried to ${row.original.requested_period_label || "next period"})`}
+              </span>
+            </span>
           ) : (
-            <span className="text-muted-foreground whitespace-nowrap">Same month</span>
+            <span className="text-muted-foreground text-xs whitespace-nowrap">Same month</span>
           ),
       },
       {

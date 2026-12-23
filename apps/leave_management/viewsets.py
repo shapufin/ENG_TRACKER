@@ -90,6 +90,17 @@ def _admin_leave_days_in_window(row, start, end, holidays):
     return plain_days(count_leave_days(first, last, holidays))
 
 
+class AlreadyDecided(APIException):
+    """A Project Manager acting on a request someone else already decided (PR3, 409)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = 'This request was already decided.'
+    default_code = 'already_decided'
+
+    def __init__(self):
+        super().__init__({'error': self.default_detail})
+
+
 def ensure_current_year_balance(user, year):
     """Ensure a current-year vacation balance exists and hire_date is set.
 
@@ -381,6 +392,13 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
     search_fields = ['user__username', 'reason']
     filterset_class = LeaveRequestFilter
+
+    def filter_queryset(self, queryset):
+        # Decision lookups must not expose whether an inaccessible note matched
+        # caller-supplied search or filter parameters before authorization.
+        if self.action in {'approve', 'reject'}:
+            return queryset
+        return super().filter_queryset(queryset)
 
     def get_serializer_class(self):
         if self.action == 'create':
@@ -855,28 +873,105 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         """
         reserve_vacation_days(request_obj)
 
+    @action(detail=False, methods=['get'], search_fields=['user__username'])
+    def pm_requests(self, request):
+        """Leave requests of the Line Managers paired with this Project Manager today.
+
+        Owner ruling R5 (spec §3.6): a PM sees and decides only their own Line
+        Managers' leave. Everyone else, staff included, uses the existing lists.
+        Pairing is read live, so a new or moved pairing shows on the next read.
+        Filters: ``status``, ``request_type``, ``year`` (requests overlapping it).
+        """
+        from apps.permissions.services.role_service import has_role
+        from apps.users.services.pm_scope import pm_line_manager_ids
+
+        user = request.user
+        if not has_role(user, 'project_manager'):
+            return Response(
+                {'error': 'Only Project Managers can access this endpoint.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        queryset = LeaveRequest.objects.filter(
+            user_id__in=pm_line_manager_ids(user),
+        ).select_related('user', 'approved_by').prefetch_related('user__profile__team_memberships__team')
+        year = request.query_params.get('year')
+        if year:
+            try:
+                year = int(year)
+            except ValueError:
+                raise ValidationError({'year': 'Enter a whole year.'})
+            queryset = queryset.filter(start_date__year__lte=year, end_date__year__gte=year)
+        queryset = self.filter_queryset(queryset).order_by('-created_at', '-id').prefetch_related(
+            self._current_balances_prefetch()
+        )
+        page = self.paginate_queryset(queryset)
+        context = {**self.get_serializer_context(), 'pm_redact_leave_notes': True, 'pm_notes_today': business_today()}
+        return self.get_paginated_response(self.get_serializer(page, many=True, context=context).data)
+
+    def _mark_pm_only(self, user, request_obj):
+        """Flag a decision whose only authority is the Project Manager branch:
+        such a decision applies to a pending request only (PR3 Task 2)."""
+        from apps.permissions.services.permission_service import permission_service
+
+        request_obj._pending_only = not permission_service.can_approve(user, request_obj, include_pm=False)
+
+    def _prepare_bulk_decisions(self, actor, queryset):
+        from apps.users.services.pm_scope import pm_line_manager_ids
+        from core.utils.row_lock import lock_person
+
+        candidates = set(queryset.values_list('user_id', flat=True)) & pm_line_manager_ids(actor)
+        if candidates:
+            for user_id in sorted(candidates | {actor.pk}):
+                lock_person(user_id)
+            candidates &= pm_line_manager_ids(actor)
+        actor._bulk_pm_line_manager_ids = candidates
+
+    def _decision_response(self, request_obj):
+        context = self.get_serializer_context()
+        if getattr(request_obj, '_pending_only', False):
+            context.update(pm_redact_leave_notes=True, pm_notes_today=business_today())
+        return Response(self.get_serializer(request_obj, context=context).data)
+
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def approve(self, request, pk=None):
         request_obj = self.get_object()
         if not self._can_approve(request.user, request_obj):
             return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
 
+        self._mark_pm_only(request.user, request_obj)
+        if request_obj._pending_only:
+            from core.utils.row_lock import lock_person
+
+            for user_id in sorted({request.user.pk, request_obj.user_id}):
+                lock_person(user_id)
+            if not self._can_approve(request.user, request_obj):
+                return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
         self.perform_approve(request_obj, request.user, expected_status=self._expected_status(request))
 
-        return Response(self.get_serializer(request_obj).data)
+        return self._decision_response(request_obj)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def reject(self, request, pk=None):
         request_obj = self.get_object()
         if not self._can_approve(request.user, request_obj):
             return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
 
         rejection_reason = request.data.get('rejection_reason', '')
+        self._mark_pm_only(request.user, request_obj)
+        if request_obj._pending_only:
+            from core.utils.row_lock import lock_person
+
+            for user_id in sorted({request.user.pk, request_obj.user_id}):
+                lock_person(user_id)
+            if not self._can_approve(request.user, request_obj):
+                return Response({'error': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
         self.perform_reject(
             request_obj, request.user, rejection_reason, expected_status=self._expected_status(request),
         )
 
-        return Response(self.get_serializer(request_obj).data)
+        return self._decision_response(request_obj)
 
     @staticmethod
     def _expected_status(request):
@@ -892,6 +987,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         with transaction.atomic():
             locked = LeaveRequest.objects.select_for_update().get(pk=obj.pk)
             old_status = locked.status
+            if getattr(obj, '_pending_only', False) and old_status != 'pending':
+                raise AlreadyDecided()
             if expected_status is not None and old_status != expected_status:
                 raise LeaveStatusConflict()
             if old_status == 'approved':
@@ -929,6 +1026,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         with transaction.atomic():
             locked = LeaveRequest.objects.select_for_update().get(pk=obj.pk)
             old_status = locked.status
+            if getattr(obj, '_pending_only', False) and old_status != 'pending':
+                raise AlreadyDecided()
             if expected_status is not None and old_status != expected_status:
                 raise LeaveStatusConflict()
             locked.status = 'rejected'

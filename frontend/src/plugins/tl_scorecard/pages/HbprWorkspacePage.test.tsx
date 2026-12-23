@@ -296,7 +296,7 @@ describe("HbprWorkspacePage", () => {
 
   it("shows the roster count in the table card header", async () => {
     renderPage();
-    expect(await screen.findByText("2 team leaders")).toBeInTheDocument();
+    expect(await screen.findByText("2 Line Managers")).toBeInTheDocument();
   });
 
   it("shows leader avatars and keeps dates on one line", async () => {

@@ -5,6 +5,7 @@ import { TicketKPIDashboardPage } from "./TicketKPIDashboardPage";
 import * as useTicketKPIDashboard from "./hooks/useTicketKPIDashboard";
 
 const mockNavigate = vi.fn();
+const permissions = { isTeamLeader: false, isHR: false, isProjectManager: false };
 
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual("react-router-dom");
@@ -12,14 +13,16 @@ vi.mock("react-router-dom", async () => {
 });
 
 vi.mock("@/context/PermissionContext", () => ({
-  usePermissions: () => ({ isTeamLeader: false }),
+  usePermissions: () => permissions,
 }));
 
 vi.mock("./hooks/useTicketKPIDashboard", () => ({
   useTicketKPIDashboard: vi.fn(),
 }));
 
-vi.mock("../components/YearPackDialog", () => ({ YearPackDialog: () => null }));
+vi.mock("../components/YearPackDialog", () => ({
+  YearPackDialog: () => <div data-testid="year-pack" />,
+}));
 vi.mock("../components/TicketKPIStats", () => ({
   TicketKPIStats: () => <div data-testid="kpi-stats" />,
 }));
@@ -130,6 +133,51 @@ describe("TicketKPIDashboardPage", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Yearly" }));
     expect(baseHook.setViewMode).toHaveBeenCalledWith("year");
+  });
+
+  it("gives a Project Manager a member's tickets without documents, year pack or team page", () => {
+    permissions.isProjectManager = true;
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...baseHook,
+      isFilteredView: true,
+      viewUserId: 9,
+      viewUserDisplayName: "Employee A",
+    } as never);
+    render(<TicketKPIDashboardPage />, { wrapper: MemoryRouter });
+    permissions.isProjectManager = false;
+    expect(screen.getByTestId("ticket-records")).toBeInTheDocument();
+    expect(screen.queryByTestId("evidence-section")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Documents" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("year-pack")).not.toBeInTheDocument();
+  });
+
+  it("treats a PM who is also a leader as a PM outside their own team", () => {
+    permissions.isProjectManager = true;
+    permissions.isTeamLeader = true;
+    const view = {
+      ...baseHook,
+      isFilteredView: true,
+      viewUserId: 9,
+      viewUserDisplayName: "Employee A",
+    };
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...view,
+      squadMembers: [{ id: 5 }],
+    } as never);
+    const { unmount } = render(<TicketKPIDashboardPage />, { wrapper: MemoryRouter });
+    expect(screen.queryByTestId("year-pack")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Import for member/i })).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...view,
+      squadMembers: [{ id: 9 }],
+    } as never);
+    render(<TicketKPIDashboardPage />, { wrapper: MemoryRouter });
+    permissions.isProjectManager = false;
+    permissions.isTeamLeader = false;
+    expect(screen.getByTestId("year-pack")).toBeInTheDocument();
+    expect(screen.getByTestId("evidence-section")).toBeInTheDocument();
   });
 
   it("renders dashboard with data", () => {

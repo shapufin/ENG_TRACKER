@@ -495,7 +495,8 @@ other workstreams added without manifest rows (`/hr/team-leaders`, `/hr/calendar
   Line Manager who sits in a Manager's team (direct `italian_tl` FK or shared team), so
   a Manager could open PIPs, EPR cycles, flags and nominations on them and count them in team
   metrics. All of it now goes through `plugins/tl_scorecard/scope.scoreable_member_ids()`
-  (team ids minus `albanian_tl` role holders); a Line Manager is governed only through the HBPR
+  (team ids minus `albanian_tl` role holders; since 2026-10-30 also Managers, since 2026-11-24
+  also Project Managers, item 93); a Line Manager is governed only through the HBPR
   partnership. The `My records` sidebar link is hidden for Line Managers (they are never a subject
   of those records). User-facing copy no longer says "evidence" for the HBPR↔Line Manager surface:
   tab/section = **Partnership log**, entries = _log entries_, the year-end deliverable =
@@ -581,3 +582,26 @@ The year pack is downloaded from the Performance page (`GET /api/plugins/ticket_
 - **Records category rail & table column fit (`RecordsTab.tsx`, `RecordListPanel.tsx`):** Desktop uses a `lg:grid-cols-[216px_minmax(0,1fr)]` sticky rail with the **Resolved rate** ring in the footer (`All {RECORD_CONFIGS.length} categories`) and the filter toolbar inside the right column. `RecordListPanel` allocates `size: 215` for `type` so `whitespace-nowrap` badges like `"1-on-1 (Individual meeting)"` do not bleed onto `With` in fixed `<td>` cells (`size: 96` on `actions`).
 - **Visualize KPI container grid (`TLScorecardVisualizationPage.tsx`):** **This month at a glance** uses `<div className="@container">` with `@sm:grid-cols-2 @3xl:grid-cols-4` (both on the named `rem` scale — do not mix `@sm:` with arbitrary `@[px]:` variants) so the 700px Visualize dialog stays 2-column without `ProgressRing`/label overlap while wider mounts expand to 4 columns.
 - **Header & HBPR Well 3 (`TLScorecardHeader.tsx`, `HbprPartnershipSection.tsx`):** Header side padding relies on `AppShell` (`px-*` not duplicated), `Visualize` carries explicit `no-underline`, and Well 3 renders milestone `Badge`s without duplicate outer text labels.
+
+## Who reads what a Line Manager writes about a meeting (2026-12-22)
+
+| Text | Readers |
+| --- | --- |
+| `notes` | organizer, attendees, staff |
+| `pm_note` ("Note for your Project Manager") | organizer, staff, the currently paired Project Manager |
+| `shared_summary`, 1-on-1 | the employee, the paired PM |
+| `shared_summary`, Manager meeting (`tl_sync`) | the Manager (My Records), the assigned HBPR, the paired PM |
+| `shared_summary`, squad meeting (`team_meeting`) | members of that team led by that leader (My Records), the assigned HBPR; **never the PM** |
+
+- `pm_note` is shared by saving it. It is refused while no PM is paired, blank in `MeetingSerializer` for everyone else (HBPR, attendees, CSV), and only privately searchable. A note-only edit alerts nobody.
+- The PM sees a squad meeting only when it has a `pm_note`, also after its team was deleted.
+- `summary_open_to_participants` is set by the share action only. Squad and Manager summaries shared before 2026-12-22 stay closed until shared again, because nobody on the other side could read them then.
+- A new PM of the same Line Manager reads the earlier notes too; a former PM reads none. Pinned by `test_meeting_pm_note.py`.
+
+## Recurring squad and Manager meetings (2026-12-23)
+
+`MeetingPlan` (`/api/plugins/tl_scorecard/meeting-plans/`, `meeting_plans.py`) schedules a squad meeting per team or a Manager meeting per Manager: weekly, biweekly or monthly, with the shared maths of `core/utils/cadence.py`. The 1-on-1 plans are separate and unchanged.
+
+- A plan never creates a `Meeting`. The leader logs the meeting or skips a due slot with a reason (`MeetingPlanSkip`, kept when the plan, team or Manager goes). A skip is never a held meeting and changes no KPI or target (Manager syncs stay 26 / 45 a year).
+- The next slot moves past public holidays and the leader's own approved whole-day leave.
+- Plans are private to their leader. An archived team or a departed Manager makes a plan `inactive`: no due date, no reminder. One reminder a week at most (`PlannedMeetingDue`). Pinned by `test_meeting_plans.py`.

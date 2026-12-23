@@ -54,6 +54,7 @@ vi.mock("@/hooks/useMaintenanceStatus", () => ({
 import { usePermissions } from "@/context/PermissionContext";
 
 const basePerms: PermissionContextType = {
+  isProjectManager: false,
   isTeamLeader: false,
   isItalianTL: false,
   isAlbanianTL: false,

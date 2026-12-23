@@ -15,6 +15,7 @@ vi.mock("../../services/tlScorecardService", () => ({
     clearOneOnOnePlans: vi.fn(),
     skipOneOnOne: vi.fn(),
     createMeeting: vi.fn(),
+    listMeetingPlans: vi.fn(),
   },
 }));
 vi.mock("@/services/userService", () => ({
@@ -97,6 +98,9 @@ describe("TeamTab 1-on-1 schedule", () => {
     (tlScorecardService.createMeeting as ReturnType<typeof vi.fn>).mockResolvedValue({});
     (tlScorecardService.skipOneOnOne as ReturnType<typeof vi.fn>).mockResolvedValue({});
     (tlScorecardService.clearOneOnOnePlans as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    (tlScorecardService.listMeetingPlans as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [],
+    });
   });
 
   it("shows the next date with its status, and Not set when there is no schedule", async () => {

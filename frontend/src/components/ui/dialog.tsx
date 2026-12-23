@@ -43,6 +43,8 @@ const dialogSizeVariants = cva("", {
       xl: "max-w-4xl", // 896px — multi-step wizards, tabular forms
       full: "max-w-[min(1100px,95vw)]", // command drawers
       panel: "max-w-[min(480px,100vw)]", // record detail side panel (side="right")
+      "panel-md": "max-w-[min(540px,100vw)]", // wide record/employee drawer (side="right")
+      "panel-lg": "max-w-[min(580px,100vw)]", // ledger/history drawer (side="right")
     },
   },
   defaultVariants: { size: "md" },

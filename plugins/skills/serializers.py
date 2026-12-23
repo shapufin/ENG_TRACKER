@@ -106,6 +106,13 @@ class UserSkillSerializer(serializers.ModelSerializer):
         source='last_updated_by.username', read_only=True, default=None
     )
 
+    def to_representation(self, instance):
+        result = super().to_representation(instance)
+        allowed = self.context.get('notes_visible_user_ids')
+        if allowed is not None and instance.user_id not in allowed:
+            result.pop('notes', None)
+        return result
+
     class Meta:
         model = UserSkill
         fields = [

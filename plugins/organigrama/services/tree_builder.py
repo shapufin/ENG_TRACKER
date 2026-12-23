@@ -56,6 +56,8 @@ def role_badge(profile: UserProfile) -> str:
         return "italian_tl"
     if "albanian_tl" in role_codes:
         return "albanian_tl"
+    if "project_manager" in role_codes:
+        return "project_manager"
     if "hr" in role_codes:
         return "hr"
     if profile.user.is_superuser or profile.user.is_staff:
@@ -158,6 +160,36 @@ def _assign_employees_to_techs(
     return {"tech_nodes": tech_nodes, "direct": direct}
 
 
+def _project_managers_by_line_manager(line_manager_ids: Set[int]) -> Dict[int, Dict[str, Any]]:
+    """Today's Project Manager of each Line Manager, in one query (spec 2026-11-23 §3.5).
+
+    The PM is shown on the Line Manager's node, not as a tree level: Managers stay
+    the roots and a Line Manager appears once.
+    """
+    from apps.users.models import PmLineManagerAssignment
+    from apps.users.services.pm_assignments import in_effect_q
+
+    rows = (
+        PmLineManagerAssignment.objects.filter(
+            in_effect_q(), line_manager_id__in=line_manager_ids, project_manager__is_active=True
+        )
+        .select_related("project_manager")
+    )
+    return {
+        row.line_manager_id: {
+            "id": row.project_manager_id,
+            "full_name": row.project_manager.get_full_name() or row.project_manager.username,
+        }
+        for row in rows
+    }
+
+
+def _line_manager_node(user: User, project_managers: Dict[int, Dict[str, Any]]) -> Dict[str, Any]:
+    node = _person_node(user, user.profile)
+    node["project_manager"] = project_managers.get(user.id)
+    return node
+
+
 def build_full_tree() -> Dict[str, Any]:
     """Build the full company tree (for admin/HR).
 
@@ -196,6 +228,7 @@ def build_full_tree() -> Dict[str, Any]:
     )
     al_id_set = {al.id for al in albanian_tls}
     al_by_id: Dict[int, User] = {al.id: al for al in albanian_tls}
+    project_managers = _project_managers_by_line_manager(al_id_set)
 
     # Query 3: all active employees reporting to any Line Manager or Manager
     employees = list(
@@ -254,7 +287,7 @@ def build_full_tree() -> Dict[str, Any]:
 
         for al_id in sorted(relevant_al_ids, key=lambda aid: al_by_id[aid].username):
             al_user = al_by_id[al_id]
-            al_node = _person_node(al_user, al_user.profile)
+            al_node = _line_manager_node(al_user, project_managers)
             total_nodes += 1
             attached_al_ids.add(al_id)
 
@@ -270,7 +303,7 @@ def build_full_tree() -> Dict[str, Any]:
     # Any Line Managers without a Manager
     unattached_als = [al for al in albanian_tls if al.id not in attached_al_ids]
     for al in sorted(unattached_als, key=lambda u: u.username):
-        al_node = _person_node(al, al.profile)
+        al_node = _line_manager_node(al, project_managers)
         total_nodes += 1
         emps = by_al_no_it.get(al.id, [])
         total_nodes += _attach_members(al_node, emps)

@@ -136,6 +136,16 @@ const meetingItems = (row: RecordRow): DetailItem[] => {
       visibility: "shared",
       sharedWith: m.counterparty_name ?? "the team",
     },
+    ...(m.pm_note?.trim()
+      ? [
+          {
+            label: "Note for your Project Manager",
+            text: m.pm_note,
+            visibility: "shared",
+            sharedWith: "your Project Manager",
+          } as DetailItem,
+        ]
+      : []),
     ...reference(m.reference_url),
     { label: "Attendees", node: attendeeList(m) },
     ...(m.notes_published_at

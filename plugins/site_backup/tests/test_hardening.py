@@ -165,3 +165,27 @@ class RestorePrivilegeConfirmationTests(_MediaMixin, TestCase):
         self.assertGreaterEqual(result['privilege_changes'], 1)
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.is_superuser)
+
+    def test_new_pm_pairing_skips_replacement_history_known_diff_noise(self):
+        from datetime import date
+        from django.core import serializers
+        from apps.users.models import PmLineManagerAssignment
+
+        pm = User.objects.create_user('sb_pm', password='x')
+        lm = User.objects.create_user('sb_lm', password='x')
+        row = PmLineManagerAssignment(
+            pk=99999,
+            project_manager=pm,
+            line_manager=lm,
+            effective_from=date(2026, 12, 1),
+            replacement_history_known=True,
+        )
+        deserialized = list(serializers.deserialize('json', serializers.serialize('json', [row])))
+        changes = restore_service.privilege_changes(
+            {'users.pmlinemanagerassignment': deserialized},
+            ['users.pmlinemanagerassignment'],
+        )
+        self.assertFalse(
+            any(c['field'] == 'replacement_history_known' for c in changes),
+            changes,
+        )

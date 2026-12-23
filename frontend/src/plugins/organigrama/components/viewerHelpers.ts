@@ -156,3 +156,7 @@ export function filterByAlbanianTl(roots: TreeNode[], tlId: number): TreeNode[] 
   };
   return roots.map(visit).filter((r): r is TreeNode => r !== null);
 }
+
+/** "PM: <name>" on a Line Manager node with a Project Manager today (spec 2026-11-23 §3.5). */
+export const pmSubtitle = (node: TreeNode): string | undefined =>
+  node.project_manager ? `PM: ${node.project_manager.full_name}` : undefined;

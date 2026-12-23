@@ -163,7 +163,7 @@ describe("MyRecordsPage", () => {
     expect(screen.getByText("Closed 01/02/2026")).toBeInTheDocument();
     openTab(/1-on-1/i);
     expect(
-      await screen.findByText("Summaries your team leader shares will appear here.")
+      await screen.findByText("Summaries your Line Manager shares will appear here.")
     ).toBeInTheDocument();
   });
 
@@ -203,5 +203,64 @@ describe("MyRecordsPage", () => {
     get.mockResolvedValue(FULL);
     fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
     expect(await screen.findByText("Improve testing")).toBeInTheDocument();
+  });
+
+  it("adds squad and Line Manager meeting tabs, newest first", async () => {
+    get.mockResolvedValue({
+      ...FULL,
+      team_meetings: [
+        {
+          id: 11,
+          occurred_on: "2026-04-02",
+          with_name: "Tina",
+          team_name: "Alpha squad",
+          summary: "Squad older",
+        },
+        {
+          id: 12,
+          occurred_on: "2026-05-02",
+          with_name: "Tina",
+          team_name: "Alpha squad",
+          summary: "Squad newer",
+        },
+      ],
+      manager_syncs: [
+        { id: 21, occurred_on: "2026-03-01", with_name: "Marco", summary: "Manager chat" },
+      ],
+    });
+    renderPage();
+    await screen.findByText("Improve testing");
+
+    openTab(/Squad meetings/i);
+    const squadSummaries = (await screen.findAllByText(/^Squad (newer|older)$/)).map(
+      (n) => n.textContent
+    );
+    expect(squadSummaries).toEqual(["Squad newer", "Squad older"]);
+    expect(screen.getAllByText(/Alpha squad/).length).toBeGreaterThan(0);
+
+    openTab(/Meetings with Line Managers/i);
+    expect(await screen.findByText("Manager chat")).toBeInTheDocument();
+  });
+
+  it("does not show the single empty state when only a squad meeting exists", async () => {
+    get.mockResolvedValue({
+      next_one_on_one: null,
+      one_on_ones: [],
+      pips: [],
+      epr_cycles: [],
+      team_meetings: [
+        {
+          id: 11,
+          occurred_on: "2026-04-02",
+          with_name: "Tina",
+          team_name: "Alpha squad",
+          summary: "Squad summary",
+        },
+      ],
+      manager_syncs: [],
+    });
+    renderPage();
+    expect(await screen.findByRole("tab", { name: /Squad meetings/i })).toBeInTheDocument();
+    expect(screen.queryByText("Nothing shared yet")).not.toBeInTheDocument();
   });
 });

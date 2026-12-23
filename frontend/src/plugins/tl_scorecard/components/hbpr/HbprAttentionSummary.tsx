@@ -40,7 +40,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       tone: "danger",
       count: n.cadence_overdue,
       title: "Cadence meetings overdue",
-      action: `Review ${plural(n.cadence_overdue, "team leader", "team leaders")}`,
+      action: `Review ${plural(n.cadence_overdue, "Line Manager", "Line Managers")}`,
       to: `/hbpr?view=leaders&year=${year}`,
     },
     {
@@ -49,7 +49,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       tone: "warning",
       count: n.cadence_due,
       title: "Cadence meetings due now",
-      action: `Review ${plural(n.cadence_due, "team leader", "team leaders")}`,
+      action: `Review ${plural(n.cadence_due, "Line Manager", "Line Managers")}`,
       to: `/hbpr?view=leaders&year=${year}`,
     },
     {
@@ -58,7 +58,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       tone: "warning",
       count: n.cadence_missing,
       title: "Cadence not set",
-      action: `Review ${plural(n.cadence_missing, "team leader", "team leaders")}`,
+      action: `Review ${plural(n.cadence_missing, "Line Manager", "Line Managers")}`,
       to: `/hbpr?view=leaders&year=${year}`,
     },
     {
@@ -114,7 +114,7 @@ export const HbprAttentionSummary: React.FC<HbprAttentionSummaryProps> = ({
           tone="success"
           icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
           label="Nothing needs your attention"
-          value="Cadence meetings and EPR logs are up to date for your assigned team leaders."
+          value="Cadence meetings and EPR logs are up to date for your assigned Line Managers."
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

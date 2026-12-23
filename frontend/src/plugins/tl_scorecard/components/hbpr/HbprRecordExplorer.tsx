@@ -218,7 +218,7 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All team leaders</SelectItem>
+              <SelectItem value={ALL}>All Line Managers</SelectItem>
               {leaders.map((leader) => (
                 <SelectItem key={leader.id} value={String(leader.id)}>
                   {leader.name}

@@ -75,6 +75,7 @@ vi.mock("../../services/tlScorecardService", () => ({
     cancelPIPRecord: vi.fn(),
     decidePromotionFlag: vi.fn(),
     createIdleStatusUpdate: vi.fn(),
+    getMyProjectManager: vi.fn(),
   },
 }));
 
@@ -209,6 +210,7 @@ beforeEach(() => {
   ]) {
     svc[name].mockResolvedValue({ data: {} });
   }
+  svc.getMyProjectManager.mockResolvedValue({ name: null });
 });
 
 describe("RecordsTab URL state", () => {
@@ -506,7 +508,7 @@ describe("RecordsTab state actions", () => {
     svc.listPIPRecords.mockResolvedValue([{ ...PIP, tl: 9 }]);
     renderTab("?tab=records&kind=pips");
     await screen.findByText("Pending approval");
-    openAction("PIP for Jane", "Return to team leader");
+    openAction("PIP for Jane", "Return to Line Manager");
     const submit = await screen.findByRole("button", { name: "Return PIP" });
     expect(submit).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Needs evidence" } });

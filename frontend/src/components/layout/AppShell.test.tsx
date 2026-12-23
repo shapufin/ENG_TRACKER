@@ -17,11 +17,15 @@ vi.mock("@/context/PermissionContext", () => ({
     isSuperuser: false,
     isCRAdmin: false,
     isCRUser: false,
+    isProjectManager: false,
   }),
 }));
 vi.mock("@/components/auth/MfaPromptModal", () => ({ MfaPromptModal: () => null }));
 vi.mock("@/hooks/useLogout", () => ({ useLogout: () => vi.fn() }));
 vi.mock("@/hooks/usePendingApprovalCount", () => ({ usePendingApprovalCount: () => 0 }));
+vi.mock("./hooks/usePmSidebarBadges", () => ({
+  usePmSidebarBadges: () => ({ pendingDecisionsCount: 0, awayTodayCount: 0 }),
+}));
 vi.mock("@/hooks/useSiteBranding", () => ({
   useSiteBranding: () => ({ data: { site_name: "Engineering Tracker" } }),
 }));

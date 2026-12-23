@@ -57,7 +57,10 @@ class BulkDeleteQueryTests(TestCase):
         # collector visits two more relations per deleted user (phone approval, item 90). Not a regression.
         # 2026-12-14: 212/user — SkillRatingConfirmation carries two SET_NULL User FKs
         # (user, confirmed_by), so the collector visits two more relations. Not a regression.
-        self.assertLessEqual((large - small) / 6, 216)
+        # 2026-11-24 / 2026-12-17: +5/user (~217/user) — PmLineManagerAssignment carries
+        # project_manager, line_manager (PROTECT) and assigned_by/ended_by (SET_NULL) User FKs
+        # (PM role, spec 2026-11-23 §3.2). Not a regression.
+        self.assertLessEqual((large - small) / 6, 221)
 
 
 class ProtectedUserDeleteTests(TestCase):

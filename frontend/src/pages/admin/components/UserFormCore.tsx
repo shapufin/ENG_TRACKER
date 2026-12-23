@@ -23,6 +23,7 @@ interface UserFormCoreForm {
   is_albanian_tl_role: boolean;
   is_cr_admin?: boolean;
   is_hbpr?: boolean;
+  is_project_manager?: boolean;
   mfa_required?: boolean;
   hire_date?: string;
 }
@@ -63,6 +64,7 @@ export const UserFormCore: React.FC<UserFormCoreProps> = ({
     form.is_italian_tl_role && "Manager",
     form.is_albanian_tl_role && "Line Manager",
     form.is_cr_admin && "CR Admin",
+    form.is_project_manager && "Project Manager",
   ].filter(Boolean) as string[];
   return (
     <>
@@ -143,6 +145,7 @@ export const UserFormCore: React.FC<UserFormCoreProps> = ({
           is_albanian_tl_role={form.is_albanian_tl_role}
           is_cr_admin={form.is_cr_admin}
           is_hbpr={form.is_hbpr}
+          is_project_manager={form.is_project_manager}
           hbprOnly={hbprMode}
           prefix={prefix}
           onChange={(key, value) => updateField(key, value)}

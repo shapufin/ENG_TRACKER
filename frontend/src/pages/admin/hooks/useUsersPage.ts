@@ -20,6 +20,7 @@ const TL_FILTERS: readonly TLFilter[] = [
   "hbpr",
   "hr",
   "cr_admin",
+  "project_manager",
 ];
 
 /** Local mirror of the control_room plugin's ControlRoomAccess fields
@@ -66,6 +67,7 @@ export const buildRolePayload = (form: {
   is_italian_tl_role: boolean;
   is_albanian_tl_role: boolean;
   is_cr_admin?: boolean;
+  is_project_manager?: boolean;
   unassign_removed_tl?: boolean;
 }) => ({
   ...(form.is_hbpr
@@ -89,6 +91,7 @@ export const buildRolePayload = (form: {
         form.is_albanian_tl_role && "albanian_tl",
         form.is_cr_admin && "cr_admin",
         form.is_hbpr && "hbpr",
+        form.is_project_manager && "project_manager",
       ]
   ).filter(Boolean) as string[],
 });
@@ -109,6 +112,7 @@ const emptyEditForm = {
   is_albanian_tl_role: false,
   is_cr_admin: false,
   is_hbpr: false,
+  is_project_manager: false,
   mfa_required: false,
   unassign_removed_tl: false,
   roles: [] as string[],
@@ -132,6 +136,7 @@ const emptyCreateForm = {
   is_albanian_tl_role: false,
   is_cr_admin: false,
   is_hbpr: false,
+  is_project_manager: false,
   roles: [] as string[],
 };
 
@@ -387,6 +392,7 @@ export const useUsersPage = () => {
       is_albanian_tl_role: profile.is_albanian_tl_role || roles.includes("albanian_tl"),
       is_cr_admin: profile.user.is_cr_admin || false,
       is_hbpr: roles.includes("hbpr"),
+      is_project_manager: roles.includes("project_manager"),
       mfa_required: profile.mfa_required ?? false,
       unassign_removed_tl: false,
       roles: roles,

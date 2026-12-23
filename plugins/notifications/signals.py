@@ -13,7 +13,7 @@ from .models import Notification, NotificationEventTypeConfig, NotificationPrefe
 from .push_service import send_push_notification
 from .types.base import REGISTRY
 # Importing types triggers __init_subclass__ registration of all types.
-from .types import own, period_finalized, team  # noqa: F401
+from .types import own, period_finalized, pm, team  # noqa: F401
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -136,6 +136,8 @@ def _dispatch_status_change(instance, entity_type, own_notification):
             'entity_type': entity_type,
             'resubmitted': True,
         })
+        if entity_type == 'leave':
+            pm.LineManagerLeaveSubmittedNotification().dispatch({'instance': instance, 'resubmitted': True})
     else:
         own_notification().dispatch({'instance': instance})
 
@@ -184,6 +186,7 @@ def leave_request_notification(sender, instance, created, **kwargs):
             'instance': instance,
             'entity_type': 'leave',
         })
+        pm.LineManagerLeaveSubmittedNotification().dispatch({'instance': instance})
     else:
         old_status = getattr(instance, '_old_status', None)
         if old_status and old_status != instance.status:

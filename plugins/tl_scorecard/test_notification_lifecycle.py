@@ -8,7 +8,7 @@ from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import Plugin
 from plugins.notifications.models import Notification
 from plugins.notifications.signals import _create_notification
-from plugins.notifications.types.base import REGISTRY
+from plugins.notifications.types.base import REGISTRY, NotificationType
 from plugins.notifications.viewsets import _event_type_catalogue
 
 from . import notification_types, signals
@@ -30,7 +30,13 @@ class ScorecardRegistryLifecycleTests(TestCase):
         signals.connect()
 
     def test_all_scorecard_types_are_registered_when_connected(self):
-        self.assertEqual(len(SCORECARD_EVENT_TYPES), 18)
+        # Every type the module defines, so a new one cannot be left out of ALL_TYPES.
+        defined = {
+            value.event_type for value in vars(notification_types).values()
+            if isinstance(value, type) and issubclass(value, NotificationType)
+            and value.__module__ == notification_types.__name__ and value.event_type
+        }
+        self.assertEqual(SCORECARD_EVENT_TYPES, defined)
         self.assertTrue(SCORECARD_EVENT_TYPES <= set(REGISTRY))
 
     def test_disconnect_removes_scorecard_types_from_registry_and_catalogue(self):

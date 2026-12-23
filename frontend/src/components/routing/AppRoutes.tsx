@@ -5,6 +5,7 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SuperuserRoute } from "@/components/auth/SuperuserRoute";
 import { CRUserGuard } from "@/components/auth/CRUserGuard";
 import { HbprRestrictedRoute } from "@/components/auth/HbprRestrictedRoute";
+import { PMRoute } from "@/components/auth/PMRoute";
 import { HomeRedirect } from "@/components/routing/HomeRedirect";
 import { AppShell } from "@/components/layout/AppShell";
 import { AdminShell } from "@/components/layout/AdminShell";
@@ -46,6 +47,24 @@ const HbprAssignmentsPage = React.lazy(() =>
   import("@/pages/admin/HbprAssignmentsPage").then((m) => ({
     default: m.HbprAssignmentsPage,
   }))
+);
+const PmAssignmentsPage = React.lazy(() =>
+  import("@/pages/admin/PmAssignmentsPage").then((m) => ({ default: m.PmAssignmentsPage }))
+);
+const PmLineManagersPage = React.lazy(() =>
+  import("@/pages/pm/PmLineManagersPage").then((m) => ({ default: m.PmLineManagersPage }))
+);
+const PmLineManagerDetailPage = React.lazy(() =>
+  import("@/pages/pm/PmLineManagerDetailPage").then((m) => ({ default: m.PmLineManagerDetailPage }))
+);
+const PmTeamAvailabilityPage = React.lazy(() =>
+  import("@/pages/pm/PmTeamAvailabilityPage").then((m) => ({ default: m.PmTeamAvailabilityPage }))
+);
+const PmLeaveQueuePage = React.lazy(() =>
+  import("@/pages/pm/PmLeaveQueuePage").then((m) => ({ default: m.PmLeaveQueuePage }))
+);
+const PmScorecardPage = React.lazy(() =>
+  import("@/pages/pm/PmScorecardPage").then((m) => ({ default: m.PmScorecardPage }))
 );
 const ResourceAccessPage = React.lazy(() =>
   import("@/pages/admin/ResourceAccessPage").then((m) => ({ default: m.ResourceAccessPage }))
@@ -200,6 +219,31 @@ export const AppRoutes: React.FC = () => {
                   ],
                 },
                 {
+                  element: <PMRoute />,
+                  children: [
+                    {
+                      path: "/pm/line-managers",
+                      element: withSuspense(<PmLineManagersPage />),
+                    },
+                    {
+                      path: "/pm/line-managers/:managerId",
+                      element: withSuspense(<PmLineManagerDetailPage />),
+                    },
+                    {
+                      path: "/pm/team-availability",
+                      element: withSuspense(<PmTeamAvailabilityPage />),
+                    },
+                    {
+                      path: "/pm/leave",
+                      element: withSuspense(<PmLeaveQueuePage />),
+                    },
+                    {
+                      path: "/pm/scorecard",
+                      element: withSuspense(<PmScorecardPage />),
+                    },
+                  ],
+                },
+                {
                   element: <HRRoute />,
                   children: [
                     { path: "/hr/reports", element: withSuspense(<HRReportsPage />) },
@@ -236,6 +280,10 @@ export const AppRoutes: React.FC = () => {
                 {
                   path: "/admin/hbpr-assignments",
                   element: withSuspense(<HbprAssignmentsPage />),
+                },
+                {
+                  path: "/admin/pm-assignments",
+                  element: withSuspense(<PmAssignmentsPage />),
                 },
                 {
                   path: "/admin/resource-access",

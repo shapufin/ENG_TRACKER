@@ -22,14 +22,14 @@ export const TABLE_HEAD_ROW_CLASS = "border-border/70 border-b";
  * utilities would survive and CSS source order, not the class attribute, decides.
  */
 export const TABLE_HEAD_CELL_CLASS =
-  "text-foreground px-4 py-3 text-left font-medium whitespace-nowrap";
+  "text-foreground px-4 py-2.5 text-left font-medium whitespace-nowrap";
 
 /**
  * Header cell for the selection checkbox: fixed width, no typography.
  * Never use `TABLE_HEAD_CELL_CLASS` here — its padding fights `w-10` and breaks
  * `DataTable.test.tsx`'s "select-all checks every row on the current page".
  */
-export const TABLE_HEAD_CELL_CHECKBOX_CLASS = "w-10 px-4 py-3 text-left font-medium";
+export const TABLE_HEAD_CELL_CHECKBOX_CLASS = "w-10 px-4 py-2.5 text-left font-medium";
 
 /** Body cell. */
 export const TABLE_BODY_CELL_CLASS = "px-4 py-2 align-middle";
@@ -59,7 +59,7 @@ export const TABLE_BODY_DIVIDER_CLASS = "divide-border/50 divide-y";
  * `cn("grid grid-cols-[...]", TABLE_HEAD_GRID_CLASS)`.
  */
 export const TABLE_HEAD_GRID_CLASS =
-  "border-border/70 text-foreground gap-4 border-b px-6 py-3 text-sm font-medium";
+  "border-border/70 text-foreground gap-4 border-b px-6 py-2.5 text-sm font-medium";
 
 /**
  * Actions column (DataTable column `id === "actions"`): right-aligned and sized

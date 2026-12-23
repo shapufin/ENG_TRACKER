@@ -33,6 +33,18 @@ const renderNav = (
   );
 
 describe("MobileBottomNav", () => {
+  it("labels an availability badge on mobile", () => {
+    const items = [
+      item("/dashboard", "Dashboard"),
+      item("/pm/team-availability", "Team availability"),
+      item("/calendar", "Calendar"),
+    ];
+    renderNav(items, {
+      pinnedPaths: items.map((entry) => entry.path),
+      badgeMap: { "/pm/team-availability": 3 },
+    });
+    expect(screen.getByLabelText("3 away today")).toBeInTheDocument();
+  });
   it("pins four daily pages plus More, only below md, and marks the current page", () => {
     const { container } = renderNav(employee);
 

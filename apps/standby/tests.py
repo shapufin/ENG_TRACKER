@@ -793,6 +793,80 @@ class StandbyLogExportTests(TestCase):
         body = _streaming_body(response)
         self.assertTrue(body.startswith('\ufeff'), 'CSV must start with UTF-8 BOM')
 
+    def test_export_filters_by_ids_within_scope(self):
+        """Passing ids returns only matching rows the caller is allowed to see."""
+        kept = StandbyLog.objects.create(
+            user=self.employee, date=date(2026, 6, 10), hours=4,
+            status='approved', description='sb-keep-by-id',
+        )
+        StandbyLog.objects.create(
+            user=self.employee, date=date(2026, 6, 11), hours=4,
+            status='pending', description='sb-drop-by-id',
+        )
+        other_row = StandbyLog.objects.create(
+            user=self.other, date=date(2026, 6, 12), hours=4,
+            status='approved', description='sb-other-secret',
+        )
+        self.client.force_authenticate(user=self.employee)
+        response = self.client.get(
+            '/api/standby/logs/export/',
+            {'ids': f'{kept.id},{other_row.id}', 'ignore_date_filter': 'true'},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = _streaming_body(response)
+        self.assertIn('sb-keep-by-id', body)
+        self.assertNotIn('sb-drop-by-id', body)
+        self.assertNotIn('sb-other-secret', body)
+
+    def test_export_rejects_invalid_ids_param(self):
+        self.client.force_authenticate(user=self.staff)
+        for bad in ('', 'abc', '1,-2', '1,,2', '²'):
+            r = self.client.get('/api/standby/logs/export/', {'ids': bad})
+            self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, bad)
+        too_many = ','.join(str(i) for i in range(1, 1002))
+        r = self.client.get('/api/standby/logs/export/', {'ids': too_many})
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_export_staff_ids_allows_other_user_and_deduplicates(self):
+        row = StandbyLog.objects.create(
+            user=self.other, date=date(2026, 6, 12), hours=4,
+            status='approved', description='sb-staff-visible-by-id',
+        )
+        self.client.force_authenticate(user=self.staff)
+        response = self.client.get(
+            '/api/standby/logs/export/',
+            {'ids': f'{row.id},{row.id}', 'ignore_date_filter': 'true'},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        lines = _streaming_body(response).strip().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertIn('sb-staff-visible-by-id', lines[1])
+
+    def test_export_post_filters_by_ids_within_scope_and_validates(self):
+        kept = StandbyLog.objects.create(
+            user=self.employee, date=date(2026, 6, 10), hours=4,
+            status='approved', description='sb-post-keep',
+        )
+        other_row = StandbyLog.objects.create(
+            user=self.other, date=date(2026, 6, 12), hours=4,
+            status='approved', description='sb-post-other',
+        )
+        self.client.force_authenticate(user=self.employee)
+        response = self.client.post(
+            '/api/standby/logs/export/?ignore_date_filter=true',
+            {'ids': [kept.id, other_row.id, kept.id]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        lines = _streaming_body(response).strip().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertIn('sb-post-keep', lines[1])
+        self.assertNotIn('sb-post-other', '\n'.join(lines))
+
+        for bad in ({}, {'ids': []}, {'ids': [True]}, {'ids': ['1']}, {'ids': [-1]}, {'ids': list(range(1, 1002))}):
+            r = self.client.post('/api/standby/logs/export/', bad, format='json')
+            self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, bad)
+
 
 class StandbyTLEditBlockTests(TestCase):
     def setUp(self):

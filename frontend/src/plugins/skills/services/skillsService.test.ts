@@ -91,6 +91,14 @@ describe("skillsService URL contracts", () => {
     expect(api.get).toHaveBeenCalledWith(`${BASE}/user-skills/`, { params: {} });
   });
 
+  it("requests the selected skills page for a user", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { results: [], count: 0 } } as any);
+    await userSkillService.list({ user_id: 9, page: 2 });
+    expect(api.get).toHaveBeenCalledWith(`${BASE}/user-skills/`, {
+      params: { user_id: "9", page: "2" },
+    });
+  });
+
   it("userSkillService.rate POSTs to /plugins/skills/user-skills/:id/rate/", async () => {
     vi.mocked(api.post).mockResolvedValue({ data: {} } as any);
     await userSkillService.rate(5, { level: 3 });

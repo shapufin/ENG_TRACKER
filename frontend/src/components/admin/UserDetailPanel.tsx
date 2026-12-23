@@ -547,6 +547,7 @@ const EditableRoles: React.FC<{
     is_albanian_tl_role: boolean;
     is_cr_admin: boolean;
     is_hbpr: boolean;
+    is_project_manager: boolean;
   };
   editing: boolean;
   onStart: () => void;
@@ -557,6 +558,7 @@ const EditableRoles: React.FC<{
     is_albanian_tl_role: boolean;
     is_cr_admin: boolean;
     is_hbpr: boolean;
+    is_project_manager: boolean;
   }) => void;
   isSaving?: boolean;
   canEdit: boolean;
@@ -615,6 +617,7 @@ const EditableRoles: React.FC<{
     draft.is_italian_tl_role && "Manager",
     draft.is_albanian_tl_role && "Line Manager",
     draft.is_cr_admin && "CR Admin",
+    draft.is_project_manager && "Project Manager",
   ].filter(Boolean) as string[];
 
   return (
@@ -662,6 +665,7 @@ const EditableRoles: React.FC<{
         is_albanian_tl_role={draft.is_albanian_tl_role}
         is_cr_admin={draft.is_cr_admin}
         is_hbpr={draft.is_hbpr}
+        is_project_manager={draft.is_project_manager}
         hbprOnly={hbprMode}
         prefix="drawer"
         onChange={(key, val) => setDraft((prev) => ({ ...prev, [key]: val }))}
@@ -745,6 +749,7 @@ export const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
         is_albanian_tl_role: boolean;
         is_cr_admin: boolean;
         is_hbpr: boolean;
+        is_project_manager: boolean;
       };
       const rolesPayload = (
         draftRoles.is_hbpr
@@ -755,6 +760,7 @@ export const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
               draftRoles.is_albanian_tl_role && "albanian_tl",
               draftRoles.is_cr_admin && "cr_admin",
               draftRoles.is_hbpr && "hbpr",
+              draftRoles.is_project_manager && "project_manager",
             ]
       ).filter(Boolean) as string[];
       onSaveField(userId, {
@@ -777,6 +783,7 @@ export const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
     is_albanian_tl_role: Boolean(profile.is_albanian_tl_role || roles.includes("albanian_tl")),
     is_cr_admin: Boolean(profile.user?.is_cr_admin || roles.includes("cr_admin")),
     is_hbpr: Boolean(roles.includes("hbpr")),
+    is_project_manager: roles.includes("project_manager"),
   };
 
   const currentLevels = Object.fromEntries(

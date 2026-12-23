@@ -548,7 +548,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
 
         allowed_fields = {
             'teams', 'techs', 'italian_tl', 'albanian_tl', 'is_hr',
-            'is_italian_tl_role', 'is_albanian_tl_role', 'is_hbpr',
+            'is_italian_tl_role', 'is_albanian_tl_role', 'is_hbpr', 'is_project_manager',
         }
         unknown_fields = sorted(set(data.keys()) - {'user_ids', 'unassign_removed_tl'} - allowed_fields)
         if unknown_fields:
@@ -607,7 +607,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
         else:
             tech_entries = None
 
-        for field in ('is_hr', 'is_italian_tl_role', 'is_albanian_tl_role', 'is_hbpr'):
+        for field in ('is_hr', 'is_italian_tl_role', 'is_albanian_tl_role', 'is_hbpr', 'is_project_manager'):
             if field in data and not isinstance(data[field], bool):
                 return Response(
                     {'error': f'{field} must be a boolean'},
@@ -658,6 +658,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
         from apps.permissions.services.role_service import (
             assign_role,
             find_blocked_hbpr_revocations_bulk,
+            find_blocked_pm_revocations_bulk,
             find_blocked_tl_revocations_bulk,
             revoke_role,
         )
@@ -665,6 +666,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
         with transaction.atomic():
             profiles = list(
                 UserProfile.objects.filter(user_id__in=user_ids).select_related('user')
+                .order_by('user_id').select_for_update(no_key=True, of=('self',))
             )
             found_ids = {profile.user_id for profile in profiles}
             missing_ids = sorted(set(user_ids) - found_ids)
@@ -739,6 +741,33 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
                             'assignment depends on it: ' + summary
                         ),
                         'blocked_revocations': blocked_hbpr,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Same pre-check for open Project Manager pairings.
+            pm_new_state = {}
+            if data.get('is_project_manager') is False:
+                pm_new_state['project_manager'] = False
+            if data.get('is_albanian_tl_role') is False:
+                pm_new_state['albanian_tl'] = False
+            blocked_pm = (
+                find_blocked_pm_revocations_bulk([profile.user for profile in profiles], pm_new_state)
+                if pm_new_state
+                else []
+            )
+            if blocked_pm:
+                summary = '; '.join(
+                    f"{b['username']} ({b['role']}): {b['assignment_count']} open Project Manager pairing(s)"
+                    for b in blocked_pm
+                )
+                return Response(
+                    {
+                        'error': (
+                            'Cannot revoke role while an open Project Manager pairing '
+                            'depends on it: ' + summary
+                        ),
+                        'blocked_revocations': blocked_pm,
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
@@ -841,6 +870,11 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
                         assign_role(profile.user, 'hbpr')
                     elif hbpr_role_exists:
                         revoke_role(profile.user, 'hbpr')
+                if 'is_project_manager' in data:
+                    if data['is_project_manager']:
+                        assign_role(profile.user, 'project_manager')
+                    else:
+                        revoke_role(profile.user, 'project_manager')
 
         return Response({
             'detail': f'Successfully updated {len(profiles)} users.',
@@ -1135,6 +1169,11 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
         hbpr_refusal = hbpr_revocation_refusal(user, data)
         if hbpr_refusal:
             return Response(hbpr_refusal, status=status.HTTP_400_BAD_REQUEST)
+        from .services.pm_assignments import pm_revocation_refusal
+
+        pm_refusal = pm_revocation_refusal(user, data)
+        if pm_refusal:
+            return Response(pm_refusal, status=status.HTTP_400_BAD_REQUEST)
 
         for leader_field in ('italian_tl', 'albanian_tl'):
             if leader_field in data:
@@ -1614,6 +1653,9 @@ class UserProfileViewSet(SuperuserPermissionMixin, StaffFilterMixin, viewsets.Mo
         if role == 'cr_admin':
             # flagless like hbpr: the UserRole grant is the only source.
             return queryset.filter(users_with_role_q('cr_admin', prefix='user__')).distinct()
+        if role == 'project_manager':
+            # flagless like hbpr: the UserRole grant is the only source.
+            return queryset.filter(users_with_role_q('project_manager', prefix='user__')).distinct()
         if role == 'no_tl':
             return queryset.filter(
                 ~users_with_role_q('italian_tl', prefix='user__')
@@ -1640,6 +1682,7 @@ class UserProfileViewSet(SuperuserPermissionMixin, StaffFilterMixin, viewsets.Mo
                 & ~users_with_role_q('hbpr', prefix='user__')
                 & ~users_with_role_q('hr', prefix='user__')
                 & ~users_with_role_q('cr_admin', prefix='user__')
+                & ~users_with_role_q('project_manager', prefix='user__')
             ).distinct()
         return queryset
 

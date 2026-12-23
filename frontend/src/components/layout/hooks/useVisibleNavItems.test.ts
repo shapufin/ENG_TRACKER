@@ -406,3 +406,71 @@ describe("useVisibleNavItems payroll gating", () => {
     expect(visible).toContain("Wage Assignment");
   });
 });
+
+describe("useVisibleNavItems project_manager gating", () => {
+  const pmPaths = ["/pm/line-managers", "/pm/team-availability", "/pm/scorecard"];
+
+  it("shows Management items including PM Scorecard when tl_scorecard plugin is active", () => {
+    const { result } = renderHook(() =>
+      useVisibleNavItems(
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        ["tl_scorecard"],
+        false,
+        true
+      )
+    );
+    const paths = result.current.map((item) => item.path);
+    expect(paths).toEqual(expect.arrayContaining(pmPaths));
+    expect(result.current.filter((i) => i.section === "management").map((i) => i.label)).toEqual([
+      "Line Managers",
+      "Team availability",
+      "PM Scorecard",
+    ]);
+  });
+
+  it("hides PM Scorecard when tl_scorecard plugin is inactive", () => {
+    const { result } = renderHook(() =>
+      useVisibleNavItems(false, false, false, true, false, false, false, false, [], false, true)
+    );
+    const paths = result.current.map((item) => item.path);
+    expect(paths).toContain("/pm/line-managers");
+    expect(paths).toContain("/pm/team-availability");
+    expect(paths).not.toContain("/pm/scorecard");
+  });
+
+  it("hides Management items for employees, TLs, HR, admins, and superusers without PM role", () => {
+    const cases: Array<[boolean, boolean, boolean, boolean, boolean]> = [
+      [false, false, false, true, false],
+      [false, false, true, true, false],
+      [false, true, false, false, false],
+      [true, false, false, false, false],
+      [true, true, true, true, true],
+    ];
+    for (const [isAdmin, isHR, isTL, isEmp, isSuper] of cases) {
+      const { result } = renderHook(() =>
+        useVisibleNavItems(
+          isAdmin,
+          isHR,
+          isTL,
+          isEmp,
+          isSuper,
+          false,
+          false,
+          false,
+          [],
+          false,
+          false
+        )
+      );
+      const paths = result.current.map((item) => item.path);
+      for (const path of pmPaths) expect(paths).not.toContain(path);
+    }
+  });
+});

@@ -213,7 +213,7 @@ describe("AdminSidebar", () => {
         />
       </MemoryRouter>
     );
-    const header = document.querySelector(".border-b.border-border\\/30");
+    const header = document.querySelector(".border-b.border-border\\/70");
     expect(header).toBeTruthy();
     expect(header?.className).toContain("flex-col");
     const buttonsDiv = header?.querySelector(".flex.items-center.gap-1");
@@ -258,7 +258,7 @@ describe("AdminSidebar palette trigger", () => {
 
   it("puts the search trigger in the header row, not as a separate bar", () => {
     renderTrigger(vi.fn());
-    const header = document.querySelector(".border-b.border-border\\/30");
+    const header = document.querySelector(".border-b.border-border\\/70");
     expect(header?.contains(screen.getByRole("button", { name: /search pages/i }))).toBe(true);
     expect(screen.queryByText("Search pages")).not.toBeInTheDocument();
   });

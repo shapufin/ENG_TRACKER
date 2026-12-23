@@ -504,18 +504,6 @@ class HbprMeetingChanged(NotificationType):
         return f'hbpr-meeting:{meeting.pk}:{meeting.updated_at.isoformat()}:user:{user.id}'
 
 
-# Every type this plugin registers. signals.connect()/disconnect() use it to
-# re-register and unregister the set as a unit (class bodies only run once per
-# process, so REGISTRY must be restored explicitly after a disable/enable cycle).
-ALL_TYPES = (
-    RecordShared, PipStarted, EprStageShared, PipAwaitingApproval, PipDecided,
-    PipClosed, FlagRaised, PromotionNominated, HbprCadenceEvidenceRecorded,
-    HbprEprEvidenceRecorded, HbprReviewDelivered, PromotionDecided,
-    HbprCadenceDue, HbprCadenceOverdue,
-    HbprAssignmentChanged, FlagResolved, EprStageCompleted, HbprMeetingChanged,
-)
-
-
 class OneOnOneDue(NotificationType):
     """One or more of a Line Manager's recurring 1-on-1s are due or overdue."""
     event_type = 'scorecard_one_on_one_due'
@@ -542,3 +530,44 @@ class OneOnOneDue(NotificationType):
     def dedupe_key(self, context, user):
         year, week, _ = context['today'].isocalendar()
         return f'one-on-one-due:{user.id}:{year}-{week}'
+
+
+class PlannedMeetingDue(NotificationType):
+    """A Line Manager's recurring squad or Manager meetings are due or overdue."""
+    event_type = 'scorecard_planned_meeting_due'
+    label = 'Squad and Manager meetings due'
+    description = (
+        'Sent to a Line Manager when a recurring squad meeting or Manager meeting is due or overdue, '
+        'at most once a week.'
+    )
+    category = 'team'
+    notification_type = 'info'
+    push_by_default = False
+    link = '/tl-scorecard?tab=team'
+
+    def recipients(self, context):
+        return User.objects.filter(id=context['leader_id'], is_active=True)
+
+    def title(self, context):
+        return 'Meetings due'
+
+    def message(self, context):
+        count = context['count']
+        return f'{count} planned meeting{"" if count == 1 else "s"} {"is" if count == 1 else "are"} due. Log or skip each one.'
+
+    def dedupe_key(self, context, user):
+        year, week, _ = context['today'].isocalendar()
+        return f'planned-meeting-due:{user.id}:{year}-{week}'
+
+
+# Every type this plugin registers. signals.connect()/disconnect() use it to
+# re-register and unregister the set as a unit (class bodies only run once per
+# process, so REGISTRY must be restored explicitly after a disable/enable cycle).
+ALL_TYPES = (
+    RecordShared, PipStarted, EprStageShared, PipAwaitingApproval, PipDecided,
+    PipClosed, FlagRaised, PromotionNominated, HbprCadenceEvidenceRecorded,
+    HbprEprEvidenceRecorded, HbprReviewDelivered, PromotionDecided,
+    HbprCadenceDue, HbprCadenceOverdue,
+    HbprAssignmentChanged, FlagResolved, EprStageCompleted, HbprMeetingChanged,
+    OneOnOneDue, PlannedMeetingDue,
+)

@@ -18,13 +18,17 @@ from .viewsets import (
     TLScorecardViewSet,
 )
 from .viewsets_hbpr import HbprViewSet
+from .viewsets_meeting_plans import MeetingPlanViewSet
 from .viewsets_my_records import MyRecordsViewSet
+from .viewsets_pm import PmScorecardViewSet
 
 router = DefaultRouter()
 router.register(r'hbpr', HbprViewSet, basename='tl-scorecard-hbpr')
+router.register(r'pm', PmScorecardViewSet, basename='tl-scorecard-pm')
 router.register(r'my-records', MyRecordsViewSet, basename='tl-scorecard-my-records')
 router.register(r'', TLScorecardViewSet, basename='tl-scorecard')
 router.register(r'meetings', MeetingViewSet, basename='tl-scorecard-meeting')
+router.register(r'meeting-plans', MeetingPlanViewSet, basename='tl-scorecard-meeting-plan')
 router.register(r'meeting-attendees', MeetingAttendeeViewSet, basename='tl-scorecard-meeting-attendee')
 router.register(r'idle-flags', IdleFlagViewSet, basename='tl-scorecard-idle-flag')
 router.register(r'idle-status-updates', IdleStatusUpdateViewSet, basename='tl-scorecard-idle-status-update')

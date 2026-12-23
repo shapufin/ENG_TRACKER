@@ -118,20 +118,21 @@ def count_request_days(request_type, start_date, end_date, holidays=None, is_hal
     return count_business_days(start_date, end_date)
 
 
-def leave_days_in_window(row, start=None, end=None):
+def leave_days_in_window(row, start=None, end=None, holidays=None):
     """Days of a ``values()`` row that fall inside ``[start, end]`` (either may be None).
 
     A request wholly inside the window keeps its frozen count (so totals match what balances moved);
     one that runs past it counts only its days inside, so a request crossing a month or year boundary is
-    reported in both periods and the periods add up to the request's days.
+    reported in both periods and the periods add up to the request's days. ``holidays`` may be a
+    preloaded set covering the window to avoid a query for each recalculated vacation row.
     """
     first = max(row['start_date'], start) if start else row['start_date']
     last = min(row['end_date'], end) if end else row['end_date']
     if (first, last) == (row['start_date'], row['end_date']):
-        return counted_days(row)
+        return counted_days(row, holidays=holidays)
     if last < first:
         return 0
-    return plain_days(count_request_days(row['request_type'], first, last))
+    return plain_days(count_request_days(row['request_type'], first, last, holidays=holidays))
 
 
 def leave_days_by_period(row, unit='month', start=None, end=None):

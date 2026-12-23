@@ -80,7 +80,7 @@ describe("Sidebar", () => {
       />
     );
     // The header border-b div is the first child of the aside.
-    const header = document.querySelector(".border-b.border-border\\/30");
+    const header = document.querySelector(".border-b.border-border\\/70");
     expect(header).toBeTruthy();
     expect(header?.className).toContain("flex-col");
     // The buttons container (flex items-center gap-1) must also be flex-col
