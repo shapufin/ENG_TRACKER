@@ -150,8 +150,8 @@ class DashboardWidgetViewSet(viewsets.ReadOnlyModelViewSet):
                     UserProfile.objects.filter(teams=team).values_list('user_id', flat=True)
                 )
 
-        # The viewer is never part of their own roster (item 93): their leave cannot be
-        # self-approved and their own requests live on their own pages.
+        # The viewer is never part of their own roster (item 93): a leader never
+        # scores their own decision, and their own requests live on their own pages.
         team_member_ids.discard(user.id)
 
         logger.debug(f"[TL Dashboard] final_member_ids={team_member_ids}")

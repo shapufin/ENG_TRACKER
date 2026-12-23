@@ -11,7 +11,6 @@ import { useTicketKPITeamManagement } from "./hooks/useTicketKPITeamManagement";
 import { TicketKPITeamControls } from "../components/TicketKPITeamControls";
 import { TicketKPITeamStats } from "../components/TicketKPITeamStats";
 import { TicketKPITeamBatchesTable } from "../components/TicketKPITeamBatchesTable";
-import { AutoMatchReview } from "../components/links/AutoMatchReview";
 import { formatMonthLabel } from "@/lib/monthOptions";
 
 export const TicketKPITeamManagementPage: React.FC = () => {
@@ -21,11 +20,7 @@ export const TicketKPITeamManagementPage: React.FC = () => {
   const canOpen = isTeamLeader || isAdmin;
   const {
     selectedMonth,
-    changeMonth,
-    reviewStatus,
-    changeReviewStatus,
-    search,
-    changeSearch,
+    setSelectedMonth,
     batchToDelete,
     setBatchToDelete,
     rows,
@@ -65,27 +60,25 @@ export const TicketKPITeamManagementPage: React.FC = () => {
       subtitle="Review and manage your team members' ticket imports."
     >
       <div className="space-y-6">
-        <AutoMatchReview />
+        <TicketKPITeamControls selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} />
         <TicketKPITeamStats
           totalRecords={stats.totalRecords}
           uniqueUsers={stats.uniqueUsers}
           uniqueMonths={stats.uniqueMonths}
         />
-        {selectedBatchIds.length > 0 && (
-          <BulkActionBar
-            selectedCount={selectedBatchIds.length}
-            onClear={() => setRowSelection({})}
-            entityName="imports"
-            actions={[
-              {
-                label: bulkReviewMutation.isPending ? "Reviewing..." : "Review Selected",
-                icon: CheckCircle2,
-                onClick: () => bulkReviewMutation.mutate(selectedBatchIds),
-                disabled: bulkReviewMutation.isPending,
-              },
-            ]}
-          />
-        )}
+        <BulkActionBar
+          selectedCount={selectedBatchIds.length}
+          onClear={() => setRowSelection({})}
+          entityName="imports"
+          actions={[
+            {
+              label: bulkReviewMutation.isPending ? "Reviewing..." : "Review Selected",
+              icon: CheckCircle2,
+              onClick: () => bulkReviewMutation.mutate(selectedBatchIds),
+              disabled: bulkReviewMutation.isPending,
+            },
+          ]}
+        />
         <TicketKPITeamBatchesTable
           rows={rows}
           isLoading={isLoading}
@@ -95,18 +88,7 @@ export const TicketKPITeamManagementPage: React.FC = () => {
           // An admin takes back any review; a leader only their own (the server checks too).
           canUnreview={(b) => isAdmin || (b.reviewed_by != null && b.reviewed_by === user?.id)}
           rowSelection={rowSelection}
-          rowSelectionDisabled={bulkReviewMutation.isPending}
           onRowSelectionChange={setRowSelection}
-          toolbarActions={
-            <TicketKPITeamControls
-              selectedMonth={selectedMonth}
-              onMonthChange={changeMonth}
-              reviewStatus={reviewStatus}
-              onReviewStatusChange={changeReviewStatus}
-              search={search}
-              onSearchChange={changeSearch}
-            />
-          }
         />
       </div>
 

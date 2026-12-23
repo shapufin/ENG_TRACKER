@@ -18,8 +18,7 @@ export const useOvertimeColumns = (
   onEdit: (log: OvertimeLog) => void,
   onDelete: (id: number) => void,
   isAdmin = false,
-  isSuperuser = false,
-  onView?: (log: OvertimeLog) => void
+  isSuperuser = false
 ): AppColumnDef<OvertimeLog>[] =>
   useMemo(
     () => [
@@ -111,7 +110,6 @@ export const useOvertimeColumns = (
           onReject,
           onEdit,
           onDelete,
-          onView,
           canEdit: (row) => isAdmin || !isPastMonth(row.date),
           canDelete: (row) => isSuperuser || row.status === "pending" || !isPastMonth(row.date),
         }),
@@ -119,15 +117,5 @@ export const useOvertimeColumns = (
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
-    [
-      canViewTeamData,
-      canApprove,
-      onApprove,
-      onReject,
-      onEdit,
-      onDelete,
-      isAdmin,
-      isSuperuser,
-      onView,
-    ]
+    [canViewTeamData, canApprove, onApprove, onReject, onEdit, onDelete, isAdmin, isSuperuser]
   );

@@ -14,7 +14,10 @@ describe("TeamOverviewCard", () => {
       />
     );
 
-    expect(screen.getByText("Teams")).toBeInTheDocument();
+    expect(screen.getByText("Team members")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("Across 2 teams")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Team members/i })).not.toBeInTheDocument();
     expect(screen.getByText("Vacation Left")).toBeInTheDocument();
 
     // Converged stat values: tabular-nums so digits align.

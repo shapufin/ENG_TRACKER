@@ -56,29 +56,18 @@ export const PersonalDashboardView: React.FC<PersonalDashboardViewProps> = ({
   onWeekOffsetChange,
 }) => (
   <div className="flex flex-col gap-8">
-    <PhoneDashboardHero
-      user={user}
-      personalOvertimeHours={personalOvertimeHours}
-      personalStandbyHours={personalStandbyHours}
-      pendingCount={personalPendingItems?.length ?? 0}
-    />
+    <PhoneDashboardHero user={user} pendingCount={personalPendingItems?.length ?? 0} />
 
     <DashboardQuickActions />
 
     <PersonalDashboardStats
-      user={user}
       personalOvertimeHours={personalOvertimeHours}
       personalStandbyHours={personalStandbyHours}
       vacationBalanceDays={vacationBalanceDays}
     />
 
-    {/* Hero widget first at full width: the gauge + 3-tile row needs the
-        room — at half width the tiles crush to ~100px and labels collide
-        with their icon wells. */}
     <PersonalDashboardProgressCard
-      personalOvertimeHours={personalOvertimeHours}
       leaveProgress={leaveProgress}
-      personalStandbyHours={personalStandbyHours}
       pendingLeaveDays={pendingLeaveDays}
       weekOvertimeLogs={weekOvertimeLogs}
       weekStandbyLogs={weekStandbyLogs}

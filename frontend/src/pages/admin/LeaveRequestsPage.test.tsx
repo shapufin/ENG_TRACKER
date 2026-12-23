@@ -89,25 +89,27 @@ it("shows complete leave KPIs and keeps them in sync with the page filters", asy
     </QueryClientProvider>
   );
 
-  const kpis = within(await screen.findByRole("region", { name: "Leave summary metrics" }));
+  const kpis = within(await screen.findByRole("region", { name: "Leave request totals" }));
   expect(kpis.getByRole("button", { name: /^Total requests/, pressed: true })).toBeInstanceOf(
     HTMLButtonElement
   );
   expect(kpis.getByText("120")).toBeInTheDocument();
-  expect(kpis.getByRole("button", { name: /90\s*Vac/i })).toBeInTheDocument();
-  expect(kpis.getByRole("button", { name: /21\s*Sick/i })).toBeInTheDocument();
-  expect(kpis.getByRole("button", { name: /9\s*Rec/i })).toBeInTheDocument();
+  expect(
+    kpis.getByText("By type: Vacation 90 · Sick Leave 21 · Recovery Holiday 9")
+  ).toBeInTheDocument();
+  const pending = kpis.getByRole("button", { name: "Pending 7", pressed: false });
+  expect(kpis.getByRole("button", { name: "Approved 100", pressed: false })).toBeInTheDocument();
+  expect(kpis.getByRole("button", { name: "Rejected 13", pressed: false })).toBeInTheDocument();
 
-  const pending = kpis.getByRole("button", { name: /^Pending review/i, pressed: false });
   fireEvent.click(pending);
   await waitFor(() =>
     expect(fetchRequests).toHaveBeenLastCalledWith({ page: 1, page_size: 50, status: "pending" })
   );
-  expect(kpis.getByRole("button", { name: /^Pending review/i, pressed: true })).toBeInTheDocument();
-  await screen.findByRole("button", { name: /All Requests\s*7/i });
+  expect(kpis.getByRole("button", { name: "Pending 7", pressed: true })).toBeInTheDocument();
+  await screen.findByRole("button", { name: "All Requests (7)" });
   expect(kpis.getByText("120")).toBeInTheDocument();
 
-  fireEvent.click(kpis.getByRole("button", { name: /90\s*Vac/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Vacation" }));
   await waitFor(() =>
     expect(fetchRequests).toHaveBeenLastCalledWith({
       page: 1,
@@ -116,10 +118,11 @@ it("shows complete leave KPIs and keeps them in sync with the page filters", asy
       request_type: "vacation",
     })
   );
+  expect(await kpis.findByRole("button", { name: "Pending 3", pressed: true })).toBeInTheDocument();
+  expect(kpis.getByText("90")).toBeInTheDocument();
   expect(
-    await kpis.findByRole("button", { name: /^Pending review.*3/i, pressed: true })
+    kpis.getByText("By type: Vacation 90 · Sick Leave 0 · Recovery Holiday 0")
   ).toBeInTheDocument();
-  expect(kpis.getAllByText("90").length).toBeGreaterThanOrEqual(1);
 
   expect(screen.getByLabelText("Current query string")).toHaveTextContent(
     "?source=dashboard&status=pending"
@@ -130,13 +133,12 @@ it("shows complete leave KPIs and keeps them in sync with the page filters", asy
     expect(fetchRequests).toHaveBeenLastCalledWith({
       page: 1,
       page_size: 50,
+      request_type: "vacation",
     })
   );
   expect(screen.getByLabelText("Current query string").textContent).toBe("?source=dashboard");
   expect(kpis.getByRole("button", { name: /^Total requests/, pressed: true })).toBeInTheDocument();
-  expect(
-    kpis.getByRole("button", { name: /^Pending review/i, pressed: false })
-  ).toBeInTheDocument();
+  expect(kpis.getByRole("button", { name: "Pending 3", pressed: false })).toBeInTheDocument();
 });
 
 const employee: AdminLeaveUserSummary = {
@@ -210,11 +212,17 @@ function renderEmployeePage({ paginated = false } = {}) {
   };
 }
 
-it("shows employee totals and current balances before a date range is selected", async () => {
+it("explains employee totals and current balances before a date range is selected", async () => {
   renderEmployeePage();
-  expect(await screen.findByText("Nora Example")).toBeInTheDocument();
-  expect(screen.getByText("9d left")).toBeInTheDocument();
-  expect(screen.getByText("1d reserved")).toBeInTheDocument();
+  expect(
+    await screen.findByText(
+      /used and reserved totals include all counted days of requests that match the filters/i
+    )
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/vacation balance shows the days currently available/i)
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/the range total counts only/i)).not.toBeInTheDocument();
 });
 
 it.each(["approve", "reject"] as const)(
@@ -226,7 +234,7 @@ it.each(["approve", "reject"] as const)(
       throw Object.assign(new AxiosError("Request status changed"), { response: { status: 409 } });
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Review leave for Nora Example" }));
+    fireEvent.click(await screen.findByRole("button", { name: "View Vacations for Nora Example" }));
     const action = await screen.findByRole("button", {
       name: new RegExp(`^${decision} leave from`, "i"),
     });
@@ -237,10 +245,10 @@ it.each(["approve", "reject"] as const)(
 
     fireEvent.click(action);
     if (decision === "reject") {
-      fireEvent.change(screen.getByPlaceholderText(/Rejection reason/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Reason for rejection/), {
         target: { value: "Shift coverage" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Confirm Reject" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reject Request" }));
     }
 
     await waitFor(() => expect(action).not.toBeInTheDocument());
@@ -262,7 +270,7 @@ it("keeps By Employee on page 2 when approving a request from the employee modal
 
   await screen.findByText(/Page 1 of 2/);
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Review leave for Nora Example" }));
+  fireEvent.click(await screen.findByRole("button", { name: "View Vacations for Nora Example" }));
   const approve = await screen.findByRole("button", { name: /^Approve leave from/ });
   fireEvent.click(approve);
 
@@ -294,14 +302,14 @@ it("starts each view on page 1 when switching from the other view's later page",
   fetchSummaries.mockResolvedValue({ count: 51, next: null, previous: null, results: [employee] });
   renderPaginationPage();
 
-  fireEvent.click(await screen.findByRole("button", { name: /All Requests\s*201/i }));
+  fireEvent.click(await screen.findByRole("button", { name: "All Requests (201)" }));
   fireEvent.click(screen.getByRole("button", { name: "Last page" }));
   await waitFor(() => expect(fetchRequests).toHaveBeenLastCalledWith({ page: 5, page_size: 50 }));
-  fireEvent.click(screen.getByRole("button", { name: /All Requests\s*201/i, pressed: true }));
+  fireEvent.click(screen.getByRole("button", { name: "All Requests (201)", pressed: true }));
   expect(screen.getByText(/Page 5 of 5/)).toBeInTheDocument();
 
   const summariesBeforeSwitch = fetchSummaries.mock.calls.length;
-  fireEvent.click(screen.getByRole("button", { name: /By Employee/i }));
+  fireEvent.click(screen.getByRole("button", { name: "By Employee" }));
   await waitFor(() =>
     expect(fetchSummaries.mock.calls.slice(summariesBeforeSwitch)).toEqual([
       [{ page: 1, page_size: 50 }],
@@ -311,11 +319,11 @@ it("starts each view on page 1 when switching from the other view's later page",
 
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => expect(fetchSummaries).toHaveBeenLastCalledWith({ page: 2, page_size: 50 }));
-  fireEvent.click(screen.getByRole("button", { name: /By Employee/i, pressed: true }));
+  fireEvent.click(screen.getByRole("button", { name: "By Employee", pressed: true }));
   expect(screen.getByText(/Page 2 of 2/)).toBeInTheDocument();
 
   const requestsBeforeSwitch = fetchRequests.mock.calls.length;
-  fireEvent.click(screen.getByRole("button", { name: /All Requests\s*201/i }));
+  fireEvent.click(screen.getByRole("button", { name: "All Requests (201)" }));
   await waitFor(() =>
     expect(fetchRequests.mock.calls.slice(requestsBeforeSwitch)).toEqual([
       [{ page: 1, page_size: 50 }],
@@ -354,7 +362,9 @@ it("recovers from a page-2 summary 404 without committing an error card", async 
     ])
   );
   expect(await screen.findByText(/Page 1 of 2/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Review leave for Nora Example" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "View Vacations for Nora Example" })
+  ).toBeInTheDocument();
   expect(errorCardCommits).not.toHaveBeenCalled();
 });
 

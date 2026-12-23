@@ -26,8 +26,6 @@ interface FormDialogProps {
   size?: DialogSize;
   /** Phone bottom sheet (thumb reach). Off by default so other forms stay centred. */
   mobileSheet?: boolean;
-  /** Optional extra footer actions rendered before the primary Save button. */
-  extraFooterActions?: React.ReactNode;
 }
 
 export const FormDialog: React.FC<FormDialogProps> = ({
@@ -42,7 +40,6 @@ export const FormDialog: React.FC<FormDialogProps> = ({
   submitDisabled = false,
   size = "lg",
   mobileSheet = false,
-  extraFooterActions,
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent
@@ -66,7 +63,6 @@ export const FormDialog: React.FC<FormDialogProps> = ({
           >
             Cancel
           </Button>
-          {extraFooterActions}
           <Button type="submit" disabled={isSubmitting || submitDisabled}>
             {isSubmitting ? "Saving..." : submitLabel}
           </Button>

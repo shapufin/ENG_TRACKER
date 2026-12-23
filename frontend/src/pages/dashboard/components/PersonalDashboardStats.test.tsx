@@ -3,10 +3,9 @@ import { render, screen } from "@testing-library/react";
 import { PersonalDashboardStats } from "./PersonalDashboardStats";
 
 describe("PersonalDashboardStats", () => {
-  it("uses shared StatCard surfaces and tabular numeric values", () => {
+  it("shows scoped personal metrics without a System Status card", () => {
     const { container } = render(
       <PersonalDashboardStats
-        user={{ username: "alice" } as never}
         personalOvertimeHours={4.5}
         personalStandbyHours={2}
         vacationBalanceDays={3}
@@ -14,30 +13,34 @@ describe("PersonalDashboardStats", () => {
     );
 
     expect(screen.getByText("Overtime Hours")).toBeInTheDocument();
+    expect(screen.getAllByText("This period")).toHaveLength(2);
+    expect(screen.queryByText("System Status")).not.toBeInTheDocument();
+    expect(screen.queryByText("alice")).not.toBeInTheDocument();
     expect(container.querySelectorAll(".tabular-nums").length).toBeGreaterThanOrEqual(3);
     expect(container.querySelector(".bg-linear-to-br")).toBeNull();
     expect(container.querySelector('[class*="bg-card/50"]')).toBeNull();
   });
 
-  it("truncates a long username instead of overflowing the System Status card", () => {
+  it("lays three summary cards out without an orphan card on phones", () => {
     render(
       <PersonalDashboardStats
-        user={{ username: "e2e_employee_a_with_a_very_long_name" } as never}
         personalOvertimeHours={0}
         personalStandbyHours={0}
         vacationBalanceDays={0}
       />
     );
 
-    const name = screen.getByText("e2e_employee_a_with_a_very_long_name");
-    expect(name).toHaveClass("truncate");
-    expect(name).toHaveAttribute("title", "e2e_employee_a_with_a_very_long_name");
+    const grid = document.body.querySelector(".grid.grid-cols-2");
+    expect(grid).not.toBeNull();
+    const classNames = grid?.getAttribute("class") ?? "";
+    expect(classNames).toContain("sm:grid-cols-3");
+    expect(classNames).not.toContain("lg:grid-cols-4");
+    expect(screen.queryByText("System Status")).not.toBeInTheDocument();
   });
 
-  it("lays the four cards out as a 2x2 grid on phones", () => {
+  it("keeps only the three period summary cards", () => {
     const { container } = render(
       <PersonalDashboardStats
-        user={{ username: "alice" } as never}
         personalOvertimeHours={0}
         personalStandbyHours={0}
         vacationBalanceDays={0}
@@ -45,14 +48,14 @@ describe("PersonalDashboardStats", () => {
     );
 
     const grid = container.firstElementChild;
-    expect(grid).toHaveClass("grid-cols-2", "lg:grid-cols-4");
-    expect(grid).not.toHaveClass("sm:grid-cols-2");
+    expect(grid).toHaveClass("grid-cols-2", "sm:grid-cols-3");
+    expect(grid).not.toHaveClass("lg:grid-cols-4");
+    expect(container.querySelectorAll('[data-testid="stat-card-footer"]')).toHaveLength(3);
   });
 
   it("renders footer strips with real tracked values", () => {
     const { container } = render(
       <PersonalDashboardStats
-        user={{ username: "alice" } as never}
         personalOvertimeHours={4.5}
         personalStandbyHours={2}
         vacationBalanceDays={3}

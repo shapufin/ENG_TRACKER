@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from "react";
+import React from "react";
 import { useOvertimeQueries } from "@/hooks/useOvertimeQueries";
 import { overtimeService } from "@/services/overtimeService";
 import { Button } from "@/components/ui/button";
@@ -22,9 +22,6 @@ import { HoursLogDataTable } from "@/pages/hours_logs/components/HoursLogDataTab
 import { DateRangeHistoryButton } from "@/pages/hours_logs/components/DateRangeHistoryButton";
 import { HoursLogBulkActionBar } from "@/pages/hours_logs/components/HoursLogDialogs";
 import { HoursLogConfirmDialogs } from "@/pages/hours_logs/components/HoursLogConfirmDialogs";
-import { HoursLogKpiStrip } from "@/pages/hours_logs/components/HoursLogKpiStrip";
-import { useHoursLogWorkspace } from "@/pages/hours_logs/components/useHoursLogWorkspace";
-import { buildHoursLogDayGroups } from "@/pages/hours_logs/components/hoursLogDayGroups";
 import { useOvertimeHoursPreview, previewNote } from "./hooks/useOvertimeHoursPreview";
 
 const OVERTIME_CARD = {
@@ -80,26 +77,8 @@ export const OvertimePage: React.FC = () => {
     setCustomDateRange,
     openDelete,
     handleRejectClick,
-    markAddAnother,
-    clearAddAnother,
     queryCallbacks,
-  } = useHoursLogPageSetup({
-    setFormOpen,
-    resetForm,
-    onAddAnotherReset: () => {
-      setForm((prev) => ({
-        ...prev,
-        client: "",
-        start_time: "",
-        end_time: "",
-        hours: "",
-        description: "",
-        evidence: "",
-        ticket_references: [],
-      }));
-      setFormErrors({});
-    },
-  });
+  } = useHoursLogPageSetup({ setFormOpen, resetForm });
 
   const {
     logs,
@@ -140,106 +119,18 @@ export const OvertimePage: React.FC = () => {
     isAdmin,
     updateMutation,
     createMutation,
-    onValidationFail: clearAddAnother,
   });
-
-  const { mutate: approveMutate } = approveMutation;
-  const handleApprove = useCallback((id: number) => approveMutate(id), [approveMutate]);
 
   const columns = useOvertimeColumns(
     canViewTeamData,
     canApprove,
-    handleApprove,
+    (id) => approveMutation.mutate(id),
     handleRejectClick,
     openEdit,
     openDelete,
     isAdmin,
-    isSuperuser,
-    detail.openRecord
+    isSuperuser
   );
-
-  const clearSelection = useCallback(() => setRowSelection({}), [setRowSelection]);
-  const clientNameMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of clients ?? []) map.set(String(c.id), c.name);
-    for (const l of logs ?? []) {
-      const k = String(l.client ?? "unknown");
-      if (!map.has(k)) map.set(k, l.client_name || "Unknown");
-    }
-    return map;
-  }, [clients, logs]);
-
-  const workspace = useHoursLogWorkspace<OvertimeLog>({
-    logs: logs ?? [],
-    getHours: useCallback((r: OvertimeLog) => Number(r.hours) || 0, []),
-    getDate: useCallback((r: OvertimeLog) => r.date, []),
-    getStatus: useCallback((r: OvertimeLog) => r.status, []),
-    getPayrollCode: useCallback(
-      (r: OvertimeLog) =>
-        r.is_carried_over ? "next_month" : r.requested_period_label ? "same_month" : "unassigned",
-      []
-    ),
-    getFacetKey: useCallback((r: OvertimeLog) => String(r.client ?? "unknown"), []),
-    getFacetLabel: useCallback(
-      (k: string, r?: OvertimeLog) => r?.client_name || clientNameMap.get(k) || "Unknown",
-      [clientNameMap]
-    ),
-    matchesSearch: useCallback(
-      (r: OvertimeLog, q: string) =>
-        [
-          r.client_name,
-          ...(r.ticket_references ?? []),
-          r.description,
-          r.user_full_name,
-          r.user_name,
-        ]
-          .filter(Boolean)
-          .some((val) => String(val).toLowerCase().includes(q)),
-      []
-    ),
-    onScopeReset: clearSelection,
-  });
-
-  // Prune selection to IDs still present in filteredLogs after refetch.
-  useEffect(() => {
-    if (typeof setRowSelection !== "function") return;
-    const validIds = new Set(workspace.filteredLogs.map((l) => String(l.id)));
-    setRowSelection((prev) => {
-      const keys = Object.keys(prev ?? {});
-      if (keys.every((k) => validIds.has(k))) return prev;
-      const next: Record<string, true> = {};
-      for (const k of keys) if (validIds.has(k) && prev[k]) next[k] = true;
-      return next;
-    });
-  }, [workspace.filteredLogs, setRowSelection]);
-
-  const groupedCount = useMemo(
-    () =>
-      buildHoursLogDayGroups(workspace.filteredLogs, {
-        getId: (r) => r.id,
-        getDate: (r) => r.date,
-        getUserId: (r) => r.user ?? "me",
-        getHours: (r) => Number(r.hours) || 0,
-        getStatus: (r) => r.status,
-      }).length,
-    [workspace.filteredLogs]
-  );
-
-  const clientFacetOptions = useMemo(
-    () =>
-      Array.from(clientNameMap.entries())
-        .map(([value, label]) => ({ value, label }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    [clientNameMap]
-  );
-
-  const selectedIds = useMemo(() => {
-    const valid = new Set(workspace.filteredLogs.map((l) => l.id));
-    return Object.keys(rowSelection)
-      .filter((k) => rowSelection[k])
-      .map(Number)
-      .filter((id) => valid.has(id));
-  }, [rowSelection, workspace.filteredLogs]);
 
   if (isLoading) return <LoadingCard rows={4} className="min-h-[300px]" />;
   if (!logs)
@@ -250,29 +141,37 @@ export const OvertimePage: React.FC = () => {
       />
     );
 
-  const blockLabel = `${logs.length} loaded ${logs.length === 1 ? "block" : "blocks"}`;
-  const nightWeekendCount = logs.filter((l) => {
-    const d = new Date(l.date + "T00:00:00").getDay();
-    return (
-      d === 0 || d === 6 || (l.start_time && (l.start_time >= "22:00" || l.start_time < "06:00"))
-    );
-  }).length;
-
   return (
     <PageShell
       title="Overtime"
       subtitle={
         customDateRange
-          ? `Showing ${customDateRange.from} to ${customDateRange.to} · ${blockLabel}`
-          : `Showing current month · ${blockLabel}`
+          ? `Showing ${customDateRange.from} to ${customDateRange.to}`
+          : "Showing current month"
       }
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-2">
           <DateRangeHistoryButton customDateRange={customDateRange} onApply={setCustomDateRange} />
+          <Button onClick={openCreate}>
+            <Plus className="mr-2 h-4 w-4" /> Add Entry
+          </Button>
+        </div>
+      }
+    >
+      <OvertimeSummaryCards summary={summary} isTeamLeader={canApprove} />
+
+      <HoursLogBulkActionBar
+        selectedCount={Object.keys(rowSelection).length}
+        onClear={() => setRowSelection({})}
+        onDelete={() => setBulkDeleteOpen(true)}
+        isPending={bulkDeleteMutation.isPending}
+      />
+
+      <HoursLogDataTable
+        toolbarActions={
           <HoursLogExportButtons
             logs={logs}
             filename="overtime-logs"
-            variant="menu"
             onFetchAll={async () => {
               const all = await overtimeService.downloadAllLogs(dateParams);
               return userId ? all.filter((l) => l.user === userId) : all;
@@ -282,65 +181,18 @@ export const OvertimePage: React.FC = () => {
               await overtimeService.exportCsv(exportParams);
             }}
           />
-          <Button size="control" onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" /> Add Entry
-          </Button>
-        </div>
-      }
-    >
-      <HoursLogKpiStrip
-        kpis={workspace.kpis}
-        totalLabel="Total overtime"
-        totalSubtext={`${nightWeekendCount} night / weekend ${nightWeekendCount === 1 ? "block" : "blocks"}`}
-        mixLabel="Client mix"
-        statusFilter={workspace.status}
-        facetKeys={workspace.facetKeys}
-        onClearStatus={() => workspace.setStatus(null)}
-        onToggleStatus={workspace.toggleStatus}
-        onToggleFacet={workspace.toggleFacetKeys}
-      />
-
-      <OvertimeSummaryCards summary={summary} isTeamLeader={canApprove} />
-
-      <HoursLogBulkActionBar
-        selectedCount={selectedIds.length}
-        onClear={clearSelection}
-        onDelete={() => setBulkDeleteOpen(true)}
-        isPending={bulkDeleteMutation.isPending}
-      />
-
-      <HoursLogDataTable
+        }
         columns={columns}
-        data={workspace.filteredLogs}
+        data={logs}
         rowSelection={rowSelection}
         onRowSelectionChange={setRowSelection}
         storageKey="table-visibility-overtime-page"
         mobileCard={OVERTIME_CARD}
         onRowClick={detail.onRowClick}
-        workspaceToolbar={{
-          viewMode: workspace.viewMode,
-          onViewModeChange: workspace.setViewMode,
-          groupedCount,
-          allCount: workspace.filteredLogs.length,
-          filteredHours: workspace.filteredStats.hours,
-          filteredBlocks: workspace.filteredStats.blocks,
-          filteredDays: workspace.filteredStats.days,
-          search: workspace.search,
-          onSearchChange: workspace.setSearch,
-          searchPlaceholder: "Search client, ticket ID, or notes...",
-          status: workspace.status,
-          onStatusChange: workspace.setStatus,
-          statusCounts: workspace.statusCounts,
-          payroll: workspace.payroll,
-          onPayrollChange: workspace.setPayroll,
-          facetLabel: "Client",
-          facetOptions: clientFacetOptions,
-          facetKeys: workspace.facetKeys,
-          onFacetKeysChange: workspace.setFacetKeys,
-          onClearFacet: () => workspace.setFacetKeys([]),
-          activeFilterCount: workspace.activeFilterCount,
-          onResetFilters: workspace.resetFilters,
-        }}
+        {...(canApprove && {
+          searchColumn: "client_name",
+          searchPlaceholder: "Search by client...",
+        })}
       />
 
       <RecordDetailModal
@@ -351,10 +203,7 @@ export const OvertimePage: React.FC = () => {
 
       <OvertimeFormDialog
         open={formOpen}
-        onOpenChange={(open) => {
-          if (!open) clearAddAnother?.();
-          setFormOpen(open);
-        }}
+        onOpenChange={setFormOpen}
         editing={!!editing}
         editingLog={editing}
         isAdmin={isAdmin}
@@ -366,9 +215,6 @@ export const OvertimePage: React.FC = () => {
         previewNote={previewNote(sharedPreview)}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
         onSubmit={handleSubmit}
-        onSaveAndAddAnother={markAddAnother}
-        loadedLogs={logs}
-        currentUserId={userId ?? undefined}
         onFormChange={setForm}
         onFormErrorsChange={setFormErrors}
       />
@@ -382,8 +228,8 @@ export const OvertimePage: React.FC = () => {
         deleteIsConfirming={deleteMutation.isPending}
         bulkDeleteOpen={bulkDeleteOpen}
         setBulkDeleteOpen={setBulkDeleteOpen}
-        selectedCount={selectedIds.length}
-        onBulkDelete={() => bulkDeleteMutation.mutate(selectedIds)}
+        selectedCount={Object.keys(rowSelection).length}
+        onBulkDelete={() => bulkDeleteMutation.mutate(Object.keys(rowSelection).map(Number))}
         bulkDeleteIsConfirming={bulkDeleteMutation.isPending}
         rejectOpen={rejectOpen}
         setRejectOpen={setRejectOpen}

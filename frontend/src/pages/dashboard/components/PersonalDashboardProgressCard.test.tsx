@@ -4,9 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { PersonalDashboardProgressCard } from "./PersonalDashboardProgressCard";
 
 const baseProps = {
-  personalOvertimeHours: 12,
   leaveProgress: 20,
-  personalStandbyHours: 2.5,
   pendingLeaveDays: 1,
 };
 
@@ -21,7 +19,9 @@ describe("PersonalDashboardProgressCard", () => {
   it("uses a shared GlassCard surface and tabular numeric summaries", () => {
     const { container } = renderCard();
 
-    expect(screen.getByText("My Progress & Weekly Allocation Overview")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your allowance and hours logged during the selected week")
+    ).toBeInTheDocument();
     expect(container.querySelector(".bg-linear-to-br")).toBeNull();
     expect(container.querySelectorAll(".tabular-nums").length).toBeGreaterThanOrEqual(2);
     // Regression: inner tiles/well must sit on the card surface, not a grey
@@ -30,18 +30,19 @@ describe("PersonalDashboardProgressCard", () => {
     expect(container.innerHTML).not.toContain("bg-background");
   });
 
-  it("renders the leave utilization ring and three relative-magnitude tiles", () => {
+  it("labels vacation usage and selected-week hours without a false completion target", () => {
     renderCard();
 
-    expect(screen.getByLabelText("Leave utilization 20%")).toBeInTheDocument();
-    expect(screen.getByText("Leave Utilization")).toBeInTheDocument();
-    expect(screen.getByText("Target: 100%")).toBeInTheDocument();
-    expect(screen.getByText("Overtime Hours")).toBeInTheDocument();
-    expect(screen.getByText("Standby Hours")).toBeInTheDocument();
-    expect(screen.getByText("Pending Leave")).toBeInTheDocument();
+    expect(screen.getByLabelText("Vacation allowance used 20%")).toBeInTheDocument();
+    expect(screen.getByText("Vacation allowance used")).toBeInTheDocument();
+    expect(screen.getByText("Hours logged this week")).toBeInTheDocument();
+    expect(screen.getByText("Overtime")).toBeInTheDocument();
+    expect(screen.getByText("Standby")).toBeInTheDocument();
+    expect(screen.queryByText("Target: 100%")).not.toBeInTheDocument();
+    expect(screen.queryByText("On track")).not.toBeInTheDocument();
   });
 
-  it("shows a pending-approval badge when leave awaits review, else On track", () => {
+  it("shows a pending-approval badge only when leave awaits review", () => {
     const { rerender } = renderCard({ pendingLeaveDays: 2 });
     expect(screen.getByText("2d pending approval")).toBeInTheDocument();
 
@@ -50,8 +51,9 @@ describe("PersonalDashboardProgressCard", () => {
         <PersonalDashboardProgressCard {...baseProps} pendingLeaveDays={0} />
       </MemoryRouter>
     );
-    expect(screen.getByText("On track")).toBeInTheDocument();
-    expect(screen.getByText("No pending requests")).toBeInTheDocument();
+    expect(screen.queryByText("On track")).not.toBeInTheDocument();
+    expect(screen.queryByText(/pending approval/)).not.toBeInTheDocument();
+    expect(screen.queryByText("No pending requests")).not.toBeInTheDocument();
   });
 
   it("renders a This Week / Last Week selector wired to the parent handler", () => {
@@ -75,7 +77,7 @@ describe("PersonalDashboardProgressCard", () => {
 
   it("shows real days-utilized figures, or an honest empty state without allowance", () => {
     const { rerender } = renderCard({ leaveUsedDays: 11, leaveAvailableDays: 9 });
-    expect(screen.getByText("Days Utilized")).toBeInTheDocument();
+    expect(screen.getByText("Days used")).toBeInTheDocument();
     expect(screen.getByText("11")).toBeInTheDocument();
     expect(screen.getByText("/ 20 Days")).toBeInTheDocument();
 
@@ -87,7 +89,7 @@ describe("PersonalDashboardProgressCard", () => {
     expect(screen.getByText("No leave allowance set")).toBeInTheDocument();
   });
 
-  it("captions tiles with real this-week sums from the windowed logs", () => {
+  it("shows the selected week's totals from its windowed logs", () => {
     renderCard({
       weekOvertimeLogs: [
         { date: "2026-09-14", hours: 2 },
@@ -98,8 +100,9 @@ describe("PersonalDashboardProgressCard", () => {
       onWeekOffsetChange: () => {},
     });
 
-    expect(screen.getByText("3h last week")).toBeInTheDocument();
-    expect(screen.getByText("4h last week")).toBeInTheDocument();
+    expect(screen.getByText("Hours logged last week")).toBeInTheDocument();
+    expect(screen.getByText("3h")).toBeInTheDocument();
+    expect(screen.getByText("4h")).toBeInTheDocument();
   });
 
   it("links Log Hours to the overtime page and scopes empty text to the period", () => {
@@ -110,24 +113,22 @@ describe("PersonalDashboardProgressCard", () => {
       onWeekOffsetChange: () => {},
     });
 
-    expect(screen.getByRole("link", { name: "Log Hours" })).toHaveAttribute(
-      "href",
-      "/overtime"
-    );
-    expect(
-      screen.getByText("No overtime or standby hours logged last week.")
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log Hours" })).toHaveAttribute("href", "/overtime");
+    expect(screen.getByText("No overtime or standby hours logged last week.")).toBeInTheDocument();
   });
 
-  it("coerces Decimal-string summaries so tiles never render 0.00h", () => {
+  it("does not use current-period totals as selected-week totals", () => {
     renderCard({
       personalOvertimeHours: "0.00" as unknown as number,
       personalStandbyHours: 2.5,
+      weekOvertimeLogs: [{ date: "2026-09-14", hours: 3 }],
+      weekStandbyLogs: [{ date: "2026-09-15", hours: 4 }],
     });
 
-    expect(screen.getByText("0h")).toBeInTheDocument();
-    expect(screen.getByText("2.5h")).toBeInTheDocument();
+    expect(screen.getByText("3h")).toBeInTheDocument();
+    expect(screen.getByText("4h")).toBeInTheDocument();
     expect(screen.queryByText("0.00h")).toBeNull();
+    expect(screen.queryByText("2.5h")).toBeNull();
   });
 
   it("renders a weekly overtime/standby bar chart from the passed logs", () => {

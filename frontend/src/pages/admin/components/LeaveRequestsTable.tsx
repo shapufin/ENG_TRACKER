@@ -1,16 +1,17 @@
 import React, { useMemo, useState } from "react";
 import { leaveDaysLabel } from "@/components/leave/leaveDuration";
-import { toneTextClass } from "@/components/ui/tone";
+import { Badge } from "@/components/ui/badge";
+import { toneSurfaceClass } from "@/components/ui/tone";
 import { LeaveBalanceBadge } from "@/components/ui/LeaveBalanceBadge";
 import { DataTable } from "@/components/ui/DataTable";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
+import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/button";
 import { CalendarDays, Check, Sun, Stethoscope, Trash2, X } from "lucide-react";
 import { RowActions, type RowAction } from "@/components/ui/RowActions";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
-import { cn } from "@/lib/utils";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { DescriptionColumn } from "@/components/admin/DescriptionColumn";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -38,7 +39,7 @@ interface LeaveRequestsTableProps {
   canDelete?: boolean;
   isDecisionPending?: boolean;
   viewerId?: number | null;
-  /** Header strip rendered above the table inside the same card (two-surface rule). */
+  /** Header strip rendered above the table inside the same GlassCard (two-surface rule). */
   header?: React.ReactNode;
   /** Filters that share the table toolbar row with the Columns menu. */
   toolbar?: React.ReactNode;
@@ -50,19 +51,19 @@ interface LeaveRequestsTableProps {
 const LeaveRequestRowActions = ({
   request,
   status,
-  isDecisionPending,
-  viewerId,
   onApprove,
   onReject,
   onDelete,
+  isDecisionPending,
+  viewerId,
 }: {
   request: LeaveRequest;
   status: string;
-  isDecisionPending: boolean;
-  viewerId?: number | null;
   onApprove: (id: number) => void;
   onReject: (id: number, reason: string) => void;
   onDelete?: (id: number) => void;
+  isDecisionPending: boolean;
+  viewerId?: number | null;
 }) => {
   const id = request.id;
   const person = request.user_full_name || request.user_name || "this employee";
@@ -121,8 +122,8 @@ const LeaveRequestRowActions = ({
         <Button
           type="button"
           size="sm"
-          disabled={isDecisionPending}
           aria-label={`Approve leave for ${person} (${period})`}
+          disabled={isDecisionPending}
           onClick={() => onApprove(id)}
         >
           <Check className="h-4 w-4" aria-hidden="true" />
@@ -132,8 +133,8 @@ const LeaveRequestRowActions = ({
           type="button"
           size="sm"
           variant="outline"
-          disabled={isDecisionPending}
           aria-label={`Reject leave for ${person} (${period})`}
+          disabled={isDecisionPending}
           onClick={openReject}
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -148,8 +149,10 @@ const LeaveRequestRowActions = ({
         description="Provide a reason for rejection:"
         icon={<X className="h-4 w-4" />}
         onConfirm={() => {
+          const trimmedReason = reason.trim();
+          if (!trimmedReason) return;
           setRejectOpen(false);
-          onReject(id, reason.trim());
+          onReject(id, trimmedReason);
         }}
         confirmLabel="Reject"
         variant="destructive"
@@ -203,42 +206,31 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
         meta: { priority: 2 },
         accessorKey: "type",
         header: "Type",
-        size: 132,
-        cell: ({ row }) => {
-          const t = row.original.request_type;
-          const toneClass =
-            t === "vacation"
-              ? toneTextClass.info
-              : t === "recovery_holiday"
-                ? toneTextClass.success
-                : toneTextClass.warning;
-          return (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap",
-                toneClass
-              )}
-            >
-              {t === "vacation" ? (
-                <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              ) : t === "recovery_holiday" ? (
-                <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              ) : (
-                <Stethoscope className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>
-                {row.original.request_type_display ||
-                  (
-                    {
-                      vacation: "Vacation",
-                      sick: "Sick Leave",
-                      recovery_holiday: "Recovery Holiday",
-                    } as const
-                  )[t]}
-              </span>
-            </span>
-          );
-        },
+        size: 104,
+        cell: ({ row }) => (
+          <Badge
+            variant={row.original.request_type === "vacation" ? "default" : "secondary"}
+            className={
+              row.original.request_type === "recovery_holiday" ? toneSurfaceClass.accent : undefined
+            }
+          >
+            {row.original.request_type === "vacation" ? (
+              <Sun className="mr-1 h-3 w-3" />
+            ) : row.original.request_type === "recovery_holiday" ? (
+              <CalendarDays className="mr-1 h-3 w-3" />
+            ) : (
+              <Stethoscope className="mr-1 h-3 w-3" />
+            )}
+            {row.original.request_type_display ||
+              (
+                {
+                  vacation: "Vacation",
+                  sick: "Sick Leave",
+                  recovery_holiday: "Recovery Holiday",
+                } as const
+              )[row.original.request_type]}
+          </Badge>
+        ),
       },
       {
         id: "dates",
@@ -261,7 +253,7 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
         meta: { priority: 1 },
         accessorKey: "days",
         header: "Days",
-        size: 130,
+        size: 86,
         cell: ({ row }) => {
           const requestedDays = Number(row.original.days_requested);
           const rangeDays = row.original.days_in_window;
@@ -318,11 +310,11 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
           <LeaveRequestRowActions
             request={row.original}
             status={row.original.status}
-            isDecisionPending={isDecisionPending}
-            viewerId={viewerId}
             onApprove={onApprove}
             onReject={onReject}
             onDelete={canDelete ? onDelete : undefined}
+            isDecisionPending={isDecisionPending}
+            viewerId={viewerId}
           />
         ),
       },
@@ -331,23 +323,22 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
   );
 
   return (
-    <div className="border-line-subtle bg-card overflow-hidden rounded-2xl border shadow-xs">
-      {header}
-      <div className="p-4">
-        <DataTable
-          data={requests}
-          server={server}
-          pageSize={LEAVE_REQUESTS_PAGE_SIZE}
-          columns={columns}
-          enableRowSelection={Boolean(onRowSelectionChange)}
-          rowSelection={rowSelection}
-          onRowSelectionChange={onRowSelectionChange}
-          toolbarActions={toolbar}
-          storageKey="table-visibility-leave-requests"
-          getRowId={(row) => row.id.toString()}
-          mobileCard={LEAVE_REQUEST_CARD}
-        />
-      </div>
-    </div>
+    <GlassCard className="p-4">
+      {header && <div className="border-line-subtle mb-4 border-b pb-4">{header}</div>}
+      <DataTable
+        data={requests}
+        server={server}
+        pageSize={LEAVE_REQUESTS_PAGE_SIZE}
+        columns={columns}
+        enableRowSelection={Boolean(onRowSelectionChange)}
+        rowSelection={rowSelection}
+        onRowSelectionChange={onRowSelectionChange}
+        enableColumnVisibility
+        toolbarActions={toolbar}
+        storageKey="table-visibility-leave-requests"
+        getRowId={(row) => row.id.toString()}
+        mobileCard={LEAVE_REQUEST_CARD}
+      />
+    </GlassCard>
   );
 };

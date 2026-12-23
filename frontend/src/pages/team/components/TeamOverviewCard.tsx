@@ -11,8 +11,6 @@ interface TeamOverviewCardProps {
   pendingOvertimeHours?: number;
   pendingStandbyHours?: number;
   activeTab?: "overtime" | "standby" | "leave";
-  isTeamsActive?: boolean;
-  onSelectTeams?: () => void;
   onSelectLeave?: () => void;
   onSelectOvertime?: () => void;
   onSelectStandby?: () => void;
@@ -27,8 +25,6 @@ export const TeamOverviewCard: React.FC<TeamOverviewCardProps> = ({
   pendingOvertimeHours = 0,
   pendingStandbyHours = 0,
   activeTab,
-  isTeamsActive = false,
-  onSelectTeams,
   onSelectLeave,
   onSelectOvertime,
   onSelectStandby,
@@ -38,16 +34,11 @@ export const TeamOverviewCard: React.FC<TeamOverviewCardProps> = ({
 
   const items: KpiStripItem[] = [
     {
-      id: "teams",
-      label: "Teams",
-      value: teamCount > 0 ? String(teamCount) : "–",
-      subtext: `${memberCount} ${memberCount === 1 ? "member" : "members"}`,
+      id: "members",
+      label: "Team members",
+      value: String(memberCount),
+      subtext: `Across ${teamCount} ${teamCount === 1 ? "team" : "teams"}`,
       tone: "default",
-      active: isTeamsActive,
-      activeTag: "Grouped",
-      idleTag: "Group by team",
-      slidingIndicator: false,
-      onClick: onSelectTeams,
     },
     {
       id: "leave",
@@ -97,10 +88,6 @@ export const TeamOverviewCard: React.FC<TeamOverviewCardProps> = ({
   ];
 
   return (
-    <KpiStrip
-      ariaLabel="Team summary and view selector"
-      layoutId={LAYOUT_ID.teamOverviewKpiBar}
-      items={items}
-    />
+    <KpiStrip ariaLabel="Team summary" layoutId={LAYOUT_ID.teamOverviewKpiBar} items={items} />
   );
 };

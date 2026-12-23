@@ -23,7 +23,6 @@ interface UseStandbyQueriesOptions {
   customDateRange?: CustomDateRange | null;
   isAdmin?: boolean;
   onCreateSuccess?: () => void;
-  onCreateError?: () => void;
   onUpdateSuccess?: () => void;
   onDeleteSuccess?: () => void;
   onApproveSuccess?: () => void;
@@ -101,7 +100,6 @@ export const useStandbyQueries = (options: UseStandbyQueriesOptions) => {
     },
     ...createCreateHandlers(refetchStandbyData, "Standby", {
       onSuccess: options?.onCreateSuccess,
-      onError: options?.onCreateError,
     }),
   });
 

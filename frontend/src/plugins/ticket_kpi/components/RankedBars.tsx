@@ -1,4 +1,5 @@
-import React, { useId } from "react";
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { rankBreakdown } from "../utils/rankBreakdown";
 
 interface RankedBarsProps {
@@ -8,7 +9,6 @@ interface RankedBarsProps {
   tone: 1 | 2 | 3 | 4 | 5;
   emptyText: string;
   limit?: number;
-  onValueSelect?: (value: string) => void;
 }
 
 /**
@@ -23,22 +23,21 @@ export const RankedBars: React.FC<RankedBarsProps> = ({
   tone,
   emptyText,
   limit = 8,
-  onValueSelect,
 }) => {
-  const id = useId();
   const rows = rankBreakdown(data, limit);
   const max = rows.reduce((m, r) => Math.max(m, r.count), 0);
   return (
-    <section className="bg-card min-w-0 space-y-3 p-4">
-      <h4 className="text-base font-semibold">{title}</h4>
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{emptyText}</p>
-      ) : (
-        <ul className="space-y-3">
-          {rows.map((row, index) => {
-            const countId = `${id}-${index}`;
-            const content = (
-              <>
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {rows.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{emptyText}</p>
+        ) : (
+          <ul className="space-y-3">
+            {rows.map((row) => (
+              <li key={row.label}>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span
                     className={
@@ -48,10 +47,7 @@ export const RankedBars: React.FC<RankedBarsProps> = ({
                   >
                     {row.label}
                   </span>
-                  <span
-                    id={countId}
-                    className="text-muted-foreground shrink-0 text-xs tabular-nums"
-                  >
+                  <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
                     <span className="text-foreground font-medium">{row.count}</span> · {row.percent}
                     %
                   </span>
@@ -69,34 +65,11 @@ export const RankedBars: React.FC<RankedBarsProps> = ({
                     }}
                   />
                 </div>
-              </>
-            );
-            const canFilter =
-              onValueSelect &&
-              row.label.trim() &&
-              row.label !== "Unspecified" &&
-              row.label !== "Uncategorized" &&
-              !row.folded;
-            return (
-              <li key={row.folded ? "folded" : `value:${row.label}`}>
-                {canFilter ? (
-                  <button
-                    type="button"
-                    aria-label={`Filter ticket records by ${title}: ${row.label}`}
-                    aria-describedby={countId}
-                    className="hover:bg-accent focus-visible:ring-focus w-full rounded-md p-1 text-left focus-visible:ring-2 focus-visible:outline-hidden"
-                    onClick={() => onValueSelect(row.label)}
-                  >
-                    {content}
-                  </button>
-                ) : (
-                  <div className="p-1">{content}</div>
-                )}
               </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 };

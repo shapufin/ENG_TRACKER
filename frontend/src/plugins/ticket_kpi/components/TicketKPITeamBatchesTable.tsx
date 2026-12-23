@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/DataTable";
-import { GlassCard } from "@/components/ui/GlassCard";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RowActions, type RowAction } from "@/components/ui/RowActions";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Eye, Trash2, CheckCircle2, Undo2 } from "lucide-react";
 import { formatMonthLabel } from "@/lib/monthOptions";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
@@ -20,9 +20,7 @@ interface TicketKPITeamBatchesTableProps {
   /** Whether the viewer may take this batch's review back (server enforces it too). */
   canUnreview: (batch: BatchRow) => boolean;
   rowSelection: RowSelectionState;
-  rowSelectionDisabled?: boolean;
   onRowSelectionChange: OnChangeFn<RowSelectionState>;
-  toolbarActions?: React.ReactNode;
 }
 
 export const TicketKPITeamBatchesTable: React.FC<TicketKPITeamBatchesTableProps> = ({
@@ -33,9 +31,7 @@ export const TicketKPITeamBatchesTable: React.FC<TicketKPITeamBatchesTableProps>
   onUnreview,
   canUnreview,
   rowSelection,
-  rowSelectionDisabled,
   onRowSelectionChange,
-  toolbarActions,
 }) => {
   const navigate = useNavigate();
 
@@ -47,87 +43,56 @@ export const TicketKPITeamBatchesTable: React.FC<TicketKPITeamBatchesTableProps>
   const columns = useMemo<AppColumnDef<BatchRow>[]>(
     () => [
       {
-        id: "user_name",
         accessorKey: "user_name",
         header: "User",
-        size: 84,
-        meta: { priority: 1 },
-        cell: ({ row }) => (
-          <span className="font-medium wrap-anywhere">{row.original.user_name}</span>
-        ),
+        cell: ({ row }) => <div className="font-medium">{row.original.user_name}</div>,
       },
       {
-        id: "month",
         accessorKey: "month",
         header: "Month",
-        size: 108,
-        meta: { priority: 1 },
         cell: ({ row }) => formatMonthLabel(row.original.month),
       },
       {
-        id: "profile_name",
         accessorKey: "profile_name",
         header: "Profile",
-        size: 144,
-        meta: { priority: 2, truncate: true },
-        cell: ({ row }) => {
-          const { profile, profile_name } = row.original;
-          return profile_name || (profile == null ? "No profile" : `Profile ${profile}`);
-        },
+        cell: ({ row }) => row.original.profile_name || `Profile ${row.original.profile}`,
       },
       {
-        id: "record_count",
         accessorKey: "record_count",
         header: "Records",
-        size: 84,
-        meta: { priority: 2 },
-        cell: ({ row }) => (
-          <span className="font-mono tabular-nums">{row.original.record_count}</span>
-        ),
       },
       {
-        id: "created_at",
         accessorKey: "created_at",
         header: "Imported",
-        size: 136,
-        meta: { priority: 3, truncate: true },
         cell: ({ row }) => (
-          <span className="block">
-            <span className="font-mono tabular-nums">
-              {row.original.created_at
-                ? formatDateDDMMYYYY(row.original.created_at.slice(0, 10))
-                : "N/A"}
-            </span>
+          <div>
+            {row.original.created_at
+              ? formatDateDDMMYYYY(row.original.created_at.slice(0, 10))
+              : "N/A"}
             {row.original.uploaded_by_username ? (
-              <span className="text-muted-foreground block truncate text-xs">
+              <div className="text-muted-foreground text-xs">
                 by {row.original.uploaded_by_username}
-              </span>
+              </div>
             ) : null}
-          </span>
+          </div>
         ),
       },
       {
         id: "reviewed",
         header: "Reviewed",
-        size: 112,
-        meta: { priority: 1 },
         cell: ({ row }) =>
           row.original.is_reviewed ? (
-            <StatusBadge
-              variant="approved"
-              label={row.original.reviewed_by_username || "Reviewed"}
-              className="max-w-full"
-              isCompact
-            />
+            <Badge variant="secondary" className="gap-1">
+              <CheckCircle2 className="h-3 w-3" />
+              {row.original.reviewed_by_username || "Yes"}
+            </Badge>
           ) : (
-            <StatusBadge variant="cancelled" label="Not reviewed" isCompact isShowIcon={false} />
+            <span className="text-muted-foreground text-xs">Not reviewed</span>
           ),
       },
       {
         id: "actions",
         header: "Actions",
-        size: 108,
-        meta: { priority: 1, actionsDisplay: "column" },
         cell: ({ row }) => {
           const batch = row.original;
           const who = batch.user_name || `user ${batch.user}`;
@@ -138,7 +103,6 @@ export const TicketKPITeamBatchesTable: React.FC<TicketKPITeamBatchesTableProps>
                   shortLabel: "Undo review",
                   icon: Undo2,
                   tone: "warning",
-                  alwaysVisible: true,
                   onClick: () => onUnreview(batch),
                 }
               : null
@@ -147,7 +111,6 @@ export const TicketKPITeamBatchesTable: React.FC<TicketKPITeamBatchesTableProps>
                 shortLabel: "Review",
                 icon: CheckCircle2,
                 tone: "success",
-                alwaysVisible: true,
                 onClick: () => onReview(batch),
               };
           const actions: RowAction[] = [
@@ -165,7 +128,7 @@ export const TicketKPITeamBatchesTable: React.FC<TicketKPITeamBatchesTableProps>
               onClick: () => onDelete(batch),
             },
           ];
-          return <RowActions actions={actions} appearance="boxed" />;
+          return <RowActions actions={actions} />;
         },
       },
     ],
@@ -173,25 +136,29 @@ export const TicketKPITeamBatchesTable: React.FC<TicketKPITeamBatchesTableProps>
   );
 
   return (
-    <GlassCard className="min-w-0 p-0" animateOnMount={false}>
-      <DataTable
-        embedded
-        columns={columns}
-        data={rows}
-        toolbarActions={toolbarActions}
-        pageSize={10}
-        emptyMessage={isLoading ? "Loading..." : "No team imports found."}
-        getRowId={(row) => String(row.id)}
-        enableRowSelection
-        rowSelectionDisabled={rowSelectionDisabled}
-        rowSelection={rowSelection}
-        onRowSelectionChange={onRowSelectionChange}
-        mobileCard={{
-          title: "user_name",
-          hero: "record_count",
-          meta: ["month", "profile_name", "created_at", "reviewed"],
-        }}
-      />
-    </GlassCard>
+    <Card>
+      <CardHeader>
+        <CardTitle>Team Imports</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <DataTable
+          columns={columns}
+          data={rows}
+          searchColumn="user_name"
+          searchPlaceholder="Search team member..."
+          pageSize={10}
+          emptyMessage={isLoading ? "Loading..." : "No team imports found."}
+          getRowId={(row) => String(row.id)}
+          enableRowSelection
+          rowSelection={rowSelection}
+          onRowSelectionChange={onRowSelectionChange}
+          mobileCard={{
+            title: "user_name",
+            hero: "record_count",
+            meta: ["month", "profile_name", "created_at", "reviewed"],
+          }}
+        />
+      </CardContent>
+    </Card>
   );
 };

@@ -4,8 +4,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMemberIdentity } from "./hooks/useMemberIdentity";
 import { PageShell } from "@/components/layout/PageShell";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Ticket } from "lucide-react";
 import { UploadForm } from "../components/UploadForm";
 import { UploadPreviewPanel } from "../components/UploadPreviewPanel";
@@ -13,7 +11,7 @@ import { ticketKPIService } from "../services/ticketKPIService";
 import { useActiveClients } from "@/hooks/useActiveClients";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
-import type { ImportBatchResponse, UploadPreview } from "../types/ticketKPI";
+import type { UploadPreview } from "../types/ticketKPI";
 import type { Client } from "@/types";
 import { getLastUploadSelection, saveLastUploadSelection } from "../utils/lastUploadSelection";
 
@@ -38,7 +36,6 @@ export const TicketUploadPage: React.FC = () => {
   const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
   const [saveMappingOverrides, setSaveMappingOverrides] = useState(false);
   const [isRemapping, setIsRemapping] = useState(false);
-  const [multiImportResult, setMultiImportResult] = useState<ImportBatchResponse | null>(null);
 
   const { data: profiles } = useQuery({
     queryKey: ["ticket_kpi", "profiles"],
@@ -136,7 +133,6 @@ export const TicketUploadPage: React.FC = () => {
   const handleAnalyze = async () => {
     if (!file) return;
     setIsAnalyzing(true);
-    setMultiImportResult(null);
     try {
       const { data } = await ticketKPIService.analyzeFile(file);
       toast.success(`Analyzed ${data.total_rows} rows`);
@@ -151,15 +147,17 @@ export const TicketUploadPage: React.FC = () => {
         return;
       }
 
-      const isMultiMonth = (data.detected_months?.length ?? 0) >= 2;
+      // The file's own dates usually say what month this is — no need to
+      // make the user pick it before they can even see what's in the file.
+      // An explicit choice already made is never overridden.
       const suggestedMonth = data.suggested_month?.slice(0, 7);
-      const resolvedMonth = isMultiMonth ? "" : month || suggestedMonth || "";
-      if (!isMultiMonth && !resolvedMonth) {
+      const resolvedMonth = month || suggestedMonth || "";
+      if (!resolvedMonth) {
         toast.error("Could not detect the month from the file. Please select one.");
         setIsAnalyzing(false);
         return;
       }
-      if (!isMultiMonth && !month) setMonth(resolvedMonth);
+      if (!month) setMonth(resolvedMonth);
 
       const profileId = selectedProfileId ?? data.suggested_profile?.id ?? null;
       if (!profileId) {
@@ -169,7 +167,7 @@ export const TicketUploadPage: React.FC = () => {
       }
       setSelectedProfileId(profileId);
 
-      const monthDate = resolvedMonth ? `${resolvedMonth}-01` : undefined;
+      const monthDate = `${resolvedMonth}-01`;
       const previewRes = await ticketKPIService.previewUpload(
         file,
         profileId,
@@ -191,11 +189,10 @@ export const TicketUploadPage: React.FC = () => {
     mapping: Record<string, string>,
     statuses: Record<string, string> = statusOverrides
   ) => {
-    const isMulti = preview?.import_mode === "multi";
-    if (!file || (!isMulti && !month) || !selectedProfileId) return;
+    if (!file || !month || !selectedProfileId) return;
     setIsRemapping(true);
     try {
-      const monthDate = !isMulti && month ? `${month}-01` : undefined;
+      const monthDate = `${month}-01`;
       const previewRes = await ticketKPIService.previewUpload(
         file,
         selectedProfileId,
@@ -210,11 +207,7 @@ export const TicketUploadPage: React.FC = () => {
       toast.success("Mapping updated");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
-      toast.error(
-        err.response?.data?.error ||
-          err.response?.data?.detail ||
-          "Could not re-preview with this mapping"
-      );
+      toast.error(err.response?.data?.error || err.response?.data?.detail || "Could not re-preview with this mapping");
     } finally {
       setIsRemapping(false);
     }
@@ -222,11 +215,10 @@ export const TicketUploadPage: React.FC = () => {
 
   // fallow-ignore-next-line complexity
   const handleImport = async (override: boolean) => {
-    const isMulti = preview?.import_mode === "multi";
-    if (!file || (!isMulti && !month) || !selectedProfileId) return;
+    if (!file || !month || !selectedProfileId) return;
     setIsImporting(true);
     try {
-      const monthDate = !isMulti && month ? `${month}-01` : undefined;
+      const monthDate = `${month}-01`;
       const { data } = await ticketKPIService.commitUpload(
         file,
         selectedProfileId,
@@ -238,15 +230,7 @@ export const TicketUploadPage: React.FC = () => {
         statusOverrides,
         forUserId
       );
-      if (data.import_mode === "multi") {
-        const importedCount = data.imported_months?.length ?? 0;
-        const skippedCount = data.skipped_months?.length ?? 0;
-        toast.success(`Imported ${importedCount} month(s); skipped ${skippedCount}`);
-        setMultiImportResult(data);
-      } else {
-        toast.success(`Imported ${data.record_count} tickets for ${data.month}`);
-        setMultiImportResult(null);
-      }
+      toast.success(`Imported ${data.record_count} tickets for ${data.month}`);
       if (user?.id && !forUserId) {
         saveLastUploadSelection(user.id, {
           profileId: selectedProfileId,
@@ -266,11 +250,7 @@ export const TicketUploadPage: React.FC = () => {
       qc.invalidateQueries({ queryKey: ["ticket_kpi", "team_summary"] });
       qc.invalidateQueries({ queryKey: ["ticket_kpi", "team_batches"] });
       qc.invalidateQueries({ queryKey: ["ticket_kpi", "monthly_summary"] });
-      qc.invalidateQueries({ queryKey: ["ticket_kpi", "tickets"] });
-      qc.invalidateQueries({ queryKey: ["ticket_kpi", "links"] });
-      if (forUserId && data.import_mode !== "multi" && monthDate) {
-        navigate(`/ticket-kpi/dashboard?user_id=${forUserId}&month=${monthDate}`);
-      }
+      if (forUserId) navigate(`/ticket-kpi/dashboard?user_id=${forUserId}&month=${monthDate}`);
       qc.invalidateQueries({ queryKey: ["ticket_kpi", "trend"] });
       qc.invalidateQueries({ queryKey: ["ticket_kpi", "categories"] });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -319,19 +299,13 @@ export const TicketUploadPage: React.FC = () => {
             )}
             <UploadForm
               month={month}
-              onMonthChange={(m) => {
-                setMonth(m);
-                setPreview(null);
-              }}
+              onMonthChange={setMonth}
               file={file}
               onFileAccepted={handleFileAccepted}
               isDragging={isDragging}
               setIsDragging={setIsDragging}
               selectedProfileId={selectedProfileId}
-              onProfileChange={(pid) => {
-                setSelectedProfileId(pid);
-                setPreview(null);
-              }}
+              onProfileChange={setSelectedProfileId}
               selectedClientIds={selectedClientIds}
               onClientToggle={handleClientToggle}
               profiles={profiles}
@@ -339,45 +313,6 @@ export const TicketUploadPage: React.FC = () => {
               onAnalyze={handleAnalyze}
               isAnalyzing={isAnalyzing}
             />
-
-            {multiImportResult && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Multi-Month Import Summary</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  {(multiImportResult.imported_months?.length ?? 0) > 0 && (
-                    <div className="space-y-1">
-                      <p className="font-medium">Imported</p>
-                      <ul className="space-y-1 text-xs">
-                        {multiImportResult.imported_months?.map((item) => (
-                          <li key={item.month} className="flex items-center justify-between">
-                            <span>{item.month.slice(0, 7)}</span>
-                            <Badge variant="outline">{item.record_count} tickets</Badge>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {(multiImportResult.skipped_months?.length ?? 0) > 0 && (
-                    <div className="space-y-1">
-                      <p className="font-medium">Skipped</p>
-                      <ul className="space-y-1 text-xs">
-                        {multiImportResult.skipped_months?.map((item) => (
-                          <li key={item.month} className="flex items-center justify-between">
-                            <span>{item.month.slice(0, 7)}</span>
-                            <Badge variant="secondary">
-                              {item.reason === "reviewed" ? "Reviewed" : "Already imported"} (
-                              {item.row_count})
-                            </Badge>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
 
             {preview && (
               <UploadPreviewPanel

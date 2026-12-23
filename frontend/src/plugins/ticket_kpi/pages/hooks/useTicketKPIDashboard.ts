@@ -24,11 +24,9 @@ export const useTicketKPIDashboard = () => {
   const selectedMonth = useMemo(() => getInitialMonth(queryMonth), [queryMonth]);
   const [months] = useState(12);
 
-  // The active period is shared by the dashboard and records workspace.
+  // View mode for the ticket records table: "month" (default) or "year"
   const viewMode: "month" | "year" = queryViewMode === "year" ? "year" : "month";
-  const yearParam = Number(queryYear);
-  const selectedYear =
-    /^\d{4}$/.test(queryYear ?? "") && yearParam > 0 ? yearParam : currentBusinessYear();
+  const selectedYear = queryYear ? Number(queryYear) : currentBusinessYear();
 
   const setSelectedMonth = useCallback(
     (month: string) => {
@@ -78,38 +76,23 @@ export const useTicketKPIDashboard = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
   }, [selectedMonth]);
 
-  const period = viewMode === "year" ? selectedYear : selectedMonth;
-  const {
-    data: periodKPI,
-    isLoading: kpiLoading,
-    isError: kpiError,
-  } = useQuery({
+  const { data: monthlyKPI, isLoading: kpiLoading } = useQuery({
     queryKey: [
       "ticket_kpi",
       "monthly_summary",
-      period,
-      viewMode === "month" ? compareMonth : null,
+      selectedMonth,
+      compareMonth,
       viewUserId ?? user?.id,
     ],
-    queryFn: async () => {
-      if (typeof period === "number") {
-        return (await ticketKPIService.getDashboardYearSummary(period, viewUserId)).data;
-      }
-      return (await ticketKPIService.getMonthlySummary(period, viewUserId, compareMonth)).data;
-    },
+    queryFn: () =>
+      ticketKPIService
+        .getMonthlySummary(selectedMonth, viewUserId, compareMonth)
+        .then((r) => r.data),
   });
 
   const { data: trendData } = useQuery({
-    queryKey: ["ticket_kpi", "trend", period, viewUserId ?? user?.id],
-    queryFn: async () => {
-      if (typeof period === "number") return ticketKPIService.getTrend(months, viewUserId, period);
-      const [year, month] = period.split("-").map(Number);
-      const [current, previous] = await Promise.all([
-        ticketKPIService.getTrend(months, viewUserId, year),
-        month === 12 ? [] : ticketKPIService.getTrend(months, viewUserId, year - 1),
-      ]);
-      return [...previous.slice(month), ...current.slice(0, month)];
-    },
+    queryKey: ["ticket_kpi", "trend", months, viewUserId ?? user?.id],
+    queryFn: () => ticketKPIService.getTrend(months, viewUserId),
   });
 
   // Filters for the breakdown lists only (not the totals); kept in the URL so a
@@ -145,14 +128,14 @@ export const useTicketKPIDashboard = () => {
     queryKey: [
       "ticket_kpi",
       "categories",
-      period,
+      selectedMonth,
       viewUserId ?? user?.id,
       breakdownClient,
       breakdownGroup,
     ],
     queryFn: () =>
       ticketKPIService
-        .getCategories(period, viewUserId, {
+        .getCategories(selectedMonth, viewUserId, {
           clientId: breakdownClient,
           statusGroup: breakdownGroup,
         })
@@ -167,11 +150,11 @@ export const useTicketKPIDashboard = () => {
 
   // The member's name for the filtered view header (a leader cannot read the
   // user record directly, so this goes through the squad list).
-  const { name: viewUserDisplayName, squadMembers } = useMemberIdentity(viewUserId);
+  const { name: viewUserDisplayName } = useMemberIdentity(viewUserId);
 
-  const hasData = Boolean(periodKPI?.has_data);
+  const hasData = monthlyKPI?.has_data || (trendData && trendData.length > 0);
 
-  const stats = buildStats(periodKPI);
+  const stats = buildStats(monthlyKPI);
   const trendChartData = buildTrendChartData(trendData);
 
   return {
@@ -185,10 +168,8 @@ export const useTicketKPIDashboard = () => {
     isFilteredView,
     viewUserId,
     viewUserDisplayName,
-    squadMembers,
-    periodKPI,
+    monthlyKPI,
     kpiLoading,
-    kpiError,
     trendData,
     categoryData,
     batches,
@@ -199,6 +180,6 @@ export const useTicketKPIDashboard = () => {
     breakdownClient,
     setBreakdownGroup,
     setBreakdownClient,
-    fieldBreakdowns: periodKPI?.field_breakdowns || {},
+    fieldBreakdowns: monthlyKPI?.field_breakdowns || {},
   };
 };

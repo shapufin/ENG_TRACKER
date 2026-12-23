@@ -17,8 +17,7 @@ export const useStandbyColumns = (
   onEdit: (log: StandbyLog) => void,
   onDelete: (id: number) => void,
   isAdmin = false,
-  isSuperuser = false,
-  onView?: (log: StandbyLog) => void
+  isSuperuser = false
 ): AppColumnDef<StandbyLog>[] =>
   useMemo(
     () => [
@@ -95,7 +94,6 @@ export const useStandbyColumns = (
           onReject,
           onEdit,
           onDelete,
-          onView,
           canEdit: (row) => isAdmin || !isPastMonth(row.date),
           canDelete: (row) => isSuperuser || row.status === "pending" || !isPastMonth(row.date),
         }),
@@ -103,15 +101,5 @@ export const useStandbyColumns = (
         meta: { actionsDisplay: "column", priority: 1 },
       },
     ],
-    [
-      canViewTeamData,
-      canApprove,
-      onApprove,
-      onReject,
-      onEdit,
-      onDelete,
-      isAdmin,
-      isSuperuser,
-      onView,
-    ]
+    [canViewTeamData, canApprove, onApprove, onReject, onEdit, onDelete, isAdmin, isSuperuser]
   );

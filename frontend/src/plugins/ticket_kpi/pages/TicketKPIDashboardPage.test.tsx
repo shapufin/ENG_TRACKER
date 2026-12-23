@@ -19,7 +19,11 @@ vi.mock("./hooks/useTicketKPIDashboard", () => ({
   useTicketKPIDashboard: vi.fn(),
 }));
 
-vi.mock("../components/YearPackDialog", () => ({ YearPackDialog: () => null }));
+vi.mock("../components/TicketKPIHeader", () => ({
+  TicketKPIHeader: ({ onUpload }: { onUpload: () => void }) => (
+    <button onClick={onUpload}>Header Upload</button>
+  ),
+}));
 vi.mock("../components/TicketKPIStats", () => ({
   TicketKPIStats: () => <div data-testid="kpi-stats" />,
 }));
@@ -96,7 +100,7 @@ describe("TicketKPIDashboardPage", () => {
       </MemoryRouter>
     );
     expect(screen.getByText("No ticket data imported yet")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: "Import Tickets" })[0]);
+    fireEvent.click(screen.getByText("Import Tickets"));
     expect(mockNavigate).toHaveBeenCalledWith("/ticket-kpi/upload");
   });
 
@@ -112,24 +116,10 @@ describe("TicketKPIDashboardPage", () => {
         <TicketKPIDashboardPage />
       </MemoryRouter>
     );
-    expect(screen.getByText("No ticket data for this member")).toBeInTheDocument();
+    expect(screen.getByText("No KPI data for this member")).toBeInTheDocument();
     expect(screen.queryByText("Upload Ticket Data")).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: "Back to Team" })[0]);
+    fireEvent.click(screen.getByText("Back to Team"));
     expect(mockNavigate).toHaveBeenCalledWith("/ticket-kpi/team");
-  });
-
-  it("allows switching to yearly performance from an empty month", () => {
-    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
-      ...baseHook,
-      hasData: false,
-    } as any);
-    render(
-      <MemoryRouter>
-        <TicketKPIDashboardPage />
-      </MemoryRouter>
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Yearly" }));
-    expect(baseHook.setViewMode).toHaveBeenCalledWith("year");
   });
 
   it("renders dashboard with data", () => {
@@ -156,16 +146,23 @@ describe("TicketKPIDashboardPage", () => {
       </MemoryRouter>
     );
     expect(screen.getByText("Alice Smith — Performance")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /import/i })).not.toBeInTheDocument();
   });
 
-  it("offers Import Tickets in PageShell actions on own dashboard", () => {
-    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({ ...baseHook } as any);
+  it("keeps the member name in the title while the member dashboard loads", () => {
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...baseHook,
+      isFilteredView: true,
+      viewUserId: 42,
+      viewUserDisplayName: "Alice Smith",
+      kpiLoading: true,
+      hasData: false,
+    } as any);
     render(
       <MemoryRouter>
         <TicketKPIDashboardPage />
       </MemoryRouter>
     );
-    expect(screen.getByRole("button", { name: /import tickets/i })).toBeInTheDocument();
+    expect(screen.getByText("Alice Smith — Performance")).toBeInTheDocument();
+    expect(screen.queryByText("Member Performance")).not.toBeInTheDocument();
   });
 });

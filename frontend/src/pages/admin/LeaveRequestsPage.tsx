@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { Navigate } from "react-router-dom";
@@ -9,18 +9,16 @@ import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/layout/PageShell";
 import { LoadingCard } from "@/components/ui/LoadingCard";
 import { ErrorCard } from "@/components/ui/ErrorCard";
-import { Download } from "lucide-react";
+import { Download, Users, List } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { invalidateAdminDashboard } from "@/lib/adminDashboardKeys";
 import { handleApiError } from "@/lib/error-handler";
 import { toast } from "sonner";
 import { usePermissions } from "@/context/PermissionContext";
 import { useAuth } from "@/hooks/useAuth";
-import { LeaveWorkspaceToolbar } from "./components/LeaveFilterBar";
-import {
-  LeaveKpiStrip,
-  type LeaveFilterStatus,
-  type LeaveFilterType,
-} from "./components/LeaveKpiStrip";
+import { LeaveToolbarFilters } from "./components/LeaveFilterBar";
+import { StatusChips } from "./components/filterBarParts";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import { BulkDecisionBar } from "./components/BulkDecisionBar";
 import { LeaveRequestsTable } from "./components/LeaveRequestsTable";
 import { LeaveUserGroupedTable } from "./components/LeaveUserGroupedTable";
@@ -36,9 +34,14 @@ import {
   useLeaveUserSummariesServerData,
   useLeaveRequestsServerData,
 } from "./hooks/useLeaveRequestsServerData";
-import { paginatedFetchAll } from "@/lib/download";
 import type { LeaveRequest } from "@/types";
 import { exportLeaveRequestsToCSV } from "@/lib/export-leave-requests";
+
+const leaveStatusKpis = [
+  { id: "pending", label: "Pending", tone: "warning" },
+  { id: "approved", label: "Approved", tone: "success" },
+  { id: "rejected", label: "Rejected", tone: "danger" },
+] as const;
 
 const leaveSummaryQueryKeys = [
   ["admin", "leaves", "user-summaries"],
@@ -69,8 +72,22 @@ const runBulk =
 
 const LeaveRequestsContent: React.FC = () => {
   const qc = useQueryClient();
-  const { isSuperuser } = usePermissions();
+  const { isSuperuser, isAdmin } = usePermissions();
   const { user: currentUser } = useAuth();
+
+  // HR cannot list every account (admins included); they pick from plain employees.
+  const { data: users } = useQuery({
+    queryKey: ["admin", "users", isAdmin ? "all" : "employees"],
+    queryFn: async () =>
+      isAdmin
+        ? (await userService.getUsers({ page_size: 500 })).results
+        : (
+            await userService.getProfiles({ role: "assignable_employee", page_size: 500 })
+          ).results.map((p) => p.user),
+    refetchOnMount: true,
+    staleTime: 300000,
+    refetchOnWindowFocus: false,
+  });
 
   const { data: italianTLs } = useQuery({
     queryKey: ["admin", "team-leaders", "italian"],
@@ -87,7 +104,6 @@ const LeaveRequestsContent: React.FC = () => {
 
   const [viewMode, setViewMode] = useState<"by_user" | "all">("by_user");
   const [selectedUser, setSelectedUser] = useState<SelectedUserTarget | null>(null);
-  const [lowBalanceOnly, setLowBalanceOnly] = useState(false);
 
   const filters = useLeaveRequestFilters();
   const {
@@ -110,7 +126,6 @@ const LeaveRequestsContent: React.FC = () => {
     page,
     setPage,
   } = filters;
-
   const { requests, total, stats, isLoading, onRowRemoved } = useLeaveRequestsServerData({
     fetchPage: leaveService.getAdminRequests,
     ...filters,
@@ -198,48 +213,8 @@ const LeaveRequestsContent: React.FC = () => {
       dateFrom,
       dateTo,
       searchQuery,
-      lowBalanceOnly,
     ])
   );
-
-  // Build vacation-only balance lookup from summaries when available, otherwise from vacation request rows.
-  const vacationBalanceByUser = useMemo(() => {
-    const map = new Map<number, number>();
-    for (const s of summaries) {
-      if (s.vacation_available_balance != null) {
-        map.set(s.user_id, Number(s.vacation_available_balance));
-      }
-    }
-    for (const r of requests) {
-      if (r.request_type === "vacation" && r.user_leave_balance != null && !map.has(r.user)) {
-        map.set(r.user, r.user_leave_balance);
-      }
-    }
-    return map;
-  }, [summaries, requests]);
-
-  const { exhaustedCount, lowBalanceCount } = useMemo(() => {
-    let exhausted = 0;
-    let low = 0;
-    for (const bal of vacationBalanceByUser.values()) {
-      if (bal <= 0) exhausted += 1;
-      else if (bal <= 5) low += 1;
-    }
-    return { exhaustedCount: exhausted, lowBalanceCount: low };
-  }, [vacationBalanceByUser]);
-
-  const visibleSummaries = useMemo(() => {
-    if (!lowBalanceOnly) return summaries;
-    return summaries.filter((s) => Number(s.vacation_available_balance ?? 0) <= 5);
-  }, [summaries, lowBalanceOnly]);
-
-  const visibleRequests = useMemo(() => {
-    if (!lowBalanceOnly) return requests;
-    return requests.filter((r) => {
-      const bal = vacationBalanceByUser.get(r.user);
-      return bal != null && bal <= 5;
-    });
-  }, [requests, lowBalanceOnly, vacationBalanceByUser]);
 
   const { bulkApproveMutation, bulkRejectMutation } = useBulkOperations({
     queryKey: ["admin", "leaves", "requests"],
@@ -260,16 +235,14 @@ const LeaveRequestsContent: React.FC = () => {
     ),
     isPending: bulkApproveMutation.isPending || bulkRejectMutation.isPending,
   };
-  const selectedPendingIds = visibleRequests
-    .filter(
-      (r) => rowSelection[r.id.toString()] && r.status === "pending" && currentUser?.id !== r.user
-    )
+  const selectedPendingIds = requests
+    .filter((r) => rowSelection[r.id.toString()] && r.status === "pending")
     .map((r) => r.id);
   const selectedCount = Object.keys(rowSelection).filter((id) => rowSelection[id]).length;
 
   const handleExport = async () => {
     try {
-      const activeFilters = buildLeaveRequestFilters({
+      const filters = buildLeaveRequestFilters({
         filterStatus,
         filterUser,
         filterType,
@@ -279,113 +252,78 @@ const LeaveRequestsContent: React.FC = () => {
         dateTo,
         searchQuery,
       });
-      const all = await paginatedFetchAll<LeaveRequest>(
-        async (p) => ({ data: await leaveService.getAdminRequests({ ...activeFilters, ...p }) }),
-        500
-      );
-      if (!lowBalanceOnly) {
-        exportLeaveRequestsToCSV(all);
+      const all: LeaveRequest[] = [];
+      let page = 1;
+      let expectedCount: number | null = null;
+      let hasNext = true;
+      while (page <= 100 && hasNext) {
+        const result = await leaveService.getAdminRequests({ ...filters, page, page_size: 500 });
+        expectedCount ??= result.count;
+        all.push(...result.results);
+        hasNext = Boolean(result.next);
+        page += 1;
+      }
+      if (hasNext || expectedCount !== all.length) {
+        toast.error("Export incomplete", {
+          description: "Not all filtered leave requests could be downloaded. Try again.",
+        });
         return;
       }
-      const vacBalMap = new Map<number, number>();
-      for (const r of all) {
-        if (
-          r.request_type === "vacation" &&
-          r.user_leave_balance != null &&
-          !vacBalMap.has(r.user)
-        ) {
-          vacBalMap.set(r.user, r.user_leave_balance);
-        }
-      }
-      exportLeaveRequestsToCSV(
-        all.filter((r) => {
-          const bal = vacBalMap.get(r.user);
-          return bal != null && bal <= 5;
-        })
-      );
+      exportLeaveRequestsToCSV(all);
     } catch (err) {
       handleApiError(err);
     }
-  };
-
-  const employeeTargets = useMemo<SelectedUserTarget[]>(() => {
-    if (viewMode === "by_user" && visibleSummaries.length > 0) {
-      return visibleSummaries.map((s) => ({
-        userId: s.user_id,
-        userName: s.user_name,
-        userFullName: s.user_full_name || s.user_name || `User #${s.user_id}`,
-        userCode: s.user_code,
-        teamName: s.team_name,
-        userLeaveBalance: Number(s.vacation_available_balance) || 0,
-        totalRequests: s.request_count,
-        pendingCount: s.pending_count,
-        approvedVacationDays: Number(s.approved_vacation_days) || 0,
-        pendingVacationDays: Number(s.pending_vacation_days) || 0,
-      }));
-    }
-    const map = new Map<number, SelectedUserTarget>();
-    for (const r of visibleRequests) {
-      if (!map.has(r.user)) {
-        map.set(r.user, {
-          userId: r.user,
-          userName: r.user_name || "",
-          userFullName: r.user_full_name || r.user_name || `User #${r.user}`,
-          userCode: r.user_code,
-          teamName: r.team_name,
-          userLeaveBalance: vacationBalanceByUser.get(r.user),
-        });
-      }
-    }
-    return Array.from(map.values());
-  }, [viewMode, visibleSummaries, visibleRequests, vacationBalanceByUser]);
-
-  const currentUserIndex = useMemo(
-    () => (selectedUser ? employeeTargets.findIndex((t) => t.userId === selectedUser.userId) : -1),
-    [employeeTargets, selectedUser]
-  );
-
-  const handleStepEmployee = (delta: -1 | 1) => {
-    if (currentUserIndex < 0) return;
-    const next = employeeTargets[currentUserIndex + delta];
-    if (next) setSelectedUser(next);
-  };
-
-  const handleResetFilters = () => {
-    setSearchQuery("");
-    setFilterStatus("all");
-    setFilterType("all");
-    setFilterUser("all");
-    setItalianTl("all");
-    setAlbanianTl("all");
-    setDateFrom("");
-    setDateTo("");
-    setLowBalanceOnly(false);
-    setPage(1);
   };
 
   if (isLoading || (viewMode === "by_user" && summariesLoading)) {
     return <LoadingCard rows={5} className="min-h-[300px]" />;
   }
 
-  const workspaceHeader = (
-    <LeaveWorkspaceToolbar
-      viewMode={viewMode}
-      onViewModeChange={changeViewMode}
-      employeeCount={lowBalanceOnly ? visibleSummaries.length : totalEmployees}
-      totalRecordCount={total}
-      filteredRecordCount={visibleRequests.length}
+  const tableHeader = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <StatusChips filterStatus={filterStatus} onStatusChange={setFilterStatus} counts={stats} />
+      <div className="bg-surface-sunken border-line-subtle inline-flex items-center rounded-lg border p-0.5 text-xs">
+        <button
+          type="button"
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors",
+            viewMode === "by_user"
+              ? "bg-popover text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+          onClick={() => changeViewMode("by_user")}
+          aria-pressed={viewMode === "by_user"}
+        >
+          <Users className="h-3.5 w-3.5" aria-hidden="true" />
+          By Employee
+        </button>
+        <button
+          type="button"
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors",
+            viewMode === "all"
+              ? "bg-popover text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+          onClick={() => changeViewMode("all")}
+          aria-pressed={viewMode === "all"}
+        >
+          <List className="h-3.5 w-3.5" aria-hidden="true" />
+          All Requests ({total})
+        </button>
+      </div>
+    </div>
+  );
+
+  const tableToolbar = (
+    <LeaveToolbarFilters
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
-      filterStatus={filterStatus as LeaveFilterStatus}
-      onStatusChange={setFilterStatus}
-      filterType={filterType as LeaveFilterType}
+      filterType={filterType}
       onTypeChange={setFilterType}
-      statusCounts={stats}
-      typeCounts={{
-        vacation: stats.vacation,
-        sick: stats.sick,
-        recovery_holiday: stats.recovery_holiday,
-      }}
+      filterUser={filterUser}
+      onUserChange={setFilterUser}
+      users={users}
       tlFilters={{
         italianTLs: italianTLs ?? [],
         italianTl,
@@ -395,15 +333,9 @@ const LeaveRequestsContent: React.FC = () => {
         onAlbanianTlChange: setAlbanianTl,
       }}
       dateFrom={dateFrom}
+      onDateFromChange={setDateFrom}
       dateTo={dateTo}
-      onDateRangeChange={(from, to) => {
-        setDateFrom(from);
-        setDateTo(to);
-      }}
-      lowBalanceOnly={lowBalanceOnly}
-      hasUserFilter={filterUser !== "all"}
-      onClearLowBalance={() => setLowBalanceOnly(false)}
-      onResetFilters={handleResetFilters}
+      onDateToChange={setDateTo}
     />
   );
 
@@ -418,28 +350,24 @@ const LeaveRequestsContent: React.FC = () => {
         </Button>
       }
     >
-      <LeaveKpiStrip
-        total={stats.total}
-        pending={stats.pending}
-        approved={stats.approved}
-        rejected={stats.rejected}
-        vacation={stats.vacation}
-        sick={stats.sick}
-        recovery={stats.recovery_holiday}
-        exhaustedCount={exhaustedCount}
-        lowBalanceCount={lowBalanceCount}
-        activeStatus={filterStatus as LeaveFilterStatus}
-        activeType={filterType as LeaveFilterType}
-        lowBalanceOnly={lowBalanceOnly}
-        onSelectStatus={(s) => {
-          setFilterStatus(s);
-          if (s === "all") {
-            setFilterType("all");
-            setLowBalanceOnly(false);
-          }
-        }}
-        onSelectType={setFilterType}
-        onToggleLowBalance={() => setLowBalanceOnly((prev) => !prev)}
+      <KpiStrip
+        ariaLabel="Leave request totals"
+        items={[
+          {
+            id: "total",
+            label: "Total requests",
+            value: String(stats.total),
+            subtext: `By type: Vacation ${stats.vacation} · Sick Leave ${stats.sick} · Recovery Holiday ${stats.recovery_holiday}`,
+            active: filterStatus === "all",
+            onClick: () => setFilterStatus("all"),
+          },
+          ...leaveStatusKpis.map((item) => ({
+            ...item,
+            value: String(stats[item.id]),
+            active: filterStatus === item.id,
+            onClick: () => setFilterStatus(item.id),
+          })),
+        ]}
       />
 
       {viewMode === "by_user" ? (
@@ -451,24 +379,26 @@ const LeaveRequestsContent: React.FC = () => {
           />
         ) : (
           <LeaveUserGroupedTable
-            header={workspaceHeader}
-            summaries={visibleSummaries}
-            showWindowDays={Boolean(dateFrom || dateTo)}
+            header={tableHeader}
+            toolbar={tableToolbar}
+            summaries={summaries}
             server={{
               search: searchQuery,
               onSearchChange: setSearchQuery,
               page,
-              total: lowBalanceOnly ? visibleSummaries.length : totalEmployees,
+              total: totalEmployees,
               onPageChange: setPage,
             }}
+            showWindowDays={Boolean(dateFrom || dateTo)}
             onSelectUser={(u) => setSelectedUser(u)}
           />
         )
       ) : (
         <>
           <LeaveRequestsTable
-            header={workspaceHeader}
-            requests={visibleRequests}
+            header={tableHeader}
+            toolbar={tableToolbar}
+            requests={requests}
             server={{
               search: searchQuery,
               onSearchChange: setSearchQuery,
@@ -507,9 +437,6 @@ const LeaveRequestsContent: React.FC = () => {
         onDelete={(id) => deleteMutation.mutate(id)}
         canDelete={isSuperuser}
         isDecisionPending={isDecisionPending}
-        currentIndex={currentUserIndex}
-        totalEmployees={employeeTargets.length}
-        onStepEmployee={handleStepEmployee}
       />
     </PageShell>
   );

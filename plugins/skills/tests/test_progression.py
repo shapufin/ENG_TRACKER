@@ -1,0 +1,102 @@
+"""Tests for the skill progression step series (services/progression.py)."""
+from datetime import date, datetime, timezone as dt_timezone
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+from plugins.skills import signals  # noqa: F401  (connect history signals)
+from plugins.skills.models import Skill, SkillCategory, SkillRatingHistory, UserSkill
+from plugins.skills.services.progression import MAX_MONTHS, build_progression
+
+
+def utc(y, m, d, hh=12):
+    return datetime(y, m, d, hh, 0, tzinfo=dt_timezone.utc)
+
+
+class ProgressionTestCase(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="pat", password="x")
+        self.cat = SkillCategory.objects.create(name="Backend", code="backend")
+        self.python = Skill.objects.create(category=self.cat, name="Python", code="python")
+        self.sql = Skill.objects.create(category=self.cat, name="SQL", code="sql")
+
+    def backdate(self, row, when):
+        SkillRatingHistory.objects.filter(pk=row.pk).update(changed_at=when)
+
+    def rate(self, skill, level, when):
+        us, _ = UserSkill.objects.update_or_create(
+            user=self.user, skill=skill,
+            defaults={"level": level, "last_updated_by": self.user},
+        )
+        row = SkillRatingHistory.objects.filter(user_skill=us).order_by("-id").first()
+        self.backdate(row, when)
+        return us
+
+    def run_progression(self, start=date(2026, 1, 1), end=date(2026, 3, 31)):
+        return build_progression([self.user.id], start, end)
+
+    def member(self, result):
+        return result["members"][0]
+
+    def monthly(self, skill_id, result):
+        skill = next(s for s in self.member(result)["skills"] if s["skill_id"] == skill_id)
+        return {row["month"]: row["level"] for row in skill["monthly"]}
+
+    def test_level_changed_on_last_day_counts_in_that_month(self):
+        self.rate(self.python, 2, utc(2026, 1, 15))
+        self.rate(self.python, 4, utc(2026, 2, 28, 22))  # 23:00 Europe/Tirane on 28 Feb
+        levels = self.monthly(self.python.id, self.run_progression())
+        self.assertEqual(levels["2026-01-01"], 2)
+        self.assertEqual(levels["2026-02-01"], 4)
+        self.assertEqual(levels["2026-03-01"], 4)
+
+    def test_delete_row_ends_series_without_carry_forward(self):
+        us = self.rate(self.python, 3, utc(2026, 1, 10))
+        deleted_at = utc(2026, 2, 10)
+        us.delete()
+        row = SkillRatingHistory.objects.filter(
+            user_id=self.user.id, skill_id=self.python.id, new_level__isnull=True
+        ).first()
+        self.backdate(row, deleted_at)
+        levels = self.monthly(self.python.id, self.run_progression())
+        self.assertEqual(levels["2026-01-01"], 3)
+        self.assertIsNone(levels["2026-02-01"])
+        self.assertIsNone(levels["2026-03-01"])
+
+    def test_no_backfill_before_first_rating(self):
+        self.rate(self.python, 3, utc(2026, 2, 10))
+        result = self.run_progression()
+        levels = self.monthly(self.python.id, result)
+        self.assertIsNone(levels["2026-01-01"])
+        self.assertEqual(self.member(result)["first_rating_date"], "2026-02-10")
+
+    def test_gains_and_drops_count_only_changes_inside_the_period(self):
+        self.rate(self.python, 2, utc(2025, 12, 1))   # before period: ignored
+        self.rate(self.python, 4, utc(2026, 1, 5))    # gain
+        self.rate(self.python, 3, utc(2026, 2, 5))    # drop
+        self.rate(self.sql, 1, utc(2026, 2, 6))       # first rating: neither gain nor drop
+        result = self.run_progression()
+        self.assertEqual(self.member(result)["gains"], 1)
+        self.assertEqual(self.member(result)["drops"], 1)
+
+    def test_certified_counts_current_certificates_dated_inside_period(self):
+        us = self.rate(self.python, 5, utc(2026, 1, 5))
+        UserSkill.objects.filter(pk=us.pk).update(certified_on=date(2026, 2, 14))
+        self.rate(self.sql, 5, utc(2026, 1, 5))
+        UserSkill.objects.filter(user=self.user, skill=self.sql).update(certified_on=date(2025, 6, 1))
+        result = self.run_progression()
+        self.assertEqual(self.member(result)["certified"], 1)
+        self.assertEqual(result["summary"]["certified"], 1)
+
+    def test_summary_equals_sum_of_member_rows(self):
+        self.rate(self.python, 2, utc(2026, 1, 5))
+        self.rate(self.python, 4, utc(2026, 2, 5))
+        result = self.run_progression()
+        self.assertEqual(result["summary"]["gains"], sum(m["gains"] for m in result["members"]))
+        self.assertEqual(result["summary"]["drops"], sum(m["drops"] for m in result["members"]))
+        self.assertEqual(result["summary"]["member_count"], len(result["members"]))
+
+    def test_period_longer_than_cap_is_rejected(self):
+        self.assertEqual(MAX_MONTHS, 12)
+        with self.assertRaises(ValueError):
+            build_progression([self.user.id], date(2025, 1, 1), date(2026, 3, 31))

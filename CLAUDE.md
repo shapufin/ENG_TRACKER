@@ -87,6 +87,7 @@ Before writing or modifying any code, follow this mandatory 7-step ladder:
 | control room, CR, standby projection | `.devin/context/PLUGINS/02-control-room.md` | CR scoping rules |
 | ticket, KPI, documents, import tickets, imports review, squad documents, leader move, reassign Line Manager | `.devin/context/PLUGINS/03-ticket-kpi.md` + `docs/workflow-invariants.md` item 69 | Ticket KPI invariants; copy-only rename, access recomputed from live links |
 | skills, proficiency, matrix, gap report, skill rating | `.devin/context/PLUGINS/04-skills.md` | Skills plugin invariants |
+| TL scorecard skill progression, skill chart, progression card, `progression` endpoint, levels gained | `docs/workflow-invariants.md` item 99 + `plugins/skills/services/progression.py` | Read-only from history; no backfill; display only; mounted through the plugin slot |
 | organigrama, org chart, tree, Tech grouping | `.devin/context/PLUGINS/05-organigrama.md` | Live chart + builder invariants |
 | client CSV export, `exportData`, formula injection, global keydown, arrow keys | `docs/workflow-invariants.md` item 38 | `csvCell`, key-guard and Tirane month rules |
 | Line Manager dashboard, team dashboard, pending trend, monthly comparison, requests received, queue mix, `["dashboard"]` invalidation | `docs/workflow-invariants.md` item 93 | One roster and owner rule for every figure; every request mutation refreshes the dashboard |
@@ -139,6 +140,7 @@ Full verbatim details for every item below live in `docs/archive/CLAUDE-invarian
 - **Managers out of rosters** — Use `italian_tl_user_ids()` (`apps/users/services/team_leaders.py`) everywhere; never duplicate the `Q(...)` or cross-import plugins (item 40).
 - **Admin visual lift & DataTable actions** — Cards lift via `.surface-lift`; `RowActions` renders in `RowActionsPill` on fine pointers (`TABLE_ACTIONS_*` in `tableStyles.ts`, composed with `cn(...)`). See `docs/superpowers/plans/2026-10-10-admin-visual-refinement.md`.
 - **Approve/reject always visible on user pages** — Overtime, Standby, Team, TL approvals, and Leave set `alwaysVisible: true` on Approve/Reject `RowAction`s; view/edit/delete keep hover reveal; Admin pages unchanged.
+- **Self-approval (SEC-09)** — Nobody decides their own request, staff/HR/superusers included. Only two role exceptions: a team leader's own overtime/standby (2026-10-21) and a Line Manager's own leave (2026-12-10). Pinned by `apps/overtime/test_approval_scope.py`.
 - **Palette & presets** — User search is admin-only (`userSearch` prop); presets resolve against available widgets; layout saves use the ordered queue.
 - **Team confidentiality** — Employees see self only for statuses/queues/counts (except team vacation calendar); TLs see `get_team_member_ids()`. Enforced by `test_row_ownership_matrix.py`.
 - **Passkeys & Phone approval** — WebAuthn (`apps/users/services/webauthn.py`) and phone approval (`phone_approval.py`, `Urgency: high`, `PHONE_REQUEST_TTL_SECONDS = 120`) are second factors only; `users.webauthn*` and phone tables stay out of Site Backup (items 89–90).

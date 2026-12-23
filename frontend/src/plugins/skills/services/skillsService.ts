@@ -239,3 +239,45 @@ export const historyService = {
     return resp.data;
   },
 };
+
+export interface ProgressionMonthLevel {
+  month: string;
+  level: number | null;
+}
+
+export interface ProgressionSkill {
+  skill_id: number;
+  name: string;
+  monthly: ProgressionMonthLevel[];
+}
+
+export interface ProgressionMember {
+  user_id: number;
+  name?: string;
+  first_rating_date: string | null;
+  gains: number;
+  drops: number;
+  certified: number;
+  monthly_average: { month: string; value: number | null }[];
+  skills: ProgressionSkill[];
+}
+
+export interface ProgressionPayload {
+  leader_id: number;
+  months: string[];
+  summary: { gains: number; drops: number; certified: number; member_count: number };
+  members: ProgressionMember[];
+}
+
+export const progressionService = {
+  get: async (
+    leaderId: number,
+    periodStart: string,
+    periodEnd: string
+  ): Promise<ProgressionPayload> => {
+    const resp = await api.get(`${BASE}/progression/`, {
+      params: { leader_id: leaderId, period_start: periodStart, period_end: periodEnd },
+    });
+    return resp.data;
+  },
+};

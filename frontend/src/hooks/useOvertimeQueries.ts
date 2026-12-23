@@ -20,7 +20,6 @@ interface UseOvertimeQueriesOptions {
   customDateRange?: CustomDateRange | null;
   isAdmin?: boolean;
   onCreateSuccess?: () => void;
-  onCreateError?: () => void;
   onUpdateSuccess?: () => void;
   onDeleteSuccess?: () => void;
   onApproveSuccess?: () => void;
@@ -84,7 +83,6 @@ export const useOvertimeQueries = (options: UseOvertimeQueriesOptions) => {
     mutationFn: overtimeService.createLog,
     ...createCreateHandlers(refetchOvertimeData, "Overtime", {
       onSuccess: options?.onCreateSuccess,
-      onError: options?.onCreateError,
     }),
   });
 

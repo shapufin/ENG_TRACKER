@@ -4,31 +4,20 @@ import type { User } from "@/types";
 
 interface PhoneDashboardHeroProps {
   user: User | null;
-  personalOvertimeHours: number;
-  personalStandbyHours: number;
   pendingCount: number;
 }
 
 /**
- * Phone-only greeting card and pending strip (the two things the AI Studio
- * mockup puts first). Everything here is already on the page further down:
- * the card restates the period hours, the strip jumps to the pending list.
+ * Phone-only greeting and pending shortcut. Period totals remain in the
+ * summary cards so this compact welcome area does not repeat them.
  */
-export const PhoneDashboardHero: React.FC<PhoneDashboardHeroProps> = ({
-  user,
-  personalOvertimeHours,
-  personalStandbyHours,
-  pendingCount,
-}) => {
+export const PhoneDashboardHero: React.FC<PhoneDashboardHeroProps> = ({ user, pendingCount }) => {
   const name = user?.first_name || user?.username || "there";
   return (
     <div className="space-y-3 md:hidden" data-testid="phone-dashboard-hero">
-      <section className="from-primary to-primary/70 text-primary-foreground rounded-2xl bg-gradient-to-br p-5 shadow-lg">
+      <section className="bg-primary text-primary-foreground rounded-2xl p-5 shadow-lg">
         <p className="text-xs font-medium tracking-wider uppercase opacity-80">Welcome back</p>
         <h2 className="mt-1 text-2xl font-bold">Hello, {name}!</h2>
-        <p className="mt-2 text-sm opacity-90">
-          {personalOvertimeHours}h overtime · {personalStandbyHours}h standby this period
-        </p>
       </section>
       {pendingCount > 0 && (
         <a
@@ -37,10 +26,10 @@ export const PhoneDashboardHero: React.FC<PhoneDashboardHeroProps> = ({
         >
           <span className="flex items-center gap-2">
             <AlertCircle className="text-tone-warning-text h-4 w-4 shrink-0" aria-hidden="true" />
-            {pendingCount} pending {pendingCount === 1 ? "approval" : "approvals"}
+            {pendingCount} pending {pendingCount === 1 ? "item" : "items"}
           </span>
           <span className="flex items-center gap-1">
-            Review <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            View pending <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </span>
         </a>
       )}

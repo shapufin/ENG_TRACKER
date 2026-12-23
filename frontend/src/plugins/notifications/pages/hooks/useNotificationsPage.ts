@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { notificationService, type NotificationRecord } from "../../service";
 
 export const useNotificationsPage = () => {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -54,7 +52,6 @@ export const useNotificationsPage = () => {
     try {
       await notificationService.markAsRead(id);
       setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
-      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
     } catch {
       toast.error("Failed to update notification");
     }
@@ -64,7 +61,6 @@ export const useNotificationsPage = () => {
     try {
       await notificationService.markAllAsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
       toast.success("All notifications marked as read");
     } catch {
       toast.error("Failed to update notifications");

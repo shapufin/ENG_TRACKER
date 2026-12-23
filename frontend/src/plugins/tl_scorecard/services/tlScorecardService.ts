@@ -71,7 +71,7 @@ interface HbprRecordsQuery {
 
 /** Summary export formats the backend `export` action accepts. */
 export type SummaryFileFormat = "xlsx" | "pdf";
-/** month: last 6 months of trend; year: January to December of the selected month's year. */
+/** month: last 6 months of trend; year: January through the selected month. */
 export type SummaryScope = "month" | "year";
 
 const leaderParams = (leaderId?: number): Record<string, number> =>
