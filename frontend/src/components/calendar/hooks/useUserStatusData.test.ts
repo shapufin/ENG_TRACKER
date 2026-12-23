@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useUserStatusData } from "./useUserStatusData";
 import type { LeaveBalance, PublicHoliday } from "@/types";
@@ -24,6 +24,7 @@ const baseBalance: LeaveBalance = {
 const carryOverBalance: LeaveBalance = {
   ...baseBalance,
   id: 2,
+  year: 2023,
   is_carry_over: true,
   total_days: 5,
   used_days: 0,
@@ -36,6 +37,12 @@ const render = (balances: LeaveBalance[] = [], holidays: PublicHoliday[] = []) =
   renderHook(() => useUserStatusData(balances, holidays)).result.current;
 
 describe("useUserStatusData", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2024-12-15T12:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
   it("returns defaults when no balances are provided", () => {
     const result = render();
     expect(result.hasBalanceData).toBe(false);
