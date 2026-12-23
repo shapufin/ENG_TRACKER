@@ -349,5 +349,3 @@ export const PmAssignmentsPage: React.FC = () => {
     </PageShell>
   );
 };
-
-export default PmAssignmentsPage;

@@ -345,7 +345,7 @@ export function buildPmHoursSummaryCsv(
   ].join("\r\n");
 }
 
-export function pmDueStatusLabel(dueStatus: string): string {
+function pmDueStatusLabel(dueStatus: string): string {
   if (dueStatus === "overdue") return "Overdue";
   if (dueStatus === "due_today") return "Due today";
   if (dueStatus === "on_track") return "On track";

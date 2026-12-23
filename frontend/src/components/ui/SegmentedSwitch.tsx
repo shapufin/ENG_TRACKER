@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export interface SegmentedSwitchOption<T extends string> {
+interface SegmentedSwitchOption<T extends string> {
   value: T;
   label: React.ReactNode;
 }

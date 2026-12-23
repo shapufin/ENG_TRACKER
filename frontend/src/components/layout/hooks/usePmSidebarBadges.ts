@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 
-export const PM_LINE_MANAGERS_QUERY_KEY = ["pm", "workspace", "line-managers"] as const;
+const PM_LINE_MANAGERS_QUERY_KEY = ["pm", "workspace", "line-managers"] as const;
 
 export function usePmSidebarBadges(isProjectManager: boolean): {
   pendingDecisionsCount: number;

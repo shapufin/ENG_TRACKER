@@ -303,7 +303,7 @@ export function PmLineManagerDetailPage() {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
+                  <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                     Latest shared note ·{" "}
                     <span className="text-foreground font-semibold normal-case">
                       {latestSharedNote.pm_note?.trim() ? "Note for you" : "Shared summary"} ·{" "}
@@ -349,7 +349,7 @@ export function PmLineManagerDetailPage() {
                 <TabsTrigger value="team" className="gap-1.5">
                   <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Team</span>
-                  <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
+                  <Badge variant="secondary" className="font-mono text-xs tabular-nums">
                     {teamMembers.length}
                   </Badge>
                 </TabsTrigger>
@@ -357,7 +357,7 @@ export function PmLineManagerDetailPage() {
                   <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Leave</span>
                   {manager.pending_leave_count > 0 && (
-                    <Badge className="font-mono text-[11px] tabular-nums">
+                    <Badge className="font-mono text-xs tabular-nums">
                       {manager.pending_leave_count}
                     </Badge>
                   )}
@@ -482,7 +482,7 @@ export function PmLineManagerDetailPage() {
                                     {member.clients.length > 2 && (
                                       <Badge
                                         variant="secondary"
-                                        className="font-mono text-[11px] tabular-nums"
+                                        className="font-mono text-xs tabular-nums"
                                       >
                                         +{member.clients.length - 2}
                                       </Badge>

@@ -91,7 +91,7 @@ describe("PmLineManagerDetailPage", () => {
     expect(screen.getByRole("combobox", { name: "Line Manager" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Leave" })).not.toBeInTheDocument();
   });
-  it("loads the paired manager and their scoped team", async () => {
+  const mockPairedTeam = () => {
     vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
       business_today: "2026-12-20",
       results: [
@@ -220,6 +220,9 @@ describe("PmLineManagerDetailPage", () => {
             filters?.page === 1 ? matrixPage.results.slice(1) : matrixPage.results.slice(0, 1),
         }) as never
     );
+  };
+
+  const renderDetail = () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -230,6 +233,11 @@ describe("PmLineManagerDetailPage", () => {
         </MemoryRouter>
       </QueryClientProvider>
     );
+  };
+
+  it("loads the paired manager and their scoped team", async () => {
+    mockPairedTeam();
+    renderDetail();
     expect(await screen.findByRole("heading", { name: "Manager A" })).toBeInTheDocument();
     expect(await screen.findByText("Employee A")).toBeInTheDocument();
     expect(pmWorkspaceService.getLineManagerTeam).toHaveBeenCalledWith(3);
@@ -286,6 +294,13 @@ describe("PmLineManagerDetailPage", () => {
       from: "2026-12-01",
       to: "2026-12-31",
     });
+  });
+
+  it("moves between months and keeps the chosen client", async () => {
+    mockPairedTeam();
+    renderDetail();
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Leave" }), { button: 0 });
+    await screen.findByRole("option", { name: "Client B" });
     fireEvent.change(screen.getByRole("combobox", { name: "Client" }), {
       target: { value: "Client B" },
     });
@@ -309,6 +324,18 @@ describe("PmLineManagerDetailPage", () => {
       from: "2027-01-01",
       to: "2027-01-31",
     });
+  });
+
+  it("keeps the month but resets the client when switching manager, and scopes skills", async () => {
+    mockPairedTeam();
+    renderDetail();
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Leave" }), { button: 0 });
+    await screen.findByRole("option", { name: "Client B" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Client" }), {
+      target: { value: "Client B" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(await screen.findByRole("heading", { name: /January 2027/ })).toBeInTheDocument();
     let resolveTeam!: (
       value: Awaited<ReturnType<typeof pmWorkspaceService.getLineManagerTeam>>
     ) => void;
@@ -402,19 +429,6 @@ describe("PmLineManagerDetailPage", () => {
         },
       ],
     } as never);
-  };
-
-  const renderDetail = () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/pm/line-managers/3"]}>
-          <Routes>
-            <Route path="/pm/line-managers/:managerId" element={<PmLineManagerDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
   };
 
   it("shows the upcoming leave section and the team leave list columns", async () => {

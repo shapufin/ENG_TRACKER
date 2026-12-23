@@ -96,7 +96,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
             {/* Y-axis ticks */}
             <div
               aria-hidden="true"
-              className="text-muted-foreground pointer-events-none absolute top-0 bottom-0 left-0 font-mono text-[10px] tabular-nums"
+              className="text-muted-foreground pointer-events-none absolute top-0 bottom-0 left-0 font-mono text-xs tabular-nums"
             >
               {[...new Set([maxCount, threshold, 0])].map((tick) => (
                 <span
@@ -159,7 +159,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
           {series.length > 0 && (
             <div
               aria-hidden="true"
-              className="text-muted-foreground mt-1.5 flex justify-between pl-6 font-mono text-[10px] tabular-nums"
+              className="text-muted-foreground mt-1.5 flex justify-between pl-6 font-mono text-xs tabular-nums"
             >
               {labelIndices.map((idx) => (
                 <span key={series[idx].date}>{formatAxisDate(series[idx].date)}</span>

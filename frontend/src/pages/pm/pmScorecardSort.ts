@@ -11,7 +11,7 @@ export interface SortState {
 
 export const DEFAULT_SORT: SortState = { key: "breaches", dir: "desc" };
 
-export function metricValueOf(
+function metricValueOf(
   lm: PmScorecardLineManagerRow,
   key: SortKey,
   slaById: ReadonlyMap<number, PmSlaLineManager>,
