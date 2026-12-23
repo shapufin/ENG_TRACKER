@@ -200,7 +200,12 @@ export const TicketKPIDashboardPage: React.FC = () => {
   const { isTeamLeader, isHR, isProjectManager } = usePermissions();
   const isLeaderOrAdmin = Boolean(isTeamLeader || user?.is_staff || user?.is_superuser);
   // A Project Manager reads a team member's tickets only: no documents, year pack or team page.
-  const isPmView = isFilteredView && isProjectManager && !isLeaderOrAdmin && !isHR;
+  // Someone who is also a leader keeps the leader view for their own team only.
+  const isOwnTeamMember = Boolean(squadMembers?.some((member) => member.id === viewUserId));
+  const isPmView =
+    isFilteredView &&
+    isProjectManager &&
+    !(user?.is_staff || user?.is_superuser || isHR || (isTeamLeader && isOwnTeamMember));
   const goBack = () => navigate(isPmView ? "/pm/line-managers" : "/ticket-kpi/team");
 
   const members =
@@ -248,7 +253,7 @@ export const TicketKPIDashboardPage: React.FC = () => {
               memberName={isFilteredView ? viewUserDisplayName : undefined}
             />
           )}
-          {(!isFilteredView || isLeaderOrAdmin) && (
+          {(!isFilteredView || (isLeaderOrAdmin && !isPmView)) && (
             <Button variant="outline" size="sm" onClick={handleUpload}>
               <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
               {isFilteredView ? "Import for member" : "Import Tickets"}

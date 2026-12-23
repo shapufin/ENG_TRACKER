@@ -122,7 +122,7 @@ describe("pmLeaveUtils", () => {
     expect(csv).toContain("Due date,Due status");
     expect(csv).toContain(",2026-12-14,Overdue");
     const noDue = buildPendingDecisionsCsv([request], new Map(), "2026-12-15");
-    expect(noDue.split("\r\n")[1].endsWith(",,")).toBe(true);
+    expect(noDue.split("\r\n")[1]).toContain(",Unavailable,Unavailable");
   });
 
   it("exports hours entries formula-safe, with the month status on every row", () => {

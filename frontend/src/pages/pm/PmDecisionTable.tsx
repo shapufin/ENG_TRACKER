@@ -135,6 +135,8 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
   const slaQuery = useQuery({
     queryKey: ["pm", "sla"],
     queryFn: () => pmMetricsService.getSla(),
+    // The screen itself says when this optional source is unavailable.
+    meta: { silentError: true },
   });
   const dueById = useMemo(
     () =>

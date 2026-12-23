@@ -397,10 +397,10 @@ export function buildPendingDecisionsCsv(
         row.status,
         canShowPmLeaveNote(row, todayIso) ? (row.reason?.trim() ?? "") : "Not shown",
         row.submitted_at ?? row.created_at ?? "",
-        lm?.balance?.year ?? "",
-        lm?.balance?.remaining ?? "",
-        due?.due_on ?? "",
-        due ? pmDueStatusLabel(due.due_status) : "",
+        lm?.balance?.year ?? "Unavailable",
+        lm?.balance?.remaining ?? "Unavailable",
+        due?.due_on ?? "Unavailable",
+        due ? pmDueStatusLabel(due.due_status) : "Unavailable",
       ]
         .map(csvCell)
         .join(",")

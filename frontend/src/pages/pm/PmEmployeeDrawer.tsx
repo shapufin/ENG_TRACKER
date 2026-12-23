@@ -79,6 +79,8 @@ export function PmEmployeeDrawer({
   const pmTickets = useQuery({
     queryKey: ["pm", "tickets"],
     queryFn: () => pmMetricsService.getTickets(),
+    // The screen itself says when this optional source is unavailable.
+    meta: { silentError: true },
     enabled: open && Boolean(resolvedMember) && tab === "tickets",
   });
   const ticketWindow = pmTickets.data?.employees.find((row) => row.id === memberId);

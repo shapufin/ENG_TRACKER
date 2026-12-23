@@ -160,6 +160,8 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
   const bandsQuery = useQuery({
     queryKey: ["pm", "overtime-bands", managerId, monthKey],
     queryFn: () => pmMetricsService.getOvertimeBands(managerId, monthKey),
+    // The screen itself says when this optional source is unavailable.
+    meta: { silentError: true },
     enabled: !query.isLoading && data?.month === monthKey,
   });
   const searchTerm = search.trim().toLowerCase();

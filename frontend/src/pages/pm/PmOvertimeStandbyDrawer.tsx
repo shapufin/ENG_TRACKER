@@ -71,6 +71,8 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
   const bandsQuery = useQuery({
     queryKey: ["pm", "overtime-bands", managerId, month],
     queryFn: () => pmMetricsService.getOvertimeBands(managerId, month),
+    // The screen itself says when this optional source is unavailable.
+    meta: { silentError: true },
     enabled: open && member !== null,
   });
   const memberBands = bandsQuery.data?.members.find((row) => row.user_id === member?.user_id);

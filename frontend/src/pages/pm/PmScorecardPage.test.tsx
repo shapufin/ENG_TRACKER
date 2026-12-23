@@ -391,7 +391,7 @@ describe("PmScorecardPage", () => {
     renderPage();
 
     expect(await screen.findByText("Oldest pending")).toBeInTheDocument();
-    expect(screen.getByText("Governance records")).toBeInTheDocument();
+    expect(screen.queryByText("Governance records")).not.toBeInTheDocument();
     expect(screen.queryByText("Shared governance records")).not.toBeInTheDocument();
     const signals = screen.getByRole("region", { name: "Needs attention" });
     expect(within(signals).getByText("PIPs awaiting decision")).toBeInTheDocument();

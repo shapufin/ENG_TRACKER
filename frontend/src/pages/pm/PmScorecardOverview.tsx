@@ -369,24 +369,6 @@ export function PmScorecardOverview({
 
   return (
     <div className="space-y-5">
-      <KpiStrip
-        ariaLabel="Scorecard summary"
-        items={[
-          {
-            id: "paired-lms",
-            label: "Paired Line Managers",
-            value: String(managers.length),
-            subtext: "Active pairings only",
-          },
-          {
-            id: "shared-records",
-            label: "Governance records",
-            value: String(overview.total_records),
-            subtext: "Private 1-on-1 notes excluded",
-          },
-        ]}
-      />
-
       <section aria-label="Your decisions" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-foreground text-sm font-semibold">Your decisions</h2>

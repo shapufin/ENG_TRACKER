@@ -90,17 +90,24 @@ export const useRecordActions = (viewer: Viewer) => {
   const [detail, setDetail] = useState<Pick<Pending, "config" | "record"> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Sharing a meeting summary needs the paired PM's name for the helper text.
+  // Sharing a meeting summary needs the paired PM's name for the helper text. The endpoint
+  // answers for the caller, so staff sharing someone else's meeting get the "if any" wording.
   const shareRecord = pending?.action === "share" ? (pending.record as Meeting) : null;
+  const isOrganizer = shareRecord !== null && shareRecord.organizer === viewer.userId;
   const pmQuery = useQuery({
     queryKey: ["tl-scorecard", "my-project-manager"],
     queryFn: () => tlScorecardService.getMyProjectManager(),
-    enabled: shareRecord !== null,
+    // The screen itself says when this optional source is unavailable.
+    meta: { silentError: true },
+    enabled: isOrganizer,
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
   const shareCopy = shareRecord
-    ? meetingShareCopy(shareRecord, pmQuery.data ? pmQuery.data.name?.trim() || null : undefined)
+    ? meetingShareCopy(
+        shareRecord,
+        isOrganizer && pmQuery.data ? pmQuery.data.name?.trim() || null : undefined
+      )
     : null;
 
   const perform = async (fn: () => Promise<unknown>, success: string) => {

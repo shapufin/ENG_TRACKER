@@ -97,10 +97,14 @@ export function PmScorecardPage() {
   const slaQuery = useQuery({
     queryKey: ["pm", "sla"],
     queryFn: pmMetricsService.getSla,
+    // The screen itself says when this optional source is unavailable.
+    meta: { silentError: true },
   });
   const ticketsQuery = useQuery({
     queryKey: ["pm", "tickets"],
     queryFn: pmMetricsService.getTickets,
+    // The screen itself says when this optional source is unavailable.
+    meta: { silentError: true },
   });
 
   const todayIso = overviewQuery.data?.business_today ?? currentBusinessDateISO();

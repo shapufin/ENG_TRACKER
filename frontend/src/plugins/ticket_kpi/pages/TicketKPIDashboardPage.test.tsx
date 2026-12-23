@@ -151,6 +151,35 @@ describe("TicketKPIDashboardPage", () => {
     expect(screen.queryByTestId("year-pack")).not.toBeInTheDocument();
   });
 
+  it("treats a PM who is also a leader as a PM outside their own team", () => {
+    permissions.isProjectManager = true;
+    permissions.isTeamLeader = true;
+    const view = {
+      ...baseHook,
+      isFilteredView: true,
+      viewUserId: 9,
+      viewUserDisplayName: "Employee A",
+    };
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...view,
+      squadMembers: [{ id: 5 }],
+    } as never);
+    const { unmount } = render(<TicketKPIDashboardPage />, { wrapper: MemoryRouter });
+    expect(screen.queryByTestId("year-pack")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Import for member/i })).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...view,
+      squadMembers: [{ id: 9 }],
+    } as never);
+    render(<TicketKPIDashboardPage />, { wrapper: MemoryRouter });
+    permissions.isProjectManager = false;
+    permissions.isTeamLeader = false;
+    expect(screen.getByTestId("year-pack")).toBeInTheDocument();
+    expect(screen.getByTestId("evidence-section")).toBeInTheDocument();
+  });
+
   it("renders dashboard with data", () => {
     vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({ ...baseHook } as any);
     render(

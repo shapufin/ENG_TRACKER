@@ -62,7 +62,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   renderSkillsReadiness,
 }) => {
   const queryClient = useQueryClient();
-  const { isAdmin, isSuperuser, isTeamLeader, isHBPROnly, isHBPR } = usePermissions();
+  const { isAdmin, isSuperuser, isTeamLeader, isAlbanianTL, isItalianTL } = usePermissions();
   const { user } = useAuth();
   // The API gates PIP approve/reject, promotion decide and evidence authoring on
   // `is_staff or is_superuser`; `isAdmin` is `is_staff` only.
@@ -384,9 +384,10 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
 
   const renderTabBody = () => {
     if (tab === "team") {
-      // Recurring meetings are the owner's authoring surface: an HBPR without a
-      // leader role never manages a scorecard, so the card is not shown to them.
-      return <TeamTab canManageRecurringMeetings={!isHBPROnly && (!isHBPR || isTeamLeader)} />;
+      // Only a Line Manager plans squad and Manager meetings (the API refuses anyone else).
+      return (
+        <TeamTab canManageRecurringMeetings={isAlbanianTL || (isTeamLeader && !isItalianTL)} />
+      );
     }
 
     if (tab === "records") {
