@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useIsPresent } from "framer-motion";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fingerprint } from "lucide-react";
@@ -202,7 +203,9 @@ export const PasskeysSection: React.FC = () => {
 
   // The logon prompt sends people here with the add dialog open.
   const wantsAdd = (location.state as { openPasskeySetup?: boolean } | null)?.openPasskeySetup;
-  const ready = !!data && supported;
+  // The page transition first draws this page inside the outgoing one: that copy must not use up the request.
+  const isPresent = useIsPresent();
+  const ready = isPresent && !!data && supported;
   useEffect(() => {
     if (!wantsAdd || !ready) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -218,8 +221,9 @@ export const PasskeysSection: React.FC = () => {
 
   const has = passkeys.length > 0;
   // On a phone, setting the phone up already adds its passkey: a second card only confuses, so it
-  // shows there only while a leftover passkey needs removing (or the sign-in prompt asked to add one).
-  if (isMobile && data.phone_approval && !has && !wantsAdd) return null;
+  // shows there only while a leftover passkey needs removing (or the sign-in prompt asked to add one:
+  // that request is cleared once its dialog opens, so an open dialog keeps the row).
+  if (isMobile && data.phone_approval && !has && !wantsAdd && !action) return null;
   // One lead action per screen: on a phone, setting the phone up comes first.
   const phoneLeads = isMobile && !!data.phone_approval;
   return (
