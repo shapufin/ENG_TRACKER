@@ -196,7 +196,8 @@ describe("TeamManagementPage selection & bulk actions", () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Approve 201" }));
+    await screen.findAllByText("Alice Smith");
+    fireEvent.click(screen.getByRole("button", { name: "Approve 201" }));
 
     await waitFor(() => expect(overtimeService.bulkApprove).toHaveBeenCalledWith([201, 202]));
     expect(overtimeService.approve).not.toHaveBeenCalled();
@@ -227,7 +228,8 @@ describe("TeamManagementPage selection & bulk actions", () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Approve 201" }));
+    await screen.findAllByText("Alice Smith");
+    fireEvent.click(screen.getByRole("button", { name: "Approve 201" }));
 
     await waitFor(() => expect(overtimeService.approve).toHaveBeenCalledWith(201));
     expect(overtimeService.bulkApprove).not.toHaveBeenCalled();
@@ -267,7 +269,8 @@ describe("TeamManagementPage selection & bulk actions", () => {
     renderPage();
     fireEvent.mouseDown(screen.getByRole("tab", { name: /standby/i }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Approve 301" }));
+    await screen.findAllByText("Rotation");
+    fireEvent.click(screen.getByRole("button", { name: "Approve 301" }));
 
     await waitFor(() => expect(standbyService.bulkApprove).toHaveBeenCalledWith([301, 302]));
     expect(standbyService.approve).not.toHaveBeenCalled();
@@ -301,7 +304,8 @@ describe("TeamManagementPage selection & bulk actions", () => {
     renderPage();
     fireEvent.mouseDown(screen.getByRole("tab", { name: /standby/i }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Approve 301" }));
+    await screen.findAllByText("Rotation");
+    fireEvent.click(screen.getByRole("button", { name: "Approve 301" }));
 
     await waitFor(() => expect(standbyService.approve).toHaveBeenCalledWith(301));
     expect(standbyService.bulkApprove).not.toHaveBeenCalled();
