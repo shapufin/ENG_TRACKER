@@ -1,7 +1,9 @@
 import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { pmMetricsService } from "@/services/pmMetricsService";
 
 interface PmWorkspaceHeaderProps {
   activeView: "line-managers" | "team-availability";
@@ -14,6 +16,13 @@ export const PmWorkspaceHeader: React.FC<PmWorkspaceHeaderProps> = ({
   title,
   subtitle,
 }) => {
+  const sla = useQuery({
+    queryKey: ["pm", "sla"],
+    queryFn: pmMetricsService.getSla,
+    // Optional here: without it the link simply shows no figure.
+    meta: { silentError: true },
+  });
+  const onTime = sla.data?.own_decisions?.on_time_pct;
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
@@ -26,6 +35,14 @@ export const PmWorkspaceHeader: React.FC<PmWorkspaceHeaderProps> = ({
           className="border-border bg-card text-primary hover:bg-accent focus-visible:ring-primary/40 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           Open scorecard
+          {onTime != null && (
+            <span
+              className="text-muted-foreground font-mono text-xs tabular-nums"
+              title="Your leave decisions made on time in the last 30 days"
+            >
+              · {onTime}% on time
+            </span>
+          )}
           <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         </Link>
         <nav

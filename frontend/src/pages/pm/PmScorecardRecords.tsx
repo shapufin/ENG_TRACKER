@@ -1,5 +1,18 @@
 import { useMemo } from "react";
-import { ChevronLeft, ChevronRight, Lock, X } from "lucide-react";
+import {
+  CalendarX2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Lock,
+  RefreshCw,
+  ShieldAlert,
+  TrendingUp,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -22,6 +35,7 @@ import {
   TABLE_HEAD_ROW_CLASS,
   TABLE_ROW_HOVER_CLASS,
 } from "@/components/ui/tableStyles";
+import { toneSurfaceClass } from "@/components/ui/tone";
 import { formatShortDateRange } from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
 import {
@@ -64,6 +78,34 @@ interface PmScorecardRecordsProps {
   onPageChange: (page: number) => void;
   selectedRecord: PmGovernanceRecord | null;
   onSelectRecord: (record: PmGovernanceRecord) => void;
+}
+
+const KIND_ICONS: Record<PmGovernanceKind, LucideIcon> = {
+  meeting: Users,
+  idle: Clock,
+  absence: CalendarX2,
+  review: ClipboardList,
+  pip: ShieldAlert,
+  promotion: TrendingUp,
+};
+
+/** Amber needs someone's action, blue is under way, everything else is settled. */
+function recordStatusClass(status: string): string {
+  if (["unaddressed", "awaiting_approval", "open", "nominated"].includes(status))
+    return toneSurfaceClass.warning;
+  if (status === "active") return toneSurfaceClass.info;
+  return "";
+}
+
+function RecordType({ record }: { record: PmGovernanceRecord }) {
+  const Icon = KIND_ICONS[record.kind];
+  return (
+    <span className="text-foreground inline-flex items-center gap-1.5 text-xs whitespace-nowrap">
+      <Icon className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {PM_RECORD_TYPE_LABELS[record.kind]}
+      {record.is_one_on_one ? " · 1-on-1" : ""}
+    </span>
+  );
 }
 
 export function PmScorecardRecords({
@@ -259,6 +301,26 @@ export function PmScorecardRecords({
         aria-label="Governance records"
         className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
       >
+        <div className="border-border/70 flex items-center justify-between gap-2 border-b px-4 py-3 sm:px-5">
+          <div>
+            <h2 className="text-foreground text-sm font-semibold">
+              Governance records &amp; shared notes
+            </h2>
+            <p className="text-muted-foreground text-xs">
+              Shared summaries and notes for you only; private notes are never shown.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="control-icon-sm"
+            aria-label="Refresh records"
+            disabled={isLoading}
+            onClick={onRetry}
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </div>
         {isLoading ? (
           <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading records">
             {[0, 1, 2].map((i) => (
@@ -318,10 +380,7 @@ export function PmScorecardRecords({
                           {formatShortDateRange(rec.recorded_date, rec.recorded_date)}
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
-                          <Badge variant="outline" className="text-xs whitespace-nowrap">
-                            {PM_RECORD_TYPE_LABELS[rec.kind]}
-                            {rec.is_one_on_one ? " · 1-on-1" : ""}
-                          </Badge>
+                          <RecordType record={rec} />
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <p className="text-foreground font-medium">{rec.person_name}</p>
@@ -342,7 +401,13 @@ export function PmScorecardRecords({
                           </div>
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
-                          <Badge variant="secondary" className="text-xs whitespace-nowrap">
+                          <Badge
+                            variant="secondary"
+                            className={cn(
+                              "text-xs whitespace-nowrap",
+                              recordStatusClass(rec.status)
+                            )}
+                          >
                             {rec.kind === "meeting" && hasNote ? "Shared" : rec.status_label}
                           </Badge>
                         </td>
@@ -371,11 +436,11 @@ export function PmScorecardRecords({
                   <div key={rec.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className="text-xs">
-                          {PM_RECORD_TYPE_LABELS[rec.kind]}
-                          {rec.is_one_on_one ? " · 1-on-1" : ""}
-                        </Badge>
-                        <Badge variant="secondary" className="text-xs">
+                        <RecordType record={rec} />
+                        <Badge
+                          variant="secondary"
+                          className={cn("text-xs", recordStatusClass(rec.status))}
+                        >
                           {rec.kind === "meeting" && hasNote ? "Shared" : rec.status_label}
                         </Badge>
                       </div>

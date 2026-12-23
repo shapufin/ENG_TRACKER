@@ -533,7 +533,7 @@ export function PmLineManagerDetailPage() {
               <TabsContent value="skills">
                 <PmSkillsTab managerId={manager.id} teamMembers={teamMembers} today={today} />
               </TabsContent>
-              <TabsContent value="leave">
+              <TabsContent value="leave" className="mt-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-foreground font-semibold">
@@ -556,7 +556,8 @@ export function PmLineManagerDetailPage() {
                     />
                     <Button variant="ghost" size="sm" asChild>
                       <Link to="/pm/leave">
-                        PM leave workspace <ArrowUpRight aria-hidden="true" />
+                        PM leave workspace
+                        <ArrowUpRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
                     </Button>
                   </div>
@@ -603,9 +604,47 @@ export function PmLineManagerDetailPage() {
                   className="border-border bg-card space-y-3 rounded-xl border p-4"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 aria-live="polite" className="text-foreground mr-auto font-semibold">
-                      Team leave · {monthLabel}
-                    </h2>
+                    <div className="mr-auto">
+                      <h2 aria-live="polite" className="text-foreground text-sm font-semibold">
+                        Team leave · {monthLabel}
+                      </h2>
+                      <p className="text-muted-foreground text-xs">
+                        Employee leave is read-only. History follows the current team and pairing,
+                        not past assignments.
+                      </p>
+                    </div>
+                    <SegmentedSwitch
+                      ariaLabel="Leave display"
+                      tone="ink"
+                      value={leaveView}
+                      onChange={setLeaveView}
+                      options={[
+                        { value: "timeline", label: "Timeline" },
+                        { value: "list", label: "List" },
+                      ]}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={leave.isLoading || leave.isError || filteredRows.length === 0}
+                      onClick={() => {
+                        const csv = buildTeamVacationsCsv(filteredRows, {
+                          monthLabel,
+                          lineManagerId: manager.id,
+                          balanceFor,
+                        });
+                        triggerCsvDownload(
+                          `pm-team-leave-${id}-${range.from.slice(0, 7)}.csv`,
+                          csv
+                        );
+                      }}
+                    >
+                      <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                      Export manager and team leave CSV ({filteredRows.length}) ·{" "}
+                      {range.from.slice(0, 7)}
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -665,10 +704,6 @@ export function PmLineManagerDetailPage() {
                       Today
                     </Button>
                   </div>
-                  <p className="text-muted-foreground text-xs">
-                    History reflects current team membership and current pairing, not past team
-                    assignments.
-                  </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <SearchField
                       aria-label="Search team leave"
@@ -711,33 +746,6 @@ export function PmLineManagerDetailPage() {
                       Reset filters
                     </Button>
                   </div>
-                  <SegmentedSwitch
-                    ariaLabel="Leave display"
-                    tone="ink"
-                    value={leaveView}
-                    onChange={setLeaveView}
-                    options={[
-                      { value: "timeline", label: "Timeline" },
-                      { value: "list", label: "List" },
-                    ]}
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={leave.isLoading || leave.isError || filteredRows.length === 0}
-                    onClick={() => {
-                      const csv = buildTeamVacationsCsv(filteredRows, {
-                        monthLabel,
-                        lineManagerId: manager.id,
-                        balanceFor,
-                      });
-                      triggerCsvDownload(`pm-team-leave-${id}-${range.from.slice(0, 7)}.csv`, csv);
-                    }}
-                  >
-                    <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                    Export manager and team leave CSV ({filteredRows.length}) ·{" "}
-                    {range.from.slice(0, 7)}
-                  </Button>
                   {leave.isLoading ? (
                     <p role="status" aria-busy="true">
                       Loading leave…
@@ -763,6 +771,9 @@ export function PmLineManagerDetailPage() {
                         today={today}
                         members={team.data?.results ?? []}
                         manager={manager}
+                        showEveryone={
+                          !leaveSearch.trim() && leaveStatus === "all" && leaveClient === "all"
+                        }
                       />
                     </>
                   ) : filteredRows.length ? (

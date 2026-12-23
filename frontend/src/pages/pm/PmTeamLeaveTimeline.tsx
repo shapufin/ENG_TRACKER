@@ -7,6 +7,7 @@ import {
   getMonthRangeIso,
 } from "@/lib/pmLeaveUtils";
 import type {
+  PmLeaveBalance,
   PmLineManagerSummary,
   PmTeamMember,
   PmWorkspaceLeaveRow,
@@ -18,11 +19,37 @@ function eventTone(isManager: boolean, isPending: boolean): string {
   if (isManager) {
     return isPending
       ? "border-primary bg-primary/10 text-primary border-dashed"
-      : "border-primary bg-primary text-primary-foreground";
+      : "border-primary bg-primary";
   }
   return isPending
     ? "border-tone-warning-border bg-tone-warning-surface text-tone-warning-text border-dashed"
-    : "border-border bg-muted text-foreground";
+    : "border-muted-foreground bg-muted-foreground";
+}
+
+/** Diagonal stripes: pending never relies on colour alone. */
+const PENDING_STRIPES =
+  "repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 6px)";
+
+interface TimelinePerson {
+  id: number;
+  name: string;
+  isManager: boolean;
+  subtitle: string;
+  balance: PmLeaveBalance | null;
+  rows: PmWorkspaceLeaveRow[];
+}
+
+/** Put a request on the first line where it does not cover another one. */
+function assignLanes(rows: PmWorkspaceLeaveRow[]) {
+  const laneEnds: string[] = [];
+  return [...rows]
+    .sort((a, b) => a.start_date.localeCompare(b.start_date))
+    .map((row) => {
+      let lane = laneEnds.findIndex((end) => end < row.start_date);
+      if (lane === -1) lane = laneEnds.length;
+      laneEnds[lane] = row.end_date;
+      return { row, lane };
+    });
 }
 
 export function PmTeamLeaveTimeline({
@@ -32,6 +59,7 @@ export function PmTeamLeaveTimeline({
   today,
   members = [],
   manager,
+  showEveryone = false,
 }: {
   rows: PmWorkspaceLeaveRow[];
   year: number;
@@ -39,6 +67,8 @@ export function PmTeamLeaveTimeline({
   today?: string;
   members?: PmTeamMember[];
   manager?: PmLineManagerSummary;
+  /** Also list people without recorded leave; off while a filter is active. */
+  showEveryone?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -54,9 +84,33 @@ export function PmTeamLeaveTimeline({
   }
   const selectedMember = selected && members.find((member) => member.id === selected.user_id);
   const visibleRows = rows.filter((row) => row.status === "pending" || row.status === "approved");
-  const sortedRows = [...visibleRows].sort(
-    (a, b) => Number(b.is_line_manager) - Number(a.is_line_manager)
+  const people = new Map<number, TimelinePerson>();
+  const addPerson = (id: number, name: string, isManager: boolean) => {
+    const known = people.get(id);
+    if (known) return known;
+    const member = members.find((item) => item.id === id);
+    const person: TimelinePerson = {
+      id,
+      name,
+      isManager,
+      subtitle: isManager ? "Line Manager · You decide" : (member?.clients ?? []).join(", "),
+      balance: (manager?.id === id ? manager.balance : member?.balance) ?? null,
+      rows: [],
+    };
+    people.set(id, person);
+    return person;
+  };
+  if (showEveryone) {
+    if (manager) addPerson(manager.id, manager.name, true);
+    members.forEach((member) => addPerson(member.id, member.name, member.id === manager?.id));
+  }
+  visibleRows.forEach((row) =>
+    addPerson(row.user_id, row.user_name, row.is_line_manager).rows.push(row)
   );
+  const sortedPeople = [...people.values()].sort(
+    (a, b) => Number(b.isManager) - Number(a.isManager)
+  );
+  const gridTemplateColumns = `13rem repeat(${days.length}, minmax(20px, 1fr))`;
   return (
     <div className="space-y-3">
       <div
@@ -73,6 +127,7 @@ export function PmTeamLeaveTimeline({
             <span
               aria-hidden="true"
               className={`h-3 w-4 rounded border ${eventTone(item.manager, item.pending)}`}
+              style={item.pending ? { backgroundImage: PENDING_STRIPES } : undefined}
             />
             {item.label}
           </span>
@@ -83,16 +138,17 @@ export function PmTeamLeaveTimeline({
         staffing guarantee.
       </p>
       <div role="region" className="overflow-x-auto" aria-label="Team leave timeline" tabIndex={0}>
-        <div className="space-y-1" style={{ minWidth: `calc(10rem + ${days.length * 32}px)` }}>
-          <div
-            className="grid gap-1"
-            style={{ gridTemplateColumns: `10rem repeat(${days.length}, minmax(28px, 1fr))` }}
-          >
-            <span className="bg-background text-muted-foreground sticky left-0 z-10 text-xs">
-              Person
+        <div
+          className="divide-border/60 divide-y"
+          style={{ minWidth: `calc(13rem + ${days.length * 22}px)` }}
+        >
+          <div className="grid gap-x-0.5 pb-1.5" style={{ gridTemplateColumns }}>
+            <span className="bg-card text-muted-foreground sticky left-0 z-10 flex items-end justify-between gap-2 pr-3 text-xs">
+              <span>Person</span>
+              <span>Days used</span>
             </span>
             {days.map((day) => {
-              const people = new Set(
+              const peopleAway = new Set(
                 visibleRows
                   .filter((row) => row.start_date <= day && row.end_date >= day)
                   .map((row) => row.user_id)
@@ -108,60 +164,97 @@ export function PmTeamLeaveTimeline({
                 <span
                   key={day}
                   role="img"
-                  aria-label={`${label}${day === today ? ", today" : ""}${people >= 2 ? `, ${people} people` : ""}`}
-                  className={`text-muted-foreground text-center font-mono text-xs ${day === today ? "bg-primary/10 font-bold" : date.getUTCDay() % 6 === 0 ? "bg-muted" : ""}`}
+                  aria-label={`${label}${day === today ? ", today" : ""}${peopleAway >= 2 ? `, ${peopleAway} people` : ""}`}
+                  className={`text-muted-foreground rounded-sm py-0.5 text-center font-mono text-xs tabular-nums ${day === today ? "bg-primary/10 text-primary font-bold" : date.getUTCDay() % 6 === 0 ? "bg-muted" : ""}`}
                 >
+                  <span className="block font-sans font-normal">
+                    {new Intl.DateTimeFormat("en-GB", {
+                      weekday: "short",
+                      timeZone: "UTC",
+                    })
+                      .format(date)
+                      .slice(0, 2)}
+                  </span>
                   {Number(day.slice(-2))}
-                  {people >= 2 && <span className="block">{people}</span>}
+                  {peopleAway >= 2 && (
+                    <span className="bg-tone-warning-surface text-tone-warning-text mx-auto block w-4 rounded font-semibold">
+                      {peopleAway}
+                    </span>
+                  )}
                 </span>
               );
             })}
           </div>
-          {sortedRows.map((row) => {
-            const segment = getMonthLeaveSegment(
-              row.start_date,
-              row.end_date,
-              range.from,
-              range.to
-            );
-            if (!segment) return null;
-            const status = row.status === "pending" ? "pending" : "approved";
+          {sortedPeople.map((person) => {
+            const bars = assignLanes(person.rows);
+            const lanes = Math.max(1, ...bars.map((bar) => bar.lane + 1));
             return (
               <div
-                key={row.id}
-                className="grid items-center gap-1"
-                style={{ gridTemplateColumns: `10rem repeat(${days.length}, minmax(28px, 1fr))` }}
+                key={person.id}
+                className="grid items-center gap-x-0.5 gap-y-1 py-1.5"
+                style={{ gridTemplateColumns }}
               >
-                <span className="bg-background sticky left-0 z-10 truncate text-xs">
-                  {row.user_name}
-                  {row.is_line_manager ? " · Line Manager" : ""}
-                </span>
-                <button
-                  type="button"
-                  ref={(element) => {
-                    if (element) eventButtons.current.set(row.id, element);
-                    else eventButtons.current.delete(row.id);
-                  }}
-                  onClick={() => {
-                    if (selectedId === row.id) {
-                      setSelectedId(null);
-                      setAnnouncement("Selection cleared.");
-                    } else {
-                      setSelectedId(row.id);
-                      setAnnouncement(
-                        `${row.user_name}, ${formatShortDateRange(row.start_date, row.end_date)}`
-                      );
-                    }
-                  }}
-                  aria-pressed={selectedId === row.id}
-                  aria-label={`${row.user_name}, ${row.is_line_manager ? "Line Manager" : "employee"}, ${status}, ${formatShortDateRange(row.start_date, row.end_date)}, ${formatLeaveTypeLabel(row.request_type)}${segment.continuesBefore ? ", continues from previous month" : ""}${segment.continuesAfter ? ", continues next month" : ""}`}
-                  className={`focus-visible:ring-primary min-h-7 overflow-hidden rounded border px-1 text-left text-xs focus-visible:ring-2 ${eventTone(row.is_line_manager, status === "pending")}`}
-                  style={{ gridColumn: `${segment.startDay + 1} / span ${segment.dayCount}` }}
+                <div
+                  className="bg-card sticky left-0 z-10 flex items-center justify-between gap-2 self-stretch pr-3 text-xs"
+                  style={{ gridColumn: 1, gridRow: `1 / span ${lanes}` }}
                 >
-                  {segment.continuesBefore ? "‹" : ""}
-                  {status === "pending" ? "Pending" : "Approved"}
-                  {segment.continuesAfter ? "›" : ""}
-                </button>
+                  <div className="min-w-0">
+                    <p className="text-foreground truncate font-medium">{person.name}</p>
+                    {person.subtitle && (
+                      <p
+                        className={`truncate ${person.isManager ? "text-primary" : "text-muted-foreground"}`}
+                        title={person.subtitle}
+                      >
+                        {person.subtitle}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-muted-foreground shrink-0 font-mono tabular-nums">
+                    {person.balance
+                      ? `${person.balance.used}/${person.balance.allowance + person.balance.carry_over}`
+                      : "—"}
+                  </span>
+                </div>
+                {bars.map(({ row, lane }) => {
+                  const segment = getMonthLeaveSegment(
+                    row.start_date,
+                    row.end_date,
+                    range.from,
+                    range.to
+                  );
+                  if (!segment) return null;
+                  const status = row.status === "pending" ? "pending" : "approved";
+                  return (
+                    <button
+                      key={row.id}
+                      type="button"
+                      ref={(element) => {
+                        if (element) eventButtons.current.set(row.id, element);
+                        else eventButtons.current.delete(row.id);
+                      }}
+                      onClick={() => {
+                        if (selectedId === row.id) {
+                          setSelectedId(null);
+                          setAnnouncement("Selection cleared.");
+                        } else {
+                          setSelectedId(row.id);
+                          setAnnouncement(
+                            `${row.user_name}, ${formatShortDateRange(row.start_date, row.end_date)}`
+                          );
+                        }
+                      }}
+                      aria-pressed={selectedId === row.id}
+                      aria-label={`${row.user_name}, ${row.is_line_manager ? "Line Manager" : "employee"}, ${status}, ${formatShortDateRange(row.start_date, row.end_date)}, ${formatLeaveTypeLabel(row.request_type)}${segment.continuesBefore ? ", continues from previous month" : ""}${segment.continuesAfter ? ", continues next month" : ""}`}
+                      title={`${status === "pending" ? "Pending" : "Approved"} · ${formatShortDateRange(row.start_date, row.end_date)}`}
+                      className={`focus-visible:ring-primary h-6 border focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none ${segment.continuesBefore ? "rounded-l-none" : "rounded-l-md"} ${segment.continuesAfter ? "rounded-r-none" : "rounded-r-md"} ${selectedId === row.id ? "ring-primary ring-2 ring-offset-1" : ""} ${eventTone(row.is_line_manager, status === "pending")}`}
+                      style={{
+                        gridColumn: `${segment.startDay + 1} / span ${segment.dayCount}`,
+                        gridRow: lane + 1,
+                        backgroundImage: status === "pending" ? PENDING_STRIPES : undefined,
+                      }}
+                    />
+                  );
+                })}
               </div>
             );
           })}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
@@ -13,7 +13,7 @@ vi.mock("@/services/pmWorkspaceService", () => ({
 }));
 vi.mock("@/plugins/skills/services/skillsService", () => ({ userSkillService: { list: vi.fn() } }));
 vi.mock("@/plugins/ticket_kpi/services/ticketKPIService", () => ({
-  ticketKPIService: { getMonthlySummary: vi.fn() },
+  ticketKPIService: { getMonthlySummary: vi.fn(), getDashboardYearSummary: vi.fn() },
 }));
 vi.mock("@/services/pmMetricsService", () => ({
   pmMetricsService: { getTickets: vi.fn(), getOvertimeBands: vi.fn() },
@@ -278,9 +278,16 @@ describe("PmEmployeeDrawer", () => {
     expect(screen.getByText("3/5")).toBeInTheDocument();
     expect(userSkillService.list).toHaveBeenCalledWith({ user_id: 9, page: 2 });
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Tickets" }), { button: 0 });
+    fireEvent.click(await screen.findByRole("button", { name: "Nov 2026" }));
     expect(await screen.findByText("Total")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
-    expect(ticketKPIService.getMonthlySummary).toHaveBeenCalledWith("2026-12-01", 9);
+    expect(ticketKPIService.getMonthlySummary).toHaveBeenCalledWith("2026-11-01", 9);
+    vi.mocked(ticketKPIService.getDashboardYearSummary).mockResolvedValue({
+      data: { has_data: true, total_tickets: 88, closed_tickets: 80, open_tickets: 8 },
+    } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Year 2026" }));
+    expect(await screen.findByText("88")).toBeInTheDocument();
+    expect(ticketKPIService.getDashboardYearSummary).toHaveBeenCalledWith(2026, 9);
   });
 
   it("recovers from an unavailable later skills page and resets on close", async () => {
@@ -325,9 +332,6 @@ describe("PmEmployeeDrawer", () => {
   });
 
   const openTicketsTab = async () => {
-    vi.mocked(ticketKPIService.getMonthlySummary).mockResolvedValue({
-      data: { has_data: true, total_tickets: 5, closed_tickets: 3, open_tickets: 2 },
-    } as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -337,7 +341,7 @@ describe("PmEmployeeDrawer", () => {
       </QueryClientProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
-    await screen.findByText("Total");
+    await screen.findByRole("button", { name: "Last 30 days" });
   };
 
   it("shows the last-30-days summary with missing months and undated closes", async () => {
@@ -369,6 +373,34 @@ describe("PmEmployeeDrawer", () => {
       "href",
       "/ticket-kpi/dashboard?user_id=9&month=2026-12"
     );
+  });
+
+  it("compares with the 30 days before only when both are fully uploaded", async () => {
+    const row = {
+      id: 9,
+      resolved: 12,
+      sla_breaches: 1,
+      closed_without_date: 0,
+      missing_months: [] as string[],
+      daily: [5, 7],
+      daily_breached: [0, 1],
+      previous_resolved: 10,
+    };
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
+      ...pmTicketsEmpty,
+      employees: [row],
+    } as never);
+    await openTicketsTab();
+    expect(await screen.findByText("+20%")).toBeInTheDocument();
+    expect(screen.getByText("Red bars are days with an SLA breach.")).toBeInTheDocument();
+    cleanup();
+    vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
+      ...pmTicketsEmpty,
+      employees: [{ ...row, missing_months: ["2026-12"] }],
+    } as never);
+    await openTicketsTab();
+    expect(await screen.findByText("not comparable")).toBeInTheDocument();
+    expect(screen.queryByText("+20%")).not.toBeInTheDocument();
   });
 
   it("shows the unknown state when there is no ticket upload in the window", async () => {

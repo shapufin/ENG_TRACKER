@@ -19,22 +19,29 @@ def build_pm_tickets(scope) -> dict:
     first = today - timedelta(days=WINDOW_DAYS - 1)
     days = [first + timedelta(days=offset) for offset in range(WINDOW_DAYS)]
     months = sorted({day.replace(day=1) for day in days})
+    previous_first = first - timedelta(days=WINDOW_DAYS)
+    previous_months = {(previous_first + timedelta(days=offset)).replace(day=1) for offset in range(WINDOW_DAYS)}
     batches = TicketImportBatch.objects.filter(user_id__in=scope.member_ids, is_overridden=False)
 
     imported = defaultdict(set)
-    for user_id, month in batches.filter(month__in=months).values_list('user_id', 'month'):
+    for user_id, month in batches.filter(month__in={*months, *previous_months}).values_list('user_id', 'month'):
         imported[user_id].add(month)
 
-    resolved, breached = defaultdict(lambda: defaultdict(int)), defaultdict(int)
+    resolved, breached = (defaultdict(lambda: defaultdict(int)) for _ in range(2))
+    previous = defaultdict(int)
     judged = defaultdict(int)  # closed tickets whose export says whether the SLA was met
-    window = (datetime.combine(first, time.min, tzinfo=tz), datetime.combine(today, time.max, tzinfo=tz))
+    window = (datetime.combine(previous_first, time.min, tzinfo=tz), datetime.combine(today, time.max, tzinfo=tz))
     tickets = NormalizedTicket.objects.filter(batch__user_id__in=scope.member_ids, batch__is_overridden=False)
     for user_id, status, resolved_at, sla_breached in tickets.filter(resolved_at__range=window).values_list(
         'batch__user_id', 'status', 'resolved_at', 'sla_breached',
     ):
         if status_group(status) == 'closed':
-            resolved[user_id][resolved_at.astimezone(tz).date()] += 1
-            breached[user_id] += int(sla_breached is True)
+            day = resolved_at.astimezone(tz).date()
+            if day < first:
+                previous[user_id] += 1
+                continue
+            resolved[user_id][day] += 1
+            breached[user_id][day] += int(sla_breached is True)
             judged[user_id] += int(sla_breached is not None)
     # Closed tickets whose export had no closing time cannot be placed on a day.
     undated = defaultdict(int)
@@ -45,15 +52,18 @@ def build_pm_tickets(scope) -> dict:
 
     employees = {}
     for user_id in sorted(scope.member_ids):
-        known = bool(imported[user_id] or resolved[user_id])
+        known = bool(imported[user_id].intersection(months) or resolved[user_id])
         sla_known = known and (judged[user_id] > 0 or not (resolved[user_id] or undated[user_id]))
         employees[user_id] = {
             'id': user_id,
             'resolved': sum(resolved[user_id].values()) if known else None,
-            'sla_breaches': breached[user_id] if sla_known else None,
+            'sla_breaches': sum(breached[user_id].values()) if sla_known else None,
             'closed_without_date': undated[user_id] if known else None,
             'missing_months': [month.strftime('%Y-%m') for month in months if month not in imported[user_id]],
             'daily': [resolved[user_id].get(day, 0) for day in days] if known else None,
+            'daily_breached': [breached[user_id].get(day, 0) for day in days] if sla_known else None,
+            # Comparable only when every month of the earlier window was uploaded.
+            'previous_resolved': previous[user_id] if previous_months <= imported[user_id] else None,
         }
 
     line_managers = []

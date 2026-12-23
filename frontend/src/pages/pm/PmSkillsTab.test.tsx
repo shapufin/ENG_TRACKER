@@ -93,9 +93,11 @@ describe("PmSkillsTab", () => {
     renderTab();
     expect(await screen.findByText("Covered")).toBeInTheDocument();
     expect(screen.getAllByText("Gap")).toHaveLength(2);
-    expect(screen.getByText("2 at level 4+ · avg 4.5")).toBeInTheDocument();
+    expect(screen.getByText("2 at level 4+").parentElement).toHaveTextContent("avg 4.5");
     expect(screen.getByText("2 of 3 rated")).toBeInTheDocument();
-    expect(screen.getByText("0 at level 4+ · avg 2.0")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("0 at level 4+").map((item) => item.parentElement?.textContent)
+    ).toContain("0 at level 4+avg 2.0");
     // Most-rated skill first: React (2 ratings) ahead of SQL and Python (1 each, name order).
     const cards = screen.getAllByText(/at level 4\+/);
     expect(cards[0].closest("div")?.parentElement?.textContent).toContain("React");
@@ -110,6 +112,20 @@ describe("PmSkillsTab", () => {
     const graceRow = screen.getByRole("row", { name: /grace hopper/i });
     expect(within(graceRow).getByText("—")).toBeInTheDocument();
     expect(within(graceRow).queryByText(/Weakest:/)).not.toBeInTheDocument();
+  });
+
+  it("expands every rating of one person as bars", async () => {
+    renderTab();
+    const bars = await screen.findByRole("button", { name: /Bars for Ada Lovelace/i });
+    fireEvent.click(bars);
+    expect(bars).toHaveAttribute("aria-expanded", "true");
+    const list = screen.getByRole("list", { name: /Skill levels of Ada Lovelace/i });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(list).getByText("2/5")).toBeInTheDocument();
+    fireEvent.click(bars);
+    expect(screen.queryByRole("list", { name: /Skill levels of/i })).not.toBeInTheDocument();
+    // Nobody without ratings gets an empty panel to open.
+    expect(screen.queryByRole("button", { name: /Bars for Alan Turing/i })).not.toBeInTheDocument();
   });
 
   it("shows unrated cells as an en dash with a screen-reader label in the full matrix", async () => {

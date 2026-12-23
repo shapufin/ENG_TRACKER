@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Lock } from "lucide-react";
+import { ChevronDown, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import {
@@ -91,8 +92,22 @@ function sortedRatings(ratings: SkillRating[]): SkillRating[] {
   return [...ratings].sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
 }
 
+function SkillDots({ level }: { level: number }) {
+  return (
+    <span role="img" aria-label={`${level} of 5`} className="inline-flex gap-0.5">
+      {[1, 2, 3, 4, 5].map((step) => (
+        <span
+          key={step}
+          className={cn("h-1.5 w-1.5 rounded-full", step <= level ? "bg-primary" : "bg-border")}
+        />
+      ))}
+    </span>
+  );
+}
+
 export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers, today }) => {
   const [view, setView] = useState<SkillsView>("summary");
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const skills = useQuery({
     queryKey: ["pm", "skills", "matrix", managerId],
     queryFn: () => loadSkillsMatrix(managerId),
@@ -138,6 +153,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
         strongest: sorted.slice(0, 2),
         weakest: ratings.length >= MIN_RATINGS_FOR_WEAKEST ? sorted[sorted.length - 1] : null,
         ratingCount: ratings.length,
+        ratings: sorted,
       };
     });
 
@@ -227,8 +243,11 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                     {card.covered ? "Covered" : "Gap"}
                   </Badge>
                 </div>
-                <p className="text-muted-foreground mt-2 font-mono text-xs tabular-nums">
-                  {card.proficient} at level 4+ · avg {card.average.toFixed(1)}
+                <p className="mt-2 flex items-baseline justify-between gap-1 text-xs tabular-nums">
+                  <span className="text-muted-foreground">{card.proficient} at level 4+</span>
+                  <span className="text-foreground font-mono font-medium">
+                    avg {card.average.toFixed(1)}
+                  </span>
                 </p>
                 <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
                   {card.rated} of {teamMembers.length} rated
@@ -272,9 +291,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                         strongest.map((rating) => (
                           <span key={rating.skillId} className="inline-flex items-center gap-1.5">
                             <span className="text-foreground font-medium">{rating.name}</span>
-                            <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-                              {rating.level}/5
-                            </Badge>
+                            <SkillDots level={rating.level} />
                           </span>
                         ))
                       ) : (
@@ -326,94 +343,153 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                     </tr>
                   </thead>
                   <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                    {members.map(({ member, strongest, weakest }) => (
-                      <tr key={member.id} className={TABLE_ROW_HOVER_CLASS}>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                            >
-                              {getInitials(member.name)}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-foreground truncate font-medium">{member.name}</p>
-                              <p className="text-muted-foreground truncate text-xs">
-                                {[member.team_name, member.seniority].filter(Boolean).join(" · ") ||
-                                  "Team member"}
-                              </p>
+                    {members.map(({ member, strongest, weakest, ratings }) => (
+                      <Fragment key={member.id}>
+                        <tr className={TABLE_ROW_HOVER_CLASS}>
+                          <td className={TABLE_BODY_CELL_CLASS}>
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                aria-hidden="true"
+                                className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                              >
+                                {getInitials(member.name)}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-foreground truncate font-medium">
+                                  {member.name}
+                                </p>
+                                <p className="text-muted-foreground truncate text-xs">
+                                  {[member.team_name, member.seniority]
+                                    .filter(Boolean)
+                                    .join(" · ") || "Team member"}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          {strongest.length ? (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              {strongest.map((rating) => (
-                                <span
-                                  key={rating.skillId}
-                                  className="inline-flex items-center gap-1.5"
-                                >
-                                  <span className="text-foreground text-xs font-medium">
-                                    {rating.name}
+                          </td>
+                          <td className={TABLE_BODY_CELL_CLASS}>
+                            {strongest.length ? (
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                {strongest.map((rating) => (
+                                  <span
+                                    key={rating.skillId}
+                                    className="inline-flex items-center gap-1.5"
+                                  >
+                                    <span className="text-foreground text-xs font-medium">
+                                      {rating.name}
+                                    </span>
+                                    <SkillDots level={rating.level} />
                                   </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">
+                                No ratings recorded
+                              </span>
+                            )}
+                          </td>
+                          <td className={TABLE_BODY_CELL_CLASS}>
+                            {weakest ? (
+                              <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+                                {weakest.name} · {weakest.level}/5
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">—</span>
+                            )}
+                          </td>
+                          <td className={TABLE_BODY_CELL_CLASS}>
+                            {member.clients.length === 0 ? (
+                              <span className="text-muted-foreground text-xs">No clients</span>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {member.clients.slice(0, 2).map((client) => (
+                                  <Badge
+                                    key={client}
+                                    variant="outline"
+                                    className="text-xs font-normal"
+                                  >
+                                    {client}
+                                  </Badge>
+                                ))}
+                                {member.clients.length > 2 && (
                                   <Badge
                                     variant="secondary"
                                     className="font-mono text-xs tabular-nums"
                                   >
-                                    {rating.level}/5
+                                    +{member.clients.length - 2}
                                   </Badge>
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">
-                              No ratings recorded
-                            </span>
-                          )}
-                        </td>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          {weakest ? (
-                            <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-                              {weakest.name} · {weakest.level}/5
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                        </td>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          {member.clients.length === 0 ? (
-                            <span className="text-muted-foreground text-xs">No clients</span>
-                          ) : (
-                            <div className="flex flex-wrap items-center gap-1">
-                              {member.clients.slice(0, 2).map((client) => (
-                                <Badge
-                                  key={client}
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                            <div className="flex items-center justify-end gap-3">
+                              {ratings.length > 0 && (
+                                <Button
+                                  type="button"
                                   variant="outline"
-                                  className="text-xs font-normal"
+                                  size="control-xs"
+                                  aria-expanded={expandedId === member.id}
+                                  aria-label={`Bars for ${member.name}`}
+                                  onClick={() =>
+                                    setExpandedId((id) => (id === member.id ? null : member.id))
+                                  }
                                 >
-                                  {client}
-                                </Badge>
-                              ))}
-                              {member.clients.length > 2 && (
-                                <Badge
-                                  variant="secondary"
-                                  className="font-mono text-xs tabular-nums"
-                                >
-                                  +{member.clients.length - 2}
-                                </Badge>
+                                  Bars
+                                  <ChevronDown
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "ml-1 h-3 w-3",
+                                      expandedId === member.id && "rotate-180"
+                                    )}
+                                  />
+                                </Button>
                               )}
+                              <PmEmployeeDrawer
+                                member={member}
+                                today={today}
+                                initialTab="skills"
+                                triggerLabel="Open"
+                              />
                             </div>
-                          )}
-                        </td>
-                        <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
-                          <PmEmployeeDrawer
-                            member={member}
-                            today={today}
-                            initialTab="skills"
-                            triggerLabel="Open"
-                          />
-                        </td>
-                      </tr>
+                          </td>
+                        </tr>
+                        {expandedId === member.id && (
+                          <tr>
+                            <td colSpan={5} className="bg-muted/40 px-4 py-3">
+                              <ul
+                                aria-label={`Skill levels of ${member.name}`}
+                                className="grid gap-x-8 gap-y-2 md:grid-cols-2 xl:grid-cols-3"
+                              >
+                                {ratings.map((rating) => (
+                                  <li
+                                    key={rating.skillId}
+                                    className="flex items-center gap-2 text-xs"
+                                  >
+                                    <span
+                                      className="text-foreground w-36 truncate"
+                                      title={rating.name}
+                                    >
+                                      {rating.name}
+                                    </span>
+                                    <span
+                                      aria-hidden="true"
+                                      className="bg-border h-1.5 flex-1 overflow-hidden rounded-full"
+                                    >
+                                      <span
+                                        className="bg-primary block h-full rounded-full"
+                                        style={{ width: `${rating.level * 20}%` }}
+                                      />
+                                    </span>
+                                    <span className="text-foreground font-mono tabular-nums">
+                                      {rating.level}/5
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>

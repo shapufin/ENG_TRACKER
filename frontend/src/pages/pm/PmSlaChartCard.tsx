@@ -96,11 +96,17 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
             {/* Y-axis ticks */}
             <div
               aria-hidden="true"
-              className="text-muted-foreground pointer-events-none absolute top-0 bottom-0 left-0 flex flex-col justify-between font-mono text-[10px] tabular-nums"
+              className="text-muted-foreground pointer-events-none absolute top-0 bottom-0 left-0 font-mono text-[10px] tabular-nums"
             >
-              <span>{maxCount}</span>
-              <span>{threshold}</span>
-              <span>0</span>
+              {[...new Set([maxCount, threshold, 0])].map((tick) => (
+                <span
+                  key={tick}
+                  className="absolute left-0 translate-y-1/2 leading-none"
+                  style={{ bottom: `${(tick / maxCount) * 100}%` }}
+                >
+                  {tick}
+                </span>
+              ))}
             </div>
 
             {/* Dashed SLA threshold line */}

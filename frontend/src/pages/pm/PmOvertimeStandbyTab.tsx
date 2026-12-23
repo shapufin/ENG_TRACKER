@@ -4,6 +4,12 @@ import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { InfoCallout } from "@/components/ui/InfoCallout";
 import { Input } from "@/components/ui/input";
@@ -363,43 +369,6 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
             <span className="text-muted-foreground text-xs">Showing the latest closed month</span>
           )}
         </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          disabled={!exportReady || exportEntries.length === 0}
-          onClick={() =>
-            exportCsv(exportSlug(managerName) || `manager-${managerId}`, exportEntries)
-          }
-        >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          Export {hasTableFilters ? "filtered" : carriedOnly ? "carried" : "all"} entries CSV (
-          {exportEntries.length})
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          disabled={!exportReady || rows.length === 0}
-          onClick={exportSummaryCsv}
-        >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          Export visible team summary CSV ({rows.length})
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          disabled={!exportReady || isWorkbookExporting}
-          onClick={exportWorkbook}
-        >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          {isWorkbookExporting ? "Preparing workbook…" : "Export full month workbook (.xlsx)"}
-        </Button>
       </div>
 
       {query.isLoading || (pickedMonth === null && candidateQuery.isPending) ? (
@@ -533,6 +502,36 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                   Reset filters
                 </Button>
               )}
+              <div className="ml-auto">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" size="sm" disabled={!exportReady}>
+                      <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      {isWorkbookExporting ? "Preparing workbook…" : "Export team"}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-72">
+                    <DropdownMenuItem
+                      disabled={isWorkbookExporting}
+                      onSelect={() => void exportWorkbook()}
+                    >
+                      Export full month workbook (.xlsx)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={exportEntries.length === 0}
+                      onSelect={() =>
+                        exportCsv(exportSlug(managerName) || `manager-${managerId}`, exportEntries)
+                      }
+                    >
+                      Export {hasTableFilters ? "filtered" : carriedOnly ? "carried" : "all"}{" "}
+                      entries CSV ({exportEntries.length})
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={rows.length === 0} onSelect={exportSummaryCsv}>
+                      Export visible team summary CSV ({rows.length})
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
             {rows.length === 0 ? (
               <p className="text-muted-foreground p-8 text-center text-sm">
@@ -583,7 +582,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                               className="bg-muted h-1 w-20 overflow-hidden rounded-full"
                             >
                               <div
-                                className={cn(toneFillClass.accent, "h-full rounded-full")}
+                                className="bg-primary h-full rounded-full"
                                 style={{
                                   width: `${Math.min(100, (totals.approved_overtime_hours / maxOt) * 100)}%`,
                                 }}

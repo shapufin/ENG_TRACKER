@@ -44,6 +44,54 @@ describe("PmTeamLeaveTimeline", () => {
       screen.queryByRole("region", { name: "Selected leave event details" })
     ).not.toBeInTheDocument();
   });
+  it("gives each person one row and lists people without leave", () => {
+    const row = {
+      id: 1,
+      user_id: 9,
+      user_name: "Employee A",
+      is_line_manager: false,
+      start_date: "2026-12-07",
+      end_date: "2026-12-09",
+      status: "approved",
+      request_type: "vacation",
+    } as PmWorkspaceLeaveRow;
+    const member = {
+      id: 9,
+      name: "Employee A",
+      team_name: null,
+      seniority: null,
+      techs: [],
+      clients: ["Client A"],
+      on_leave_today: false,
+      balance: { year: 2026, allowance: 20, carry_over: 2, used: 5, pending: 0, remaining: 17 },
+    };
+    const props = {
+      year: 2026,
+      month: 11,
+      members: [member, { ...member, id: 10, name: "Free B" }],
+    };
+    const rows = [
+      row,
+      { ...row, id: 2, start_date: "2026-12-20", end_date: "2026-12-21" },
+      {
+        ...row,
+        id: 3,
+        start_date: "2026-12-08",
+        end_date: "2026-12-08",
+        status: "pending" as const,
+      },
+    ];
+    const view = render(<PmTeamLeaveTimeline {...props} rows={rows} showEveryone />);
+    expect(screen.getAllByText("Employee A")).toHaveLength(1);
+    expect(screen.getByText("Free B")).toBeInTheDocument();
+    expect(screen.getAllByText("5/22")).toHaveLength(2);
+    const lane = (name: RegExp) => screen.getByRole("button", { name }).style.gridRow;
+    // The overlapping request gets its own line; the later one reuses the first.
+    expect(lane(/08\/12\/2026/)).not.toBe(lane(/07\/12\/2026/));
+    expect(lane(/20\/12\/2026/)).toBe(lane(/07\/12\/2026/));
+    view.rerender(<PmTeamLeaveTimeline {...props} rows={rows} />);
+    expect(screen.queryByText("Free B")).not.toBeInTheDocument();
+  });
   it("renders a clipped cross-month event with accessible details", () => {
     const row = {
       id: 1,

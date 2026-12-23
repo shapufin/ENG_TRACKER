@@ -83,6 +83,14 @@ beforeEach(() => {
   });
 });
 
+/** The team exports share one menu; open it and return the wanted item. */
+async function exportItem(name: string | RegExp) {
+  const trigger = await screen.findByRole("button", { name: "Export team" });
+  await waitFor(() => expect(trigger).toBeEnabled());
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+  return screen.findByRole("menuitem", { name });
+}
+
 describe("PmOvertimeStandbyTab export", () => {
   it("downloads the full scoped month workbook", async () => {
     const workbook = new Blob(["workbook"]);
@@ -96,11 +104,7 @@ describe("PmOvertimeStandbyTab export", () => {
         <PmOvertimeStandbyTab managerId={3} managerName="Manager" initialMonthKey="2026-12" />
       </QueryClientProvider>
     );
-    const workbookButton = await screen.findByRole("button", {
-      name: "Export full month workbook (.xlsx)",
-    });
-    await waitFor(() => expect(workbookButton).toBeEnabled());
-    fireEvent.click(workbookButton);
+    fireEvent.click(await exportItem("Export full month workbook (.xlsx)"));
     await waitFor(() =>
       expect(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).toHaveBeenCalledWith(
         3,
@@ -189,13 +193,13 @@ describe("PmOvertimeStandbyTab export", () => {
         <PmOvertimeStandbyTab managerId={3} managerName="经理" initialMonthKey="2026-12" />
       </QueryClientProvider>
     );
-    fireEvent.click(await screen.findByRole("button", { name: /export all entries csv \(3\)/i }));
+    fireEvent.click(await exportItem(/export all entries csv \(3\)/i));
     expect(vi.mocked(triggerCsvDownload).mock.calls[0][0]).toBe(
       "pm-ot-standby-manager-3-2026-12-provisional.csv"
     );
     expect(vi.mocked(triggerCsvDownload).mock.calls[0][1]).toContain("Rejected");
     fireEvent.click(screen.getByRole("button", { name: /carried from prior month/i }));
-    fireEvent.click(screen.getByRole("button", { name: /export carried entries csv \(1\)/i }));
+    fireEvent.click(await exportItem(/export carried entries csv \(1\)/i));
     const filteredCsv = vi.mocked(triggerCsvDownload).mock.calls[1][1];
     expect(filteredCsv).toContain("Employee");
     expect(filteredCsv).not.toContain("Rejected");
@@ -326,7 +330,7 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
     const row = screen.getByRole("row", { name: /avery example/i });
     expect(within(row).getByText("2.0h")).toBeInTheDocument();
     expect(within(row).getByText("+3.0h pending")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /team summary csv/i }));
+    fireEvent.click(await exportItem(/team summary csv/i));
     expect(vi.mocked(triggerCsvDownload).mock.calls[0][0]).toMatch(/2026-12-provisional\.csv$/);
   });
 
@@ -375,9 +379,9 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
     expect(within(employeeRow).getByText("2.0h")).toBeInTheDocument();
     expect(within(employeeRow).getByText("0.0h")).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /blake example/i })).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /export filtered entries csv \(2\)/i })
-    ).toBeEnabled();
+    const filtered = await exportItem(/export filtered entries csv \(2\)/i);
+    expect(filtered).not.toHaveAttribute("aria-disabled");
+    fireEvent.keyDown(filtered, { key: "Escape" });
     fireEvent.click(
       within(employeeRow).getByRole("button", { name: /export csv for avery example/i })
     );
@@ -387,7 +391,7 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
     );
     const csv = vi.mocked(triggerCsvDownload).mock.calls[0][1];
     expect(csv).toContain("2.00");
-    fireEvent.click(screen.getByRole("button", { name: "Export visible team summary CSV (1)" }));
+    fireEvent.click(await exportItem("Export visible team summary CSV (1)"));
     expect(triggerCsvDownload).toHaveBeenLastCalledWith(
       "pm-ot-standby-team-summary-3-2026-12.csv",
       expect.stringContaining("Avery Example")

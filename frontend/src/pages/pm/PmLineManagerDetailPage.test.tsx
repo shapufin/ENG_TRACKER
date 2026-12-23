@@ -253,7 +253,7 @@ describe("PmLineManagerDetailPage", () => {
       page: 1,
       page_size: 50,
     });
-    expect(await screen.findByText(/current team membership/i)).toBeInTheDocument();
+    expect(await screen.findByText(/History follows the current team/i)).toBeInTheDocument();
     expect(
       await screen.findByRole("button", { name: /Employee A.*approved.*30\/12\/2026/i })
     ).toBeInTheDocument();
@@ -347,7 +347,7 @@ describe("PmLineManagerDetailPage", () => {
     expect(screen.getByRole("combobox", { name: "Client" })).toHaveValue("all");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Skills" }), { button: 0 });
     expect((await screen.findAllByText("Python")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("4/5").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("img", { name: "4 of 5" }).length).toBeGreaterThan(0);
     expect(screen.getByText("Covered")).toBeInTheDocument();
     expect(screen.queryByText(/Hidden skill/)).not.toBeInTheDocument();
     expect(matrixService.matrix).toHaveBeenCalledWith({ albanian_tl: 4, page: 2, page_size: 100 });

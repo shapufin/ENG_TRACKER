@@ -60,6 +60,10 @@ export interface PmTicketsEmployee {
   closed_without_date: number | null;
   missing_months: string[];
   daily: number[] | null;
+  /** SLA breaches per day; null when the upload has no SLA information. */
+  daily_breached: number[] | null;
+  /** Closed in the 30 days before; null unless every month of it was uploaded. */
+  previous_resolved: number | null;
 }
 
 export interface PmTicketsResponse {

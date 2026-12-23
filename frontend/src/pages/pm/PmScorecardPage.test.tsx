@@ -380,11 +380,29 @@ describe("PmScorecardPage", () => {
     await waitFor(() => expect(pmWorkspaceService.getLineManagers).toHaveBeenCalledTimes(3));
   });
 
+  it("filters the table to Line Managers over the queue limit", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-21",
+      results: [{ id: 999, name: "Someone Else", sla_status: "breached", team_queue_count: 6 }],
+    } as never);
+    renderPage();
+    const card = await screen.findByRole("button", { name: /over the queue limit/i });
+    await waitFor(() => expect(card).toHaveTextContent("1"));
+    expect(screen.getAllByRole("button", { name: /records for / }).length).toBeGreaterThan(0);
+    fireEvent.click(card);
+    expect(card).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: /records for / })).not.toBeInTheDocument();
+    expect(screen.getByText("No Line Manager is over the queue limit.")).toBeInTheDocument();
+  });
+
   it("does not present a failed queue lookup as healthy", async () => {
     vi.mocked(pmWorkspaceService.getLineManagers).mockRejectedValue(new Error("unavailable"));
     renderPage();
     expect(await screen.findByText(/Queue status is unavailable/)).toBeInTheDocument();
     expect(screen.queryByText(/No Line Managers are over/)).not.toBeInTheDocument();
+    const card = screen.getByRole("button", { name: /over the queue limit/i });
+    expect(card).toHaveTextContent("—");
+    expect(card).toBeDisabled();
   });
 
   it("renders factual overview KPIs without fabricated SLA labels and exports overview CSV", async () => {
@@ -435,7 +453,7 @@ describe("PmScorecardPage", () => {
     renderPage();
 
     expect((await screen.findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "View records" }));
+    fireEvent.click(screen.getByRole("button", { name: /records for / }));
 
     const recordsSection = await screen.findByRole("region", { name: "Governance records" });
     const table = await within(recordsSection).findByRole("table");
@@ -560,7 +578,7 @@ describe("PmScorecardPage", () => {
     renderPage();
 
     expect((await screen.findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "View records" }));
+    fireEvent.click(screen.getByRole("button", { name: /records for / }));
     await screen.findByText(/Scoped to/i);
 
     // Type a search filter while scoped to Bledi Kola, then clear filters.
@@ -583,7 +601,7 @@ describe("PmScorecardPage", () => {
     renderPage();
 
     expect((await screen.findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "View records" }));
+    fireEvent.click(screen.getByRole("button", { name: /records for / }));
     const recordsSection = await screen.findByRole("region", { name: "Governance records" });
     const table = await within(recordsSection).findByRole("table");
     fireEvent.click(within(table).getByRole("button", { name: "View 1-on-1" }));
@@ -889,7 +907,7 @@ describe("PmScorecardPage", () => {
 
   it("Reset status clears only the status filter and keeps the other filters", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "View records" }));
+    fireEvent.click(await screen.findByRole("button", { name: /records for / }));
     await screen.findByText(/Scoped to/i);
 
     const typeSelect = screen

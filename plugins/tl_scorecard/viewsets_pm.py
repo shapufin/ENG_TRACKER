@@ -710,8 +710,11 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         for kind, queryset in querysets.items():
             aggregates = {'total': Count('pk')}
             if kind == 'idle':
-                aggregates.update(open_rows=Count('pk', filter=Q(status='open')),
-                                  monthly=Count('pk', filter=Q(flagged_on__year=today.year, flagged_on__month=today.month)))
+                aggregates['open_rows'] = Count('pk', filter=Q(status='open'))
+                # People, not flags: someone flagged every day is still one member.
+                signals['idle_this_month'] = queryset.order_by().filter(
+                    flagged_on__year=today.year, flagged_on__month=today.month,
+                ).values('employee_id').distinct().count()
             elif kind == 'absence':
                 aggregates['unaddressed'] = Count('pk', filter=Q(addressed_on__isnull=True))
             elif kind == 'pip':
@@ -722,7 +725,6 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
                 summary[leader_id]['record_count'] += counts['total']
                 if kind == 'idle':
                     summary[leader_id]['open_idle_count'] += counts['open_rows']
-                    signals['idle_this_month'] += counts['monthly']
                 elif kind == 'absence':
                     summary[leader_id]['unaddressed_absence_count'] += counts['unaddressed']
                     signals['unaddressed_absences'] += counts['unaddressed']

@@ -88,6 +88,22 @@ class PmTicketsTests(TestCase):
         self.assertEqual((len(mine['daily']), mine['daily'][0], mine['daily'][-1]), (30, 1, 2))
         self.assertNotIn('SECRET', str(data))
 
+    def test_breach_days_and_the_previous_window(self):
+        december = self._batch(self.emp, date(2026, 12, 1))
+        self._ticket(december, date(2026, 12, 15), breached=True)
+        november = self._batch(self.emp, date(2026, 11, 1))
+        self._ticket(november, date(2026, 11, 15))                  # last day of the previous window
+        self._ticket(november, date(2026, 10, 17), breached=True)   # first day of it
+        self._ticket(november, date(2026, 10, 16))                  # too old for both
+        mine = next(row for row in self._get()['employees'] if row['id'] == self.emp.id)
+        self.assertEqual((mine['daily_breached'][-1], sum(mine['daily_breached'])), (1, 1))
+        self.assertEqual((mine['resolved'], mine['sla_breaches']), (1, 1))
+        self.assertIsNone(mine['previous_resolved'])                # October was never uploaded
+        self._batch(self.emp, date(2026, 10, 1))
+        mine = next(row for row in self._get()['employees'] if row['id'] == self.emp.id)
+        self.assertEqual(mine['previous_resolved'], 2)
+        self.assertEqual(mine['missing_months'], [])
+
     def test_no_upload_is_unknown_and_an_empty_upload_is_zero(self):
         self.assertEqual(self._get()['line_managers'][0]['resolved'], None)
         self._batch(self.emp, date(2026, 12, 1))

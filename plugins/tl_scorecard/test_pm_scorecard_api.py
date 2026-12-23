@@ -113,6 +113,14 @@ class PmScorecardApiTests(TestCase):
         self.assertEqual(row['active_pip_count'], 0)
         self.assertEqual(res.data['signals']['unaddressed_absences'], 1)
         self.assertEqual(res.data['signals']['idle_this_month'], 1)
+
+    def test_idle_signal_counts_members_not_flags(self):
+        for day in (7, 8):
+            IdleFlag.objects.create(employee=self.emp, flagged_by=self.lm, flagged_on=date(2026, 12, day), status='open')
+        self.api.force_authenticate(self.pm)
+        res = self.api.get('/api/plugins/tl_scorecard/pm/overview/')
+        self.assertEqual(res.data['signals']['idle_this_month'], 1)
+        self.assertEqual(res.data['line_managers'][0]['open_idle_count'], 3)
         self.assertEqual([lm['id'] for lm in res.data['line_managers']], [self.lm.id])
 
     def test_records_exclude_epr_foreign_rows_and_all_private_notes(self):
