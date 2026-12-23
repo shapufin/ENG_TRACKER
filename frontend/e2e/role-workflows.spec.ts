@@ -157,7 +157,8 @@ function businessDayPair(): { start_date: string; end_date: string } {
   const earliest = new Date();
   earliest.setDate(earliest.getDate() + 14);
   let mondays = mondaysUntilChristmas(earliest);
-  if (mondays.length < 8) mondays = mondaysUntilChristmas(new Date(new Date().getFullYear() + 1, 0, 11));
+  if (mondays.length < 8)
+    mondays = mondaysUntilChristmas(new Date(new Date().getFullYear() + 1, 0, 11));
   const date = mondays[Math.floor(Math.random() * mondays.length)];
   const end = new Date(date);
   end.setDate(end.getDate() + 1);
