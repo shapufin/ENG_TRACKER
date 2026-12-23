@@ -197,7 +197,16 @@ const ticketsFixture: PmTicketsResponse = {
   business_today: "2026-12-21",
   from: "2026-11-22",
   to: "2026-12-21",
-  line_managers: [{ id: 9, resolved: 12, sla_breaches: 1, employees_with_data: 3, team_size: 4 }],
+  line_managers: [
+    {
+      id: 9,
+      resolved: 12,
+      sla_breaches: 1,
+      closed_without_sla: 2,
+      employees_with_data: 3,
+      team_size: 4,
+    },
+  ],
   employees: [],
 };
 
@@ -693,8 +702,22 @@ describe("PmScorecardPage", () => {
     vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
       ...ticketsFixture,
       line_managers: [
-        { id: 9, resolved: 12, sla_breaches: 1, employees_with_data: 3, team_size: 4 },
-        { id: 10, resolved: null, sla_breaches: null, employees_with_data: 0, team_size: 4 },
+        {
+          id: 9,
+          resolved: 12,
+          sla_breaches: 1,
+          closed_without_sla: 2,
+          employees_with_data: 3,
+          team_size: 4,
+        },
+        {
+          id: 10,
+          resolved: null,
+          sla_breaches: null,
+          closed_without_sla: null,
+          employees_with_data: 0,
+          team_size: 4,
+        },
       ],
     });
     renderPage();
@@ -743,9 +766,30 @@ describe("PmScorecardPage", () => {
     vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
       ...ticketsFixture,
       line_managers: [
-        { id: 9, resolved: 20, sla_breaches: 0, employees_with_data: 3, team_size: 4 },
-        { id: 10, resolved: null, sla_breaches: null, employees_with_data: 0, team_size: 4 },
-        { id: 11, resolved: 5, sla_breaches: null, employees_with_data: 2, team_size: 4 },
+        {
+          id: 9,
+          resolved: 20,
+          sla_breaches: 0,
+          closed_without_sla: 2,
+          employees_with_data: 3,
+          team_size: 4,
+        },
+        {
+          id: 10,
+          resolved: null,
+          sla_breaches: null,
+          closed_without_sla: null,
+          employees_with_data: 0,
+          team_size: 4,
+        },
+        {
+          id: 11,
+          resolved: 5,
+          sla_breaches: null,
+          closed_without_sla: 5,
+          employees_with_data: 2,
+          team_size: 4,
+        },
       ],
     });
     renderPage();
@@ -820,8 +864,22 @@ describe("PmScorecardPage", () => {
     vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
       ...ticketsFixture,
       line_managers: [
-        { id: 9, resolved: 12, sla_breaches: 1, employees_with_data: 3, team_size: 4 },
-        { id: 10, resolved: null, sla_breaches: null, employees_with_data: 0, team_size: 4 },
+        {
+          id: 9,
+          resolved: 12,
+          sla_breaches: 1,
+          closed_without_sla: 2,
+          employees_with_data: 3,
+          team_size: 4,
+        },
+        {
+          id: 10,
+          resolved: null,
+          sla_breaches: null,
+          closed_without_sla: null,
+          employees_with_data: 0,
+          team_size: 4,
+        },
       ],
     });
     renderPage();
@@ -830,14 +888,14 @@ describe("PmScorecardPage", () => {
     const csv = vi.mocked(triggerCsvDownload).mock.calls[0][1];
     const lines = csv.split("\r\n");
     expect(lines[0]).toContain(
-      "Clients,On time %,Leave on time %,Overtime on time %,Standby on time %,Waiting,Oldest waiting (days),Breaches (30d),Tickets closed (30d),Ticket SLA breaches (30d),People with ticket upload,Queue status"
+      "Clients,On time %,Leave on time %,Overtime on time %,Standby on time %,Waiting,Oldest waiting (days),Breaches (30d),Tickets closed (30d),Ticket SLA breaches (30d),Closed tickets without SLA info,People with ticket upload,Queue status"
     );
     // Default sort is most breaches first: Amy (5) before Zed (1).
     expect(lines[1]).toBe(
-      "Amy Manager,Alpha,3,3,0,0,0,0,Beta; Gamma,60%,60%,No decisions,50%,7,5,5,No upload,No upload,0,Near SLA"
+      "Amy Manager,Alpha,3,3,0,0,0,0,Beta; Gamma,60%,60%,No decisions,50%,7,5,5,No upload,No upload,No upload,0,Near SLA"
     );
     expect(lines[2]).toBe(
-      "Zed Manager,Alpha,3,5,0,0,0,0,Acme,88%,80%,100%,No decisions,3,2,1,12,1,3,Healthy"
+      "Zed Manager,Alpha,3,5,0,0,0,0,Acme,88%,80%,100%,No decisions,3,2,1,12,1,2,3,Healthy"
     );
   });
 
@@ -853,6 +911,7 @@ describe("PmScorecardPage", () => {
       expect(within(table).getAllByText("Unavailable").length).toBeGreaterThanOrEqual(3)
     );
     // Tickets plugin still works.
+    expect(within(table).getByText("2 without SLA info")).toBeInTheDocument();
     expect(within(table).getByText("· 1 breach")).toBeInTheDocument();
     expect(within(table).getByText("12")).toBeInTheDocument();
 
@@ -891,7 +950,14 @@ describe("PmScorecardPage", () => {
     vi.mocked(pmMetricsService.getTickets).mockResolvedValue({
       ...ticketsFixture,
       line_managers: [
-        { id: 9, resolved: null, sla_breaches: null, employees_with_data: 0, team_size: 4 },
+        {
+          id: 9,
+          resolved: null,
+          sla_breaches: null,
+          closed_without_sla: null,
+          employees_with_data: 0,
+          team_size: 4,
+        },
       ],
     });
     renderPage();

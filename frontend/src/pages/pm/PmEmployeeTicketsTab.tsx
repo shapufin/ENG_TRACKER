@@ -108,6 +108,11 @@ function WindowSummary({ row, from }: { row: PmTicketsEmployee; from: string }) 
         />
       </div>
       <DailyChart row={row} from={from} />
+      {row.sla_breaches !== null && (row.closed_without_sla ?? 0) > 0 && (
+        <p className="text-muted-foreground text-xs">
+          {row.closed_without_sla} closed tickets have no SLA information, so breaches may be higher
+        </p>
+      )}
       {row.missing_months.length > 0 && (
         <p className="text-muted-foreground text-xs">
           No upload for {row.missing_months.join(", ")}
@@ -138,6 +143,7 @@ export function PmEmployeeTicketsTab({
     month === 1 ? year - 1 : year,
     month === 1 ? 11 : month - 2
   ).from;
+  const monthBefore = shiftIsoDate(previousMonth, -1).slice(0, 8) + "01";
   const monthName = new Intl.DateTimeFormat("en-GB", {
     month: "short",
     year: "numeric",
@@ -155,11 +161,13 @@ export function PmEmployeeTicketsTab({
     queryFn: async () =>
       period === "year"
         ? (await ticketKPIService.getDashboardYearSummary(year, memberId)).data
-        : (await ticketKPIService.getMonthlySummary(previousMonth, memberId)).data,
+        : (await ticketKPIService.getMonthlySummary(previousMonth, memberId, monthBefore)).data,
     enabled: period !== "window",
     meta: { silentError: true },
   });
   const row = pmTickets.data?.employees.find((item) => item.id === memberId);
+  const comparison = period === "month" ? totals.data?.comparison : null;
+  const closedDelta = comparison?.has_data ? comparison.closed_tickets_delta : null;
   const periodName = period === "year" ? `in ${year}` : `in ${monthName}`;
 
   return (
@@ -221,7 +229,11 @@ export function PmEmployeeTicketsTab({
           <DetailDrawerMetricCard
             label="Closed"
             value={String(totals.data.closed_tickets)}
-            helper="resolved"
+            helper={
+              closedDelta == null
+                ? "resolved"
+                : `${closedDelta > 0 ? "+" : ""}${closedDelta} vs month before`
+            }
           />
           <DetailDrawerMetricCard
             label="Open"

@@ -125,6 +125,11 @@ function TicketNotes({ row }: { row: PmTicketsLineManager }) {
         ·{" "}
         {breaches == null ? "SLA unknown" : `${breaches} ${breaches === 1 ? "breach" : "breaches"}`}
       </span>
+      {breaches != null && (row.closed_without_sla ?? 0) > 0 && (
+        <span className="text-muted-foreground block text-xs">
+          {row.closed_without_sla} without SLA info
+        </span>
+      )}
       {row.employees_with_data < row.team_size && (
         <span className="text-muted-foreground block text-xs">
           {row.employees_with_data} of {row.team_size} people uploaded
@@ -551,7 +556,13 @@ export function PmScorecardOverview({
                       <> · threshold {manager.sla_threshold}</>
                     )}
                     {manager.sla_status === "near_sla" && (
-                      <> · oldest pending {manager.oldest_team_pending_days ?? "unknown"}d</>
+                      <>
+                        {" "}
+                        · oldest pending{" "}
+                        {manager.oldest_team_pending_days == null
+                          ? "—"
+                          : `${manager.oldest_team_pending_days}d`}
+                      </>
                     )}
                   </li>
                 ))}

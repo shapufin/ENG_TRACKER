@@ -191,6 +191,7 @@ export function buildScorecardOverviewCsv(
     "Breaches (30d)",
     "Tickets closed (30d)",
     "Ticket SLA breaches (30d)",
+    "Closed tickets without SLA info",
     "People with ticket upload",
     "Queue status",
   ];
@@ -226,6 +227,7 @@ export function buildScorecardOverviewCsv(
         known(sla?.breaches, UNAVAILABLE),
         known(tickets?.resolved, "No upload"),
         known(tickets?.sla_breaches, tickets?.resolved == null ? "No upload" : "SLA unknown"),
+        known(tickets?.closed_without_sla, "No upload"),
         known(tickets?.employees_with_data, UNAVAILABLE),
         queue?.sla_status ? queueLabels[queue.sla_status] : UNAVAILABLE,
       ]

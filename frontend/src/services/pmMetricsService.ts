@@ -49,6 +49,8 @@ export interface PmTicketsLineManager {
   id: number;
   resolved: number | null;
   sla_breaches: number | null;
+  /** Closed tickets whose upload does not say whether the SLA was met. */
+  closed_without_sla: number | null;
   employees_with_data: number;
   team_size: number;
 }
@@ -57,6 +59,8 @@ export interface PmTicketsEmployee {
   id: number;
   resolved: number | null;
   sla_breaches: number | null;
+  /** Closed tickets whose upload does not say whether the SLA was met. */
+  closed_without_sla: number | null;
   closed_without_date: number | null;
   missing_months: string[];
   daily: number[] | null;

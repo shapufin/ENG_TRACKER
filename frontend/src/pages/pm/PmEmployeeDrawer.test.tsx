@@ -234,7 +234,13 @@ describe("PmEmployeeDrawer", () => {
         }) as never
     );
     vi.mocked(ticketKPIService.getMonthlySummary).mockResolvedValue({
-      data: { has_data: true, total_tickets: 5, closed_tickets: 3, open_tickets: 2 },
+      data: {
+        has_data: true,
+        total_tickets: 5,
+        closed_tickets: 3,
+        open_tickets: 2,
+        comparison: { month: "2026-10-01", has_data: true, closed_tickets_delta: -4 },
+      },
     } as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -281,7 +287,8 @@ describe("PmEmployeeDrawer", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Nov 2026" }));
     expect(await screen.findByText("Total")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
-    expect(ticketKPIService.getMonthlySummary).toHaveBeenCalledWith("2026-11-01", 9);
+    expect(ticketKPIService.getMonthlySummary).toHaveBeenCalledWith("2026-11-01", 9, "2026-10-01");
+    expect(screen.getByText("-4 vs month before")).toBeInTheDocument();
     vi.mocked(ticketKPIService.getDashboardYearSummary).mockResolvedValue({
       data: { has_data: true, total_tickets: 88, closed_tickets: 80, open_tickets: 8 },
     } as never);
@@ -380,6 +387,7 @@ describe("PmEmployeeDrawer", () => {
       id: 9,
       resolved: 12,
       sla_breaches: 1,
+      closed_without_sla: 9,
       closed_without_date: 0,
       missing_months: [] as string[],
       daily: [5, 7],
@@ -392,6 +400,7 @@ describe("PmEmployeeDrawer", () => {
     } as never);
     await openTicketsTab();
     expect(await screen.findByText("+20%")).toBeInTheDocument();
+    expect(screen.getByText(/9 closed tickets have no SLA information/)).toBeInTheDocument();
     expect(screen.getByText("Red bars are days with an SLA breach.")).toBeInTheDocument();
     cleanup();
     vi.mocked(pmMetricsService.getTickets).mockResolvedValue({

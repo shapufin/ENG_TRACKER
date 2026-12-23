@@ -119,9 +119,15 @@ class PmTicketsTests(TestCase):
         batch = self._batch(self.emp, date(2026, 12, 1))
         self._ticket(batch, date(2026, 12, 10))
         team = self._get()['line_managers'][0]
-        self.assertEqual((team['resolved'], team['sla_breaches']), (1, None))
+        self.assertEqual((team['resolved'], team['sla_breaches'], team['closed_without_sla']), (1, None, 1))
         self._ticket(batch, date(2026, 12, 11), breached=False)
-        self.assertEqual(self._get()['line_managers'][0]['sla_breaches'], 0)
+        data = self._get()
+        # One judged ticket makes the count known, but the unjudged one must stay visible.
+        mine = next(row for row in data['employees'] if row['id'] == self.emp.id)
+        for row in (mine, data['line_managers'][0]):
+            self.assertEqual((row['resolved'], row['sla_breaches'], row['closed_without_sla']), (2, 0, 1))
+        quiet = next(row for row in data['employees'] if row['id'] == self.quiet.id)
+        self.assertIsNone(quiet['closed_without_sla'])
 
     def test_only_undated_closed_tickets_leave_breaches_unknown(self):
         self._ticket(self._batch(self.emp, date(2026, 12, 1)), breached=True)

@@ -58,6 +58,7 @@ def build_pm_tickets(scope) -> dict:
             'id': user_id,
             'resolved': sum(resolved[user_id].values()) if known else None,
             'sla_breaches': sum(breached[user_id].values()) if sla_known else None,
+            'closed_without_sla': sum(resolved[user_id].values()) - judged[user_id] if known else None,
             'closed_without_date': undated[user_id] if known else None,
             'missing_months': [month.strftime('%Y-%m') for month in months if month not in imported[user_id]],
             'daily': [resolved[user_id].get(day, 0) for day in days] if known else None,
@@ -75,6 +76,7 @@ def build_pm_tickets(scope) -> dict:
             'id': lm_id,
             'resolved': sum(row['resolved'] for row in known) if known else None,
             'sla_breaches': sum(judged_rows) if judged_rows else None,
+            'closed_without_sla': sum(row['closed_without_sla'] for row in known) if known else None,
             'employees_with_data': len(known),
             'team_size': len(team),
         })
