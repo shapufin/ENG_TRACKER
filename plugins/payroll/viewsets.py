@@ -856,10 +856,35 @@ class PayrollWorkCalendarViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
     permission_action_map = {
         'list': 'view', 'retrieve': 'view', 'month_summary': 'view',
         'create': 'configure', 'update': 'configure', 'partial_update': 'configure',
-        'destroy': 'configure', 'generate_year': 'configure',
+        'destroy': 'configure', 'generate_year': 'configure', 'create_year': 'configure',
         'add_holiday': 'configure', 'update_holiday': 'configure', 'remove_holiday': 'configure',
         'sync_holidays': 'configure',
     }
+
+    @action(detail=False, methods=['post'])
+    def create_year(self, request):
+        """Create the active calendar for a new year, with its workdays."""
+        year = request.data.get('year') if isinstance(request.data, dict) else None
+        # type() rather than isinstance(): a bool is an int and is not a year.
+        if type(year) is not int or not 2000 <= year <= 2100:
+            return Response({'detail': 'year must be a whole number from 2000 to 2100.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        country = PayrollConfiguration.get_singleton().country
+        exists = {'detail': f'A work calendar for {country} {year} already exists.'}
+        if PayrollWorkCalendar.objects.filter(country=country, year=year).exists():
+            return Response(exists, status=status.HTTP_400_BAD_REQUEST)
+        from .services.calendar_service import generate_workdays_for_year
+        try:
+            with transaction.atomic():
+                calendar = PayrollWorkCalendar.objects.create(country=country, year=year, is_active=True)
+                count = generate_workdays_for_year(calendar)
+        except DjangoValidationError as exc:
+            return Response({'detail': ' '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        except IntegrityError:
+            return Response(exists, status=status.HTTP_400_BAD_REQUEST)
+        _log_audit(request.user, 'payroll_calendar_create',
+                    f'Created work calendar {country} {year}: {count} working days')
+        return Response(self.get_serializer(calendar).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'])
     def generate_year(self, request, pk=None):

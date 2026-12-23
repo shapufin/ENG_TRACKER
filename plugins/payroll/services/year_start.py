@@ -26,7 +26,7 @@ def year_start_report(year: int) -> list[tuple[str, str, str]]:
     calendar = PayrollWorkCalendar.objects.filter(country=config.country, year=year, is_active=True).first()
     if calendar is None:
         rows.append(('FAIL', 'Payroll work calendar', f'No active {config.country} work calendar for {year}. '
-                     'Create or seed it before the first payroll draft of the year.'))
+                     'Create it on the Work Calendar page before the first payroll draft of the year.'))
     else:
         marked = set(calendar.workdays.filter(is_holiday=True, date__year=year).values_list('date', flat=True))
         missing = sorted(holidays - marked)
