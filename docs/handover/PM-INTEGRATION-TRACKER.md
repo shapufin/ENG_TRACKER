@@ -60,13 +60,13 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
 - **Phase 1 verification complete (`PM_MOCKUP/DESIGN.md` §14):** Scoped governance kinds, `EPR` exclusion, 1-on-1/skill-notes privacy, tickets/skills read scope, and leave history/balance visibility are implemented and Carbon-approved (see scorecard `.devin/audits/pm-phase1-2026-12-20/round-1.md`). Only live PostgreSQL MVCC test execution (CI) and frontend PDF/CSV export UX (Phase 4) remain.
 
 - **2026-12-22 rulings:** (a) A Line Manager with a paired PM may still approve their own leave (may change later). (b) The PM workspace follows the mockup fully, backend included. (c) Open overtime/standby months stay visible and exportable, marked Provisional (senior review agreed; the mockup's lock is not used). (d) Line Managers are measured by the engagement deadlines, the PM's own leave decisions by 3 working days. (e) A Line Manager writes a separate note for the PM, shared on save; for squad meetings the PM reads only that note.
-- **Current plan:** `docs/superpowers/plans/2026-12-22-pm-full-mockup-parity.md` (10 phases, tick boxes show progress); audit `docs/audits/pm-final-2026-12-22/round-1.md`.
+- **Current plan:** `docs/superpowers/plans/2026-12-22-pm-full-mockup-parity.md` (10 phases, tick boxes show progress); all done 2026-12-23, not pushed; audits `docs/audits/pm-final-2026-12-22/round-1.md` and `round-2.md`.
 
 ## 2a. Verified Data and Export Boundaries
 
 - Plugin endpoints for the PM pages (all bounded by `get_pm_scope`, `PluginEnabledMixin` only, gate `apps/users/pm_permissions.py`):
   - `/api/plugins/engagement/pm/sla/`: deadlines, breaches and waiting per Line Manager, the PM's own decisions, due date per pending request.
-  - `/api/plugins/ticket_kpi/pm/tickets/`: closed tickets and SLA breaches over 30 days; no upload is `null`, `missing_months` names the gap, closed tickets without a closing time are counted in `closed_without_date`.
+  - `/api/plugins/ticket_kpi/pm/tickets/`: closed tickets and SLA breaches over 30 days; no upload is `null`, `missing_months` names the gap, closed tickets without a closing time are counted in `closed_without_date`, closed tickets without SLA information in `closed_without_sla` (always show it beside the breaches). `previous_resolved` is `null` unless every month of the earlier 30 days was uploaded.
   - `/api/plugins/payroll/pm/line-managers/{id}/overtime-bands/?month=`: approved overtime hours by day, evening, night, Sunday/holiday and untimed; `available: false` with a reason when the month has no banded rules or work calendar; never a wage, rate or amount.
 - The workspace ledger and the band split share one row filter, `apps/users/services/pm_hours.py`; do not copy it.
 - Overtime and standby hours are reported as approved and pending apart (screen, CSV, workbook); the average decision time counts only the paired Line Manager's own decisions; client counts in Team availability are people, not requests.
