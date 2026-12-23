@@ -10,7 +10,7 @@ This module handles:
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 from typing import Optional
 
@@ -25,7 +25,7 @@ from apps.users.services.approval_periods import (
     auto_finalize_approval_periods,
     work_date_cutoff,
 )
-from core.utils.timezone_local import business_tz
+from core.utils.timezone_local import business_today, business_tz
 
 from ..models import (
     PayrollConfiguration,
@@ -268,9 +268,21 @@ def _get_standby_entries(user, period: date, only_approved: bool) -> list[Standb
     ]
 
 
-def _get_source_holidays(config: PayrollConfiguration, entries) -> set[date]:
-    """Load holidays for every work-date month represented by source entries."""
-    dates = {entry.date for entry in entries}
+def _get_source_holidays(config: PayrollConfiguration, entries, *, by_hour: bool = True) -> set[date]:
+    """Load the holidays that touch the source entries.
+
+    An overtime shift past midnight also works the next day, so that day counts
+    even when nobody has an entry dated on it (24 into 25 December). It may sit in
+    the next year's calendar (31 December into 1 January).
+
+    ``by_hour`` is False for category pricing, which rates a whole entry by its start
+    day, so a missing next-day holiday cannot change an amount and must not block a run.
+    """
+    after_midnight = {
+        entry.date + timedelta(days=1) for entry in entries
+        if isinstance(entry, OvertimeEntryInput) and _runs_past_midnight(entry.start_time, entry.end_time)
+    }
+    dates = {entry.date for entry in entries} | after_midnight
     holidays: set[date] = set()
     for year in {item.year for item in dates}:
         calendar = _resolve_work_calendar(config, year)
@@ -278,7 +290,28 @@ def _get_source_holidays(config: PayrollConfiguration, entries) -> set[date]:
             continue
         workdays = calendar.workdays.filter(date__in=dates, is_holiday=True)
         holidays.update(workday.date for workday in workdays)
+    if by_hour:
+        _refuse_unmarked_holidays(after_midnight, holidays)
     return holidays
+
+
+def _runs_past_midnight(start, end) -> bool:
+    """Whether a shift works any minute of the next day; ending at 00:00 does not."""
+    return start is not None and end is not None and time(0) < end <= start
+
+
+def _refuse_unmarked_holidays(days: set[date], marked: set[date]) -> None:
+    """Same rule as ``ensure_calendar_covers_holidays``, for days outside the run's month."""
+    from apps.leave_management.models.core import global_holiday_dates
+
+    if not days:
+        return
+    missing = sorted((global_holiday_dates(min(days), max(days)) & days) - marked)
+    if missing:
+        raise ValidationError(
+            f'Overtime runs past midnight into public holidays that the work calendar does not mark: '
+            f'{", ".join(day.isoformat() for day in missing)}. Create or sync that year\'s calendar first.'
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -388,7 +421,9 @@ def build_calculation_input(
     overtime_entries = _get_overtime_entries(user, processing_period, config.only_approved_entries)
     standby_entries = _get_standby_entries(user, processing_period, config.only_approved_entries)
     source_entries = [*overtime_entries, *standby_entries]
-    holiday_dates = _get_source_holidays(config, source_entries)
+    holiday_dates = _get_source_holidays(
+        config, source_entries, by_hour=rule_set.overtime_pricing == 'banded',
+    )
 
     # Rule set inputs
     tax_brackets = _build_tax_bracket_inputs(rule_set)
@@ -974,9 +1009,12 @@ def create_automatic_draft_run(year: int, month: int) -> Optional[PayrollRun]:
     except IntegrityError:
         return None  # another worker created it first
     except ValidationError as exc:
-        # The calendar does not cover this month's holidays; nothing is created and the
-        # next tick retries once HR fixes the calendar.
-        logger.error('Automatic payroll draft %s-%02d skipped: %s', year, month, '; '.join(exc.messages))
+        # The calendar does not cover the holidays this month touches; nothing is created and
+        # the next tick retries once HR fixes it. After the cutoff it no longer retries, so
+        # HR must hear about it now, not find an empty month later.
+        reason = '; '.join(exc.messages)
+        logger.error('Automatic payroll draft %s-%02d skipped: %s', year, month, reason)
+        _notify_draft_refused(year, month, reason)
         return None
     return run
 
@@ -1003,6 +1041,20 @@ def auto_finalize_run(run: PayrollRun, reason: str) -> bool:
         return False
     _notify_hr(run, 'finalized', reason=reason)
     return True
+
+
+def _notify_draft_refused(year: int, month: int, error: str) -> None:
+    """Tell HR and administrators, once a day, that no draft could be created. Never raises."""
+    try:
+        from plugins.notifications.types.hr_period import HrPayrollDraftRefusedNotification
+    except ImportError:
+        return
+    try:
+        HrPayrollDraftRefusedNotification().dispatch({
+            'period': date(year, month, 1), 'error': error, 'today': business_today(),
+        })
+    except Exception:
+        logger.warning('Could not notify about the refused draft of %s-%02d.', year, month, exc_info=True)
 
 
 def _notify_hr(run: PayrollRun, outcome: str, **context) -> None:
