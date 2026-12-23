@@ -153,6 +153,33 @@ class HrPayrollAutoFinalizeFailedNotification(NotificationType):
         return f'hr-payroll-auto-failed:{context["run"].pk}:user:{user.id}'
 
 
+class HrPayrollDraftRefusedNotification(NotificationType):
+    event_type = 'hr_payroll_draft_refused'
+    label = 'Automatic payroll draft refused'
+    description = (
+        "Sent to HR and administrators, at most once a day, when the system could not create a "
+        "month's payroll draft, usually because the work calendar is missing a public holiday."
+    )
+    category = 'hr'
+    notification_type = 'error'
+    link = LINK
+
+    def recipients(self, context):
+        return HrPayrollAutoFinalizeFailedNotification.recipients(self, context)
+
+    def title(self, context):
+        return f'No payroll draft for {context["period"]:%B %Y}'
+
+    def message(self, context):
+        return (
+            f'The {context["period"]:%B %Y} payroll draft could not be created: '
+            f'{context["error"].rstrip(".")}. Nothing is created after the cutoff, so please fix it before then.'
+        )
+
+    def dedupe_key(self, context, user):
+        return f'hr-payroll-draft-refused:{context["period"]:%Y-%m}:{context["today"].isoformat()}:user:{user.id}'
+
+
 class HrYearStartNotification(NotificationType):
     event_type = 'hr_year_start'
     label = 'Next year is not set up yet'

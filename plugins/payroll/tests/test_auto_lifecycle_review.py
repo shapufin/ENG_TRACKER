@@ -9,12 +9,15 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
 
+from rest_framework.test import APIClient
+
+from apps.dashboard.models.calendar import PublicHoliday
 from apps.users.models import ApprovalPeriodClose
 from apps.users.services.approval_periods import finalize_period
 from plugins.data_import.importers.payroll_draft import generate_draft_runs_for_periods
 from plugins.notifications.models import Notification
 from plugins.payroll import signals
-from plugins.payroll.models import PayrollConfiguration, PayrollRun, WageAssignment
+from plugins.payroll.models import PayrollConfiguration, PayrollRuleSet, PayrollRun, WageAssignment
 from plugins.payroll.services.payroll_service import payroll_lifecycle_tick
 
 User = get_user_model()
@@ -58,6 +61,27 @@ class LifecycleReviewTests(TestCase):
         self.assertEqual({n.user for n in alerts}, {self.hr, self.admin})
         self.assertEqual(alerts.count(), 2)
         self.assertIn('boom', alerts[0].message)
+
+    def test_a_refused_draft_alerts_hr_once_a_day_and_says_what_to_fix(self):
+        PublicHoliday.objects.bulk_create([PublicHoliday(name='H', date=date(2026, 10, 12))])  # not in a calendar
+        with self.assertLogs('plugins.payroll.services.payroll_service', level='ERROR'):
+            payroll_lifecycle_tick(MONTH_END)
+            payroll_lifecycle_tick(MONTH_END)
+        self.assertFalse(PayrollRun.objects.filter(month=10).exists())
+        alerts = Notification.objects.filter(dedupe_key__startswith='hr-payroll-draft-refused:2026-10')
+        self.assertEqual({n.user for n in alerts}, {self.hr, self.admin})
+        self.assertEqual(alerts.count(), 2)
+        self.assertIn('calendar', alerts[0].message)
+
+    def test_creating_a_run_by_hand_says_what_to_fix(self):
+        PublicHoliday.objects.bulk_create([PublicHoliday(name='H', date=date(2026, 10, 12))])
+        api = APIClient()
+        api.force_authenticate(self.admin)
+        response = api.post('/api/plugins/payroll/runs/', {
+            'year': 2026, 'month': 10, 'rule_set_id': PayrollRuleSet.objects.first().pk,
+        }, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('calendar', str(response.data))
 
     def test_a_broken_hook_never_reaches_the_leaders_request(self):
         with mock.patch(

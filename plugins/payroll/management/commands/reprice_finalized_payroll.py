@@ -29,6 +29,7 @@ from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -195,7 +196,10 @@ class Command(BaseCommand):
                 date=e.work_date, hours=e.hours, source_id=e.source_id,
                 requested_period=e.requested_period, source_status=e.source_status,
             ) for e in line_entries if e.source_kind == 'standby']
-            inp = self._frozen_input(run, line, snapshot, config, ot, sb)
+            try:
+                inp = self._frozen_input(run, line, snapshot, config, ot, sb)
+            except ValidationError as exc:  # e.g. next year's calendar is not set up
+                return None, f'{label}: {line.user.username}: {"; ".join(exc.messages)}'
             old = calculate_payroll(inp)
             for name in DECIMAL_FIELDS:
                 if getattr(old, name) != getattr(line, name):

@@ -1194,6 +1194,8 @@ class PayrollRunViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
                 users, skipped = partition_payable_users(self._resolve_users(user_ids), year, month)
                 if users:
                     generate_draft_run(run, users)
+        except DjangoValidationError as exc:  # our own wording: says what to fix
+            return Response({'detail': '; '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as exc:
             logger.error('Payroll run creation failed: %s', exc, exc_info=True)
             return Response(
@@ -1248,6 +1250,8 @@ class PayrollRunViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
         replace_user_ids = None if scope is None else {user.id for user in users}
         try:
             lines = generate_draft_run(run, users, replace_user_ids=replace_user_ids)
+        except DjangoValidationError as exc:
+            return Response({'detail': '; '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.error('Payroll draft generation failed: %s', e, exc_info=True)
             return Response(

@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
+from apps.dashboard.models.calendar import PublicHoliday
 from apps.overtime.models import Client as OvertimeClient, OvertimeLog
 from plugins.payroll.models import (
     PayrollConfiguration, PayrollLine, PayrollRuleSet, PayrollRun, PayrollRunEntry,
@@ -77,6 +78,15 @@ class RepriceFinalizedPayrollTests(TestCase):
         self.run.refresh_from_db()
         self.assertNotEqual(self.run.rule_set_id, self.target.pk)
         self.assertEqual(list(Path(self.tmp.name).iterdir()), [])
+
+    def test_a_month_that_needs_a_missing_calendar_is_skipped_not_crashed(self):
+        entry = PayrollRunEntry.objects.filter(run=self.run, source_kind='overtime').first()
+        PayrollRunEntry.objects.filter(pk=entry.pk).update(work_date=date(2026, 12, 31))
+        OvertimeLog._base_manager.filter(pk=entry.source_id).update(start_time=time(22), end_time=time(2))
+        PublicHoliday.objects.bulk_create([PublicHoliday(name='New Year', date=date(2027, 1, 1))])
+        output = self._call()
+        self.assertIn('SKIPPED', output)
+        self.assertIn('2027-01-01', output)
 
     def test_apply_requires_the_confirmation_phrase(self):
         with self.assertRaises(CommandError):
