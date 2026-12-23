@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 from apps.leave_management.models import LeaveBalance, LeaveRequest
 from apps.overtime.models import OvertimeLog
 from apps.permissions.services.permission_service import permission_service
+from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
 from apps.standby.models import StandbyLog
 from apps.users.models import PmLineManagerAssignment
@@ -335,6 +336,11 @@ class PmRequestsQueueTests(PmLeaveTestBase):
 @skipUnless(connection.vendor == 'postgresql', 'row locks are only real on PostgreSQL')
 class PmLeaveConcurrencyTests(TransactionTestCase):
     """PostgreSQL-only race check: approve vs. end_pm_assignment under row locks."""
+
+    def setUp(self):
+        # An earlier TransactionTestCase flush removes the roles seeded by migrations.
+        for code in ('project_manager', 'albanian_tl'):
+            Role.objects.get_or_create(code=code, defaults={'name': code})
 
     def test_concurrent_approve_and_end_pairing_leaves_consistent_state(self):
         self.addCleanup(pin_clock(date(2026, 12, 1)))

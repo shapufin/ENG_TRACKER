@@ -8,7 +8,7 @@ from django.db import connection, connections
 from django.test import TransactionTestCase
 from rest_framework.test import APITestCase
 
-from apps.permissions.models import UserRole
+from apps.permissions.models import Role, UserRole
 from apps.permissions.services.role_service import (
     PmAssignmentRevokeBlockedError,
     assign_role,
@@ -119,6 +119,11 @@ class PmRevocationGuardTests(FrozenPmClockMixin, APITestCase):
 @skipUnless(connection.vendor == 'postgresql', 'row locks are only real on PostgreSQL')
 class PmRevocationConcurrencyTests(TransactionTestCase):
     """PostgreSQL-only race check: revoke_role vs. assign_pm under lock_person."""
+
+    def setUp(self):
+        # An earlier TransactionTestCase flush removes the roles seeded by migrations.
+        for code in ('project_manager', 'albanian_tl'):
+            Role.objects.get_or_create(code=code, defaults={'name': code})
 
     def test_concurrent_revoke_and_assign_never_leaves_open_pairing_without_role(self):
         admin = _user('prgc_admin')

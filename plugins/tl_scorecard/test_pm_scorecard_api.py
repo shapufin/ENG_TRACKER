@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import Plugin
 from apps.users.models import Team
@@ -547,6 +548,11 @@ class PmScorecardApiTests(TestCase):
 
 @skipUnless(connection.vendor == 'postgresql', 'Requires separate PostgreSQL connections and MVCC')
 class PmSearchSnapshotPostgresTests(TransactionTestCase):
+    def setUp(self):
+        # An earlier TransactionTestCase flush removes the roles seeded by migrations.
+        for code in ('project_manager', 'albanian_tl', 'employee'):
+            Role.objects.get_or_create(code=code, defaults={'name': code})
+
     def test_search_keeps_one_statement_snapshot_across_fetches(self):
         self.addCleanup(pin_clock(date(2026, 12, 15)))
         admin = _mk('pms_snapshot_admin', is_staff=True)
