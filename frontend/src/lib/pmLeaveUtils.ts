@@ -173,7 +173,7 @@ export function classifyAvailabilityBucket(
   return "historical_approved";
 }
 
-export const AVAILABILITY_BUCKET_LABELS: Record<AvailabilityBucket, string> = {
+const AVAILABILITY_BUCKET_LABELS: Record<AvailabilityBucket, string> = {
   away_now: "Away now",
   approved_upcoming: "Approved upcoming",
   pending_lm: "Pending LM · not confirmed",
