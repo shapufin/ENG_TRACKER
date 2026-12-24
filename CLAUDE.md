@@ -167,7 +167,7 @@ Read the named detail before touching the area; full wording: `docs/workflow-inv
 - **Employee code & paid blocks**: `validate_employee_code`; never `int()` hours (WI 21, 23).
 - **Banded OT, closed years, year close, team lifecycle, client CSV**: see items (WI 31-33, 36, 38, 62-63, 88).
 - **God-node refactors (`Button`, `GlassCard`, `cn()`, `Label`)**: impact check first.
-- **Colleague leave is just "Leave"**: only owner, their leader, staff and HR read type and reason (WI §Team confidentiality).
+- **Colleague leave is just "Leave"**: only owner, their leader, staff and HR read type and reason; colleagues also get no rejected/cancelled leave and no standby notes (WI §Team confidentiality).
 
 ## Rules learned (PM integration, 2026-12-24)
 
