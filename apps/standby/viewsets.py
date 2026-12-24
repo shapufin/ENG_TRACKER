@@ -21,6 +21,7 @@ from core.mixins.permissions import (
     has_team_leader_role,
     resolve_target_user,
 )
+from apps.leave_management.services.pm_privacy import leave_visibility
 from .models import StandbyLog, StandbyPattern
 try:
     from plugins.notifications.idempotency import IdempotentCreateMixin
@@ -115,6 +116,27 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
             return self.queryset
 
         return super().get_queryset()
+
+    def _note_readers(self):
+        """Whose standby notes a peer-calendar read may show; ``None`` means everyone's."""
+        if not self._peers_visible_in_calendar():
+            return None
+        visibility = leave_visibility(self.request.user)
+        # A Project Manager pairing is not a reason to read standby notes.
+        return None if visibility is None else visibility[0] - visibility[1]
+
+    def filter_queryset(self, queryset):
+        readers = self._note_readers()
+        if readers is not None and self.request.query_params.get('search') \
+                and queryset.exclude(user_id__in=readers).exists():
+            # The search may not reveal a hidden note either.
+            self.search_fields = ['user__username', 'user__first_name', 'user__last_name']
+        return super().filter_queryset(queryset)
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['note_readers'] = self._note_readers()
+        return context
 
     def get_serializer_class(self):
         """Return appropriate serializer based on action."""

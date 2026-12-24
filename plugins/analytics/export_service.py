@@ -84,7 +84,7 @@ class ExportRunner:
 
             if job.report_format == 'excel':
                 data = AnalyticsReportGenerator.generate_excel_report(
-                    period, date_from, date_to, teams, users, statuses, categories
+                    period, date_from, date_to, teams, users, statuses, categories, viewer=job.created_by
                 )
                 ext = 'xlsx'
             else:

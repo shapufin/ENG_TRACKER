@@ -69,7 +69,7 @@ class PeerLeavePrivacyTests(APITestCase):
     def test_colleague_gets_no_half_day_or_decision_fields(self):
         LeaveRequest.objects.filter(pk=self.leave.pk).update(
             request_type='vacation', is_half_day=True, half_day_period='morning',
-            status='rejected', rejection_reason='cover',
+            status='pending', rejection_reason='cover',
         )
         row = self._get(self.peer, f'{LEAVE}{self.leave.pk}/{self.query}')
         probe = self.client.get(f'{LEAVE}{self.leave.pk}/{self.query}&request_type=vacation')
@@ -78,3 +78,14 @@ class PeerLeavePrivacyTests(APITestCase):
             (row['request_type'], row['is_half_day'], row['half_day_period'], row['rejection_reason']),
             ('leave', False, None, ''),
         )
+
+    def test_colleague_does_not_see_rejected_or_cancelled_leave(self):
+        for decided in ('rejected', 'cancelled'):
+            with self.subTest(status=decided):
+                LeaveRequest.objects.filter(pk=self.leave.pk).update(status=decided)
+                self.assertNotIn(self.leave.pk, self._rows(self.peer))
+                self.client.force_authenticate(User.objects.get(pk=self.peer.pk))
+                response = self.client.get(f'{LEAVE}{self.leave.pk}/{self.query}')
+                self.assertEqual(response.status_code, 404)
+                for actor in (self.owner, self.leader, self.staff):
+                    self.assertIn(self.leave.pk, self._rows(actor))

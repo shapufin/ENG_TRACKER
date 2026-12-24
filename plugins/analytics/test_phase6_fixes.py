@@ -222,19 +222,14 @@ class ScheduledReportValidationTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
 
-class ExportFreeTextDocumentationTests(TestCase):
-    """A-05 (PRODUCT DECISION NEEDED, awaiting owner).
-
-    Documents CURRENT behaviour only: a non-staff holder of the export grant
-    receives org-wide per-person free text (leave reason) in the CSV export.
-    If the owner decides to scope or redact it, this test must be updated.
-    """
+class ExportFreeTextTests(TestCase):
+    """A-05 (owner ruling 2026-12-24): the export grant does not reveal others' leave reasons."""
 
     @classmethod
     def setUpTestData(cls):
         _ensure_analytics_urls()
 
-    def test_export_grant_holder_receives_leave_reason_text(self):
+    def test_export_grant_holder_reads_only_their_own_leave_reason(self):
         _public('export')
         _public('view')
         exporter = User.objects.create_user(username='a05-exp', password='x')
@@ -242,6 +237,10 @@ class ExportFreeTextDocumentationTests(TestCase):
         LeaveRequest.objects.create(
             user=other, request_type='sick', start_date=date(2026, 6, 2),
             end_date=date(2026, 6, 2), status='approved', reason='PRIVATE-REASON-A05',
+        )
+        LeaveRequest.objects.create(
+            user=exporter, request_type='sick', start_date=date(2026, 6, 2),
+            end_date=date(2026, 6, 2), status='approved', reason='OWN-REASON-A05',
         )
         client = APIClient()
         client.force_authenticate(exporter)
@@ -254,4 +253,5 @@ class ExportFreeTextDocumentationTests(TestCase):
         from openpyxl import load_workbook
         wb = load_workbook(io.BytesIO(r.content))
         cells = [str(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row]
-        self.assertIn('PRIVATE-REASON-A05', cells)
+        self.assertIn('OWN-REASON-A05', cells)
+        self.assertNotIn('PRIVATE-REASON-A05', cells)

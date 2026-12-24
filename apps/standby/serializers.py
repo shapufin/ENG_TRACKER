@@ -85,6 +85,13 @@ class StandbyLogSerializer(serializers.ModelSerializer):
             'client_ids', 'client_names',
         ]
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        readers = self.context.get('note_readers')
+        if readers is not None and instance.user_id not in readers:
+            data.update(description='', evidence='', rejection_reason='')
+        return data
+
     def get_client_names(self, obj) -> list[str]:
         return [client.name for client in obj.clients.all()]
 

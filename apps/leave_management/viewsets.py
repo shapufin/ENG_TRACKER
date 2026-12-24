@@ -400,6 +400,10 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         if self.action in {'approve', 'reject'}:
             return queryset
         params = self.request.query_params
+        visibility = self._leave_visibility()
+        if visibility is not None and self.request.method in permissions.SAFE_METHODS:
+            # Owner ruling: a colleague never learns that a request was refused or withdrawn.
+            queryset = queryset.exclude(~Q(user_id__in=visibility[0]), status__in=('rejected', 'cancelled'))
         if (params.get('request_type') or params.get('search')) and self._leave_visibility() is not None:
             # Neither the type filter nor the search may reveal a masked value.
             visible, paired_only = self._leave_visibility()

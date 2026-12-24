@@ -607,7 +607,8 @@ class AnalyticsMetricViewSet(PluginPermissionMixin,
         filename_base = f"analytics_report_{period}_{now.strftime('%Y%m%d')}"
 
         if format_type == 'excel':
-            data = AnalyticsReportGenerator.generate_excel_report(period, date_from, date_to, teams, users, statuses, categories)
+            data = AnalyticsReportGenerator.generate_excel_report(
+                period, date_from, date_to, teams, users, statuses, categories, viewer=request.user)
             response = HttpResponse(
                 data,
                 content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
