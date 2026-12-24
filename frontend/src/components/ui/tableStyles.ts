@@ -29,7 +29,7 @@ export const TABLE_HEAD_CELL_CLASS =
  * `TABLE_HEAD_CELL_CLASS` on the selection cell: its padding fights `w-10`.
  */
 export const TABLE_CHECKBOX_HIT_CLASS =
-  "pointer-coarse:[&_[role=checkbox]]:relative pointer-coarse:[&_[role=checkbox]]:after:absolute pointer-coarse:[&_[role=checkbox]]:after:-inset-3.5";
+  "pointer-coarse:[&_[role=checkbox]]:relative pointer-coarse:[&_[role=checkbox]]:after:absolute pointer-coarse:[&_[role=checkbox]]:after:-inset-[15px]";
 
 /** Header cell for the selection checkbox. */
 export const TABLE_HEAD_CELL_CHECKBOX_CLASS = `w-10 px-4 py-2.5 text-left font-medium ${TABLE_CHECKBOX_HIT_CLASS}`;

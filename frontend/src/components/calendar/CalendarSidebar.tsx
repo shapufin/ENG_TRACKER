@@ -28,7 +28,8 @@ interface CalendarSidebarProps {
   showVacation: boolean;
   showSick: boolean;
   showRecovery: boolean;
-  onToggleType: (type: "standby" | "vacation" | "sick" | "recovery_holiday") => void;
+  showLeave?: boolean;
+  onToggleType: (type: "standby" | "vacation" | "sick" | "recovery_holiday" | "leave") => void;
   calendarGroup?: string;
   onShowUserModal?: (id: number) => void;
   collapsed?: boolean;
@@ -53,6 +54,7 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({
   showVacation,
   showSick,
   showRecovery,
+  showLeave,
   onToggleType,
   calendarGroup,
   onShowUserModal,
@@ -148,6 +150,7 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({
         showVacation={showVacation}
         showSick={showSick}
         showRecovery={showRecovery}
+        showLeave={showLeave}
         onToggleType={onToggleType}
       />
       {noMatches && (

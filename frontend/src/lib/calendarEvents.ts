@@ -12,6 +12,8 @@ export interface CalendarEventFilters {
   showVacation: boolean;
   showSick: boolean;
   showRecovery: boolean;
+  /** Leave whose type the server withholds. Shown unless switched off. */
+  showLeave?: boolean;
   showFilters: boolean;
   visibleUsers: Set<number>;
 }
@@ -39,6 +41,7 @@ export const buildCalendarEvents = (
   if (!hasWorkspaceSelection) return [];
 
   const { showStandby, showVacation, showSick, showRecovery, showFilters, visibleUsers } = filters;
+  const showLeave = filters.showLeave ?? true;
   const userLookup = allUsers.reduce<Record<number, User>>((acc, current) => {
     acc[current.id] = current;
     return acc;
@@ -92,7 +95,7 @@ export const buildCalendarEvents = (
     });
   }
 
-  if (showVacation || showSick || showRecovery) {
+  if (showVacation || showSick || showRecovery || showLeave) {
     leaveRequests.forEach((req) => {
       if (!isVisible(req.user)) return;
       if (req.request_type === "vacation" && showVacation) {
@@ -135,8 +138,8 @@ export const buildCalendarEvents = (
           compactLabel: `Sick leave (${req.days_requested}d)`,
         });
       }
-      // Type withheld by the server (a Project Manager viewing employees): just "Leave".
-      if ((req.request_type as string) === "leave") {
+      // Type withheld by the server (a calendar colleague or a Project Manager): just "Leave".
+      if ((req.request_type as string) === "leave" && showLeave) {
         items.push({
           id: `leave-${req.id}`,
           title: `Leave: ${req.days_requested}d`,

@@ -65,3 +65,16 @@ class PeerLeavePrivacyTests(APITestCase):
                 row = self._rows(actor)[self.leave.pk]
                 self.assertEqual((row['request_type'], row['reason']), ('sick', 'migraine'))
                 self.assertIn(self.leave.pk, self._rows(actor, '&search=migraine'))
+
+    def test_colleague_gets_no_half_day_or_decision_fields(self):
+        LeaveRequest.objects.filter(pk=self.leave.pk).update(
+            request_type='vacation', is_half_day=True, half_day_period='morning',
+            status='rejected', rejection_reason='cover',
+        )
+        row = self._get(self.peer, f'{LEAVE}{self.leave.pk}/{self.query}')
+        probe = self.client.get(f'{LEAVE}{self.leave.pk}/{self.query}&request_type=vacation')
+        self.assertEqual(probe.status_code, 404)
+        self.assertEqual(
+            (row['request_type'], row['is_half_day'], row['half_day_period'], row['rejection_reason']),
+            ('leave', False, None, ''),
+        )

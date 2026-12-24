@@ -14,7 +14,8 @@ interface CalendarSidebarFacetsProps {
   showVacation?: boolean;
   showSick?: boolean;
   showRecovery?: boolean;
-  onToggleType?: (type: "standby" | "vacation" | "sick" | "recovery_holiday") => void;
+  showLeave?: boolean;
+  onToggleType?: (type: "standby" | "vacation" | "sick" | "recovery_holiday" | "leave") => void;
 }
 
 /**
@@ -31,6 +32,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
   showVacation,
   showSick,
   showRecovery,
+  showLeave,
   onToggleType,
 }) => {
   const [open, setOpen] = useState(false);
@@ -42,7 +44,11 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
   if (!showClients && !showTechs && !hasTypeFilters) return null;
 
   const isTypeFilterActive =
-    showStandby === false || showVacation === false || showSick === false || showRecovery === false;
+    showStandby === false ||
+    showVacation === false ||
+    showSick === false ||
+    showRecovery === false ||
+    showLeave === false;
   const activeCount =
     (selection.client ? 1 : 0) + (selection.tech ? 1 : 0) + (isTypeFilterActive ? 1 : 0);
   const expanded = open || activeCount > 0;
@@ -52,6 +58,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
     standby: showStandby ?? true,
     sick: showSick ?? true,
     recovery_holiday: showRecovery ?? true,
+    leave: showLeave ?? true,
   };
 
   return (
@@ -82,6 +89,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
               </span>
               <div className="flex flex-wrap gap-1">
                 {typeFilters.map((filter) => {
+                  if (filter.key === "leave" && showLeave === undefined) return null;
                   const active = typeState[filter.key];
                   return (
                     <button

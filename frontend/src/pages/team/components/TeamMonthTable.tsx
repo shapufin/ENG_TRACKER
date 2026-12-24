@@ -23,6 +23,7 @@ import {
   TABLE_BODY_CELL_CLASS,
   TABLE_BODY_DIVIDER_CLASS,
   TABLE_CELL_FIT_PX_CLASS,
+  TABLE_CHECKBOX_HIT_CLASS,
   TABLE_HEAD_CELL_CLASS,
   TABLE_HEAD_ROW_CLASS,
 } from "@/components/ui/tableStyles";
@@ -356,7 +357,9 @@ export const TeamMonthTable = <T extends GroupableRow>({
               <tr className="bg-muted/30">
                 {expandable && <td className="w-8" aria-hidden="true" />}
                 {enableRowSelection && (
-                  <td className="w-11 py-2.5 pr-2 pl-5 align-middle">
+                  <td
+                    className={cn("w-11 py-2.5 pr-2 pl-5 align-middle", TABLE_CHECKBOX_HIT_CLASS)}
+                  >
                     <Checkbox
                       checked={allSelected ? true : someSelected ? "indeterminate" : false}
                       onCheckedChange={() =>
@@ -433,7 +436,12 @@ export const TeamMonthTable = <T extends GroupableRow>({
                           </td>
                         )}
                         {enableRowSelection && (
-                          <td className="w-11 py-3 pr-2 pl-5 align-middle">
+                          <td
+                            className={cn(
+                              "w-11 py-3 pr-2 pl-5 align-middle",
+                              TABLE_CHECKBOX_HIT_CLASS
+                            )}
+                          >
                             <Checkbox
                               checked={isSelected}
                               onCheckedChange={(value) => row.toggleSelected(Boolean(value))}

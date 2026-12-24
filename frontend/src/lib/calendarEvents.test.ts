@@ -71,15 +71,10 @@ describe("buildCalendarEvents masked leave", () => {
     const event = build(request);
     expect(event.type).toBe("leave");
     expect(event.compactLabel).toBe("Leave (1d)");
+    const withoutTypes = { ...filters, showVacation: false, showSick: false, showRecovery: false };
+    expect(buildCalendarEvents([], [request], [], [], withoutTypes, true)).toHaveLength(1);
     expect(
-      buildCalendarEvents(
-        [],
-        [request],
-        [],
-        [],
-        { ...filters, showVacation: false, showSick: false, showRecovery: false },
-        true
-      )
+      buildCalendarEvents([], [request], [], [], { ...filters, showLeave: false }, true)
     ).toHaveLength(0);
   });
 });
