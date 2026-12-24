@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.test import SimpleTestCase
 
@@ -42,6 +42,46 @@ class RawNextDueTests(SimpleTestCase):
             raw_next_due('monthly', 1, 2, date(2026, 1, 1), date(2026, 11, 10)),
             date(2026, 12, 8),
         )
+
+
+class HeldOffPlanTests(SimpleTestCase):
+    """A meeting held early or late returns to the planned weekday (A2). 7 December 2026 is a Monday."""
+
+    def _next(self, cadence, held, nth=None, weekday=0):
+        return raw_next_due(cadence, weekday, nth, date(2026, 1, 1), held)
+
+    def test_weekly(self):
+        for held, due in ((7, 14), (8, 14), (10, 14), (4, 14), (11, 21)):
+            self.assertEqual(self._next('weekly', date(2026, 12, held)), date(2026, 12, due), held)
+
+    def test_biweekly(self):
+        for held, due in ((7, 21), (8, 21), (4, 21), (11, 28)):
+            self.assertEqual(self._next('biweekly', date(2026, 12, held)), date(2026, 12, due), held)
+
+    def test_monthly(self):
+        # Last Friday of January 2026 is the 30th, of February the 27th, of March the 27th.
+        for held, due in (
+            (date(2026, 2, 2), date(2026, 2, 27)), (date(2026, 1, 30), date(2026, 2, 27)),
+            (date(2026, 2, 26), date(2026, 3, 27)), (date(2026, 1, 28), date(2026, 2, 27)),
+        ):
+            self.assertEqual(self._next('monthly', held, -1, 4), due, held)
+        # First Monday, held at the end of the month before; and across the year.
+        self.assertEqual(self._next('monthly', date(2026, 10, 30), 1), date(2026, 12, 7))
+        self.assertEqual(self._next('monthly', date(2026, 12, 8), 1), date(2027, 1, 4))
+
+    def test_the_result_is_always_after_the_held_date(self):
+        for offset in range(400):
+            held = date(2026, 1, 1) + timedelta(days=offset)
+            for weekday in range(7):
+                self.assertGreater(self._next('weekly', held, weekday=weekday), held)
+                self.assertGreater(self._next('biweekly', held, weekday=weekday), held)
+                for nth in (1, 2, 3, 4, -1):
+                    self.assertGreater(self._next('monthly', held, nth, weekday), held)
+
+    def test_a_blocked_slot_after_a_late_meeting_still_moves_on(self):
+        self.assertEqual(
+            next_due_slot('weekly', 0, None, date(2026, 1, 1), date(2026, 12, 8), blocked={date(2026, 12, 14)}),
+            (date(2026, 12, 21), date(2026, 12, 14)))
 
 
 class NextDueSlotTests(SimpleTestCase):

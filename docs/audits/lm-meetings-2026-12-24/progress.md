@@ -1,8 +1,8 @@
 # LM meetings refactor: progress
 
-**State (2026-12-24):** Phases 0 and 1 are committed on `feat/LM-MEETINGS-REFACTOR` (6d52ca70, 37692bd0, 8fca6a82), not pushed. Phase 2 is done, **uncommitted**, and passed the senior review with no blocking finding (`review-p2.md`). Phase 3 is planned in detail and not started.
+**State (2026-12-24):** Phases 0 to 2 are committed on `feat/LM-MEETINGS-REFACTOR` (6d52ca70, 37692bd0, 8fca6a82, 1594fe3e), not pushed. Phase 3: steps 3.1-3.16 done, **uncommitted**, not reviewed.
 
-**First step to implement: 3.1**, then 3.2 and 3.3. Before that the owner decides whether to commit Phase 2. No open question blocks Phase 3; the defaults below apply. **Stop at 4.1** for the mockup approval.
+**Next: senior review of Phase 3, then the owner decides on commit and PR.** After that 4.1; **stop there** for the mockup approval.
 
 **Read to resume:** this file, the current row in `plan.md`, then only the `report.md` section it names. Skip `survey.md` and the inventories. Step numbers changed on 2026-12-24; `round-1.md` does not use them.
 
@@ -63,3 +63,56 @@ Steps 2.1-2.7 done, **uncommitted**. Migrations 0015-0017 (additive), dev DB mig
 - A dump and load keeps timestamps to the millisecond only (Django JSON serializer, all tables).
 
 NOT RUN: PostgreSQL, frontend suites (no frontend change), a real Site Backup restore of an old archive.
+
+## Phase 3, steps 3.1-3.7 (2026-12-24)
+
+Done, **uncommitted**; no migration. Next: 3.8. Evidence in `checks.md`. New: `meeting_template.py`, `meeting_deadline.py`, `meeting_minutes.py`, `meeting_live.py`, `serializers_live.py`, `viewsets_live.py`, `test_meeting_live.py`. `plugins.tl_scorecard`: 932 tests OK, 1 skipped; permissions, year close, notifications and the mid-month move simulation: 512 OK, 1 skipped; ruff and `makemigrations --check` clean.
+
+**API for the screens** (`live-meetings/`, author only; everybody else 403 or 404)
+
+- `POST start/`: `meeting_type`, `counterparty` or `team`, optional `started_at` (send an offset; leave it out for "now") and `frequency`. 201 new, 200 already started that day; same body as `GET {id}/`.
+- `GET {id}/`: `id, meeting_type, template_version, revision, counterparty, team, occurred_on, started_at, minutes_due_at, first_shared_at, shared_at, frequency, header, sections, details, attendees, pm_note, onboarding_discussed`. `header`: `employee, team, clients[], manager, line_manager, hbpr, project_manager`, null when none. `attendees`: `user, name, role, attended, absence_reason`.
+- `PATCH {id}/`: `revision` plus only the changed `sections`, `details`, `frequency`, `attendance` (adds or changes the people sent, removes nobody), `pm_note` (squad), `onboarding_discussed` (1:1). A field it does not know is 400.
+- `GET`, `PATCH {id}/confidential/`: 1:1 only, own `revision`, 0 until the first save; `Cache-Control: no-store`.
+- Stale revision: 409 `{detail, current}`, nothing saved. Closed year: 400 with `detail`.
+- `meetings/` rows carry `template_version`; PATCH, PUT and `share/` there answer 409 when it is 1 or more.
+
+**Choices to confirm**
+
+- `start/` answers 403 to anybody who is not a Line Manager, a Manager with direct reports included (shared rule). They keep the old form until 5.6.
+- The typed part is called `details`, because `detail` is the error text in every answer.
+- A squad's `clients` are those of its members. The Manager is the employee's own, or the Line Manager's for a squad.
+
+**For the next steps**
+
+- 3.8: the rule of `items_for(meeting)` already exists as `_items()` in `meeting_minutes.py`; move it, do not copy it.
+- 3.9: until it is built, `DELETE meetings/{id}/` still deletes a template row without a check. Do not release before 3.9.
+- 3.12: until it is built, the squad figures treat a template row like an old one.
+- 3.16: `docs/lm-meetings.md` still says no endpoint writes the new tables.
+
+NOT RUN: browser click of 3.4, full backend suite, PostgreSQL, two real requests at once, frontend.
+
+## Phase 3, steps 3.8-3.16 (2026-12-24)
+
+Done, **uncommitted**; no migration. New: `meeting_actions.py`, `hbprAssignment.test.ts`. The 3.4 click is done too. Full backend `--parallel 4`: 6223 tests, 5 skipped, **7 failures, all in `plugins/ticket_kpi/test_sla_evidence.py`**; that file run alone fails the same way on a clean export of HEAD (1594fe3e), so it is an older test defect: `SimpleTestCase` classes whose code queries the database, green only when an earlier test in the same process hides it. Not fixed here. The first full run also caught two guard tests: `squad_members` (3.5) now uses `managed_member_ids_bulk`, and `action-items/` is listed in `test_row_ownership_matrix.py`. Frontend: vitest 788 files, 5410 tests passed; `tsc`, eslint, prettier, ruff, `makemigrations --check`, `check_agent_docs` clean.
+
+**API added for the screens**
+
+- `GET live-meetings/{id}/` (and every answer with that body) also has `action_items` and `edited_since_share`.
+- `action-items/`: list (paged, all of the caller's), create `{meeting, text, owner?, due_date?, status?, escalate?}`, PATCH, `close/` `{revision, meeting}`, `reopen/` `{revision}`. Fields: `id, revision, employee, team, opened_in, closed_in, closed_on, owner, owner_name, text, due_date, status, escalate`.
+- `live-meetings/{id}/share/` `{revision}`: 400 when empty, 409 when stale. It does not raise the revision. `DELETE live-meetings/{id}/`: 204, or 409 with `detail`.
+
+**Choices to confirm**
+
+- `close/` accepts `meeting: null` (it must be sent). Without it an item whose employee has left, or whose meetings are in a closed or purged year, could never be closed (A1, A7).
+- An item closed in a meeting of a closed year can be neither edited nor reopened; open ones stay editable.
+- An item closed outside any meeting is deleted with the meeting that opened it (N3 names only "closed in another meeting").
+- The rule text is one constant in `types/tlScorecard.ts`, a file the plan did not list for 3.13.
+- 3.14: when two monthly slots are equally near, the earlier one counts.
+
+**For the reviewer**
+
+- An item closed in a later meeting leaves the live list of the earlier meeting (the rule of 3.8). So `edited_since_share` turns true on an earlier shared meeting, and sharing that one again drops the item from its minutes. The stored minutes do not change by themselves.
+- Squad and Manager alerts are always on, like the existing "shared with me" type.
+
+NOT RUN: PostgreSQL (row locks and two real requests at once), Site Backup restore of an old archive, the rest of the Playwright suite.

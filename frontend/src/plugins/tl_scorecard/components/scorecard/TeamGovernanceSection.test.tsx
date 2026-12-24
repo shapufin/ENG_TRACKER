@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi } from "vitest";
 import { TeamGovernanceSection } from "./TeamGovernanceSection";
@@ -74,6 +74,16 @@ const renderSection = (scorecard: Scorecard) => {
 };
 
 describe("TeamGovernanceSection (Manager syncs footer & pace)", () => {
+  it("names the working-day rule for squad minutes and explains it", async () => {
+    renderSection(BASE_SCORECARD);
+    expect(screen.getByText("Minutes within 24 working-day hours: 1")).toBeInTheDocument();
+    expect(screen.queryByText(/24h/)).not.toBeInTheDocument();
+    act(() => screen.getByRole("button", { name: "How the 24 hours are counted" }).focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Counted from the start of the meeting; weekends and public holidays do not count. Older meetings keep the earlier rule."
+    );
+  });
+
   it("renders the dual target footer when tl_sync_full_year is present", () => {
     renderSection(BASE_SCORECARD);
     expect(

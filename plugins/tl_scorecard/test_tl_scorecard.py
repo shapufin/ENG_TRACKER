@@ -11,6 +11,7 @@ from apps.dashboard.models.calendar import PublicHoliday
 from apps.leave_management.models import LeaveRequest
 from apps.overtime.models.core import Client, OvertimeLog
 from apps.permissions.models import Role, UserRole
+from apps.users.models import Team
 
 from .testing import make_user as _make_user
 from .models import IdleFlag, Meeting, MeetingAttendee, ReviewDelivery
@@ -21,6 +22,7 @@ from .services import (
     meeting_compliance_metrics,
     ot_turnaround_metrics,
     review_delivery_count,
+    scorecard_trend,
     seniority_ratio,
 )
 from core.utils import timezone_local
@@ -277,6 +279,31 @@ class TLScorecardServiceTests(TestCase):
         self.assertEqual(result['team_meetings_held'], 1)
         self.assertEqual(result['team_meetings_with_hrbp'], 1)
         self.assertEqual(result['team_meeting_notes_within_24h'], 1)
+
+    def test_template_squad_meetings_count_real_presence_and_the_deadline(self):
+        due = timezone.now()
+        team = Team.objects.create(name='Squad K', code='SQK')
+        hbpr = _make_user('hrbp_t')
+        cases = [  # (first share, attended), in: (in time, HBPR present)
+            (due, True), (due + timedelta(seconds=1), True), (None, False), (due - timedelta(hours=3), None)]
+        for day, (first_shared_at, attended) in enumerate(cases, start=1):
+            meeting = Meeting.objects.create(
+                meeting_type='team_meeting', organizer=self.leader, team=team, template_version=1,
+                occurred_on=self.month_start.date().replace(day=day), minutes_due_at=due,
+                first_shared_at=first_shared_at,
+                notes_published_at=timezone.now())  # the old clock says nothing about a template row
+            MeetingAttendee.objects.create(meeting=meeting, user=hbpr, role='hrbp', attended=attended)
+        old = Meeting.objects.create(
+            meeting_type='team_meeting', organizer=self.leader, occurred_on=self.month.date(),
+            notes_published_at=timezone.now())
+        MeetingAttendee.objects.create(meeting=old, user=hbpr, role='hrbp')
+        result = meeting_compliance_metrics(self.leader, {self.member.id}, self.month_start)
+        self.assertEqual(
+            (result['team_meetings_held'], result['team_meetings_with_hrbp'], result['team_meeting_notes_within_24h']),
+            (5, 3, 3))
+        month = self.month_start.date()
+        point = scorecard_trend(self.leader, 1, month)[-1]
+        self.assertEqual({key: point['meetings'][key] for key in result}, result)
 
     def test_idle_metrics_counts_by_status(self):
         IdleFlag.objects.create(employee=self.member, flagged_by=self.leader, flagged_on=self.month.date(), status='open')

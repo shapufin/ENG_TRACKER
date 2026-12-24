@@ -3,12 +3,13 @@
 from datetime import date
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from core.mixins.permissions import PluginPermissionMixin
@@ -16,6 +17,8 @@ from core.mixins.permissions import PluginPermissionMixin
 
 from ..csv_export import CsvExportMixin
 from ..meeting_access import can_read_shared_one_on_one, covers_one_on_one
+from ..meeting_live import discard_error
+from ..meeting_plans import check_manager, check_own_team
 from ..scope import scoreable_member_ids
 from ..models import (
     Absence,
@@ -40,13 +43,19 @@ from core.mixins.viewer_scope import HbprScopedQuerysetMixin
 from core.utils.timezone_local import business_today
 
 
+class TemplateMeetingConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = 'This meeting is edited on its own page, not here.'
+    default_code = 'template_meeting'
+
+
 class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):
     """1-on-1s, Manager syncs, and team meetings — a TL only ever manages
     their own (organizer=request.user); staff see everything."""
     plugin_name = 'tl_scorecard'
     serializer_class = MeetingSerializer
     csv_filename = 'meetings'
-    csv_exclude = ('notes',)
+    csv_exclude = ('notes', 'template_version')
 
     hbpr_leader_field = 'organizer'
     hbpr_member_field = 'counterparty'
@@ -69,6 +78,13 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
     def own_q(self, user):
         return Q(organizer=user)
 
+    def get_object(self):
+        meeting = super().get_object()
+        # These writes know nothing of the revision, so they would overwrite live text.
+        if meeting.template_version and self.action in ('update', 'partial_update', 'share', 'destroy'):
+            raise TemplateMeetingConflict()
+        return meeting
+
     def perform_create(self, serializer):
         meeting_type = serializer.validated_data.get('meeting_type')
         counterparty = serializer.validated_data.get('counterparty')
@@ -77,9 +93,16 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
             raise ValidationError({'counterparty': 'Required for one-on-one and TL-sync meetings.'})
         if meeting_type == 'team_meeting' and team is None:
             raise ValidationError({'team': 'Required for team meetings.'})
-        if (meeting_type == 'one_on_one' and not is_staff_user(self.request.user)
-                and counterparty.id not in scoreable_member_ids(self.request.user)):
-            raise ValidationError({'counterparty': 'You can only hold one-on-ones with your own team members.'})
+        if not is_staff_user(self.request.user):
+            if meeting_type == 'one_on_one' and counterparty.id not in scoreable_member_ids(self.request.user):
+                raise ValidationError({'counterparty': 'You can only hold one-on-ones with your own team members.'})
+            try:
+                if meeting_type == 'tl_sync':
+                    check_manager(self.request.user, counterparty)
+                elif meeting_type == 'team_meeting':
+                    check_own_team(self.request.user, team)
+            except DjangoValidationError as exc:
+                raise ValidationError(exc.message_dict) from exc
         extra = {}
         if meeting_type == 'team_meeting' and (serializer.validated_data.get('notes') or '').strip():
             extra['notes_published_at'] = timezone.now()
@@ -97,6 +120,15 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
                 and (serializer.validated_data.get('notes') or '').strip()):
             extra['notes_published_at'] = timezone.now()
         serializer.save(**extra)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        meeting = self._locked(self.get_object())
+        error = discard_error(meeting)
+        if error:
+            return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
+        meeting.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])
     def share(self, request, pk=None):

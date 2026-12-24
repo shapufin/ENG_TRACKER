@@ -7,6 +7,7 @@ from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.permissions.models import Role, UserRole
+from apps.users.models import Team
 from core.utils.clock_testing import pin_clock
 
 from .testing import make_user as _make_user
@@ -66,14 +67,46 @@ class MeetingAPITests(TestCase):
         self.assertEqual(meeting.organizer, self.leader)
         self.assertEqual(meeting.recorded_by, self.leader)
 
-    def test_tl_sync_counterparty_not_required_to_be_a_direct_report(self):
-        # The Italy Technical Lead isn't resolved by get_team_member_ids() —
-        # any user can be the counterparty for a tl_sync.
-        outsider = _make_user('italy_tech_lead')
-        resp = self._create(self.leader, {
-            'meeting_type': 'tl_sync', 'occurred_on': '2026-09-10', 'counterparty': outsider.id,
+    def _sync(self, counterparty, user=None):
+        return self._create(user or self.leader, {
+            'meeting_type': 'tl_sync', 'occurred_on': '2026-09-10', 'counterparty': counterparty.id,
         })
-        self.assertEqual(resp.status_code, 201, resp.data)
+
+    def test_tl_sync_needs_another_active_manager(self):
+        # Not a direct report, but it must be a Manager (F8).
+        self.assertEqual(self._sync(self.other_leader).status_code, 201)
+        gone = _make_user('leader_gone', is_active=False)
+        _assign_tl_role(gone, 'italian_tl')
+        for counterparty in (_make_user('outsider_m'), self.leader, gone):
+            resp = self._sync(counterparty)
+            self.assertEqual(resp.status_code, 400, counterparty)
+            self.assertIn('counterparty', resp.data)
+        self.assertEqual(self._sync(self.member, _make_user('admin_m', is_staff=True)).status_code, 201)
+
+    def test_team_meeting_needs_an_own_active_team(self):
+        own = Team.objects.create(name='Own', code='EVO', team_leader=self.leader)
+        other = Team.objects.create(name='Other', code='EVX', team_leader=self.other_leader)
+        archived = Team.objects.create(name='Old', code='EVA', team_leader=self.leader, is_active=False)
+
+        def create(team, user=self.leader):
+            return self._create(user, {
+                'meeting_type': 'team_meeting', 'occurred_on': '2026-09-10', 'team': team.id})
+
+        self.assertEqual(create(own).status_code, 201)
+        for team in (other, archived):
+            resp = create(team)
+            self.assertEqual(resp.status_code, 400)
+            self.assertIn('team', resp.data)
+        self.assertEqual(create(other, _make_user('admin_t', is_staff=True)).status_code, 201)
+
+    def test_an_old_sync_with_an_outsider_is_still_editable(self):
+        outsider = _make_user('outsider_old')
+        row = Meeting.objects.create(
+            meeting_type='tl_sync', organizer=self.leader, counterparty=outsider, occurred_on=date(2026, 9, 10))
+        request = self.factory.patch('/x/', {'notes': 'changed', 'counterparty': outsider.id})
+        force_authenticate(request, user=self.leader)
+        resp = MeetingViewSet.as_view({'patch': 'partial_update'})(request, pk=row.pk)
+        self.assertEqual(resp.status_code, 200, resp.data)
 
     def test_leader_only_sees_own_meetings(self):
         self._create(self.leader, {

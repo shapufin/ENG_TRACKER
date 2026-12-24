@@ -54,20 +54,30 @@ def usable(plans) -> list:
     ]
 
 
+def check_own_team(leader, team) -> None:
+    """A squad meeting is held for an active team the leader belongs to or leads."""
+    if team is None or (leader.id, team.id) not in _leader_teams({leader.id}):
+        raise ValidationError({'team': 'Choose one of your own active teams.'})
+
+
+def check_manager(leader, counterparty) -> None:
+    """A Manager meeting is held with an active Manager other than the leader."""
+    if (
+        counterparty is None or counterparty.id == leader.id or not counterparty.is_active
+        or counterparty.id not in italian_tl_user_ids(among={counterparty.id})
+    ):
+        raise ValidationError({'counterparty': 'Choose an active Manager.'})
+
+
 def set_plan(leader, *, meeting_type, team=None, counterparty=None, cadence, day_of_week, nth_week, effective_from=None):
     """Create or replace a Line Manager's plan for one squad or one Manager."""
     if leader.id not in albanian_tl_user_ids(among={leader.id}, include_linked=True):
         raise ValidationError({'non_field_errors': 'Only a Line Manager can plan these meetings.'})
     if meeting_type == 'team_meeting':
-        if team is None or (leader.id, team.id) not in _leader_teams({leader.id}):
-            raise ValidationError({'team': 'Choose one of your own active teams.'})
+        check_own_team(leader, team)
         target = {'team': team}
     elif meeting_type == 'tl_sync':
-        if (
-            counterparty is None or counterparty.id == leader.id or not counterparty.is_active
-            or counterparty.id not in italian_tl_user_ids(among={counterparty.id})
-        ):
-            raise ValidationError({'counterparty': 'Choose an active Manager.'})
+        check_manager(leader, counterparty)
         target = {'counterparty': counterparty}
     else:
         raise ValidationError({'meeting_type': 'Choose a squad meeting or a Manager meeting.'})

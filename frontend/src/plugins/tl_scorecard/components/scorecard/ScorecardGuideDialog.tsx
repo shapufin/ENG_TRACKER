@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { ScorecardTargets } from "../../types/tlScorecard";
+import { MINUTES_RULE_TEXT, type ScorecardTargets } from "../../types/tlScorecard";
 
 interface ScorecardGuideDialogProps {
   open: boolean;
@@ -98,6 +98,13 @@ export const ScorecardGuideDialog: React.FC<ScorecardGuideDialogProps> = ({
           <section className="space-y-2">
             <Heading>Manager syncs</Heading>
             <p className="text-muted-foreground">{managerSyncsText}</p>
+          </section>
+
+          <section className="space-y-2">
+            <Heading>Squad meetings</Heading>
+            <p className="text-muted-foreground">
+              {`Minutes within 24 working-day hours. ${MINUTES_RULE_TEXT}`}
+            </p>
           </section>
 
           <section className="space-y-2">

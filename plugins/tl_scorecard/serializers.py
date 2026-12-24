@@ -187,11 +187,12 @@ class MeetingSerializer(serializers.ModelSerializer):
             'team', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
             'shared_summary', 'shared_at',
             'recorded_by', 'recorded_by_name', 'recorded_at', 'attendees',
-            'onboarding_discussed', 'pm_note',
+            'onboarding_discussed', 'pm_note', 'template_version',
         ]
         read_only_fields = [
             'id', 'organizer', 'recorded_by', 'recorded_at', 'shared_summary', 'shared_at',
             'notes_published_at',  # the 24h KPI clock: stamped by the server only
+            'template_version',
         ]
 
     def validate(self, attrs):

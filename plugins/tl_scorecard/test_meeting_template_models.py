@@ -122,10 +122,11 @@ class MeetingDetailTableTests(TemplateModelsBase):
         MeetingAttendee.objects.create(meeting=meeting, user=self.employee)
         data = MeetingSerializer(meeting).data
         new = {
-            'template_version', 'revision', 'started_at', 'minutes_due_at', 'first_shared_at', 'frequency',
+            'revision', 'started_at', 'minutes_due_at', 'first_shared_at', 'frequency',
             'header', 'sections', 'published_minutes', 'one_on_one_detail', 'team_detail', 'confidential',
         }
         self.assertEqual(new & set(data), set())
+        self.assertEqual(data['template_version'], 1)  # lets the screens tell the rows apart (step 3.6)
         self.assertEqual(set(data['attendees'][0]), {'id', 'meeting', 'user', 'user_name', 'role'})
 
 

@@ -74,7 +74,10 @@ never bypass checkpoint locks.
 
 Cadence (`weekly`/`biweekly`/`monthly`) is per assignment. `next_due_on`: +7d / +14d /
 same day next month clamped to month end, from the last cadence slot (held or cancelled) or
-the start. **Holidays (2026-11-11):** `next_due_slot()` returns `(due, moved_from)`; a due date on
+the start. **Off-plan meetings (2026-12-24):** with a planned weekday, a held meeting counts for the
+planned slot nearest to it and the next is one step after that slot, so a Tuesday meeting of a Monday
+plan is followed by the next Monday; the dialogs preview the same date (`hbprAssignment.ts`).
+**Holidays (2026-11-11):** `next_due_slot()` returns `(due, moved_from)`; a due date on
 a global public holiday moves to the following slot of the same cadence (up to six times) and the
 UI says "Moved from <date> (public holiday)".
 

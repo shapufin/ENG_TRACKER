@@ -51,7 +51,7 @@ import { downloadBlobResponse } from "@/lib/download";
 import { exportService } from "@/services/exportService";
 import { staggerContainer } from "@/lib/motion";
 import { formatMonthTick } from "@/lib/monthOptions";
-import type { Scorecard } from "../types/tlScorecard";
+import { MINUTES_RULE_TEXT, type Scorecard } from "../types/tlScorecard";
 import { tlScorecardService } from "../services/tlScorecardService";
 
 /** Pro-rata review target: a year's 12 reviews are due evenly, so by the end of
@@ -70,8 +70,11 @@ const oneOnOneConfig: ChartConfig = {
 };
 
 const notesConfig: ChartConfig = {
-  notes_within_24h: { label: "Notes within 24h", color: "hsl(var(--chart-2))" },
-  notes_late_or_missing: { label: "Late / missing notes", color: "hsl(var(--muted-foreground))" },
+  notes_within_24h: { label: "Minutes within 24 working-day hours", color: "hsl(var(--chart-2))" },
+  notes_late_or_missing: {
+    label: "Late or missing minutes",
+    color: "hsl(var(--muted-foreground))",
+  },
 };
 
 const reviewsConfig: ChartConfig = {
@@ -364,8 +367,8 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
 
       <ChartSection
         id="viz-notes-24h"
-        title="Meeting notes within 24h"
-        description="Team meetings with notes recorded within 24 hours vs late or missing"
+        title="Minutes within 24 working-day hours"
+        description={MINUTES_RULE_TEXT}
         pdfSpan={hasOneOnOne ? "half" : "full"}
       >
         <ChartContainer config={notesConfig} className={CHART_CLASS}>

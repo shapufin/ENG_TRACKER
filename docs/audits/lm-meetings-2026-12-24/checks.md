@@ -29,22 +29,22 @@ Verdicts: `pass`, `fail` or `unresolved`. Evidence is a fresh command result, a 
 | 2.5 | Purge removes only items closed that year; dry run agrees | - | pass | New `PurgeTests` case red (no row label), then `plugins.year_close` 117 OK |
 | 2.6 | Deletion, erase and backup round trip proven; no alerts on load | - | pass | test_meeting_template_models 15 OK, `plugins.site_backup` 88 OK. No production code change. Timestamps compared to milliseconds (JSON serializer) |
 | 2.7 | Docs updated | - | pass | `check_agent_docs.mjs` PASS; `docs/lm-meetings.md` 52 lines |
-| 3.1 | Only known sections accepted | - | unresolved | |
-| 3.2 | Deadline skips weekends and holidays | - | unresolved | |
-| 3.3 | Public minutes never confidential | - | unresolved | |
-| 3.4 | Wrong Manager or squad refused | - | unresolved | |
-| 3.5 | Start is safe to repeat | - | unresolved | |
-| 3.6 | Stale saves refused | - | unresolved | |
-| 3.7 | Confidential block: author only | - | unresolved | |
-| 3.8 | Items carry until Closed | - | unresolved | |
-| 3.9 | Discard guard | - | unresolved | |
-| 3.10 | Share from the template | - | unresolved | |
-| 3.11 | Right people alerted once | - | unresolved | |
-| 3.12 | Figures correct; old and frozen values unchanged | - | unresolved | |
-| 3.13 | New label everywhere | yes | unresolved | |
-| 3.14 | Late meeting keeps its weekday | - | unresolved | |
-| 3.15 | Preview agrees with the server | yes | unresolved | |
-| 3.16 | Docs updated | - | unresolved | |
+| 3.1 | Only known sections accepted | - | pass | `test_meeting_live.CleanSectionsTests`: red (module missing), then OK. Limit of 12 counted after empty bullets are dropped |
+| 3.2 | Deadline skips weekends and holidays | - | pass | `MinutesDeadlineTests`: red (module missing), then OK: 8 examples, 23:30 UTC, October clock change |
+| 3.3 | Public minutes never confidential | - | pass | `MinutesTests`: red (module missing), then OK. Unknown audience raises; readers get a whitelist of keys |
+| 3.4 | Wrong Manager or squad refused | yes | pass | `test_tl_scorecard_events.py`: 2 red (201, not 400), then OK; old outsider row still editable. Click (2026-12-24, e2e database): LM logged all three types with the old form, light and dark, desktop and 390 px |
+| 3.5 | Start is safe to repeat | - | pass | `LiveStartTests`: red (module missing), then OK, race included (lookup patched to miss, SQLite); `test_hbpr_invariants.py` green without edits |
+| 3.6 | Stale saves refused | - | pass | `LivePatchTests`: red (405; old door 200), then OK. `test_meeting_template_models` updated for `template_version`; `test_record_csv.py` unchanged and green |
+| 3.7 | Confidential block: author only | - | pass | `LiveConfidentialTests`: red (404), then OK: 7 strangers, new LM, 12 other doors, `Notification`, audit log and server log |
+| 3.8 | Items carry until Closed | - | pass | `ActionItemTests`: red (404, no `action_items`), then 11 OK. `_items()` moved to `meeting_actions.items_for` |
+| 3.9 | Discard guard | yes | pass | `DiscardTests`: red, then OK for old and template rows. Click: deleting a shared meeting on the Records tab shows the reason in a toast; 4 looks |
+| 3.10 | Share from the template | - | pass | `LiveShareTests`: red, then OK: employee, squad, HBPR and PM doors |
+| 3.11 | Right people alerted once | - | pass | `test_tl_scorecard_notifications.py`: red, then OK; `test_team_meeting_share_has_no_one_to_tell` replaced as planned |
+| 3.12 | Figures correct; old and frozen values unchanged | - | pass | New case in `test_tl_scorecard.py`: red, then OK, month equals trend. `test_trend_budget`, `test_freeze` untouched and green |
+| 3.13 | New label everywhere | yes | pass | 3 test files red, then OK. Click: tile, tooltip, guide, chart in 4 looks, no overflow; label read back from the exported PDF |
+| 3.14 | Late meeting keeps its weekday | - | pass | `HeldOffPlanTests`: red, then OK, including 400 held days x 7 weekdays. No existing test had to change |
+| 3.15 | Preview agrees with the server | yes | pass | `hbprAssignment.test.ts`: red, then OK, same dates as 3.14. Click: both dialogs, preview equals the saved date (held 22 Dec: weekly Monday gives 28 Dec, biweekly Friday gives 8 Jan) |
+| 3.16 | Docs updated | - | pass | `check_agent_docs.mjs` PASS |
 | 4.1 | Owner approved the mockup | - | unresolved | |
 | 4.2 | Client matches the API | - | unresolved | |
 | 4.3 | No typed text lost | - | unresolved | |

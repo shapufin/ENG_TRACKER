@@ -673,3 +673,7 @@ export interface MeetingPlanPayload {
   cadence_day_of_week: number | null;
   cadence_nth_week: number | null;
 }
+
+/** How the "Minutes within 24 working-day hours" figure is counted. */
+export const MINUTES_RULE_TEXT =
+  "Counted from the start of the meeting; weekends and public holidays do not count. Older meetings keep the earlier rule.";

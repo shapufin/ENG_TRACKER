@@ -102,7 +102,7 @@ describe("TLScorecardVisualizationPage", () => {
     for (const title of [
       "Meeting cadence",
       "1:1 compliance (individual meetings)",
-      "Meeting notes within 24h",
+      "Minutes within 24 working-day hours",
       "Review deliveries vs target",
       "Team risk snapshot (now)",
       "Seniority mix",

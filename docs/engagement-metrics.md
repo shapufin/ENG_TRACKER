@@ -213,6 +213,8 @@ the aging buckets and the evidence-only signals. The weights are duplicated in
 
 **Overtime and standby by owner (2026-11-13, item 82).** For overtime and standby, a row is counted for the leader who owns it (the decider for a decided row, else the current leader) and for one of that leader's teams (`owned_row_ids_by_team`, `owner_team_id`). Leave is still counted per team members. A decision therefore stays with its approver after a move, and the same decision is never counted in two teams of one leader. A leader whose team has moved away still sees the team row while they have submitters (`_base_queryset`).
 
+Line Manager meetings (1-on-1, squad, Manager) do not feed the engagement score; they count in the scorecard only (`docs/lm-meetings.md`).
+
 ## Visual export redesign (2026-11-25)
 
 - **PDF:** rendered in the browser from a React print route and Gotenberg (`docs/workflow-invariants.md` item 101, `apps/reports/export_registry.py`); the former ReportLab builder `plugins/engagement/pdf_export.py` was removed.

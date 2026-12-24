@@ -5,7 +5,13 @@ export interface HbprPersonRef {
 
 export type HbprCadence = "weekly" | "biweekly" | "monthly";
 
-export type HbprCadenceStatus = "not_started" | "on_track" | "due" | "overdue" | "ended" | "cadence_not_set";
+export type HbprCadenceStatus =
+  | "not_started"
+  | "on_track"
+  | "due"
+  | "overdue"
+  | "ended"
+  | "cadence_not_set";
 
 /**
  * An explicit, dated HBPR ↔ Line Manager assignment. One open row per Line
@@ -95,12 +101,7 @@ export const CADENCE_STATUS_LABELS: Record<HbprCadenceStatus, string> = {
  * nth: 1=1st, 2=2nd, 3=3rd, 4=4th, -1=Last.
  * weekday: 0=Monday ... 6=Sunday.
  */
-function getNthWeekdayOfMonth(
-  year: number,
-  month: number,
-  nth: number,
-  weekday: number
-): string {
+function getNthWeekdayOfMonth(year: number, month: number, nth: number, weekday: number): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   if (nth === -1) {
     const lastDayDate = new Date(Date.UTC(year, month, 0));
@@ -124,19 +125,59 @@ function getNthWeekdayOfMonth(
 }
 
 /**
+ * The slot after a held meeting, as `raw_next_due` in core/utils/cadence.py: the meeting counts
+ * for the planned slot nearest to it, so a late one does not move the schedule.
+ */
+function slotAfterHeldMeeting(
+  cadence: HbprCadence,
+  weekday: number,
+  nthWeek: number,
+  heldOn: string
+): string {
+  const [year, month, day] = heldOn.split("-").map(Number);
+  const held = Date.UTC(year, month - 1, day);
+  if (cadence !== "monthly") {
+    const heldWeekday = (new Date(held).getUTCDay() + 6) % 7;
+    const toNearest = ((weekday - heldWeekday + 10) % 7) - 3;
+    const step = cadence === "weekly" ? 7 : 14;
+    const due = new Date(Date.UTC(year, month - 1, day + toNearest + step));
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${due.getUTCFullYear()}-${pad(due.getUTCMonth() + 1)}-${pad(due.getUTCDate())}`;
+  }
+  const slotOf = (by: number) => {
+    const first = new Date(Date.UTC(year, month - 1 + by, 1));
+    return getNthWeekdayOfMonth(first.getUTCFullYear(), first.getUTCMonth() + 1, nthWeek, weekday);
+  };
+  const distance = (by: number) => Math.abs(Date.parse(slotOf(by)) - held);
+  // A tie goes to the earlier slot.
+  const nearest = [-1, 0, 1].reduce((best, by) => (distance(by) < distance(best) ? by : best));
+  return slotOf(nearest + 1);
+}
+
+/**
  * Calculates the upcoming occurrence of a cadence schedule based on an anchor date.
+ * `anchorIsHeldMeeting`: the anchor is the last meeting, not the start date of the schedule.
  */
 export function calculateNextCadenceOccurrence({
   cadence,
   cadenceDayOfWeek,
   cadenceNthWeek,
   anchorDate,
+  anchorIsHeldMeeting,
 }: {
   cadence: HbprCadence;
   cadenceDayOfWeek: number | null | undefined;
   cadenceNthWeek: number | null | undefined;
   anchorDate: string;
+  anchorIsHeldMeeting: boolean;
 }): string {
+  if (
+    anchorIsHeldMeeting &&
+    typeof cadenceDayOfWeek === "number" &&
+    (cadence !== "monthly" || typeof cadenceNthWeek === "number")
+  ) {
+    return slotAfterHeldMeeting(cadence, cadenceDayOfWeek, cadenceNthWeek ?? 1, anchorDate);
+  }
   const [yStr, mStr, dStr] = anchorDate.split("-");
   const year = parseInt(yStr, 10);
   const month = parseInt(mStr, 10);

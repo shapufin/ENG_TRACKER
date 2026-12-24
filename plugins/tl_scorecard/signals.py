@@ -49,13 +49,21 @@ def _on_meeting_saved(sender, instance, created, **kwargs):
     if _skip(instance, kwargs):
         return
     # Governance meetings only: a one-on-one reaches the HBPR through `_on_meeting_share_saved`.
-    if instance.meeting_type != 'one_on_one' and (
-        created or _changed(instance, 'occurred_on', 'shared_summary')
-    ):
+    old = _old(instance)
+    if instance.template_version:
+        # Starting and autosaving say nothing: there is something to read at the first share.
+        tell_hbpr = instance.first_shared_at is not None and old.get('first_shared_at') is None
+    else:
+        tell_hbpr = created or _changed(instance, 'occurred_on', 'shared_summary')
+    if tell_hbpr and instance.meeting_type != 'one_on_one':
         _notify(types.HbprMeetingChanged, instance=instance)
-    first_share = instance.shared_at is not None and _old(instance).get('shared_at') is None
+    first_share = instance.shared_at is not None and old.get('shared_at') is None
     if first_share and instance.counterparty_id:
-        _notify(types.RecordShared, instance=instance)
+        cls = types.ManagerMeetingShared if instance.meeting_type == 'tl_sync' else types.RecordShared
+        _notify(cls, instance=instance)
+    opened = instance.summary_open_to_participants and not old.get('summary_open_to_participants')
+    if opened and instance.meeting_type == 'team_meeting':
+        _notify(types.SquadMeetingShared, instance=instance)
 
 
 def _on_meeting_share_saved(sender, instance, created, **kwargs):

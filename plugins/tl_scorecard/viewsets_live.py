@@ -1,0 +1,199 @@
+"""The doors to template meetings and their action items: their author's, nobody else's."""
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from core.mixins.permissions import PluginPermissionMixin
+
+from . import meeting_actions, meeting_live
+from .models import Meeting, MeetingActionItem
+from .serializers_live import (
+    ActionItemSerializer,
+    CloseActionItemSerializer,
+    ConfidentialSerializer,
+    CreateActionItemSerializer,
+    ErrorSerializer,
+    LiveMeetingSerializer,
+    RevisionSerializer,
+    ShareMeetingSerializer,
+    StaleActionItemSerializer,
+    StaleConfidentialSerializer,
+    StaleMeetingSerializer,
+    StartMeetingSerializer,
+    UpdateActionItemSerializer,
+    UpdateConfidentialSerializer,
+    UpdateMeetingSerializer,
+)
+
+
+def _stale(current):
+    return Response(
+        {'detail': 'This was changed somewhere else. Nothing was saved.', 'current': current},
+        status=status.HTTP_409_CONFLICT)
+
+
+def _own_meetings(user):
+    return Meeting.objects.filter(template_version__gte=1, organizer=user)
+
+
+def _locked_meeting(user, pk):
+    """The caller's meeting, held until the transaction ends, in a year that is still open."""
+    meeting = get_object_or_404(_own_meetings(user).select_for_update(), pk=pk)
+    meeting_live.refuse_closed_year(meeting.occurred_on)
+    return meeting
+
+
+class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
+    """Staff and superusers get no bypass: they read shared minutes through ``meetings/``."""
+    plugin_name = 'tl_scorecard'
+    serializer_class = LiveMeetingSerializer
+    lookup_value_regex = r'\d+'
+
+    def get_queryset(self):
+        return _own_meetings(self.request.user)
+
+    def _locked(self):
+        return _locked_meeting(self.request.user, self.kwargs['pk'])
+
+    @extend_schema(responses=LiveMeetingSerializer)
+    def retrieve(self, request, pk=None):
+        return Response(LiveMeetingSerializer(self.get_object()).data)
+
+    @extend_schema(request=StartMeetingSerializer, responses={200: LiveMeetingSerializer, 201: LiveMeetingSerializer})
+    @action(detail=False, methods=['post'])
+    def start(self, request):
+        serializer = StartMeetingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        meeting, created = meeting_live.start(
+            request.user, meeting_type=data['meeting_type'], employee=data['counterparty'], team=data['team'],
+            started_at=data['started_at'], frequency=data['frequency'])
+        return Response(
+            LiveMeetingSerializer(meeting).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    @extend_schema(
+        request=UpdateMeetingSerializer, responses={200: LiveMeetingSerializer, 409: StaleMeetingSerializer})
+    @transaction.atomic
+    def partial_update(self, request, pk=None):
+        """Save only the fields sent. A stale ``revision`` saves nothing."""
+        meeting = self._locked()
+        serializer = UpdateMeetingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        changes = dict(serializer.validated_data)
+        if changes.pop('revision') != meeting.revision:
+            return _stale(LiveMeetingSerializer(meeting).data)
+        meeting_live.update(meeting, changes)
+        return Response(LiveMeetingSerializer(meeting).data)
+
+    @extend_schema(responses={204: None, 409: ErrorSerializer})
+    @transaction.atomic
+    def destroy(self, request, pk=None):
+        # Not `_locked()`: a closed year is one of the three reasons, all answered alike.
+        meeting = get_object_or_404(self.get_queryset().select_for_update(), pk=pk)
+        error = meeting_live.discard_error(meeting)
+        if error:
+            return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
+        meeting_live.discard(meeting)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=ShareMeetingSerializer, responses={200: LiveMeetingSerializer, 409: StaleMeetingSerializer})
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def share(self, request, pk=None):
+        """Give the employee or the squad the minutes as saved. Any text sent is ignored."""
+        meeting = self._locked()
+        serializer = ShareMeetingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if serializer.validated_data['revision'] != meeting.revision:
+            return _stale(LiveMeetingSerializer(meeting).data)
+        meeting_live.share(meeting)
+        return Response(LiveMeetingSerializer(meeting).data)
+
+    @extend_schema(responses=ConfidentialSerializer)
+    @action(detail=True, methods=['get'])
+    def confidential(self, request, pk=None):
+        """What only the author reads. Never logged, and never kept by a browser or proxy."""
+        block = meeting_live.confidential_block(self.get_object())
+        return self._no_store(Response(ConfidentialSerializer(block).data))
+
+    @extend_schema(
+        request=UpdateConfidentialSerializer,
+        responses={200: ConfidentialSerializer, 409: StaleConfidentialSerializer})
+    @confidential.mapping.patch
+    @transaction.atomic
+    def save_confidential(self, request, pk=None):
+        block = meeting_live.confidential_block(self._locked())
+        serializer = UpdateConfidentialSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        changes = dict(serializer.validated_data)
+        if 'revision' not in changes:
+            raise ValidationError({'revision': 'This field is required.'})
+        if changes.pop('revision') != block.revision:
+            return self._no_store(_stale(ConfidentialSerializer(block).data))
+        meeting_live.update_confidential(block, changes)
+        return self._no_store(Response(ConfidentialSerializer(block).data))
+
+    @staticmethod
+    def _no_store(response):
+        response['Cache-Control'] = 'no-store'
+        return response
+
+
+class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
+    """Every item of the caller, also when its employee or squad is gone, so it can be closed."""
+    plugin_name = 'tl_scorecard'
+    serializer_class = ActionItemSerializer
+    lookup_value_regex = r'\d+'
+
+    def get_queryset(self):
+        return MeetingActionItem.objects.filter(leader=self.request.user).select_related('owner')
+
+    def _changes(self, serializer_class) -> dict:
+        serializer = serializer_class(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        return dict(serializer.validated_data)
+
+    def _write(self, changes, save):
+        """Lock the item, refuse a stale ``revision``, then ``save(item, changes)``."""
+        # No join here: PostgreSQL cannot lock the empty side of one.
+        items = MeetingActionItem.objects.filter(leader=self.request.user).select_for_update()
+        item = get_object_or_404(items, pk=self.kwargs['pk'])
+        if changes.pop('revision') != item.revision:
+            return _stale(ActionItemSerializer(item).data)
+        save(item, changes)
+        return Response(ActionItemSerializer(item).data)
+
+    @extend_schema(request=CreateActionItemSerializer, responses={201: ActionItemSerializer})
+    @transaction.atomic
+    def create(self, request):
+        changes = self._changes(CreateActionItemSerializer)
+        meeting = _locked_meeting(request.user, changes.pop('meeting'))
+        item = meeting_actions.create(meeting, changes)
+        return Response(ActionItemSerializer(item).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        request=UpdateActionItemSerializer, responses={200: ActionItemSerializer, 409: StaleActionItemSerializer})
+    @transaction.atomic
+    def partial_update(self, request, pk=None):
+        return self._write(self._changes(UpdateActionItemSerializer), meeting_actions.update)
+
+    @extend_schema(
+        request=CloseActionItemSerializer, responses={200: ActionItemSerializer, 409: StaleActionItemSerializer})
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def close(self, request, pk=None):
+        changes = self._changes(CloseActionItemSerializer)
+        # The meeting before the item, as in a discard: two requests cannot block each other.
+        meeting = None if changes['meeting'] is None else _locked_meeting(request.user, changes['meeting'])
+        return self._write(changes, lambda item, _changes: meeting_actions.close(item, meeting))
+
+    @extend_schema(
+        request=RevisionSerializer, responses={200: ActionItemSerializer, 409: StaleActionItemSerializer})
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def reopen(self, request, pk=None):
+        return self._write(self._changes(RevisionSerializer), lambda item, _changes: meeting_actions.reopen(item))

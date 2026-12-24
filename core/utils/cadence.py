@@ -29,8 +29,17 @@ def get_nth_weekday_of_month(year: int, month: int, nth: int, weekday: int) -> d
     return target
 
 
+def _shift_month(year: int, month: int, by: int) -> tuple[int, int]:
+    index = year * 12 + month - 1 + by
+    return index // 12, index % 12 + 1
+
+
 def raw_next_due(cadence, day_of_week, nth_week, effective_from, last_meeting_on) -> date:
-    """Next slot after the last meeting (or the start date), ignoring holidays."""
+    """Next slot after the last meeting (or the start date), ignoring holidays.
+
+    With a planned weekday, a meeting held early or late counts for the planned slot
+    nearest to it, so the schedule returns to its weekday instead of drifting.
+    """
     anchor = last_meeting_on or effective_from
 
     if cadence in ('weekly', 'biweekly'):
@@ -39,8 +48,8 @@ def raw_next_due(cadence, day_of_week, nth_week, effective_from, last_meeting_on
             if last_meeting_on is None:
                 offset = (day_of_week - effective_from.weekday()) % 7
                 return effective_from + timedelta(days=offset)
-            next_due = last_meeting_on + timedelta(days=step)
-            return next_due + timedelta(days=(day_of_week - next_due.weekday()) % 7)
+            to_nearest = (day_of_week - last_meeting_on.weekday() + 3) % 7 - 3
+            return last_meeting_on + timedelta(days=to_nearest + step)
         return anchor + timedelta(days=step)
 
     # Monthly
@@ -54,9 +63,13 @@ def raw_next_due(cadence, day_of_week, nth_week, effective_from, last_meeting_on
             year = effective_from.year + (1 if effective_from.month == 12 else 0)
             month = 1 if effective_from.month == 12 else effective_from.month + 1
             return get_nth_weekday_of_month(year, month, nth_week, day_of_week)
-        year = last_meeting_on.year + (1 if last_meeting_on.month == 12 else 0)
-        month = 1 if last_meeting_on.month == 12 else last_meeting_on.month + 1
-        return get_nth_weekday_of_month(year, month, nth_week, day_of_week)
+        slots = [
+            get_nth_weekday_of_month(
+                *_shift_month(last_meeting_on.year, last_meeting_on.month, by), nth_week, day_of_week)
+            for by in (-1, 0, 1)
+        ]
+        nearest = min(slots, key=lambda slot: abs(slot - last_meeting_on))  # a tie: the earlier one
+        return get_nth_weekday_of_month(*_shift_month(nearest.year, nearest.month, 1), nth_week, day_of_week)
 
     year, month = anchor.year, anchor.month
     if month == 12:

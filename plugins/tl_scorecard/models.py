@@ -44,9 +44,12 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     that Italy Technical Lead is — deliberately NOT constrained to
     get_team_member_ids(), since a sync counterparty is not a direct
     report), and team-meeting governance (meeting_type=team_meeting, `team`
-    set, HRBP presence tracked via `MeetingAttendee.role`, 24h notes
-    circulation checked as notes_published_at - created_at)."""
-    tracked_fields = ('occurred_on', 'shared_summary', 'shared_at')
+    set). A template squad meeting counts the HBPR as present only with role
+    `hrbp` and `attended`, and its minutes in time when `first_shared_at` is not
+    after `minutes_due_at`. Older rows (`template_version` 0) keep their rule:
+    any `hrbp` attendee, and notes_published_at - created_at within 24 hours."""
+    tracked_fields = (
+        'occurred_on', 'shared_summary', 'shared_at', 'summary_open_to_participants', 'first_shared_at')
     MEETING_TYPE_CHOICES = [
         ('one_on_one', 'One-on-one'),
         ('tl_sync', 'Manager meeting'),

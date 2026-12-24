@@ -1,0 +1,1024 @@
+"""Template meetings: sections, deadline, minutes and the live door (LM meetings refactor, phase 3)."""
+from datetime import date, datetime, timedelta, timezone as dt_timezone
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from django.core.cache import cache
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+from rest_framework.test import APIClient
+
+from apps.dashboard.models.calendar import PublicHoliday
+from apps.leave_management.models import LeaveRequest
+from apps.overtime.models import Client
+from apps.users.models import ClosedYear, Team, TeamMembership
+from apps.users.services.approval_periods import clear_closed_year_cache
+from plugins.audit_log.models import AuditLog
+from plugins.notifications.models import Notification
+from plugins.tl_scorecard import meeting_live, signals
+from plugins.tl_scorecard.meeting_deadline import minutes_due_at
+from plugins.tl_scorecard.meeting_minutes import as_text, build_minutes, for_reader
+from plugins.tl_scorecard.meeting_template import clean_sections, section_keys
+from plugins.tl_scorecard.models import (
+    Meeting,
+    MeetingActionItem,
+    MeetingAttendee,
+    MeetingConfidential,
+    MeetingPlan,
+    MeetingShare,
+    OneOnOneDetail,
+    ScorecardMonthSnapshot,
+    TeamMeetingDetail,
+)
+from plugins.tl_scorecard.test_meeting_visibility import API, MeetingReadersBase
+
+DAY = date(2026, 12, 8)
+TIRANE = ZoneInfo('Europe/Tirane')
+
+
+class CleanSectionsTests(SimpleTestCase):
+    def _refused(self, data, meeting_type='one_on_one'):
+        with self.assertRaises(ValidationError) as caught:
+            clean_sections(meeting_type, data)
+        self.assertIn('sections', caught.exception.detail)
+
+    def test_keys_belong_to_a_meeting_type(self):
+        self.assertEqual(section_keys('one_on_one'), ('workload', 'blockers', 'growth'))
+        self.assertEqual(
+            section_keys('team_meeting'), ('priorities', 'standby', 'topic_knowledge', 'topic_improvement'))
+
+    def test_good_data_comes_back_trimmed_without_empty_bullets(self):
+        self.assertEqual(
+            clean_sections('one_on_one', {'workload': ['  Ready for level 2 ', '', '   '], 'growth': []}),
+            {'workload': ['Ready for level 2'], 'growth': []})
+        self.assertEqual(clean_sections('team_meeting', {'topic_knowledge': ['Demo']}), {'topic_knowledge': ['Demo']})
+
+    def test_limits(self):
+        full = {'workload': ['x' * 500] * 12}
+        self.assertEqual(clean_sections('one_on_one', full), full)
+        self._refused({'workload': ['x'] * 13})
+        self._refused({'workload': ['x' * 501]})
+
+    def test_wrong_shape_is_refused(self):
+        for data in (
+            {'other': ['x']}, {'priorities': ['x']}, {'workload': 'x'}, {'workload': {'a': 1}}, {'workload': [1]},
+            {'workload': [None]}, {'workload': [['x']]}, {'workload': None}, ['workload'], 'workload', None,
+            {'workload': ['bad\x00text']},
+        ):
+            with self.subTest(data=data):
+                self._refused(data)
+        self._refused({'workload': ['x']}, 'team_meeting')
+
+
+class MinutesDeadlineTests(TestCase):
+    """The examples of report g. 7 December 2026 is a Monday."""
+
+    def setUp(self):
+        cache.clear()
+
+    def _due(self, day, hour, minute=0):
+        return minutes_due_at(datetime(2026, 12, day, hour, minute, tzinfo=TIRANE))
+
+    def _at(self, day, hour):
+        return datetime(2026, 12, day, hour, tzinfo=TIRANE)
+
+    def _holiday(self, day):
+        PublicHoliday.objects.create(name='Holiday', date=date(2026, 12, day))
+
+    def test_plain_week(self):
+        self.assertEqual(self._due(8, 10), self._at(9, 10))
+        self.assertEqual(self._due(11, 15), self._at(14, 15))
+        self.assertEqual(self._due(12, 11), self._at(15, 0))  # Saturday: end of Monday
+
+    def test_holiday_on_monday(self):
+        self._holiday(14)
+        self.assertEqual(self._due(11, 15), self._at(15, 15))
+        self.assertEqual(self._due(12, 11), self._at(16, 0))  # end of Tuesday
+
+    def test_holiday_on_thursday(self):
+        self._holiday(10)
+        self.assertEqual(self._due(9, 16), self._at(11, 16))
+
+    def test_holiday_on_friday(self):
+        self._holiday(11)
+        self.assertEqual(self._due(10, 16), self._at(14, 16))
+
+    def test_meeting_on_a_wednesday_holiday(self):
+        self._holiday(9)
+        self.assertEqual(self._due(9, 9), self._at(11, 0))  # end of Thursday
+
+    def test_the_day_is_the_one_in_tirane(self):
+        # Sunday 23:30 UTC is already Monday 00:30 in Tirane.
+        start = datetime(2026, 12, 6, 23, 30, tzinfo=dt_timezone.utc)
+        self.assertEqual(minutes_due_at(start), datetime(2026, 12, 8, 0, 30, tzinfo=TIRANE))
+
+    def test_clock_change_keeps_the_clock_time(self):
+        # Summer time ends on Sunday 25 October 2026.
+        due = minutes_due_at(datetime(2026, 10, 23, 15, tzinfo=TIRANE))
+        self.assertEqual(due.astimezone(dt_timezone.utc), datetime(2026, 10, 26, 14, tzinfo=dt_timezone.utc))
+
+
+class MinutesTests(MeetingReadersBase):
+    SECRETS = ('CONFIDENTIAL-MARK', 'NOTES-MARK', 'PMNOTE-MARK', 'ATTENDEE-NOTE-MARK')
+
+    def _template(self, meeting_type, **extra):
+        target = {'team': self.team} if meeting_type == 'team_meeting' else {'counterparty': self.employee}
+        return Meeting.objects.create(**{
+            'meeting_type': meeting_type, 'organizer': self.lm, 'occurred_on': DAY, 'template_version': 1,
+            'revision': 4, 'notes': 'NOTES-MARK', 'pm_note': 'PMNOTE-MARK', 'header': {'line_manager': 'LM Name'},
+            **target, **extra})
+
+    def _one_on_one(self):
+        meeting = self._template(
+            'one_on_one', onboarding_discussed=True, sections={'workload': ['Too many calls'], 'blockers': []})
+        OneOnOneDetail.objects.create(
+            meeting=meeting, allocation_status='idle_risk', pulse_workload=4, pulse_autonomy=5, pulse_motivation=2,
+            standby_load='critical', call_count=7)
+        MeetingConfidential.objects.create(
+            meeting=meeting, key_signals='CONFIDENTIAL-MARK', escalation_topic='CONFIDENTIAL-MARK')
+        return meeting
+
+    def _squad(self):
+        meeting = self._template('team_meeting', sections={
+            'priorities': ['Migration'], 'topic_knowledge': ['Chosen topic'], 'topic_improvement': ['Hidden topic']})
+        TeamMeetingDetail.objects.create(
+            meeting=meeting, topic_type='knowledge', team_pulse=3, next_topic_type='improvement',
+            next_presenter='Guest speaker', next_topic='Backups')
+        MeetingAttendee.objects.create(
+            meeting=meeting, user=self.employee, attended=False, absence_reason='leave', notes='ATTENDEE-NOTE-MARK')
+        return meeting
+
+    def _item(self, meeting, text='Order laptop', **extra):
+        target = {'team': meeting.team} if meeting.team_id else {'employee': meeting.counterparty}
+        return MeetingActionItem.objects.create(**{
+            'leader': self.lm, 'owner': self.employee, 'opened_in': meeting, 'text': text,
+            'due_date': date(2026, 12, 20), 'escalate': True, **target, **extra})
+
+    def test_nothing_private_in_any_version(self):
+        for meeting in (self._one_on_one(), self._squad()):
+            minutes = build_minutes(meeting)
+            versions = [for_reader(minutes, audience) for audience in ('employee', 'squad', 'partner')]
+            for version in [minutes, *versions, *(as_text(v) for v in [minutes, *versions])]:
+                for secret in (*self.SECRETS, 'onboarding'):
+                    self.assertNotIn(secret, str(version))
+
+    def test_only_the_partner_sees_the_escalation_flag(self):
+        meeting = self._one_on_one()
+        self._item(meeting)
+        minutes = build_minutes(meeting)
+        for audience in ('employee', 'squad'):
+            self.assertNotIn('escalate', str(for_reader(minutes, audience)))
+        self.assertIs(for_reader(minutes, 'partner')['action_items'][0]['escalate'], True)
+        self.assertIs(minutes['action_items'][0]['escalate'], True)  # the stored copy is not changed
+        self.assertNotIn('escalat', as_text(minutes).lower())
+        for audience in ('admin', '', None):
+            with self.assertRaises(ValueError):
+                for_reader(minutes, audience)
+
+    def test_a_key_added_later_reaches_nobody_by_itself(self):
+        minutes = {**build_minutes(self._one_on_one()), 'secret': 'x'}
+        for audience in ('employee', 'squad', 'partner'):
+            self.assertNotIn('secret', for_reader(minutes, audience))
+
+    def test_content_of_a_one_on_one(self):
+        meeting = self._one_on_one()
+        self._item(meeting)
+        minutes = build_minutes(meeting)
+        self.assertEqual(
+            (minutes['version'], minutes['date'], minutes['revision'], minutes['header']),
+            (1, '2026-12-08', 4, {'line_manager': 'LM Name'}))
+        self.assertEqual(minutes['detail'], {
+            'allocation_status': 'idle_risk', 'pulse_workload': 4, 'pulse_autonomy': 5, 'pulse_motivation': 2,
+            'standby_load': 'critical', 'call_count': 7})
+        self.assertEqual(minutes['action_items'], [{
+            'text': 'Order laptop', 'owner': 'mv_employee', 'due_date': '2026-12-20', 'status': 'open',
+            'escalate': True}])
+        text = as_text(minutes)
+        for part in ('Workload, Standby & EPR Evidence', '- Too many calls', 'IDLE risk', '4/5', '5/5', '2/5',
+                     'Critical', '7', 'Order laptop', 'mv_employee', '2026-12-20', 'Open'):
+            self.assertIn(part, text)
+        self.assertNotIn('Blockers', text)  # an empty section has no heading
+
+    def test_content_of_a_squad_meeting(self):
+        minutes = build_minutes(self._squad())
+        self.assertEqual(minutes['attendance'], [
+            {'name': 'mv_employee', 'role': 'member', 'attended': False, 'absence_reason': 'leave'}])
+        self.assertNotIn('Hidden topic', str(minutes))
+        text = as_text(minutes)
+        for part in ('Migration', 'Chosen topic', 'Knowledge sharing', '3/5', 'Guest speaker', 'Backups',
+                     'mv_employee', 'Leave'):
+            self.assertIn(part, text)
+
+    def test_no_topic_chosen_shows_neither_text(self):
+        meeting = self._squad()
+        TeamMeetingDetail.objects.filter(meeting=meeting).update(topic_type='')
+        minutes = build_minutes(Meeting.objects.get(pk=meeting.pk))
+        self.assertNotIn('Chosen topic', str(minutes))
+        self.assertNotIn('Hidden topic', str(minutes))
+
+    def test_items_of_this_person_and_date_only(self):
+        meeting = self._one_on_one()
+        later = self._template('one_on_one', occurred_on=date(2026, 12, 15))
+        earlier = self._template('one_on_one', occurred_on=date(2026, 12, 1))
+        self._item(earlier, 'carried over', status='ongoing')
+        self._item(earlier, 'closed here', status='closed', closed_in=meeting)
+        self._item(earlier, 'closed before', status='closed', closed_in=earlier)
+        self._item(earlier, 'closed and gone', status='closed')
+        self._item(earlier, 'source gone', opened_in=None)
+        self._item(later, 'from a later meeting')
+        self._item(meeting, 'other leader', leader=self.other_lm)
+        self._item(meeting, 'other person', employee=self.staff)
+        self._item(meeting, 'squad item', employee=None, team=self.team)
+        texts = [item['text'] for item in build_minutes(meeting)['action_items']]
+        self.assertEqual(texts, ['carried over', 'closed here', 'source gone'])
+
+    def test_a_meeting_whose_employee_is_gone_lists_no_foreign_items(self):
+        meeting = self._one_on_one()
+        self._item(meeting, 'squad item', employee=None, team=self.team)
+        meeting.counterparty = None
+        self.assertEqual(build_minutes(meeting)['action_items'], [])
+
+
+class LiveBase(MeetingReadersBase):
+    """Today is Tuesday 15 December 2026, midday in Tirane."""
+    LIVE = f'{API}live-meetings/'
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Connected at startup only for plugins enabled in the database, so not on CI.
+        signals.connect()
+
+    def _call(self, user, method, path, body=None):
+        api = APIClient()
+        api.force_authenticate(user)
+        with self.captureOnCommitCallbacks(execute=True):
+            return getattr(api, method)(path, body, format='json')
+
+    def _start(self, user=None, **body):
+        body = body or {'meeting_type': 'one_on_one', 'counterparty': self.employee.id}
+        return self._call(user or self.lm, 'post', f'{self.LIVE}start/', body)
+
+    def _start_squad(self, **body):
+        return self._start(**{'meeting_type': 'team_meeting', 'team': self.team.id, **body})
+
+    def _strangers(self):
+        """Everybody but the author, with a superuser and the PM and HBPR of the Line Manager."""
+        root = type(self.staff).objects.create_superuser(username='mv_root', password='pw')
+        return [self.staff, root, self.hbpr, self.pm, self.manager, self.employee, self.other_lm]
+
+    def _close_year(self, year):
+        ClosedYear.objects.create(year=year, closed_at=datetime(2026, 1, 5, tzinfo=TIRANE))
+        clear_closed_year_cache()
+        self.addCleanup(clear_closed_year_cache)
+
+
+class LiveStartTests(LiveBase):
+    def test_start_a_one_on_one(self):
+        self.employee.profile.italian_tl = self.manager
+        self.employee.profile.save()
+        self.employee.profile.clients.add(Client.objects.create(name='ACME'))
+        response = self._start()
+        self.assertEqual(response.status_code, 201, response.data)
+        data = response.data
+        self.assertEqual((data['template_version'], data['revision'], data['occurred_on']), (1, 0, '2026-12-15'))
+        self.assertEqual(data['header'], {
+            'employee': 'mv_employee', 'team': None, 'clients': ['ACME'], 'manager': 'mv_manager',
+            'line_manager': 'mv_lm', 'hbpr': 'mv_hbpr', 'project_manager': 'mv_pm'})
+        self.assertEqual(data['sections'], {'workload': [], 'blockers': [], 'growth': []})
+        self.assertEqual(set(data['details']), {
+            'allocation_status', 'pulse_workload', 'pulse_autonomy', 'pulse_motivation', 'standby_load', 'call_count'})
+        self.assertEqual(data['attendees'], [])
+        meeting = Meeting.objects.get(pk=data['id'])
+        self.assertEqual((meeting.organizer, meeting.recorded_by), (self.lm, self.lm))
+        self.assertEqual(meeting.minutes_due_at, minutes_due_at(meeting.started_at))
+        self.assertEqual(self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/').data, data)
+
+    def test_missing_names_are_null(self):
+        self.pairing.delete()
+        self.assignment.delete()
+        header = self._start().data['header']
+        self.assertEqual((header['manager'], header['hbpr'], header['project_manager'], header['clients']),
+                         (None, None, None, []))
+
+    def test_start_a_squad_meeting_lists_the_current_members(self):
+        at_work = self._user('mv_member2', 'employee', albanian_tl=self.lm)
+        elsewhere = self._user('mv_member3', 'employee', albanian_tl=self.other_lm)
+        gone = self._user('mv_member4', 'employee', albanian_tl=self.lm)
+        half = self._user('mv_member5', 'employee', albanian_tl=self.lm)
+        self._user('mv_member6', 'employee', albanian_tl=self.lm)  # led, but not in the squad
+        for user in (at_work, elsewhere, gone, half, self.lm):
+            TeamMembership.objects.create(user_profile=user.profile, team=self.team)
+        gone.is_active = False
+        gone.save()
+        for user, extra in (
+            (self.employee, {'request_type': 'sick'}),
+            (half, {'request_type': 'vacation', 'is_half_day': True, 'half_day_period': 'morning'}),
+        ):
+            LeaveRequest.objects.create(
+                user=user, status='approved', start_date=date(2026, 12, 15),
+                end_date=date(2026, 12, 15), reason='SICK-MARK', **extra)
+        response = self._start_squad()
+        self.assertEqual(response.status_code, 201, response.data)
+        rows = {row['name']: (row['role'], row['attended'], row['absence_reason'])
+                for row in response.data['attendees']}
+        self.assertEqual(rows, {
+            'mv_employee': ('member', False, 'leave'), 'mv_member2': ('member', None, ''),
+            'mv_member5': ('member', None, '')})
+        self.assertNotIn('sick', str(response.data).lower())
+        self.assertEqual((response.data['header']['team'], response.data['header']['employee']), ('Squad V', None))
+        self.assertEqual(set(response.data['details']), {
+            'topic_type', 'team_pulse', 'next_topic_type', 'next_presenter', 'next_topic'})
+
+    def test_a_second_start_opens_the_same_meeting(self):
+        for start in (self._start, self._start_squad):
+            first = start()
+            again = start()
+            self.assertEqual((first.status_code, again.status_code), (201, 200), again.data)
+            self.assertEqual(first.data['id'], again.data['id'])
+            # Two requests at once: the second one looked before the first had saved.
+            real = meeting_live._existing
+            with patch.object(meeting_live, '_existing', side_effect=[None, real(Meeting.objects.get(
+                    pk=first.data['id']))]):
+                raced = start()
+            self.assertEqual((raced.status_code, raced.data['id']), (200, first.data['id']))
+        self.assertEqual(Meeting.objects.count(), 2)
+        self.assertEqual(MeetingAttendee.objects.count(), 1)
+
+    def test_the_time_of_the_meeting(self):
+        body = {'meeting_type': 'one_on_one', 'counterparty': self.employee.id}
+        past = self._start(**body, started_at='2026-12-10T10:00:00+01:00')
+        self.assertEqual((past.status_code, past.data['occurred_on']), (201, '2026-12-10'))
+        self.assertEqual(Meeting.objects.get(pk=past.data['id']).minutes_due_at,
+                         datetime(2026, 12, 11, 10, tzinfo=TIRANE))
+        future = self._start(**body, started_at='2026-12-15T13:00:00+01:00')
+        self.assertEqual(future.status_code, 400)
+        self.assertIn('started_at', future.data)
+        early = self._start(**body, started_at='2026-12-14T23:30:00Z')  # 00:30 in Tirane
+        self.assertEqual(early.data['occurred_on'], '2026-12-15')
+
+    def test_a_closed_year_is_refused(self):
+        self._close_year(2025)
+        response = self._start(
+            meeting_type='one_on_one', counterparty=self.employee.id, started_at='2025-12-30T10:00:00+01:00')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Meeting.objects.count(), 0)
+
+    def test_frequency_comes_from_the_request_the_plan_or_stays_empty(self):
+        self.assertEqual(self._start().data['frequency'], '')
+        MeetingPlan.objects.create(
+            leader=self.lm, meeting_type='team_meeting', team=self.team, cadence='biweekly',
+            effective_from=date(2026, 12, 1))
+        self.assertEqual(self._start_squad().data['frequency'], 'biweekly')
+        self.assertEqual(self._start_squad(
+            started_at='2026-12-14T10:00:00+01:00', frequency='monthly').data['frequency'], 'monthly')
+        self.assertEqual(self._start_squad(
+            started_at='2026-12-11T10:00:00+01:00', frequency='daily').status_code, 400)
+
+    def test_nobody_is_told(self):
+        self._start()
+        self._start_squad()
+        self.assertEqual(Notification.objects.count(), 0)
+
+    def test_only_the_line_manager_for_their_own_people(self):
+        other_team = Team.objects.create(name='Squad W', code='MVW', team_leader=self.other_lm)
+        for body in (
+            {'meeting_type': 'one_on_one', 'counterparty': self.other_lm.id},
+            {'meeting_type': 'one_on_one'}, {'meeting_type': 'team_meeting'},
+            {'meeting_type': 'team_meeting', 'team': other_team.id},
+            {'meeting_type': 'team_meeting', 'team': self.team.id, 'counterparty': self.employee.id},
+            {'meeting_type': 'tl_sync', 'counterparty': self.manager.id}, {},
+        ):
+            self.assertEqual(self._call(self.lm, 'post', f'{self.LIVE}start/', body).status_code, 400, body)
+        for user in self._strangers():
+            # Being in the squad gives nobody else the right to hold its meeting.
+            TeamMembership.objects.get_or_create(user_profile=user.profile, team=self.team)
+            for body in ({'meeting_type': 'one_on_one', 'counterparty': self.employee.id},
+                         {'meeting_type': 'team_meeting', 'team': self.team.id}):
+                if user == self.other_lm and 'team' in body:
+                    continue
+                expected = 400 if user == self.other_lm else 403
+                self.assertEqual(self._start(user, **body).status_code, expected, user)
+        self.assertEqual(Meeting.objects.count(), 0)
+
+    def test_only_the_author_opens_it_and_old_rows_are_elsewhere(self):
+        url = f"{self.LIVE}{self._start().data['id']}/"
+        for user in self._strangers():
+            self.assertIn(self._call(user, 'get', url).status_code, (403, 404), user)
+        old = self._meeting()
+        self.assertEqual(self._call(self.lm, 'get', f'{self.LIVE}{old.pk}/').status_code, 404)
+
+
+class LiveEditBase(LiveBase):
+    def _begin(self, meeting_type='one_on_one'):
+        data = (self._start() if meeting_type == 'one_on_one' else self._start_squad()).data
+        self.url = f"{self.LIVE}{data['id']}/"
+        return Meeting.objects.get(pk=data['id'])
+
+    def _patch(self, body, user=None, url=None):
+        return self._call(user or self.lm, 'patch', url or self.url, body)
+
+    def _stored(self, meeting):
+        """Every saved value of the meeting and its rows, times of saving left out."""
+        rows = [Meeting.objects.filter(pk=meeting.pk)] + [
+            model.objects.filter(meeting=meeting)
+            for model in (OneOnOneDetail, TeamMeetingDetail, MeetingAttendee, MeetingConfidential)]
+        return [{k: v for k, v in row.items() if k != 'updated_at'} for query in rows for row in query.values()]
+
+
+class LivePatchTests(LiveEditBase):
+    def test_each_field_of_a_one_on_one_saves_alone(self):
+        self._begin()
+        changes = [
+            {'sections': {'workload': [' Busy ']}}, {'sections': {'growth': ['Training']}},
+            {'details': {'allocation_status': 'idle_risk'}}, {'details': {'pulse_workload': 4, 'call_count': 3}},
+            {'details': {'pulse_workload': None}}, {'details': {'standby_load': 'high'}},
+            {'frequency': 'weekly'}, {'onboarding_discussed': True},
+        ]
+        for revision, change in enumerate(changes):
+            response = self._patch({'revision': revision, **change})
+            self.assertEqual((response.status_code, response.data.get('revision')), (200, revision + 1), response.data)
+        data = self._call(self.lm, 'get', self.url).data
+        self.assertEqual(data, response.data)
+        self.assertEqual(data['sections'], {'workload': ['Busy'], 'blockers': [], 'growth': ['Training']})
+        self.assertEqual(data['details'], {
+            'allocation_status': 'idle_risk', 'pulse_workload': None, 'pulse_autonomy': None,
+            'pulse_motivation': None, 'standby_load': 'high', 'call_count': 3})
+        self.assertEqual((data['frequency'], data['onboarding_discussed']), ('weekly', True))
+
+    def test_each_field_of_a_squad_meeting_saves(self):
+        meeting = self._begin('team_meeting')
+        response = self._patch({
+            'revision': 0, 'pm_note': ' For the PM ', 'sections': {'topic_knowledge': ['Demo']},
+            'details': {'topic_type': 'knowledge', 'team_pulse': 5, 'next_topic_type': 'improvement',
+                        'next_presenter': 'Guest', 'next_topic': 'Backups'}})
+        self.assertEqual(response.status_code, 200, response.data)
+        meeting.refresh_from_db()
+        self.assertEqual((meeting.pm_note, meeting.sections['topic_knowledge']), ('For the PM', ['Demo']))
+        self.assertEqual((meeting.team_detail.team_pulse, meeting.team_detail.next_presenter), (5, 'Guest'))
+
+    def test_a_stale_save_changes_nothing_and_answers_with_the_current_row(self):
+        meeting = self._begin('team_meeting')
+        self._patch({'revision': 0, 'sections': {'priorities': ['First']}})
+        before = self._stored(meeting)
+        for revision in (0, 2):
+            response = self._patch({
+                'revision': revision, 'sections': {'priorities': ['Second']}, 'details': {'team_pulse': 1},
+                'attendance': [{'user': self.employee.id, 'attended': True}], 'pm_note': 'x'})
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.data['current']['sections']['priorities'], ['First'])
+            self.assertEqual(response.data['current']['revision'], 1)
+            self.assertEqual(self._stored(meeting), before)
+
+    def test_bad_input_saves_nothing(self):
+        cases = {
+            'one_on_one': [
+                {'sections': {'workload': ['x']}}, {'revision': None}, {'revision': 0, 'pm_note': 'x'},
+                {'revision': 0, 'sections': {'priorities': ['x']}}, {'revision': 0, 'details': {'team_pulse': 1}},
+                {'revision': 0, 'details': {'pulse_workload': 6}}, {'revision': 0, 'details': ['x']},
+                {'revision': 0, 'details': {'allocation_status': 'gone'}}, {'revision': 0, 'frequency': 'daily'},
+                {'revision': 0, 'occurred_on': '2026-12-01'}, {'revision': 0, 'shared_summary': 'x'},
+                {'revision': 0, 'sections': {'growth': ['good']}, 'details': {'call_count': -1}},
+                {'revision': 0, 'attendance': [{'user': self.employee.id, 'attended': True}]},
+            ],
+            'team_meeting': [
+                {'revision': 0, 'onboarding_discussed': True}, {'revision': 0, 'details': {'pulse_workload': 1}},
+                {'revision': 0, 'attendance': [{'user': self.staff.id}]}, {'revision': 0, 'attendance': 'x'},
+                {'revision': 0, 'attendance': [{'user': self.other_lm.id, 'attended': True}]},
+                {'revision': 0, 'attendance': [{'user': 999999}]}, {'revision': 0, 'attendance': [{}]},
+                {'revision': 0, 'attendance': [{'user': self.employee.id}] * 2},
+                {'revision': 0, 'attendance': [
+                    {'user': self.employee.id, 'attended': True, 'absence_reason': 'leave'}]},
+                {'revision': 0, 'attendance': [{'user': self.employee.id, 'absence_reason': 'leave'}]},
+                {'revision': 0, 'attendance': [
+                    {'user': self.employee.id, 'attended': False, 'absence_reason': 'sick'}]},
+            ],
+        }
+        for meeting_type, bodies in cases.items():
+            meeting = self._begin(meeting_type)
+            before = self._stored(meeting)
+            for body in bodies:
+                with self.subTest(meeting_type, body=body):
+                    self.assertEqual(self._patch(body).status_code, 400)
+                    self.assertEqual(self._stored(meeting), before)
+
+    def test_attendance(self):
+        meeting = self._begin('team_meeting')
+        response = self._patch({'revision': 0, 'attendance': [
+            {'user': self.employee.id, 'attended': False, 'absence_reason': 'client_work'},
+            {'user': self.hbpr.id, 'role': 'member', 'attended': True}, {'user': self.pm.id}]})
+        self.assertEqual(response.status_code, 200, response.data)
+
+        def rows():
+            return {a.user_id: (a.role, a.attended, a.absence_reason) for a in meeting.attendees.all()}
+
+        self.assertEqual(rows(), {
+            self.employee.id: ('member', False, 'client_work'), self.hbpr.id: ('hrbp', True, ''),
+            self.pm.id: ('project_manager', None, '')})
+        # Somebody already listed can be edited after leaving the team; coming after all clears the reason.
+        self.employee.profile.albanian_tl = self.other_lm
+        self.employee.profile.save()
+        self.assertEqual(self._patch(
+            {'revision': 1, 'attendance': [{'user': self.employee.id, 'attended': True}]}).status_code, 200)
+        self.assertEqual(rows()[self.employee.id], ('member', True, ''))
+        self.assertEqual(len(rows()), 3)
+
+    def test_a_partner_can_attend_a_one_on_one(self):
+        self._begin()
+        response = self._patch({'revision': 0, 'attendance': [{'user': self.hbpr.id, 'attended': True}]})
+        self.assertEqual([row['role'] for row in response.data['attendees']], ['hrbp'])
+
+    def test_a_note_needs_a_project_manager_to_read_it(self):
+        self._begin('team_meeting')
+        self.pairing.delete()
+        response = self._patch({'revision': 0, 'pm_note': 'x'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('pm_note', response.data)
+
+    def test_a_closed_year_is_read_only(self):
+        meeting = self._begin()
+        self._close_year(2026)
+        before = self._stored(meeting)
+        for url in (self.url, f'{self.url}confidential/'):
+            self.assertEqual(self._patch({'revision': 0}, url=url).status_code, 400, url)
+            self.assertEqual(self._call(self.lm, 'get', url).status_code, 200, url)
+        self.assertEqual(self._stored(meeting), before)
+
+    def test_saving_tells_nobody(self):
+        for meeting_type, change in (
+            ('one_on_one', {'sections': {'growth': ['x']}}), ('team_meeting', {'pm_note': 'x'}),
+        ):
+            self._begin(meeting_type)
+            self.assertEqual(self._patch({'revision': 0, **change}).status_code, 200)
+        self.assertEqual(Notification.objects.count(), 0)
+
+    def test_only_the_author_edits(self):
+        meeting = self._begin()
+        before = self._stored(meeting)
+        for user in self._strangers():
+            self.assertIn(self._patch({'revision': 0}, user).status_code, (403, 404), user)
+        self.assertEqual(self._stored(meeting), before)
+
+    def test_the_old_door_does_not_write_template_meetings(self):
+        meeting = self._begin()
+        before = self._stored(meeting)
+        old = self._meeting('one_on_one')
+        for user in (self.lm, self.staff):
+            for method, path, body in (
+                ('patch', '', {'notes': 'x'}), ('put', '', {}), ('post', 'share/', {'summary': 'x'}),
+            ):
+                response = self._call(user, method, f'{API}meetings/{meeting.pk}/{path}', body)
+                self.assertEqual(response.status_code, 409, (user, method, path))
+                self.assertIn('detail', response.data)
+            self.assertEqual(self._stored(meeting), before)
+            self.assertEqual(
+                self._call(user, 'patch', f'{API}meetings/{old.pk}/', {'notes': 'x'}).status_code, 200)
+            self.assertEqual(
+                self._call(user, 'post', f'{API}meetings/{old.pk}/share/', {'summary': 'x'}).status_code, 200)
+        self.assertEqual(self._call(self.other_lm, 'patch', f'{API}meetings/{meeting.pk}/', {}).status_code, 404)
+        rows = self._call(self.lm, 'get', f'{API}meetings/').data['results']
+        self.assertEqual({row['id']: row['template_version'] for row in rows}, {meeting.pk: 1, old.pk: 0})
+
+
+class LiveConfidentialTests(LiveEditBase):
+    SECRET = 'KEYSIGNAL-MARK'
+    BODY = {
+        'attrition_risk': 'high', 'key_signals': SECRET, 'escalation_needed': True,
+        'escalation_topic': 'TOPIC-MARK', 'escalation_date': '2026-12-20'}
+
+    def _begin(self, meeting_type='one_on_one'):
+        meeting = super()._begin(meeting_type)
+        self.block = f'{self.url}confidential/'
+        return meeting
+
+    def test_the_author_reads_and_writes(self):
+        self._begin()
+        empty = self._call(self.lm, 'get', self.block)
+        self.assertEqual((empty.status_code, empty.data), (200, {
+            'attrition_risk': '', 'key_signals': '', 'escalation_needed': False, 'escalation_topic': '',
+            'escalation_date': None, 'revision': 0}))
+        self.assertEqual(MeetingConfidential.objects.count(), 0)  # looking creates nothing
+        saved = self._patch({'revision': 0, **self.BODY}, url=self.block)
+        self.assertEqual((saved.status_code, saved.data), (200, {**self.BODY, 'revision': 1}))
+        self._patch({'revision': 1, 'attrition_risk': 'low'}, url=self.block)
+        again = self._call(self.lm, 'get', self.block)
+        self.assertEqual(again.data, {**self.BODY, 'attrition_risk': 'low', 'revision': 2})
+        for response in (empty, saved, again):
+            self.assertIn('no-store', response['Cache-Control'])
+
+    def test_a_stale_or_bad_save_changes_nothing(self):
+        meeting = self._begin()
+        self._patch({'revision': 0, **self.BODY}, url=self.block)
+        before = self._stored(meeting)
+        stale = self._patch({'revision': 0, 'key_signals': 'other'}, url=self.block)
+        self.assertEqual((stale.status_code, stale.data['current']), (409, {**self.BODY, 'revision': 1}))
+        self.assertIn('no-store', stale['Cache-Control'])
+        for body in ({'key_signals': 'x'}, {'revision': 1, 'attrition_risk': 'extreme'},
+                     {'revision': 1, 'escalation_date': 'soon'}, {'revision': 1, 'signals': 'x'}):
+            self.assertEqual(self._patch(body, url=self.block).status_code, 400, body)
+        self.assertEqual(self._stored(meeting), before)
+
+    def test_a_squad_meeting_has_none(self):
+        self._begin('team_meeting')
+        self.assertEqual(self._call(self.lm, 'get', self.block).status_code, 400)
+        self.assertEqual(self._patch({'revision': 0, **self.BODY}, url=self.block).status_code, 400)
+        self.assertEqual(MeetingConfidential.objects.count(), 0)
+
+    def test_the_meeting_does_not_say_that_it_exists(self):
+        self._begin()
+        before = self._call(self.lm, 'get', self.url).data
+        self._patch({'revision': 0, **self.BODY}, url=self.block)
+        self.assertEqual(self._call(self.lm, 'get', self.url).data, before)
+
+    def test_nobody_else_and_no_other_door(self):
+        meeting = self._begin()
+        self._patch({'revision': 0, **self.BODY}, url=self.block)
+        # The widest case: shared with the employee, the PM and the HBPR.
+        Meeting.objects.filter(pk=meeting.pk).update(shared_at=timezone.now(), shared_summary='Minutes')
+        for role, reader in (('project_manager', self.pm), ('hbpr', self.hbpr)):
+            MeetingShare.objects.create(meeting=meeting, reader=reader, shared_by=self.lm, role=role)
+        strangers = self._strangers()
+        before = self._stored(meeting)
+        doors = [
+            self.url, f'{API}meetings/', f'{API}meetings/{meeting.pk}/', f'{API}meetings/?q={self.SECRET}',
+            f'{API}meetings/?file_format=csv', f'{API}my-records/', f'{API}shared-one-on-ones/',
+            f'{API}shared-one-on-ones/{meeting.pk}/', f'{API}pm/records/', f'{API}pm/records/meeting/{meeting.pk}/',
+            f'{API}pm/records/?search={self.SECRET}', f'{API}hbpr/records/?kind=meetings',
+        ]
+        for user in (*strangers, self.lm):
+            for door in doors:
+                response = self._call(user, 'get', door)
+                self.assertIn(response.status_code, (200, 403, 404), door)
+                for word in (self.SECRET, 'TOPIC-MARK', 'confidential', 'attrition'):
+                    self.assertNotIn(word, response.content.decode(), (user, door))
+        # An employee's new Line Manager is a stranger too.
+        self.employee.profile.albanian_tl = self.other_lm
+        self.employee.profile.save()
+        for user in strangers:
+            self.assertIn(self._call(user, 'get', self.block).status_code, (403, 404), user)
+            self.assertIn(self._patch({'revision': 1}, user, self.block).status_code, (403, 404), user)
+        self.assertEqual(self._stored(meeting), before)
+        self.assertEqual(self._call(self.lm, 'get', self.block).status_code, 200)
+        for model in (Notification, AuditLog):
+            self.assertNotIn(self.SECRET, str(list(model.objects.values())))
+
+    def test_nothing_is_logged(self):
+        self._begin()
+        with self.assertLogs(level='DEBUG') as logs:
+            self._patch({'revision': 0, **self.BODY}, url=self.block)
+            self._patch({'revision': 0, **self.BODY}, url=self.block)
+            self._patch({'revision': 1, 'escalation_date': 'soon', 'key_signals': self.SECRET}, url=self.block)
+        app_logs = [record for record in logs.records if not record.name.startswith('django.db')]
+        self.assertNotIn(self.SECRET, str([record.getMessage() for record in app_logs]))
+
+
+class ActionItemBase(LiveEditBase):
+    ITEMS = f'{API}action-items/'
+
+    def _on(self, day, meeting_type='one_on_one'):
+        started_at = datetime(2026, 12, day, 10, tzinfo=TIRANE).isoformat()
+        if meeting_type == 'one_on_one':
+            response = self._start(meeting_type=meeting_type, counterparty=self.employee.id, started_at=started_at)
+        else:
+            response = self._start_squad(started_at=started_at)
+        return Meeting.objects.get(pk=response.data['id'])
+
+    def _add(self, meeting, user=None, **extra):
+        return self._call(
+            user or self.lm, 'post', self.ITEMS, {'meeting': meeting.pk, 'text': 'Order laptop', **extra})
+
+    def _item_call(self, item_id, body, door='', user=None):
+        return self._call(user or self.lm, 'post' if door else 'patch', f'{self.ITEMS}{item_id}/{door}', body)
+
+    def _listed(self, meeting):
+        data = self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/').data
+        in_page = [item['text'] for item in data['action_items']]
+        self.assertEqual([item['text'] for item in build_minutes(meeting)['action_items']], in_page)
+        return in_page
+
+
+class ActionItemTests(ActionItemBase):
+    def test_create_copies_the_target_from_the_meeting(self):
+        meeting = self._on(8)
+        response = self._add(
+            meeting, text='  Order laptop ', owner=self.employee.id, due_date='2026-12-20', escalate=True,
+            status='ongoing')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data, {
+            'id': response.data['id'], 'revision': 0, 'employee': self.employee.id, 'team': None,
+            'opened_in': meeting.pk, 'closed_in': None, 'closed_on': None, 'owner': self.employee.id,
+            'owner_name': 'mv_employee', 'text': 'Order laptop', 'due_date': '2026-12-20', 'status': 'ongoing',
+            'escalate': True})
+        self.assertEqual(MeetingActionItem.objects.get().leader, self.lm)
+        squad = self._add(self._on(8, 'team_meeting'), owner=self.lm.id).data
+        self.assertEqual((squad['employee'], squad['team'], squad['status']), (None, self.team.id, 'open'))
+
+    def test_bad_input_saves_nothing(self):
+        meeting = self._on(8)
+        for body in (
+            {'text': ' '}, {'text': 'x' * 501}, {'status': 'closed'}, {'owner': self.other_lm.id},
+            {'owner': self.manager.id}, {'owner': 999999}, {'employee': self.staff.id}, {'closed_on': '2026-12-08'},
+        ):
+            self.assertEqual(self._add(meeting, **body).status_code, 400, body)
+        self.assertEqual(self._call(self.lm, 'post', self.ITEMS, {'text': 'x'}).status_code, 400)
+        self.assertEqual(self._add(self._meeting('one_on_one')).status_code, 404)  # an old-form meeting
+        self.assertEqual(MeetingActionItem.objects.count(), 0)
+
+    def test_the_owner_of_a_squad_item_is_a_current_member(self):
+        meeting = self._on(8, 'team_meeting')
+        item = self._add(meeting, owner=self.employee.id).data
+        self.employee.profile.albanian_tl = self.other_lm
+        self.employee.profile.save()
+        self.assertEqual(self._add(meeting, owner=self.employee.id).status_code, 400)
+        # The owner who was already there stays when another field is saved.
+        body = {'revision': 0, 'owner': self.employee.id, 'text': 'New text'}
+        self.assertEqual(self._item_call(item['id'], body).status_code, 200)
+
+    def test_an_item_is_carried_until_it_is_closed(self):
+        first, second, third = self._on(1), self._on(8), self._on(15)
+        opened = self._add(first, text='opened').data
+        self._add(first, text='ongoing', status='ongoing').data
+        self._add(third, text='later')
+        self.assertEqual(self._listed(second), ['opened', 'ongoing'])
+        closed = self._item_call(opened['id'], {'revision': 0, 'meeting': second.pk}, 'close/')
+        self.assertEqual(closed.status_code, 200, closed.data)
+        self.assertEqual(
+            (closed.data['status'], closed.data['closed_in'], closed.data['closed_on'], closed.data['revision']),
+            ('closed', second.pk, '2026-12-15', 1))
+        self.assertEqual(self._listed(second), ['opened', 'ongoing'])
+        self.assertEqual(self._listed(third), ['ongoing', 'later'])
+        self.assertEqual(self._listed(self._on(8, 'team_meeting')), [])
+        # The earlier meeting keeps what was agreed there; only the later item is not its own.
+        self.assertEqual(self._listed(self._on(1)), ['opened', 'ongoing'])
+
+    def test_an_item_closed_outside_a_meeting_stays_where_it_was_open(self):
+        first, today = self._on(1), self._on(15)
+        item = self._add(first).data['id']
+        self._item_call(item, {'revision': 0, 'meeting': None}, 'close/')
+        self.assertEqual(self._listed(first), ['Order laptop'])
+        self.assertEqual(self._listed(today), ['Order laptop'])
+        MeetingActionItem.objects.update(closed_on=date(2026, 12, 8))
+        self.assertEqual(self._listed(first), ['Order laptop'])
+        self.assertEqual(self._listed(today), [])
+
+    def test_an_earlier_meeting_entered_later_lists_nothing_newer(self):
+        self._add(self._on(8))
+        self.assertEqual(self._listed(self._on(2)), [])
+
+    def test_only_close_closes_and_reopen_clears_both(self):
+        meeting = self._on(8)
+        item = self._add(meeting).data['id']
+        self.assertEqual(self._item_call(item, {'revision': 0, 'status': 'closed'}).status_code, 400)
+        self.assertEqual(self._item_call(item, {'revision': 0}, 'close/').status_code, 400)  # no meeting named
+        self.assertEqual(self._item_call(item, {'revision': 0}, 'reopen/').status_code, 400)  # not closed
+        self.assertEqual(self._item_call(item, {'revision': 0, 'meeting': meeting.pk}, 'close/').status_code, 200)
+        self.assertEqual(self._item_call(item, {'revision': 1, 'meeting': meeting.pk}, 'close/').status_code, 400)
+        self.assertEqual(self._item_call(item, {'revision': 1, 'status': 'open'}).status_code, 400)
+        reopened = self._item_call(item, {'revision': 1}, 'reopen/').data
+        self.assertEqual(
+            (reopened['status'], reopened['closed_in'], reopened['closed_on'], reopened['revision']),
+            ('open', None, None, 2))
+
+    def test_an_item_closes_only_in_a_meeting_that_lists_it(self):
+        item = self._add(self._on(8)).data['id']
+        for meeting in (self._on(1), self._on(8, 'team_meeting')):
+            self.assertEqual(
+                self._item_call(item, {'revision': 0, 'meeting': meeting.pk}, 'close/').status_code, 400)
+        self.assertEqual(
+            self._item_call(item, {'revision': 0, 'meeting': self._meeting().pk}, 'close/').status_code, 404)
+
+    def test_an_item_whose_person_is_gone_can_be_closed(self):
+        item = self._add(self._on(8)).data['id']
+        MeetingActionItem.objects.update(employee=None, opened_in=None)
+        self.assertEqual([row['id'] for row in self._call(self.lm, 'get', self.ITEMS).data['results']], [item])
+        closed = self._item_call(item, {'revision': 0, 'meeting': None}, 'close/')
+        self.assertEqual((closed.status_code, closed.data['closed_on']), (200, '2026-12-15'), closed.data)
+
+    def test_a_stale_save_changes_nothing(self):
+        meeting = self._on(8)
+        item = self._add(meeting).data['id']
+        current = self._item_call(item, {'revision': 0, 'text': 'New', 'due_date': None}).data
+        self.assertEqual((current['text'], current['revision']), ('New', 1))
+        for door, body in (('', {'text': 'Old'}), ('close/', {'meeting': meeting.pk}), ('reopen/', {})):
+            response = self._item_call(item, {'revision': 0, **body}, door)
+            self.assertEqual((response.status_code, response.data['current']), (409, current), door)
+            self.assertEqual(self._item_call(item, body, door).status_code, 400, door)  # no revision
+        self.assertEqual(self._item_call(item, {'revision': 1, 'leader': self.staff.id}).status_code, 400)
+
+    def test_nobody_else(self):
+        meeting = self._on(8)
+        item = self._add(meeting).data['id']
+        for user in self._strangers():
+            rows = self._call(user, 'get', self.ITEMS)
+            self.assertTrue(rows.status_code == 403 or rows.data['results'] == [], user)
+            self.assertIn(self._add(meeting, user).status_code, (403, 404), user)
+            for door, body in (('', {'text': 'x'}), ('close/', {'meeting': meeting.pk}), ('reopen/', {})):
+                response = self._item_call(item, {'revision': 0, **body}, door, user)
+                self.assertIn(response.status_code, (403, 404), (user, door))
+        self.assertEqual(self._call(self.lm, 'delete', f'{self.ITEMS}{item}/').status_code, 405)
+        self.assertEqual(MeetingActionItem.objects.get().revision, 0)
+
+    def test_a_closed_year(self):
+        meeting = self._on(8)
+        item, done = self._add(meeting).data['id'], self._add(meeting).data['id']
+        self._item_call(done, {'revision': 0, 'meeting': meeting.pk}, 'close/')
+        self._close_year(2026)
+        self.assertEqual(self._add(meeting).status_code, 400)
+        self.assertEqual(self._item_call(item, {'revision': 0, 'meeting': meeting.pk}, 'close/').status_code, 400)
+        self.assertEqual(self._item_call(done, {'revision': 1}, 'reopen/').status_code, 400)
+        self.assertEqual(self._item_call(done, {'revision': 1, 'text': 'x'}).status_code, 400)
+        self.assertEqual(self._item_call(item, {'revision': 0, 'text': 'Still open'}).status_code, 200)
+
+
+class DiscardTests(ActionItemBase):
+    def _delete(self, meeting, user=None, door=None):
+        return self._call(user or self.lm, 'delete', f'{door or self.LIVE}{meeting.pk}/')
+
+    def test_what_stands_in_the_way(self):
+        old_door = f'{API}meetings/'
+        rows = [
+            (self._on(8), self.LIVE), (self._on(9, 'team_meeting'), self.LIVE),
+            (self._meeting(shared_at=None), old_door)]
+        for meeting, door in rows:
+            Meeting.objects.filter(pk=meeting.pk).update(shared_at=timezone.now())
+            shared = self._delete(meeting, door=door)
+            self.assertEqual(shared.status_code, 409)
+            self.assertIn('shared', shared.data['detail'])
+            Meeting.objects.filter(pk=meeting.pk).update(shared_at=None)
+        snapshot = ScorecardMonthSnapshot.objects.create(
+            leader=self.lm, month=date(2026, 12, 1), computed_at=timezone.now())
+        for meeting, door in rows:
+            frozen = self._delete(meeting, door=door)
+            self.assertEqual(frozen.status_code, 409)
+            self.assertIn('December 2026', frozen.data['detail'])
+        snapshot.delete()
+        self._close_year(2026)
+        for meeting, door in rows:
+            closed = self._delete(meeting, door=door)
+            self.assertEqual(closed.status_code, 409)
+            self.assertIn('2026 is closed', closed.data['detail'])
+        ClosedYear.objects.all().delete()
+        clear_closed_year_cache()
+        # Another leader's or month's snapshot changes nothing.
+        for leader, month in ((self.other_lm, 12), (self.lm, 11)):
+            ScorecardMonthSnapshot.objects.create(
+                leader=leader, month=date(2026, month, 1), computed_at=timezone.now())
+        for meeting, door in rows:
+            self.assertEqual(self._delete(meeting, door=door).status_code, 204)
+        self.assertEqual(Meeting.objects.count(), 0)
+
+    def test_staff_follow_the_same_rule_on_old_rows(self):
+        meeting = self._meeting('tl_sync')
+        self.assertEqual(self._delete(meeting, self.staff, f'{API}meetings/').status_code, 409)
+
+    def test_the_old_door_never_deletes_a_template_meeting(self):
+        meeting = self._on(8)
+        for user in (self.lm, self.staff):
+            self.assertEqual(self._delete(meeting, user, f'{API}meetings/').status_code, 409)
+        self.assertTrue(Meeting.objects.filter(pk=meeting.pk).exists())
+
+    def test_only_the_author_discards(self):
+        meeting = self._on(8)
+        for user in self._strangers():
+            self.assertIn(self._delete(meeting, user).status_code, (403, 404), user)
+        self.assertEqual(self._delete(self._meeting(shared_at=None)).status_code, 404)
+
+    def test_its_action_items(self):
+        first, second, third = self._on(1), self._on(8), self._on(15)
+        kept = self._add(first, text='from an earlier meeting').data['id']
+        closed_here = self._add(first, text='closed here').data['id']
+        self._item_call(closed_here, {'revision': 0, 'meeting': second.pk}, 'close/')
+        self._add(second, text='opened here')
+        both = self._add(second, text='opened and closed here').data['id']
+        self._item_call(both, {'revision': 0, 'meeting': second.pk}, 'close/')
+        later = self._add(second, text='closed in a later meeting').data['id']
+        self._item_call(later, {'revision': 0, 'meeting': third.pk}, 'close/')
+        self.assertEqual(self._delete(second).status_code, 204)
+        self.assertEqual(
+            list(MeetingActionItem.objects.values_list('id', 'status', 'opened_in', 'closed_in', 'closed_on', 'revision')),
+            [(kept, 'open', first.pk, None, None, 0), (closed_here, 'open', first.pk, None, None, 2),
+             (later, 'closed', None, third.pk, date(2026, 12, 15), 1)])
+
+
+class LiveShareTests(ActionItemBase):
+    def _share(self, meeting, revision, user=None):
+        return self._call(
+            user or self.lm, 'post', f'{self.LIVE}{meeting.pk}/share/', {'revision': revision, 'summary': 'TYPED'})
+
+    def _write(self, meeting, revision, **sections):
+        return self._patch({'revision': revision, 'sections': sections}, url=f'{self.LIVE}{meeting.pk}/').data
+
+    def _summary(self, user, kind):
+        rows = self._call(user, 'get', f'{API}my-records/').data[kind]
+        return rows[0]['summary'] if rows else None
+
+    def test_an_empty_meeting_is_not_shared(self):
+        meeting = self._on(8)
+        self.assertEqual(self._share(meeting, 0).status_code, 400)
+        squad = self._on(8, 'team_meeting')
+        # Text under a topic that is not selected is not in the minutes.
+        self._write(squad, 0, topic_knowledge=['Hidden'])
+        self.assertEqual(self._share(squad, 1).status_code, 400)
+        meeting.refresh_from_db()
+        self.assertIsNone(meeting.shared_at)
+        self._add(meeting)
+        self.assertEqual(self._share(meeting, 0).status_code, 200)  # an action item is enough
+
+    def test_a_stale_share_and_a_closed_year(self):
+        meeting = self._on(8)
+        self._write(meeting, 0, workload=['Text'])
+        self.assertEqual(self._share(meeting, 0).status_code, 409)
+        self.assertEqual(self._share(meeting, None).status_code, 400)
+        self._close_year(2026)
+        self.assertEqual(self._share(meeting, 1).status_code, 400)
+        meeting.refresh_from_db()
+        self.assertEqual((meeting.shared_at, meeting.published_minutes), (None, None))
+
+    def test_the_readers_of_a_one_on_one(self):
+        meeting = self._on(8)
+        self._write(meeting, 0, workload=['Too many calls'])
+        self._add(meeting, escalate=True)
+        self._call(self.lm, 'patch', f'{self.LIVE}{meeting.pk}/confidential/', {
+            'revision': 0, 'key_signals': 'SECRET-MARK'})
+        self.assertIsNone(self._summary(self.employee, 'one_on_ones'))
+        shared = self._share(meeting, 1)
+        self.assertEqual((shared.status_code, shared.data['edited_since_share']), (200, False))
+        self.assertNotIn('published_minutes', shared.data)
+        meeting.refresh_from_db()
+        self.assertEqual(meeting.published_minutes, build_minutes(meeting))
+        self.assertTrue(meeting.summary_open_to_participants)
+        text = self._summary(self.employee, 'one_on_ones')
+        for part in ('Too many calls', 'Order laptop'):
+            self.assertIn(part, text)
+        for role in ('project_manager', 'hbpr'):
+            response = self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': role})
+            self.assertEqual(response.status_code, 200, response.data)
+        hbpr = self._call(self.hbpr, 'get', f'{API}shared-one-on-ones/{meeting.pk}/')
+        pm = self._call(self.pm, 'get', f'{API}pm/records/meeting/{meeting.pk}/')
+        self.assertEqual([hbpr.data['minutes'], pm.data['shared_summary']], [text, text])
+        for response in (hbpr, pm, self._call(self.employee, 'get', f'{API}my-records/')):
+            self.assertIn('Too many calls', response.content.decode())
+            for word in ('SECRET-MARK', 'escalat', 'TYPED', 'published_minutes'):
+                self.assertNotIn(word, response.content.decode())
+
+    def test_the_readers_of_a_squad_meeting(self):
+        meeting = self._on(8, 'team_meeting')
+        self._write(meeting, 0, priorities=['Migration'])
+        self._add(meeting, escalate=True)
+        self.assertEqual(self._share(meeting, 1).status_code, 200)
+        text = self._summary(self.employee, 'team_meetings')
+        self.assertIn('Migration', text)
+        hbpr = self._call(self.hbpr, 'get', f'{API}meetings/{meeting.pk}/')
+        self.assertEqual(hbpr.data['shared_summary'], text)
+        for word in ('escalat', 'TYPED', 'published_minutes'):
+            self.assertNotIn(word, hbpr.content.decode())
+
+    def test_an_edit_is_unseen_until_shared_again(self):
+        meeting = self._on(8)
+        self._write(meeting, 0, workload=['First text'])
+        first = self._share(meeting, 1).data
+        text = self._summary(self.employee, 'one_on_ones')
+        self.assertTrue(self._write(meeting, 1, workload=['Second text'])['edited_since_share'])
+        self.assertEqual(self._summary(self.employee, 'one_on_ones'), text)
+        self.assertFalse(self._write(meeting, 2, workload=['First text'])['edited_since_share'])
+        self._write(meeting, 3, workload=['Second text'])
+        with patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(hours=1)):
+            second = self._share(meeting, 4).data
+        self.assertIn('Second text', self._summary(self.employee, 'one_on_ones'))
+        self.assertFalse(second['edited_since_share'])
+        self.assertEqual(second['first_shared_at'], first['first_shared_at'])
+        self.assertGreater(second['shared_at'], first['shared_at'])
+
+    def test_sharing_again_keeps_an_item_closed_in_a_later_meeting(self):
+        first, second = self._on(1), self._on(8)
+        item = self._add(first).data['id']
+        self._share(first, 0)
+        self._item_call(item, {'revision': 0, 'meeting': second.pk}, 'close/')
+        self._write(first, 0, workload=['Added later'])
+        self.assertEqual(self._share(first, 1).status_code, 200)
+        text = self._summary(self.employee, 'one_on_ones')
+        self.assertIn('Added later', text)
+        self.assertIn('- Order laptop | Closed', text)
+
+    def test_only_the_author_shares(self):
+        meeting = self._on(8)
+        self._write(meeting, 0, workload=['Text'])
+        for user in self._strangers():
+            self.assertIn(self._share(meeting, 1, user).status_code, (403, 404), user)
+
+    def test_who_is_told(self):
+        meeting = self._on(8, 'team_meeting')
+        self._write(meeting, 0, priorities=['Migration'])
+        one_on_one = self._on(8)
+        self._write(one_on_one, 0, workload=['Text'])
+        self.assertEqual(Notification.objects.count(), 0)
+        self._share(meeting, 1)
+        told = lambda: sorted(Notification.objects.values_list('user__username', flat=True))  # noqa: E731
+        self.assertEqual(told(), ['mv_employee', 'mv_hbpr'])
+        self._write(meeting, 1, priorities=['Other'])
+        self._share(meeting, 2)
+        self.assertEqual(told(), ['mv_employee', 'mv_hbpr'])
+        self._share(one_on_one, 1)
+        self.assertEqual(told(), ['mv_employee', 'mv_employee', 'mv_hbpr'])
+        self.assertNotIn('Migration', str(list(Notification.objects.values())))

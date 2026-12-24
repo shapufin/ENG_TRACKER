@@ -137,7 +137,7 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
         />
       )}
       <PrintSeriesFigure
-        title="Meeting notes within 24 hours"
+        title="Minutes within 24 working-day hours"
         data={monthly}
         category="month"
         formatCategory={formatMonthTick}
@@ -145,7 +145,7 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
         series={[
           {
             key: "team_meeting_notes_within_24h",
-            label: "Within 24h",
+            label: "Within 24 working-day hours",
             color: 2,
             bar: true,
             stack: "notes",

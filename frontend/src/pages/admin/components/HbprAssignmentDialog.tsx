@@ -105,16 +105,15 @@ export const HbprAssignmentDialog: React.FC<HbprAssignmentDialogProps> = ({
 
   // Auto-calculated upcoming meeting date based on current schedule
   const calculatedDate = useMemo(() => {
-    const anchor =
-      mode === "edit" && editingAssignment?.last_meeting_on
-        ? editingAssignment.last_meeting_on
-        : form.effective_from;
+    const lastMeeting = mode === "edit" ? editingAssignment?.last_meeting_on : null;
+    const anchor = lastMeeting || form.effective_from;
     if (!anchor || !form.cadence) return "";
     return calculateNextCadenceOccurrence({
       cadence: form.cadence,
       cadenceDayOfWeek: form.cadence_day_of_week,
       cadenceNthWeek: form.cadence_nth_week,
       anchorDate: anchor,
+      anchorIsHeldMeeting: Boolean(lastMeeting),
     });
   }, [
     mode,

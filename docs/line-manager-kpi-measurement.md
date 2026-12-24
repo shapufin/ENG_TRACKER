@@ -610,8 +610,8 @@ New tests to write (test first):
 | 1-on-1 compliance | `meetings.one_on_one_compliance_pct` | 100% |
 | Manager syncs | `meetings.tl_sync_count`, `tl_sync_ytd` | 26 (45 accepted) after A |
 | Onboarding 1-on-1s within 14 days | `meetings.onboarding_pct` (counts in `onboarding_done` / `onboarding_due`) | 100%, after B |
-| Team meetings with HRBP | `meetings.team_meetings_with_hrbp` | none |
-| Notes within 24h | `meetings.team_meeting_notes_within_24h` | none |
+| Team meetings with HRBP | `meetings.team_meetings_with_hrbp` (template meetings: only when marked present) | none |
+| Minutes within 24 working-day hours | `meetings.team_meeting_notes_within_24h` (template meetings: first share not after `minutes_due_at`; older rows: notes within 24 hours of logging; `docs/lm-meetings.md`) | none |
 | Management reviews YTD | `review_deliveries_ytd` | 12/year pro-rata |
 | Open idle flags | `idle.open_count` | none |
 | Absences unaddressed > 5 working days | `absences.breached_5_day_sla` | 0 |

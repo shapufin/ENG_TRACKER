@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
+from apps.users.models import Team, TeamMembership
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from plugins.notifications.models import Notification, NotificationPreference
 
@@ -177,12 +178,73 @@ class ScorecardNotificationTests(TestCase):
         self._fire(meeting.save)
         self.assertEqual(Notification.objects.count(), 0)
 
-    def test_team_meeting_share_has_no_one_to_tell(self):
-        meeting = Meeting.objects.create(
-            meeting_type='team_meeting', organizer=self.tl, occurred_on=date.today())
-        meeting.shared_at = timezone.now()
+    def _squad_meeting(self):
+        """A squad meeting of ``self.tl``, with every kind of person near its team."""
+        team = Team.objects.create(name='Squad N', code='SQN')
+        self.former = _make_user('former_n')
+        self.gone = _make_user('gone_n')
+        self.gone.is_active = False
+        self.gone.save()
+        for user in (self.former, self.gone):
+            user.profile.albanian_tl = self.tl
+            user.profile.save()
+        for user in (self.emp, self.gone, self.al_emp, self.tl):
+            TeamMembership.objects.create(user_profile=user.profile, team=team)
+        return Meeting.objects.create(
+            meeting_type='team_meeting', organizer=self.tl, team=team, occurred_on=date.today())
+
+    def _share(self, meeting, summary='Agreed'):
+        meeting.shared_summary, meeting.shared_at = summary, timezone.now()
+        meeting.summary_open_to_participants = True
         self._fire(meeting.save)
-        self.assertEqual(Notification.objects.count(), 0)
+
+    def test_a_shared_squad_meeting_tells_its_members_once(self):
+        meeting = self._squad_meeting()
+        self._share(meeting)
+        self.assertEqual(self._titles(self.emp), ['Squad meeting minutes shared'])
+        note = Notification.objects.get(user=self.emp)
+        self.assertEqual(note.link, '/my-records')
+        for word in ('Agreed', 'Squad N', 'tl_n'):
+            self.assertNotIn(word, note.title + note.message)
+        for user in (self.former, self.gone, self.al_emp, self.tl):
+            self.assertEqual(self._titles(user), [], user)
+        self._share(meeting, 'Changed')
+        self.assertEqual(len(self._titles(self.emp)), 1)
+
+    def test_a_shared_manager_meeting_tells_the_manager_in_their_words(self):
+        manager = _make_user('manager_n')
+        assign_role(manager, 'italian_tl')
+        meeting = Meeting.objects.create(
+            meeting_type='tl_sync', organizer=self.tl, counterparty=manager, occurred_on=date.today())
+        self._share(meeting)
+        self.assertEqual(self._titles(manager), ['Manager meeting shared with you'])
+        self._share(meeting, 'Changed')
+        self.assertEqual(len(self._titles(manager)), 1)
+
+    def test_a_manager_meeting_tells_the_hbpr_of_the_line_manager(self):
+        # The Manager is in nobody's team, so the Line Manager is the subject.
+        manager = _make_user('manager_n')
+        assign_role(manager, 'italian_tl')
+        self._fire(lambda: Meeting.objects.create(
+            meeting_type='tl_sync', organizer=self.tl, counterparty=manager, occurred_on=date.today()))
+        self.assertEqual(self._titles(self.hbpr), ['A governance meeting was updated'])
+        self._fire(lambda: Meeting.objects.create(
+            meeting_type='tl_sync', organizer=self.al_tl, counterparty=manager, occurred_on=date.today()))
+        self.assertEqual(len(self._titles(self.hbpr)), 1)
+
+    def test_a_template_squad_meeting_tells_the_hbpr_at_its_first_share_only(self):
+        meeting = self._squad_meeting()
+        Notification.objects.all().delete()
+        meeting.template_version = 1
+        self._fire(meeting.save)
+        meeting.occurred_on = date(2026, 12, 1)
+        self._fire(meeting.save)
+        self.assertEqual(self._titles(self.hbpr), [])
+        meeting.first_shared_at = timezone.now()
+        self._share(meeting)
+        self.assertEqual(self._titles(self.hbpr), ['A governance meeting was updated'])
+        self._share(meeting, 'Changed')
+        self.assertEqual(len(self._titles(self.hbpr)), 1)
 
     def test_approving_a_pip_also_tells_the_employee(self):
         pip = self._fire(self._pip)

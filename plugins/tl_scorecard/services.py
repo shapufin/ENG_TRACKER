@@ -318,11 +318,22 @@ def meeting_compliance_metrics(leader, team_member_ids, month: date, window: Tre
     one_on_one_pct = round((compliant_members / eligible) * 100, 1) if eligible else None
     # `.attendees.all()`, not `.filter(...)` — the latter bypasses the
     # prefetch_related cache above and re-queries per meeting (N+1).
-    held_with_hrbp = sum(1 for m in team_meetings if any(a.role == 'hrbp' for a in m.attendees.all()))
-    notes_within_24h = sum(
-        1 for m in team_meetings
-        if m.notes_published_at and (m.notes_published_at - m.created_at) <= timedelta(hours=24)
-    )
+    def _hbpr_present(meeting):
+        # An old row says only who was listed; a template row records who came.
+        return any(
+            a.role == 'hrbp' and (not meeting.template_version or a.attended) for a in meeting.attendees.all())
+
+    def _minutes_in_time(meeting):
+        if meeting.template_version:
+            return bool(
+                meeting.first_shared_at and meeting.minutes_due_at
+                and meeting.first_shared_at <= meeting.minutes_due_at)
+        return bool(
+            meeting.notes_published_at
+            and (meeting.notes_published_at - meeting.created_at) <= timedelta(hours=24))
+
+    held_with_hrbp = sum(1 for m in team_meetings if _hbpr_present(m))
+    notes_within_24h = sum(1 for m in team_meetings if _minutes_in_time(m))
 
     return {
         'one_on_one_compliance_pct': one_on_one_pct,

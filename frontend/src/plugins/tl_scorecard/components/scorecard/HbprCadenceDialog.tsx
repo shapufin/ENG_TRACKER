@@ -58,6 +58,7 @@ export const HbprCadenceDialog: React.FC<HbprCadenceDialogProps> = ({
             cadenceDayOfWeek: payload.cadence_day_of_week,
             cadenceNthWeek: payload.cadence_nth_week,
             anchorDate: (assignment.last_meeting_on ?? assignment.effective_from) as string,
+            anchorIsHeldMeeting: Boolean(assignment.last_meeting_on),
           })
         : null,
     [
