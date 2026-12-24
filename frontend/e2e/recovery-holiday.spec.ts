@@ -68,7 +68,7 @@ test("employee submits a Recovery Holiday without vacation-only controls", async
   const eventCell = page.getByRole("gridcell", { name: dateLabel });
   const event = eventCell.getByRole("button", { name: /Recovery Holiday \(1d\)/ });
   await expect(event).toBeVisible();
-  await expect(event).toHaveClass(/bg-violet-50/);
+  await expect(event).toHaveClass(/bg-tone-accent-surface/);
 
   await page.getByRole("button", { name: "Filters" }).click();
   const recoveryFilter = page.getByRole("button", { name: "Recovery", exact: true });
