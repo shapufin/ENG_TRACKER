@@ -167,6 +167,30 @@ Read the named detail before touching the area; full wording: `docs/workflow-inv
 - **Employee code & paid blocks**: `validate_employee_code`; never `int()` hours (WI 21, 23).
 - **Banded OT, closed years, year close, team lifecycle, client CSV**: see items (WI 31-33, 36, 38, 62-63, 88).
 - **God-node refactors (`Button`, `GlassCard`, `cn()`, `Label`)**: impact check first.
+- **Colleague leave is just "Leave"**: only owner, their leader, staff and HR read type and reason (WI §Team confidentiality).
+
+## Rules learned (PM integration, 2026-12-24)
+
+- Changing a shared component, token or table class means running the whole `vitest`, not the folder you touched: stale assertions hide elsewhere.
+- Run `npx prettier --check` on changed `src` files before committing; CI does.
+- A mutation dialog closes in `onSuccess`, and its failure path gets a test and a click.
+- A contrast fix ships with a `theme/tokens.test.ts` assertion that failed first.
+- A new `tailwind.config` font size must be registered in `lib/utils.ts` `cn()`.
+- When another session shares the checkout, check the branch and commit by path.
+
+## Hooks and scripts
+
+| Trigger | What runs |
+| --- | --- |
+| Session start | `.claude/hooks/context-router.ps1`: keyword router |
+| After Write/Edit | `ruff check` for `.py`; `tsc -b --noEmit` for `frontend/**/*.ts(x)` |
+| Before Read/Write/Edit | asks before any `CLAUDE.md` edit |
+| Before Bash/Grep/Read/Glob | graphify reminder |
+| git pre-commit | `scripts/check_agent_docs.mjs` |
+| git post-commit, post-checkout | graphify rebuild |
+| On demand | `scripts/proc-report.mjs`; `frontend/scripts/{control,surface,modal,table-header}-audit.mjs` |
+
+Task template for large changes: `docs/harness-template.md`.
 
 ## Skill Triggers
 
