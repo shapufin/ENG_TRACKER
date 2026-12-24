@@ -199,6 +199,19 @@ class PmWorkspaceApiTests(TestCase):
         employee_pending = [row for row in response.data['results'] if row['user_id'] == self.emp_a.id and row['status'] == 'pending']
         self.assertEqual([row['days_in_window'] for row in employee_pending], [1, 1, 1, 1])
 
+    def test_leave_window_hides_employee_half_day_details(self):
+        half = LeaveRequest.objects.create(
+            user=self.emp_a, request_type='vacation', status='approved',
+            start_date=date(2026, 12, 18), end_date=date(2026, 12, 18),
+            is_half_day=True, half_day_period='afternoon',
+        )
+        self.api.force_authenticate(self.pm)
+        response = self.api.get('/api/users/pm-workspace/leave/', {'from': '2026-12-01', 'to': '2026-12-31'})
+        self.assertEqual(response.status_code, 200, response.content)
+        row = next(item for item in response.data['results'] if item['id'] == half.pk)
+        self.assertFalse(row['is_half_day'])
+        self.assertIsNone(row['half_day_period'])
+
     def test_leave_window_redacts_employee_reasons_and_limits_history_to_lms(self):
         sick = LeaveRequest.objects.create(user=self.lm_a, request_type='sick', status='pending', start_date=date(2026, 12, 18), end_date=date(2026, 12, 18), reason='sick private')
         old_pending = LeaveRequest.objects.create(user=self.lm_a, request_type='vacation', status='pending', start_date=date(2026, 11, 18), end_date=date(2026, 11, 18), reason='past private')
@@ -223,6 +236,27 @@ class PmWorkspaceApiTests(TestCase):
         self.assertEqual(by_id[sick.id]['reason'], '')
         self.assertEqual(by_id[old_pending.id]['reason'], '')
         self.assertEqual(by_id[self.lm_pending.id]['reason'], 'LM personal reason')
+
+    def test_employee_leave_type_is_never_disclosed_to_the_pm(self):
+        own = LeaveRequest.objects.create(
+            user=self.lm_a, request_type='sick', status='pending',
+            start_date=date(2026, 12, 21), end_date=date(2026, 12, 21),
+        )
+        staff = LeaveRequest.objects.create(
+            user=self.emp_a, request_type='sick', status='approved',
+            start_date=date(2026, 12, 22), end_date=date(2026, 12, 22),
+        )
+        self.api.force_authenticate(self.pm)
+
+        for history in ({}, {'history': 'all'}):
+            rows = self.api.get('/api/users/pm-workspace/leave/', {
+                'from': '2026-12-01', 'to': '2026-12-31', **history,
+            }).data['results']
+            by_id = {row['id']: row for row in rows}
+            self.assertEqual(by_id[staff.id]['request_type'], 'leave')
+            self.assertEqual({row['request_type'] for row in rows if not row['is_line_manager']}, {'leave'})
+            # The Line Manager's own request keeps its type: the PM decides it.
+            self.assertEqual(by_id[own.id]['request_type'], 'sick')
 
     def test_leave_window_rejects_invalid_or_oversized_ranges(self):
         self.api.force_authenticate(self.pm)

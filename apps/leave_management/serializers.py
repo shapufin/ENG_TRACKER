@@ -4,7 +4,8 @@ Leave management app serializers.
 
 from rest_framework import serializers
 from .models import LeaveBalance, LeaveRequest, GlobalSettings, count_request_days
-from .services.pm_privacy import redact_pm_leave_notes
+from core.utils.timezone_local import business_today
+from .services.pm_privacy import mask_pm_leave_type, redact_pm_leave_notes
 
 HALF_DAY_PERIODS = ("morning", "afternoon")
 
@@ -175,6 +176,13 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        visibility = self.context.get('pm_leave_visibility')
+        if visibility is not None:
+            visible, paired_only = visibility
+            if instance.user_id not in visible:
+                return mask_pm_leave_type(data)
+            if instance.user_id in paired_only:
+                redact_pm_leave_notes(data, instance, business_today())
         if self.context.get('pm_redact_leave_notes'):
             redact_pm_leave_notes(data, instance, self.context['pm_notes_today'])
         return data

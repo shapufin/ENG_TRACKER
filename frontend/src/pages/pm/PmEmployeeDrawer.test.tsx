@@ -157,8 +157,8 @@ describe("PmEmployeeDrawer", () => {
     fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
     expect(await screen.findByText(/No recorded leave/)).toBeInTheDocument();
     expect(pmWorkspaceService.getLeaveWindow).toHaveBeenCalledWith({
-      from: "2025-12-01",
-      to: "2025-12-31",
+      from: "2025-01-01",
+      to: "2026-02-04",
     });
   });
   it("opens a scoped employee overview and restores focus on close", async () => {
@@ -264,7 +264,7 @@ describe("PmEmployeeDrawer", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Leave" }), { button: 0 });
-    expect(await screen.findByText(/20\/12\/2026/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/20\/12\/2026/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/PRIVATE REASON|OTHER PERSON/)).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Skills" }), { button: 0 });
     expect(await screen.findByText("Python")).toBeInTheDocument();
@@ -436,5 +436,102 @@ describe("PmEmployeeDrawer", () => {
     await openTicketsTab();
     await waitFor(() => expect(pmMetricsService.getTickets).toHaveBeenCalled());
     expect(screen.queryByRole("link", { name: /Open full performance/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the balance, upcoming leave and the year's history", async () => {
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockResolvedValue({
+      results: [
+        {
+          id: 1,
+          user_id: 9,
+          request_type: "leave",
+          status: "approved",
+          start_date: "2026-03-02",
+          end_date: "2026-03-03",
+          days_counted: 2,
+        },
+        {
+          id: 2,
+          user_id: 9,
+          request_type: "leave",
+          status: "pending",
+          start_date: "2027-01-11",
+          end_date: "2027-01-12",
+          days_counted: 2,
+        },
+      ],
+    } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            member={{
+              ...member,
+              balance: {
+                year: 2026,
+                allowance: 20,
+                carry_over: 2,
+                used: 5,
+                pending: 2,
+                remaining: 15,
+              },
+            }}
+            today="2026-12-20"
+            initialTab="leave"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Employee A" }));
+    expect(await screen.findByRole("region", { name: "Annual leave balance" })).toHaveTextContent(
+      "2025 carry-over"
+    );
+    const upcoming = await screen.findByRole("region", { name: "Upcoming leave" });
+    expect(upcoming).toHaveTextContent("11/01/2027");
+    expect(upcoming).not.toHaveTextContent("02/03/2026");
+    const history = screen.getByRole("region", { name: "Leave history · 2026" });
+    expect(history).toHaveTextContent("02/03/2026");
+    expect(history).toHaveTextContent("Leave");
+    expect(pmWorkspaceService.getLeaveWindow).toHaveBeenCalledWith({
+      from: "2026-01-01",
+      to: "2027-02-04",
+    });
+  });
+
+  it("keeps Upcoming leave current when opened on a past month", async () => {
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockImplementation(
+      async ({ from }) =>
+        ({
+          results: from.startsWith("2026")
+            ? [
+                {
+                  id: 5,
+                  user_id: 9,
+                  start_date: "2026-12-28",
+                  end_date: "2026-12-29",
+                  request_type: "leave",
+                  status: "approved",
+                },
+              ]
+            : [],
+        }) as never
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PmEmployeeDrawer
+            member={member}
+            today="2026-12-20"
+            initialTab="leave"
+            initialLeaveMonth={{ year: 2025, month: 2 }}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
+    const upcoming = await screen.findByRole("region", { name: "Upcoming leave" });
+    await waitFor(() => expect(upcoming).toHaveTextContent(/29/));
   });
 });

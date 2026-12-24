@@ -26,7 +26,7 @@ export const computeCarryOverProgress = (
 /** One leave run: adjacent requests of the same type and status collapsed into one row. */
 export interface LeaveHistoryEntry {
   id: string;
-  type: "vacation" | "sick" | "recovery_holiday";
+  type: "vacation" | "sick" | "recovery_holiday" | "leave";
   status: CalendarEvent["status"];
   start: string;
   end: string;
@@ -42,6 +42,7 @@ const LEAVE_TYPES: ReadonlySet<CalendarEvent["type"]> = new Set([
   "vacation",
   "sick",
   "recovery_holiday",
+  "leave",
 ]);
 
 const parseDay = (value: string) => {
@@ -89,7 +90,7 @@ export const groupLeaveHistory = (events: CalendarEvent[] = []): LeaveHistoryEnt
 
     runs.push({
       id: event.id,
-      type: event.type as "vacation" | "sick" | "recovery_holiday",
+      type: event.type as LeaveHistoryEntry["type"],
       status: event.status,
       start: event.start,
       end: event.end,

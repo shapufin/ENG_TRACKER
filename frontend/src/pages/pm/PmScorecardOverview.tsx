@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { type UseQueryResult } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowDown,
@@ -361,6 +361,7 @@ export function PmScorecardOverview({
   sort,
   onSortChange,
 }: PmScorecardOverviewProps) {
+  const origin = { from: "scorecard", search: useLocation().search };
   const queueManagers: PmLineManagerSummary[] = useMemo(
     () => queueQuery.data?.results ?? [],
     [queueQuery.data]
@@ -548,7 +549,11 @@ export function PmScorecardOverview({
               <ul className="space-y-1 text-xs">
                 {[...overThreshold, ...nearThreshold].map((manager) => (
                   <li key={manager.id}>
-                    <Link className="text-primary underline" to={`/pm/line-managers/${manager.id}`}>
+                    <Link
+                      className="text-primary underline"
+                      to={`/pm/line-managers/${manager.id}`}
+                      state={origin}
+                    >
                       {manager.name}
                     </Link>
                     {manager.team_queue_count != null && <> · {manager.team_queue_count} pending</>}
@@ -683,6 +688,7 @@ export function PmScorecardOverview({
                             <div className="min-w-0">
                               <Link
                                 to={`/pm/line-managers/${lm.id}`}
+                                state={origin}
                                 className="text-foreground hover:text-primary block truncate font-medium hover:underline"
                               >
                                 {lm.name}
@@ -864,6 +870,7 @@ export function PmScorecardOverview({
                         <div className="min-w-0">
                           <Link
                             to={`/pm/line-managers/${lm.id}`}
+                            state={origin}
                             className="text-foreground block truncate text-sm font-medium hover:underline"
                           >
                             {lm.name}

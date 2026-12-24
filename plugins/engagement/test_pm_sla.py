@@ -16,6 +16,7 @@ from apps.plugins.models import Plugin
 from apps.standby.models import StandbyLog
 from apps.users.services.pm_assignments import assign_pm
 from core.utils.clock_testing import pin_clock
+from plugins.engagement.sla import deadline_for
 
 User = get_user_model()
 URL = '/api/plugins/engagement/pm/sla/'
@@ -194,3 +195,14 @@ class PmSlaTests(TestCase):
         with CaptureQueriesContext(connection) as many:
             self._get()
         self.assertEqual(len(one), len(many))
+
+    def test_due_today_counts_only_waiting_requests_on_their_deadline_day(self):
+        holidays = set()
+        stamp = next(
+            _at(day) for day in range(15, 0, -1)
+            if deadline_for('leave', _at(day), holidays).date() == date(2026, 12, 15)
+        )
+        self._leave(self.emp, stamp)
+        self._overtime(_at(15))  # due in two working days, so not due today
+        row = self._row()
+        self.assertEqual((row['waiting'], row['due_today'], row['overdue_now']), (2, 1, 0))

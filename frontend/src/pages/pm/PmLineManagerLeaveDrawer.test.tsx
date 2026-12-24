@@ -103,6 +103,7 @@ describe("PmLineManagerLeaveDrawer", () => {
     renderDrawer();
     expect((await screen.findAllByText(/28\/12\/2026/)).length).toBeGreaterThan(0);
     expect(screen.queryByText("Manager note")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Decided by PM Owner · /).length).toBeGreaterThan(0);
     expect(screen.getByText("15")).toBeInTheDocument();
     expect(screen.getByText("2025 carry-over")).toBeInTheDocument();
     expect(

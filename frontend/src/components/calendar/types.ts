@@ -1,4 +1,10 @@
-export type CalendarEventType = "standby" | "vacation" | "sick" | "recovery_holiday" | "holiday";
+export type CalendarEventType =
+  | "standby"
+  | "vacation"
+  | "sick"
+  | "recovery_holiday"
+  | "leave"
+  | "holiday";
 export type CalendarEventStatus = "pending" | "approved" | "rejected";
 export type CalendarViewMode = "month" | "week" | "timeline" | "list";
 export type CalendarDensity = "normal" | "compact";

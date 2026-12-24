@@ -95,6 +95,13 @@ describe("useEventActionPermissions", () => {
     expect(result.showNoActionsMessage).toBe(true);
   });
 
+  it("offers no delete for a masked leave event, even to a team leader", () => {
+    const result = run({ type: "leave", status: "pending", userId: 2 }, { id: 1 }, true);
+    expect(result.showDelete).toBe(false);
+    expect(result.showEdit).toBe(false);
+    expect(result.showApprovalActions).toBe(false);
+  });
+
   it("identifies pending status", () => {
     const result = run({ status: "pending" }, { id: 1 }, true);
     expect(result.isPending).toBe(true);

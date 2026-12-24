@@ -135,6 +135,21 @@ export const buildCalendarEvents = (
           compactLabel: `Sick leave (${req.days_requested}d)`,
         });
       }
+      // Type withheld by the server (a Project Manager viewing employees): just "Leave".
+      if ((req.request_type as string) === "leave") {
+        items.push({
+          id: `leave-${req.id}`,
+          title: `Leave: ${req.days_requested}d`,
+          start: req.start_date,
+          end: req.end_date,
+          type: "leave",
+          status: req.status as CalendarEvent["status"],
+          userId: req.user,
+          userName: resolveUserName(userLookup, req.user, req.user_full_name ?? req.user_name),
+          days: req.days_requested,
+          compactLabel: `Leave (${req.days_requested}d)`,
+        });
+      }
       if (req.request_type === "recovery_holiday" && showRecovery) {
         items.push({
           id: `recovery-${req.id}`,

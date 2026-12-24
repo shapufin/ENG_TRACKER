@@ -60,7 +60,9 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
 - **Phase 1 verification complete (`PM_MOCKUP/DESIGN.md` §14):** Scoped governance kinds, `EPR` exclusion, 1-on-1/skill-notes privacy, tickets/skills read scope, and leave history/balance visibility are implemented and Carbon-approved (see scorecard `.devin/audits/pm-phase1-2026-12-20/round-1.md`). Only live PostgreSQL MVCC test execution (CI) and frontend PDF/CSV export UX (Phase 4) remain.
 
 - **2026-12-22 rulings:** (a) A Line Manager with a paired PM may still approve their own leave (may change later). (b) The PM workspace follows the mockup fully, backend included. (c) Open overtime/standby months stay visible and exportable, marked Provisional (senior review agreed; the mockup's lock is not used). (d) Line Managers are measured by the engagement deadlines, the PM's own leave decisions by 3 working days. (e) A Line Manager writes a separate note for the PM, shared on save; for squad meetings the PM reads only that note.
-- **Current plan:** `docs/superpowers/plans/2026-12-22-pm-full-mockup-parity.md` (10 phases, tick boxes show progress); all done 2026-12-23, not pushed; audits `docs/audits/pm-final-2026-12-22/round-1.md` and `round-2.md`.
+- **Current plan:** `docs/superpowers/plans/2026-12-22-pm-full-mockup-parity.md` (10 phases, tick boxes show progress); all done 2026-12-23 and merged to `main` (#430-#434); audits `docs/audits/pm-final-2026-12-22/round-1.md` and `round-2.md`.
+- **2026-12-23 rulings:** (1) The PM sees only `Leave` for employee leave, never its type; the Line Manager's own type stays, because the PM decides it. (2) The PM never receives a promotion `decision_note`. Both are enforced by the server (screen, search and exports).
+- **2026-12-23 audit fixes (branch `fix/pm-integrations`, not committed):** A1-A3, B1-B7, C1 and C5 of `docs/audits/pm-integrations-2026-12-23/round-1.md`. SLA status, filter and CSV come from `/engagement/pm/sla/` (Breached = a missed deadline in 30 days, Near SLA = a deadline today, no data = Unavailable); the queue count is named Queue. Open: C2, C3, C4.
 
 ## 2a. Verified Data and Export Boundaries
 
@@ -95,8 +97,7 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
 ## 4. Resume Instructions (New Chat)
 
 1. Read `AGENTS.md`, `CLAUDE.md`, `docs/workflow-invariants.md` item 103, this tracker, and `PM_MOCKUP/DESIGN.md`.
-2. Verify repo state in PowerShell: `git branch --show-current` (`feat/PM-INTEGRATION`), `git status --short`, `git log --oneline origin/main..HEAD`.
+2. The PM workspace is merged to `main`; audit follow-ups are on `fix/pm-integrations`. Verify with `git branch --show-current`, `git status --short`, `git log --oneline origin/main..HEAD`.
 3. Verify DB state: `py -3.14 manage.py showmigrations permissions users` (`0009`, `0033`, and `0034` `[X]`), `py -3.14 manage.py migrate --check`.
-4. Read `.agents/skills/full-audit/SKILL.md` and `ui-mimic` `SKILL.md` before starting the next phase.
-5. Phases 0–4, UI Sweeps 1–6, mockup parity, unified sidebars, PM hardening (`4fcb64ad`), and Opus 5.6 Low follow-ups are committed on `feat/PM-INTEGRATION`. Postgres-only `TransactionTestCase` race checks (`PmLeaveConcurrencyTests`, `PmRevocationConcurrencyTests`) run in CI `backend-postgres`. Remaining non-blocking notes are tracked in `.devin/audits/pm-phase4-2026-12-21/round-1.md`.
-6. Never use `git add -A`, never commit to `main-local`, never push unless requested, and use `py -3.14` for all Django commands.
+4. Postgres-only race checks (`PmLeaveConcurrencyTests`, `PmRevocationConcurrencyTests`) run in CI `backend-postgres`.
+5. Never use `git add -A`, never commit to `main-local`, never push unless requested, and use `py -3.14` for all Django commands.

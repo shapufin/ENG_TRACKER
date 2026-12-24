@@ -1,4 +1,5 @@
 from datetime import date
+from io import BytesIO
 from threading import Thread
 from unittest import skipUnless
 from unittest.mock import patch
@@ -8,6 +9,7 @@ from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
 from apps.permissions.models import Role
@@ -153,6 +155,21 @@ class PmScorecardApiTests(TestCase):
         self.assertEqual(by_id[f'meeting-{self.shared_meeting.id}']['shared_summary'], 'Agreed Q1 focus areas')
         self.assertEqual(by_id[f'pip-{self.pip.id}']['shared_summary'], 'Clear 30-day goals')
         self.assertEqual(by_id[f'pip-{self.pip.id}']['status'], 'awaiting_approval')
+
+    def test_promotion_decision_note_is_never_sent_searched_or_exported(self):
+        self.api.force_authenticate(self.pm)
+        url = '/api/plugins/tl_scorecard/pm/records/'
+        rows = self.api.get(url, {'type': 'promotion'}).data['results']
+        self.assertEqual(len(rows), 1)
+        self.assertIsNone(rows[0]['shared_summary'])
+        detail = self.api.get(f"{url}promotion/{rows[0]['record_id']}/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertNotIn('Strong delivery', str(detail.data))
+        self.assertNotIn('Strong delivery', str(self.api.get(url).data))
+        self.assertEqual(self.api.get(url, {'search': 'Strong delivery'}).data['count'], 0)
+        workbook = load_workbook(BytesIO(self.api.get(f'{url}export/').content), read_only=True)
+        cells = [str(cell) for sheet in workbook for row in sheet.iter_rows(values_only=True) for cell in row]
+        self.assertNotIn('Strong delivery', cells)
 
     def test_record_filters_and_unpaired_lm_404(self):
         self.api.force_authenticate(self.pm)

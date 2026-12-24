@@ -13,6 +13,8 @@ export interface PmSlaLineManager {
   breaches: number;
   overdue_now: number;
   waiting: number;
+  /** Waiting requests whose deadline is today. */
+  due_today: number;
   oldest_waiting_days: number | null;
   types: {
     leave: PmSlaTypeTally;

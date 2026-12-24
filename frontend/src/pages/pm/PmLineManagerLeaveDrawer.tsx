@@ -16,7 +16,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { currentBusinessDateISO, currentBusinessYear } from "@/lib/date-format-utils";
+import {
+  currentBusinessDateISO,
+  currentBusinessYear,
+  formatDateTime,
+} from "@/lib/date-format-utils";
 import { DetailDrawerHero } from "@/components/ui/DetailDrawer";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
@@ -24,12 +28,11 @@ import {
   formatLeaveTypeLabel,
   formatShortDateRange,
   getInitials,
-  shiftIsoDate,
 } from "@/lib/pmLeaveUtils";
 import { leaveService } from "@/services/leaveService";
-import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import type { PmLineManagerSummary } from "@/services/pmWorkspaceService";
 import { PmDecisionTable } from "./PmDecisionTable";
+import { usePmPendingOverlaps } from "./usePmPendingOverlaps";
 import { PmLeaveBalanceHero } from "./PmLeaveBalanceHero";
 import { PmUpcomingApprovedLeave } from "./PmUpcomingApprovedLeave";
 
@@ -86,22 +89,7 @@ export function PmLineManagerLeaveDrawer({
       ),
     [pending.data, manager.id]
   );
-  const overlapWindow = useMemo(() => {
-    if (pendingRows.length === 0) return null;
-    let minStart = pendingRows[0].start_date;
-    let maxEnd = pendingRows[0].end_date;
-    for (const req of pendingRows) {
-      if (req.start_date < minStart) minStart = req.start_date;
-      if (req.end_date > maxEnd) maxEnd = req.end_date;
-    }
-    const maxEndCap = shiftIsoDate(minStart, 399);
-    return { from: minStart, to: maxEnd > maxEndCap ? maxEndCap : maxEnd };
-  }, [pendingRows]);
-  const overlap = useQuery({
-    queryKey: ["pm", "workspace", "leave", overlapWindow],
-    queryFn: () => pmWorkspaceService.getLeaveWindow(overlapWindow!),
-    enabled: open && Boolean(overlapWindow),
-  });
+  const overlaps = usePmPendingOverlaps(pendingRows, open);
   return (
     <Dialog
       open={open}
@@ -135,17 +123,7 @@ export function PmLineManagerLeaveDrawer({
           requests={pendingRows}
           totalCount={pending.data?.count ?? pendingRows.length}
           lineManagers={[manager]}
-          windowRows={overlap.data?.results ?? []}
-          overlapWindow={overlap.data ?? overlapWindow ?? undefined}
-          overlapStatus={
-            overlapWindow === null
-              ? "ready"
-              : overlap.isError
-                ? "error"
-                : overlap.isPending
-                  ? "loading"
-                  : "ready"
-          }
+          {...overlaps}
           todayIso={today}
           isLoading={pending.isLoading}
           isError={pending.isError}
@@ -273,6 +251,12 @@ export function PmLineManagerLeaveDrawer({
                       {formatLeaveTypeLabel(row.request_type)} · {row.days_requested} day
                       {row.days_requested === 1 ? "" : "s"}
                     </p>
+                    {row.approved_by_name && (
+                      <p className="text-muted-foreground">
+                        Decided by {row.approved_by_name}
+                        {row.approved_at ? ` · ${formatDateTime(row.approved_at)}` : ""}
+                      </p>
+                    )}
                     {canShowPmLeaveNote(row, today) && row.reason && (
                       <p className="border-border/60 bg-muted/30 text-foreground rounded-md border px-2.5 py-1.5 break-words">
                         {row.reason}

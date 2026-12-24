@@ -46,6 +46,7 @@ from .services.carry_over import (
     reserve_vacation_days,
 )
 from .filters import LeaveRequestFilter
+from .services.pm_privacy import pm_leave_visibility
 try:
     from plugins.notifications.idempotency import idempotency_scope, IdempotencyReplay
 except ImportError:
@@ -398,7 +399,23 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         # caller-supplied search or filter parameters before authorization.
         if self.action in {'approve', 'reject'}:
             return queryset
+        params = self.request.query_params
+        if (params.get('request_type') or params.get('search')) and self._pm_leave_visibility() is not None:
+            # Neither the type filter nor the search may reveal a masked value.
+            self.search_fields = ['user__username']
+            if params.get('request_type'):
+                queryset = queryset.filter(user_id__in=self._pm_leave_visibility()[0])
         return super().filter_queryset(queryset)
+
+    def _pm_leave_visibility(self):
+        if not hasattr(self, '_pm_visibility'):
+            self._pm_visibility = pm_leave_visibility(self.request.user)
+        return self._pm_visibility
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['pm_leave_visibility'] = self._pm_leave_visibility()
+        return context
 
     def get_serializer_class(self):
         if self.action == 'create':
@@ -930,6 +947,9 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         context = self.get_serializer_context()
         if getattr(request_obj, '_pending_only', False):
             context.update(pm_redact_leave_notes=True, pm_notes_today=business_today())
+        else:
+            # Decided on other role authority: that role's response is unchanged.
+            context['pm_leave_visibility'] = None
         return Response(self.get_serializer(request_obj, context=context).data)
 
     @action(detail=True, methods=['post'])

@@ -11,7 +11,7 @@ export interface CoverageGroup {
 export interface DayConflictUser {
   id: number;
   name: string;
-  type: "vacation" | "sick" | "recovery_holiday";
+  type: "vacation" | "sick" | "recovery_holiday" | "leave";
   status: "pending" | "approved" | "rejected";
 }
 
@@ -68,12 +68,6 @@ export const buildDayConflicts = ({
 
   for (const leave of leaves) {
     if (leave.status !== "approved") continue;
-    if (
-      leave.request_type !== "vacation" &&
-      leave.request_type !== "sick" &&
-      leave.request_type !== "recovery_holiday"
-    )
-      continue;
     const start = parseISO(leave.start_date);
     const end = parseISO(leave.end_date);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
@@ -112,7 +106,7 @@ export const buildDayConflicts = ({
             leave.user_name ??
             (rosterUser as User & { full_name?: string })?.full_name ??
             `User ${leave.user}`,
-          type: leave.request_type as "vacation" | "sick" | "recovery_holiday",
+          type: leave.request_type as DayConflictUser["type"],
           status: "approved",
         });
       }

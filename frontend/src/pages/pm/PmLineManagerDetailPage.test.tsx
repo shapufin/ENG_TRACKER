@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
@@ -8,6 +8,11 @@ import { leaveService } from "@/services/leaveService";
 import { PmLineManagerDetailPage } from "./PmLineManagerDetailPage";
 import { loadLatestSharedNote } from "./pmLatestSharedNote";
 import { pmScorecardService } from "@/services/pmScorecardService";
+import { pmMetricsService } from "@/services/pmMetricsService";
+
+vi.mock("@/services/pmMetricsService", () => ({
+  pmMetricsService: { getSla: vi.fn(), getTickets: vi.fn(), getOvertimeBands: vi.fn() },
+}));
 import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
 
 vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => ({
@@ -89,7 +94,8 @@ describe("PmLineManagerDetailPage", () => {
     );
     expect(await screen.findByText("Team unavailable")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Line Manager" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Leave" })).not.toBeInTheDocument();
+    // Leave does not need the roster, so the PM can still decide there.
+    expect(screen.getByRole("tab", { name: "Leave" })).toBeInTheDocument();
   });
   const mockPairedTeam = () => {
     vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
@@ -478,6 +484,121 @@ describe("PmLineManagerDetailPage", () => {
     );
     expect(csv).toContain(
       "December 2026,Employee A,Employee,,,2026-12-30,2027-01-03,2,Unavailable,Annual leave,Approved,20,25"
+    );
+  });
+
+  const renderAt = (entry: string | { pathname: string; state: unknown }) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route path="/pm/line-managers/:managerId" element={<PmLineManagerDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+  };
+
+  it("shows the SLA pill from the engagement deadlines", async () => {
+    mockPairedTeam();
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue({
+      line_managers: [
+        {
+          id: 3,
+          breaches: 2,
+          waiting: 1,
+          due_today: 0,
+          types: { leave: { judged: 2 }, overtime: { judged: 0 }, standby: { judged: 0 } },
+        },
+      ],
+      pending_leave_due: [],
+    } as never);
+    renderAt("/pm/line-managers/3");
+    expect(await screen.findByText("SLA breached")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Team approvals/ })).toHaveTextContent(
+      "SLA breaches (30d)2"
+    );
+  });
+
+  it("says SLA is unavailable without engagement data", async () => {
+    mockPairedTeam();
+    vi.mocked(pmMetricsService.getSla).mockRejectedValue(new Error("off"));
+    renderAt("/pm/line-managers/3");
+    expect(await screen.findByText("SLA unavailable")).toBeInTheDocument();
+  });
+
+  it("decides pending leave when the team roster fails to load", async () => {
+    mockPairedTeam();
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockRejectedValue(new Error("Not found"));
+    renderAt("/pm/line-managers/3");
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Leave" }), { button: 0 });
+    expect(
+      (await screen.findAllByRole("button", { name: /Approve leave for Manager A/i })).length
+    ).toBeGreaterThan(0);
+  });
+
+  it("looks up overlaps in the request's own dates, not the month on screen", async () => {
+    mockPairedTeam();
+    // The server echoes the window it was asked for.
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockImplementation(async (range) => ({
+      ...range,
+      business_today: "2026-12-20",
+      results: [],
+    }));
+    vi.mocked(leaveService.getPmRequests).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 8,
+          user: 3,
+          user_full_name: "Manager A",
+          start_date: "2027-03-02",
+          end_date: "2027-03-04",
+          status: "pending",
+          request_type: "vacation",
+          days_requested: 3,
+        },
+      ],
+    } as never);
+    renderAt("/pm/line-managers/3");
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Leave" }), { button: 0 });
+    await screen.findAllByRole("button", { name: /Approve leave for Manager A/i });
+    await waitFor(() =>
+      expect(pmWorkspaceService.getLeaveWindow).toHaveBeenCalledWith({
+        from: "2027-03-02",
+        to: "2027-03-04",
+      })
+    );
+    await waitFor(() => expect(screen.queryByText("Overlaps unavailable")).not.toBeInTheDocument());
+  });
+
+  it("links the latest shared note to this manager's records", async () => {
+    mockPairedTeam();
+    vi.spyOn(pmScorecardService, "getRecords").mockResolvedValue({
+      count: 1,
+      page: 1,
+      page_size: 100,
+      results: [{ shared_summary: "Published note", title: "Sync", recorded_date: "2026-12-10" }],
+    } as never);
+    renderAt("/pm/line-managers/3");
+    expect(
+      await screen.findByRole("link", { name: /See all records in PM Scorecard/ })
+    ).toHaveAttribute("href", "/pm/scorecard?tab=records&manager=3");
+    vi.mocked(pmScorecardService.getRecords).mockRestore();
+  });
+
+  it("goes back to the PM Scorecard view it came from", async () => {
+    mockPairedTeam();
+    renderAt({
+      pathname: "/pm/line-managers/3",
+      state: { from: "scorecard", search: "?tab=records&page=2" },
+    });
+    expect(await screen.findByRole("link", { name: "Back to PM Scorecard" })).toHaveAttribute(
+      "href",
+      "/pm/scorecard?tab=records&page=2"
     );
   });
 });

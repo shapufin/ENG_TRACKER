@@ -2,7 +2,7 @@
 
 Read only. Every row is bounded by ``get_pm_scope``: the Line Managers paired
 with the viewer today and their active linked team members. Never wages,
-payroll amounts, private notes, employee leave reasons, or OT/standby
+payroll amounts, private notes, employee leave reasons or types, or OT/standby
 descriptions/evidence/rejection reasons. Deciding a Line Manager's pending
 leave stays on the leave endpoints; OT/standby remain strictly read-only (R4).
 """
@@ -779,14 +779,15 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 'team_name': _primary_team_name(profile),
                 'seniority': profile.get_seniority_level_display() if profile and profile.seniority_level else None,
                 'clients': clients,
-                'request_type': row.request_type,
+                # Owner ruling: the PM never learns the type of an employee's leave.
+                'request_type': row.request_type if is_lm else 'leave',
                 'status': row.status,
                 'start_date': row.start_date.isoformat(),
                 'end_date': row.end_date.isoformat(),
                 'days_in_window': plain_days(leave_days_in_window(row_dict, start=date_from, end=date_to, holidays=holidays)),
                 'days_counted': plain_days(row.days_counted) if row.days_counted is not None else None,
-                'is_half_day': bool(row.is_half_day),
-                'half_day_period': row.half_day_period,
+                'is_half_day': is_lm and bool(row.is_half_day),
+                'half_day_period': row.half_day_period if is_lm else None,
                 'decided_by': _display_name(row.approved_by) if row.approved_by_id else None,
                 'decided_at': row.approved_at.isoformat() if row.approved_at else None,
             }

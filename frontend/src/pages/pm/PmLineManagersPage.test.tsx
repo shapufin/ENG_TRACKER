@@ -8,6 +8,23 @@ import { leaveService } from "@/services/leaveService";
 import { pmWorkspaceService, type PmLineManagerSummary } from "@/services/pmWorkspaceService";
 import type { LeaveRequest } from "@/types";
 import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
+import { pmMetricsService } from "@/services/pmMetricsService";
+
+vi.mock("@/services/pmMetricsService", () => ({ pmMetricsService: { getSla: vi.fn() } }));
+
+const slaRow = (id: number, breaches: number, judged: number, waiting: number, due_today = 0) => ({
+  id,
+  breaches,
+  waiting,
+  due_today,
+  types: {
+    leave: { judged },
+    overtime: { judged: 0 },
+    standby: { judged: 0 },
+  },
+});
+const slaResponse = (...line_managers: unknown[]) =>
+  ({ line_managers, pending_leave_due: [] }) as never;
 
 vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/pmLeaveUtils")>()),
@@ -97,6 +114,9 @@ const renderPage = () => {
 describe("PmLineManagersPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue(
+      slaResponse(slaRow(10, 0, 2, 0), slaRow(11, 0, 1, 0))
+    );
     vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
       business_today: "2026-12-15",
       results: lineManagers,
@@ -381,5 +401,54 @@ describe("PmLineManagersPage", () => {
     expect(
       await screen.findByText("No Line Managers paired with your account yet.")
     ).toBeInTheDocument();
+  });
+
+  it("takes SLA status, filter and CSV from the engagement deadlines, not the queue size", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-15",
+      results: [
+        // One overdue request: a small queue the old count called healthy.
+        { ...lineManagers[0], sla_status: "healthy", team_queue_count: 1 },
+        // Six fresh requests: a long queue the old count called breached.
+        { ...lineManagers[1], sla_status: "breached", team_queue_count: 6 },
+      ],
+    });
+    vi.mocked(pmMetricsService.getSla).mockResolvedValue(
+      slaResponse(slaRow(10, 1, 1, 1), slaRow(11, 0, 0, 6))
+    );
+    renderPage();
+    const section = await screen.findByRole("region", { name: "Paired Line Managers" });
+    expect(
+      await within(section).findByRole("button", { name: "Breached (1)" })
+    ).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Healthy (1)" })).toBeInTheDocument();
+    expect(within(section).getByRole("columnheader", { name: "Queue" })).toBeInTheDocument();
+    fireEvent.click(within(section).getByRole("button", { name: "Breached (1)" }));
+    expect(within(section).queryByText("Elona Deda")).not.toBeInTheDocument();
+    fireEvent.click(within(section).getByRole("button", { name: /export table csv \(1\)/i }));
+    const csv = vi.mocked(triggerCsvDownload).mock.calls[0][1];
+    expect(csv).toContain("SLA status,Queue,");
+    expect(csv).toContain("Breached,1,");
+  });
+
+  it("says SLA status is unavailable when there is no engagement data", async () => {
+    vi.mocked(pmMetricsService.getSla).mockRejectedValue(new Error("off"));
+    renderPage();
+    const section = await screen.findByRole("region", { name: "Paired Line Managers" });
+    expect((await within(section).findAllByText("Unavailable")).length).toBeGreaterThan(0);
+    expect(within(section).getByRole("button", { name: "Healthy (0)" })).toBeInTheDocument();
+    fireEvent.click(within(section).getByRole("button", { name: /export table csv \(2\)/i }));
+    expect(vi.mocked(triggerCsvDownload).mock.calls[0][1]).toContain("Unavailable");
+  });
+
+  it("says SLA status is loading, not unavailable, and holds the export until it arrives", async () => {
+    vi.mocked(pmMetricsService.getSla).mockReturnValue(new Promise(() => {}));
+    renderPage();
+    const section = await screen.findByRole("region", { name: "Paired Line Managers" });
+    await within(section).findAllByText("Elona Deda");
+    expect(within(section).queryByText("Unavailable")).not.toBeInTheDocument();
+    expect(within(section).getAllByText("Loading…").length).toBeGreaterThan(0);
+    expect(within(section).getByRole("button", { name: "Healthy (…)" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: /export table csv/i })).toBeDisabled();
   });
 });

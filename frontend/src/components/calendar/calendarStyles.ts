@@ -37,6 +37,13 @@ export const calendarEventTypeStyles: Record<CalendarEvent["type"], CalendarTone
     chip: "bg-violet-500/25 text-violet-900 dark:bg-violet-500/30 dark:text-violet-300",
     badge: "border-violet-500/30 bg-violet-500/15 text-violet-700 dark:text-violet-300",
   },
+  leave: {
+    surface: "border-tone-neutral-border bg-tone-neutral-surface",
+    title: "text-tone-neutral-text",
+    meta: "text-tone-neutral-text",
+    chip: "bg-tone-neutral-surface text-tone-neutral-text",
+    badge: "border-tone-neutral-border bg-tone-neutral-surface text-tone-neutral-text",
+  },
   standby: {
     surface: "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-950/30",
     title: "text-amber-700 dark:text-amber-300",

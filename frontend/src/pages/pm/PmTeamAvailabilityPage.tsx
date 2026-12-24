@@ -28,8 +28,8 @@ import {
 } from "@/components/ui/tableStyles";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
-  AVAILABILITY_BUCKET_LABELS,
   AVAILABILITY_MAX_WINDOW_DAYS,
+  availabilityBucketLabel,
   buildTeamAvailabilityCsv,
   classifyAvailabilityBucket,
   diffIsoDays,
@@ -61,7 +61,7 @@ interface AvailabilityDisplayEntry {
   bucketLabel: string;
 }
 
-const renderAvailabilityStatus = (bucket: AvailabilityBucket) => {
+const renderAvailabilityStatus = (bucket: AvailabilityBucket, row: PmWorkspaceLeaveRow) => {
   if (bucket === "away_now") {
     return (
       <span className="text-tone-warning-text inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
@@ -82,7 +82,7 @@ const renderAvailabilityStatus = (bucket: AvailabilityBucket) => {
     return (
       <span className="text-tone-warning-text inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
         <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        Pending LM · not confirmed
+        {availabilityBucketLabel(row, bucket)}
       </span>
     );
   }
@@ -240,7 +240,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
           groupLabel: lm.name,
           row,
           bucket,
-          bucketLabel: AVAILABILITY_BUCKET_LABELS[bucket],
+          bucketLabel: availabilityBucketLabel(row, bucket),
         });
       }
       groups.push({ lm, entries });
@@ -297,7 +297,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
         groupLabel: selectedClient ?? "All clients",
         row,
         bucket,
-        bucketLabel: AVAILABILITY_BUCKET_LABELS[bucket],
+        bucketLabel: availabilityBucketLabel(row, bucket),
       });
     }
     return entries;
@@ -317,6 +317,13 @@ export const PmTeamAvailabilityPage: React.FC = () => {
     triggerCsvDownload(`team-availability-${dateFrom}-to-${dateTo}.csv`, csv);
   };
 
+  // The drawer opens on the first visible month of the leave, not on today's.
+  const leaveMonthOf = (row: PmWorkspaceLeaveRow) => {
+    const visibleStart = row.start_date > dateFrom ? row.start_date : dateFrom;
+    const [year, month] = visibleStart.split("-").map(Number);
+    return { year, month: month - 1 };
+  };
+
   const renderPerson = (row: PmWorkspaceLeaveRow) => {
     if (row.is_line_manager && lmById.has(row.user_id)) {
       return (
@@ -332,14 +339,12 @@ export const PmTeamAvailabilityPage: React.FC = () => {
     const managerId = row.line_manager_ids.find((id) => lmById.has(id));
     if (row.is_line_manager || managerId === undefined)
       return <span className="font-medium">{row.user_name}</span>;
-    const visibleStart = row.start_date > dateFrom ? row.start_date : dateFrom;
-    const [year, month] = visibleStart.split("-").map(Number);
     return (
       <PmEmployeeDrawer
         lookup={{ id: row.user_id, name: row.user_name, managerId }}
         today={todayIso}
         initialTab="leave"
-        initialLeaveMonth={{ year, month: month - 1 }}
+        initialLeaveMonth={leaveMonthOf(row)}
       />
     );
   };
@@ -457,7 +462,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                   id: "approved_upcoming",
                   label: `Approved upcoming (${statusCounts.approved_upcoming})`,
                 },
-                { id: "pending_lm", label: `Pending LM (${statusCounts.pending_lm})` },
+                { id: "pending_lm", label: `Pending (${statusCounts.pending_lm})` },
               ] as Array<{ id: StatusFilter; label: string }>
             ).map((tab) => (
               <button
@@ -538,7 +543,9 @@ export const PmTeamAvailabilityPage: React.FC = () => {
           <div className="space-y-4">
             {lmGroups.map(({ lm, entries }) => {
               const confirmedCount = entries.filter((e) => e.row.status === "approved").length;
-              const pendingCount = entries.filter((e) => e.row.status === "pending").length;
+              const pending = entries.filter((e) => e.row.status === "pending");
+              const pendingOwnCount = pending.filter((e) => e.row.is_line_manager).length;
+              const pendingCount = pending.length - pendingOwnCount;
               const leaveUserIds = new Set(entries.map((e) => e.row.user_id));
               const qLower = search.trim().toLowerCase();
               const workingMembers =
@@ -587,6 +594,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                         <p className="text-muted-foreground font-mono text-xs tabular-nums">
                           {lm.team_size} member{lm.team_size === 1 ? "" : "s"} · {confirmedCount}{" "}
                           confirmed · {pendingCount} pending LM
+                          {pendingOwnCount > 0 && ` · ${pendingOwnCount} pending your decision`}
                         </p>
                       </div>
                     </div>
@@ -701,7 +709,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                                     </span>
                                   </td>
                                   <td className={TABLE_BODY_CELL_CLASS}>
-                                    {renderAvailabilityStatus(entry.bucket)}
+                                    {renderAvailabilityStatus(entry.bucket, entry.row)}
                                   </td>
                                   <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
                                     {entry.row.is_line_manager && lmById.has(entry.row.user_id) ? (
@@ -722,6 +730,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                                         }}
                                         today={todayIso}
                                         initialTab="leave"
+                                        initialLeaveMonth={leaveMonthOf(entry.row)}
                                         triggerLabel="View"
                                       />
                                     ) : (
@@ -816,13 +825,33 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                                     : (entry.row.seniority ?? "Employee")}
                                 </p>
                               </div>
-                              {renderAvailabilityStatus(entry.bucket)}
+                              {renderAvailabilityStatus(entry.bucket, entry.row)}
                             </div>
                             <p className="text-foreground font-mono text-xs tabular-nums">
                               {formatShortDateRange(entry.row.start_date, entry.row.end_date)} (
                               {entry.row.days_in_window}d)
                             </p>
                             {entry.row.clients.length > 0 && renderClientBadges(entry.row.clients)}
+                          </div>
+                        ))}
+                        {workingMembers.map((member) => (
+                          <div key={`working-${lm.id}-${member.id}`} className="space-y-2 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-foreground truncate text-sm font-medium">
+                                  <PmEmployeeDrawer member={member} today={todayIso} />
+                                </p>
+                                <p className="text-muted-foreground text-xs">
+                                  {member.seniority ?? "Team member"}
+                                </p>
+                              </div>
+                              <span className="text-tone-success-text inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                Working
+                              </span>
+                            </div>
+                            <p className="text-muted-foreground text-xs">No leave in range</p>
+                            {member.clients.length > 0 && renderClientBadges(member.clients)}
                           </div>
                         ))}
                       </div>
@@ -933,7 +962,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                             </span>
                           </td>
                           <td className={TABLE_BODY_CELL_CLASS}>
-                            {renderAvailabilityStatus(entry.bucket)}
+                            {renderAvailabilityStatus(entry.bucket, entry.row)}
                           </td>
                         </tr>
                       );
@@ -948,7 +977,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                       <div className="text-foreground text-sm font-medium">
                         {renderPerson(entry.row)}
                       </div>
-                      {renderAvailabilityStatus(entry.bucket)}
+                      {renderAvailabilityStatus(entry.bucket, entry.row)}
                     </div>
                     <p className="text-muted-foreground text-xs">
                       {entry.row.team_name ?? "No team"}

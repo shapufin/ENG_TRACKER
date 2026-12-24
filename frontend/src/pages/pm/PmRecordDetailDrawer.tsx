@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,7 @@ interface PmRecordDetailDrawerProps {
 }
 
 export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDrawerProps) {
+  const origin = { from: "scorecard", search: useLocation().search };
   const open = record !== null;
   const detailQuery = useQuery({
     queryKey: ["pm", "scorecard", "record", record?.kind, record?.record_id],
@@ -99,6 +100,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
                 <dd className="mt-0.5 font-medium">
                   <Link
                     to={`/pm/line-managers/${resolved.line_manager_id}`}
+                    state={origin}
                     className="text-primary hover:underline"
                   >
                     {resolved.line_manager_name}

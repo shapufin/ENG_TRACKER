@@ -141,7 +141,7 @@ class PmAssignmentViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
-        """Remove a pairing entered by mistake (starts today or later)."""
+        """Remove a pairing entered by mistake (starts after today)."""
         try:
             cancel_pm_assignment(self.get_object(), actor=request.user, request=request)
         except DjangoValidationError as exc:

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Download, Users } from "lucide-react";
+import { ArrowRight, Download, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -18,45 +18,19 @@ import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
   buildLineManagersCsv,
   getInitials,
-  shiftIsoDate,
+  pmSlaStateOf,
   triggerCsvDownload,
 } from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
 import { leaveService } from "@/services/leaveService";
-import { pmWorkspaceService, type PmLineManagerSummary } from "@/services/pmWorkspaceService";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { PmDecisionTable } from "./PmDecisionTable";
+import { PmSlaPill } from "./PmSlaPill";
+import { usePmPendingOverlaps } from "./usePmPendingOverlaps";
+import { usePmSla } from "./usePmSla";
 import { PmWorkspaceHeader } from "./PmWorkspaceHeader";
 
 type ManagerFilter = "all" | "breached" | "near_sla" | "healthy";
-
-function slaStatusOf(lm: PmLineManagerSummary): "breached" | "near_sla" | "healthy" {
-  return lm.sla_status ?? "healthy";
-}
-
-function SlaPill({ status }: { status: "breached" | "near_sla" | "healthy" }) {
-  if (status === "breached") {
-    return (
-      <span className="border-tone-danger-border bg-tone-danger-surface text-tone-danger-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-        Breached
-      </span>
-    );
-  }
-  if (status === "near_sla") {
-    return (
-      <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-        <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-        Near SLA
-      </span>
-    );
-  }
-  return (
-    <span className="border-tone-success-border bg-tone-success-surface text-tone-success-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-      <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-      Healthy
-    </span>
-  );
-}
 
 export const PmLineManagersPage: React.FC = () => {
   const [search, setSearch] = useState("");
@@ -78,46 +52,29 @@ export const PmLineManagersPage: React.FC = () => {
   const pendingRequests = useMemo(() => pendingQuery.data?.results ?? [], [pendingQuery.data]);
   const pendingTotal = pendingQuery.data?.count ?? pendingRequests.length;
 
-  // Compute overlap lookup window covering every listed pending LM request (capped <= 400 days).
-  const overlapWindow = useMemo(() => {
-    if (pendingRequests.length === 0) {
-      return { from: todayIso, to: shiftIsoDate(todayIso, 30) };
-    }
-    let minStart = pendingRequests[0].start_date;
-    let maxEnd = pendingRequests[0].end_date;
-    for (const req of pendingRequests) {
-      if (req.start_date < minStart) minStart = req.start_date;
-      if (req.end_date > maxEnd) maxEnd = req.end_date;
-    }
-    const maxAllowedEnd = shiftIsoDate(minStart, 399);
-    return { from: minStart, to: maxEnd > maxAllowedEnd ? maxAllowedEnd : maxEnd };
-  }, [pendingRequests, todayIso]);
-
-  const leaveWindowQuery = useQuery({
-    queryKey: ["pm", "workspace", "leave", overlapWindow],
-    queryFn: () => pmWorkspaceService.getLeaveWindow(overlapWindow),
-    enabled: pendingRequests.length > 0,
-  });
+  const overlaps = usePmPendingOverlaps(pendingRequests);
+  const { slaById, isLoading: slaLoading } = usePmSla();
 
   const counts = useMemo(
     () => ({
       all: lineManagers.length,
-      breached: lineManagers.filter((lm) => slaStatusOf(lm) === "breached").length,
-      near_sla: lineManagers.filter((lm) => slaStatusOf(lm) === "near_sla").length,
-      healthy: lineManagers.filter((lm) => slaStatusOf(lm) === "healthy").length,
+      breached: lineManagers.filter((lm) => pmSlaStateOf(slaById.get(lm.id)) === "breached").length,
+      near_sla: lineManagers.filter((lm) => pmSlaStateOf(slaById.get(lm.id)) === "near_sla").length,
+      healthy: lineManagers.filter((lm) => pmSlaStateOf(slaById.get(lm.id)) === "healthy").length,
     }),
-    [lineManagers]
+    [lineManagers, slaById]
   );
 
   const filteredManagers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return lineManagers.filter((lm) => {
-      if (filter !== "all" && slaStatusOf(lm) !== filter) return false;
+      if (!slaLoading && filter !== "all" && pmSlaStateOf(slaById.get(lm.id)) !== filter)
+        return false;
       if (!q) return true;
       const haystack = [lm.name, lm.team_name ?? "", ...lm.clients].join(" ").toLowerCase();
       return haystack.includes(q);
     });
-  }, [filter, lineManagers, search]);
+  }, [filter, lineManagers, search, slaById, slaLoading]);
 
   return (
     <div className="space-y-6">
@@ -131,11 +88,7 @@ export const PmLineManagersPage: React.FC = () => {
         requests={pendingRequests}
         totalCount={pendingTotal}
         lineManagers={lineManagers}
-        windowRows={leaveWindowQuery.data?.results ?? []}
-        overlapWindow={leaveWindowQuery.data}
-        overlapStatus={
-          leaveWindowQuery.isError ? "error" : leaveWindowQuery.isPending ? "loading" : "ready"
-        }
+        {...overlaps}
         todayIso={todayIso}
         isLoading={pendingQuery.isLoading}
         isError={pendingQuery.isError}
@@ -174,20 +127,22 @@ export const PmLineManagersPage: React.FC = () => {
               onChange={setFilter}
               options={[
                 { value: "all", label: `All (${counts.all})` },
-                { value: "breached", label: `Breached (${counts.breached})` },
-                { value: "near_sla", label: `Near SLA (${counts.near_sla})` },
-                { value: "healthy", label: `Healthy (${counts.healthy})` },
+                { value: "breached", label: `Breached (${slaLoading ? "…" : counts.breached})` },
+                { value: "near_sla", label: `Near SLA (${slaLoading ? "…" : counts.near_sla})` },
+                { value: "healthy", label: `Healthy (${slaLoading ? "…" : counts.healthy})` },
               ]}
             />
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={lmQuery.isLoading || lmQuery.isError || filteredManagers.length === 0}
+              disabled={
+                lmQuery.isLoading || lmQuery.isError || slaLoading || filteredManagers.length === 0
+              }
               onClick={() =>
                 triggerCsvDownload(
                   `pm-line-managers-${todayIso}.csv`,
-                  buildLineManagersCsv(filteredManagers)
+                  buildLineManagersCsv(filteredManagers, slaById)
                 )
               }
             >
@@ -246,7 +201,7 @@ export const PmLineManagersPage: React.FC = () => {
                   <tr className={TABLE_HEAD_ROW_CLASS}>
                     <th className={TABLE_HEAD_CELL_CLASS}>Line Manager &amp; team</th>
                     <th className={TABLE_HEAD_CELL_CLASS}>SLA status</th>
-                    <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Team queue</th>
+                    <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Queue</th>
                     <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Waiting on you</th>
                     <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Away today</th>
                     <th className={cn(TABLE_HEAD_CELL_CLASS, "hidden lg:table-cell")}>Clients</th>
@@ -255,7 +210,7 @@ export const PmLineManagersPage: React.FC = () => {
                 </thead>
                 <tbody className={TABLE_BODY_DIVIDER_CLASS}>
                   {filteredManagers.map((lm) => {
-                    const status = slaStatusOf(lm);
+                    const status = pmSlaStateOf(slaById.get(lm.id));
                     const teamQueueCount = lm.team_queue_count ?? 0;
                     return (
                       <tr key={lm.id} className={TABLE_ROW_HOVER_CLASS}>
@@ -282,19 +237,10 @@ export const PmLineManagersPage: React.FC = () => {
                           </div>
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
-                          <SlaPill status={status} />
+                          <PmSlaPill status={status} loading={slaLoading} />
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
-                          <span
-                            className={cn(
-                              "font-mono text-xs font-semibold tabular-nums",
-                              status === "breached"
-                                ? "text-tone-danger-text"
-                                : status === "near_sla"
-                                  ? "text-tone-warning-text"
-                                  : "text-foreground"
-                            )}
-                          >
+                          <span className="text-foreground font-mono text-xs font-semibold tabular-nums">
                             {teamQueueCount}
                           </span>
                         </td>
@@ -346,7 +292,7 @@ export const PmLineManagersPage: React.FC = () => {
 
             <div className="divide-border/50 divide-y md:hidden">
               {filteredManagers.map((lm) => {
-                const status = slaStatusOf(lm);
+                const status = pmSlaStateOf(slaById.get(lm.id));
                 return (
                   <div key={lm.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
@@ -362,11 +308,11 @@ export const PmLineManagersPage: React.FC = () => {
                           {lm.team_size === 1 ? "" : "s"}
                         </p>
                       </div>
-                      <SlaPill status={status} />
+                      <PmSlaPill status={status} loading={slaLoading} />
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-xs">
                       <div>
-                        <span className="text-muted-foreground block">Team queue</span>
+                        <span className="text-muted-foreground block">Queue</span>
                         <span className="text-foreground font-mono font-medium tabular-nums">
                           {lm.team_queue_count ?? 0}
                         </span>

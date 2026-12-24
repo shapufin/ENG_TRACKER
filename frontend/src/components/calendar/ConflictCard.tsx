@@ -76,6 +76,7 @@ export const ConflictCard: React.FC<ConflictCardProps> = ({ conflict }) => (
                           vacation: "Vacation",
                           sick: "Sick Leave",
                           recovery_holiday: "Recovery Holiday",
+                          leave: "Leave",
                         } as const
                       )[user.type]
                     }

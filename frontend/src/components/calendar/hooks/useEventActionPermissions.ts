@@ -19,8 +19,9 @@ export const useEventActionPermissions = ({
 
   return {
     showEdit: isOwnRecord && !isHoliday && event.type !== "standby",
-    showDelete: (isOwnRecord && !isHoliday) || (isTL && !isHoliday),
-    showApprovalActions: isTL && !isOwnRecord && !isHoliday && !isSick && isPending,
+    showDelete: (isOwnRecord || isTL) && !isHoliday && event.type !== "leave",
+    showApprovalActions:
+      isTL && !isOwnRecord && !isHoliday && !isSick && event.type !== "leave" && isPending,
     showNoActionsMessage: !isOwnRecord && !isTL && !isHoliday && !isSick,
     isHoliday,
     isSick,

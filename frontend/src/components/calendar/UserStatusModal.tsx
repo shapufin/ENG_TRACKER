@@ -309,7 +309,9 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                                         ? "danger"
                                         : entry.type === "recovery_holiday"
                                           ? "info"
-                                          : "accent"
+                                          : entry.type === "leave"
+                                            ? "neutral"
+                                            : "accent"
                                     ]
                                   )}
                                   aria-hidden="true"
@@ -319,7 +321,9 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                                     ? "Sick leave"
                                     : entry.type === "recovery_holiday"
                                       ? "Recovery Holiday"
-                                      : "Vacation"}
+                                      : entry.type === "leave"
+                                        ? "Leave"
+                                        : "Vacation"}
                                 </span>
                                 {entry.days !== null && (
                                   <span className="text-muted-foreground font-mono text-xs">

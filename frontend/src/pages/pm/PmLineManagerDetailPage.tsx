@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -55,12 +55,19 @@ import { PmOvertimeStandbyTab } from "./PmOvertimeStandbyTab";
 import { PmSkillsTab } from "./PmSkillsTab";
 import { PmSlaChartCard } from "./PmSlaChartCard";
 import { loadLatestSharedNote } from "./pmLatestSharedNote";
+import { usePmPendingOverlaps } from "./usePmPendingOverlaps";
 
 export function PmLineManagerDetailPage() {
   const { managerId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const fromAvailability = (location.state as { from?: string } | null)?.from === "availability";
+  const origin = location.state as { from?: string; search?: string } | null;
+  const back =
+    origin?.from === "availability"
+      ? { to: "/pm/team-availability", label: "Back to Team availability" }
+      : origin?.from === "scorecard"
+        ? { to: `/pm/scorecard${origin.search ?? ""}`, label: "Back to PM Scorecard" }
+        : { to: "/pm/line-managers", label: "All Line Managers" };
   const id = Number(managerId);
   const validId = Number.isSafeInteger(id) && id > 0;
   const [tab, setTab] = useState("team");
@@ -177,6 +184,19 @@ export function PmLineManagerDetailPage() {
           .includes(search))
     );
   });
+  const pendingRequests = useMemo(
+    () =>
+      (pending.data?.results ?? []).filter((row) => row.user === id && row.status === "pending"),
+    [pending.data, id]
+  );
+  const overlaps = usePmPendingOverlaps(pendingRequests, tab === "leave");
+  const teamError = (
+    <ErrorCard
+      title="Team unavailable"
+      message="This team could not be loaded."
+      onRetry={() => void team.refetch()}
+    />
+  );
   const balanceFor = (userId: number) =>
     userId === id
       ? (manager?.balance ?? null)
@@ -187,11 +207,11 @@ export function PmLineManagerDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to={fromAvailability ? "/pm/team-availability" : "/pm/line-managers"}
+            to={back.to}
             className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            {fromAvailability ? "Back to Team availability" : "All Line Managers"}
+            {back.label}
           </Link>
           {manager && (
             <>
@@ -319,7 +339,7 @@ export function PmLineManagerDetailPage() {
                 </div>
               </div>
               <Link
-                to="/pm/scorecard"
+                to={`/pm/scorecard?tab=records&manager=${id}`}
                 className="text-primary inline-flex shrink-0 items-center gap-1 text-xs font-medium hover:underline"
               >
                 See all records in PM Scorecard
@@ -332,12 +352,6 @@ export function PmLineManagerDetailPage() {
             <p role="status" aria-busy="true">
               Loading team…
             </p>
-          ) : team.isError ? (
-            <ErrorCard
-              title="Team unavailable"
-              message="This team could not be loaded."
-              onRetry={() => void team.refetch()}
-            />
           ) : (
             <Tabs
               value={tab}
@@ -349,9 +363,11 @@ export function PmLineManagerDetailPage() {
                 <TabsTrigger value="team" className="gap-1.5">
                   <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Team</span>
-                  <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-                    {teamMembers.length}
-                  </Badge>
+                  {!team.isError && (
+                    <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+                      {teamMembers.length}
+                    </Badge>
+                  )}
                 </TabsTrigger>
                 <TabsTrigger value="leave" className="gap-1.5">
                   <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -372,155 +388,164 @@ export function PmLineManagerDetailPage() {
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="team">
-                <section
-                  aria-label="Team members"
-                  className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
-                >
-                  <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <SearchField
-                        value={teamSearch}
-                        onChange={setTeamSearch}
-                        placeholder="Search employee, role, client..."
-                        aria-label="Search team members"
-                        className="w-64 max-w-full"
-                      />
-                      <Select value={teamStatusFilter} onValueChange={setTeamStatusFilter}>
-                        <SelectTrigger aria-label="Filter team status" className="w-36 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All statuses</SelectItem>
-                          <SelectItem value="working">Working</SelectItem>
-                          <SelectItem value="on_leave">On leave</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {teamSeniorities.length > 0 && (
-                        <Select value={teamSeniorityFilter} onValueChange={setTeamSeniorityFilter}>
-                          <SelectTrigger
-                            aria-label="Filter team seniority"
-                            className="w-36 text-xs"
-                          >
+                {team.isError ? (
+                  teamError
+                ) : (
+                  <section
+                    aria-label="Team members"
+                    className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+                  >
+                    <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SearchField
+                          value={teamSearch}
+                          onChange={setTeamSearch}
+                          placeholder="Search employee, role, client..."
+                          aria-label="Search team members"
+                          className="w-64 max-w-full"
+                        />
+                        <Select value={teamStatusFilter} onValueChange={setTeamStatusFilter}>
+                          <SelectTrigger aria-label="Filter team status" className="w-36 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="all">All seniority</SelectItem>
-                            {teamSeniorities.map((level) => (
-                              <SelectItem key={level} value={level}>
-                                {level}
-                              </SelectItem>
-                            ))}
+                            <SelectItem value="all">All statuses</SelectItem>
+                            <SelectItem value="working">Working</SelectItem>
+                            <SelectItem value="on_leave">On leave</SelectItem>
                           </SelectContent>
                         </Select>
-                      )}
+                        {teamSeniorities.length > 0 && (
+                          <Select
+                            value={teamSeniorityFilter}
+                            onValueChange={setTeamSeniorityFilter}
+                          >
+                            <SelectTrigger
+                              aria-label="Filter team seniority"
+                              className="w-36 text-xs"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">All seniority</SelectItem>
+                              {teamSeniorities.map((level) => (
+                                <SelectItem key={level} value={level}>
+                                  {level}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
+                      <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
+                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Read-only roster
+                      </span>
                     </div>
-                    <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      Read-only roster
-                    </span>
-                  </div>
 
-                  {filteredTeam.length ? (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className={TABLE_HEAD_ROW_CLASS}>
-                            <th className={TABLE_HEAD_CELL_CLASS}>Employee</th>
-                            <th className={TABLE_HEAD_CELL_CLASS}>Team</th>
-                            <th className={TABLE_HEAD_CELL_CLASS}>Clients</th>
-                            <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
-                            <th className={TABLE_HEAD_CELL_CLASS}>
-                              <span className="sr-only">View</span>
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                          {filteredTeam.map((member) => (
-                            <tr key={member.id} className={TABLE_ROW_HOVER_CLASS}>
-                              <td className={TABLE_BODY_CELL_CLASS}>
-                                <div className="flex items-center gap-2.5">
-                                  <span
-                                    aria-hidden="true"
-                                    className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                                  >
-                                    {getInitials(member.name)}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-foreground truncate font-medium">
-                                      {member.name}
-                                    </p>
-                                    <p className="text-muted-foreground truncate text-xs">
-                                      {[
-                                        member.techs.slice(0, 2).join(", ") || null,
-                                        member.seniority,
-                                      ]
-                                        .filter(Boolean)
-                                        .join(" · ") || "Team member"}
-                                    </p>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className={TABLE_BODY_CELL_CLASS}>
-                                <span className="text-foreground text-xs whitespace-nowrap">
-                                  {member.team_name ?? manager.team_name ?? "—"}
-                                </span>
-                              </td>
-                              <td className={TABLE_BODY_CELL_CLASS}>
-                                {member.clients.length === 0 ? (
-                                  <span className="text-muted-foreground text-xs">No clients</span>
-                                ) : (
-                                  <div className="flex flex-wrap items-center gap-1">
-                                    {member.clients.slice(0, 2).map((client) => (
-                                      <Badge
-                                        key={client}
-                                        variant="outline"
-                                        className="text-xs font-normal"
-                                      >
-                                        {client}
-                                      </Badge>
-                                    ))}
-                                    {member.clients.length > 2 && (
-                                      <Badge
-                                        variant="secondary"
-                                        className="font-mono text-xs tabular-nums"
-                                      >
-                                        +{member.clients.length - 2}
-                                      </Badge>
-                                    )}
-                                  </div>
-                                )}
-                              </td>
-                              <td className={TABLE_BODY_CELL_CLASS}>
-                                {member.on_leave_today ? (
-                                  <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-                                    On leave
-                                  </span>
-                                ) : (
-                                  <span className="border-tone-success-border bg-tone-success-surface text-tone-success-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-                                    Working
-                                  </span>
-                                )}
-                              </td>
-                              <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
-                                <PmEmployeeDrawer
-                                  member={member}
-                                  today={today}
-                                  triggerLabel="View"
-                                />
-                              </td>
+                    {filteredTeam.length ? (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className={TABLE_HEAD_ROW_CLASS}>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Employee</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Team</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Clients</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
+                              <th className={TABLE_HEAD_CELL_CLASS}>
+                                <span className="sr-only">View</span>
+                              </th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground p-8 text-center text-sm">
-                      {teamMembers.length === 0
-                        ? "No team members are currently in scope."
-                        : "No team members match your filter."}
-                    </p>
-                  )}
-                </section>
+                          </thead>
+                          <tbody className={TABLE_BODY_DIVIDER_CLASS}>
+                            {filteredTeam.map((member) => (
+                              <tr key={member.id} className={TABLE_ROW_HOVER_CLASS}>
+                                <td className={TABLE_BODY_CELL_CLASS}>
+                                  <div className="flex items-center gap-2.5">
+                                    <span
+                                      aria-hidden="true"
+                                      className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                                    >
+                                      {getInitials(member.name)}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="text-foreground truncate font-medium">
+                                        {member.name}
+                                      </p>
+                                      <p className="text-muted-foreground truncate text-xs">
+                                        {[
+                                          member.techs.slice(0, 2).join(", ") || null,
+                                          member.seniority,
+                                        ]
+                                          .filter(Boolean)
+                                          .join(" · ") || "Team member"}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className={TABLE_BODY_CELL_CLASS}>
+                                  <span className="text-foreground text-xs whitespace-nowrap">
+                                    {member.team_name ?? manager.team_name ?? "—"}
+                                  </span>
+                                </td>
+                                <td className={TABLE_BODY_CELL_CLASS}>
+                                  {member.clients.length === 0 ? (
+                                    <span className="text-muted-foreground text-xs">
+                                      No clients
+                                    </span>
+                                  ) : (
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      {member.clients.slice(0, 2).map((client) => (
+                                        <Badge
+                                          key={client}
+                                          variant="outline"
+                                          className="text-xs font-normal"
+                                        >
+                                          {client}
+                                        </Badge>
+                                      ))}
+                                      {member.clients.length > 2 && (
+                                        <Badge
+                                          variant="secondary"
+                                          className="font-mono text-xs tabular-nums"
+                                        >
+                                          +{member.clients.length - 2}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className={TABLE_BODY_CELL_CLASS}>
+                                  {member.on_leave_today ? (
+                                    <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+                                      On leave
+                                    </span>
+                                  ) : (
+                                    <span className="border-tone-success-border bg-tone-success-surface text-tone-success-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+                                      Working
+                                    </span>
+                                  )}
+                                </td>
+                                <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
+                                  <PmEmployeeDrawer
+                                    member={member}
+                                    today={today}
+                                    triggerLabel="View"
+                                  />
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground p-8 text-center text-sm">
+                        {teamMembers.length === 0
+                          ? "No team members are currently in scope."
+                          : "No team members match your filter."}
+                      </p>
+                    )}
+                  </section>
+                )}
               </TabsContent>
               <TabsContent value="overtime">
                 <PmOvertimeStandbyTab
@@ -531,7 +556,11 @@ export function PmLineManagerDetailPage() {
                 />
               </TabsContent>
               <TabsContent value="skills">
-                <PmSkillsTab managerId={manager.id} teamMembers={teamMembers} today={today} />
+                {team.isError ? (
+                  teamError
+                ) : (
+                  <PmSkillsTab managerId={manager.id} teamMembers={teamMembers} today={today} />
+                )}
               </TabsContent>
               <TabsContent value="leave" className="mt-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -563,14 +592,10 @@ export function PmLineManagerDetailPage() {
                   </div>
                 </div>
                 <PmDecisionTable
-                  requests={(pending.data?.results ?? []).filter(
-                    (row) => row.user === id && row.status === "pending"
-                  )}
+                  requests={pendingRequests}
                   totalCount={pending.data?.count ?? 0}
                   lineManagers={manager ? [manager] : []}
-                  windowRows={leave.data?.results ?? []}
-                  overlapWindow={leave.data}
-                  overlapStatus={leave.isError ? "error" : leave.isPending ? "loading" : "ready"}
+                  {...overlaps}
                   todayIso={today}
                   isLoading={pending.isLoading}
                   isError={pending.isError}

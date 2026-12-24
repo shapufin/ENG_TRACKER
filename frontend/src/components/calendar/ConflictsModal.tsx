@@ -11,7 +11,7 @@ export interface ConflictEntry {
   users: Array<{
     id: number;
     name: string;
-    type: "vacation" | "sick" | "recovery_holiday";
+    type: "vacation" | "sick" | "recovery_holiday" | "leave";
     status: "pending" | "approved" | "rejected";
   }>;
 }

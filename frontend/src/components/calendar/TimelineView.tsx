@@ -32,6 +32,7 @@ const EVENT_STYLE = {
   },
   sick: { cell: "bg-tone-danger-surface text-tone-danger-text", letter: "S", tone: "danger" },
   recovery_holiday: { cell: "bg-tone-info-surface text-tone-info-text", letter: "R", tone: "info" },
+  leave: { cell: "bg-tone-neutral-surface text-tone-neutral-text", letter: "L", tone: "neutral" },
   standby: {
     cell: "bg-tone-warning-surface text-tone-warning-text",
     letter: "SB",
@@ -117,7 +118,10 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           </p>
         </div>
         <ul className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
-          {LEGEND.map((item) => (
+          {(events.some((event) => event.type === "leave")
+            ? [...LEGEND, { label: "Leave", ...EVENT_STYLE.leave }]
+            : LEGEND
+          ).map((item) => (
             <li key={item.label} className="flex items-center gap-1.5">
               <span className={cn("h-2 w-2 rounded-full", toneFillClass[item.tone])} />
               <span>{item.label}</span>
