@@ -667,6 +667,10 @@ class HRReadOnlyMixin:
 class WorkspaceFilterMixin:
     """Reusable workspace_id filtering logic shared across mixins."""
 
+    def _is_peer_read_action(self):
+        """Only reads may widen to workspace peers; a write must never reach their rows."""
+        return getattr(self, 'action', None) in {'list', 'retrieve'}
+
     def _apply_workspace_filter(self, queryset):
         """Apply workspace_ids filter if present. Returns filtered queryset."""
         user_ids = self._get_workspace_user_ids()
@@ -811,17 +815,18 @@ class WorkspaceFilterMixin:
 
     def filter_for_regular_user(self, queryset, user):
         """Filter queryset for regular users.
-        Shows only their own data unless workspace_ids is provided,
-        in which case it shows all users in those workspaces.
+        Shows only their own data, except that list/retrieve with workspace_ids
+        show all users in those workspaces.
         """
         # If workspace_ids is provided, we allow seeing others in those workspaces
         # (provided the user has access to the workspaces, which _apply_workspace_filter handles)
-        if self.request.query_params.get('workspace_ids'):
+        if self.request.query_params.get('workspace_ids') and self._is_peer_read_action():
             return self._apply_workspace_filter(queryset)
 
         if hasattr(queryset.model, 'user'):
             queryset = queryset.filter(user=user)
-        return self._apply_workspace_filter(queryset)
+        # A write is own rows only; a workspace filter must not hide them either.
+        return self._apply_workspace_filter(queryset) if self._is_peer_read_action() else queryset
 
 
 
@@ -876,7 +881,7 @@ class PersonalOnlyFilterMixin(WorkspaceFilterMixin):
 
     def _peers_visible_in_calendar(self):
         calendar = self.request.query_params.get('calendar', '').lower() in {'1', 'true', 'yes'}
-        return bool(self.calendar_peer_visible and calendar)
+        return bool(self.calendar_peer_visible and calendar and self._is_peer_read_action())
 
     def _staff_can_view_all(self, user):
         """Return True if staff/HR are allowed to see all records for this viewset."""
