@@ -30,6 +30,7 @@ import type { HbprLeaderRow } from "../../types/tlScorecard";
 import { avatarSeed } from "../avatarSeed";
 import { formatDate, HBPR_RESOURCE_ICONS, HBPR_RESOURCE_NOUNS } from "./hbprMeta";
 import { toneTextClass } from "@/components/ui/tone";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 import { hbprRecordState } from "./hbprRecordState";
 import { HbprRecordsCsvButton } from "./HbprRecordsCsvButton";
 import { StateBadge } from "../records/StateBadge";
@@ -354,16 +355,18 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
             </div>
           ) : (
             <GlassCard animateOnMount={false} className="overflow-hidden p-0">
-              <div className="border-line-subtle flex items-center justify-between gap-3 border-b px-5 py-3.5">
-                <h2 className="text-foreground flex items-center gap-2 text-sm font-bold">
-                  {cardTitle}
-                  <span
-                    className="bg-tone-success-text h-1.5 w-1.5 rounded-full"
-                    aria-hidden="true"
-                  />
-                </h2>
-                <span className="text-muted-foreground text-xs">{rangeLabel}</span>
-              </div>
+              <CardHeaderBand
+                title={
+                  <>
+                    {cardTitle}
+                    <span
+                      className="bg-tone-success-text h-1.5 w-1.5 rounded-full"
+                      aria-hidden="true"
+                    />
+                  </>
+                }
+                actions={<span className="text-muted-foreground text-xs">{rangeLabel}</span>}
+              />
               <DataTable
                 embedded
                 columns={columns}

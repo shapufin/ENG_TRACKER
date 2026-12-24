@@ -5,6 +5,7 @@ import { CalendarDays, HeartPulse, Plane, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toneSurfaceClass, toneTextClass } from "@/components/ui/tone";
 import type { LeaveBalance, User as UserType, PublicHoliday } from "@/types";
+import { SegmentedBar } from "@/components/ui/progress";
 import type { CalendarEvent } from "./types";
 import { UserAvatar } from "./UserAvatar";
 import { StatCard } from "./StatCard";
@@ -184,24 +185,27 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                             {remainingPct}% left
                           </span>
                         </div>
-                        <div
-                          role="img"
-                          aria-label={`Vacation balance: ${formatCompactDays(remainingDays)} of ${formatCompactDays(totalDays)} days remaining to date`}
-                          className="border-line-subtle bg-surface-sunken mt-3 flex h-2 w-full overflow-hidden rounded-full border"
-                        >
-                          <div
-                            className="bg-success h-full"
-                            style={{ width: `${barShare(remainingDays)}%` }}
-                          />
-                          <div
-                            className="bg-warning h-full"
-                            style={{ width: `${barShare(pendingDays)}%` }}
-                          />
-                          <div
-                            className="bg-destructive h-full"
-                            style={{ width: `${barShare(usedDays)}%` }}
-                          />
-                        </div>
+                        <SegmentedBar
+                          label={`Vacation balance: ${formatCompactDays(remainingDays)} of ${formatCompactDays(totalDays)} days remaining to date`}
+                          className="border-line-subtle bg-surface-sunken mt-3 h-2 border"
+                          segments={[
+                            {
+                              key: "remaining",
+                              value: barShare(remainingDays),
+                              className: "bg-success",
+                            },
+                            {
+                              key: "pending",
+                              value: barShare(pendingDays),
+                              className: "bg-warning",
+                            },
+                            {
+                              key: "used",
+                              value: barShare(usedDays),
+                              className: "bg-destructive",
+                            },
+                          ]}
+                        />
                         <div className="text-muted-foreground mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                           <span className="inline-flex items-center gap-1.5">
                             <span

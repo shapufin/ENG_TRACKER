@@ -44,6 +44,7 @@ import {
   type PmGovernanceRecord,
   type PmScorecardLineManagerRow,
 } from "@/services/pmScorecardService";
+import { CardFooterBand, CardHeaderBand } from "@/components/ui/CardBands";
 import { PM_SCORECARD_STATUS_OPTIONS, type PeriodPreset } from "./pmScorecardFilters";
 
 interface PmScorecardRecordsProps {
@@ -301,26 +302,22 @@ export function PmScorecardRecords({
         aria-label="Governance records"
         className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
       >
-        <div className="border-border/70 flex items-center justify-between gap-2 border-b px-4 py-3 sm:px-5">
-          <div>
-            <h2 className="text-foreground text-sm font-semibold">
-              Governance records &amp; shared notes
-            </h2>
-            <p className="text-muted-foreground text-xs">
-              Shared summaries and notes for you only; private notes are never shown.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="control-icon-sm"
-            aria-label="Refresh records"
-            disabled={isLoading}
-            onClick={onRetry}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-        </div>
+        <CardHeaderBand
+          title="Governance records & shared notes"
+          description="Shared summaries and notes for you only; private notes are never shown."
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              size="control-icon-sm"
+              aria-label="Refresh records"
+              disabled={isLoading}
+              onClick={onRetry}
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          }
+        />
         {isLoading ? (
           <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading records">
             {[0, 1, 2].map((i) => (
@@ -478,7 +475,7 @@ export function PmScorecardRecords({
               })}
             </div>
 
-            <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5">
+            <CardFooterBand>
               <span className="text-muted-foreground font-mono tabular-nums">
                 Showing {startRow}–{endRow} of {totalCount} · Page {page} of {totalPages}
               </span>
@@ -504,7 +501,7 @@ export function PmScorecardRecords({
                   <ChevronRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </div>
-            </div>
+            </CardFooterBand>
           </>
         )}
       </section>

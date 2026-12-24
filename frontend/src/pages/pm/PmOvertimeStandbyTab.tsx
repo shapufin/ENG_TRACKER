@@ -46,6 +46,7 @@ import {
   type PmOvertimeStandbyEntry,
   type PmOvertimeStandbyMemberRollup,
 } from "@/services/pmWorkspaceService";
+import { SegmentedBar } from "@/components/ui/progress";
 import { PmOvertimeStandbyDrawer } from "./PmOvertimeStandbyDrawer";
 
 interface PmOvertimeStandbyTabProps {
@@ -577,17 +578,16 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-2.5">
-                            <div
-                              aria-hidden="true"
-                              className="bg-muted h-1 w-20 overflow-hidden rounded-full"
-                            >
-                              <div
-                                className="bg-primary h-full rounded-full"
-                                style={{
-                                  width: `${Math.min(100, (totals.approved_overtime_hours / maxOt) * 100)}%`,
-                                }}
-                              />
-                            </div>
+                            <SegmentedBar
+                              className="h-1 w-20"
+                              segments={[
+                                {
+                                  key: "approved",
+                                  value: (totals.approved_overtime_hours / maxOt) * 100,
+                                  className: "bg-primary rounded-full",
+                                },
+                              ]}
+                            />
                             <span className="text-foreground font-mono text-xs tabular-nums">
                               {totals.approved_overtime_hours.toFixed(1)}h
                             </span>
@@ -596,17 +596,16 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                         </td>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-2.5">
-                            <div
-                              aria-hidden="true"
-                              className="bg-muted h-1 w-20 overflow-hidden rounded-full"
-                            >
-                              <div
-                                className={cn(toneFillClass.neutral, "h-full rounded-full")}
-                                style={{
-                                  width: `${Math.min(100, (totals.approved_standby_hours / maxSb) * 100)}%`,
-                                }}
-                              />
-                            </div>
+                            <SegmentedBar
+                              className="h-1 w-20"
+                              segments={[
+                                {
+                                  key: "approved",
+                                  value: (totals.approved_standby_hours / maxSb) * 100,
+                                  className: cn(toneFillClass.neutral, "rounded-full"),
+                                },
+                              ]}
+                            />
                             <span className="text-foreground font-mono text-xs tabular-nums">
                               {totals.approved_standby_hours.toFixed(1)}h
                             </span>

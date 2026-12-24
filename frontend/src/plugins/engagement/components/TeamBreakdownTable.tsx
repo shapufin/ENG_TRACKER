@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/badge";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 import { ArrowRightLeft, CalendarDays, HeartHandshake, UserMinus, Users2 } from "lucide-react";
 import type { EngagementTeamBreakdownRow } from "../types/engagement";
 
@@ -191,10 +192,11 @@ export const TeamBreakdownTable: React.FC<TeamBreakdownTableProps> = ({ rows }) 
 
   return (
     <GlassCard className="overflow-hidden" delay={0}>
-      <div className="border-border/60 flex items-center justify-between border-b px-4 py-3">
-        <h3 className="text-sm font-semibold tracking-tight">Engagement by team</h3>
-        <p className="text-muted-foreground text-xs">{rows.length} team(s)</p>
-      </div>
+      <CardHeaderBand
+        as="h3"
+        title="Engagement by team"
+        actions={<p className="text-muted-foreground text-xs">{rows.length} team(s)</p>}
+      />
       <DataTable
         embedded
         columns={columns}

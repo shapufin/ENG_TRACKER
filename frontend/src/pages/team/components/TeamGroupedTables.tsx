@@ -13,6 +13,7 @@ import { pendingIdsOf } from "@/lib/standbyDayGroups";
 import type { GroupableRow, MonthlyTableSection } from "./TeamMonthTable";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
+import { CardFooterBand } from "@/components/ui/CardBands";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 
 export type { MonthlyTableSection } from "./TeamMonthTable";
@@ -256,9 +257,9 @@ export const TeamGroupedTables = <T extends GroupableRow>({
           {...expandProps}
         />
         {footer && (
-          <div className="border-border/60 bg-muted/30 border-t px-4 py-2">
+          <CardFooterBand>
             <div className={footerClass}>{footer}</div>
-          </div>
+          </CardFooterBand>
         )}
       </GlassCard>
     );
@@ -280,9 +281,9 @@ export const TeamGroupedTables = <T extends GroupableRow>({
           {...selectionProps}
         />
         {footer && (
-          <div className="border-border/60 bg-muted/30 border-t px-4 py-2">
+          <CardFooterBand>
             <div className={footerClass}>{footer}</div>
-          </div>
+          </CardFooterBand>
         )}
       </GlassCard>
     );
@@ -302,9 +303,9 @@ export const TeamGroupedTables = <T extends GroupableRow>({
         {...expandProps}
       />
       {footer && (
-        <div className="border-border/60 bg-muted/30 border-t px-4 py-2">
+        <CardFooterBand>
           <div className={footerClass}>{footer}</div>
-        </div>
+        </CardFooterBand>
       )}
     </GlassCard>
   );

@@ -1,16 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  Download,
-  Info,
-  RotateCcw,
-  UserX,
-} from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, Download, Info, RotateCcw, UserX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -47,6 +38,7 @@ import {
   type PmLineManagerSummary,
   type PmWorkspaceLeaveRow,
 } from "@/services/pmWorkspaceService";
+import { DrillLink } from "@/components/ui/DrillLink";
 import { PmWorkspaceHeader } from "./PmWorkspaceHeader";
 import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
 
@@ -598,14 +590,9 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <Link
-                      to={`/pm/line-managers/${lm.id}`}
-                      state={{ from: "availability" }}
-                      className="text-primary inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap hover:underline"
-                    >
+                    <DrillLink to={`/pm/line-managers/${lm.id}`} state={{ from: "availability" }}>
                       Open Line Manager
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    </Link>
+                    </DrillLink>
                   </div>
                   {lmRosterError && (
                     <div className="border-border/60 border-b p-3">

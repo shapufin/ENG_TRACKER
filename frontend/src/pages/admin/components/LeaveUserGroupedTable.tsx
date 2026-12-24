@@ -9,6 +9,7 @@ import { AlertTriangle, Calendar, Clock } from "lucide-react";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import type { AdminLeaveUserSummary } from "@/types";
+import { SegmentedBar } from "@/components/ui/progress";
 import type { SelectedUserTarget } from "./UserLeaveRequestsModal";
 import { LEAVE_REQUESTS_PAGE_SIZE } from "../hooks/useLeaveRequestsServerData";
 
@@ -262,12 +263,16 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
                   </TooltipProvider>
                 )}
               </div>
-              <div className="bg-muted mt-1 h-1 w-full overflow-hidden rounded-full">
-                <div
-                  style={{ width: `${Math.round(remainingRatio * 100)}%` }}
-                  className={cn("h-full rounded-full", toneFillClass[tone])}
-                />
-              </div>
+              <SegmentedBar
+                className="mt-1 h-1"
+                segments={[
+                  {
+                    key: "remaining",
+                    value: Math.round(remainingRatio * 100),
+                    className: cn("rounded-full", toneFillClass[tone]),
+                  },
+                ]}
+              />
             </div>
           );
         },

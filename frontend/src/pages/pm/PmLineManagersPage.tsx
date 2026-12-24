@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Download, Users } from "lucide-react";
+import { Download, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -24,6 +24,8 @@ import {
 import { cn } from "@/lib/utils";
 import { leaveService } from "@/services/leaveService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
+import { CardHeaderBand } from "@/components/ui/CardBands";
+import { DrillLink } from "@/components/ui/DrillLink";
 import { PmDecisionTable } from "./PmDecisionTable";
 import { PmSlaPill } from "./PmSlaPill";
 import { usePmPendingOverlaps } from "./usePmPendingOverlaps";
@@ -104,53 +106,58 @@ export const PmLineManagersPage: React.FC = () => {
         aria-label="Paired Line Managers"
         className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
       >
-        <div className="border-border/70 flex flex-col gap-3 border-b px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-2">
-            <h2 className="text-foreground text-base font-semibold">Paired Line Managers</h2>
+        <CardHeaderBand
+          title="Paired Line Managers"
+          badge={
             <Badge variant="secondary" className="font-mono text-xs tabular-nums">
               {lineManagers.length}
             </Badge>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <SearchField
-              value={search}
-              onChange={setSearch}
-              placeholder="Search manager, team, client..."
-              aria-label="Search Line Managers by name, team, or assigned client"
-              className="sm:w-72"
-            />
-            <SegmentedSwitch<ManagerFilter>
-              ariaLabel="Filter paired Line Managers by SLA status"
-              size="xs"
-              tone="ink"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: "all", label: `All (${counts.all})` },
-                { value: "breached", label: `Breached (${slaLoading ? "…" : counts.breached})` },
-                { value: "near_sla", label: `Near SLA (${slaLoading ? "…" : counts.near_sla})` },
-                { value: "healthy", label: `Healthy (${slaLoading ? "…" : counts.healthy})` },
-              ]}
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={
-                lmQuery.isLoading || lmQuery.isError || slaLoading || filteredManagers.length === 0
-              }
-              onClick={() =>
-                triggerCsvDownload(
-                  `pm-line-managers-${todayIso}.csv`,
-                  buildLineManagersCsv(filteredManagers, slaById)
-                )
-              }
-            >
-              <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              Export table CSV ({filteredManagers.length})
-            </Button>
-          </div>
-        </div>
+          }
+          actions={
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <SearchField
+                value={search}
+                onChange={setSearch}
+                placeholder="Search manager, team, client..."
+                aria-label="Search Line Managers by name, team, or assigned client"
+                className="sm:w-72"
+              />
+              <SegmentedSwitch<ManagerFilter>
+                ariaLabel="Filter paired Line Managers by SLA status"
+                size="xs"
+                tone="ink"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "all", label: `All (${counts.all})` },
+                  { value: "breached", label: `Breached (${slaLoading ? "…" : counts.breached})` },
+                  { value: "near_sla", label: `Near SLA (${slaLoading ? "…" : counts.near_sla})` },
+                  { value: "healthy", label: `Healthy (${slaLoading ? "…" : counts.healthy})` },
+                ]}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={
+                  lmQuery.isLoading ||
+                  lmQuery.isError ||
+                  slaLoading ||
+                  filteredManagers.length === 0
+                }
+                onClick={() =>
+                  triggerCsvDownload(
+                    `pm-line-managers-${todayIso}.csv`,
+                    buildLineManagersCsv(filteredManagers, slaById)
+                  )
+                }
+              >
+                <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                Export table CSV ({filteredManagers.length})
+              </Button>
+            </div>
+          }
+        />
 
         {lmQuery.isLoading ? (
           <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading paired Line Managers">
@@ -275,13 +282,7 @@ export const PmLineManagersPage: React.FC = () => {
                           )}
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
-                          <Link
-                            to={`/pm/line-managers/${lm.id}`}
-                            className="text-primary inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap hover:underline"
-                          >
-                            Open
-                            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          </Link>
+                          <DrillLink to={`/pm/line-managers/${lm.id}`}>Open</DrillLink>
                         </td>
                       </tr>
                     );
@@ -336,13 +337,7 @@ export const PmLineManagersPage: React.FC = () => {
                           ? `${lm.clients.slice(0, 2).join(" · ")}${lm.clients.length > 2 ? ` +${lm.clients.length - 2}` : ""}`
                           : "No clients"}
                       </span>
-                      <Link
-                        to={`/pm/line-managers/${lm.id}`}
-                        className="text-primary inline-flex shrink-0 items-center gap-1 font-medium hover:underline"
-                      >
-                        Open
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
+                      <DrillLink to={`/pm/line-managers/${lm.id}`}>Open</DrillLink>
                     </div>
                   </div>
                 );

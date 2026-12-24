@@ -26,6 +26,7 @@ import { TeamReadinessPanel } from "../components/TeamReadinessPanel";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePermissions } from "@/context/PermissionContext";
 import { userService } from "@/services/userService";
+import { CardFooterBand } from "@/components/ui/CardBands";
 import { getPersistedVisibleSkillIds, getVisibleCoverage } from "../utils/skillMatrixSelectors";
 import type { SkillsViewMode } from "../types/skills";
 import { SkillsTeamToolbar } from "../components/SkillsTeamToolbar";
@@ -450,7 +451,7 @@ export const SkillsTeamPage: React.FC = () => {
             />
           )}
           {/* Footer stats bar (mockup lines 267–276) */}
-          <div className="border-border bg-muted/50 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2.5 text-xs">
+          <CardFooterBand>
             <div className="flex items-center gap-3">
               <span className="text-foreground font-semibold">
                 {matrixData?.count ?? 0} Team Members Loaded
@@ -461,7 +462,7 @@ export const SkillsTeamPage: React.FC = () => {
             <span className="border-primary/20 bg-primary/10 text-foreground rounded border px-2 py-0.5 font-mono text-xs">
               {viewMode === "matrix" ? "Matrix" : viewMode === "dense" ? "Dense" : "Heatmap"} view
             </span>
-          </div>
+          </CardFooterBand>
         </GlassCard>
       )}
 

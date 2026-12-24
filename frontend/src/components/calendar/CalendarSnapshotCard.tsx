@@ -2,6 +2,7 @@ import React from "react";
 import { Plane } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VacationBalanceBreakdown } from "@/lib/vacation-balance";
+import { SegmentedBar } from "@/components/ui/progress";
 
 interface CalendarSnapshotCardProps {
   summary: VacationBalanceBreakdown | null;
@@ -93,21 +94,15 @@ export const CalendarSnapshotCard: React.FC<CalendarSnapshotCardProps> = ({
         <strong className="text-foreground font-semibold">{formatDays(totalEligible)}d</strong>
       </p>
 
-      <div
-        role="img"
-        aria-label={`Vacation balance: ${formatDays(leftDays)} of ${formatDays(currentAccumulated)} days remaining`}
-        className="bg-muted border-border/40 mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full border"
-      >
-        <div className="bg-success h-full transition-all" style={{ width: `${pct(leftDays)}%` }} />
-        <div
-          className="bg-warning h-full transition-all"
-          style={{ width: `${pct(pendingDays)}%` }}
-        />
-        <div
-          className="bg-destructive h-full transition-all"
-          style={{ width: `${pct(usedDays)}%` }}
-        />
-      </div>
+      <SegmentedBar
+        label={`Vacation balance: ${formatDays(leftDays)} of ${formatDays(currentAccumulated)} days remaining`}
+        className="border-border/40 mt-1.5 border"
+        segments={[
+          { key: "remaining", value: pct(leftDays), className: "bg-success" },
+          { key: "pending", value: pct(pendingDays), className: "bg-warning" },
+          { key: "used", value: pct(usedDays), className: "bg-destructive" },
+        ]}
+      />
     </section>
   );
 };

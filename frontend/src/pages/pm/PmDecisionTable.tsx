@@ -45,6 +45,7 @@ import { leaveService } from "@/services/leaveService";
 import { pmMetricsService } from "@/services/pmMetricsService";
 import type { PmLineManagerSummary, PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
 import type { LeaveRequest } from "@/types";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 
 interface PmDecisionTableProps {
   requests: LeaveRequest[];
@@ -494,39 +495,43 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
           `Decision ${decisionAnnouncement.count}: ${decisionAnnouncement.message}`}
       </span>
       {showHeader && (
-        <div className="border-border/70 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-foreground text-base font-semibold">{title}</h2>
-            <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-              {totalCount} pending
-            </Badge>
-            <span className="text-muted-foreground hidden text-xs sm:inline">
-              · Line Manager leave requests only
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {showViewAll && (
-              <Link
-                to="/pm/leave"
-                className="text-primary focus-visible:ring-primary/40 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+        <CardHeaderBand
+          title={title}
+          badge={
+            <>
+              <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+                {totalCount} pending
+              </Badge>
+              <span className="text-muted-foreground hidden text-xs sm:inline">
+                · Line Manager leave requests only
+              </span>
+            </>
+          }
+          actions={
+            <>
+              {showViewAll && (
+                <Link
+                  to="/pm/leave"
+                  className="text-primary focus-visible:ring-primary/40 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  View all
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={`Export ${requests.length} of ${totalCount} pending decisions (CSV)`}
+                disabled={requests.length === 0 || isLoading}
+                onClick={handleExportCsv}
               >
-                View all
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-              aria-label={`Export ${requests.length} of ${totalCount} pending decisions (CSV)`}
-              disabled={requests.length === 0 || isLoading}
-              onClick={handleExportCsv}
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
+                <Download className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </>
+          }
+        />
       )}
 
       {isLoading ? (

@@ -37,6 +37,7 @@ import { leaveService } from "@/services/leaveService";
 import { useAuth } from "@/hooks/useAuth";
 import { usePageGoneReset } from "../hooks/usePageGoneReset";
 import type { LeaveRequest } from "@/types";
+import { SegmentedBar } from "@/components/ui/progress";
 
 const BASELINE_ALLOWANCE = 20;
 const MONTH_LABELS = [
@@ -437,12 +438,16 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                     >
                       {latestVacationBalance}d left
                     </span>
-                    <div className="bg-muted h-1 w-12 overflow-hidden rounded-full">
-                      <div
-                        style={{ width: `${Math.round(remainingRatio * 100)}%` }}
-                        className={cn("h-full rounded-full", toneFillClass[balanceTone])}
-                      />
-                    </div>
+                    <SegmentedBar
+                      className="h-1 w-12"
+                      segments={[
+                        {
+                          key: "remaining",
+                          value: Math.round(remainingRatio * 100),
+                          className: cn("rounded-full", toneFillClass[balanceTone]),
+                        },
+                      ]}
+                    />
                   </div>
                 )}
 

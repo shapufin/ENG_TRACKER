@@ -50,6 +50,7 @@ import type {
   PmGovernanceKind,
   PmScorecardOverview as PmScorecardOverviewData,
 } from "@/services/pmScorecardService";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 import type { PeriodPreset } from "./pmScorecardFilters";
 import { sortScorecardRows, type SortDir, type SortKey, type SortState } from "./pmScorecardSort";
 
@@ -591,12 +592,14 @@ export function PmScorecardOverview({
         aria-label="Paired Line Managers scorecard"
         className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
       >
-        <div className="border-border/70 flex items-center justify-between border-b px-4 py-3 sm:px-5">
-          <h2 className="text-foreground text-base font-semibold">Paired Line Managers</h2>
-          <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-            {queueOnly ? `${sortedManagers.length} of ${managers.length}` : managers.length}
-          </Badge>
-        </div>
+        <CardHeaderBand
+          title="Paired Line Managers"
+          badge={
+            <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+              {queueOnly ? `${sortedManagers.length} of ${managers.length}` : managers.length}
+            </Badge>
+          }
+        />
         {managers.length === 0 ? (
           <p className="text-muted-foreground px-5 py-10 text-center text-sm">
             No Line Managers paired with your account yet.

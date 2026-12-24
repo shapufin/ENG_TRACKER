@@ -46,6 +46,7 @@ import {
 } from "@/lib/pmLeaveUtils";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { leaveService } from "@/services/leaveService";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 import { PmTeamLeaveTimeline } from "./PmTeamLeaveTimeline";
 import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
 import { PmDecisionTable } from "./PmDecisionTable";
@@ -607,17 +608,17 @@ export function PmLineManagerDetailPage() {
                   aria-label="Upcoming approved leave"
                   className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
                 >
-                  <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                    <h2 className="text-foreground text-sm font-semibold">
-                      Upcoming approved leave
-                    </h2>
-                    <PmLineManagerLeaveDrawer
-                      key={`upcoming-${manager.id}`}
-                      manager={manager}
-                      today={today}
-                      triggerLabel="View balance and full history"
-                    />
-                  </div>
+                  <CardHeaderBand
+                    title="Upcoming approved leave"
+                    actions={
+                      <PmLineManagerLeaveDrawer
+                        key={`upcoming-${manager.id}`}
+                        manager={manager}
+                        today={today}
+                        triggerLabel="View balance and full history"
+                      />
+                    }
+                  />
                   <PmUpcomingApprovedLeave
                     managerId={manager.id}
                     managerName={manager.name}
