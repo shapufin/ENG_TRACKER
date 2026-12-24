@@ -8,7 +8,7 @@ describe("SectionHeading", () => {
     const h2 = screen.getByRole("heading", { level: 2, name: "Overview" });
     expect(h2).toHaveAttribute("id", "s1");
     expect(h2.className).toContain("text-balance");
-    expect(screen.getByText("Step 1").className).toContain("uppercase");
+    expect(screen.getByText("Step 1").className).not.toContain("uppercase");
     expect(screen.getByText("12 items").className).toContain("text-muted-foreground");
   });
 });

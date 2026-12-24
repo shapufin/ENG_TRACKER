@@ -45,6 +45,7 @@ import { leaveService } from "@/services/leaveService";
 import { pmMetricsService } from "@/services/pmMetricsService";
 import type { PmLineManagerSummary, PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
 import type { LeaveRequest } from "@/types";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 
 interface PmDecisionTableProps {
   requests: LeaveRequest[];
@@ -312,13 +313,13 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
       <div className="bg-muted/40 border-border/60 space-y-3 border-t px-4 py-3 text-sm">
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">Request note</p>
+            <p className="text-muted-foreground text-xs font-medium">Request note</p>
             <p className="text-foreground mt-0.5 break-words">
               {showNote ? row.reason?.trim() || "No note provided." : "Note unavailable."}
             </p>
           </div>
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">
+            <p className="text-muted-foreground text-xs font-medium">
               Annual balance ({balance ? balance.year : "current"})
             </p>
             {balance ? (
@@ -332,7 +333,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             )}
           </div>
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">Submitted</p>
+            <p className="text-muted-foreground text-xs font-medium">Submitted</p>
             <p className="text-foreground mt-0.5 font-mono text-xs tabular-nums">
               {submittedStamp ? formatDateTime(submittedStamp) : "Unavailable"}
             </p>
@@ -349,7 +350,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
 
         <div className={cn("grid gap-3 sm:grid-cols-2", overlapNotice && "hidden")}>
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">
+            <p className="text-muted-foreground text-xs font-medium">
               Team overlaps ({overlaps.teamOverlaps.length})
             </p>
             {overlaps.teamOverlaps.length === 0 ? (
@@ -382,7 +383,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             )}
           </div>
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">
+            <p className="text-muted-foreground text-xs font-medium">
               Peer Line Manager overlaps ({overlaps.peerLmOverlaps.length})
             </p>
             {overlaps.peerLmOverlaps.length === 0 ? (
@@ -418,7 +419,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
 
         {!overlapNotice && overlaps.affectedClients.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-muted-foreground text-xs font-medium uppercase">Clients:</span>
+            <span className="text-muted-foreground text-xs font-medium">Clients:</span>
             {overlaps.affectedClients.map((client) => (
               <Badge key={client} variant="outline" className="text-xs font-normal">
                 {clientChipLabel(client)}
@@ -494,39 +495,43 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
           `Decision ${decisionAnnouncement.count}: ${decisionAnnouncement.message}`}
       </span>
       {showHeader && (
-        <div className="border-border/70 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-foreground text-base font-semibold">{title}</h2>
-            <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-              {totalCount} pending
-            </Badge>
-            <span className="text-muted-foreground hidden text-xs sm:inline">
-              · Line Manager leave requests only
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {showViewAll && (
-              <Link
-                to="/pm/leave"
-                className="text-primary focus-visible:ring-primary/40 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+        <CardHeaderBand
+          title={title}
+          badge={
+            <>
+              <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+                {totalCount} pending
+              </Badge>
+              <span className="text-muted-foreground hidden text-xs sm:inline">
+                · Line Manager leave requests only
+              </span>
+            </>
+          }
+          actions={
+            <>
+              {showViewAll && (
+                <Link
+                  to="/pm/leave"
+                  className="text-primary focus-visible:ring-primary/40 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
+                >
+                  View all
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11"
+                aria-label={`Export ${requests.length} of ${totalCount} pending decisions (CSV)`}
+                disabled={requests.length === 0 || isLoading}
+                onClick={handleExportCsv}
               >
-                View all
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-              aria-label={`Export ${requests.length} of ${totalCount} pending decisions (CSV)`}
-              disabled={requests.length === 0 || isLoading}
-              onClick={handleExportCsv}
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
+                <Download className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </>
+          }
+        />
       )}
 
       {isLoading ? (

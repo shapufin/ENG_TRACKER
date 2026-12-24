@@ -3,8 +3,12 @@
  * handling. See `.devin/context/03-FRONTEND-PATTERNS.md` §10. */
 import { useReducedMotion, type Transition, type Variants } from "framer-motion";
 
-export const DURATION = { fast: 0.12, base: 0.2, slow: 0.3 } as const;
-export const EASE = { standard: [0.4, 0, 0.2, 1], out: "easeOut", inOut: "easeInOut" } as const;
+export const DURATION = { fast: 0.16, base: 0.2, slow: 0.3 } as const;
+export const EASE = {
+  standard: [0.4, 0, 0.2, 1],
+  out: [0.22, 1, 0.36, 1],
+  inOut: "easeInOut",
+} as const;
 
 /** Shared layoutId constants. `adminPluginSidebarActive` is a REAL cross-file
  * duplicate (ControlRoomAdminSidebarItem + AnalyticsAdminSidebarItem must

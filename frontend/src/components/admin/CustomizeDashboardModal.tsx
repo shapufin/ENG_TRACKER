@@ -51,9 +51,7 @@ export const CustomizeDashboardModal: React.FC<CustomizeDashboardModalProps> = (
         <div className="no-scrollbar max-h-[min(400px,50vh)] min-h-0 flex-1 space-y-5 overflow-y-auto px-1 py-1">
           {groups.map((group) => (
             <section key={group.label} role="group" aria-label={group.label} className="space-y-3">
-              <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                {group.label}
-              </h3>
+              <h3 className="text-muted-foreground text-xs font-semibold">{group.label}</h3>
               {group.widgets.map((widget) => (
                 <div
                   key={widget.id}

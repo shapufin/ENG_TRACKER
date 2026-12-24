@@ -30,9 +30,7 @@ const PageShellComponent: React.FC<PageShellProps> = ({
     <div className={cn("space-y-6", className)}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          {category && (
-            <p className="text-muted-foreground text-xs tracking-[0.25em] uppercase">{category}</p>
-          )}
+          {category && <p className="text-muted-foreground text-xs">{category}</p>}
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-balance">{title}</h1>
             {titleBadge}

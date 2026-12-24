@@ -116,7 +116,7 @@ const NotificationBell: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-xs leading-none font-medium">
                     {isUrgentNotification(notification) && (
-                      <span className="bg-tone-danger-text mr-1.5 rounded px-1 py-0.5 text-xs font-semibold text-white uppercase">
+                      <span className="bg-tone-danger-text text-background mr-1.5 rounded px-1 py-0.5 text-xs font-semibold">
                         Urgent
                       </span>
                     )}

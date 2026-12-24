@@ -29,6 +29,24 @@ const darkBlock = cssNoComments.slice(
     : cssNoComments.indexOf("}", darkStart)
 );
 
+const hslToRgb = (h: number, s: number, l: number): number[] => {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  return [0, 8, 4].map((n) => {
+    const k = (n + h / 30) % 12;
+    return l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  });
+};
+const rgbOf = (block: string, token: string): number[] => {
+  const m = block.match(new RegExp(String.raw`${token}:\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%`));
+  if (!m) throw new Error(`missing ${token}`);
+  return hslToRgb(Number(m[1]), Number(m[2]), Number(m[3]));
+};
+const relative = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
 /**
  * Pins the Obsidian-Slate token remap (plan-obsidian-slate-theme-refactor-
  * 2026-09-02). These values must stay in sync with the mockup palette in
@@ -48,11 +66,11 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     expect(darkBlock).toContain("--background: 223 33% 4%");
     expect(darkBlock).toContain("--border: 219 28% 19%");
     expect(darkBlock).toContain("--line-subtle: 220 28% 15%");
-    expect(darkBlock).toContain("--primary: 262 83% 58%");
+    expect(darkBlock).toContain("--primary: 221 83% 53%");
   });
 
   it("keeps dark primary-foreground light enough for WCAG AA on primary", () => {
-    // Regression guard: near-black foreground on the violet primary measured
+    // Regression guard: near-black foreground on the (then violet) primary measured
     // 3.41:1 (fails AA 4.5:1) — the foreground must be light (≥ 4.5:1).
     expect(darkBlock).toContain("--primary-foreground: 0 0% 100%");
     expect(darkBlock).not.toContain("--primary-foreground: 220 20% 6%");
@@ -63,8 +81,8 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     expect(darkBlock).toContain("--border-focus: 219 45% 34%");
     expect(darkBlock).toContain("--focus: 217 91% 60%");
     expect(lightBlock).toContain("--input-bg: 0 0% 100%");
-    expect(lightBlock).toContain("--border-focus: 230 70% 66%");
-    expect(lightBlock).toContain("--focus: 230 80% 55%");
+    expect(lightBlock).toContain("--border-focus: 221 83% 70%");
+    expect(lightBlock).toContain("--focus: 221 83% 53%");
   });
 
   it("removes the pre-remap surface values", () => {
@@ -83,11 +101,11 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
   });
 
   it("matches the white-theme accent palette (2026-09-20 refinement)", () => {
-    // Indigo primary (D1, 2026-10-10): white text measures about 5.9:1 (AA).
-    expect(lightBlock).toContain("--primary: 230 80% 55%");
-    expect(lightBlock).toContain("--primary-text: 230 80% 55%");
-    expect(lightBlock).toContain("--ring: 230 80% 55%");
-    expect(lightBlock).toContain("--primary-hover: 232 74% 49%");
+    // Cobalt primary (PM mockup look, 2026-12-23): white text 5.17:1 (AA).
+    expect(lightBlock).toContain("--primary: 221 83% 53%");
+    expect(lightBlock).toContain("--primary-text: 221 83% 44%");
+    expect(lightBlock).toContain("--ring: 221 83% 53%");
+    expect(lightBlock).toContain("--primary-hover: 224 76% 48%");
     // Solid info is sky-700 #0369A1 (5.93:1), NOT sky-600 #0284C7 (4.10:1,
     // fails AA for the white-text today badge). Tinted info surfaces still
     // use the sky-600 family with dark sky text.
@@ -98,21 +116,20 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     // white cards AND on the 96%-tinted app background (PageShell header),
     // where #F1F5F9 vanishes. Track backgrounds on sunken surfaces read as
     // a groove either way; divider function wins over track framing.
-    expect(lightBlock).toContain("--border: 214 20% 81%");
-    expect(lightBlock).toContain("--line-subtle: 220 18% 90%");
+    expect(lightBlock).toContain("--border: 214 32% 81%");
+    expect(lightBlock).toContain("--line-subtle: 214 32% 91%");
   });
 
   // Light layering (2026-10-08, decision D1 = soft control edge). Measured by
   // script against a white card: page/card 1.09:1 (the card edge now comes from
-  // border + --shadow-card, not from a dark line), border 1.60:1 on card,
-  // sunken well 1.15:1 under a card, --control-edge 2.05:1 on card. The 3:1
+  // border + --shadow-card, not from a dark line), border 1.6:1 on card,
+  // --control-edge 2:1 on card. The 3:1
   // focus cue is the 1px --ring border on focus-visible (controlSurface), with
-  // a soft ring-ring/20 halo outside it — not an opaque ring. muted-foreground
-  // 7.06:1 on card and 6.50:1 on the page. --input stays at the strict 3:1
+  // a soft ring-ring/20 halo outside it — not an opaque ring. --input stays at the strict 3:1
   // value for now.
   it("keeps light-mode boundaries layered", () => {
-    expect(lightBlock).toContain("--background: 220 20% 96.5%");
-    expect(lightBlock).toContain("--surface-sunken: 220 20% 94%");
+    expect(lightBlock).toContain("--background: 210 40% 96.1%");
+    expect(lightBlock).toContain("--surface-sunken: 212 36% 94%");
     expect(lightBlock).toContain("--muted-foreground: 220 10% 36%");
     expect(lightBlock).toContain("--input: 215 16% 58%");
   });
@@ -121,20 +138,20 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
   // over the card / the page), tightest case first:
   //   light warning 26 90% 34%: 4.78:1 on its surface over the page, 5.15 over a card, 5.31 on the bare page
   //   light success 163 94% 22%: 5.16:1 on its surface over the page, 5.56 over a card, 5.86 on the bare page
-  //   dark accent  258 90% 70%: 4.72:1 on its surface over a card, 5.08 over the page
+  //   dark accent  258 90% 76%: at least 4.5 even on the raised hover cell (--accent)
   //   dark control-edge 219 24% 31%: 2.09:1 on a card, 2.21 on the page (hover 36% = 2.51 on a card)
   it("keeps tone text at 4.5:1 on its own surface in both themes", () => {
     expect(lightBlock).toContain("--tone-warning-text: 26 90% 34%");
     expect(lightBlock).toContain("--tone-success-text: 163 94% 22%");
-    expect(darkBlock).toContain("--tone-accent-text: 258 90% 70%");
+    expect(darkBlock).toContain("--tone-accent-text: 258 90% 76%");
     expect(darkBlock).toContain("--control-edge: 219 24% 31%");
     expect(darkBlock).toContain("--control-edge-hover: 219 24% 36%");
   });
 
   it("defines the control kit tokens in both modes", () => {
-    expect(lightBlock).toContain("--control-edge: 214 16% 72%");
-    expect(lightBlock).toContain("--control-edge-hover: 214 16% 62%");
-    expect(lightBlock).toContain("--field-bg: 220 25% 98.5%");
+    expect(lightBlock).toContain("--control-edge: 215 22% 72%");
+    expect(lightBlock).toContain("--control-edge-hover: 215 22% 62%");
+    expect(lightBlock).toContain("--field-bg: 0 0% 100%");
     expect(lightBlock).toContain("--control-h-sm: 2rem");
     expect(lightBlock).toContain("--control-h: 2.25rem");
     expect(lightBlock).toContain("--control-h-lg: 2.5rem");
@@ -142,7 +159,7 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     // Whitespace-normalized: Prettier reflows long declarations (e.g. wraps
     // --shadow-card across lines), which must not break the value pin.
     expect(lightBlock.replace(/\s+/g, " ")).toContain(
-      "--shadow-card: inset 0 1px 0 hsl(0 0% 100% / 0.7), 0 1px 2px hsl(230 40% 20% / 0.06), 0 2px 6px -1px hsl(230 40% 20% / 0.06)"
+      "--shadow-card: 0 1px 2px hsl(222 47% 11% / 0.03)"
     );
     expect(lightBlock).toContain("--shadow-pop:");
     expect(darkBlock).toContain("--control-edge:");
@@ -162,22 +179,21 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
 
   it("keeps tone-danger in the red family (2026-09-20 refinement)", () => {
     // Previous text 347 77% 41% was rose; red-700 0 74% 42% matches the new
-    // destructive base. Info surface opacity 0.12 (not the usual 0.15)
-    // blends sky-600 to ≈ sky-50 #F0F9FF over white — the mockup banner bg.
+    // destructive base. Info surface is the solid blue-50 tint.
     expect(lightBlock).toContain("--tone-danger-text: 0 74% 42%");
-    expect(lightBlock).toContain("--tone-info-surface: 199 98% 39% / 0.12");
+    expect(lightBlock).toContain("--tone-info-surface: 214 100% 97%");
   });
 
   it("defines the surface radius scale in both modes", () => {
     for (const block of [lightBlock, darkBlock]) {
       expect(block).toContain("--radius-control: 0.5rem");
-      expect(block).toContain("--radius-surface: 1rem");
-      expect(block).toContain("--radius-dialog: 1.5rem");
+      expect(block).toContain("--radius-surface: 0.75rem");
+      expect(block).toContain("--radius-dialog: 0.75rem");
     }
   });
 
   it("defines the overlay token in both modes", () => {
-    expect(lightBlock).toContain("--overlay: 222 47% 11% / 0.6");
+    expect(lightBlock).toContain("--overlay: 222 47% 11% / 0.3");
     expect(darkBlock).toContain("--overlay: 0 0% 0% / 0.68");
   });
 
@@ -230,14 +246,44 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     };
     const ratio = (l1: number, l2: number) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     const white = luminance(0, 0, 100);
-    // Solid-button pairs: white text on primary / destructive / info.
-    expect(ratio(white, luminance(230, 80, 55))).toBeGreaterThanOrEqual(4.5);
-    // --primary-text on --card, parsed from the light block.
     const hsl = (block: string, token: string): [number, number, number] => {
       const m = block.match(new RegExp(String.raw`${token}:\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%`));
       if (!m) throw new Error(`missing ${token}`);
       return [Number(m[1]), Number(m[2]), Number(m[3])];
     };
+    const of = (block: string, token: string) => luminance(...hsl(block, token));
+    // Solid-button pairs: white text on primary / destructive / info.
+    for (const block of [lightBlock, darkBlock]) {
+      for (const fill of ["--primary", "--primary-hover"]) {
+        expect(ratio(white, of(block, fill))).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const surface of ["--card", "--background", "--muted"]) {
+      expect(ratio(of(darkBlock, "--primary-text"), of(darkBlock, surface))).toBeGreaterThanOrEqual(
+        4.5
+      );
+    }
+    expect(
+      ratio(of(lightBlock, "--primary-text"), of(lightBlock, "--background"))
+    ).toBeGreaterThanOrEqual(4.5);
+    for (const surface of ["--card", "--background", "--muted", "--accent", "--surface-sunken"]) {
+      expect(
+        ratio(of(lightBlock, "--muted-foreground"), of(lightBlock, surface))
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const tone of ["success", "warning", "danger", "info"]) {
+      expect(
+        ratio(of(lightBlock, `--tone-${tone}-text`), of(lightBlock, `--tone-${tone}-surface`))
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(
+      ratio(of(lightBlock, "--tone-neutral-text"), of(lightBlock, "--tone-neutral-surface"))
+    ).toBeGreaterThanOrEqual(4.5);
+    for (const block of [lightBlock, darkBlock]) {
+      expect(
+        ratio(of(block, "--tooltip-foreground"), of(block, "--tooltip"))
+      ).toBeGreaterThanOrEqual(4.5);
+    }
     expect(
       ratio(
         luminance(...hsl(lightBlock, "--primary-text")),
@@ -246,20 +292,73 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     ).toBeGreaterThanOrEqual(4.5);
     expect(ratio(white, luminance(0, 72, 51))).toBeGreaterThanOrEqual(4.5);
     expect(ratio(white, luminance(201, 96, 32))).toBeGreaterThanOrEqual(4.5);
-    // Tinted info surface: 12% sky-600 over a white card, dark sky text.
-    const [sr, sg, sb] = toRgb(199, 98, 39);
-    const surface = [0.12 * sr + 0.88, 0.12 * sg + 0.88, 0.12 * sb + 0.88].map(lin);
-    const surfaceLum = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
-    expect(ratio(luminance(201, 90, 27), surfaceLum)).toBeGreaterThanOrEqual(4.5);
-    // Light layering (decision D1): numbers quoted in the comment above.
-    const page = luminance(220, 20, 96.5);
-    expect(ratio(white, luminance(214, 20, 81))).toBeGreaterThanOrEqual(1.6);
-    expect(ratio(white, luminance(214, 16, 72))).toBeGreaterThanOrEqual(2);
-    expect(ratio(white, luminance(221, 83, 53))).toBeGreaterThanOrEqual(3);
-    expect(ratio(luminance(220, 10, 36), white)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(luminance(220, 10, 36), page)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(luminance(220, 10, 36), luminance(220, 25, 98.5))).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(luminance(220, 10, 36), luminance(220, 20, 94))).toBeGreaterThanOrEqual(4.5);
+    // Light layering floor (decision D1): boundaries stay visible on white.
+    expect(ratio(white, of(lightBlock, "--border"))).toBeGreaterThanOrEqual(1.6);
+    expect(ratio(white, of(lightBlock, "--control-edge"))).toBeGreaterThanOrEqual(2);
+    expect(ratio(white, of(lightBlock, "--input"))).toBeGreaterThanOrEqual(3);
+    expect(ratio(white, of(lightBlock, "--primary"))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps primary text AA on primary tints and accent in both themes", () => {
+    const mix = (fg: number[], bg: number[], a: number) =>
+      fg.map((v, i) => a * v + (1 - a) * bg[i]);
+    for (const block of [lightBlock, darkBlock]) {
+      const text = relative(rgbOf(block, "--primary-text"));
+      expect(contrast(text, relative(rgbOf(block, "--accent")))).toBeGreaterThanOrEqual(4.5);
+      for (const surface of ["--card", "--background", "--muted"]) {
+        for (const alpha of [0.1, 0.15, 0.2]) {
+          const tint = mix(rgbOf(block, "--primary"), rgbOf(block, surface), alpha);
+          expect(contrast(text, relative(tint))).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it("keeps dark accent event text AA on its surface over the hovered day cell", () => {
+    const cell = rgbOf(darkBlock, "--accent");
+    const surface = hslToRgb(262, 83, 58).map((v, i) => 0.15 * v + 0.85 * cell[i]);
+    const text = relative(rgbOf(darkBlock, "--tone-accent-text"));
+    expect(contrast(text, relative(surface))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps text on a solid info fill AA in both themes", () => {
+    for (const block of [lightBlock, darkBlock]) {
+      const text = relative(rgbOf(block, "--info-foreground"));
+      expect(contrast(text, relative(rgbOf(block, "--info")))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps every tooltip tone AA on the ink surface in both themes", () => {
+    const tip = css.slice(css.indexOf(".bg-tooltip {"));
+    const scope = tip.slice(0, tip.indexOf("}"));
+    for (const tone of ["success", "warning", "danger", "info", "accent"]) {
+      const [h, s, l, a] = scope
+        .match(
+          new RegExp(String.raw`--tone-${tone}-surface:\s*([\d.]+) ([\d.]+)% ([\d.]+)% / ([\d.]+)`)
+        )!
+        .slice(1)
+        .map(Number);
+      const text = relative(rgbOf(scope, `--tone-${tone}-text`));
+      for (const block of [lightBlock, darkBlock]) {
+        const ink = rgbOf(block, "--tooltip");
+        const surface = hslToRgb(h, s, l).map((v, i) => a * v + (1 - a) * ink[i]);
+        expect(contrast(text, relative(surface))).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
+describe("print tokens", () => {
+  const print = readFileSync(resolve(__dirname, "../export/print.css"), "utf8");
+
+  it("keeps exported documents flat", () => {
+    for (const token of ["card", "lift", "pop"]) {
+      expect(print).toContain(`--shadow-${token}: none;`);
+    }
+  });
+
+  it("mirrors the light primary text role", () => {
+    expect(print).toContain("--primary-text: 221 83% 44%;");
   });
 });
 

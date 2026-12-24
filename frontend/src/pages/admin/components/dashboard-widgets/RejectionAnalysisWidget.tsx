@@ -39,9 +39,7 @@ export const RejectionAnalysisWidget: React.FC<PeopleWidgetProps> = ({
         </ul>
         {rej && rej.top_reasons.length > 0 && (
           <section aria-label="Top rejection reasons">
-            <h4 className="text-muted-foreground mb-1 font-semibold tracking-wider uppercase">
-              Top reasons
-            </h4>
+            <h4 className="text-muted-foreground mb-1 font-semibold">Top reasons</h4>
             <ul className="space-y-1">
               {rej.top_reasons.map((r) => (
                 <li key={r.reason} className="flex justify-between gap-2">

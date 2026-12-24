@@ -22,23 +22,23 @@ export const CRScopeCard: React.FC = () => {
     <GlassCard delay={0.07}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Users className="h-5 w-5" />
+          <Users className="h-4 w-4" />
           Control Room Scope
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Your Control Room team scope is managed by an administrator. It determines which teams'
           standby coverage you can see on the Control Room dashboard.
         </p>
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading teams…</p>
+          <p className="text-muted-foreground text-sm">Loading teams…</p>
         ) : isError ? (
-          <p className="text-sm text-destructive">
+          <p className="text-destructive text-sm">
             Could not load your team scope. Please try again later.
           </p>
         ) : teams.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             No teams assigned. Contact your administrator to get team scope assigned.
           </p>
         ) : (
@@ -48,7 +48,7 @@ export const CRScopeCard: React.FC = () => {
                 <Users className="h-3 w-3" />
                 {t.team_name}
                 {t.team_code && (
-                  <span className="text-xs text-muted-foreground">({t.team_code})</span>
+                  <span className="text-muted-foreground text-xs">({t.team_code})</span>
                 )}
               </Badge>
             ))}

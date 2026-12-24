@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { type UseQueryResult } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowDown,
@@ -50,6 +50,7 @@ import type {
   PmGovernanceKind,
   PmScorecardOverview as PmScorecardOverviewData,
 } from "@/services/pmScorecardService";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 import type { PeriodPreset } from "./pmScorecardFilters";
 import { sortScorecardRows, type SortDir, type SortKey, type SortState } from "./pmScorecardSort";
 
@@ -361,6 +362,7 @@ export function PmScorecardOverview({
   sort,
   onSortChange,
 }: PmScorecardOverviewProps) {
+  const origin = { from: "scorecard", search: useLocation().search };
   const queueManagers: PmLineManagerSummary[] = useMemo(
     () => queueQuery.data?.results ?? [],
     [queueQuery.data]
@@ -548,7 +550,11 @@ export function PmScorecardOverview({
               <ul className="space-y-1 text-xs">
                 {[...overThreshold, ...nearThreshold].map((manager) => (
                   <li key={manager.id}>
-                    <Link className="text-primary underline" to={`/pm/line-managers/${manager.id}`}>
+                    <Link
+                      className="text-primary underline"
+                      to={`/pm/line-managers/${manager.id}`}
+                      state={origin}
+                    >
                       {manager.name}
                     </Link>
                     {manager.team_queue_count != null && <> · {manager.team_queue_count} pending</>}
@@ -586,12 +592,14 @@ export function PmScorecardOverview({
         aria-label="Paired Line Managers scorecard"
         className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
       >
-        <div className="border-border/70 flex items-center justify-between border-b px-4 py-3 sm:px-5">
-          <h2 className="text-foreground text-base font-semibold">Paired Line Managers</h2>
-          <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-            {queueOnly ? `${sortedManagers.length} of ${managers.length}` : managers.length}
-          </Badge>
-        </div>
+        <CardHeaderBand
+          title="Paired Line Managers"
+          badge={
+            <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+              {queueOnly ? `${sortedManagers.length} of ${managers.length}` : managers.length}
+            </Badge>
+          }
+        />
         {managers.length === 0 ? (
           <p className="text-muted-foreground px-5 py-10 text-center text-sm">
             No Line Managers paired with your account yet.
@@ -683,6 +691,7 @@ export function PmScorecardOverview({
                             <div className="min-w-0">
                               <Link
                                 to={`/pm/line-managers/${lm.id}`}
+                                state={origin}
                                 className="text-foreground hover:text-primary block truncate font-medium hover:underline"
                               >
                                 {lm.name}
@@ -864,6 +873,7 @@ export function PmScorecardOverview({
                         <div className="min-w-0">
                           <Link
                             to={`/pm/line-managers/${lm.id}`}
+                            state={origin}
                             className="text-foreground block truncate text-sm font-medium hover:underline"
                           >
                             {lm.name}

@@ -127,6 +127,13 @@ describe("TeamMonthTable", () => {
     expect(screen.getAllByText("1 pending").length).toBeGreaterThan(0);
   });
 
+  it("month toggles are 44px on touch", () => {
+    render(<SelectionWrapper />);
+    for (const toggle of screen.getAllByRole("button", { expanded: false })) {
+      expect(toggle.className).toContain("pointer-coarse:min-h-11");
+    }
+  });
+
   it("only the newest month is expanded; toggling a month reveals and hides its rows", () => {
     const onCollapse = vi.fn();
     render(<SelectionWrapper onCollapse={onCollapse} />);

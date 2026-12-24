@@ -152,7 +152,7 @@ describe("PmTeamAvailabilityPage", () => {
     expect(await screen.findByRole("button", { name: "All (3)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Away now (1)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approved upcoming (1)" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pending LM (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pending (1)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Export CSV \(3\)/i })).toBeInTheDocument();
 
     expect(screen.queryByText("SECRET EMPLOYEE REASON")).not.toBeInTheDocument();
@@ -193,7 +193,7 @@ describe("PmTeamAvailabilityPage", () => {
       within(within(section).getByRole("table")).getByRole("button", { name: "=SUM(A1)" })
     );
     expect(await screen.findByRole("dialog", { name: "=SUM(A1)" })).toBeInTheDocument();
-    expect(await screen.findByText(/2026-12 · read-only/)).toBeInTheDocument();
+    expect(await screen.findByText(/Leave history · 2026/)).toBeInTheDocument();
     expect(screen.queryByText("SECRET EMPLOYEE REASON")).not.toBeInTheDocument();
   });
 
@@ -362,7 +362,74 @@ describe("PmTeamAvailabilityPage", () => {
 
     expect(await screen.findByText("Could not load roster for Arben Duka")).toBeInTheDocument();
     const alphaSection = screen.getByRole("region", { name: "Bledi Kola team availability" });
-    expect(within(alphaSection).getByText("Gerti Leka")).toBeInTheDocument();
+    expect(within(alphaSection).getAllByText("Gerti Leka").length).toBeGreaterThan(0);
     expect(within(alphaSection).queryByText(/Could not load roster/i)).not.toBeInTheDocument();
+  });
+
+  const member = (id: number, name: string) => ({
+    id,
+    name,
+    team_name: "Alpha",
+    seniority: null,
+    techs: [],
+    clients: [],
+    on_leave_today: false,
+    balance: null,
+  });
+  const mockRoster = (...results: ReturnType<typeof member>[]) =>
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
+      line_manager_id: 10,
+      business_today: "2026-12-15",
+      results,
+    });
+  const mockLeave = (results: PmWorkspaceLeaveRow[]) =>
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockResolvedValue({
+      business_today: "2026-12-15",
+      from: "2026-12-15",
+      to: "2026-12-28",
+      results,
+    });
+
+  it("opens the View drawer on the leave's own month", async () => {
+    mockRoster(member(21, "Jan Person"));
+    mockLeave([
+      {
+        ...leaveRows[0],
+        user_name: "Jan Person",
+        start_date: "2027-03-05",
+        end_date: "2027-03-06",
+      },
+    ]);
+    renderPage();
+    const section = await screen.findByRole("region", { name: "Bledi Kola team availability" });
+    fireEvent.click(within(section).getByRole("button", { name: "View Jan Person" }));
+    const dialog = await screen.findByRole("dialog", { name: "Jan Person" });
+    expect((await within(dialog).findAllByText("05/03/2027 – 06/03/2027")).length).toBeGreaterThan(
+      0
+    );
+  });
+
+  it("lists working members as phone cards too", async () => {
+    mockRoster(member(30, "Idle Person"));
+    mockLeave([]);
+    renderPage();
+    const section = await screen.findByRole("region", { name: "Bledi Kola team availability" });
+    await within(section).findByRole("table");
+    const cards = section.querySelector<HTMLElement>(".md\\:hidden")!;
+    expect(within(cards).getByRole("button", { name: "Idle Person" })).toBeInTheDocument();
+    expect(within(cards).getByText("Working")).toBeInTheDocument();
+  });
+
+  it("says the Line Manager's own pending leave waits for the PM", async () => {
+    mockLeave([{ ...leaveRows[2], status: "pending" }]);
+    renderPage();
+    const section = await screen.findByRole("region", { name: "Bledi Kola team availability" });
+    expect((await within(section).findAllByText("Pending your decision")).length).toBeGreaterThan(
+      0
+    );
+    expect(within(section).getByText(/1 pending your decision/)).toBeInTheDocument();
+    expect(within(section).queryByText(/not confirmed/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+    expect(vi.mocked(triggerCsvDownload).mock.calls[0][1]).toContain("Pending your decision");
   });
 });

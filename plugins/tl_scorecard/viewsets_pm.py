@@ -294,8 +294,8 @@ def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_fil
                 if kind == 'review':
                     shared = Concat(Value('Delivered to '), F('recipient'), Value(' for '), F('period'),
                                     Value('.'), output_field=TextField())
-                elif kind in ('idle', 'pip', 'promotion'):
-                    shared = F({'idle': 'productivity_task', 'pip': 'shared_notes', 'promotion': 'decision_note'}[kind])
+                elif kind in ('idle', 'pip'):
+                    shared = F({'idle': 'productivity_task', 'pip': 'shared_notes'}[kind])
                 else:
                     shared = Value('', output_field=TextField())
                 team = _record_lm_value(owners[kind], lm_users, _primary_team_name)
@@ -633,11 +633,11 @@ def _serialize_records_for_scope(
             },
         })
 
-    # 6. Promotion nominations (decision_note allowed; private notes excluded)
+    # 6. Promotion nominations (owner ruling: neither decision_note nor private notes)
     promotions = _select((
         querysets['promotion']
         .select_related('employee')
-        .only('id', 'employee_id', 'nominated_by_id', 'nominated_on', 'status', 'decision_note',
+        .only('id', 'employee_id', 'nominated_by_id', 'nominated_on', 'status',
               'decided_on', *_name_fields('employee'))
         .distinct()
     ), 'promotion')
@@ -664,7 +664,7 @@ def _serialize_records_for_scope(
             'line_manager_name': lm_name,
             'team_name': team_name,
             'decision_owner': 'Staff / HR',
-            'shared_summary': row.decision_note or None,
+            'shared_summary': None,
             'pm_note': None,
             'metadata': {
                 'decided_on': row.decided_on.isoformat() if row.decided_on else None,

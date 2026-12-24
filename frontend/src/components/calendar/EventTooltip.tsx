@@ -20,6 +20,7 @@ const typeTone: Record<CalendarEvent["type"], Tone> = {
   standby: "warning",
   sick: "danger",
   recovery_holiday: "info",
+  leave: "neutral",
   holiday: "info",
 };
 
@@ -28,6 +29,7 @@ const typeLabel: Record<CalendarEvent["type"], string> = {
   standby: "Standby",
   sick: "Sick leave",
   recovery_holiday: "Recovery Holiday",
+  leave: "Leave",
   holiday: "Holiday",
 };
 
@@ -71,7 +73,7 @@ export const EventTooltip: React.FC<EventTooltipProps> = ({
       <TooltipContent
         side="top"
         align="center"
-        className="border-line-subtle bg-popover/95 text-popover-foreground w-64 rounded-2xl border p-3 backdrop-blur-xl"
+        className="border-line-subtle bg-popover/95 text-popover-foreground w-64 rounded-xl border p-3 backdrop-blur-xl"
       >
         <div className="space-y-2 text-left">
           <div className="flex items-center justify-between gap-2">

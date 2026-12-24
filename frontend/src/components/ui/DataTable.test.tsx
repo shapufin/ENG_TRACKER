@@ -242,8 +242,13 @@ describe("DataTable", () => {
     );
 
     const th = container.querySelector("thead th");
-    expect(th?.className).toContain("text-foreground");
-    expect(th?.className).toContain("font-medium");
+    expect(th?.className).toContain("text-xs");
+    expect(th?.className).toContain("font-semibold");
+    expect(th?.className).toContain("text-muted-foreground");
+    // Compact on a mouse, 44px only for touch.
+    const sort = th?.querySelector("button");
+    expect(sort?.className.split(" ")).not.toContain("min-h-11");
+    expect(sort?.className).toContain("pointer-coarse:min-h-11");
     expect(th?.className).not.toContain("uppercase");
     expect(th?.className).not.toContain("tracking-wider");
   });
@@ -837,6 +842,34 @@ describe("DataTable fits its container", () => {
     expect(screen.getByRole("columnheader", { name: "Team" })).toBeInTheDocument();
     expect(container.querySelectorAll("thead th")).toHaveLength(3);
     expect(screen.getByRole("button", { name: /Columns \(3\/4\)/ })).toBeInTheDocument();
+  });
+
+  it("drops the edge fade when the table narrows inside an unchanged container", () => {
+    const observed = new Map<Element, (() => void)[]>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private cb: () => void) {}
+        observe(el: Element) {
+          observed.set(el, [...(observed.get(el) ?? []), () => this.cb()]);
+        }
+        disconnect() {}
+        unobserve() {}
+      }
+    );
+    let tableWidth = 900;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => tableWidth);
+    const { container } = render(
+      <DataTable columns={[{ accessorKey: "name", header: "Name" }]} data={wideRows} />
+    );
+    const fade = () => container.querySelector(".bg-linear-to-l");
+    expect(fade()).not.toBeNull();
+
+    tableWidth = 500;
+    act(() => observed.get(container.querySelector("table")!)?.forEach((notify) => notify()));
+    expect(fade()).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it("reserves the rendered width of the selection column (about 52px) in the fit", () => {

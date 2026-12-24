@@ -76,16 +76,19 @@ const makeLm = (overrides: Partial<PmLineManagerSummary> = {}): PmLineManagerSum
 
 describe("pmLeaveUtils", () => {
   it("exports Line Manager table data safely, including team and SLA counts", () => {
-    const csv = buildLineManagersCsv([
-      makeLm({
-        name: "=Example",
-        clients: ["Acme", "Beta"],
-        team_queue_count: 3,
-        sla_status: "near_sla",
-      }),
-    ]);
+    const csv = buildLineManagersCsv(
+      [
+        makeLm({
+          name: "=Example",
+          clients: ["Acme", "Beta"],
+          team_queue_count: 3,
+          sla_status: "healthy",
+        }),
+      ],
+      new Map([[2, { breaches: 0, waiting: 3, due_today: 1, types: {} } as never]])
+    );
     expect(csv).toContain(
-      "Line Manager,Team,Team members,Clients,SLA status,Team queue,Waiting on you,Away today,On leave today,Leave balance left,Leave balance total"
+      "Line Manager,Team,Team members,Clients,SLA status,Queue,Waiting on you,Away today,On leave today,Leave balance left,Leave balance total"
     );
     expect(csv).toContain("'=Example");
     expect(csv).toContain('"Acme, Beta"');

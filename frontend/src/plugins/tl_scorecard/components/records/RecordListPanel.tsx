@@ -26,6 +26,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { RowActions, type RowAction } from "@/components/ui/RowActions";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 import { isForbidden } from "../hbpr/isForbidden";
 import { NoAccess } from "../hbpr/NoAccess";
 import { avatarSeed } from "../avatarSeed";
@@ -225,15 +226,19 @@ export const RecordListPanel: React.FC<RecordListPanelProps> = ({
 
   return (
     <GlassCard animateOnMount={false} className="overflow-hidden p-0">
-      <div className="border-line-subtle flex items-center justify-between gap-3 border-b px-5 py-3.5">
-        <h2 className="text-foreground flex items-center gap-2 text-sm font-bold tracking-wider uppercase">
-          {config.label} Records
-          <span className="bg-tone-success-text h-1.5 w-1.5 rounded-full" aria-hidden="true" />
-        </h2>
-        <span className="text-muted-foreground text-xs">
-          Showing {rows.length} of {total} records
-        </span>
-      </div>
+      <CardHeaderBand
+        title={
+          <>
+            {config.label} Records
+            <span className="bg-tone-success-text h-1.5 w-1.5 rounded-full" aria-hidden="true" />
+          </>
+        }
+        actions={
+          <span className="text-muted-foreground text-xs">
+            Showing {rows.length} of {total} records
+          </span>
+        }
+      />
       <DataTable
         embedded
         columns={columns}

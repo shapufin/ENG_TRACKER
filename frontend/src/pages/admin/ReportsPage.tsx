@@ -112,7 +112,7 @@ export const ReportsPage: React.FC = () => {
             onValueChange={(v) => setActiveTab(v as "overtime_standby" | "vacation")}
             className="w-full"
           >
-            <TabsList className="bg-muted/50 grid h-11 w-full max-w-[400px] grid-cols-2 border p-1">
+            <TabsList className="bg-muted/50 grid h-11 w-full max-w-[400px] grid-cols-2 border p-1 pointer-coarse:h-auto">
               <TabsTrigger
                 value="overtime_standby"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-sm"

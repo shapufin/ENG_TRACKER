@@ -23,7 +23,7 @@ export const DetailDrawerHero: React.FC<DetailDrawerHeroProps> = ({
   return (
     <div className={cn("flex items-start gap-3.5", className)}>
       <div
-        className="border-primary/25 bg-primary/10 text-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border font-mono text-base font-semibold shadow-xs"
+        className="border-primary/25 bg-primary/10 text-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border font-mono text-base font-semibold shadow-xs"
         aria-hidden="true"
       >
         {initials}
@@ -63,7 +63,7 @@ export const DetailDrawerSection: React.FC<DetailDrawerSectionProps> = ({
     <section
       aria-labelledby={id}
       className={cn(
-        "border-border/60 bg-surface-sunken/40 space-y-3 rounded-2xl border p-4 transition-colors",
+        "border-border/60 bg-surface-sunken/40 space-y-3 rounded-xl border p-4 transition-colors",
         className
       )}
     >
@@ -77,7 +77,7 @@ export const DetailDrawerSection: React.FC<DetailDrawerSectionProps> = ({
               <Icon className="h-3.5 w-3.5" />
             </div>
           )}
-          <h3 id={id} className="text-foreground/90 text-xs font-semibold tracking-wider uppercase">
+          <h3 id={id} className="text-foreground/90 text-xs font-semibold">
             {title}
           </h3>
         </div>
@@ -137,9 +137,7 @@ export const DetailDrawerMetricCard: React.FC<DetailDrawerMetricCardProps> = ({
         className
       )}
     >
-      <span className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-        {label}
-      </span>
+      <span className="text-muted-foreground text-xs font-medium">{label}</span>
       <span className="text-foreground font-mono text-base font-semibold tabular-nums">
         {value}
       </span>

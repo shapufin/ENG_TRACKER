@@ -19,7 +19,7 @@ export const ConflictTooltip: React.FC<ConflictTooltipProps> = ({
   <TooltipProvider delayDuration={delayDuration}>
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="top" className="w-60 rounded-2xl p-3">
+      <TooltipContent side="top" className="w-60 rounded-xl p-3">
         <div className="space-y-1.5 text-left">
           <div className={`flex items-center gap-1.5 text-xs font-bold ${toneTextClass.warning}`}>
             <ShieldAlert className="h-4 w-4 shrink-0" />

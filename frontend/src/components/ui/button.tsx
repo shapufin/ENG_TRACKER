@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100",
   {
     variants: {
       variant: {
@@ -20,10 +20,10 @@ const buttonVariants = cva(
         approve:
           "border border-tone-success-border bg-tone-success-surface text-tone-success-text shadow-2xs hover:bg-tone-success-border",
         reject:
-          "border border-tone-danger-border bg-tone-danger-surface text-tone-danger-text shadow-2xs hover:bg-tone-danger-border",
+          "border border-tone-danger-border bg-tone-danger-surface text-tone-danger-text shadow-2xs hover:bg-tone-danger-border/60",
         /** Opt-in hero CTA. Use once per surface — page header or modal submit. */
         gradient:
-          "bg-linear-to-r from-accent-violet to-primary text-primary-foreground shadow-lg shadow-accent-violet/25 hover:brightness-110",
+          "bg-linear-to-r from-primary to-primary-hover text-primary-foreground shadow-lg shadow-primary/25 hover:brightness-110",
       },
       size: {
         default: "h-9 px-3.5 py-2",

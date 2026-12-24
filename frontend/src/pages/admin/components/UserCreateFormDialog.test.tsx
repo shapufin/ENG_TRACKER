@@ -68,10 +68,10 @@ describe("UserCreateFormDialog user-type toggle", () => {
     expect(screen.getByRole("radio", { name: "CR User" })).toHaveAttribute("aria-checked", "false");
   });
 
-  it("selected pill uses a tone token, not text-primary", () => {
+  it("selected pill uses the primary tint with foreground text, not text-primary", () => {
     renderDialog();
     const tab = screen.getByRole("radio", { name: "Standard User" });
-    expect(tab.className).toContain("text-tone-accent-text");
+    expect(tab.className).toContain("bg-primary/10");
     expect(tab.className).not.toMatch(/(^|\s)text-primary(\s|$)/);
   });
 });

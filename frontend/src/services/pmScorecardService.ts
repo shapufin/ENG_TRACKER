@@ -1,5 +1,6 @@
 import api from "@/lib/api";
 import { csvCell } from "@/lib/csvSafe";
+import { PM_SLA_STATE_LABELS, pmSlaStateOf } from "@/lib/pmLeaveUtils";
 import { parseFilenameFromDisposition } from "@/lib/download";
 import type { PmSlaLineManager, PmTicketsLineManager } from "@/services/pmMetricsService";
 import type { PmLineManagerSummary } from "@/services/pmWorkspaceService";
@@ -193,7 +194,8 @@ export function buildScorecardOverviewCsv(
     "Ticket SLA breaches (30d)",
     "Closed tickets without SLA info",
     "People with ticket upload",
-    "Queue status",
+    "SLA status",
+    "Queue",
   ];
   // undefined: the source did not load. null: it did, and there is nothing to report;
   // the file then says so in the same words as the screen.
@@ -201,7 +203,6 @@ export function buildScorecardOverviewCsv(
     value === undefined ? UNAVAILABLE : (value ?? whenNull);
   const pct = (value: number | null | undefined) =>
     value == null ? known(value, "No decisions") : `${value}%`;
-  const queueLabels = { breached: "Breached", near_sla: "Near SLA", healthy: "Healthy" } as const;
   const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
     const sla = context.slaById?.get(row.id);
@@ -229,7 +230,8 @@ export function buildScorecardOverviewCsv(
         known(tickets?.sla_breaches, tickets?.resolved == null ? "No upload" : "SLA unknown"),
         known(tickets?.closed_without_sla, "No upload"),
         known(tickets?.employees_with_data, UNAVAILABLE),
-        queue?.sla_status ? queueLabels[queue.sla_status] : UNAVAILABLE,
+        PM_SLA_STATE_LABELS[pmSlaStateOf(sla)],
+        queue?.team_queue_count ?? UNAVAILABLE,
       ]
         .map(csvCell)
         .join(",")

@@ -29,9 +29,7 @@ export const CalendarGroupInfoCard: React.FC<CalendarGroupInfoCardProps> = ({
         </div>
 
         <div className="flex-1">
-          <p className="text-muted-foreground mb-1 text-xs tracking-[0.2em] uppercase">
-            {trackingLabel}
-          </p>
+          <p className="text-muted-foreground mb-1 text-xs">{trackingLabel}</p>
 
           <h2 className="text-lg leading-tight font-semibold">{title}</h2>
 

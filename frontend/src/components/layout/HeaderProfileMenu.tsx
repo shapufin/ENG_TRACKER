@@ -49,9 +49,7 @@ export const HeaderProfileMenu: React.FC<HeaderProfileMenuProps> = ({
               {displayName}
             </p>
             {roleSubtitle && (
-              <p className="text-muted-foreground truncate text-xs font-semibold tracking-wider uppercase">
-                {roleSubtitle}
-              </p>
+              <p className="text-muted-foreground truncate text-xs font-semibold">{roleSubtitle}</p>
             )}
           </div>
         </div>

@@ -1,7 +1,17 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
+import { pmSlaStateOf, type PmSlaState } from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
 import type { PmLineManagerSummary, PmSlaDayPoint } from "@/services/pmWorkspaceService";
+import { PmSlaPill } from "./PmSlaPill";
+import { usePmSla } from "./usePmSla";
+
+const SLA_HEADLINES: Record<PmSlaState, string> = {
+  breached: "SLA breached",
+  near_sla: "Near SLA",
+  healthy: "Healthy",
+  unavailable: "SLA unavailable",
+};
 
 interface PmSlaChartCardProps {
   manager: PmLineManagerSummary;
@@ -20,8 +30,11 @@ function formatAxisDate(iso: string): string {
 export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
   const series: PmSlaDayPoint[] = useMemo(() => manager.sla_series_30d ?? [], [manager]);
   const threshold = manager.sla_threshold ?? 5;
-  const slaStatus = manager.sla_status ?? "healthy";
-  const breachesThisMonth = manager.breaches_this_month ?? 0;
+  const { slaById, isLoading: slaLoading } = usePmSla();
+  const sla = slaById.get(manager.id);
+  const slaStatus = pmSlaStateOf(sla);
+  // Days the queue was over its limit: a queue figure, not an SLA one.
+  const daysOverLimit = series.filter((point) => point.breached).length;
   const oldestPending = manager.oldest_team_pending_days ?? null;
   const avgDecisionHours = manager.avg_decision_hours_30d ?? null;
 
@@ -47,7 +60,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
 
   return (
     <section
-      aria-label="Team approval SLA — last 30 days"
+      aria-label="Team approvals — last 30 days"
       className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
     >
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_240px]">
@@ -56,27 +69,16 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-foreground text-sm font-semibold">
-                  Team approval SLA — last 30 days
+                  Team approvals — last 30 days
                 </h2>
-                {slaStatus === "breached" ? (
-                  <span className="border-tone-danger-border bg-tone-danger-surface text-tone-danger-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium">
-                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    SLA breached
-                  </span>
-                ) : slaStatus === "near_sla" ? (
-                  <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium">
-                    <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    Near SLA
-                  </span>
-                ) : (
-                  <span className="border-tone-success-border bg-tone-success-surface text-tone-success-text inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium">
-                    <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    Healthy
-                  </span>
-                )}
+                <PmSlaPill
+                  status={slaStatus}
+                  label={SLA_HEADLINES[slaStatus]}
+                  loading={slaLoading}
+                />
               </div>
               <p className="text-muted-foreground mt-0.5 text-xs">
-                Daily pending team requests (SLA limit: {threshold} pending)
+                Daily queue of pending team requests (queue limit: {threshold})
               </p>
             </div>
             {activePoint && (
@@ -86,7 +88,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
                   {activePoint.pending_count} pending
                 </span>
                 {activePoint.breached && (
-                  <span className="text-tone-danger-text font-medium">Breached</span>
+                  <span className="text-tone-warning-text font-medium">Over limit</span>
                 )}
               </div>
             )}
@@ -109,7 +111,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
               ))}
             </div>
 
-            {/* Dashed SLA threshold line */}
+            {/* Dashed queue limit line */}
             <div
               aria-hidden="true"
               className="border-muted-foreground/50 pointer-events-none absolute right-0 left-6 border-t border-dashed"
@@ -117,13 +119,12 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
             />
 
             <p className="sr-only">
-              Last {series.length} days summary: {breachesThisMonth} breached day
-              {breachesThisMonth === 1 ? "" : "s"} this month, SLA limit {threshold} pending
-              requests.
+              Last {series.length} days summary: {daysOverLimit} day
+              {daysOverLimit === 1 ? "" : "s"} over the queue limit of {threshold} pending requests.
             </p>
             {series.length === 0 ? (
               <div className="text-muted-foreground flex h-full w-full items-center justify-center text-xs">
-                No SLA history available yet.
+                No queue history available yet.
               </div>
             ) : (
               series.map((point, idx) => {
@@ -143,7 +144,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
                       className={cn(
                         "block w-full rounded-t-[2px] transition-opacity",
                         point.breached
-                          ? "bg-tone-danger-text"
+                          ? "bg-tone-warning-text"
                           : point.pending_count > 0
                             ? "bg-muted-foreground/55 group-hover:bg-primary"
                             : "bg-border/70"
@@ -170,15 +171,15 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
           <div className="text-muted-foreground mt-3 flex flex-wrap items-center gap-4 text-xs">
             <span className="inline-flex items-center gap-1.5">
               <span className="bg-muted-foreground/55 inline-block h-2 w-2 rounded-[2px]" />
-              Pending approvals
+              Queue
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="border-muted-foreground/70 inline-block w-3 border-t border-dashed" />
-              SLA limit ({threshold})
+              Queue limit ({threshold})
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="bg-tone-danger-text inline-block h-2 w-2 rounded-[2px]" />
-              Breached
+              <span className="bg-tone-warning-text inline-block h-2 w-2 rounded-[2px]" />
+              Over queue limit
             </span>
           </div>
         </div>
@@ -187,20 +188,23 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
           <div className="p-4">
             <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Breaches this month
+              SLA breaches (30d)
             </p>
             <p className="mt-1 font-mono tabular-nums">
-              <span
-                className={cn(
-                  "text-xl font-semibold",
-                  breachesThisMonth > 0 ? "text-tone-danger-text" : "text-foreground"
-                )}
-              >
-                {breachesThisMonth}
-              </span>
-              <span className="text-muted-foreground ml-1 text-xs">
-                day{breachesThisMonth === 1 ? "" : "s"}
-              </span>
+              {slaStatus === "unavailable" ? (
+                <span className="text-muted-foreground text-sm">
+                  {slaLoading ? "Loading…" : "Unavailable"}
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    "text-xl font-semibold",
+                    sla!.breaches > 0 ? "text-tone-danger-text" : "text-foreground"
+                  )}
+                >
+                  {sla!.breaches}
+                </span>
+              )}
             </p>
           </div>
           <div className="p-4">

@@ -2,6 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import { toneFillClass, toneTextClass } from "@/components/ui/tone";
 import type { LeaveRequest } from "@/types";
+import { SegmentedBar } from "@/components/ui/progress";
 
 export type LeaveFilterStatus = "all" | "pending" | "approved" | "rejected";
 export type LeaveFilterType = "all" | LeaveRequest["request_type"];
@@ -55,7 +56,7 @@ export const LeaveKpiStrip: React.FC<LeaveKpiStripProps> = ({
   return (
     <section
       aria-label="Leave summary metrics"
-      className="border-line-subtle bg-card overflow-hidden rounded-2xl border shadow-xs"
+      className="border-line-subtle bg-card overflow-hidden rounded-xl border shadow-xs"
     >
       <div className="divide-line-subtle grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
         {/* 1. Total requests */}
@@ -187,23 +188,22 @@ export const LeaveKpiStrip: React.FC<LeaveKpiStripProps> = ({
             </button>
           </div>
 
-          <div className="bg-muted mt-2.5 flex h-1.5 w-full overflow-hidden rounded-full">
-            {vacPct > 0 && (
-              <div style={{ width: `${vacPct}%` }} className={cn("h-full", toneFillClass.info)} />
-            )}
-            {sickPct > 0 && (
-              <div
-                style={{ width: `${Math.max(sickPct, 2)}%` }}
-                className={cn("h-full", toneFillClass.warning)}
-              />
-            )}
-            {recPct > 0 && (
-              <div
-                style={{ width: `${Math.max(recPct, 2)}%` }}
-                className={cn("h-full", toneFillClass.success)}
-              />
-            )}
-          </div>
+          <SegmentedBar
+            className="mt-2.5"
+            segments={[
+              { key: "vacation", value: vacPct, className: toneFillClass.info },
+              {
+                key: "sick",
+                value: sickPct > 0 ? Math.max(sickPct, 2) : 0,
+                className: toneFillClass.warning,
+              },
+              {
+                key: "recovery",
+                value: recPct > 0 ? Math.max(recPct, 2) : 0,
+                className: toneFillClass.success,
+              },
+            ]}
+          />
         </div>
 
         {/* 4. Low balance watch */}

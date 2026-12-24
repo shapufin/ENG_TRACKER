@@ -244,7 +244,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
       <div className="space-y-2">
         <h3 className="text-xs font-semibold">Validation</h3>
         {validation.is_valid ? (
-          <p className="text-sm text-green-600">No issues found.</p>
+          <p className="text-tone-success-text text-sm">No issues found.</p>
         ) : (
           <ul className="text-destructive max-h-32 overflow-y-auto text-xs">
             {validation.errors?.map((err, i) => (

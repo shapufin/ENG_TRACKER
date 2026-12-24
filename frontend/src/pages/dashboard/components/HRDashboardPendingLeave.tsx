@@ -32,15 +32,17 @@ export const HRDashboardPendingLeave: React.FC<HRDashboardPendingLeaveProps> = (
       {items.map((r) => (
         <div
           key={r.id}
-          className="group flex items-center justify-between rounded-2xl border border-border/70 bg-card p-5 transition-colors hover:bg-muted/50 motion-reduce:transition-none"
+          className="group border-border/70 bg-card hover:bg-muted/50 flex items-center justify-between rounded-xl border p-5 transition-colors motion-reduce:transition-none"
         >
           <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/20">
+            <div className="bg-primary/10 text-primary group-hover:bg-primary/20 flex h-12 w-12 items-center justify-center rounded-xl transition-colors">
               <Plane className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">{r.user_name}</p>
-              <p className="text-xs text-muted-foreground">{plural(r.days_requested, "day")} requested</p>
+              <p className="text-foreground text-sm font-semibold">{r.user_name}</p>
+              <p className="text-muted-foreground text-xs">
+                {plural(r.days_requested, "day")} requested
+              </p>
               <p className="text-muted-foreground text-xs">
                 {`${formatDateDDMMYYYY(r.start_date)}${
                   r.end_date !== r.start_date ? ` – ${formatDateDDMMYYYY(r.end_date)}` : ""

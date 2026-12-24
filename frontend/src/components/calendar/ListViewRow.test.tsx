@@ -30,6 +30,7 @@ const typeColors = {
   vacation: "bg-blue-500",
   sick: "bg-red-600",
   recovery_holiday: "bg-violet-600",
+  leave: "bg-tone-neutral-surface",
   standby: "bg-amber-600",
   holiday: "bg-green-500",
 };

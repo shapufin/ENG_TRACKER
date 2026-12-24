@@ -6,6 +6,7 @@ import type {
   PmOvertimeStandbyMemberRollup,
   PmWorkspaceLeaveRow,
 } from "@/services/pmWorkspaceService";
+import type { PmSlaLineManager } from "@/services/pmMetricsService";
 import type { LeaveRequest } from "@/types";
 
 export type AvailabilityPreset = "today" | "next_14d" | "this_month";
@@ -172,12 +173,40 @@ export function classifyAvailabilityBucket(
   return "historical_approved";
 }
 
-export const AVAILABILITY_BUCKET_LABELS: Record<AvailabilityBucket, string> = {
+const AVAILABILITY_BUCKET_LABELS: Record<AvailabilityBucket, string> = {
   away_now: "Away now",
   approved_upcoming: "Approved upcoming",
   pending_lm: "Pending LM · not confirmed",
   historical_approved: "Approved (past)",
 };
+
+/** A Line Manager's own pending leave waits for the PM, not for a Line Manager. */
+export function availabilityBucketLabel(
+  row: Pick<PmWorkspaceLeaveRow, "is_line_manager">,
+  bucket: AvailabilityBucket
+): string {
+  return bucket === "pending_lm" && row.is_line_manager
+    ? "Pending your decision"
+    : AVAILABILITY_BUCKET_LABELS[bucket];
+}
+
+export type PmSlaState = "breached" | "near_sla" | "healthy" | "unavailable";
+
+export const PM_SLA_STATE_LABELS: Record<PmSlaState, string> = {
+  breached: "Breached",
+  near_sla: "Near SLA",
+  healthy: "Healthy",
+  unavailable: "Unavailable",
+};
+
+/** The engagement deadlines the PM Scorecard shows; queue size plays no part. */
+export function pmSlaStateOf(sla: PmSlaLineManager | undefined): PmSlaState {
+  if (!sla) return "unavailable";
+  if (sla.breaches > 0) return "breached";
+  if (sla.due_today > 0) return "near_sla";
+  const judged = Object.values(sla.types ?? {}).reduce((sum, type) => sum + type.judged, 0);
+  return judged > 0 || sla.waiting > 0 ? "healthy" : "unavailable";
+}
 
 export function formatShortDateRange(startIso: string, endIso: string): string {
   const fmt = (iso: string) => {
@@ -191,12 +220,17 @@ export function formatShortDateRange(startIso: string, endIso: string): string {
 export function formatLeaveTypeLabel(requestType: string): string {
   if (requestType === "vacation") return "Annual leave";
   if (requestType === "sick") return "Sick leave";
+  // The server sends employee leave to a PM without its type.
+  if (requestType === "leave") return "Leave";
   if (requestType === "recovery_holiday") return "Recovery holiday";
   return requestType.replace(/_/g, " ");
 }
 
 /** Export exactly the filtered Line Manager rows shown on the page. */
-export function buildLineManagersCsv(rows: PmLineManagerSummary[]): string {
+export function buildLineManagersCsv(
+  rows: PmLineManagerSummary[],
+  slaById?: ReadonlyMap<number, PmSlaLineManager>
+): string {
   const lines = [
     [
       "Line Manager",
@@ -204,7 +238,7 @@ export function buildLineManagersCsv(rows: PmLineManagerSummary[]): string {
       "Team members",
       "Clients",
       "SLA status",
-      "Team queue",
+      "Queue",
       "Waiting on you",
       "Away today",
       "On leave today",
@@ -214,7 +248,6 @@ export function buildLineManagersCsv(rows: PmLineManagerSummary[]): string {
       .map(csvCell)
       .join(","),
   ];
-  const labels = { breached: "Breached", near_sla: "Near SLA", healthy: "Healthy" } as const;
   for (const row of rows) {
     lines.push(
       [
@@ -222,7 +255,7 @@ export function buildLineManagersCsv(rows: PmLineManagerSummary[]): string {
         row.team_name ?? "",
         row.team_size,
         row.clients.join(", "),
-        row.sla_status ? labels[row.sla_status] : "Unavailable",
+        PM_SLA_STATE_LABELS[pmSlaStateOf(slaById?.get(row.id))],
         row.team_queue_count ?? "",
         row.pending_leave_count,
         row.away_today,

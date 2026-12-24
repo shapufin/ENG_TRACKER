@@ -56,7 +56,7 @@ export const EventCard = React.forwardRef<HTMLDivElement, EventCardProps>(
           )}
         >
           <div className="flex min-w-0 items-center gap-1 truncate">
-            <CalendarDays className="h-2.5 w-2.5 shrink-0 text-sky-500" />
+            <CalendarDays className="text-tone-info-text h-2.5 w-2.5 shrink-0" />
             <p
               className={cn("truncate text-[10px] font-semibold sm:text-[11px]", styles.meta)}
               title={event.title}
@@ -84,10 +84,10 @@ export const EventCard = React.forwardRef<HTMLDivElement, EventCardProps>(
 
     const statusColor =
       event.status === "approved"
-        ? "bg-emerald-500"
+        ? "bg-emerald-600"
         : event.status === "pending"
-          ? "bg-amber-500"
-          : "bg-rose-500";
+          ? "bg-amber-600"
+          : "bg-rose-600";
 
     return (
       <div
@@ -131,7 +131,7 @@ export const EventCard = React.forwardRef<HTMLDivElement, EventCardProps>(
           <div className="flex min-w-0 items-center gap-1 truncate">
             <span
               className={cn(
-                "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded text-[9px] font-bold",
+                "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border border-current/40 text-[9px] font-bold",
                 styles.chip
               )}
             >

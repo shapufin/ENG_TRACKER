@@ -26,9 +26,7 @@ export const CalendarSidebarHeader: React.FC<CalendarSidebarHeaderProps> = ({
     <div className="flex items-center justify-between gap-1.5">
       <div className="flex min-w-0 items-center gap-1.5">
         <Users className="text-primary h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <h2 className="text-foreground truncate text-xs font-bold tracking-wider uppercase">
-          Team Directory
-        </h2>
+        <h2 className="text-foreground truncate text-xs font-bold">Team Directory</h2>
         <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-xs font-semibold">
           {userCount}
         </span>
@@ -47,9 +45,7 @@ export const CalendarSidebarHeader: React.FC<CalendarSidebarHeaderProps> = ({
     </div>
 
     {calendarGroup && (
-      <p className="text-muted-foreground mt-1 truncate font-mono text-xs font-medium tracking-wider uppercase">
-        {calendarGroup}
-      </p>
+      <p className="text-muted-foreground mt-1 truncate text-xs font-medium">{calendarGroup}</p>
     )}
 
     <div className="mt-2">

@@ -1022,6 +1022,7 @@ const TeamManagementPage: React.FC = () => {
                 leaveReject: leaveRejectMutation,
               },
               () => {
+                setRejectOpen(false);
                 setRejectReason("");
                 setRejectingRecord(null);
               }

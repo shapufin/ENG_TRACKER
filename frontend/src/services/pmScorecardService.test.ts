@@ -74,7 +74,7 @@ describe("buildScorecardOverviewCsv", () => {
       },
     ]);
     const [header, row] = csv.split("\r\n");
-    expect(header.split(",").slice(-13)).toEqual([
+    expect(header.split(",").slice(-14)).toEqual([
       "Clients",
       "On time %",
       "Leave on time %",
@@ -87,9 +87,10 @@ describe("buildScorecardOverviewCsv", () => {
       "Ticket SLA breaches (30d)",
       "Closed tickets without SLA info",
       "People with ticket upload",
-      "Queue status",
+      "SLA status",
+      "Queue",
     ]);
     expect(row).toContain("'=Example");
-    expect(row.split(",").slice(-13)).toEqual(Array(13).fill("Unavailable"));
+    expect(row.split(",").slice(-14)).toEqual(Array(14).fill("Unavailable"));
   });
 });

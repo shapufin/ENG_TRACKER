@@ -160,7 +160,7 @@ const PackBody: React.FC<{ pack: YearEndEvidencePack }> = ({ pack }) => (
 
     {pack.meetings.length > 0 && (
       <div>
-        <h3 className="text-muted-foreground flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider uppercase">
+        <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
           Cadence meetings ({pack.meetings.length})
         </h3>
         <ul className="mt-2 space-y-2">
@@ -175,7 +175,7 @@ const PackBody: React.FC<{ pack: YearEndEvidencePack }> = ({ pack }) => (
 
     {[pack.epr_mid_year, pack.epr_year_end].some(Boolean) && (
       <div>
-        <h3 className="text-muted-foreground flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider uppercase">
+        <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
           EPR participation
         </h3>
         <ul className="mt-2 space-y-2">
@@ -206,7 +206,7 @@ const EmployeeEprTable: React.FC<{ rows: YearEndEmployeeEpr[] }> = ({ rows }) =>
     rows.filter((row) => pick(row)?.hbpr_present).length;
   return (
     <div>
-      <h3 className="text-muted-foreground flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider uppercase">
+      <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
         Employee EPR meetings
       </h3>
       <p className="text-muted-foreground mt-1 text-xs">

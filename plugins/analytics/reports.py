@@ -1,6 +1,7 @@
 import pandas as pd
 import io
 
+from apps.leave_management.services.pm_privacy import leave_visibility
 from core.utils.csv_safe import xlsx_safe
 from core.utils.shift_order import clock, overtime_sort_key, standby_sort_key
 from datetime import time, timedelta
@@ -256,7 +257,7 @@ class AnalyticsReportGenerator:
 
     @classmethod
     def _raw_records_rows(cls, leave_data, overtime_data, standby_data,
-                          include_leave, include_overtime, include_standby, window=(None, None)):
+                          include_leave, include_overtime, include_standby, window=(None, None), viewer=None):
         """Build per-record rows for the Raw Records sheet.
 
         Every OT, standby, and leave record in the filtered set, with user,
@@ -298,8 +299,11 @@ class AnalyticsReportGenerator:
                 })
 
         if include_leave:
+            # A leave reason goes only to whoever may read it in the app; with no viewer, to nobody.
+            visibility = leave_visibility(viewer) if viewer else (set(), set())
             for req in leave_data:
                 leave_days = cls._leave_days(req, window)
+                show_reason = visibility is None or req.user_id in visibility[0] - visibility[1]
                 rows.append({
                     'User': cls._user_display_name(req.user),
                     'Username': req.user.username,
@@ -310,7 +314,7 @@ class AnalyticsReportGenerator:
                     'Leave Days': leave_days,
                     'Status': req.status,
                     'Client': '',
-                    'Description': req.reason or '',
+                    'Description': (req.reason or '') if show_reason else '',
                     'Day': '', 'Start Time': '', 'End Time': '',
                 })
 
@@ -330,7 +334,7 @@ class AnalyticsReportGenerator:
 
     @classmethod
     def generate_excel_report(cls, period='month', date_from=None, date_to=None,
-                              teams=None, users=None, statuses=None, categories=None):
+                              teams=None, users=None, statuses=None, categories=None, viewer=None):
         (start_date, end_date, leave_data, overtime_data, standby_data,
          include_leave, include_overtime, include_standby) = cls._build_filtered_data(
             period, date_from, date_to, teams, users, statuses, categories)
@@ -357,7 +361,7 @@ class AnalyticsReportGenerator:
         # 3. Raw Records Sheet (every record with full detail)
         df_raw = pd.DataFrame(cls._raw_records_rows(
             leave_data, overtime_data, standby_data,
-            include_leave, include_overtime, include_standby, (start_date, end_date))).map(xlsx_safe)
+            include_leave, include_overtime, include_standby, (start_date, end_date), viewer)).map(xlsx_safe)
 
         # 4. Client Breakdown Sheet
         client_rows = []

@@ -129,7 +129,7 @@ describe("ClientsPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /^All/ }));
     const activeCell = screen.getByText("Active", { selector: "td *" }).closest("td");
-    expect(activeCell?.querySelector(".rounded-full")).not.toBeNull();
+    expect(activeCell?.querySelector(".rounded-md")).not.toBeNull();
     expect(screen.getByText("Archived", { selector: "td *" })).toBeInTheDocument();
   });
 

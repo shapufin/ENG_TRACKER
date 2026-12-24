@@ -104,7 +104,7 @@ def build_pm_sla(pm, scope):
         .values_list('user_id', 'albanian_tl_id', 'italian_tl_id')
     }
     tallies = {lm_id: {kind: _new_tally() for kind in REQUEST_TYPES} for lm_id in lm_ids}
-    waiting, oldest = defaultdict(int), {}
+    waiting, due_today, oldest = defaultdict(int), defaultdict(int), {}
     for kind, kind_rows in rows.items():
         for user_id, status, submitted_at, created_at, approved_at, decider_id in kind_rows:
             stamp = submitted_at or created_at
@@ -115,15 +115,14 @@ def build_pm_sla(pm, scope):
             else:
                 credited = scope.member_to_lm_ids.get(user_id, ())
             for lm_id in credited:
+                if status != 'pending' and approved_at is None:
+                    continue
+                deadline = deadline_for(kind, stamp, holidays[lm_id])
                 if status == 'pending':
                     waiting[lm_id] += 1
                     oldest[lm_id] = max(oldest.get(lm_id, 0), _age_days(stamp, today))
-                elif approved_at is None:
-                    continue
-                _judge(
-                    tallies[lm_id][kind], deadline_for(kind, stamp, holidays[lm_id]),
-                    None if status == 'pending' else approved_at, now,
-                )
+                    due_today[lm_id] += deadline.date() == today and now <= deadline
+                _judge(tallies[lm_id][kind], deadline, None if status == 'pending' else approved_at, now)
 
     line_managers = []
     for lm_id in lm_ids:
@@ -135,6 +134,7 @@ def build_pm_sla(pm, scope):
             'breaches': total['judged'] - total['on_time'],
             'overdue_now': total['overdue'],
             'waiting': waiting[lm_id],
+            'due_today': due_today[lm_id],
             'oldest_waiting_days': oldest.get(lm_id),
             'types': {
                 kind: {

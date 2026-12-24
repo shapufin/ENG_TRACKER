@@ -47,7 +47,7 @@ export const ReportFilterPanel: React.FC<ReportFilterPanelProps> = ({
       />
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-[200px] flex-1 space-y-2">
-          <Label className="text-muted-foreground flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
+          <Label className="text-muted-foreground flex items-center gap-2 text-xs font-bold">
             <Calendar className="h-3 w-3" /> Date Range
           </Label>
           <DateRangePicker
@@ -62,7 +62,7 @@ export const ReportFilterPanel: React.FC<ReportFilterPanelProps> = ({
         </div>
 
         <div className="min-w-[150px] space-y-2">
-          <Label className="text-muted-foreground flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
+          <Label className="text-muted-foreground flex items-center gap-2 text-xs font-bold">
             <Users className="h-3 w-3" /> Team
           </Label>
           <Select value={selectedTeam} onValueChange={onTeamChange}>
@@ -81,7 +81,7 @@ export const ReportFilterPanel: React.FC<ReportFilterPanelProps> = ({
         </div>
 
         <div className="min-w-[150px] space-y-2">
-          <Label className="text-muted-foreground flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
+          <Label className="text-muted-foreground flex items-center gap-2 text-xs font-bold">
             <Filter className="h-3 w-3" /> View Mode
           </Label>
           <Select

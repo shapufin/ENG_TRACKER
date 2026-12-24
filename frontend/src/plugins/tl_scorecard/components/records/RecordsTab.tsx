@@ -260,7 +260,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
           <div className="flex flex-wrap items-center gap-2.5">
             <Label
               htmlFor="records-date-range"
-              className="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
+              className="text-muted-foreground text-xs font-semibold"
             >
               Timeframe
             </Label>

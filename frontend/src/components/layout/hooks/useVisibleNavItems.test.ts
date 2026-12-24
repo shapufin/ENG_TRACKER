@@ -408,7 +408,7 @@ describe("useVisibleNavItems payroll gating", () => {
 });
 
 describe("useVisibleNavItems project_manager gating", () => {
-  const pmPaths = ["/pm/line-managers", "/pm/team-availability", "/pm/scorecard"];
+  const pmPaths = ["/pm/line-managers", "/pm/team-availability", "/pm/leave", "/pm/scorecard"];
 
   it("shows Management items including PM Scorecard when tl_scorecard plugin is active", () => {
     const { result } = renderHook(() =>
@@ -431,6 +431,7 @@ describe("useVisibleNavItems project_manager gating", () => {
     expect(result.current.filter((i) => i.section === "management").map((i) => i.label)).toEqual([
       "Line Managers",
       "Team availability",
+      "Leave Requests",
       "PM Scorecard",
     ]);
   });
@@ -472,5 +473,24 @@ describe("useVisibleNavItems project_manager gating", () => {
       const paths = result.current.map((item) => item.path);
       for (const path of pmPaths) expect(paths).not.toContain(path);
     }
+  });
+
+  it("gives a Project Manager a Leave Requests item", () => {
+    const { result } = renderHook(() =>
+      useVisibleNavItems(
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        undefined,
+        false,
+        true
+      )
+    );
+    expect(result.current.find((item) => item.label === "Leave Requests")?.path).toBe("/pm/leave");
   });
 });

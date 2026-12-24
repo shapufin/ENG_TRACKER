@@ -126,7 +126,7 @@ export const WeeklyGeneratorDialog: React.FC<WeeklyGeneratorDialogProps> = ({
       <div className="space-y-4">
         {isAdmin && (
           <div className="space-y-2">
-            <Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+            <Label className="text-muted-foreground text-xs font-semibold">
               User (optional - defaults to self)
             </Label>
             <Select value={weeklyForm.user} onValueChange={(v) => onPatchWeeklyForm({ user: v })}>

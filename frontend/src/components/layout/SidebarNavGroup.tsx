@@ -194,14 +194,7 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
                 <Icon className={`h-4 w-4 shrink-0 ${hasActiveChild ? "text-primary" : ""}`} />
               </button>
             </TooltipTrigger>
-            {!open && (
-              <TooltipContent
-                side="right"
-                className="border-border bg-popover text-popover-foreground rounded-md px-2 py-1 text-xs font-medium shadow-md"
-              >
-                {label}
-              </TooltipContent>
-            )}
+            {!open && <TooltipContent side="right">{label}</TooltipContent>}
           </Tooltip>
         </TooltipProvider>
 
@@ -224,7 +217,7 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
               onFocus={openFlyout}
               onBlur={handleFlyoutBlur}
             >
-              <div className="border-border/50 text-muted-foreground mb-1 border-b px-2 pb-2 text-xs font-semibold tracking-wider uppercase">
+              <div className="border-border/50 text-muted-foreground mb-1 border-b px-2 pb-2 text-xs font-semibold">
                 {label}
               </div>
               {renderSubItems()}

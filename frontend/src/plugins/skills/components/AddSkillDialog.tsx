@@ -273,9 +273,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
 
           <div className="min-w-0 space-y-4">
             <div>
-              <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                Selected
-              </p>
+              <p className="text-muted-foreground text-xs font-semibold">Selected</p>
               {selectedSkills.length === 0 ? (
                 <p className="text-muted-foreground mt-2 text-sm">Choose skills from the list.</p>
               ) : (

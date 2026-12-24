@@ -1,6 +1,7 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import { toneFillClass, toneTextClass } from "@/components/ui/tone";
+import { SegmentedBar } from "@/components/ui/progress";
 import {
   formatHoursValue,
   type HoursLogKpis,
@@ -150,7 +151,7 @@ export const HoursLogKpiStrip: React.FC<HoursLogKpiStripProps> = ({
                     <span className="text-sm font-bold tabular-nums">
                       {formatHoursValue(seg.hours)}h
                     </span>
-                    <span className="text-muted-foreground max-w-[72px] truncate text-xs font-medium uppercase">
+                    <span className="text-muted-foreground max-w-[72px] truncate text-xs font-medium">
                       {seg.label}
                     </span>
                   </button>
@@ -162,20 +163,17 @@ export const HoursLogKpiStrip: React.FC<HoursLogKpiStripProps> = ({
           )}
 
           {/* Hairline mix bar */}
-          <div className="bg-muted flex h-1.5 w-full overflow-hidden rounded-full">
-            {mixTotal > 0 &&
-              kpis.mixSegments.map((seg, idx) => {
-                const pct = (seg.hours / mixTotal) * 100;
-                if (pct <= 0) return null;
-                return (
-                  <div
-                    key={seg.key}
-                    style={{ width: `${pct}%` }}
-                    className={cn("h-full", MIX_FILL_CLASSES[idx % MIX_FILL_CLASSES.length])}
-                  />
-                );
-              })}
-          </div>
+          <SegmentedBar
+            segments={
+              mixTotal > 0
+                ? kpis.mixSegments.map((seg, idx) => ({
+                    key: seg.key,
+                    value: (seg.hours / mixTotal) * 100,
+                    className: MIX_FILL_CLASSES[idx % MIX_FILL_CLASSES.length],
+                  }))
+                : []
+            }
+          />
         </div>
       </div>
     </section>

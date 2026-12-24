@@ -37,6 +37,7 @@ import { leaveService } from "@/services/leaveService";
 import { useAuth } from "@/hooks/useAuth";
 import { usePageGoneReset } from "../hooks/usePageGoneReset";
 import type { LeaveRequest } from "@/types";
+import { SegmentedBar } from "@/components/ui/progress";
 
 const BASELINE_ALLOWANCE = 20;
 const MONTH_LABELS = [
@@ -437,12 +438,16 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                     >
                       {latestVacationBalance}d left
                     </span>
-                    <div className="bg-muted h-1 w-12 overflow-hidden rounded-full">
-                      <div
-                        style={{ width: `${Math.round(remainingRatio * 100)}%` }}
-                        className={cn("h-full rounded-full", toneFillClass[balanceTone])}
-                      />
-                    </div>
+                    <SegmentedBar
+                      className="h-1 w-12"
+                      segments={[
+                        {
+                          key: "remaining",
+                          value: Math.round(remainingRatio * 100),
+                          className: cn("rounded-full", toneFillClass[balanceTone]),
+                        },
+                      ]}
+                    />
                   </div>
                 )}
 
@@ -548,7 +553,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                     <div className="flex items-center justify-between">
                       <h3
                         className={cn(
-                          "inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase",
+                          "inline-flex items-center gap-1.5 text-xs font-semibold",
                           toneTextClass.warning
                         )}
                       >
@@ -717,7 +722,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                 {/* Flat divide-y History Section */}
                 <section aria-label="Request history" className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                    <h3 className="text-muted-foreground text-xs font-semibold">
                       History ({historyRequests.length})
                     </h3>
                     <div className="bg-muted inline-flex rounded-lg p-0.5 text-xs">

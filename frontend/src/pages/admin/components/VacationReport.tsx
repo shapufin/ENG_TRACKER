@@ -59,18 +59,14 @@ export const VacationReport: React.FC<VacationReportProps> = ({
                   <AnimatedNumber value={summaryData?.leave?.total_days || 0} />
                   <span className="text-muted-foreground ml-1 text-lg">Days</span>
                 </p>
-                <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-                  Total Leave Impact
-                </p>
+                <p className="text-muted-foreground text-xs font-medium">Total Leave Impact</p>
               </div>
               <div className="space-y-1">
                 <p className="text-tone-success-text font-mono text-4xl font-bold tracking-tighter tabular-nums">
                   <AnimatedNumber value={summaryData?.leave?.approved_days || 0} />
                   <span className="text-muted-foreground ml-1 text-lg">Days</span>
                 </p>
-                <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-                  Approved Absence
-                </p>
+                <p className="text-muted-foreground text-xs font-medium">Approved Absence</p>
               </div>
             </div>
           </CardContent>

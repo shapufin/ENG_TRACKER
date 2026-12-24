@@ -22,7 +22,7 @@ export function SegmentedSwitch<T extends string>({
   options,
   value,
   onChange,
-  tone = "primary",
+  tone = "ink",
   size = "sm",
   className,
 }: SegmentedSwitchProps<T>) {
@@ -30,7 +30,7 @@ export function SegmentedSwitch<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={cn("border-border bg-muted/40 inline-flex rounded-lg border p-0.5", className)}
+      className={cn("border-border bg-muted/50 inline-flex rounded-lg border p-0.5", className)}
     >
       {options.map((option) => {
         const active = value === option.value;
@@ -41,7 +41,7 @@ export function SegmentedSwitch<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "focus-visible:ring-ring focus-visible:ring-offset-background rounded-md font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none",
+              "focus-visible:ring-ring focus-visible:ring-offset-background rounded-md font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none pointer-coarse:min-h-11",
               size === "xs" ? "px-2.5 py-1 text-xs" : "px-2.5 py-1.5 text-xs",
               active
                 ? tone === "ink"

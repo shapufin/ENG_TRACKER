@@ -16,6 +16,7 @@ const typeTone: Record<CalendarEvent["type"], Tone> = {
   standby: "warning",
   sick: "danger",
   recovery_holiday: "info",
+  leave: "neutral",
   holiday: "info",
 };
 
@@ -29,9 +30,9 @@ export const OverflowTooltip: React.FC<OverflowTooltipProps> = ({
   <TooltipProvider delayDuration={delayDuration}>
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="top" className="w-56 rounded-2xl p-3">
+      <TooltipContent side="top" className="w-56 rounded-xl p-3">
         <div className="space-y-1.5 text-left">
-          <p className="text-muted-foreground text-xs font-bold tracking-wide uppercase">
+          <p className="text-muted-foreground text-xs font-bold">
             {events.length} more on {dateLabel}
           </p>
           <ul className="max-h-40 space-y-1 overflow-hidden">

@@ -633,9 +633,7 @@ const BuilderCanvas: React.FC = () => {
         {/* Left categorized shape palette */}
         <GlassCard className="flex flex-col gap-3 overflow-y-auto p-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-              Palette
-            </h2>
+            <h2 className="text-muted-foreground text-xs font-semibold">Palette</h2>
             <span className="text-muted-foreground text-[10px]">{nodes.length} nodes</span>
           </div>
 

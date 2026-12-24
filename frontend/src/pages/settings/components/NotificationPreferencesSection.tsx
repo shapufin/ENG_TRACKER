@@ -148,7 +148,7 @@ export const NotificationPreferencesSection: React.FC = () => {
           <tr>
             <td
               colSpan={3}
-              className="bg-muted/30 text-muted-foreground px-4 py-1.5 text-xs font-semibold tracking-wide uppercase"
+              className="bg-muted/30 text-muted-foreground px-4 py-1.5 text-xs font-semibold"
             >
               {title}
             </td>
@@ -166,7 +166,7 @@ export const NotificationPreferencesSection: React.FC = () => {
     <GlassCard delay={0.1}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Bell className="h-5 w-5" aria-hidden="true" />
+          <Bell className="h-4 w-4" aria-hidden="true" />
           Notification Preferences
         </CardTitle>
       </CardHeader>

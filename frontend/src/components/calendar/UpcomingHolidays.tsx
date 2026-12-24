@@ -17,7 +17,7 @@ interface UpcomingHolidaysProps {
  */
 export const UpcomingHolidays: React.FC<UpcomingHolidaysProps> = ({ holidays }) => {
   return (
-    <div className="border-line-subtle bg-card mt-3 rounded-2xl border p-4">
+    <div className="border-line-subtle bg-card mt-3 rounded-xl border p-4">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className={`rounded-lg p-1.5 ${toneSurfaceClass.info}`}>

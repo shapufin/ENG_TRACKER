@@ -56,7 +56,7 @@ export const AssignWageDialog: React.FC<AssignWageDialogProps> = ({
     size="md"
   >
     <ModalSection title="Employee" columns={1}>
-      <div className="border-border bg-muted/30 flex items-center gap-3 rounded-2xl border px-3 py-2 text-sm">
+      <div className="border-border bg-muted/30 flex items-center gap-3 rounded-xl border px-3 py-2 text-sm">
         <span
           aria-hidden="true"
           className="bg-primary text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-bold"

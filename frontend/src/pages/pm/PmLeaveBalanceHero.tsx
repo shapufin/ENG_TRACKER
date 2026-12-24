@@ -1,4 +1,5 @@
 import type { PmLeaveBalance } from "@/services/pmWorkspaceService";
+import { SegmentedBar } from "@/components/ui/progress";
 
 /**
  * Annual leave balance hero for the PM leave drawer.
@@ -51,26 +52,18 @@ export function PmLeaveBalanceHero({ balance }: { balance: PmLeaveBalance | null
         </div>
       </div>
 
-      <div
-        role="img"
-        aria-label={`${balance.used} of ${total} annual leave days used (${usedPct}%)${
+      <SegmentedBar
+        className="h-2"
+        label={`${balance.used} of ${total} annual leave days used (${usedPct}%)${
           balance.pending > 0 ? `, plus ${balance.pending} days pending approval` : ""
         }`}
-        className="bg-muted flex h-2 w-full overflow-hidden rounded-full"
-      >
-        <span
-          data-segment="used"
-          className="bg-primary h-full"
-          style={{ width: `${usedWidth}%` }}
-        />
-        {pendingWidth > 0 && (
-          <span
-            data-segment="pending"
-            className="bg-primary/30 h-full"
-            style={{ width: `${pendingWidth}%` }}
-          />
-        )}
-      </div>
+        segments={[
+          { key: "used", value: usedWidth, className: "bg-primary" },
+          ...(pendingWidth > 0
+            ? [{ key: "pending", value: pendingWidth, className: "bg-primary/30" }]
+            : []),
+        ]}
+      />
 
       {balance.pending > 0 && (
         <p className="text-muted-foreground text-xs">

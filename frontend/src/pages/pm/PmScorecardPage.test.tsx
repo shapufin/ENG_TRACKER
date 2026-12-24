@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { PmScorecardPage } from "./PmScorecardPage";
 import {
   buildScorecardOverviewCsv,
@@ -173,6 +173,7 @@ const slaFixture: PmSlaResponse = {
       breaches: 1,
       overdue_now: 0,
       waiting: 3,
+      due_today: 0,
       oldest_waiting_days: 2,
       types: {
         leave: { judged: 5, on_time: 4, on_time_pct: 80, breaches: 0 },
@@ -672,6 +673,7 @@ describe("PmScorecardPage", () => {
     breaches: 0,
     overdue_now: 0,
     waiting: 0,
+    due_today: 0,
     oldest_waiting_days: null,
     types: { leave: slaTypeZero, overtime: slaTypeZero, standby: slaTypeZero },
     ...overrides,
@@ -888,14 +890,14 @@ describe("PmScorecardPage", () => {
     const csv = vi.mocked(triggerCsvDownload).mock.calls[0][1];
     const lines = csv.split("\r\n");
     expect(lines[0]).toContain(
-      "Clients,On time %,Leave on time %,Overtime on time %,Standby on time %,Waiting,Oldest waiting (days),Breaches (30d),Tickets closed (30d),Ticket SLA breaches (30d),Closed tickets without SLA info,People with ticket upload,Queue status"
+      "Clients,On time %,Leave on time %,Overtime on time %,Standby on time %,Waiting,Oldest waiting (days),Breaches (30d),Tickets closed (30d),Ticket SLA breaches (30d),Closed tickets without SLA info,People with ticket upload,SLA status,Queue"
     );
     // Default sort is most breaches first: Amy (5) before Zed (1).
     expect(lines[1]).toBe(
-      "Amy Manager,Alpha,3,3,0,0,0,0,Beta; Gamma,60%,60%,No decisions,50%,7,5,5,No upload,No upload,No upload,0,Near SLA"
+      "Amy Manager,Alpha,3,3,0,0,0,0,Beta; Gamma,60%,60%,No decisions,50%,7,5,5,No upload,No upload,No upload,0,Breached,Unavailable"
     );
     expect(lines[2]).toBe(
-      "Zed Manager,Alpha,3,5,0,0,0,0,Acme,88%,80%,100%,No decisions,3,2,1,12,1,2,3,Healthy"
+      "Zed Manager,Alpha,3,5,0,0,0,0,Acme,88%,80%,100%,No decisions,3,2,1,12,1,2,3,Breached,Unavailable"
     );
   });
 
@@ -1016,5 +1018,87 @@ describe("PmScorecardPage", () => {
     });
     expect(screen.queryByRole("button", { name: "Reset status" })).not.toBeInTheDocument();
     expect(screen.getByText(/Scoped to/i)).toBeInTheDocument();
+  });
+
+  it("opens on the tab and manager named in the address (B3)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/pm/scorecard?tab=records&manager=9"]}>
+          <PmScorecardPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await waitFor(() =>
+      expect(pmScorecardService.getRecords).toHaveBeenCalledWith(
+        expect.objectContaining({ line_manager_id: 9 })
+      )
+    );
+  });
+
+  it("hands its filters and page to the Line Manager link so Back can return (B4)", async () => {
+    const Probe = () => <pre data-testid="state">{JSON.stringify(useLocation().state)}</pre>;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/pm/scorecard?sort=name&dir=asc"]}>
+          <Routes>
+            <Route path="/pm/scorecard" element={<PmScorecardPage />} />
+            <Route path="/pm/line-managers/:id" element={<Probe />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click((await screen.findAllByRole("link", { name: /Bledi Kola/ }))[0]);
+    expect(await screen.findByTestId("state")).toHaveTextContent(
+      JSON.stringify({ from: "scorecard", search: "?sort=name&dir=asc" })
+    );
+  });
+
+  const renderAt = (url: string) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[url]}>
+          <PmScorecardPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+  };
+
+  it("ignores address values it does not know", async () => {
+    renderAt(
+      "/pm/scorecard?tab=records&manager=abc&type=nope&status=x&period=never&from=soon&to=1&page=1.5&sort=zzz"
+    );
+    await waitFor(() => expect(pmScorecardService.getRecords).toHaveBeenCalled());
+    expect(vi.mocked(pmScorecardService.getRecords).mock.calls[0][0]).toEqual({
+      page: 1,
+      page_size: 8,
+    });
+  });
+
+  it("restores filters and page from the address when Back returns (B4)", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
+      count: 20,
+      page: 2,
+      page_size: 8,
+      results: [pipRecord],
+    });
+    renderAt(
+      "/pm/scorecard?tab=records&manager=9&type=pip&status=awaiting_approval&period=custom&from=2026-01-01&to=2026-03-31&q=goals&page=2"
+    );
+    await waitFor(() => expect(pmScorecardService.getRecords).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(vi.mocked(pmScorecardService.getRecords).mock.calls.at(-1)?.[0]).toEqual({
+      page: 2,
+      page_size: 8,
+      line_manager_id: 9,
+      type: "pip",
+      status: "awaiting_approval",
+      from: "2026-01-01",
+      to: "2026-03-31",
+      search: "goals",
+    });
+    expect(screen.getByLabelText("Search governance records")).toHaveValue("goals");
   });
 });

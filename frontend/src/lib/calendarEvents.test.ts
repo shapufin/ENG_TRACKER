@@ -64,3 +64,17 @@ describe("buildCalendarEvents half days", () => {
     expect(event.isHalfDay).toBe(false);
   });
 });
+
+describe("buildCalendarEvents masked leave", () => {
+  it("shows a leave whose type is withheld as a neutral Leave event", () => {
+    const request = leave({ request_type: "leave" as LeaveRequest["request_type"] });
+    const event = build(request);
+    expect(event.type).toBe("leave");
+    expect(event.compactLabel).toBe("Leave (1d)");
+    const withoutTypes = { ...filters, showVacation: false, showSick: false, showRecovery: false };
+    expect(buildCalendarEvents([], [request], [], [], withoutTypes, true)).toHaveLength(1);
+    expect(
+      buildCalendarEvents([], [request], [], [], { ...filters, showLeave: false }, true)
+    ).toHaveLength(0);
+  });
+});

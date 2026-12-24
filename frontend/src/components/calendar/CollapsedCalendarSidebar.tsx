@@ -24,7 +24,7 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
   snapshotSummary,
   onShowSnapshotModal,
 }) => (
-  <aside className="border-border/70 bg-card/60 text-foreground flex h-full min-h-0 flex-col items-center gap-3 rounded-2xl border p-2">
+  <aside className="border-border/70 bg-card/60 text-foreground flex h-full min-h-0 flex-col items-center gap-3 rounded-xl border p-2">
     <Button
       type="button"
       size="icon"
@@ -71,6 +71,6 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
         );
       })}
     </div>
-    <div className="text-muted-foreground text-xs tracking-[0.3em] uppercase">Team</div>
+    <div className="text-muted-foreground text-xs">Team</div>
   </aside>
 );

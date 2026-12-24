@@ -19,6 +19,7 @@ import {
   nextMeetingSlot,
 } from "./hbprMeta";
 import { plural } from "@/lib/plural";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 
 const EprCell: React.FC<{ label: string; recorded: boolean }> = ({ label, recorded }) => (
   <Badge variant={recorded ? "success" : "warning"} className="whitespace-nowrap">
@@ -169,15 +170,19 @@ export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ lead
   return (
     <section aria-label="Assigned Line Managers" className="space-y-3">
       <GlassCard animateOnMount={false} className="overflow-hidden p-0">
-        <div className="border-line-subtle flex items-center justify-between gap-3 border-b px-5 py-3.5">
-          <h2 className="text-foreground flex items-center gap-2 text-sm font-bold tracking-wider uppercase">
-            Assigned Line Managers
-            <span className="bg-tone-success-text h-1.5 w-1.5 rounded-full" aria-hidden="true" />
-          </h2>
-          <span className="text-muted-foreground text-xs">
-            {plural(leaders.length, "Line Manager", "Line Managers")}
-          </span>
-        </div>
+        <CardHeaderBand
+          title={
+            <>
+              Assigned Line Managers
+              <span className="bg-tone-success-text h-1.5 w-1.5 rounded-full" aria-hidden="true" />
+            </>
+          }
+          actions={
+            <span className="text-muted-foreground text-xs">
+              {plural(leaders.length, "Line Manager", "Line Managers")}
+            </span>
+          }
+        />
         <DataTable
           embedded
           columns={columns}

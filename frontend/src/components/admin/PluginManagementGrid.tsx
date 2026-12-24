@@ -65,7 +65,7 @@ export const PluginManagementGrid: React.FC<PluginManagementGridProps> = ({
                   <div className="min-w-0 space-y-1">
                     <h3 className="text-xl font-semibold">{plugin.verbose_name}</h3>
                     <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                      <Badge variant="outline" className="text-xs uppercase">
+                      <Badge variant="outline" className="text-xs">
                         v{plugin.version}
                       </Badge>
                       <StatusBadge

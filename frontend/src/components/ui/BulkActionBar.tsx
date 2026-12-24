@@ -58,7 +58,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
           exit="exit"
           variants={bulkBarEnter}
           transition={transition}
-          className="fixed bottom-5 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 sm:w-auto"
+          className="fixed bottom-5 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 max-md:bottom-[calc(var(--bottom-nav-h,0px)+0.5rem)] sm:w-auto"
         >
           {/*
             Floating bottom bulk-action dock (AdminGUI mockup treatment).
@@ -68,11 +68,11 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className="border-border bg-popover/95 text-popover-foreground shadow-pop flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 supports-[backdrop-filter]:backdrop-blur-md"
+            className="border-border bg-popover/95 text-popover-foreground shadow-pop flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 supports-[backdrop-filter]:backdrop-blur-md pointer-coarse:[&_button]:min-h-11"
           >
             <div className="flex items-center gap-2.5 pr-1">
               <div
-                className="from-accent-violet to-primary text-primary-foreground shadow-accent-violet/25 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-linear-to-br font-mono text-xs font-bold shadow-sm"
+                className="bg-primary text-primary-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold"
                 aria-label={`${selectedCount} selected`}
               >
                 <span aria-hidden="true">

@@ -82,7 +82,7 @@ export const ListView: React.FC<ListViewProps> = ({ events, users, onUserClick }
                 {HEADERS.map((header) => (
                   <th
                     key={header}
-                    className="text-muted-foreground px-5 py-4 text-left text-xs font-semibold tracking-[0.2em] uppercase"
+                    className="text-muted-foreground px-5 py-4 text-left text-xs font-semibold"
                   >
                     {header}
                   </th>

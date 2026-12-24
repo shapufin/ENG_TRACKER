@@ -45,19 +45,13 @@ export const TeamEditDialog: React.FC<TeamEditDialogProps> = ({
     >
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label
-            htmlFor="team-edit-name"
-            className="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
-          >
+          <Label htmlFor="team-edit-name" className="text-muted-foreground text-xs font-semibold">
             Team
           </Label>
           <Input id="team-edit-name" value={editingTeam?.name ?? ""} disabled />
         </div>
         <div className="space-y-2">
-          <Label
-            htmlFor="team-edit-group"
-            className="text-muted-foreground text-xs font-semibold tracking-wider uppercase"
-          >
+          <Label htmlFor="team-edit-group" className="text-muted-foreground text-xs font-semibold">
             Calendar Group
           </Label>
           <Select value={formValue || "none"} onValueChange={onFormChange}>

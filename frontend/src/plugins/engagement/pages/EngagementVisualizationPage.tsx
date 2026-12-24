@@ -226,7 +226,7 @@ export const EngagementVisualizationPage: React.FC = () => {
 
             <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:justify-between">
               <div className="text-center sm:text-left">
-                <p className="text-muted-foreground text-xs font-medium tracking-[0.2em] uppercase">
+                <p className="text-muted-foreground text-xs font-medium">
                   Composite Engagement Score
                 </p>
                 <div className="mt-2 flex items-baseline justify-center gap-2 sm:justify-start">

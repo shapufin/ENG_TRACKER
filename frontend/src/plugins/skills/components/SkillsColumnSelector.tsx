@@ -56,9 +56,7 @@ export const SkillsColumnSelector: React.FC<SkillsColumnSelectorProps> = ({
         <div className="mt-4 space-y-4">
           {groups.map((group) => (
             <fieldset key={group.name} className="space-y-2">
-              <legend className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                {group.name}
-              </legend>
+              <legend className="text-muted-foreground text-xs font-semibold">{group.name}</legend>
               {group.skills.map((skill) => {
                 const checked = visibleSkillIds.has(skill.skill_id);
                 const onlyVisible = checked && visibleCount === 1;

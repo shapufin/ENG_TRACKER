@@ -185,7 +185,7 @@ export function ResourceAccessGroupPage() {
       <GlassCard className="p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4">
-            <div className="bg-primary/10 text-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+            <div className="bg-primary/10 text-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
               <UsersRound className="h-6 w-6" />
             </div>
             <div className="space-y-1">

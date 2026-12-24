@@ -23,6 +23,7 @@ import {
   TABLE_BODY_CELL_CLASS,
   TABLE_BODY_DIVIDER_CLASS,
   TABLE_CELL_FIT_PX_CLASS,
+  TABLE_CHECKBOX_HIT_CLASS,
   TABLE_HEAD_CELL_CLASS,
   TABLE_HEAD_ROW_CLASS,
 } from "@/components/ui/tableStyles";
@@ -232,7 +233,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                 type="button"
                 aria-expanded={!collapsed}
                 onClick={() => toggleSection(section, collapsed)}
-                className="hover:bg-table-hover flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2 text-left transition-colors"
+                className="hover:bg-table-hover flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2 text-left transition-colors pointer-coarse:min-h-11"
               >
                 <span className="text-foreground flex items-center gap-2 text-xs font-semibold">
                   {collapsed ? (
@@ -278,7 +279,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                         ? `Show fewer entries in ${section.title}`
                         : `Show all ${appRows.length} entries in ${section.title}`
                     }
-                    className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors"
+                    className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors pointer-coarse:min-h-11"
                   >
                     {showAll ? "Show fewer entries" : `Show all ${appRows.length} entries`}
                   </button>
@@ -329,7 +330,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                 >
                   <div
                     className={cn(
-                      "flex min-h-11 items-center",
+                      "flex items-center pointer-coarse:min-h-11",
                       header.column.id === "actions" ? "justify-end" : "justify-start"
                     )}
                   >
@@ -356,7 +357,9 @@ export const TeamMonthTable = <T extends GroupableRow>({
               <tr className="bg-muted/30">
                 {expandable && <td className="w-8" aria-hidden="true" />}
                 {enableRowSelection && (
-                  <td className="w-11 py-2.5 pr-2 pl-5 align-middle">
+                  <td
+                    className={cn("w-11 py-2.5 pr-2 pl-5 align-middle", TABLE_CHECKBOX_HIT_CLASS)}
+                  >
                     <Checkbox
                       checked={allSelected ? true : someSelected ? "indeterminate" : false}
                       onCheckedChange={() =>
@@ -377,7 +380,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                       type="button"
                       aria-expanded={!collapsed}
                       onClick={() => toggleSection(section, collapsed)}
-                      className="text-foreground hover:text-primary inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold transition-colors"
+                      className="text-foreground hover:text-primary inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold transition-colors pointer-coarse:min-h-11"
                     >
                       {collapsed ? (
                         <ChevronRight className="text-muted-foreground h-3.5 w-3.5" />
@@ -433,7 +436,12 @@ export const TeamMonthTable = <T extends GroupableRow>({
                           </td>
                         )}
                         {enableRowSelection && (
-                          <td className="w-11 py-3 pr-2 pl-5 align-middle">
+                          <td
+                            className={cn(
+                              "w-11 py-3 pr-2 pl-5 align-middle",
+                              TABLE_CHECKBOX_HIT_CLASS
+                            )}
+                          >
                             <Checkbox
                               checked={isSelected}
                               onCheckedChange={(value) => row.toggleSelected(Boolean(value))}
@@ -512,7 +520,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                           ? `Show fewer entries in ${section.title}`
                           : `Show all ${sectionTableRows.length} entries in ${section.title}`
                       }
-                      className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors"
+                      className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors pointer-coarse:min-h-11"
                     >
                       {showAll
                         ? "Show fewer entries"

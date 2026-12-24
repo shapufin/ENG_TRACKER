@@ -96,6 +96,14 @@ const allNavItems: NavItem[] = [
     pmOnly: true,
   },
   {
+    path: "/pm/leave",
+    label: "Leave Requests",
+    icon: Calendar,
+    section: "management",
+    roles: ["project_manager"],
+    pmOnly: true,
+  },
+  {
     path: "/pm/scorecard",
     label: "PM Scorecard",
     icon: FolderKanban,

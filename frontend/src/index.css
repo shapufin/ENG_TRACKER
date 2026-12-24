@@ -10,29 +10,32 @@
 
 @layer base {
   :root {
-    --background: 220 20% 96.5%;
+    --background: 210 40% 96.1%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 230 80% 55%;
+    --tooltip: 222 47% 11%;
+    --tooltip-foreground: 0 0% 100%;
+    --tooltip-border: 222 47% 11%;
+    --primary: 221 83% 53%;
     --primary-foreground: 210 40% 98%;
-    --primary-hover: 232 74% 49%;
-    /* Text role for primary. Light mode matches --primary (already AA on white),
-       so nothing changes here; the dark theme needs a lighter value. */
-    --primary-text: 230 80% 55%;
-    --secondary: 220 18% 95%;
+    --primary-hover: 224 76% 48%;
+    /* Text role for primary. Darker than the --primary fill so it stays AA on
+       primary tints (/10-/20) and on --accent; the dark theme needs a lighter value. */
+    --primary-text: 221 83% 44%;
+    --secondary: 210 40% 96.1%;
     --secondary-foreground: 222 47% 11%;
-    --muted: 220 16% 93%;
+    --muted: 212 36% 94%;
     --muted-foreground: 220 10% 36%;
-    --accent: 220 16% 92%;
+    --accent: 214 32% 93%;
     --accent-foreground: 222 47% 11%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
-    --border: 214 20% 81%;
+    --border: 214 32% 81%;
     --input: 215 16% 58%;
-    --ring: 230 80% 55%;
+    --ring: 221 83% 53%;
     --radius: 0.625rem;
     --safe-area-top: env(safe-area-inset-top, 0px);
     --safe-area-right: env(safe-area-inset-right, 0px);
@@ -43,25 +46,22 @@
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
     --card-raised: 0 0% 100%;
-    --surface-sunken: 220 20% 94%;
-    --line-subtle: 220 18% 90%;
-    --table-hover: 220 25% 95%;
+    --surface-sunken: 212 36% 94%;
+    --line-subtle: 214 32% 91%;
+    --table-hover: 214 100% 97%;
     --input-bg: 0 0% 100%;
-    --border-focus: 230 70% 66%;
-    --focus: 230 80% 55%;
+    --border-focus: 221 83% 70%;
+    --focus: 221 83% 53%;
     --info: 201 96% 32%;
     --info-foreground: 0 0% 100%;
-    --shadow-card:
-      inset 0 1px 0 hsl(0 0% 100% / 0.7), 0 1px 2px hsl(230 40% 20% / 0.06),
-      0 2px 6px -1px hsl(230 40% 20% / 0.06);
-    --shadow-lift:
-      0 12px 28px -8px hsl(230 40% 20% / 0.16), 0 4px 10px -4px hsl(230 40% 20% / 0.08);
-    --canvas-glow-1: 230 80% 55% / 0.07;
-    --canvas-glow-2: 262 83% 58% / 0.05;
+    --shadow-card: 0 1px 2px hsl(222 47% 11% / 0.03);
+    --shadow-lift: 0 10px 15px -3px hsl(222 47% 11% / 0.08), 0 4px 6px -4px hsl(222 47% 11% / 0.05);
+    --canvas-glow-1: 221 83% 53% / 0;
+    --canvas-glow-2: 262 83% 58% / 0;
     --glass-bg: 220 20% 98% / 0.6;
     --glass-border: 220 13% 85% / 0.4;
     --glass-shadow: 0 4px 24px -4px rgb(0 0 0 / 0.08);
-    --chart-1: 230 80% 55%;
+    --chart-1: 221 83% 53%;
     --chart-2: 160 60% 45%;
     --chart-3: 38 92% 50%;
     --chart-4: 0 72% 51%;
@@ -76,36 +76,36 @@
     --accent-violet-hover: 262 83% 52%;
     --accent-emerald: 150 60% 45%;
     --radius-control: 0.5rem;
-    --radius-surface: 1rem;
-    --radius-dialog: 1.5rem;
-    --overlay: 222 47% 11% / 0.6;
-    --tone-success-surface: 150 60% 45% / 0.15;
-    --tone-success-border: 150 60% 45% / 0.3;
+    --radius-surface: 0.75rem;
+    --radius-dialog: 0.75rem;
+    --overlay: 222 47% 11% / 0.3;
+    --tone-success-surface: 152 81% 96%;
+    --tone-success-border: 152 76% 80%;
     --tone-success-text: 163 94% 22%;
-    --tone-warning-surface: 38 92% 50% / 0.15;
-    --tone-warning-border: 38 92% 50% / 0.3;
+    --tone-warning-surface: 48 100% 96%;
+    --tone-warning-border: 48 97% 77%;
     --tone-warning-text: 26 90% 34%;
-    --tone-danger-surface: 0 72% 51% / 0.15;
-    --tone-danger-border: 0 72% 51% / 0.3;
+    --tone-danger-surface: 0 86% 97%;
+    --tone-danger-border: 0 96% 89%;
     --tone-danger-text: 0 74% 42%;
-    --tone-info-surface: 199 98% 39% / 0.12;
-    --tone-info-border: 199 98% 39% / 0.3;
+    --tone-info-surface: 214 100% 97%;
+    --tone-info-border: 213 97% 87%;
     --tone-info-text: 201 90% 27%;
     --tone-accent-surface: 262 83% 58% / 0.15;
     --tone-accent-border: 262 83% 58% / 0.3;
     --tone-accent-text: 263 70% 50%;
-    --tone-neutral-surface: 220 14% 95% / 0.6;
-    --tone-neutral-border: 220 14% 88%;
+    --tone-neutral-surface: 210 40% 98%;
+    --tone-neutral-border: 214 32% 91%;
     --tone-neutral-text: 220 9% 43%;
-    --control-edge: 214 16% 72%;
-    --control-edge-hover: 214 16% 62%;
-    --field-bg: 220 25% 98.5%;
+    --control-edge: 215 22% 72%;
+    --control-edge-hover: 215 22% 62%;
+    --field-bg: 0 0% 100%;
     --control-h-xs: 1.75rem;
     --control-h-sm: 2rem;
     --control-h: 2.25rem;
     --control-h-lg: 2.5rem;
     --control-radius: var(--radius-control);
-    --shadow-pop: 0 8px 24px -6px hsl(222 47% 11% / 0.16), 0 2px 6px hsl(222 47% 11% / 0.08);
+    --shadow-pop: 0 10px 15px -3px hsl(222 47% 11% / 0.05), 0 4px 6px -4px hsl(222 47% 11% / 0.05);
   }
 
   .dark {
@@ -115,14 +115,17 @@
     --card-foreground: 214 32% 91%;
     --popover: 221 37% 9.5%;
     --popover-foreground: 214 32% 91%;
-    --primary: 262 83% 58%;
+    --tooltip: 221 33% 15.5%;
+    --tooltip-foreground: 214 32% 91%;
+    --tooltip-border: 219 28% 19%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 262 83% 52%;
-    /* Two roles, because one lightness cannot satisfy both (measured 2026-10-03):
+    --primary-hover: 224 76% 48%;
+    /* Two roles, because one lightness cannot satisfy both:
        --primary is the FILL (buttons/rings/borders) and pairs with white text at
-       5.67:1; as TEXT on a dark card it is only 3.07:1, below AA 4.5:1. L=68% is
-       4.74:1 on --card and 5.34:1 on the page, so text uses --primary-text. */
-    --primary-text: 262 83% 68%;
+       5.20:1; as TEXT on a dark card it is only 3.62:1, below AA 4.5:1. L=68% is
+       7.45:1 on --card and 7.90:1 on the page, so text uses --primary-text. */
+    --primary-text: 213 94% 68%;
     --secondary: 221 33% 15.5%;
     --secondary-foreground: 214 32% 91%;
     --muted: 221 33% 14.5%;
@@ -133,7 +136,7 @@
     --destructive-foreground: 0 0% 98%;
     --border: 219 28% 19%;
     --input: 219 28% 19%;
-    --ring: 262 83% 62%;
+    --ring: 217 91% 60%;
     --success: 158 64% 52%;
     --success-foreground: 0 0% 100%;
     --warning: 43 96% 56%;
@@ -146,17 +149,17 @@
     --border-focus: 219 45% 34%;
     --focus: 217 91% 60%;
     --info: 213 94% 68%;
-    --info-foreground: 0 0% 100%;
+    --info-foreground: 223 33% 4%;
     --shadow-card:
       inset 0 1px 0 hsl(220 40% 100% / 0.04), 0 1px 2px hsl(0 0% 0% / 0.4),
       0 1px 3px hsl(0 0% 0% / 0.3);
-    --shadow-lift: 0 12px 28px -8px hsl(0 0% 0% / 0.7), 0 0 0 1px hsl(262 83% 68% / 0.18);
-    --canvas-glow-1: 262 83% 58% / 0.08;
-    --canvas-glow-2: 199 89% 48% / 0.05;
+    --shadow-lift: 0 12px 28px -8px hsl(0 0% 0% / 0.7), 0 0 0 1px hsl(213 94% 68% / 0.18);
+    --canvas-glow-1: 221 83% 53% / 0;
+    --canvas-glow-2: 199 89% 48% / 0;
     --glass-bg: 221 38% 8% / 0.6;
     --glass-border: 219 30% 17% / 0.4;
     --glass-shadow: 0 4px 20px -2px rgb(0 0 0 / 0.5);
-    --chart-1: 262 83% 68%;
+    --chart-1: 213 94% 68%;
     --chart-2: 160 60% 55%;
     --chart-3: 38 92% 60%;
     --chart-4: 0 72% 61%;
@@ -171,8 +174,8 @@
     --accent-violet-hover: 262 83% 52%;
     --accent-emerald: 150 60% 45%;
     --radius-control: 0.5rem;
-    --radius-surface: 1rem;
-    --radius-dialog: 1.5rem;
+    --radius-surface: 0.75rem;
+    --radius-dialog: 0.75rem;
     --overlay: 0 0% 0% / 0.68;
     --tone-success-surface: 150 60% 45% / 0.15;
     --tone-success-border: 150 60% 45% / 0.3;
@@ -188,7 +191,7 @@
     --tone-info-text: 213 94% 68%;
     --tone-accent-surface: 262 83% 58% / 0.15;
     --tone-accent-border: 262 83% 58% / 0.3;
-    --tone-accent-text: 258 90% 70%;
+    --tone-accent-text: 258 90% 76%;
     --tone-neutral-surface: 221 33% 14% / 0.6;
     --tone-neutral-border: 219 30% 17%;
     --tone-neutral-text: 220 9% 60%;
@@ -279,6 +282,35 @@
 }
 
 @layer components {
+  /* Ink tooltip surface: content written for a light popover (tone text, muted
+     captions) reads the dark-theme values here. A consumer that replaces
+     bg-tooltip (tailwind-merge drops the class) keeps the page tokens. */
+  .bg-tooltip {
+    --foreground: 214 32% 91%;
+    --muted: 221 33% 14.5%;
+    --muted-foreground: 220 10% 63%;
+    --line-subtle: 220 28% 15%;
+    --primary-text: 213 94% 68%;
+    --tone-success-surface: 150 60% 45% / 0.15;
+    --tone-success-border: 150 60% 45% / 0.3;
+    --tone-success-text: 158 64% 52%;
+    --tone-warning-surface: 38 92% 50% / 0.15;
+    --tone-warning-border: 38 92% 50% / 0.3;
+    --tone-warning-text: 43 96% 56%;
+    --tone-danger-surface: 0 84% 48% / 0.15;
+    --tone-danger-border: 0 84% 48% / 0.3;
+    --tone-danger-text: 351 95% 71%;
+    --tone-info-surface: 221 83% 53% / 0.15;
+    --tone-info-border: 221 83% 53% / 0.3;
+    --tone-info-text: 213 94% 68%;
+    --tone-accent-surface: 262 83% 58% / 0.15;
+    --tone-accent-border: 262 83% 58% / 0.3;
+    --tone-accent-text: 258 90% 76%;
+    --tone-neutral-surface: 221 33% 14% / 0.6;
+    --tone-neutral-border: 219 30% 17%;
+    --tone-neutral-text: 220 9% 60%;
+  }
+
   .admin-canvas {
     background-image:
       radial-gradient(60rem 22rem at 15% -6rem, hsl(var(--canvas-glow-1)), transparent 70%),

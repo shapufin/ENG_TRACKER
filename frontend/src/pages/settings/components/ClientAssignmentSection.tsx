@@ -46,7 +46,7 @@ export const ClientAssignmentSection: React.FC = () => {
     <GlassCard delay={0.08}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Building2 className="h-5 w-5" />
+          <Building2 className="h-4 w-4" />
           Client Assignment
         </CardTitle>
       </CardHeader>

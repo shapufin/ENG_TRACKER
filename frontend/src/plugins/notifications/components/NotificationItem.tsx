@@ -67,11 +67,11 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({ notification
               {notification.title}
             </h4>
             {isUrgent && (
-              <Badge className="bg-tone-danger-text h-4 px-1 text-xs text-white uppercase">
+              <Badge className="bg-tone-danger-text text-background h-4 px-1 text-xs">
                 Urgent action
               </Badge>
             )}
-            {!notification.is_read && <Badge className="h-4 px-1 text-xs uppercase">New</Badge>}
+            {!notification.is_read && <Badge className="h-4 px-1 text-xs">New</Badge>}
           </div>
           <span className="text-muted-foreground text-xs whitespace-nowrap">
             {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}

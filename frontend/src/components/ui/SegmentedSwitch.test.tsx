@@ -23,7 +23,7 @@ describe("SegmentedSwitch", () => {
     const alpha = screen.getByRole("button", { name: "Alpha" });
     const beta = screen.getByRole("button", { name: "Beta" });
     expect(alpha).toHaveAttribute("aria-pressed", "true");
-    expect(alpha).toHaveClass("bg-primary", "text-primary-foreground");
+    expect(alpha).toHaveClass("bg-foreground", "text-background");
     expect(beta).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(beta);

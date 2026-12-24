@@ -8,6 +8,7 @@ const TYPE_HEADING: Record<string, string> = {
   vacation: "Vacation",
   sick: "Sick leave",
   recovery_holiday: "Recovery Holiday",
+  leave: "Leave",
   standby: "Standby",
 };
 

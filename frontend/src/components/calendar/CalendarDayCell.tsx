@@ -130,7 +130,7 @@ export const CalendarDayCell: React.FC<CalendarDayCellProps> = ({
             {format(date, "d")}
           </span>
           {today && (
-            <span className="border-info/20 bg-info/10 text-info py-0.2 hidden rounded px-1 font-mono text-[9px] font-bold tracking-wide uppercase @[5rem]:inline">
+            <span className="border-info/20 bg-info/10 text-info py-0.2 hidden rounded px-1 text-xs font-bold @[5rem]:inline">
               Today
             </span>
           )}
@@ -186,7 +186,7 @@ export const CalendarDayCell: React.FC<CalendarDayCellProps> = ({
               (onShowDayEvents ?? onSelect)(date);
             }}
             aria-label={`View ${overflowEvents} more events for ${format(date, "MMMM d")}`}
-            className="text-muted-foreground hover:text-foreground hover:bg-muted/60 focus-visible:ring-ring inline-flex w-fit items-center rounded px-1 py-0.5 text-xs font-semibold tracking-wide uppercase transition focus:outline-none focus-visible:ring-1"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted/60 focus-visible:ring-ring inline-flex w-fit items-center rounded px-1 py-0.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-1"
           >
             +{overflowEvents} more
           </button>

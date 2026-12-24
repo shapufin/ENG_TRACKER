@@ -24,14 +24,14 @@ describe("EventCard", () => {
   it("colors a standby event with the standby (amber) type tone", () => {
     const { container } = renderCard();
     const card = container.firstElementChild as HTMLElement;
-    expect(card.className).toContain("bg-amber-50");
-    expect(card.className).toContain("dark:bg-amber-950/30");
+    expect(card.className).toContain("bg-tone-warning-surface");
+    expect(card.className).toContain("border-tone-warning-border");
   });
 
   it("colors a vacation event with the vacation (emerald) type tone", () => {
     const { container } = renderCard({ type: "vacation", status: "approved" });
     const card = container.firstElementChild as HTMLElement;
-    expect(card.className).toContain("bg-emerald-50");
+    expect(card.className).toContain("bg-tone-success-surface");
   });
 
   it("colors a holiday event with the holiday (sky) type tone", () => {
@@ -41,7 +41,7 @@ describe("EventCard", () => {
       title: "Christmas",
     });
     const card = container.firstElementChild as HTMLElement;
-    expect(card.className).toContain("bg-sky-50");
+    expect(card.className).toContain("bg-tone-info-surface");
   });
 
   it("renders a holiday event with calendar icon and holiday title without user initials", () => {

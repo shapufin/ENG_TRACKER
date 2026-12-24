@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowLeft, Download, FileText, Lock, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -62,20 +62,98 @@ function resolvePeriodRange(
   };
 }
 
+const TYPES = ["meeting", "idle", "absence", "review", "pip", "promotion"] as const;
+const PERIODS = [
+  "all_time",
+  "this_month",
+  "last_30d",
+  "last_90d",
+  "current_year",
+  "previous_year",
+  "custom",
+] as const;
+const SORT_KEYS = ["name", "health", "waiting", "breaches", "tickets", "records"] as const;
+
+/** The address is user input: anything it does not know falls back to the default. */
+function readUrlState(params: URLSearchParams) {
+  const oneOf = <T extends string>(key: string, allowed: readonly T[]) =>
+    allowed.find((value) => value === params.get(key));
+  const matching = (key: string, pattern: RegExp) => {
+    const value = params.get(key);
+    return value && pattern.test(value) ? value : undefined;
+  };
+  const type = oneOf("type", TYPES);
+  const statuses = type ? (PM_SCORECARD_STATUS_OPTIONS[type] ?? []) : [];
+  const sort = oneOf("sort", SORT_KEYS);
+  return {
+    manager: matching("manager", /^[1-9]\d*$/) ?? "all",
+    type: type ?? ("all" as const),
+    status: statuses.find((option) => option.value === params.get("status"))?.value ?? "all",
+    period: oneOf("period", PERIODS) ?? "all_time",
+    from: matching("from", /^\d{4}-\d{2}-\d{2}$/) ?? "",
+    to: matching("to", /^\d{4}-\d{2}-\d{2}$/) ?? "",
+    page: Number(matching("page", /^[1-9]\d*$/) ?? 1),
+    sort: sort
+      ? ({ key: sort, dir: params.get("dir") === "asc" ? "asc" : "desc" } as const)
+      : DEFAULT_SORT,
+  };
+}
+
 export function PmScorecardPage() {
-  const [activeTab, setActiveTab] = useState<ScorecardTab>("overview");
-  const [managerFilter, setManagerFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<"all" | PmGovernanceKind>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>("all_time");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [page, setPage] = useState(1);
+  // Tab, filters, sort and page are kept in the address, so a link can open a
+  // scoped view and Back from a Line Manager returns to it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [initial] = useState(() => new URLSearchParams(searchParams));
+  const [activeTab, setActiveTab] = useState<ScorecardTab>(
+    initial.get("tab") === "records" ? "records" : "overview"
+  );
+  const [fromUrl] = useState(() => readUrlState(initial));
+  const [managerFilter, setManagerFilter] = useState<string>(fromUrl.manager);
+  const [typeFilter, setTypeFilter] = useState<"all" | PmGovernanceKind>(fromUrl.type);
+  const [statusFilter, setStatusFilter] = useState<string>(fromUrl.status);
+  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>(fromUrl.period);
+  const [customFrom, setCustomFrom] = useState(fromUrl.from);
+  const [customTo, setCustomTo] = useState(fromUrl.to);
+  const [search, setSearch] = useState(initial.get("q") ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(initial.get("q") ?? "");
+  const [page, setPage] = useState(fromUrl.page);
   const [isExporting, setIsExporting] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<PmGovernanceRecord | null>(null);
-  const [overviewSort, setOverviewSort] = useState<SortState>(DEFAULT_SORT);
+  const [overviewSort, setOverviewSort] = useState<SortState>(fromUrl.sort);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    const put = (key: string, value: string, fallback: string) => {
+      if (value !== fallback) next.set(key, value);
+    };
+    put("tab", activeTab, "overview");
+    put("manager", managerFilter, "all");
+    put("type", typeFilter, "all");
+    put("status", statusFilter, "all");
+    put("period", periodPreset, "all_time");
+    put("from", customFrom, "");
+    put("to", customTo, "");
+    put("q", debouncedSearch, "");
+    put("page", String(page), "1");
+    if (overviewSort.key !== DEFAULT_SORT.key || overviewSort.dir !== DEFAULT_SORT.dir) {
+      next.set("sort", overviewSort.key);
+      next.set("dir", overviewSort.dir);
+    }
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+  }, [
+    activeTab,
+    customFrom,
+    customTo,
+    debouncedSearch,
+    managerFilter,
+    overviewSort,
+    page,
+    periodPreset,
+    searchParams,
+    setSearchParams,
+    statusFilter,
+    typeFilter,
+  ]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

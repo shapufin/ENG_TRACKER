@@ -15,15 +15,82 @@ import { ErrorCard } from "@/components/ui/ErrorCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { toneFillClass } from "@/components/ui/tone";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PmLeaveBalanceHero } from "./PmLeaveBalanceHero";
 import {
+  AVAILABILITY_MAX_WINDOW_DAYS,
   formatLeaveTypeLabel,
   formatShortDateRange,
   getInitials,
   getMonthRangeIso,
+  shiftIsoDate,
 } from "@/lib/pmLeaveUtils";
 import { userSkillService } from "@/plugins/skills/services/skillsService";
-import { pmWorkspaceService, type PmTeamMember } from "@/services/pmWorkspaceService";
+import {
+  pmWorkspaceService,
+  type PmTeamMember,
+  type PmWorkspaceLeaveRow,
+} from "@/services/pmWorkspaceService";
 import { PmEmployeeTicketsTab } from "./PmEmployeeTicketsTab";
+
+const LEAVE_STATUS_LABELS = {
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+  pending: "Pending",
+} as const;
+
+/**
+ * One year of leave plus what follows it, within the API's window. Starts earlier
+ * only when the drawer was opened on a month the current year does not reach.
+ */
+function leaveWindowFor(today: string, focus?: { year: number; month: number }) {
+  const window = (year: number) => {
+    const from = `${year}-01-01`;
+    return { from, to: shiftIsoDate(from, AVAILABILITY_MAX_WINDOW_DAYS - 1) };
+  };
+  const current = window(Number(today.slice(0, 4)));
+  if (!focus) return current;
+  const month = getMonthRangeIso(focus.year, focus.month);
+  return month.from >= current.from && month.to <= current.to ? current : window(focus.year);
+}
+
+function LeaveList({
+  title,
+  rows,
+  empty,
+}: {
+  title: string;
+  rows: PmWorkspaceLeaveRow[];
+  empty: string;
+}) {
+  return (
+    <section aria-label={title} className="space-y-2">
+      <h3 className="text-foreground text-xs font-semibold">{title}</h3>
+      {rows.length ? (
+        <ul className="divide-border border-border divide-y rounded-lg border">
+          {rows.map((row) => (
+            <li key={row.id} className="flex items-center justify-between gap-3 p-3 text-xs">
+              <div className="min-w-0">
+                <p className="text-foreground font-mono font-medium tabular-nums">
+                  {formatShortDateRange(row.start_date, row.end_date)}
+                </p>
+                <p className="text-muted-foreground">
+                  {formatLeaveTypeLabel(row.request_type)}
+                  {row.days_counted ? ` · ${row.days_counted}d` : ""}
+                </p>
+              </div>
+              <StatusBadge variant={row.status} label={LEAVE_STATUS_LABELS[row.status]} isCompact />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+          {empty}
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function PmEmployeeDrawer({
   member,
@@ -52,11 +119,8 @@ export function PmEmployeeDrawer({
     enabled: open && Boolean(lookup),
   });
   const resolvedMember = member ?? roster.data?.results.find((item) => item.id === memberId);
-  const [year, month] = today.split("-").map(Number);
-  const range = getMonthRangeIso(year, month - 1);
-  const leaveRange = initialLeaveMonth
-    ? getMonthRangeIso(initialLeaveMonth.year, initialLeaveMonth.month)
-    : range;
+  const leaveRange = leaveWindowFor(today, initialLeaveMonth);
+  const leaveYear = leaveRange.from.slice(0, 4);
   const leave = useQuery({
     queryKey: ["pm", "workspace", "leave", leaveRange],
     queryFn: () => pmWorkspaceService.getLeaveWindow(leaveRange),
@@ -68,7 +132,21 @@ export function PmEmployeeDrawer({
     enabled: open && Boolean(resolvedMember) && tab === "skills",
     placeholderData: keepPreviousData,
   });
+  // Upcoming always reads the current window, whichever month the drawer opened on.
+  // Without a past or future focus both keys match, so it is one request.
+  const currentRange = leaveWindowFor(today);
+  const current = useQuery({
+    queryKey: ["pm", "workspace", "leave", currentRange],
+    queryFn: () => pmWorkspaceService.getLeaveWindow(currentRange),
+    enabled: open && Boolean(resolvedMember) && tab === "leave",
+  });
   const leaveRows = (leave.data?.results ?? []).filter((row) => row.user_id === memberId);
+  const upcomingLeave = (current.data?.results ?? []).filter(
+    (row) => row.user_id === memberId && row.end_date >= today
+  );
+  const yearLeave = leaveRows.filter(
+    (row) => row.start_date <= `${leaveYear}-12-31` && row.end_date >= `${leaveYear}-01-01`
+  );
   return (
     <Dialog
       open={open}
@@ -170,9 +248,7 @@ export function PmEmployeeDrawer({
                 />
               </div>
               <section className="space-y-2">
-                <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                  Assigned clients
-                </h3>
+                <h3 className="text-muted-foreground text-xs font-semibold">Assigned clients</h3>
                 {resolvedMember.clients.length ? (
                   <div className="flex flex-wrap gap-1.5">
                     {resolvedMember.clients.map((client) => (
@@ -187,9 +263,7 @@ export function PmEmployeeDrawer({
               </section>
               {resolvedMember.techs.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                    Technologies
-                  </h3>
+                  <h3 className="text-muted-foreground text-xs font-semibold">Technologies</h3>
                   <div className="flex flex-wrap gap-1.5">
                     {resolvedMember.techs.map((tech) => (
                       <Badge key={tech} variant="secondary" className="text-xs font-normal">
@@ -208,63 +282,30 @@ export function PmEmployeeDrawer({
               />
             </TabsContent>
             <TabsContent value="leave" className="space-y-3 pt-3">
-              {leave.isLoading ? (
+              {leave.isLoading || current.isLoading ? (
                 <div className="bg-muted h-28 animate-pulse rounded-lg" role="status" />
-              ) : leave.isError ? (
+              ) : leave.isError || current.isError ? (
                 <ErrorCard
                   title="Leave unavailable"
                   message="Leave could not be loaded."
-                  onRetry={() => void leave.refetch()}
+                  onRetry={() => {
+                    void leave.refetch();
+                    void current.refetch();
+                  }}
                 />
               ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-muted-foreground font-mono tabular-nums">
-                      {leaveRange.from.slice(0, 7)} · read-only
-                    </span>
-                    {resolvedMember.balance && (
-                      <span className="text-foreground font-mono font-medium tabular-nums">
-                        {resolvedMember.balance.remaining}d left ({resolvedMember.balance.year})
-                      </span>
-                    )}
-                  </div>
-                  {leaveRows.length ? (
-                    <ul className="divide-border border-border divide-y rounded-lg border">
-                      {leaveRows.map((row) => (
-                        <li
-                          key={row.id}
-                          className="flex items-center justify-between gap-3 p-3 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-foreground font-mono font-medium tabular-nums">
-                              {formatShortDateRange(row.start_date, row.end_date)}
-                            </p>
-                            <p className="text-muted-foreground">
-                              {formatLeaveTypeLabel(row.request_type)}
-                              {row.days_counted ? ` · ${row.days_counted}d` : ""}
-                            </p>
-                          </div>
-                          <StatusBadge
-                            variant={row.status}
-                            label={
-                              row.status === "approved"
-                                ? "Approved"
-                                : row.status === "rejected"
-                                  ? "Rejected"
-                                  : row.status === "cancelled"
-                                    ? "Cancelled"
-                                    : "Pending"
-                            }
-                            isCompact
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-                      No recorded leave this month.
-                    </p>
-                  )}
+                <div className="space-y-4">
+                  <PmLeaveBalanceHero balance={resolvedMember.balance} />
+                  <LeaveList
+                    title="Upcoming leave"
+                    rows={upcomingLeave}
+                    empty="No upcoming leave recorded."
+                  />
+                  <LeaveList
+                    title={`Leave history · ${leaveYear}`}
+                    rows={[...yearLeave].reverse()}
+                    empty={`No recorded leave in ${leaveYear}.`}
+                  />
                 </div>
               )}
             </TabsContent>

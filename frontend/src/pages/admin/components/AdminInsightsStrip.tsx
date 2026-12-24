@@ -96,7 +96,7 @@ export const AdminInsightsStrip: React.FC = () => {
                 !expanded && "sm:truncate"
               )}
             >
-              <span className="font-mono text-xs tracking-wider uppercase">{label}</span>
+              <span className="text-xs">{label}</span>
               <span className="mx-2 opacity-60" aria-hidden>
                 ·
               </span>

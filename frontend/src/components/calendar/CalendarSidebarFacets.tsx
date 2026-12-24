@@ -14,7 +14,8 @@ interface CalendarSidebarFacetsProps {
   showVacation?: boolean;
   showSick?: boolean;
   showRecovery?: boolean;
-  onToggleType?: (type: "standby" | "vacation" | "sick" | "recovery_holiday") => void;
+  showLeave?: boolean;
+  onToggleType?: (type: "standby" | "vacation" | "sick" | "recovery_holiday" | "leave") => void;
 }
 
 /**
@@ -31,6 +32,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
   showVacation,
   showSick,
   showRecovery,
+  showLeave,
   onToggleType,
 }) => {
   const [open, setOpen] = useState(false);
@@ -42,7 +44,11 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
   if (!showClients && !showTechs && !hasTypeFilters) return null;
 
   const isTypeFilterActive =
-    showStandby === false || showVacation === false || showSick === false || showRecovery === false;
+    showStandby === false ||
+    showVacation === false ||
+    showSick === false ||
+    showRecovery === false ||
+    showLeave === false;
   const activeCount =
     (selection.client ? 1 : 0) + (selection.tech ? 1 : 0) + (isTypeFilterActive ? 1 : 0);
   const expanded = open || activeCount > 0;
@@ -52,6 +58,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
     standby: showStandby ?? true,
     sick: showSick ?? true,
     recovery_holiday: showRecovery ?? true,
+    leave: showLeave ?? true,
   };
 
   return (
@@ -61,7 +68,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={expanded}
         aria-controls="calendar-sidebar-facets"
-        className="text-muted-foreground hover:text-foreground flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-md px-1 py-1 text-xs font-bold tracking-wider uppercase transition"
+        className="text-muted-foreground hover:text-foreground flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-md px-1 py-1 text-xs font-bold transition"
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -74,14 +81,18 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
       </button>
 
       {expanded && (
-        <div id="calendar-sidebar-facets" className="mt-1.5 flex flex-col gap-2">
+        <div
+          id="calendar-sidebar-facets"
+          className="mt-1.5 flex flex-col gap-2 pointer-coarse:[&_button]:min-h-11"
+        >
           {hasTypeFilters && onToggleType && (
             <div className="flex flex-col gap-1">
-              <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+              <span className="text-muted-foreground text-xs font-semibold">
                 Legend / Event Types
               </span>
               <div className="flex flex-wrap gap-1">
                 {typeFilters.map((filter) => {
+                  if (filter.key === "leave" && showLeave === undefined) return null;
                   const active = typeState[filter.key];
                   return (
                     <button

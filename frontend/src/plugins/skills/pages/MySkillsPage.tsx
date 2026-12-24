@@ -192,7 +192,7 @@ export const MySkillsPage: React.FC = () => {
           <GlassCard className="flex flex-col gap-2 p-4">
             <div className="text-muted-foreground flex items-center gap-2">
               <TrendingUp className="h-4 w-4" aria-hidden="true" />
-              <span className="text-xs font-semibold tracking-wider uppercase">Rated skills</span>
+              <span className="text-xs font-semibold">Rated skills</span>
             </div>
             <p className="text-foreground font-mono text-2xl font-bold tabular-nums">
               {userSkills.length}
@@ -201,7 +201,7 @@ export const MySkillsPage: React.FC = () => {
           <GlassCard className="flex flex-col gap-2 p-4">
             <div className="text-muted-foreground flex items-center gap-2">
               <TrendingUp className="h-4 w-4" aria-hidden="true" />
-              <span className="text-xs font-semibold tracking-wider uppercase">Categories</span>
+              <span className="text-xs font-semibold">Categories</span>
             </div>
             <p className="text-foreground font-mono text-2xl font-bold tabular-nums">
               {categoryCount}
@@ -210,7 +210,7 @@ export const MySkillsPage: React.FC = () => {
           <GlassCard className="flex flex-col gap-2 p-4">
             <div className="text-muted-foreground flex items-center gap-2">
               <Gauge className="h-4 w-4" aria-hidden="true" />
-              <span className="text-xs font-semibold tracking-wider uppercase">Average level</span>
+              <span className="text-xs font-semibold">Average level</span>
             </div>
             <p className="text-foreground font-mono text-2xl font-bold tabular-nums">
               {avgLevel !== null ? `L${avgLevel}` : "—"}
@@ -219,9 +219,7 @@ export const MySkillsPage: React.FC = () => {
           <GlassCard className="flex flex-col gap-2 p-4">
             <div className="text-muted-foreground flex items-center gap-2">
               <Trophy className="h-4 w-4" aria-hidden="true" />
-              <span className="text-xs font-semibold tracking-wider uppercase">
-                Strongest skill
-              </span>
+              <span className="text-xs font-semibold">Strongest skill</span>
             </div>
             <p
               className="text-foreground truncate font-mono text-lg font-bold"

@@ -46,9 +46,7 @@ export const CalendarGroupCard: React.FC<CalendarGroupCardProps> = ({
           </div>
 
           <div className="min-w-0">
-            <p className="text-muted-foreground text-xs tracking-[0.2em] uppercase">
-              Shared Calendar
-            </p>
+            <p className="text-muted-foreground text-xs">Shared Calendar</p>
 
             <h3 className="mt-0.5 text-lg font-semibold">{groupName}</h3>
 

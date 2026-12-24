@@ -17,25 +17,22 @@ Single source of truth: `frontend/src/components/ui/tableStyles.ts`.
 
 | Constant | Use |
 |---|---|
-| `TABLE_HEAD_ROW_CLASS` | header row: transparent, separated by its bottom border only |
-| `TABLE_HEAD_CELL_CLASS` | header cell: `text-foreground px-4 py-2.5 text-left font-medium whitespace-nowrap` |
-| `TABLE_HEAD_CELL_CHECKBOX_CLASS` | the selection cell: `w-10 px-4 py-2.5 text-left font-medium` (weight set so the cell does not fall back to the UA bold default) |
+| `TABLE_HEAD_ROW_CLASS` | header row: `bg-muted/40` tint and bottom border |
+| `TABLE_HEAD_CELL_CLASS` | header cell: `text-muted-foreground px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap` (~36px) |
+| `TABLE_HEAD_CELL_CHECKBOX_CLASS` | the selection cell: `w-10 px-4 py-2.5 text-left font-medium` plus `TABLE_CHECKBOX_HIT_CLASS` |
+| `TABLE_CHECKBOX_HIT_CLASS` | 44px checkbox hit area on coarse pointers; put it on a body checkbox cell |
 | `TABLE_HEAD_GRID_CLASS` | header row of a div-grid table (compose with the grid template) |
-| `TABLE_BODY_CELL_CLASS` | body cell: `px-4 py-2 align-middle` |
+| `TABLE_BODY_CELL_CLASS` | body cell: `px-4 py-2 align-middle text-xs` |
 | `TABLE_ROW_HOVER_CLASS` | body row hover: `hover:bg-table-hover transition-colors` |
 | `TABLE_BODY_DIVIDER_CLASS` | hand-rolled `<tbody>` row separators (`divide-border/50 divide-y`, same as `DataTable`). Put it on the `<tbody>` and drop tr-level `border-b` / `last:border-0`, or the lines double. |
 | `TABLE_ACTIONS_HEAD_CLASS` / `TABLE_ACTIONS_CELL_CLASS` | actions column, icon-width (`px-2 text-right`). Compose with `cn`. |
 
-### This is an explicit override of the mockups
+### Look (2026-12-24): follows `PM_MOCKUP`
 
-The `Time Tracker UI Project/{Admin,Employee,TL}/assets/tokens.css` mockups specify
-`thead th { padding:.75rem 1rem; color:#94A3B8; font-weight:600; background:#0C1019;
-white-space:nowrap }` — 12px, muted slate, an **opaque band**, no uppercase.
-
-A user decision on 2026-10-05 chose the **shadcn treatment** instead (normal-case,
-body size, `text-foreground`, transparent header). `DESIGN.md` → "Table header
-contract" records it. **Do not revert to the mockup values**; that note is the only
-reason the override survives.
+12px (the project text minimum) semibold muted header on a light tint, sentence case, 12px body. Replaces the
+2026-10-05 shadcn override. The text is `muted-foreground`, not the mockup's
+slate-500, to keep AA. `DataTable`'s sort button is 24px tall on a mouse and 44px
+on a coarse pointer.
 
 ## 2. The gate
 
@@ -168,8 +165,8 @@ migrate, and add the stub to each page test in the same diff.
 1. **The selection checkbox cell must use `TABLE_HEAD_CELL_CHECKBOX_CLASS`**, never
    `TABLE_HEAD_CELL_CLASS`. The latter's padding fights `w-10` and breaks
    `DataTable.test.tsx`'s `select-all checks every row on the current page`.
-2. **`DataTable`'s header is intentionally transparent.** It has no `sticky` and no
-   vertical scroll, so nothing can pass beneath it. `bg-muted/90` on it is a bug.
+2. **`DataTable`'s header has only the light `TABLE_HEAD_ROW_CLASS` tint.** It has no
+   `sticky`, so it needs no opaque band; `bg-muted/90` on it is a bug.
    Sticky headers (skills grids, calendar list) legitimately keep an opaque fill.
 3. **`DataTable.test.tsx`'s band test** now asserts `not.toContain("bg-muted/90")`.
    That is the current, intended state — not a broken test.

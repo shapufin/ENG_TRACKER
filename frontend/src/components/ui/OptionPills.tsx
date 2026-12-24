@@ -7,7 +7,7 @@ export interface PillOption<T extends string> {
   label: React.ReactNode;
   icon?: React.ReactNode;
   description?: React.ReactNode;
-  /** Tint applied when this option is selected. Defaults to `accent`. */
+  /** Tint applied when this option is selected. Defaults to the primary tint. */
   tone?: Tone;
   disabled?: boolean;
 }
@@ -88,11 +88,13 @@ export function OptionPills<T extends string>({
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border p-3 text-xs font-bold transition-colors duration-150",
-              "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg border p-3 text-xs font-bold transition-colors duration-150",
+              "focus-visible:ring-ring focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden",
               "disabled:pointer-events-none disabled:opacity-50",
               isSelected
-                ? toneSurfaceClass[option.tone ?? "accent"]
+                ? option.tone
+                  ? toneSurfaceClass[option.tone]
+                  : "border-primary bg-primary/10 text-foreground"
                 : "border-border bg-input-bg text-muted-foreground hover:border-border-focus hover:text-foreground"
             )}
           >
@@ -101,7 +103,7 @@ export function OptionPills<T extends string>({
               {option.label}
             </span>
             {option.description && (
-              <span className="font-normal text-muted-foreground">{option.description}</span>
+              <span className="text-muted-foreground font-normal">{option.description}</span>
             )}
           </button>
         );

@@ -6,9 +6,8 @@ import { IconWell } from "./IconWell";
 import type { Tone } from "./tone";
 import { cn } from "@/lib/utils";
 
-/** Uppercase micro-label shared by every metric card (scorecard language). */
-export const STAT_CARD_MICRO_LABEL =
-  "font-semibold uppercase tracking-wider max-[360px]:tracking-normal";
+/** Micro-label shared by every metric card (scorecard language). */
+export const STAT_CARD_MICRO_LABEL = "font-semibold";
 
 export interface StatDelta {
   /** Display text, already formatted from real data, e.g. "+4 new hires · 30d". */

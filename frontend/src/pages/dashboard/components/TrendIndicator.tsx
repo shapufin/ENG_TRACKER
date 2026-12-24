@@ -9,11 +9,11 @@ interface TrendIndicatorProps {
 export const TrendIndicator: React.FC<TrendIndicatorProps> = ({ trend, percentChange }) => {
   const icon =
     trend === "increasing" ? (
-      <TrendingUp className="h-5 w-5 text-primary" />
+      <TrendingUp className="text-primary h-5 w-5" />
     ) : trend === "decreasing" ? (
-      <TrendingDown className="h-5 w-5 text-primary" />
+      <TrendingDown className="text-primary h-5 w-5" />
     ) : (
-      <Minus className="h-5 w-5 text-primary" />
+      <Minus className="text-primary h-5 w-5" />
     );
   const label =
     trend === "increasing"
@@ -23,12 +23,12 @@ export const TrendIndicator: React.FC<TrendIndicatorProps> = ({ trend, percentCh
         : "Stable vs last month";
 
   return (
-    <div className="rounded-2xl border border-primary/10 bg-primary/[0.06] p-4">
+    <div className="border-primary/10 bg-primary/[0.06] rounded-xl border p-4">
       <div className="flex items-center gap-3">
         {icon}
-        <span className="text-3xl font-bold text-foreground">{percentChange ?? 0}%</span>
+        <span className="text-foreground text-3xl font-bold">{percentChange ?? 0}%</span>
       </div>
-      <p className="mt-1 text-sm text-foreground/70">{label}</p>
+      <p className="text-foreground/70 mt-1 text-sm">{label}</p>
     </div>
   );
 };

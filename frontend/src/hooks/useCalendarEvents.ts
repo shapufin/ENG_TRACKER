@@ -25,10 +25,12 @@ interface UseCalendarEventsReturn {
   showVacation: boolean;
   showSick: boolean;
   showRecovery: boolean;
+  /** Undefined when no leave has its type withheld, so no "Leave" toggle is offered. */
+  showLeave: boolean | undefined;
   setShowStandby: (value: boolean) => void;
   setShowVacation: (value: boolean) => void;
   setShowSick: (value: boolean) => void;
-  toggleEventType: (type: "standby" | "vacation" | "sick" | "recovery_holiday") => void;
+  toggleEventType: (type: "standby" | "vacation" | "sick" | "recovery_holiday" | "leave") => void;
   resetFilters: () => void;
   hiddenFilterCount: number;
   refetch: () => void;
@@ -51,6 +53,7 @@ export const useCalendarEvents = ({
     showSick,
     setShowSick,
     showRecovery,
+    showLeave,
     toggleEventType,
     resetFilters,
     hiddenFilterCount,
@@ -78,7 +81,15 @@ export const useCalendarEvents = ({
         leaveRequestsData?.results,
         holidayData,
         allUsers,
-        { showStandby, showVacation, showSick, showRecovery, showFilters, visibleUsers },
+        {
+          showStandby,
+          showVacation,
+          showSick,
+          showRecovery,
+          showLeave,
+          showFilters,
+          visibleUsers,
+        },
         hasWorkspaceSelection
       ),
     [
@@ -90,6 +101,7 @@ export const useCalendarEvents = ({
       showVacation,
       showSick,
       showRecovery,
+      showLeave,
       showFilters,
       visibleUsers,
       hasWorkspaceSelection,
@@ -106,6 +118,9 @@ export const useCalendarEvents = ({
     showVacation,
     showSick,
     showRecovery,
+    showLeave: leaveRequestsData?.results?.some((r) => (r.request_type as string) === "leave")
+      ? showLeave
+      : undefined,
     setShowStandby,
     setShowVacation,
     setShowSick,

@@ -224,10 +224,7 @@ const MonthBlock: React.FC<{
     <h3 className="text-muted-foreground mb-3 text-sm font-semibold">{grid.monthLabel}</h3>
     <div className="mb-1 grid grid-cols-7 gap-1">
       {WEEKDAYS.map((day) => (
-        <div
-          key={day}
-          className="text-muted-foreground text-center text-xs font-medium tracking-wide uppercase"
-        >
+        <div key={day} className="text-muted-foreground text-center text-xs font-medium">
           {day}
         </div>
       ))}

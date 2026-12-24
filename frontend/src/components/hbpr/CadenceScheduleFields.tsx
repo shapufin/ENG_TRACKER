@@ -114,7 +114,7 @@ export const CadenceScheduleFields: React.FC<CadenceScheduleFieldsProps> = ({
       {/* Monthly Pattern Selection */}
       {isMonthly && (
         <div className="bg-muted/20 space-y-3 rounded-lg border p-3">
-          <Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+          <Label className="text-muted-foreground text-xs font-semibold">
             Monthly recurrence pattern
           </Label>
           <div className="grid grid-cols-2 gap-2">

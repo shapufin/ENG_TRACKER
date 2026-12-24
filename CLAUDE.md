@@ -42,143 +42,155 @@ Before writing or modifying any code, follow this mandatory 7-step ladder:
 
 ## Task Router — Keyword → On-Demand Context
 
-| Keywords | Load | Why |
-| --- | --- | --- |
-| permission, role, auth, access, group, TL scope | `.devin/context/01-PERMISSIONS.md` (and, for resource groups, `.devin/context/09-RESOURCE-ACCESS.md`) | Most complex system; easy to break |
-| model, field, migration, queryset, schema | `.devin/context/02-DATA-MODELS.md` | Entity relationships before queries |
-| component, hook, page, context, React, CSS, visual, mobile, frontend test | `.devin/context/03-FRONTEND-PATTERNS.md` | Composition + test conventions |
-| table, thead, table header, DataTable, column, sort, table migration | `.devin/context/03-FRONTEND-PATTERNS.md` §Table header rule + `docs/table-header-contract.md` (queue, recipe, traps) | `tableStyles.ts` is the single source; gate `cd frontend && node scripts/table-header-audit.mjs` |
-| screenshot, fingerprint, visual verify/diff, UI refactor verification, design audit capture, playwright, e2e spec, browser verification, role isolation test | `.devin/context/12-VISUAL-VERIFICATION.md` | Fingerprint capture + diff tooling + Playwright spec conventions |
-| search bar, input, textarea, select, toolbar, filter, chip, field height, card surface, grey panel | `docs/ui-control-kit.md` (+ `.devin/context/03-FRONTEND-PATTERNS.md` §19) | Control kit, two-surface rule, control-audit + surface-audit gates |
-| mockup, parity, pixel, layout, spacing, uniform component change, usage graph, `usage_graph.mjs` | `docs/ui-parity-workflow.md` | Capture both sides, read the layout delta, list every consumer before a shared change, gate and click |
-| button, outline button, light mode, scorecard/hbpr/my-records layout, cloakbrowser verify | `.devin/context/03-FRONTEND-PATTERNS.md` §18 | Button variants + light tokens single source; browser verification recipe |
-| breadcrumb, row actions, kpi card, empty state | `.devin/context/03-FRONTEND-PATTERNS.md` §20 | Lift, density, row actions, breadcrumbs |
-| modal, dialog, form dialog, confirm, drawer, nested popover/select scroll | `.devin/context/03-FRONTEND-PATTERNS.md` §13 + `docs/workflow-invariants.md` item 50 | Dialog contract + tone scale + onWheel stopPropagation; then `cd frontend && node scripts/modal-audit.mjs` |
-| checkbox, bulk edit, bulk action bar, selection count | `.devin/context/03-FRONTEND-PATTERNS.md` §14 | Reuse the shared checkbox/badge/entrance treatment |
-| animation, motion, transition, hover effect, reduced motion | `.devin/context/03-FRONTEND-PATTERNS.md` §10 | `lib/motion.ts` tokens + reduced-motion gate requirement |
-| status color, tone, palette color, badge color, progress bar, `toneFillClass` | `.devin/context/03-FRONTEND-PATTERNS.md` §15 | tone.ts semantics; check the "not migrated" list first |
-| endpoint, serializer, ViewSet, API, URL, service | `.devin/context/04-API-PATTERNS.md` | DRF + service layer patterns |
-| add feature, new page, new endpoint, end-to-end | `.devin/context/05-COMMON-TASKS.md` | Step-by-step recipes |
-| overtime, standby, leave, balance, MonthlyLock, OT carry-over | `.devin/context/06-DOMAIN-INVARIANTS.md` | Domain rules that must not break |
-| Line Manager change, moved employee, owner, export after a move, decided by, engagement after a move | `docs/handover/2026-11-13-line-manager-owner-rule.md` + `docs/workflow-invariants.md` item 82 | One owner per overtime or standby row |
-| year pack, annual export, download year, member export, Performance page, `reports/year-pack`, `PackSheet`, evidence in ZIP, "Ticket KPI" wording | `docs/workflow-invariants.md` item 96 + `plugins/ticket_kpi/year_pack.py` + `plugins/ticket_kpi/test_year_pack_access.py` | One download on the Performance page; another account's pack drops My Records, keeps approved documents and the viewer's own rows; core never imports the plugin |
-| export ticket, print route, `__REPORT_READY__`, Gotenberg, payslip PDF, year close render | `docs/workflow-invariants.md` item 101 + `apps/reports/export_registry.py` | Every PDF is a Gotenberg-printed React print route behind a single-use ticket; no ReportLab or client-capture fallback; batch and validation rules |
-| export, report, summary, overview figure, dashboard number, month/year window, boundary leave, `leave_days_in_window`, analytics export, carried-over overtime/standby, `carryover_breakdown`, integrity | `docs/workflow-invariants.md` item 87(v) + `apps/reports/test_export_integrity.py`, `plugins/payroll/tests/test_export_totals.py` | Report windows use overlap and clip a request to its days inside; every export and overview (reports, CSVs, dashboards, payroll Excel/PDF, analytics, carried-over entries) is cross-checked against the source rows |
-| year rollover, new year, 2027, `check_year_start`, year-start notice, holiday recount, carry-over rollover, accrual, accrued days | `docs/workflow-invariants.md` item 87(i), (t), (u) + `docs/deploy/production-runbook.md` (Year-start checklist) + `plugins/payroll/tests/test_year_2027_simulation.py` | Time-travel simulation, holiday recount, accrued display, first-read rollover, 4 Jan 2027 behaviours |
-| leave day count, vacation days, leave carry-over, `days_counted`, holiday-aware days | `docs/workflow-invariants.md` §Leave balances + `docs/superpowers/plans/2026-10-13-leave-carryover-and-holidays.md` | `count_leave_days` snapshot, year-end carry rollover |
-| paid block, paid hour, overtime share, `paid_window`, 0h entry, covered entry, overtime export hours, TL/HR export bundling | `docs/workflow-invariants.md` item 23 + `apps/overtime/paid_blocks.py` | Entries starting inside one paid hour share it; frozen after payroll finalize; bundled TL/HR Excel |
-| timezone, `business_today`, Europe/Tirane, `date.today`, server clock, "what day is it", client month key, `currentBusinessMonthKey` | `docs/workflow-invariants.md` §Business calendar day + item 38 | AST guard `core/test_business_today_guard.py` |
-| closed year, year close, frozen year, `reopen_year`, `ClosedYear`, year lock, snapshot, reopen and re-close, superseded set | `docs/workflow-invariants.md` items 31, 88 + `docs/superpowers/plans/2026-10-26-year-close-snapshot.md` | A closed year refuses every write, superusers included; `reopen_year` is the only way out, and the next close rebuilds the set as a new version |
-| year snapshot, close_year, readiness, blocker, MANIFEST, sha256, sheet title, snapshot bundle, payslip names, unpaid overtime warning, December snapshot, `year_close_attention`, archive purge, confirm rebuilt set, payroll hold | `docs/workflow-invariants.md` items 32, 77, 88 + `plugins/year_close/` | Readiness decides, ClosedYear is written last, bundles are disjoint by user; a purge checks counts, confirmation and payroll references |
-| previous years, archives, closed year download, verify file, leader history, retention date, snapshot file, payroll year filter, business year | `docs/workflow-invariants.md` item 33 | Superuser-only page + signed single-use download; payroll defaults to the server's business year |
-| delete user, erase user, offboarding, deactivate, former employee, `user_delete_blockers`, `HOUSEKEEPING_MODELS`, CASCADE to User | `docs/workflow-invariants.md` item 83 + `apps/users/services/user_deletion.py` | Users are deactivated, not deleted; superuser erase override, what it never erases |
-| new leader-owned record, schedule, reminder, recurring, Team tab column | `docs/workflow-invariants.md` item 86 | Checklist of the mistakes found while building 1-on-1 plans |
-| 1-on-1, one-on-one plan, recurring 1-on-1, `OneOnOnePlan`, skip a 1-on-1, Next 1:1, `core/utils/cadence.py` | `docs/workflow-invariants.md` item 84 + `docs/hbpr-and-scorecard.md` | A plan schedules, the leader logs or skips with a reason; never auto-creates a meeting, never HBPR-visible, shared schedule maths |
-| notification, push, VAPID, kill-switch, notification retention | `docs/workflow-invariants.md` §Notification delivery + Hot Invariants (kill-switch bullet) + `plugins/notifications/` tests | Kill-switch, push after commit, pagination, `prune_notifications` |
-| audit log, security audit, login failure, rotate_audit_logs, audit archive, retention | `docs/workflow-invariants.md` items 16-17, 29 | Opt-in deletion, security audit events, monthly gzip archive & pruning |
-| onboarding, OnlyOffice, document editor, office callback | Hot Invariants (OnlyOffice callback URLs) + `plugins/onboarding/test_office_editor.py` | Exact-host fetch guard |
-| team archive, unarchive, team delete, team lifecycle, membership history, detached workspace, metrics freeze, frozen month, `ScorecardMonthSnapshot`, `unassign_removed_tl` | `docs/team-lifecycle.md` + `docs/workflow-invariants.md` item 36 | Archive not delete, history survives (`SET_NULL` + labels), one membership writer, freeze rule `computed_at >= freeze_at` |
-| client, archive, unarchive, client delete, lifecycle, purge onboarding, onboarding export, client picker | `docs/workflow-invariants.md` item 30 + Hot Invariants (Client model & assignment) | Archive replaces delete; PROTECT + pre_delete guard; pickers active-only |
-| confidentiality, teammates' statuses, employee scope, self-only, TL management data | `docs/workflow-invariants.md` §Team confidentiality + Hot Invariants (Team confidentiality) | Ruling 2026-10-20 |
-| payroll, wage, payslip, gross-to-net | `.devin/context/PLUGINS/01-payroll.md` | Payroll lifecycle invariants |
-| project manager, PM, `project_manager`, `pm_scope`, `PmLineManagerAssignment`, PM assignments, PM pairing, `pm_requests`, `PM_MOCKUP` | `docs/handover/PM-INTEGRATION-TRACKER.md` (start here) + `docs/workflow-invariants.md` item 103 + `PM_MOCKUP/DESIGN.md` | PM is not a leader; dated admin-only pairing; Option B backend kept; UI rebuilt from `PM_MOCKUP` |
-| bundle rows, group rows, collapse rows, merge rows, same-day, row selection, `rowSelection`, `getRowId`, bulk delete, bulk approve, select all, export parity, CSV/Excel export of a list, change what a table shows | `docs/workflow-invariants.md` §Change-class checklists (A-C) + §Frontend gate | Selection keys are record ids on `getRowId` tables and positions on the rest; every action, count, export and surface of a changed row list; browser pass with real clicks before merge |
-| overnight, cross-midnight, 23:00-01:00, time overlap, saturday holiday, holiday rate, client assignment roster, `exclude_managers`, banded overtime, overtime premium, evening/night band, `overtime_pricing`, reprice finalized, `reprice_finalized_payroll`, `seed_payroll_banded_rules`, employment type, full time, 40 h week, `weekly_contract_hours` | `docs/payroll.md` §4 + `docs/workflow-invariants.md` items 62-63 | Per-band additive OT pricing, forward-only rollout, the one sanctioned finalized-run reprice command, full-time = 40 h contract |
-| month cutoff, date 5, auto-finalize, `auto_finalize_approval_periods`, `finalize_period`, period closure, unclosed users, `cutoff_passed` | `docs/workflow-invariants.md` §Payroll and TL closure + item 56 | One closer is enough; the system closes the rest at 00:00 on the 5th (Europe/Tirane) |
-| leader change, line manager move, manager change, role movement, promotion, demotion, owner rule, mid-month move, new role (PM), new request type with approvals | `docs/role-movement-checklist.md` + `docs/workflow-invariants.md` item 82 | Owner rule map, rules for new code, pre-ship checklist, open rulings |
-| control room, CR, standby projection | `.devin/context/PLUGINS/02-control-room.md` | CR scoping rules |
-| ticket, KPI, documents, import tickets, imports review, squad documents, leader move, reassign Line Manager | `.devin/context/PLUGINS/03-ticket-kpi.md` + `docs/workflow-invariants.md` item 69 | Ticket KPI invariants; copy-only rename, access recomputed from live links |
-| skills, proficiency, matrix, gap report, skill rating | `.devin/context/PLUGINS/04-skills.md` | Skills plugin invariants |
-| TL scorecard skill progression, skill chart, progression card, `progression` endpoint, levels gained | `docs/workflow-invariants.md` item 99 + `plugins/skills/services/progression.py` | Read-only from history; no backfill; display only; mounted through the plugin slot |
-| organigrama, org chart, tree, Tech grouping | `.devin/context/PLUGINS/05-organigrama.md` | Live chart + builder invariants |
-| client CSV export, `exportData`, formula injection, global keydown, arrow keys | `docs/workflow-invariants.md` item 38 | `csvCell`, key-guard and Tirane month rules |
-| Line Manager dashboard, team dashboard, pending trend, monthly comparison, requests received, queue mix, `["dashboard"]` invalidation | `docs/workflow-invariants.md` item 93 | One roster and owner rule for every figure; every request mutation refreshes the dashboard |
-| this month, `global_stats`, hours widget, KPI strip, admin dashboard figure, `month_hours` | `docs/workflow-invariants.md` item 39 | Monthly vs lifetime source, focus-refetch exception |
-| engagement guide, metrics guide, TTA, breach, `SCORE_PARTS`, chart `aspect-video` | `docs/engagement-metrics.md` §Metrics guide + `docs/workflow-invariants.md` item 41 | Weights live in two places; fixed-height charts |
-| Manager, Line Manager, `italian_tl`/`albanian_tl` wording, role label, rename | `docs/workflow-invariants.md` item 52 + `apps/permissions/display_names.py` | Display names only; codes unchanged; where labels come from |
-| Manager, `italian_tl_user_ids`, Ticket KPI roster, skills matrix scope, wages page | `docs/workflow-invariants.md` items 15, 40, 49 | One core helper; out of rosters and wage assignments |
-| import, CSV, Excel, bulk upload, data import, sample template, importer | `.devin/context/PLUGINS/06-data-import.md` | Importer contract + per-target authority |
-| backup, restore, site backup, raw signal restore | `.devin/context/PLUGINS/07-backup-restore.md` + `docs/site-backup-and-restore.md` | Backup/restore invariants: PK-based fixture, dependent closure, `raw=True` signal guards, superuser-only |
-| maintenance, maintenance mode, site closed, 503 maintenance | `docs/workflow-invariants.md` item 37 + `.devin/context/13-MAINTENANCE.md` | Kill switch, DRF-auth enforcement, `Retry-After` 503 contract |
-| calendar, workspace, workspace_users | `.devin/context/07-CALENDAR.md` | Calendar privacy + workspace rules |
-| chart, Recharts, analytics, visualization, dashboard chart | `.devin/context/08-ANALYTICS-VISUALIZATION.md` | Chart sizing + data-source rules |
-| scorecard, TL scorecard, EPR, PIP, escalation, HBPR, hbpr, HR business partner, Line Manager assignment, cadence, cancelled meeting, holiday push, `hbpr_present`, evidence export | `docs/hbpr-and-scorecard.md` (tracked, source of truth) + `.devin/context/PLUGINS/08-hbpr-scorecard.md` (local detail) | Scorecard metrics computed live (no snapshot); HBPR role, assignment, denial and evidence invariants |
-| onboarding 1-on-1, `onboarding_discussed`, joiner, Manager sync target, 26 or 45, OT within 2 working days, `pct_within_sla`, `include_restricted`, scorecard guide, How the scorecard is measured | `docs/workflow-invariants.md` item 91 + `docs/hbpr-and-scorecard.md` §Line Manager KPI targets | Two constants for one overtime SLA, onboarding owned by the due month, HBPR masking, frozen months lack new keys |
-| engagement, TL engagement, SLA, deadline, responsiveness, breach, approval speed, holiday decisions, engagement team breakdown | `docs/engagement-metrics.md` (tracked, source of truth) + `.devin/context/PLUGINS/09-engagement.md` | SLA deadlines (`Europe/Tirane`), on-read staleness, weighted aggregates |
-| passkey, WebAuthn, Face ID, fingerprint, second factor, `check_webauthn_config`, RP ID, `passkey-verify` | `docs/workflow-invariants.md` item 89 + `docs/superpowers/specs/2026-11-18-passkeys-design.md` + `docs/deploy/production-runbook.md` 5.8 | Alternative second factor beside TOTP; Postgres state, one token path, shared lockout, RP ID bound for life |
-| phone approval, push approval, QR sign-in, paired phone, `PairedPhone`, `PhoneLoginRequest`, `phone-approve`, push urgency, `Urgency`, push TTL, notification arrives late, Doze | `docs/workflow-invariants.md` item 90 + `docs/superpowers/specs/2026-11-19-phone-approval-login-design.md` + `docs/deploy/production-runbook.md` 5.9 | Second factor via a paired phone; Postgres state, one token path, excluded from Site Backup, switch off = 404; every push is `Urgency: high` with a TTL |
-| plugin permission, render surface, plugin slot, metadata, resource access, remove/disable a plugin | `.devin/context/09-RESOURCE-ACCESS.md` + `.devin/context/10-PLUGIN-PERMISSIONS.md` | Group grants, plugin gates, removal safety |
-| file location, where is, find file | `.devin/context/PROJECT_INDEX.md` | Directory inventory |
-| plan, create plan, megaplan, refactor plan, optimize plan, plan review | `.devin/context/11-PLAN-CREATION.md` + `docs/workflow-invariants.md` item 22 | Senior plan protocol: zero-hallucination specs + self-correcting gates; verify a plan against the code before building it |
-| employee code, employee id, badge, `profile.code` | `docs/workflow-invariants.md` item 21 | Uniqueness, NULL-not-blank, where the code is and is not exposed |
-| past bug, session history, what changed | `AGENTS.md` (recent) + `.devin/tracking/agents-archive-*.md` | Session logs |
-| production security, deploy, Docker, TLS, CORS, gunicorn, runbook, rollback, cron | `docs/deploy/production-runbook.md` (+ `README.md` Production Deployment, `.devin/context/04-API-PATTERNS.md`) | Deploy, rollback, cron, ingress |
-| change password, password change, settings security block, two-factor, MFA, TOTP, backup code, authenticator, `MFA_ENCRYPTION_KEYS`, move/migrate to a new server | `docs/workflow-invariants.md` item 27 + `docs/deploy/server-migration-checklist.md` + runbook 5.7 | Second-factor invariants; key travels with the DB; break-glass `reset_user_mfa` |
-| column priority, auto-fit, horizontal scroll, Columns menu, `meta.priority` | `docs/table-header-contract.md` §7a + `docs/workflow-invariants.md` item 94 | `DataTable` fits by priority, never `min-w-max`; only explicit menu toggles pin |
-| sidebar section, collapsible section, profile menu, account menu, log out menu, `logoutViaUI` | `docs/workflow-invariants.md` item 94 | Section state key, active section, one profile row, deferred dialog actions, e2e logout path |
-| session timeout, token expiration, idle timeout, PWA update, service worker refresh | `docs/workflow-invariants.md` item 48 | 4h idle / 8h absolute session timeout & SW user-activation contract |
-| upgrade, major version, dependency bump | `docs/superpowers/UPGRADE-JOURNAL.md` | Cross-phase upgrade history and gotchas (git-tracked, unlike `.devin/context/`) |
-| mobile, phone, tablet, 393px, 820px, `mobileCard`, TouchCard, bottom nav, tab bar, install banner, `--bottom-nav-h` | `docs/mobile-redesign.md` (status log, open work, verify recipe) + `docs/workflow-invariants.md` item 61 | Cards reuse the table cells; tab bar pins only visible nav items; fixed bottom notices clear the bar |
-| cross-stack impact, blast radius, call graph, type hierarchy, find usages across Django↔React | `.devin/context/trace-mcp.md` (usage guidance) + trace-mcp MCP server (`get_change_impact`, `get_call_graph`, `find_usages`) | Precomputed graph — use instead of 10 grep/read calls |
-| codebase structure, architecture, hidden coupling, god node, cross-document/community links | `graphify query "<topic>" --budget 2000` / `graphify explain "<Symbol>"` / `graphify path` (rules in §graphify below; never read `GRAPH_REPORT.md`) | Architecture + cross-community impact; complements trace-mcp's exact symbol usage |
+Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item n; `03-FRONTEND` = `.devin/context/03-FRONTEND-PATTERNS.md`. `.devin/` is local-only.
+
+| Keywords | Load |
+| --- | --- |
+| permission, role, auth, group, TL scope | `.devin/context/01-PERMISSIONS.md`; groups: `.devin/context/09-RESOURCE-ACCESS.md` |
+| model, field, migration, queryset | `.devin/context/02-DATA-MODELS.md` |
+| component, hook, page, React, CSS, frontend test | `.devin/context/03-FRONTEND-PATTERNS.md` |
+| table, DataTable, column, sort | 03-FRONTEND §Table header rule; `docs/table-header-contract.md` |
+| screenshot, visual diff, playwright, e2e | `.devin/context/12-VISUAL-VERIFICATION.md` |
+| input, search, toolbar, chip, card surface | `docs/ui-control-kit.md`; 03-FRONTEND §19 |
+| mockup, parity, spacing, shared component change | `docs/ui-parity-workflow.md` |
+| button, light mode, cloakbrowser | 03-FRONTEND §18 |
+| breadcrumb, row actions, kpi card, empty state | 03-FRONTEND §20 |
+| modal, dialog, drawer | 03-FRONTEND §13; WI 50; `scripts/modal-audit.mjs` |
+| checkbox, bulk bar, motion, status colour | 03-FRONTEND §10, §14, §15 |
+| endpoint, serializer, ViewSet, service | `.devin/context/04-API-PATTERNS.md` |
+| new feature, page or endpoint | `.devin/context/05-COMMON-TASKS.md` |
+| overtime, standby, leave, balance, MonthlyLock | `.devin/context/06-DOMAIN-INVARIANTS.md` |
+| Line Manager change, owner rule, promotion, mid-month move | `docs/role-movement-checklist.md`; WI 82 |
+| year pack, Performance page, annual export | WI 96 |
+| print route, PDF, Gotenberg, payslip | WI 101; `apps/reports/export_registry.py` |
+| export, report, dashboard figures, month window | WI 87(v) |
+| year rollover, accrual, holiday recount | WI 87; `docs/deploy/production-runbook.md` |
+| leave day count, carry-over | WI §Leave balances |
+| paid block, overtime share | WI 23; `apps/overtime/paid_blocks.py` |
+| timezone, business day, month key | WI §Business calendar day, 38 |
+| year close, closed year, archives, snapshot | WI 31-33, 77, 88 |
+| delete or deactivate user | WI 83 |
+| leader-owned record, 1-on-1 plan | WI 84, 86; `docs/hbpr-and-scorecard.md` |
+| notification, push | WI §Notification delivery |
+| audit log, retention | WI 16-17, 29 |
+| onboarding, OnlyOffice | `plugins/onboarding/test_office_editor.py` |
+| team archive, lifecycle, month freeze | `docs/team-lifecycle.md`; WI 36, 97 |
+| client archive, delete, purge | WI 30 |
+| confidentiality, employee scope | WI §Team confidentiality |
+| payroll, wage, payslip | `.devin/context/PLUGINS/01-payroll.md` |
+| project manager, PM, PM_MOCKUP | `docs/handover/PM-INTEGRATION-TRACKER.md`; WI 103; `PM_MOCKUP/DESIGN.md` |
+| bundle/group rows, selection, bulk actions, list export | WI §Change-class checklists + §Frontend gate |
+| overtime bands, pricing, overnight, holiday rate | `docs/payroll.md` §4; WI 62-63 |
+| month cutoff, finalize_period | WI §Payroll and TL closure, 56 |
+| control room, standby projection | `.devin/context/PLUGINS/02-control-room.md` |
+| ticket, KPI, documents, imports review | `.devin/context/PLUGINS/03-ticket-kpi.md`; WI 69 |
+| skills, matrix, gap report | `.devin/context/PLUGINS/04-skills.md` |
+| skill progression chart | WI 99; `plugins/skills/services/progression.py` |
+| organigrama, org chart | `.devin/context/PLUGINS/05-organigrama.md` |
+| CSV export, formula injection, keydown | WI 38 |
+| Line Manager dashboard | WI 93 |
+| admin dashboard, this month | WI 39 |
+| engagement, SLA, TTA, breach | `docs/engagement-metrics.md`; WI 41; 09-engagement in PLUGINS |
+| Manager wording, rosters | WI 15, 40, 49, 52; `apps/permissions/display_names.py` |
+| data import, importer | `.devin/context/PLUGINS/06-data-import.md` |
+| backup, restore | `.devin/context/PLUGINS/07-backup-restore.md`; `docs/site-backup-and-restore.md` |
+| maintenance mode | WI 37; `.devin/context/13-MAINTENANCE.md` |
+| calendar, workspace | `.devin/context/07-CALENDAR.md` |
+| chart, Recharts, analytics | `.devin/context/08-ANALYTICS-VISUALIZATION.md` |
+| scorecard, EPR, PIP, HBPR, cadence | `docs/hbpr-and-scorecard.md` |
+| LM KPI targets, onboarding 1-on-1 | WI 91; `docs/line-manager-kpi-measurement.md` |
+| passkey, WebAuthn | WI 89; `docs/deploy/production-runbook.md` 5.8 |
+| phone approval, QR sign-in | WI 90; runbook 5.9 |
+| password, MFA, TOTP, server move | WI 27; `docs/deploy/server-migration-checklist.md` |
+| plugin permission, slot, removal | `.devin/context/09-RESOURCE-ACCESS.md`; `.devin/context/10-PLUGIN-PERMISSIONS.md` |
+| file location | `.devin/context/PROJECT_INDEX.md` |
+| plan, refactor plan, plan review | `.devin/context/11-PLAN-CREATION.md`; WI 22 |
+| employee code | WI 21 |
+| past bug, history | `.devin/tracking/agents-archive-*.md` |
+| deploy, Docker, TLS, rollback, cron | `docs/deploy/production-runbook.md` |
+| column auto-fit, sidebar, profile menu | `docs/table-header-contract.md` §7a; WI 94 |
+| session timeout, PWA update | WI 48 |
+| dependency upgrade | `docs/superpowers/UPGRADE-JOURNAL.md` |
+| mobile, tablet, bottom nav | `docs/mobile-redesign.md`; WI 61 |
+| blast radius, call graph | `.devin/context/trace-mcp.md`; trace-mcp `get_change_impact` |
 
 ## Hot Invariants
 
-Full verbatim details for every item below live in `docs/archive/CLAUDE-invariants-full.md` and `docs/workflow-invariants.md`. Read the routed doc before touching any domain area.
+Read the named detail before touching the area; full wording: `docs/workflow-invariants.md` §Agent overlay detail.
 
-- **Plugin import failures (`plugins.E001`)** — Missing plugin for every role = import error (usually missing `requirements.txt` dep in the serving venv), not permissions. Run `pip install -r requirements.txt` in that venv and restart.
-- **Vite outdated optimize dep** — `504 (Outdated Optimize Dep)` / dynamic import failures mean stale Vite optimizer; run `npx vite --force` and list lazy-only deps in `optimizeDeps.include` (`frontend/vite.config.ts`).
-- **Production admin routing** — Django admin is at `/django-admin/`; `/admin/*` is React SPA. Never proxy `/admin` to Django; keep `frontend/docker/nginx.conf.template` uppercase env vars distinct from `$lowercase` nginx vars.
-- **Defer heavy feature libs** — `React.lazy` does not defer static imports inside a page; dynamically `await import(...)` heavy libs (e.g. an export print body) inside click handlers.
-- **Payroll access & drafts** — Only staff, superusers, and `profile.is_hr` have company scope; `manage` alone is team-scoped (`_scoped_lines`, `_ensure_unrestricted`). `finalize_run` refuses stale snapshots/wages (`Regenerate` first). See `.devin/context/PLUGINS/01-payroll.md`.
-- **Month closure & lifecycle** — One closer (Line Manager OR Manager); cutoff day 5 (`MONTH_CUTOFF_DAY`, next working day, `Europe/Tirane`), auto-closed by `auto_finalize_approval_periods`. `cancel_run` is a tombstone. See `docs/workflow-invariants.md` items 56–59.
-- **Reference-table read caching** — Use `CacheKey.dashboard_reference` + `get_cached_response_data`; check cache before `get_or_create`. Tests hitting cached endpoints must call `cache.clear()` in `setUp()`.
-- **Optional-plugin imports fail closed** — Catch `except ImportError:` only, never bare `except Exception:` returning `True`.
-- **Button & light-mode tokens** — `outline` is `bg-card`; light tokens are pinned in `src/theme/tokens.test.ts`. Fix contrast in tokens/variants, never per call site.
-- **Control kit & two-surface rule** — Use `SearchField`, `FilterToolbar`, `Chip`, `controlSize`, `controlSurface.ts`. Max 2 surfaces (page + card). Gates: `control-audit.mjs`, `surface-audit.mjs` (`docs/ui-control-kit.md`).
-- **Admin dashboard aggregates** — `admin_overview`/`admin_trends`/`admin_people` are staff-only (`IsAdminUser`); new widgets are opt-in; mutations call `invalidateAdminDashboard(qc)`. CSV cells use `csv_safe.py` / `csvSafe.ts`.
-- **"This month" series** — Admin KPI Overtime & Hours read `admin_overview.month_hours` / `admin_trends`, never lifetime `global_stats` (`docs/workflow-invariants.md` item 39).
-- **Manager / Line Manager naming** — Display `italian_tl` as **Manager** and `albanian_tl` as **Line Manager** via `apps/permissions/display_names.py`; never write "Italian TL"/"Albanian TL" in UI/exports/docs (item 52).
-- **Managers out of rosters** — Use `italian_tl_user_ids()` (`apps/users/services/team_leaders.py`) everywhere; never duplicate the `Q(...)` or cross-import plugins (item 40).
-- **Admin visual lift & DataTable actions** — Cards lift via `.surface-lift`; `RowActions` renders in `RowActionsPill` on fine pointers (`TABLE_ACTIONS_*` in `tableStyles.ts`, composed with `cn(...)`). See `docs/superpowers/plans/2026-10-10-admin-visual-refinement.md`.
-- **Approve/reject always visible on user pages** — Overtime, Standby, Team, TL approvals, and Leave set `alwaysVisible: true` on Approve/Reject `RowAction`s; view/edit/delete keep hover reveal; Admin pages unchanged.
-- **Self-approval (SEC-09)** — Nobody decides their own request, staff/HR/superusers included. Only two role exceptions: a team leader’s own overtime/standby (2026-10-21) and a Line Manager’s own leave (2026-12-10). Pinned by `apps/overtime/test_approval_scope.py`.
-- **Palette & presets** — User search is admin-only (`userSearch` prop); presets resolve against available widgets; layout saves use the ordered queue.
-- **Team confidentiality** — Employees see self only for statuses/queues/counts (except team vacation calendar); TLs see `get_team_member_ids()`. Enforced by `test_row_ownership_matrix.py`.
-- **Passkeys & Phone approval** — WebAuthn (`apps/users/services/webauthn.py`) and phone approval (`phone_approval.py`, `Urgency: high`, `PHONE_REQUEST_TTL_SECONDS = 120`) are second factors only; `users.webauthn*` and phone tables stay out of Site Backup (items 89–90).
-- **Two-factor authentication & password change** — Second-factor state lives in Postgres; missing/wrong `MFA_ENCRYPTION_KEYS` fails closed; never mint tokens before MFA passes (items 27–28).
-- **Permissions & HR isolation** — Pure-HR uses `is_hr_only()` (`HRReadOnlyMixin`, `HrOnlyBlockedMixin`, `HrRestrictedRoute`, `hrOnlyHidden`). `/admin/*` is admin/superuser only; HR uses `/hr/*`. Never filter removed `profile__is_team_leader` / `profile__team`.
-- **CR-scoped UI** — CR-only users get no My Clients, no notification preferences, no Organigrama sidebar injection.
-- **Leave day counting & half-day** — Use `count_leave_days`/`count_request_days` (`days_counted` snapshot, `plain_days()` for `0.5` half-day); carry-over in `services/carry_over.py`. Overviews/exports use OVERLAP (`leave_days_in_window`), pinned by `test_export_integrity.py` & `test_balance_reconciliation.py` (item 58, 87).
-- **Tables fit by `meta.priority`** — `DataTable` uses `w-full` table-auto (never `min-w-max`); columns declare `meta.priority` 1|2|3 (`docs/table-header-contract.md` §7a, item 94).
-- **Sidebar** — Collapsible sections + `SidebarProfileMenu` footer (item 94).
-- **Dev/prod parity** — Validate push URLs (`is_push_service_url`), `isAuthRejection` for refresh logout, `lock_person` on creation, no soft-deletes (`test_soft_delete_guard.py`), never redefine `window.location` in Vitest (item 87).
-- **Project Manager is not a leader (item 103)** — `project_manager` (`permissions.0009`) pairs with Line Managers via dated admin-only `PmLineManagerAssignment` (`users.0033`); never add it to `TL_ROLE_CODES`, `leader_user_ids()`, or `get_team_member_ids()`. Backend supports paired Line Manager pending leave approval (`pm_requests/`, 409 row lock) and PM leave notifications. `PM_MOCKUP/DESIGN.md` supersedes old R6 for the upcoming PM UI/API rebuild; tracker: `docs/handover/PM-INTEGRATION-TRACKER.md`.
-- **Overtime/standby single owner & leader links** — Decided rows belong to the decider (`owned_by_leader_q` / `owner_leader_id`); link writes go through `leader_link_error` + `record_leader_link_change` (items 82, 93).
-- **Team member resolution (link-only)** — `get_team_member_ids()` uses `italian_tl`/`albanian_tl` FKs only; `TeamMembership`/`led_teams` are calendar-only (`get_calendar_member_ids()`) (items 64–65).
-- **Calendar invariants** — Team calendars use `is_public=False`; API calls use `useValidWorkspaceIds`.
-- **OT/standby monthly lock & `PayrollRunEntry`** — `MonthlyLockMixin` blocks past-month updates (pending deletes allowed); `perform_destroy` returns 400 if `PayrollRunEntry` references the row; past-month detail/delete calls pass `?ignore_date_filter=true`.
-- **Tech levels** — `UserTech` is a plain `models.Model` on `user_profiles_techs` (never regenerate migration `0015`; never inherit `BaseModel`); write via `services/tech_assignments.py`.
-- **Skills Matrix** — Read `.devin/context/PLUGINS/04-skills.md`; use `user_skill_id` for rate mutations.
-- **Frontend plugin URLs & Query keys** — Plugin services use `BASE = "/plugins/<name>"` (never `/api/plugins/...`); query keys include all result-changing params.
-- **Dialog contract** — Use `size="sm|md|lg|xl|panel"`, `side="right"` for detail panels, `DialogBody` for scroll, tone tokens (never `dark:`). Gate: `cd frontend && node scripts/modal-audit.mjs`.
-- **Interaction baseline** — Never `prompt()`/`confirm()`/`alert()`; `role="button"` needs `tabIndex` + Enter/Space; clear `rowSelection` on filter change; use `DescriptionColumn` for truncated descriptions.
-- **Business dates & global keys** — Default today/month come from `currentBusinessDateISO`/`currentBusinessMonthKey`/`currentBusinessMonthRange` (`lib/date-format-utils.ts`, Europe/Tirane), never `toISOString()`/`getMonth()`; prove month bugs under `TZ=UTC`. A `window`/`document` `keydown` listener starts with `shouldIgnoreNavigationKey(e)` (`lib/keyboard.ts`).
-- **Date-dependent backend tests** — Pin "today" in `setUp` with `self.addCleanup(pin_clock(day))` (`core/utils/clock_testing.py`); year-close fixtures fail every January unpinned. Audit with time-machine at 2027-06-01 and 2028-01-15.
-- **OpenAPI for hand-written viewsets** — No `serializer_class` ⇒ `@extend_schema(responses=...)` on every action, ABOVE `@action`; method-field getters carry return hints; `check --deploy` adds no drf_spectacular warnings.
-- **Vitest workers** — `maxWorkers` is capped at 8, never a percentage (16 vmThreads workers starve in recycle GCs; '50%' left 4-vCPU CI 2 bloated workers and crashed one). Never raise timeouts or switch to `vmForks` to hide a full-suite-only timeout.
-- **Checkboxes, bulk bars & motion** — Reuse `Checkbox`/`TriStateCheckbox`, `BulkActionBar`, `AnimatedNumber`; every `motion.*` must use `useReducedMotion()` or `useMotionTransition()` (`lib/motion.ts`).
-- **react-table 9 typing** — Import `AppColumnDef<T>` and helpers from `components/ui/tableTypes.ts`; use `appFeatures`, `sortFn`, `table.state`; only `DataTable` calls `useTable`.
-- **React Query mutation deps** — Never put the `useMutation(...)` return object in a `useMemo`/`useCallback` dep array: it is a new object every render, so the memo (and any table column/row model built from it) rebuilds on unrelated renders. Depend on the destructured stable primitives instead — `const { mutate } = mutation`, `isPending` — as `useTeamColumns.tsx` does. An unpaginated table that opens every section by default must also window its rows (see `TeamMonthTable`, `SECTION_INITIAL_ROWS`), because `defaultOpenAll` multiplies row count by section count; see `docs/workflow-invariants.md` item 98.
-- **Plugin removal safety** — Never statically import `plugins/<name>` from core or other plugins; use `PluginSlot` / `getPluginComponent`.
-- **OnlyOffice & plugin permissions** — Validate URLs with `is_document_server_url()` + `fetch_document_bytes()`; plugin actions are `view`/`manage`/`configure`/`export` only.
-- **Data import** — Importer class is single source of truth; blank cell on UPDATE leaves optional fields unchanged; `file_format=` for templates; read `.devin/context/PLUGINS/06-data-import.md`.
-- **Table header contract & tokens** — Headers come from `tableStyles.ts` (`TABLE_HEAD_CELL_CHECKBOX_CLASS` for selection, `cn(TABLE_HEAD_CELL_CLASS, ...)`); gate: `node scripts/table-header-audit.mjs`. `text-primary` (`--primary-text`) != `bg-primary` (`--primary`). Keep `.dark` block flat in `src/index.css`.
-- **Dependency/build files** — Keep anchored `/lib/` `/lib64/` in `.gitignore`; install `requirements.txt` + `requirements-production.txt` in one `pip install` in `Dockerfile`.
-- **Performance page & year pack** — The `ticket_kpi` plugin shows as **My Performance / Team Performance / Performance** (codes and URLs unchanged; no "Ticket KPI" in UI text). The year pack is its only personal export; add content with `PackSheet`/`PackDocument`, never a new page or a core import of the plugin (item 96).
-- **Employee code & paid blocks** — Validate `UserProfile.code` via `validate_employee_code`. Timed OT in the same paid hour shares `paid_blocks.py` (`OvertimeLog.hours` = paid share, frozen on finalize; never `int()`).
-- **Banded OT, superusers, closed years, year close, archives, team lifecycle, client CSV/keys/clock, notifications** — Banded OT (`overtime_pricing='banded'`), superusers excluded from payroll, `ClosedYear` freezes OT/standby (leave exempt), `plugins/year_close` (`SNAPSHOT_ROOT`), `/admin/archives` superuser-only, archive-not-delete teams (`docs/team-lifecycle.md`), `csvCell` + `currentBusinessMonthKey()` + `toneFillClass`, resubmission/kill-switch notifications. Details: `docs/workflow-invariants.md` & `docs/archive/CLAUDE-invariants-full.md`.
-- **God-node refactors need an impact check** — Hubs: `Button`, `GlassCard`, `cn()`, `Label`. Before editing: `trace-mcp` `get_change_impact` + `graphify explain "<Symbol>"` / `graphify query "<symbol>" --budget 2000` (never read `GRAPH_REPORT.md`). Run `graphify update .` in main if stale.
+- **Plugin import failures (`plugins.E001`)**: missing dependency in the serving venv, not permissions.
+- **Vite outdated optimize dep**: `npx vite --force`; `optimizeDeps.include`.
+- **Admin routing**: Django at `/django-admin/`; `/admin/*` is React.
+- **Heavy feature libs**: `await import()` in handlers.
+- **Payroll access & drafts**: company scope is staff/superuser/HR only (`docs/payroll.md`).
+- **Month closure**: one closer is enough; cutoff day 5 (WI 56-59).
+- **Reference-table caching**: cache before `get_or_create`; tests `cache.clear()`.
+- **Optional-plugin imports**: fail closed: `except ImportError` only (WI 13).
+- **Button & light tokens**: fix contrast in tokens, not call sites.
+- **Control kit**: max 2 surfaces; control/surface audits (`docs/ui-control-kit.md`).
+- **Admin dashboard aggregates**: staff-only; CSV cells CSV-safe (WI 39).
+- **Manager / Line Manager naming**: never "Italian TL"/"Albanian TL" (WI 52).
+- **Managers out of rosters**: `italian_tl_user_ids()` (WI 40).
+- **Visual lift & row actions**: `.surface-lift`, `RowActionsPill`.
+- **Approve/reject**: always visible on user pages (`alwaysVisible: true`).
+- **Self-approval (SEC-09)**: nobody decides their own request; two role exceptions.
+- **Team confidentiality**: employees see self only; TLs their members (WI §Team confidentiality).
+- **Passkeys & phone approval**: second factors only; out of Site Backup (WI 89-90).
+- **MFA**: fails closed; no tokens before MFA passes (WI 27-28).
+- **HR isolation**: `is_hr_only()`; `/admin/*` admin only, HR `/hr/*`.
+- **CR-scoped UI**: no My Clients, notification prefs or org chart.
+- **Leave day counting**: `count_leave_days`; windows use overlap (WI 58, 87).
+- **Tables fit by `meta.priority`**: never `min-w-max` (WI 94).
+- **Dev/prod parity**: no soft deletes; no `window.location` redefine (WI 87).
+- **Project Manager is not a leader**: never in `TL_ROLE_CODES` or team member ids (WI 103).
+- **OT/standby single owner**: decided rows belong to the decider (WI 82, 93).
+- **Team members**: FK links only; memberships are calendar-only (WI 64-65).
+- **Calendar**: team calendars `is_public=False`.
+- **Monthly lock & `PayrollRunEntry`**: past months locked; referenced rows cannot be deleted.
+- **Tech levels**: `UserTech` plain model; never regenerate `0015`.
+- **Plugin URLs & query keys**: `BASE = "/plugins/<name>"`.
+- **Dialog contract**: `size` prop, `DialogBody`, no `dark:` (WI 50).
+- **Interaction baseline**: no native dialogs; keyboard on `role="button"`.
+- **Business dates**: Europe/Tirane helpers, never `toISOString()` (WI 38).
+- **Date-dependent tests**: `pin_clock` in `setUp`.
+- **OpenAPI**: `@extend_schema` above `@action`.
+- **Vitest workers**: `maxWorkers` 8; never raise timeouts.
+- **Checkboxes & motion**: shared components; honour reduced motion.
+- **react-table 9**: types from `components/ui/tableTypes.ts`.
+- **React Query deps**: never the mutation object in a dep array (WI 98, §Agent overlay detail).
+- **Plugin removal safety**: no static cross-plugin imports; `PluginSlot`.
+- **OnlyOffice & plugin actions**: validate URLs; `view/manage/configure/export`.
+- **Data import**: importer is source of truth; blank keeps value.
+- **Table header contract**: `tableStyles.ts`; keep `.dark` flat (`docs/table-header-contract.md`).
+- **Build files**: anchored `/lib/` ignore; one `pip install`.
+- **Performance page & year pack**: no "Ticket KPI" in UI text (WI 96).
+- **Employee code & paid blocks**: `validate_employee_code`; never `int()` hours (WI 21, 23).
+- **Banded OT, closed years, year close, team lifecycle, client CSV**: see items (WI 31-33, 36, 38, 62-63, 88).
+- **God-node refactors (`Button`, `GlassCard`, `cn()`, `Label`)**: impact check first.
+- **Colleague leave is just "Leave"**: only owner, their leader, staff and HR read type and reason (WI §Team confidentiality).
+
+## Rules learned (PM integration, 2026-12-24)
+
+- Changing a shared component, token or table class means running the whole `vitest`, not the folder you touched: stale assertions hide elsewhere.
+- Run `npx prettier --check` on changed `src` files before committing; CI does.
+- A mutation dialog closes in `onSuccess`, and its failure path gets a test and a click.
+- A contrast fix ships with a `theme/tokens.test.ts` assertion that failed first.
+- A new `tailwind.config` font size must be registered in `lib/utils.ts` `cn()`.
+- When another session shares the checkout, check the branch and commit by path.
+
+## Hooks and scripts
+
+| Trigger | What runs |
+| --- | --- |
+| Session start | `.claude/hooks/context-router.ps1`: keyword router |
+| After Write/Edit | `ruff check` for `.py`; `tsc -b --noEmit` for `frontend/**/*.ts(x)` |
+| Before Read/Write/Edit | asks before any `CLAUDE.md` edit |
+| Before Bash/Grep/Read/Glob | graphify reminder |
+| git pre-commit | `scripts/check_agent_docs.mjs` |
+| git post-commit, post-checkout | graphify rebuild |
+| On demand | `scripts/proc-report.mjs`; `frontend/scripts/{control,surface,modal,table-header}-audit.mjs` |
+
+Task template for large changes: `docs/harness-template.md`.
 
 ## Skill Triggers
 
@@ -205,9 +217,7 @@ python -m ruff check --output-format=concise <changed .py files>
 cd frontend && npx tsc --noEmit && npx vitest run && npm run build
 ```
 
-**E2E (Playwright) rules:** a long-lived `db.e2e.sqlite3` keeps links and rows that earlier specs wrote (an HBPR reassign left TL B as Line Manager of Team A and made `role-workflows` fail twice, 2026-11-17). Before a full run delete the file, run `migrate` and `prepare_e2e_db` with `config.settings_e2e` (python shim for 3.14, see the e2e runbook), never edit specs mid-run, and judge a failing spec by rerunning its file alone on fresh data and on `main` before calling it a regression. `npm test` runs with `pool: 'vmThreads'` (58 s): tests must not redefine `window.location` (mock `@/lib/pageNavigation`).
-
-**Standing simulation gates (run with the backend suite):** `plugins/payroll/tests/test_year_2027_simulation.py` (clock moved through the year change), `plugins/payroll/tests/test_year_start_simulation.py`, `apps/leave_management/test_balance_reconciliation.py`, `apps/reports/test_export_integrity.py` (reports, CSVs, dashboards, analytics export), `plugins/payroll/tests/test_export_totals.py` (payroll Excel/PDF and carried-over entries), `plugins/year_close/test_year_close.py::YearCloseDressRehearsalTests` (a realistic year closes, freezes and survives a reopen). A change to leave, holidays, payroll, reports or the year rollover must keep them green; a bug they find gets a regression test first.
+**E2E rules and standing simulation gates:** `docs/workflow-invariants.md` §Agent overlay detail. A change to leave, holidays, payroll, reports or year rollover must keep the gates green; a bug they find gets a regression test first.
 
 Dev uses `py -3.14`; the production image and CI run Python 3.12 + Django 6.1.4. The default `python` is 3.11 + Django 5.2 and hides Django-6 differences, so use `py -3.14` for Django commands.
 

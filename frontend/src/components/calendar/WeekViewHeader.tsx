@@ -35,8 +35,6 @@ export const WeekViewHeader: React.FC<WeekViewHeaderProps> = ({
         <ChevronRight className="h-4 w-4" />
       </Button>
     </div>
-    <p className="text-muted-foreground text-xs font-semibold tracking-[0.3em] uppercase">
-      Team Members
-    </p>
+    <p className="text-muted-foreground text-xs font-semibold">Team Members</p>
   </div>
 );
