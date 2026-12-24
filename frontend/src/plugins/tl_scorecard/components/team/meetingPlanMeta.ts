@@ -37,7 +37,7 @@ export const canSkipMeetingPlan = (plan: MeetingPlan): boolean =>
  * The date to log: the due date when it is today or earlier (an overdue meeting is
  * logged on its slot), otherwise today for an upcoming one.
  */
-export const meetingPlanLogDate = (plan: MeetingPlan): string => {
+export const meetingPlanLogDate = (plan: Pick<MeetingPlan, "next_due_on">): string => {
   const today = currentBusinessDateISO();
   return plan.next_due_on && plan.next_due_on <= today ? plan.next_due_on : today;
 };

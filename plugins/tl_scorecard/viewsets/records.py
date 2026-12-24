@@ -22,7 +22,6 @@ from ..models import (
     IdleFlag,
     IdleStatusUpdate,
     Meeting,
-    MeetingAttendee,
     ReviewDelivery,
     ScorecardMonthSnapshot,
 )
@@ -31,7 +30,6 @@ from ..serializers import (
     EngagementSurveyResponseSerializer,
     IdleFlagSerializer,
     IdleStatusUpdateSerializer,
-    MeetingAttendeeSerializer,
     MeetingSerializer,
     ReviewDeliverySerializer,
 )
@@ -46,6 +44,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
     plugin_name = 'tl_scorecard'
     serializer_class = MeetingSerializer
     csv_filename = 'meetings'
+    csv_exclude = ('notes',)
 
     hbpr_leader_field = 'organizer'
     hbpr_member_field = 'counterparty'
@@ -121,47 +120,6 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         return Response({'name': (pm.get_full_name() or pm.username) if pm else None})
 
 
-class MeetingAttendeeViewSet(HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):
-    """Attendee roles (member/hrbp/observer) for a Meeting — write access is
-    scoped through the meeting's own organizer, same as MeetingViewSet."""
-    plugin_name = 'tl_scorecard'
-    serializer_class = MeetingAttendeeSerializer
-
-    hbpr_leader_field = 'meeting__organizer'
-    hbpr_member_field = 'meeting__counterparty'
-    hbpr_member_nullable = True
-    # An attendee row of a one-on-one is a side door to the meeting itself.
-    hbpr_exclude = ~Q(meeting__meeting_type='one_on_one')
-
-    def base_queryset(self):
-        return MeetingAttendee.objects.select_related('meeting', 'user').order_by('-id')
-
-    def own_q(self, user):
-        return Q(meeting__organizer=user)
-
-    def perform_create(self, serializer):
-        meeting = serializer.validated_data['meeting']
-        if not is_staff_user(self.request.user) and meeting.organizer_id != self.request.user.id:
-            raise PermissionDenied("You can only manage attendees on meetings you organize.")
-        serializer.save()
-
-    def perform_update(self, serializer):
-        meeting = serializer.validated_data.get('meeting')
-        if meeting and not is_staff_user(self.request.user) and meeting.organizer_id != self.request.user.id:
-            raise PermissionDenied("You can only manage attendees on meetings you organize.")
-        serializer.save()
-
-    @action(detail=True, methods=['post'])
-    def notes(self, request, pk=None):
-        """The attendee's own private notes on a meeting they attended."""
-        attendee = self.get_object()
-        if attendee.user_id != request.user.id:
-            raise PermissionDenied('You can only write your own attendance notes.')
-        attendee.notes = (request.data.get('notes') or '').strip()
-        attendee.save(update_fields=['notes'])
-        return Response(self.get_serializer(attendee).data)
-
-
 class IdleFlagViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):
     plugin_name = 'tl_scorecard'
     serializer_class = IdleFlagSerializer
@@ -217,7 +175,7 @@ class IdleFlagViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionM
 
 class IdleStatusUpdateViewSet(HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):
     """Weekly status log entries for an IdleFlag — write access scoped
-    through the flag's own flagged_by, same pattern as MeetingAttendee."""
+    through the flag's own flagged_by, same pattern as the parent record."""
     plugin_name = 'tl_scorecard'
     serializer_class = IdleStatusUpdateSerializer
 

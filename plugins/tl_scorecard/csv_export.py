@@ -34,9 +34,9 @@ def _cell(value):
     return text
 
 
-def build_records_csv(rows):
+def build_records_csv(rows, exclude=()):
     """Header + rows from serializer dicts; nested structures become JSON text."""
-    rows = list(rows)
+    rows = [{key: value for key, value in row.items() if key not in exclude} for row in rows]
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     if rows:
@@ -63,6 +63,8 @@ class CsvExportMixin:
 
     csv_filename = 'records'
     csv_max_rows = CSV_MAX_ROWS
+    # Columns the JSON list may show but a downloaded file never carries.
+    csv_exclude = ()
 
     def list(self, request, *args, **kwargs):
         file_format = (request.query_params.get('file_format') or '').lower()
@@ -82,4 +84,4 @@ class CsvExportMixin:
         serializer = self.get_serializer(qs, many=True)
         stamp = timezone.now().strftime('%Y%m%d')
         return csv_download_response(
-            build_records_csv(serializer.data), f'{self.csv_filename}-{stamp}.csv')
+            build_records_csv(serializer.data, self.csv_exclude), f'{self.csv_filename}-{stamp}.csv')

@@ -188,8 +188,6 @@ export interface MeetingAttendee {
   user: number;
   user_name: string | null;
   role: MeetingAttendeeRole;
-  /** The attendee's own notes — the API redacts them unless the viewer is that attendee or staff. */
-  notes: string;
 }
 
 export interface Meeting {

@@ -64,10 +64,17 @@ class RecordCsvTests(TestCase):
         rows = _parse(response.content)
         header, body = rows[0], rows[1:]
         self.assertIn('id', header)
-        self.assertIn('notes', header)
+        self.assertIn('shared_summary', header)
         self.assertEqual(len(body), 1)
-        note = body[0][header.index('notes')]
-        self.assertEqual(note, 'Plan, "quoted" roadmap')
+
+    def test_csv_never_carries_private_notes(self):
+        staff = _make_user('staff_csv', is_staff=True)
+        for user in (self.tl, staff):
+            response = self._get(MeetingViewSet, user, file_format='csv')
+            self.assertEqual(response.status_code, 200)
+            text = response.content.decode('utf-8-sig')
+            self.assertNotIn('quoted', text)
+            self.assertNotIn('notes', _parse(response.content)[0])
 
     def test_csv_never_widens_scope(self):
         response = self._get(MeetingViewSet, self.tl, file_format='csv')

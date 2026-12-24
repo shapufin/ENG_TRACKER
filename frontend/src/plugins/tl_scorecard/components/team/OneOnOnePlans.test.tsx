@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TeamTab } from "./TeamTab";
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { OneOnOnePlan, TeamMemberSummary } from "../../types/tlScorecard";
 
@@ -144,6 +145,27 @@ describe("TeamTab 1-on-1 schedule", () => {
     const body = (tlScorecardService.createMeeting as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(body.counterparty).toBe(1);
     expect(body.occurred_on).toBe("2026-11-18");
+  });
+
+  it("logging an upcoming slot is dated today, and no later date can be picked", async () => {
+    const plan: OneOnOnePlan = {
+      ...PLAN,
+      next_due_on: "2099-01-07",
+      status: "upcoming",
+      moved_from: null,
+      moved_reason: null,
+    };
+    vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({
+      data: [member(1, "Ana Planned", plan)],
+    } as never);
+    renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "Log meeting with Ana Planned" }));
+    const today = currentBusinessDateISO();
+    expect(await screen.findByLabelText(/^date/i)).toHaveAttribute("max", today);
+    fireEvent.click(screen.getByRole("button", { name: /^log meeting$/i }));
+    await waitFor(() => expect(tlScorecardService.createMeeting).toHaveBeenCalled());
+    const calls = vi.mocked(tlScorecardService.createMeeting).mock.calls;
+    expect(calls[calls.length - 1][0].occurred_on).toBe(today);
   });
 
   it("will not skip without a reason, then sends it", async () => {

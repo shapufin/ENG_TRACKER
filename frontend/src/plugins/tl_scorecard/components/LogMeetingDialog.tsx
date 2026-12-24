@@ -306,6 +306,8 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
             id="meeting-date"
             type="date"
             value={occurredOn}
+            // An old future-dated row stays editable; the API refuses moving it later.
+            max={initial && initial.occurred_on > todayIso() ? undefined : todayIso()}
             onChange={(e) => setOccurredOn(e.target.value)}
           />
         </div>

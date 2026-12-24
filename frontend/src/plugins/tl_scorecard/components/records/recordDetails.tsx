@@ -64,21 +64,12 @@ const attendeeList = (meeting: Meeting): React.ReactNode => {
       {attendees.map((attendee) => {
         const name = attendee.user_name ?? "Unknown";
         return (
-          <li key={attendee.id}>
-            <div className="flex items-center gap-2.5">
-              <UserAvatar name={name} size="sm" colorSeed={avatarSeed(name)} />
-              <span className="text-sm font-medium">{name}</span>
-              <Badge variant="neutral" className="whitespace-nowrap">
-                {ATTENDEE_ROLE_LABELS[attendee.role]}
-              </Badge>
-            </div>
-            {/* The API redacts this for everyone but the attendee and staff —
-                a blank value means "nothing to show", not "missing". */}
-            {attendee.notes && (
-              <p className="text-muted-foreground mt-1 ml-9 text-xs whitespace-pre-wrap">
-                {attendee.notes}
-              </p>
-            )}
+          <li key={attendee.id} className="flex items-center gap-2.5">
+            <UserAvatar name={name} size="sm" colorSeed={avatarSeed(name)} />
+            <span className="text-sm font-medium">{name}</span>
+            <Badge variant="neutral" className="whitespace-nowrap">
+              {ATTENDEE_ROLE_LABELS[attendee.role]}
+            </Badge>
           </li>
         );
       })}
@@ -127,7 +118,7 @@ const meetingItems = (row: RecordRow): DetailItem[] => {
       text: m.notes,
       emptyText: "No notes recorded.",
       visibility: "private",
-      sharedWith: "visible to you, attendees and staff",
+      sharedWith: "visible to you and staff",
     },
     {
       label: "Shared summary",

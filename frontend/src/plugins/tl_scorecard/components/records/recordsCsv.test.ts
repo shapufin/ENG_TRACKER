@@ -25,12 +25,22 @@ describe("recordsToCsv", () => {
         occurred_on: "2026-10-04",
         meeting_type: "tl_sync",
         counterparty_name: "O'Brien, Ana",
-        notes: 'Said "go"\nthen left',
-        shared_summary: "",
+        notes: "",
+        shared_summary: 'Said "go"\nthen left',
       } as never,
     ]);
     expect(csv).toContain('"O\'Brien, Ana"');
     expect(csv).toContain('"Said ""go""\nthen left"');
+  });
+
+  it("never writes a meeting's private notes, with or without a shared summary", () => {
+    const row = { id: 1, occurred_on: "2026-10-04", meeting_type: "one_on_one", notes: "SECRET" };
+    const csv = recordsToCsv(byKey("meetings"), [
+      { ...row, shared_summary: "" } as never,
+      { ...row, id: 2, shared_summary: "Agreed plan" } as never,
+    ]);
+    expect(csv).not.toContain("SECRET");
+    expect(csv).toContain("Agreed plan");
   });
 
   it("renders missing focus as an empty cell, never the word null", () => {

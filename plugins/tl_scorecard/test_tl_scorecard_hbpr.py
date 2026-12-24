@@ -424,22 +424,6 @@ class HbprOneOnOneLeakTests(HbprScorecardBase):
     """Employee one-on-ones stay invisible through every route, not just
     the meeting list: attendee rows and scorecard aggregates included."""
 
-    def test_hbpr_never_sees_attendee_rows_of_a_one_on_one(self):
-        from .models import MeetingAttendee
-        from .viewsets import MeetingAttendeeViewSet
-
-        secret = MeetingAttendee.objects.create(
-            meeting=self.one_on_one, user=self.staff, role='observer')
-        visible = MeetingAttendee.objects.create(
-            meeting=self.meeting_in, user=self.staff, role='observer')
-        ids = self._list_ids(MeetingAttendeeViewSet, self.hbpr)
-        self.assertIn(visible.id, ids)
-        self.assertNotIn(secret.id, ids)
-        request = self.factory.get('/x/')
-        force_authenticate(request, user=self.hbpr)
-        resp = MeetingAttendeeViewSet.as_view({'get': 'retrieve'})(request, pk=secret.id)
-        self.assertEqual(resp.status_code, 404)
-
     def test_hbpr_cannot_retrieve_a_one_on_one_by_guessed_id(self):
         """A guessed meeting id must look exactly like an id that does not exist.
 

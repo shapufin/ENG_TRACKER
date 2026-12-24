@@ -22,14 +22,13 @@ const MEETING: Meeting = {
   shared_summary: "Goals for Q4 agreed",
   shared_at: "2026-09-03T10:00:00Z",
   attendees: [
-    { id: 9, meeting: 1, user: 20, user_name: "Jane Hrbp", role: "hrbp", notes: "" },
+    { id: 9, meeting: 1, user: 20, user_name: "Jane Hrbp", role: "hrbp" },
     {
       id: 10,
       meeting: 1,
       user: 21,
       user_name: "Bob Member",
       role: "member",
-      notes: "Bob's own note",
     },
   ],
   reference_url: "https://example.com/minutes",
@@ -96,11 +95,10 @@ describe("RecordDetailDialog — meetings", () => {
     // Privacy labels: private notes vs shared summary.
     expect(within(dialog).getByText(/private — visible to you/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/shared with the team/i)).toBeInTheDocument();
-    // Attendees with roles; only visible (non-redacted) notes render.
+    // Attendees with roles; no per-attendee notes.
     expect(within(dialog).getByText("Jane Hrbp")).toBeInTheDocument();
     expect(within(dialog).getByText("Bob Member")).toBeInTheDocument();
     expect(within(dialog).getByText("HRBP")).toBeInTheDocument();
-    expect(within(dialog).getByText("Bob's own note")).toBeInTheDocument();
     // Reference URL becomes a link.
     expect(within(dialog).getByRole("link", { name: /example\.com\/minutes/ })).toHaveAttribute(
       "href",

@@ -161,34 +161,17 @@ class _OwnerOnlyNotesMixin:
 
 
 class MeetingAttendeeSerializer(serializers.ModelSerializer):
+    """Read-only, nested in a meeting. `notes` is deliberately not exposed."""
+
     user_name = serializers.SerializerMethodField()
 
     class Meta:
         model = MeetingAttendee
-        fields = ['id', 'meeting', 'user', 'user_name', 'role', 'notes']
-        read_only_fields = ['id']
+        fields = ['id', 'meeting', 'user', 'user_name', 'role']
+        read_only_fields = fields
 
     def get_user_name(self, obj):
         return _display_name(obj.user)
-
-    def validate(self, attrs):
-        role = attrs.get('role', getattr(self.instance, 'role', 'member'))
-        attendee = attrs.get('user', getattr(self.instance, 'user', None))
-        if role == 'hrbp' and attendee is not None:
-            from apps.users.services.hbpr_scope import is_hbpr
-            from core.mixins.permissions import has_hr_role
-            if not (is_hbpr(attendee) or has_hr_role(attendee) or _is_staff(attendee)):
-                raise serializers.ValidationError(
-                    {'user': 'An HRBP attendee must be an HBPR, HR or staff user.'})
-        return attrs
-
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        viewer = _viewer(self)
-        # An attendee's notes are theirs: the attendee and staff only.
-        if not (_is_staff(viewer) or (viewer and viewer.id == instance.user_id)):
-            data['notes'] = ''
-        return data
 
 
 class MeetingSerializer(serializers.ModelSerializer):
@@ -214,6 +197,12 @@ class MeetingSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         instance = getattr(self, 'instance', None)
+        occurred_on = attrs.get('occurred_on')
+        # A meeting is logged after it happened. Older rows with a future date stay
+        # editable as long as the date itself is left alone.
+        if occurred_on and occurred_on > business_today() and (
+                instance is None or occurred_on != instance.occurred_on):
+            raise serializers.ValidationError({'occurred_on': 'A meeting cannot be dated in the future.'})
         meeting_type = attrs.get('meeting_type', instance.meeting_type if instance else None)
         flag = attrs.get('onboarding_discussed', instance.onboarding_discussed if instance else False)
         if flag and meeting_type != 'one_on_one':
@@ -236,20 +225,10 @@ class MeetingSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         viewer = _viewer(self)
-        # Private notes: organizer, staff, or someone who attended.
-        allowed = _is_staff(viewer) or (
-            viewer is not None and (
-                viewer.id == instance.organizer_id
-                or any(a.user_id == viewer.id for a in instance.attendees.all())
-            )
-        )
-        if not allowed:
-            data['notes'] = ''
-            data['reference_url'] = ''
-        # Narrower than `notes`: attending the meeting does not open it. Blanked, not
-        # removed, because the CSV download takes its columns from the first row.
+        # The organizer's private fields: attending the meeting does not open them.
+        # Blanked, not removed, because the CSV download takes its columns from the first row.
         if not (_is_staff(viewer) or (viewer is not None and viewer.id == instance.organizer_id)):
-            data['pm_note'] = ''
+            data['notes'] = data['reference_url'] = data['pm_note'] = ''
         return data
 
     def get_organizer_name(self, obj):

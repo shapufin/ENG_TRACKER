@@ -100,7 +100,7 @@ class MeetingAttendee(BaseModel):
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name='attendees')
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='meeting_attendances')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='member')
-    # The attendee's own notes. Visible to that attendee and staff only.
+    # Historical data only: nothing writes or serializes it (route removed 2026-12-24).
     notes = models.TextField(blank=True)
 
     class Meta:

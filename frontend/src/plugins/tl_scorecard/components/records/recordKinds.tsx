@@ -88,6 +88,8 @@ export interface KindConfig<T extends RecordRow> {
   person: (r: T) => string;
   /** "Focus / notes preview" text, or null when the row carries none. */
   focus: (r: T) => string | null;
+  /** The downloaded file's focus text, when it must carry less than the screen. */
+  csvFocus?: (r: T) => string | null;
   /** Small type chip ("1-on-1", "Absence", the review period, ...). */
   typeChip: (r: T) => string;
   state: (r: T) => RecordState;
@@ -161,6 +163,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     title: (r) => `${MEETING_LABELS[r.meeting_type]} on ${r.occurred_on}`,
     person: (r) => r.counterparty_name ?? "Whole team",
     focus: (r) => r.shared_summary || r.notes || null,
+    csvFocus: (r) => r.shared_summary || null,
     typeChip: (r) =>
       r.meeting_type === "one_on_one" && r.onboarding_discussed
         ? "One-on-one · Onboarding"

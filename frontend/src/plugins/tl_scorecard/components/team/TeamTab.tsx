@@ -25,6 +25,7 @@ import { tlScorecardService } from "../../services/tlScorecardService";
 import type { TeamMemberSummary } from "../../types/tlScorecard";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { LogMeetingDialog } from "../LogMeetingDialog";
+import { meetingPlanLogDate } from "./meetingPlanMeta";
 import { errorMessage } from "../records/errorMessage";
 import { OneOnOnePlanDialog } from "./OneOnOnePlanDialog";
 import { RecurringMeetings } from "./RecurringMeetings";
@@ -457,7 +458,7 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = t
           onOpenChange={(open) => !open && setLogFor(null)}
           prefill={{
             counterparty: logFor.id,
-            occurredOn: logFor.meetings.plan?.next_due_on,
+            occurredOn: logFor.meetings.plan ? meetingPlanLogDate(logFor.meetings.plan) : undefined,
           }}
           onCreate={async (data) => {
             await logMutation.mutateAsync(data);
