@@ -287,6 +287,9 @@ NOT_POPULATED_ROUTES = {
     '/api/plugins/tl_scorecard/meeting-plans/': (
         "the caller's own recurring meetings only; privacy between leaders is pinned in "
         'test_meeting_plans.py'),
+    '/api/plugins/tl_scorecard/shared-one-on-ones/': (
+        '1-on-1s a Line Manager shared with this HBPR, names and minutes without ids; everyone else, '
+        'staff included, gets 403; scope is pinned in test_meeting_visibility.py'),
 }
 for _url in (
     '/api/plugins/onboarding/clients/', '/api/plugins/onboarding/documents/',

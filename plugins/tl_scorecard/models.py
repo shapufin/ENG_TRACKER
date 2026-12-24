@@ -110,6 +110,35 @@ class MeetingAttendee(BaseModel):
         ]
 
 
+class MeetingShare(BaseModel):
+    """The Line Manager let one Project Manager or HBPR read the minutes of one 1-on-1
+    (owner ruling Q1, 2026-12-24).
+
+    Stopping sets ``stopped_at`` and keeps the row. The row alone opens nothing: who may
+    read is decided in ``meeting_access.py``.
+    """
+    ROLE_CHOICES = [
+        ('project_manager', 'Project Manager'),
+        ('hbpr', 'HBPR'),
+    ]
+
+    meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name='shares')
+    reader = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    shared_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    shared_at = models.DateTimeField(default=timezone.now)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'tl_scorecard_meeting_shares'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['meeting', 'role'], condition=models.Q(stopped_at__isnull=True),
+                name='unique_active_meeting_share',
+            ),
+        ]
+
+
 class IdleFlag(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     """Idle-risk flag (gap-audit finding #9 — part 1: the point-in-time
     flag itself). The recurring weekly report the KPI also requires lives

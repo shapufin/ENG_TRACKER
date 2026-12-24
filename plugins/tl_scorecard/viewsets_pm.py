@@ -10,6 +10,9 @@ Privacy guardrails:
   selected or returned.
 - ``Meeting.shared_summary`` is returned only when ``shared_at`` is set;
   otherwise ``None`` (rendered as "Summary restricted or unavailable").
+- A 1-on-1 appears only while its Line Manager shares it with this PM and the
+  employee already has the minutes (owner ruling Q1, 2026-12-24). Until then no
+  door shows it, not even that it took place.
 - A squad meeting appears only when the Line Manager wrote a ``pm_note``, and its
   ``shared_summary`` is never returned: that text is for the squad (ruling 2026-12-22).
 - ``EPR`` is intentionally excluded (separate scorecard domain per DESIGN.md §4).
@@ -42,6 +45,7 @@ from core.mixins.permissions import PluginEnabledMixin
 from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
+from .meeting_access import active_share_ids
 from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
 
 User = get_user_model()
@@ -162,7 +166,11 @@ def _scoped_record_querysets(scope, *, lm_filter: int | None = None):
         return condition
 
     meetings = (
-        Q(meeting_type='one_on_one') & pairs('organizer_id', 'counterparty_id')
+        (
+            Q(meeting_type='one_on_one', shared_at__isnull=False,
+              pk__in=active_share_ids(scope.pm_user_id, 'project_manager'))
+            & pairs('organizer_id', 'counterparty_id')
+        )
         | Q(
             meeting_type='tl_sync', organizer_id__in=leaders,
             counterparty_id__in=italian_tl_user_ids(), counterparty__is_active=True,

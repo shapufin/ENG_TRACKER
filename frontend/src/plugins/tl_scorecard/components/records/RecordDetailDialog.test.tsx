@@ -1,9 +1,21 @@
 import React from "react";
-import { render, screen, fireEvent, within } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { RecordDetailDialog } from "./RecordDetailDialog";
 import { RECORD_CONFIGS, type RecordKind, type Viewer } from "./recordKinds";
-import type { IdleFlag, Meeting } from "../../types/tlScorecard";
+import { tlScorecardService } from "../../services/tlScorecardService";
+import type { IdleFlag, Meeting, MeetingReaders } from "../../types/tlScorecard";
+
+vi.mock("../../services/tlScorecardService", () => ({
+  tlScorecardService: {
+    getMeetingReaders: vi.fn(),
+    shareMeetingWith: vi.fn(),
+    stopSharingMeeting: vi.fn(),
+  },
+}));
+
+const svc = vi.mocked(tlScorecardService);
 
 const config = (key: RecordKind) => RECORD_CONFIGS.find((c) => c.key === key)!;
 
@@ -69,17 +81,20 @@ const renderDialog = (
   onLogUpdate = vi.fn()
 ) => {
   const onClose = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <RecordDetailDialog
-      open
-      config={config(kind)}
-      record={record as never}
-      viewer={viewer}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      onLogUpdate={onLogUpdate}
-    />
+    <QueryClientProvider client={client}>
+      <RecordDetailDialog
+        open
+        config={config(kind)}
+        record={record as never}
+        viewer={viewer}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        onLogUpdate={onLogUpdate}
+      />
+    </QueryClientProvider>
   );
   return { onClose, onLogUpdate };
 };
@@ -262,5 +277,157 @@ describe("RecordDetailDialog — other kinds", () => {
       notes: "Deck attached",
     });
     expect(screen.getAllByText("Deck attached")).not.toHaveLength(0);
+  });
+});
+
+describe("RecordDetailDialog: sharing a 1-on-1", () => {
+  const ONE_ON_ONE: Meeting = {
+    ...MEETING,
+    meeting_type: "one_on_one",
+    counterparty: 20,
+    counterparty_name: "Jane",
+    team: null,
+    pm_note: "Context",
+  };
+  const NOT_SHARED: MeetingReaders = {
+    project_manager: { name: "Pia Manager", shared_at: null },
+    hbpr: null,
+  };
+  const SHARED: MeetingReaders = {
+    project_manager: { name: "Pia Manager", shared_at: "2026-09-04T10:00:00Z" },
+    hbpr: null,
+  };
+  const sharingRegion = () => screen.getByRole("region", { name: "Who can read this 1-on-1" });
+  const button = (name: string) => within(sharingRegion()).getByRole("button", { name });
+  const answer = (data: MeetingReaders) => ({ data }) as never;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    svc.getMeetingReaders.mockResolvedValue(answer(NOT_SHARED));
+  });
+
+  it("shows who can read it and disables a role nobody holds, with the reason", async () => {
+    renderDialog("meetings", ONE_ON_ONE);
+    expect(await screen.findByText("Pia Manager cannot read it yet.")).toBeInTheDocument();
+    expect(svc.getMeetingReaders).toHaveBeenCalledWith(1);
+    expect(button("Share with Project Manager")).toBeEnabled();
+    expect(button("Share with HBPR")).toBeDisabled();
+    expect(button("Share with HBPR")).toHaveAccessibleDescription(
+      "Nobody can receive it in this role today."
+    );
+  });
+
+  it("disables sharing until the employee has the minutes", async () => {
+    renderDialog("meetings", { ...ONE_ON_ONE, shared_at: null });
+    await screen.findByRole("button", { name: "Share with Project Manager" });
+    expect(button("Share with Project Manager")).toBeDisabled();
+    expect(button("Share with Project Manager")).toHaveAccessibleDescription(
+      "Give the minutes to the employee first."
+    );
+  });
+
+  it("shares with one click and shows the new reader", async () => {
+    svc.shareMeetingWith.mockResolvedValue(answer(SHARED));
+    renderDialog("meetings", ONE_ON_ONE);
+    fireEvent.click(await screen.findByRole("button", { name: "Share with Project Manager" }));
+    expect(await screen.findByText(/Pia Manager can read it/)).toBeInTheDocument();
+    expect(svc.shareMeetingWith).toHaveBeenCalledWith(1, "project_manager");
+    expect(button("Stop sharing with Project Manager")).toBeEnabled();
+  });
+
+  it("shows the server's reason when sharing fails", async () => {
+    svc.shareMeetingWith.mockRejectedValue({
+      response: { data: { detail: "Share the summary with the employee first." } },
+    });
+    renderDialog("meetings", ONE_ON_ONE);
+    fireEvent.click(await screen.findByRole("button", { name: "Share with Project Manager" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Share the summary with the employee first."
+    );
+  });
+
+  it("says under Project Manager that they read the note for them too", async () => {
+    renderDialog("meetings", ONE_ON_ONE);
+    expect(await screen.findByText("They also read your note for them.")).toBeInTheDocument();
+    expect(button("Share with Project Manager")).toHaveAccessibleDescription(
+      "Pia Manager cannot read it yet. They also read your note for them."
+    );
+  });
+
+  it("does not mention a note when the 1-on-1 has none", async () => {
+    renderDialog("meetings", { ...ONE_ON_ONE, pm_note: "" });
+    await screen.findByText("Pia Manager cannot read it yet.");
+    expect(screen.queryByText("They also read your note for them.")).not.toBeInTheDocument();
+  });
+
+  it("reloads the readers after a failed share", async () => {
+    svc.shareMeetingWith.mockRejectedValue({ response: { status: 409 } });
+    renderDialog("meetings", ONE_ON_ONE);
+    const share = await screen.findByRole("button", { name: "Share with Project Manager" });
+    svc.getMeetingReaders.mockResolvedValue(answer({ project_manager: null, hbpr: null }));
+    fireEvent.click(share);
+    await waitFor(() => expect(button("Share with Project Manager")).toBeDisabled());
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
+  it("reloads the readers after a failed stop", async () => {
+    svc.getMeetingReaders.mockResolvedValue(answer(SHARED));
+    svc.stopSharingMeeting.mockRejectedValue({ response: { status: 409 } });
+    renderDialog("meetings", ONE_ON_ONE);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Stop sharing with Project Manager" })
+    );
+    const confirm = screen.getByRole("dialog", { name: "Stop sharing with Pia Manager?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Stop sharing" }));
+    await waitFor(() => expect(svc.getMeetingReaders).toHaveBeenCalledTimes(2));
+  });
+
+  it("confirms before stopping, warns about downloads and closes only on success", async () => {
+    svc.getMeetingReaders.mockResolvedValue(answer(SHARED));
+    svc.stopSharingMeeting
+      .mockRejectedValueOnce({ response: { data: { detail: "Try later." } } })
+      .mockResolvedValueOnce(answer(NOT_SHARED));
+    renderDialog("meetings", ONE_ON_ONE);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Stop sharing with Project Manager" })
+    );
+    expect(svc.stopSharingMeeting).not.toHaveBeenCalled();
+    const confirm = screen.getByRole("dialog", { name: "Stop sharing with Pia Manager?" });
+    expect(confirm).toHaveTextContent(/downloaded .* cannot be recalled/i);
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Stop sharing" }));
+    expect(await within(confirm).findByRole("alert")).toHaveTextContent("Try later.");
+    expect(confirm).toBeInTheDocument();
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Stop sharing" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Stop sharing with Pia Manager?" })
+      ).not.toBeInTheDocument()
+    );
+    expect(svc.stopSharingMeeting).toHaveBeenLastCalledWith(1, "project_manager");
+    expect(screen.getByText("Pia Manager cannot read it yet.")).toBeInTheDocument();
+  });
+
+  it("offers a retry when the readers cannot be loaded", async () => {
+    svc.getMeetingReaders.mockRejectedValueOnce(new Error("offline"));
+    renderDialog("meetings", ONE_ON_ONE);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Pia Manager cannot read it yet.")).toBeInTheDocument();
+  });
+
+  it("is absent for other meeting types and for staff viewing someone else's", () => {
+    renderDialog("meetings", MEETING);
+    renderDialog("meetings", ONE_ON_ONE, { userId: 99, isStaff: true, canReview: true });
+    expect(screen.queryByText("Who can read this 1-on-1")).not.toBeInTheDocument();
+    expect(svc.getMeetingReaders).not.toHaveBeenCalled();
+  });
+
+  it("labels the PM note as readable only while shared", () => {
+    renderDialog("meetings", ONE_ON_ONE);
+    expect(
+      screen.getByText(/your Project Manager reads it only while you share this 1-on-1/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Shared with your Project Manager")).not.toBeInTheDocument();
   });
 });

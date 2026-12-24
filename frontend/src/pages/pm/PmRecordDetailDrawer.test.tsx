@@ -70,8 +70,10 @@ const teamWithMember = {
   ],
 };
 
-const renderDrawer = (record: PmGovernanceRecord | null = personRecord) => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const renderDrawer = (
+  record: PmGovernanceRecord | null = personRecord,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) => {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -158,6 +160,34 @@ describe("PmRecordDetailDrawer person link", () => {
 
     expect(await screen.findByText("Only the PM note.")).toBeInTheDocument();
     expect(screen.getByText("Summary restricted or unavailable")).toBeInTheDocument();
+  });
+
+  it("drops the loaded copy when the record is no longer available", async () => {
+    vi.mocked(pmScorecardService.getRecordDetail).mockRejectedValue({
+      response: { status: 404 },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderDrawer({ ...personRecord, pm_note: "Context." }, client);
+
+    expect(
+      await screen.findByText("This record is no longer available to you")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Weekly sync notes.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Context.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing the latest loaded summary/)).not.toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["pm", "scorecard", "records"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["pm", "scorecard", "overview"] });
+  });
+
+  it("keeps the loaded copy when the refresh fails for another reason", async () => {
+    vi.mocked(pmScorecardService.getRecordDetail).mockRejectedValue({
+      response: { status: 500 },
+    });
+    renderDrawer();
+
+    expect(await screen.findByText(/Showing the latest loaded summary/)).toBeInTheDocument();
+    expect(screen.getByText("Weekly sync notes.")).toBeInTheDocument();
   });
 
   it("explains that a squad summary is never shared with PMs", async () => {

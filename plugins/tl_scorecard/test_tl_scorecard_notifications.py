@@ -20,6 +20,7 @@ from .models import (
     HbprGovernanceEvidence,
     IdleFlag,
     Meeting,
+    MeetingShare,
     PIPRecord,
     PromotionFlag,
 )
@@ -434,3 +435,92 @@ class HbprGovernanceNotificationTests(TestCase):
         available = NotificationViewSet()._available_event_types(employee)
         self.assertIn('own_leave_submitted', available)
         self.assertNotIn('hbpr_meetings', available)
+
+
+class MeetingShareNotificationTests(TestCase):
+    """Sharing a 1-on-1 tells the one person it was shared with (owner ruling Q1)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        signals.connect()
+
+    def setUp(self):
+        self.lm = _make_user('lm_share', first_name='Arta', last_name='Leader')
+        self.emp = _make_user('emp_share', first_name='Giulia', last_name='Rossi')
+        self.pm = _make_user('pm_share')
+        self.hbpr = _make_user('hbpr_share')
+        self.meeting = Meeting.objects.create(
+            meeting_type='one_on_one', organizer=self.lm, counterparty=self.emp, occurred_on=date.today(),
+            shared_summary='SECRET MINUTES', pm_note='SECRET NOTE', shared_at=timezone.now(),
+        )
+
+    def _fire(self, fn):
+        with self.captureOnCommitCallbacks(execute=True):
+            return fn()
+
+    def _share(self, role='project_manager', reader=None):
+        return self._fire(lambda: MeetingShare.objects.create(
+            meeting=self.meeting, reader=reader or self.pm, shared_by=self.lm, role=role))
+
+    def _stop(self, share):
+        share.stopped_at = timezone.now()
+        self._fire(share.save)
+
+    def test_each_reader_gets_one_alert_with_their_own_link(self):
+        for role, reader, link in (
+            ('project_manager', self.pm, '/pm/scorecard?tab=records'),
+            ('hbpr', self.hbpr, '/hbpr?view=shared'),
+        ):
+            with self.subTest(role=role):
+                Notification.objects.all().delete()
+                self._share(role, reader)
+                note = Notification.objects.get()
+                self.assertEqual((note.user_id, note.link), (reader.pk, link))
+                for secret in ('SECRET', 'Giulia', 'Rossi', 'Arta', 'Leader'):
+                    self.assertNotIn(secret, note.title + note.message)
+
+    def test_saving_again_and_stopping_tell_nobody(self):
+        share = self._share()
+        Notification.objects.all().delete()
+        self._fire(share.save)
+        self._stop(share)
+        self.assertFalse(Notification.objects.exists())
+
+    def test_sharing_again_after_a_stop_alerts_again(self):
+        self._stop(self._share())
+        self._share()
+        self.assertEqual(Notification.objects.filter(user=self.pm).count(), 2)
+
+    def test_a_raw_save_and_an_inactive_reader_alert_nobody(self):
+        now = timezone.now()
+        share = MeetingShare(
+            meeting=self.meeting, reader=self.pm, shared_by=self.lm, role='project_manager',
+            created_at=now, updated_at=now)
+        self._fire(lambda: share.save_base(raw=True))
+        self.hbpr.is_active = False
+        self.hbpr.save(update_fields=['is_active'])
+        self._share('hbpr', self.hbpr)
+        self.assertFalse(Notification.objects.exists())
+
+    def test_a_share_undone_before_commit_alerts_nobody(self):
+        def share_and_stop():
+            with transaction.atomic():
+                share = MeetingShare.objects.create(
+                    meeting=self.meeting, reader=self.pm, shared_by=self.lm, role='project_manager')
+                MeetingShare.objects.filter(pk=share.pk).update(stopped_at=timezone.now())
+
+        self._fire(share_and_stop)
+        self.assertFalse(Notification.objects.exists())
+
+    def test_the_hbpr_alert_follows_the_meetings_preference(self):
+        NotificationPreference.objects.create(user=self.hbpr, event_type='hbpr_meetings', in_app_enabled=False)
+        self._share('hbpr', self.hbpr)
+        self.assertFalse(Notification.objects.exists())
+
+    def test_the_pm_can_switch_their_alert_in_settings(self):
+        from plugins.notifications.viewsets import NotificationViewSet
+
+        assign_role(self.pm, 'project_manager')
+        self.assertIn(
+            'scorecard_one_on_one_shared_pm', NotificationViewSet()._available_event_types(self.pm))

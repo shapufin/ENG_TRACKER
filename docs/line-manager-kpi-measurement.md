@@ -34,7 +34,7 @@ C also touches `plugins/engagement`:
 
 **Hard constraint, do not violate:** an HBPR must never see the onboarding flag
 or any count derived from it. One-on-ones are invisible to HBPRs through every
-door in this codebase. §3.6 lists exactly what that costs you.
+door in this codebase, unless the Line Manager shares one by hand. §3.6 lists exactly what that costs you.
 
 **Do not** invent a new meeting type. **Do not** add a new file-upload model.
 **Do not** touch frozen months (§5, trap 5).

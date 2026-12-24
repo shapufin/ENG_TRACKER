@@ -15,6 +15,7 @@ from .models import (
     HbprGovernanceEvidence,
     IdleFlag,
     Meeting,
+    MeetingShare,
     PIPRecord,
     PromotionFlag,
     ReviewDelivery,
@@ -47,7 +48,7 @@ def _on_meeting_saved(sender, instance, created, **kwargs):
     from . import notification_types as types
     if _skip(instance, kwargs):
         return
-    # Governance meetings only: an employee one-on-one never reaches the HBPR.
+    # Governance meetings only: a one-on-one reaches the HBPR through `_on_meeting_share_saved`.
     if instance.meeting_type != 'one_on_one' and (
         created or _changed(instance, 'occurred_on', 'shared_summary')
     ):
@@ -55,6 +56,22 @@ def _on_meeting_saved(sender, instance, created, **kwargs):
     first_share = instance.shared_at is not None and _old(instance).get('shared_at') is None
     if first_share and instance.counterparty_id:
         _notify(types.RecordShared, instance=instance)
+
+
+def _on_meeting_share_saved(sender, instance, created, **kwargs):
+    from . import notification_types as types
+    if not created or _skip(instance, kwargs):
+        return
+    cls = types.OneOnOneSharedWithPm if instance.role == 'project_manager' else types.OneOnOneSharedWithHbpr
+    pk = instance.pk
+
+    def _dispatch():
+        # Read the final state: a share stopped inside the same transaction tells nobody.
+        share = MeetingShare.objects.filter(pk=pk, stopped_at__isnull=True).first()
+        if share is not None:
+            cls().dispatch({'instance': share})
+
+    transaction.on_commit(_dispatch)
 
 
 def _on_pip_saved(sender, instance, created, **kwargs):
@@ -192,6 +209,7 @@ _RECEIVERS = (
     (post_save, EPRStageRecord, _on_epr_stage_record_saved, 'epr_stage_record'),
     (post_save, HbprAlbanianTlAssignment, _on_assignment_saved, 'assignment'),
     (post_save, Meeting, _on_meeting_saved, 'meeting'),
+    (post_save, MeetingShare, _on_meeting_share_saved, 'meeting_share'),
     (post_save, PIPRecord, _on_pip_saved, 'pip'),
     (post_save, PromotionFlag, _on_promotion_saved, 'promotion'),
     (post_save, IdleFlag, _on_idle_saved, 'idle'),

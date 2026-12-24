@@ -16,12 +16,13 @@ import { LAYOUT_ID } from "@/lib/motion";
 import type { HbprNeedsAttention } from "../../types/tlScorecard";
 import { ExportButton } from "../ExportButton";
 
-export type HbprView = "overview" | "leaders" | "records" | "evidence";
+export type HbprView = "overview" | "leaders" | "records" | "shared" | "evidence";
 
 const VIEWS: { value: HbprView; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "leaders", label: "Line Managers" },
   { value: "records", label: "Records" },
+  { value: "shared", label: "Shared 1:1s" },
   { value: "evidence", label: "Partnership log" },
 ];
 

@@ -6,8 +6,9 @@ export interface MeetingShareCopy {
 }
 
 /**
- * Who reads a shared meeting summary depends on the meeting type, and the PM
- * part only appears while a Project Manager is paired. Squad summaries never
+ * Who reads a shared meeting summary depends on the meeting type. A Manager
+ * meeting names the Project Manager while one is paired; a 1-on-1 never does,
+ * because it reaches a PM or HBPR only by a separate share. Squad summaries never
  * reach a Project Manager (docs/hbpr-and-scorecard.md, "Who reads what").
  */
 export const meetingShareCopy = (
@@ -37,6 +38,6 @@ export const meetingShareCopy = (
   }
   return {
     fieldLabel: "Summary for the team member",
-    helper: mayHavePm ? `Read by ${counterparty} and by ${pm}.` : `Read by ${counterparty}.`,
+    helper: `Read by ${counterparty}. Anyone you have shared this 1-on-1 with reads it too.`,
   };
 };

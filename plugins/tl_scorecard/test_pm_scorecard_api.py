@@ -25,6 +25,7 @@ from plugins.tl_scorecard.models import (
     IdleFlag,
     Meeting,
     MeetingAttendee,
+    MeetingShare,
     PIPRecord,
     PromotionFlag,
     ReviewDelivery,
@@ -62,7 +63,7 @@ class PmScorecardApiTests(TestCase):
         self.private_meeting = Meeting.objects.create(
             meeting_type='one_on_one', organizer=self.lm, counterparty=self.emp,
             occurred_on=date(2026, 12, 10), notes='TOP SECRET 1-ON-1 NOTE',
-            reference_url='https://private.example.com/secret',
+            reference_url='https://private.example.com/secret', shared_at=timezone.now(),
         )
         MeetingAttendee.objects.create(meeting=self.private_meeting, user=self.emp, notes='ATTENDEE SECRET')
         self.shared_meeting = Meeting.objects.create(
@@ -70,6 +71,10 @@ class PmScorecardApiTests(TestCase):
             occurred_on=date(2026, 12, 11), notes='PRIVATE ORGANIZER NOTE',
             shared_summary='Agreed Q1 focus areas', shared_at=timezone.now(),
         )
+        # A PM reads a 1-on-1 only while it is shared with them (owner ruling Q1).
+        for meeting in (self.private_meeting, self.shared_meeting):
+            MeetingShare.objects.create(
+                meeting=meeting, reader=self.pm, shared_by=self.lm, role='project_manager')
         self.idle = IdleFlag.objects.create(
             employee=self.emp, flagged_by=self.lm, flagged_on=date(2026, 12, 5),
             status='open', productivity_task='Documentation backlog', notes='PRIVATE IDLE NOTE',
@@ -381,7 +386,8 @@ class PmScorecardApiTests(TestCase):
         self.emp.first_name = 'ÉLIRA'
         self.emp.save(update_fields=['first_name'])
         self.private_meeting.shared_summary = 'NOT PUBLISHED SEARCH TOKEN'
-        self.private_meeting.save(update_fields=['shared_summary'])
+        self.private_meeting.shared_at = None
+        self.private_meeting.save(update_fields=['shared_summary', 'shared_at'])
         self.api.force_authenticate(self.pm)
         visible = self.api.get('/api/plugins/tl_scorecard/pm/records/', {'type': 'pip', 'search': 'élira'})
         self.assertEqual(visible.status_code, 200)

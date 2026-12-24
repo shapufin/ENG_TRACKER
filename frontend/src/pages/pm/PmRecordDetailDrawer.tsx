@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +46,17 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
     enabled: open,
   });
 
-  const resolved = detailQuery.data ?? record;
+  // A 404 means access ended (sharing stopped): the loaded copies must go too.
+  const queryClient = useQueryClient();
+  const status = (detailQuery.error as { response?: { status?: number } } | null)?.response?.status;
+  const unavailable = open && status === 404;
+  useEffect(() => {
+    if (!unavailable) return;
+    void queryClient.invalidateQueries({ queryKey: ["pm", "scorecard", "records"] });
+    void queryClient.invalidateQueries({ queryKey: ["pm", "scorecard", "overview"] });
+  }, [unavailable, queryClient]);
+
+  const resolved = unavailable ? null : (detailQuery.data ?? record);
   const canOpenPerson = resolved?.is_person_employee === true && resolved.person_id != null;
   const personTeamQuery = useQuery({
     queryKey: ["pm", "workspace", "line-managers", resolved?.line_manager_id, "team"],
@@ -64,7 +75,23 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent side="right" size="panel-md">
-        {resolved ? (
+        {unavailable ? (
+          <div className="space-y-4">
+            <div className="space-y-1 pr-6">
+              <DialogTitle className="text-lg font-semibold">
+                This record is no longer available to you
+              </DialogTitle>
+              <DialogDescription className="text-muted-foreground text-xs">
+                Close this panel to go back to the list.
+              </DialogDescription>
+            </div>
+            <DialogFooter className="border-border border-t pt-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : resolved ? (
           <div className="space-y-4">
             <div className="space-y-1 pr-6">
               <div className="flex flex-wrap items-center gap-2">

@@ -211,13 +211,13 @@ const ticketsFixture: PmTicketsResponse = {
   employees: [],
 };
 
-const renderPage = () => {
+const renderPage = (entry = "/pm/scorecard") => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/pm/scorecard"]}>
+      <MemoryRouter initialEntries={[entry]}>
         <PmScorecardPage />
       </MemoryRouter>
     </QueryClientProvider>
@@ -262,6 +262,33 @@ describe("PmScorecardPage", () => {
         },
       ],
     });
+  });
+
+  it("says when a 1:1 appears if the 1-on-1 filter is empty", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
+      count: 0,
+      page: 1,
+      page_size: 8,
+      results: [],
+    });
+    renderPage("/pm/scorecard?tab=records&type=meeting&status=one_on_one");
+    expect(
+      await screen.findByText("A 1:1 appears here when the Line Manager shares it with you.")
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the generic empty text for other filters", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
+      count: 0,
+      page: 1,
+      page_size: 8,
+      results: [],
+    });
+    renderPage("/pm/scorecard?tab=records&type=meeting&status=team_meeting");
+    expect(
+      await screen.findByText("No governance records match the active filters.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/A 1:1 appears here/)).not.toBeInTheDocument();
   });
 
   it("does not export while the visible search is waiting to apply", async () => {

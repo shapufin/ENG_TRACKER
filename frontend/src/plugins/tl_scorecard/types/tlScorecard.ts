@@ -213,6 +213,27 @@ export interface Meeting {
   onboarding_discussed?: boolean;
 }
 
+/** Who a Line Manager may hand-share a 1-on-1 with. */
+export type MeetingShareRole = "project_manager" | "hbpr";
+
+/** `shared_at` is null until that person can read the meeting. */
+export interface MeetingReader {
+  name: string;
+  shared_at: string | null;
+}
+
+/** Null means nobody could read the meeting in that role today. */
+export type MeetingReaders = Record<MeetingShareRole, MeetingReader | null>;
+
+/** One 1-on-1 a Line Manager shared with the HBPR: the published minutes only. */
+export interface SharedOneOnOne {
+  id: number;
+  occurred_on: string;
+  line_manager_name: string;
+  employee_name: string;
+  minutes: string;
+}
+
 /** Weekly check-in logged against an idle flag (`status_updates` on the serializer). */
 export interface IdleStatusUpdate {
   id: number;

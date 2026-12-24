@@ -343,17 +343,27 @@ describe("LogMeetingDialog", () => {
     expect(onCreate.mock.calls[0][0]).not.toHaveProperty("pm_note");
   });
 
+  it("says a 1-on-1 PM note is seen only while shared, and keeps squad and Manager copy", async () => {
+    render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
+    const oneOnOne = "Your Project Manager sees this only while you share this 1:1 with them.";
+    const onSave =
+      "Shared with Pia Manager when you save. Nobody else sees it except administrators.";
+
+    expect(await screen.findByText(oneOnOne)).toBeInTheDocument();
+    expect(screen.queryByText(onSave)).not.toBeInTheDocument();
+    for (const type of ["Manager meeting", "Squad meeting"]) {
+      pick(type);
+      expect(screen.getByText(onSave)).toBeInTheDocument();
+      expect(screen.queryByText(oneOnOne)).not.toBeInTheDocument();
+    }
+  });
+
   it("shows the PM note with its helper for every meeting type and sends it", async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
 
     const field = await screen.findByLabelText("Note for your Project Manager");
     expect(field).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Shared with Pia Manager when you save. Nobody else sees it except administrators."
-      )
-    ).toBeInTheDocument();
     fireEvent.change(field, { target: { value: "Context for the PM" } });
 
     await waitFor(() =>

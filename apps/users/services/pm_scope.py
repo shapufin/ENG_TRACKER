@@ -22,6 +22,7 @@ User = get_user_model()
 
 @dataclass(frozen=True)
 class PmScope:
+    pm_user_id: int
     line_manager_ids: set[int]
     member_ids: set[int]
     member_to_lm_ids: dict[int, list[int]]
@@ -60,7 +61,8 @@ def get_pm_scope(pm_user, on: date | None = None) -> PmScope:
     """Paired Line Managers and their active linked team members for ``pm_user``."""
     lm_ids = pm_line_manager_ids(pm_user, on=on)
     if not lm_ids:
-        return PmScope(line_manager_ids=set(), member_ids=set(), member_to_lm_ids={}, members_by_lm={})
+        return PmScope(
+            pm_user_id=pm_user.pk, line_manager_ids=set(), member_ids=set(), member_to_lm_ids={}, members_by_lm={})
     members_by_lm = managed_member_ids_bulk(lm_ids, active_only=True)
     candidates = set().union(*members_by_lm.values())
     excluded = (
@@ -74,6 +76,7 @@ def get_pm_scope(pm_user, on: date | None = None) -> PmScope:
         for member_id in sorted(members_by_lm.get(lm_id, set())):
             member_to_lm_ids.setdefault(member_id, []).append(lm_id)
     return PmScope(
+        pm_user_id=pm_user.pk,
         line_manager_ids=lm_ids,
         member_ids=set(member_to_lm_ids.keys()),
         member_to_lm_ids=member_to_lm_ids,

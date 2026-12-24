@@ -19,15 +19,13 @@ const meeting = (overrides: Partial<Meeting>): Meeting =>
   }) as Meeting;
 
 describe("meetingShareCopy", () => {
-  it("names the team member and the PM for a 1-on-1", () => {
-    expect(meetingShareCopy(meeting({}), "Pia Manager")).toEqual({
-      fieldLabel: "Summary for the team member",
-      helper: "Read by Jane and by your Project Manager.",
-    });
-  });
-
-  it("drops the PM from a 1-on-1 when unpaired", () => {
-    expect(meetingShareCopy(meeting({}), null).helper).toBe("Read by Jane.");
+  it("never names the PM for a 1-on-1, paired, unpaired or unknown", () => {
+    for (const pmName of ["Pia Manager", null, undefined]) {
+      expect(meetingShareCopy(meeting({}), pmName)).toEqual({
+        fieldLabel: "Summary for the team member",
+        helper: "Read by Jane. Anyone you have shared this 1-on-1 with reads it too.",
+      });
+    }
   });
 
   it("names the Manager, HR partner and PM for a Manager meeting", () => {
@@ -52,9 +50,9 @@ describe("meetingShareCopy", () => {
   });
 
   it("still names a possible Project Manager while the pairing is unknown", () => {
-    const meeting = { meeting_type: "one_on_one", counterparty_name: "Ana" } as never;
-    expect(meetingShareCopy(meeting, undefined).helper).toBe(
-      "Read by Ana and by your Project Manager, if you have one."
-    );
+    expect(
+      meetingShareCopy(meeting({ meeting_type: "tl_sync", counterparty_name: "Marco" }), undefined)
+        .helper
+    ).toBe("Read by Marco, your HR partner and your Project Manager, if you have one.");
   });
 });

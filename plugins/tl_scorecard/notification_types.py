@@ -504,6 +504,43 @@ class HbprMeetingChanged(NotificationType):
         return f'hbpr-meeting:{meeting.pk}:{meeting.updated_at.isoformat()}:user:{user.id}'
 
 
+class _OneOnOneShared(NotificationType):
+    """A Line Manager shared one 1-on-1 with one named reader. The share row is the event,
+    so sharing again after a stop is a new row and a new alert."""
+    notification_type = 'info'
+    push_by_default = False
+
+    def recipients(self, context):
+        return User.objects.filter(id=context['instance'].reader_id, is_active=True)
+
+    def title(self, context):
+        return 'A 1-on-1 was shared with you'
+
+    def message(self, context):
+        return 'A Line Manager shared the minutes of a 1-on-1 with you.'
+
+    def dedupe_key(self, context, user):
+        return f'one-on-one-shared:{context["instance"].pk}:user:{user.id}'
+
+
+class OneOnOneSharedWithPm(_OneOnOneShared):
+    event_type = 'scorecard_one_on_one_shared_pm'
+    label = 'A 1-on-1 was shared with me'
+    description = 'Sent to a Project Manager when a paired Line Manager shares the minutes of a 1-on-1 with them.'
+    category = 'pm'
+    link = '/pm/scorecard?tab=records'
+
+
+class OneOnOneSharedWithHbpr(_OneOnOneShared):
+    event_type = 'scorecard_one_on_one_shared_hbpr'
+    label = 'A 1-on-1 was shared with me'
+    description = 'Sent to the HR business partner when a Line Manager shares the minutes of a 1-on-1 with them.'
+    category = 'oversight'
+    preference_group = HBPR_MEETINGS
+    preference_group_label = 'Meetings & cadence'
+    link = '/hbpr?view=shared'
+
+
 class OneOnOneDue(NotificationType):
     """One or more of a Line Manager's recurring 1-on-1s are due or overdue."""
     event_type = 'scorecard_one_on_one_due'
@@ -569,5 +606,5 @@ ALL_TYPES = (
     HbprEprEvidenceRecorded, HbprReviewDelivered, PromotionDecided,
     HbprCadenceDue, HbprCadenceOverdue,
     HbprAssignmentChanged, FlagResolved, EprStageCompleted, HbprMeetingChanged,
-    OneOnOneDue, PlannedMeetingDue,
+    OneOnOneSharedWithPm, OneOnOneSharedWithHbpr, OneOnOneDue, PlannedMeetingDue,
 )

@@ -333,7 +333,9 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
               rows={2}
             />
             <p className="text-muted-foreground text-xs">
-              Shared with {pmName} when you save. Nobody else sees it except administrators.
+              {meetingType === "one_on_one"
+                ? "Your Project Manager sees this only while you share this 1:1 with them."
+                : `Shared with ${pmName} when you save. Nobody else sees it except administrators.`}
             </p>
           </div>
         )}

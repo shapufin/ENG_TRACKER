@@ -60,7 +60,10 @@ class BulkDeleteQueryTests(TestCase):
         # 2026-11-24 / 2026-12-17: +5/user (~217/user) — PmLineManagerAssignment carries
         # project_manager, line_manager (PROTECT) and assigned_by/ended_by (SET_NULL) User FKs
         # (PM role, spec 2026-11-23 §3.2). Not a regression.
-        self.assertLessEqual((large - small) / 6, 221)
+        # 2026-12-24: 224/user — MeetingShare carries reader, shared_by (SET_NULL) and
+        # BaseModel.deleted_by User FKs, so the collector visits three more relations.
+        # Not a regression.
+        self.assertLessEqual((large - small) / 6, 224)
 
 
 class ProtectedUserDeleteTests(TestCase):

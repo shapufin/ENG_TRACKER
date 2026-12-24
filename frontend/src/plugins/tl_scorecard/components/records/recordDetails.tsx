@@ -132,8 +132,13 @@ const meetingItems = (row: RecordRow): DetailItem[] => {
           {
             label: "Note for your Project Manager",
             text: m.pm_note,
-            visibility: "shared",
-            sharedWith: "your Project Manager",
+            // A 1-on-1 note reaches the PM only through an explicit share.
+            ...(m.meeting_type === "one_on_one"
+              ? {
+                  visibility: "private",
+                  sharedWith: "your Project Manager reads it only while you share this 1-on-1",
+                }
+              : { visibility: "shared", sharedWith: "your Project Manager" }),
           } as DetailItem,
         ]
       : []),

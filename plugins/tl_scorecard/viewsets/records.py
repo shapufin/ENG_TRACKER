@@ -3,18 +3,19 @@
 from datetime import date
 
 from django.contrib.auth.models import User
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from core.mixins.permissions import PluginPermissionMixin
 
 
 from ..csv_export import CsvExportMixin
+from ..meeting_access import can_read_shared_one_on_one, covers_one_on_one
 from ..scope import scoreable_member_ids
 from ..models import (
     Absence,
@@ -22,6 +23,7 @@ from ..models import (
     IdleFlag,
     IdleStatusUpdate,
     Meeting,
+    MeetingShare,
     ReviewDelivery,
     ScorecardMonthSnapshot,
 )
@@ -110,6 +112,100 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         meeting.summary_open_to_participants = True
         meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
         return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
+
+    # --- Sharing a 1-on-1 with the PM or HBPR (owner ruling Q1) ---------------
+
+    def _own_one_on_one(self):
+        meeting = self.get_object()
+        # `get_object` lets staff through; only the Line Manager who held it may share.
+        if meeting.organizer_id != self.request.user.id:
+            raise PermissionDenied('Only the Line Manager who held this meeting can share it.')
+        if meeting.meeting_type != 'one_on_one':
+            raise ValidationError({'role': 'Only a one-on-one is shared this way.'})
+        return meeting
+
+    @staticmethod
+    def _locked(meeting):
+        """The current row, held until the transaction ends: shares of one meeting queue up here."""
+        locked = Meeting.objects.select_for_update().filter(pk=meeting.pk).first()
+        if locked is None:
+            raise NotFound()
+        return locked
+
+    def _requested_role(self):
+        role = self.request.data.get('role')
+        if role not in [code for code, _label in MeetingShare.ROLE_CHOICES]:
+            raise ValidationError({'role': "Use 'project_manager' or 'hbpr'."})
+        return role
+
+    @staticmethod
+    def _paired_reader(meeting, role):
+        """Who could read this meeting as ``role`` if it were shared today, or None."""
+        from apps.users.services.hbpr_scope import hbpr_user_ids_for
+        from apps.users.services.pm_scope import current_pm_id
+
+        if role == 'project_manager':
+            user_id = current_pm_id(meeting.organizer)
+        elif meeting.counterparty_id:
+            user_id = next(iter(hbpr_user_ids_for(meeting.counterparty, meeting.organizer_id)), None)
+        else:
+            user_id = None
+        reader = User.objects.filter(pk=user_id).first() if user_id else None
+        # A pairing outlives a team change. A share they cannot open would only wait
+        # there and open by itself later.
+        return reader if reader and covers_one_on_one(reader, meeting, role) else None
+
+    def _readers_response(self, meeting):
+        readers = {}
+        for role, _label in MeetingShare.ROLE_CHOICES:
+            reader = self._paired_reader(meeting, role)
+            if reader is None:
+                readers[role] = None
+                continue
+            share = MeetingShare.objects.filter(
+                meeting=meeting, role=role, reader=reader, stopped_at__isnull=True).first()
+            readable = share is not None and can_read_shared_one_on_one(reader, meeting)
+            readers[role] = {
+                'name': reader.get_full_name() or reader.username,
+                'shared_at': share.shared_at if readable else None,
+            }
+        return Response(readers)
+
+    @action(detail=True, methods=['get'], pagination_class=None)
+    def readers(self, request, pk=None):
+        return self._readers_response(self._own_one_on_one())
+
+    @action(detail=True, methods=['post'], url_path='share-with')
+    def share_with(self, request, pk=None):
+        meeting = self._own_one_on_one()
+        role = self._requested_role()
+        with transaction.atomic():
+            meeting = self._locked(meeting)
+            if meeting.counterparty_id is None:
+                raise ValidationError({'role': 'This meeting has no employee.'})
+            if meeting.shared_at is None:
+                return Response(
+                    {'detail': 'Share the summary with the employee first.'}, status=status.HTTP_409_CONFLICT)
+            reader = self._paired_reader(meeting, role)
+            if reader is None:
+                raise ValidationError({'role': 'Nobody can receive this meeting in that role today.'})
+            active = MeetingShare.objects.filter(meeting=meeting, role=role, stopped_at__isnull=True)
+            active.exclude(reader=reader).update(stopped_at=timezone.now())
+            if not active.exists():
+                MeetingShare.objects.create(
+                    meeting=meeting, reader=reader, shared_by=request.user, role=role)
+        return self._readers_response(meeting)
+
+    @action(detail=True, methods=['post'], url_path='stop-sharing')
+    def stop_sharing(self, request, pk=None):
+        meeting = self._own_one_on_one()
+        role = self._requested_role()
+        with transaction.atomic():
+            meeting = self._locked(meeting)
+            MeetingShare.objects.filter(
+                meeting=meeting, role=role, stopped_at__isnull=True,
+            ).update(stopped_at=timezone.now())
+        return self._readers_response(meeting)
 
     @action(detail=False, methods=['get'], url_path='project-manager', pagination_class=None)
     def project_manager(self, request):
