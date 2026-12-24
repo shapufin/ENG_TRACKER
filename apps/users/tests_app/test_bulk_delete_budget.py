@@ -63,7 +63,9 @@ class BulkDeleteQueryTests(TestCase):
         # 2026-12-24: 224/user — MeetingShare carries reader, shared_by (SET_NULL) and
         # BaseModel.deleted_by User FKs, so the collector visits three more relations.
         # Not a regression.
-        self.assertLessEqual((large - small) / 6, 224)
+        # 2026-12-24: 228/user — MeetingActionItem carries leader (CASCADE, one more delete-blocker
+        # count), employee and owner (SET_NULL) User FKs. Not a regression.
+        self.assertLessEqual((large - small) / 6, 228)
 
 
 class ProtectedUserDeleteTests(TestCase):

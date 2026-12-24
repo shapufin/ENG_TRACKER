@@ -34,6 +34,9 @@ class DocumentedEventMixin(models.Model):
         abstract = True
 
 
+FREQUENCY_CHOICES = [('weekly', 'Weekly'), ('biweekly', 'Every two weeks'), ('monthly', 'Monthly')]
+
+
 class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     """Covers three KPIs at once (gap-audit findings #12/#13):
     1-on-1 compliance (meeting_type=one_on_one, counterparty=team member),
@@ -74,6 +77,20 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     # The Line Manager's note for their Project Manager, shared on save. Only the
     # organizer, staff and the paired PM ever read it (owner ruling 2026-12-22).
     pm_note = models.TextField(blank=True)
+    # Template meetings (0 = made with the old free-text form). `db_default` lets the
+    # previous release keep inserting rows while a deploy is running.
+    template_version = models.PositiveSmallIntegerField(default=0, db_default=0)
+    revision = models.PositiveIntegerField(default=0, db_default=0)
+    started_at = models.DateTimeField(null=True, blank=True)
+    # Worked out once at the start, so a later holiday edit does not move it.
+    minutes_due_at = models.DateTimeField(null=True, blank=True)
+    first_shared_at = models.DateTimeField(null=True, blank=True)
+    frequency = models.CharField(
+        max_length=10, choices=FREQUENCY_CHOICES, blank=True, default='', db_default='',
+    )
+    header = models.JSONField(null=True, blank=True)
+    sections = models.JSONField(null=True, blank=True)
+    published_minutes = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = 'tl_scorecard_meetings'
@@ -81,6 +98,19 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
         indexes = [
             models.Index(fields=['organizer', 'meeting_type', 'occurred_on']),
             models.Index(fields=['counterparty', 'occurred_on']),
+        ]
+        # A double "Start meeting" must not make two rows. Legacy rows are exempt.
+        constraints = [
+            models.UniqueConstraint(
+                fields=['organizer', 'counterparty', 'occurred_on'],
+                condition=models.Q(meeting_type='one_on_one', template_version__gte=1),
+                name='unique_template_one_on_one_per_day',
+            ),
+            models.UniqueConstraint(
+                fields=['organizer', 'team', 'occurred_on'],
+                condition=models.Q(meeting_type='team_meeting', template_version__gte=1),
+                name='unique_template_squad_per_day',
+            ),
         ]
 
     def __str__(self):
@@ -95,6 +125,13 @@ class MeetingAttendee(BaseModel):
         ('member', 'Member'),
         ('hrbp', 'HRBP'),
         ('observer', 'Observer'),
+        ('project_manager', 'Project Manager'),
+    ]
+    ABSENCE_REASON_CHOICES = [
+        ('leave', 'Leave'),
+        ('shift', 'Shift or standby'),
+        ('client_work', 'Client work'),
+        ('other', 'Other'),
     ]
 
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name='attendees')
@@ -102,12 +139,136 @@ class MeetingAttendee(BaseModel):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='member')
     # Historical data only: nothing writes or serializes it (route removed 2026-12-24).
     notes = models.TextField(blank=True)
+    # Empty means not recorded: rows from before attendance keep counting as they did.
+    attended = models.BooleanField(null=True, blank=True)
+    absence_reason = models.CharField(
+        max_length=20, choices=ABSENCE_REASON_CHOICES, blank=True, default='', db_default='',
+    )
 
     class Meta:
         db_table = 'tl_scorecard_meeting_attendees'
         constraints = [
             models.UniqueConstraint(fields=['meeting', 'user'], name='unique_meeting_attendee'),
         ]
+
+
+PULSE_VALIDATORS = [MinValueValidator(1), MaxValueValidator(5)]
+
+
+def _pulse_field():
+    return models.PositiveSmallIntegerField(null=True, blank=True, validators=PULSE_VALIDATORS)
+
+
+def _pulse_check(field, name):
+    # An empty pulse passes: the database only refuses a value outside 1 to 5.
+    return models.CheckConstraint(
+        condition=models.Q(**{f'{field}__gte': 1, f'{field}__lte': 5}), name=name,
+    )
+
+
+class OneOnOneDetail(models.Model):
+    """The typed part of a template 1-on-1."""
+    ALLOCATION_CHOICES = [('active', 'Active'), ('idle_risk', 'IDLE risk')]
+    LOAD_CHOICES = [('normal', 'Normal'), ('high', 'High'), ('critical', 'Critical')]
+
+    meeting = models.OneToOneField(Meeting, on_delete=models.CASCADE, related_name='one_on_one_detail')
+    allocation_status = models.CharField(max_length=20, choices=ALLOCATION_CHOICES, blank=True)
+    pulse_workload = _pulse_field()
+    pulse_autonomy = _pulse_field()
+    pulse_motivation = _pulse_field()
+    standby_load = models.CharField(
+        'standby and overtime load', max_length=20, choices=LOAD_CHOICES, blank=True,
+    )
+    call_count = models.PositiveIntegerField('approximate number of calls', null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'tl_scorecard_one_on_one_details'
+        constraints = [
+            _pulse_check('pulse_workload', 'one_on_one_pulse_workload_range'),
+            _pulse_check('pulse_autonomy', 'one_on_one_pulse_autonomy_range'),
+            _pulse_check('pulse_motivation', 'one_on_one_pulse_motivation_range'),
+        ]
+
+
+class TeamMeetingDetail(models.Model):
+    """The typed part of a template squad meeting."""
+    TOPIC_CHOICES = [
+        ('knowledge', 'Knowledge sharing'),
+        ('improvement', 'Improvement and engagement'),
+    ]
+
+    meeting = models.OneToOneField(Meeting, on_delete=models.CASCADE, related_name='team_detail')
+    topic_type = models.CharField(max_length=20, choices=TOPIC_CHOICES, blank=True)
+    next_topic_type = models.CharField(max_length=20, choices=TOPIC_CHOICES, blank=True)
+    team_pulse = _pulse_field()
+    # Text, not a user link: the presenter may be a guest.
+    next_presenter = models.CharField(max_length=255, blank=True)
+    next_topic = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'tl_scorecard_team_meeting_details'
+        constraints = [_pulse_check('team_pulse', 'team_meeting_pulse_range')]
+
+
+class MeetingConfidential(models.Model):
+    """What only the Line Manager who wrote it may read (owner ruling Q2, 2026-12-24).
+
+    A table of its own, so no meeting serializer or export can include it by accident.
+    No user link: the author is the meeting's organizer.
+    """
+    RISK_CHOICES = [('low', 'Low'), ('medium', 'Medium'), ('high', 'High')]
+
+    meeting = models.OneToOneField(Meeting, on_delete=models.CASCADE, related_name='confidential')
+    attrition_risk = models.CharField(max_length=20, choices=RISK_CHOICES, blank=True)
+    key_signals = models.TextField(blank=True)
+    escalation_needed = models.BooleanField(default=False)
+    escalation_topic = models.CharField(max_length=255, blank=True)
+    escalation_date = models.DateField(null=True, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'tl_scorecard_meeting_confidential'
+
+
+class MeetingActionItem(models.Model):
+    """One thing somebody agreed to do, one row however many meetings list it.
+
+    It outlives its meetings: the yearly purge deletes them, and an open item must stay.
+    ``employee`` is set for a 1-on-1 and ``team`` for a squad meeting; the API checks
+    that, not the database, because either link can become empty later.
+    """
+    STATUS_CHOICES = [('open', 'Open'), ('ongoing', 'Ongoing'), ('closed', 'Closed')]
+
+    leader = models.ForeignKey(User, on_delete=models.CASCADE, related_name='meeting_action_items')
+    employee = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    owner = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    team = models.ForeignKey(Team, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    opened_in = models.ForeignKey(
+        Meeting, null=True, blank=True, on_delete=models.SET_NULL, related_name='items_opened',
+    )
+    closed_in = models.ForeignKey(
+        Meeting, null=True, blank=True, on_delete=models.SET_NULL, related_name='items_closed',
+    )
+    text = models.TextField()
+    due_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='open')
+    # Kept beside `closed_in`, which is empty once the closing meeting is gone.
+    closed_on = models.DateField(null=True, blank=True)
+    escalate = models.BooleanField(default=False)
+    revision = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'tl_scorecard_meeting_action_items'
+        ordering = ['id']
+        indexes = [models.Index(fields=['leader', 'status'])]
 
 
 class MeetingShare(BaseModel):

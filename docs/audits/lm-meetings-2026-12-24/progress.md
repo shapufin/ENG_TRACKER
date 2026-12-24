@@ -1,8 +1,8 @@
 # LM meetings refactor: progress
 
-**State (2026-12-24):** Phases 0 and 1 are committed on `feat/LM-MEETINGS-REFACTOR` (6d52ca70, 37692bd0), not pushed. Uncommitted: the test fix in `test_meeting_pm_note.py` and these documents. Phase 2 is planned in detail and not started.
+**State (2026-12-24):** Phases 0 and 1 are committed on `feat/LM-MEETINGS-REFACTOR` (6d52ca70, 37692bd0, 8fca6a82), not pushed. Phase 2 is done, **uncommitted**, and passed the senior review with no blocking finding (`review-p2.md`). Phase 3 is planned in detail and not started.
 
-**First step to implement: 2.1**, then 2.2 to 2.7 in order. No owner decision blocks Phase 2. The owner runs 0.1 in production at any time; it blocks only 5.7.
+**First step to implement: 3.1**, then 3.2 and 3.3. Before that the owner decides whether to commit Phase 2. No open question blocks Phase 3; the defaults below apply. **Stop at 4.1** for the mockup approval.
 
 **Read to resume:** this file, the current row in `plan.md`, then only the `report.md` section it names. Skip `survey.md` and the inventories. Step numbers changed on 2026-12-24; `round-1.md` does not use them.
 
@@ -18,7 +18,10 @@
 
 ## Open, not blocking the start
 
-- **N1 (before 3.7; does not block Phase 2):** old free-text `notes` can be read by admins today. Default: unchanged for old rows; the new confidential block is closed to everyone but the LM. Should old notes close too?
+- **N3 (before 3.9), new:** discarding a meeting also deletes the action items first added in it. Default: yes, and the dialog says so; otherwise they would stay in the next meeting without a source.
+- **N4 (before 3.5), new:** names in the stored header and shared minutes stay after an employee is erased, until the yearly purge, like free-text notes today. Default: keep.
+
+- **N1 (before 3.7; the default blocks nothing):** old free-text `notes` can be read by admins today. Default: unchanged for old rows; the new confidential block is closed to everyone but the LM. Should old notes close too?
 - **N2 (before 3.3):** may an LM also share squad minutes with the PM by hand? Default: no. The 22 December ruling stands: the PM reads only the "Note for your Project Manager".
 - 0.1 production counts; 4.1 mockup approval; low disk space before any test run.
 
@@ -51,3 +54,12 @@ NOT RUN for 1.1-1.3: full backend suite, mutation run of the access rule, a back
 NOT RUN for 1.4-1.7: full backend suite, PostgreSQL, two real requests at once, browser.
 
 2026-12-24: review-p1 findings 1-7 fixed (details in `checks.md`). Finding 8 (delete `frontend/e2e/zz-p0-click.spec.ts`) is still open.
+
+## Phase 2 (2026-12-24)
+
+Steps 2.1-2.7 done, **uncommitted**. Migrations 0015-0017 (additive), dev DB migrated. Evidence in `checks.md`. Full backend `manage.py test --parallel 4`: 6137 tests OK, 5 skipped (this also covers Phase 1). Ruff on changed files and `check_agent_docs.mjs` pass; `makemigrations --check` clean.
+
+- `Meeting.frequency` uses a new module constant `FREQUENCY_CHOICES`; the other field names and values are report d.
+- A dump and load keeps timestamps to the millisecond only (Django JSON serializer, all tables).
+
+NOT RUN: PostgreSQL, frontend suites (no frontend change), a real Site Backup restore of an old archive.

@@ -22,13 +22,13 @@ Verdicts: `pass`, `fail` or `unresolved`. Evidence is a fresh command result, a 
 | 1.8 | LM can share and stop; no text says a PM reads an unshared 1:1 | yes | pass | 9 tests in `meetingShareCopy`, `RecordDetailDialog`, `LogMeetingDialog` failed first, then green. Click (temporary `e2e/zz-p0-click.spec.ts`, e2e DB): LM disabled reason, log-dialog copy, share PM and HBPR, stop both with confirm, record stays open; desktop and 390 px, light and dark, 4/4 |
 | 1.9 | HBPR and PM screens correct | yes | pass | 6 tests in `HbprWorkspacePage` and `PmScorecardPage` failed first. Same 4/4 click run: both alert links opened from the bell, PM and HBPR see the minutes (HBPR without the PM note), gone for both after stop, no sideways overflow, no console error except the expected signed-out refresh probe between users |
 | 1.10 | Docs updated | - | pass | Reader table, `pm_note`, 1:1 door, 1:1 alert, item 103(i), release note; `check_agent_docs.mjs` PASS |
-| 2.1 | Old meetings unchanged; one template meeting per day | - | unresolved | |
-| 2.2 | Detail tables and attendance; limits enforced; no new API key | - | unresolved | |
-| 2.3 | Action items outlive their meetings; delete budget 228 | - | unresolved | |
-| 2.4 | Archive correct; counts unchanged; no confidential text, notes or skip reason | - | unresolved | |
-| 2.5 | Purge removes only items closed that year; dry run agrees | - | unresolved | |
-| 2.6 | Deletion, erase and backup round trip proven; no alerts on load | - | unresolved | |
-| 2.7 | Docs updated | - | unresolved | |
+| 2.1 | Old meetings unchanged; one template meeting per day | - | pass | test_meeting_template_models: red (no columns), then 5 OK. Migration 0015, `makemigrations --check` clean, dev DB migrated |
+| 2.2 | Detail tables and attendance; limits enforced; no new API key | - | pass | test_meeting_template_models: red (import), then 10 OK. Migration 0016, check clean, dev DB migrated |
+| 2.3 | Action items outlive their meetings; delete budget 228 | - | pass | test_meeting_template_models and delete-blocker test red; budget failed at 228 > 224; then 24 OK. Migration 0017, check clean, dev DB migrated |
+| 2.4 | Archive correct; counts unchanged; no confidential text, notes or skip reason | - | pass | `plugins.year_close.test_archive_sets`: 3 red (label, team, sheet), then 11 OK |
+| 2.5 | Purge removes only items closed that year; dry run agrees | - | pass | New `PurgeTests` case red (no row label), then `plugins.year_close` 117 OK |
+| 2.6 | Deletion, erase and backup round trip proven; no alerts on load | - | pass | test_meeting_template_models 15 OK, `plugins.site_backup` 88 OK. No production code change. Timestamps compared to milliseconds (JSON serializer) |
+| 2.7 | Docs updated | - | pass | `check_agent_docs.mjs` PASS; `docs/lm-meetings.md` 52 lines |
 | 3.1 | Only known sections accepted | - | unresolved | |
 | 3.2 | Deadline skips weekends and holidays | - | unresolved | |
 | 3.3 | Public minutes never confidential | - | unresolved | |
