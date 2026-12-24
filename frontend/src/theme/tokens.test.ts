@@ -138,12 +138,12 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
   // over the card / the page), tightest case first:
   //   light warning 26 90% 34%: 4.78:1 on its surface over the page, 5.15 over a card, 5.31 on the bare page
   //   light success 163 94% 22%: 5.16:1 on its surface over the page, 5.56 over a card, 5.86 on the bare page
-  //   dark accent  258 90% 70%: 4.72:1 on its surface over a card, 5.08 over the page
+  //   dark accent  258 90% 76%: at least 4.5 even on the raised hover cell (--accent)
   //   dark control-edge 219 24% 31%: 2.09:1 on a card, 2.21 on the page (hover 36% = 2.51 on a card)
   it("keeps tone text at 4.5:1 on its own surface in both themes", () => {
     expect(lightBlock).toContain("--tone-warning-text: 26 90% 34%");
     expect(lightBlock).toContain("--tone-success-text: 163 94% 22%");
-    expect(darkBlock).toContain("--tone-accent-text: 258 90% 70%");
+    expect(darkBlock).toContain("--tone-accent-text: 258 90% 76%");
     expect(darkBlock).toContain("--control-edge: 219 24% 31%");
     expect(darkBlock).toContain("--control-edge-hover: 219 24% 36%");
   });
@@ -312,6 +312,13 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
         }
       }
     }
+  });
+
+  it("keeps dark accent event text AA on its surface over the hovered day cell", () => {
+    const cell = rgbOf(darkBlock, "--accent");
+    const surface = hslToRgb(262, 83, 58).map((v, i) => 0.15 * v + 0.85 * cell[i]);
+    const text = relative(rgbOf(darkBlock, "--tone-accent-text"));
+    expect(contrast(text, relative(surface))).toBeGreaterThanOrEqual(4.5);
   });
 
   it("keeps every tooltip tone AA on the ink surface in both themes", () => {

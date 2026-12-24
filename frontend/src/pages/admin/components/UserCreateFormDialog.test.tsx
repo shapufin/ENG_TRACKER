@@ -71,7 +71,7 @@ describe("UserCreateFormDialog user-type toggle", () => {
   it("selected pill uses the primary tint with foreground text, not text-primary", () => {
     renderDialog();
     const tab = screen.getByRole("radio", { name: "Standard User" });
-    expect(tab.className).toContain("text-foreground");
+    expect(tab.className).toContain("bg-primary/10");
     expect(tab.className).not.toMatch(/(^|\s)text-primary(\s|$)/);
   });
 });

@@ -67,7 +67,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({ notification
               {notification.title}
             </h4>
             {isUrgent && (
-              <Badge className="bg-tone-danger-text h-4 px-1 text-xs text-white">
+              <Badge className="bg-tone-danger-text text-background h-4 px-1 text-xs">
                 Urgent action
               </Badge>
             )}
