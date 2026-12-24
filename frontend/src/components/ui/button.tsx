@@ -23,7 +23,7 @@ const buttonVariants = cva(
           "border border-tone-danger-border bg-tone-danger-surface text-tone-danger-text shadow-2xs hover:bg-tone-danger-border",
         /** Opt-in hero CTA. Use once per surface — page header or modal submit. */
         gradient:
-          "bg-linear-to-r from-accent-violet to-primary text-primary-foreground shadow-lg shadow-accent-violet/25 hover:brightness-110",
+          "bg-linear-to-r from-primary to-primary-hover text-primary-foreground shadow-lg shadow-primary/25 hover:brightness-110",
       },
       size: {
         default: "h-9 px-3.5 py-2",

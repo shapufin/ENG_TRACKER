@@ -53,7 +53,7 @@ describe("BulkActionBar surface", () => {
     renderBar();
     const badge = screen.getByLabelText("3 selected");
     expect(badge.className).toContain("bg-linear-to-br");
-    expect(badge.className).toContain("from-accent-violet");
+    expect(badge.className).toContain("from-primary");
     // AnimatedNumber springs from 0, so only the shape of the value is stable
     // at first paint; the pinning here is the gradient, not the digit.
     expect(badge.textContent).toMatch(/^\d+$/);

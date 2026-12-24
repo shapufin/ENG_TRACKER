@@ -24,24 +24,32 @@ rely on this file + CLAUDE.md.
 ## Named direction: "Obsidian Enterprise" (+ admin lift, 2026-10-10)
 
 Deep-slate layered surfaces, muted slate dividers, single accent via the
-`primary` token — **light `230 80% 55%` (indigo, identity restoration: the
-`221 83% 53%` it replaced was already AA at 5.19:1, never "fix" contrast by
-darkening it again), dark `262 83% 58%` (violet)** — monospace numerics, no
-gradients except the primary CTA (`Button variant="gradient"`) and the
-`.admin-canvas` page glow, no glassmorphism except `GlassCard` and modal
+`primary` token — **cobalt `221 83% 53%` in light and dark** (PM_MOCKUP look,
+2026-12-23; white text 5.17:1; dark text role `--primary-text: 213 94% 68%`) —
+monospace numerics, no gradients except the primary CTA
+(`Button variant="gradient"`; the `.admin-canvas` glow tokens are now alpha 0),
+no glassmorphism except `GlassCard` and modal
 backdrops. Any surface that reaches for raw palette classes
 (`slate-`/`zinc-`/`gray-`/`blue-`/`emerald-`/hex) or a second accent is
 off-direction — including anything copied from the AdminGUI mockup, which is a
 _translation source_ (see lift section), never a literal class spec.
 
-## Tokens (light values re-verified 2026-10-10 post-lift)
+## Tokens (light values re-measured 2026-12-23)
 
+- **Neutrals (light)**: page `210 40% 96.1%`, muted/sunken `212 36% 94%`,
+  accent `214 32% 93%`, border `214 32% 81%` (contrast floor 1.6:1, darker than
+  the mockup's slate-200), control edge `215 22% 72%` (2:1), line-subtle
+  `214 32% 91%`, muted text `220 10% 36%` (no slate-400 captions). Light tone
+  surfaces/borders are opaque 50/200 pairs.
+- **Shadows**: `--shadow-card` one hairline layer; `--shadow-pop`/`--shadow-lift`
+  soft slate. **Tooltip**: `--tooltip*` ink surface; `.bg-tooltip` remaps the
+  text and tone tokens so rich content stays readable.
 - **Palette**: zero raw hex in any `.tsx` file. All color goes through Tailwind
   theme classes or `tone.ts` (`toneSurfaceClass`/`toneTextClass` are Records —
   index them, don't call them). This rule now explicitly covers mockup-ported
   classes: `slate-*`, `blue-600`, `emerald-50`+`*-700` pairs all map to tokens
   (`bg-muted`, `primary`, `toneSurfaceClass.*`), never literal classes.
-- **Elevation**: `.admin-canvas` page fill (`--canvas-glow-1/2` radial glows,
+- **Elevation**: `.admin-canvas` page fill (`--canvas-glow-1/2`, alpha 0 since 2026-12-23,
   on `<main>` in both shells) → sidebar/panel → `card`/`card-raised` →
   `surface-sunken` (wells). Interactive cards lift via `.surface-lift`
   (`--shadow-lift`, transform/opacity only — never `transition-all`, never a
@@ -52,8 +60,8 @@ _translation source_ (see lift section), never a literal class spec.
   16 / 20 / 24. Arbitrary `text-[10px]`/`text-[11px]` is gated by
   `modal-audit.mjs` inside dialogs; outside dialogs it still exists in a few
   places (see findings).
-- **Radius**: `--radius-control` (6px, buttons/inputs/tabs/chips; matches the mockup, 2026-11-29), `--radius-surface`
-  (16px, cards), `--radius-dialog` (24px, modals).
+- **Radius**: `--radius-control` (8px, buttons/inputs/tabs/chips; matches the mockup, 2026-11-29), `--radius-surface`
+  (12px), `--radius-dialog` (12px, modals).
 - **Tone scale** (`components/ui/tone.ts`): `success|warning|danger|info|accent|neutral`,
   `toneSurfaceClass`/`toneTextClass`. Used for full tinted surfaces (badges,
   pills, callouts). **Not** the same rule as small inline text — see next.
@@ -349,7 +357,7 @@ no further defects.
 routes lifted; new primitives (`FilterChipRow`, `RowActions`+sticky actions,
 `AdminBreadcrumbNav`, `SeverityBanner`, `SectionHeading`, `StatCard`
 iconTone/delta, `EmptyState` size/tone/preview, `text-dense`, `.admin-canvas`,
-`.surface-lift`); light `--primary` restored to indigo `230 80% 55%`. Page Gate
+`.surface-lift`); light `--primary` restored to indigo `230 80% 55%` (superseded 2026-12-23: cobalt `221 83% 53%`). Page Gate
 G1–G5 was skipped in the first run — verification debt tracked above.
 2026-10-10 — **Admin refinement pass**: the lift's own heavy treatments pulled
 back to the `Downloads/AdminGUI` mockup and re-measured in the browser — sticky
@@ -392,4 +400,4 @@ Quick reference for adjusting density or swapping shared primitives without hunt
 | `Table` | `frontend/src/components/ui/tableStyles.ts` | Shared header/body/action cell classes (never inline `<thead>` classes) | `docs/table-header-contract.md`, `table-header-audit.mjs` |
 | `Sidebar` & `AdminSidebar` | `frontend/src/components/layout/{Sidebar,AdminSidebar,SidebarNavLink,SidebarSection,SidebarProfileMenu}.tsx` | `244 / 68px`, flat `bg-card`, `min-h-[56px]`, full-row active pill (`bg-primary/10 ring-1`), `badgeTone` + collapsed dot | `Sidebar*.test.tsx`, `AdminSidebar.test.tsx` |
 | `StatusBadge` / tones | `frontend/src/components/ui/StatusBadge.tsx`, `tone.ts` | Semantic `toneSurfaceClass` / `toneFillClass` / `toneTextClass` (never raw hex or `dark:`) | `docs/ui-parity-workflow.md` |
-| Tokens | `frontend/src/index.css`, `frontend/tailwind.config.js` | Light `:root` `--primary` cobalt `230 80% 55%`; Plus Jakarta Sans + JetBrains Mono (`font-mono tabular-nums` on KPIs) | `frontend/src/theme/tokens.test.ts` |
+| Tokens | `frontend/src/index.css`, `frontend/tailwind.config.js` | `--primary` cobalt `221 83% 53%` (light and dark); Plus Jakarta Sans + JetBrains Mono (`font-mono tabular-nums` on KPIs) | `frontend/src/theme/tokens.test.ts` |

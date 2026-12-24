@@ -21,7 +21,7 @@ export const BulkDrawerHeader: React.FC<BulkDrawerHeaderProps> = ({
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
         <div
-          className="from-accent-violet to-primary text-primary-foreground shadow-accent-violet/25 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br font-mono text-sm font-bold shadow-lg"
+          className="from-primary to-primary-hover text-primary-foreground shadow-primary/25 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br font-mono text-sm font-bold shadow-lg"
           aria-label={`${count} selected`}
         >
           <span aria-hidden="true">

@@ -72,7 +72,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
           >
             <div className="flex items-center gap-2.5 pr-1">
               <div
-                className="from-accent-violet to-primary text-primary-foreground shadow-accent-violet/25 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-linear-to-br font-mono text-xs font-bold shadow-sm"
+                className="from-primary to-primary-hover text-primary-foreground shadow-primary/25 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-linear-to-br font-mono text-xs font-bold shadow-sm"
                 aria-label={`${selectedCount} selected`}
               >
                 <span aria-hidden="true">

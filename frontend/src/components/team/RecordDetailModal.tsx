@@ -263,12 +263,12 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
               <div
                 className={cn(
                   "flex h-12 w-12 items-center justify-center rounded-xl",
-                  "border-accent-violet/20 border",
-                  "bg-accent-violet/10 backdrop-blur-xl",
-                  "shadow-accent-violet/25 shadow-sm"
+                  "border-primary/20 border",
+                  "bg-primary/10 backdrop-blur-xl",
+                  "shadow-primary/25 shadow-sm"
                 )}
               >
-                {React.createElement(recordIcon, { className: "h-6 w-6 text-accent-violet" })}
+                {React.createElement(recordIcon, { className: "h-6 w-6 text-primary" })}
               </div>
 
               <div>
@@ -305,10 +305,10 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
           {/* Content */}
           <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
             {/* Dedicated Description / Reason Spotlight Card */}
-            <div className="border-border/80 bg-muted/40 group hover:border-accent-violet/30 hover:bg-accent/30 relative overflow-hidden rounded-xl border p-4 transition-colors duration-200">
+            <div className="border-border/80 bg-muted/40 group hover:border-primary/30 hover:bg-accent/30 relative overflow-hidden rounded-xl border p-4 transition-colors duration-200">
               <div className="mb-2 flex items-center gap-2">
-                <div className="border-accent-violet/20 bg-accent-violet/10 flex h-7 w-7 items-center justify-center rounded-lg border">
-                  <FileText className="text-accent-violet h-4 w-4" />
+                <div className="border-primary/20 bg-primary/10 flex h-7 w-7 items-center justify-center rounded-lg border">
+                  <FileText className="text-primary h-4 w-4" />
                 </div>
                 <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
                   {descriptionLabel}
@@ -323,7 +323,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                   </span>
                 )}
               </p>
-              <div className="bg-accent-violet absolute inset-y-0 left-0 w-[2.5px]" />
+              <div className="bg-primary absolute inset-y-0 left-0 w-[2.5px]" />
             </div>
 
             {/* Grid of metadata fields */}
@@ -345,20 +345,20 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                       "border-border border",
                       "bg-muted/40",
                       "transition-colors duration-200",
-                      "hover:border-accent-violet/30 hover:bg-accent"
+                      "hover:border-primary/30 hover:bg-accent"
                     )}
                   >
                     <div className="flex items-center gap-3 p-3">
                       <div
                         className={cn(
                           "flex h-8 w-8 items-center justify-center rounded-lg",
-                          "border-accent-violet/10 border",
-                          "bg-accent-violet/10",
+                          "border-primary/10 border",
+                          "bg-primary/10",
                           "transition-colors duration-200",
-                          "group-hover:bg-accent-violet/15"
+                          "group-hover:bg-primary/15"
                         )}
                       >
-                        <Icon className="text-accent-violet h-4 w-4" />
+                        <Icon className="text-primary h-4 w-4" />
                       </div>
 
                       <div className="min-w-0 flex-1">
@@ -379,7 +379,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                     </div>
 
                     <div className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                      <div className="bg-accent-violet absolute inset-y-0 left-0 w-[1.5px]" />
+                      <div className="bg-primary absolute inset-y-0 left-0 w-[1.5px]" />
                     </div>
                   </div>
                 );
