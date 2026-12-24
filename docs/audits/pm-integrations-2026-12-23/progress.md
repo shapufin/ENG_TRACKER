@@ -1,10 +1,11 @@
 # Progress
 
-- **Plan:** approved 2026-12-23. S0 and S7 done (commit afb8c406). S1 fixed, uncommitted, waiting on click-through and review. S2-S6, S8 pending.
-- **Found during review:** colleagues sharing a calendar could edit or delete others' leave (on main). Fixed; commit separately (`core/mixins/permissions.py` + `apps/permissions/test_workspace_peer_writes.py`).
-- **Owner rulings:** keep the border contrast floor; dark mode cobalt; PM sees "Leave" only; hide promotion decision note from PM; keep `scorecard/`; local commits, no push; review by Opus 5.6 medium.
-- **Open owner questions:** mask colleagues' leave type and reason for ordinary employees; PM can infer type from day counts; leader can edit a member's leave through `workspace_ids`.
-- **Baseline:** CI run 51369520939 on 40cd9a5c, all green: backend 6058 tests; Vitest 779 files. Before screenshots: `Desktop\Engineering_tracker_shots\before` (partly taken while code changed).
-- **Blockers:** Windows WMI hung (`manage.py` stalls); junk-file move denied by a permission rule.
-- **Next action:** commit leave fix, then S1; start S2.
+- **State (2026-12-24):** S0-S4 and S7 done and committed locally on `fix/pm-integrations`; nothing pushed. S5, S6, S8 pending.
+- **Security fix:** peer edit/delete of leave is PR #435 (checks green, not merged).
+- **Owner rulings:** keep the border contrast floor; dark mode cobalt; PM and calendar colleagues see "Leave" only; a PM inferring type from day counts is accepted; hide promotion decision note from PM; keep `scorecard/`; local commits; review by Opus 5.6 medium.
+- **Open owner questions:** (1) redact leave reasons in the analytics export for non-staff grant holders (A-05; patch `a05-export-redaction.patch`); (2) hide standby notes from calendar colleagues; (3) hide colleagues' rejected/cancelled leave.
+- **Lessons:** run the whole `vitest` after changing shared components or table classes (S3 and S4 left stale assertions in folders they did not run).
+- **Blockers:** Windows WMI hung (use the `sitecustomize.py` shim); junk-file move denied; disk under 40 GiB free.
+- **Shared checkout:** the LM meetings session works here too; commit by path after checking the branch.
+- **Next action:** S5, S6, then S8.
 - **Resume:** read CLAUDE.md, `plan.md`, this file.

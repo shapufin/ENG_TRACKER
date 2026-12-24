@@ -9,11 +9,12 @@ Completion needs every row at `pass`, or reported as `fail` / `unresolved` with 
 | Inventory | Bloat list saved | pass | `docs-cleanup.md` |
 | S0 | Full baseline recorded | pass (suites) | CI run 51369520939 on 40cd9a5c: backend 6058 tests OK, Vitest 779 files passed, E2E 4/4 shards green; screenshots move to before S2 |
 | S7b | Untracked junk removed | unresolved | move command denied by a permission rule; files untouched |
-| S1 | A1-A3, B1-B7, C1, C5 fixed with tests | unresolved | not run |
-| S2 | Tokens applied, contrast measured | unresolved | not run |
-| S3 | Table headers match, actions work | unresolved | not run |
-| S4 | Primitives restyled, audits pass | unresolved | not run |
+| S1 | A1-A3, B1-B7, C1, C5 fixed with tests | pass | `72a79ca9`, `deff16ce`; 281 backend and 437 frontend targeted tests; PM screens clicked at 1440/393; Opus review approved |
+| S2 | Tokens applied, contrast measured | unresolved | `dcc80809`; theme tests 27/27; review fixes not re-reviewed (covered by the S8 final review) |
+| S3 | Table headers match, actions work | pass | `625d9c2f`; header audit 0; Overtime, Team, Admin Users, PM tables clicked; Opus review approved |
+| Privacy | Colleagues see only "Leave" | pass | `7ab034fb`; 1738 backend tests; clicked as colleague and Line Manager; Opus review approved |
+| S4 | Primitives restyled, audits pass | pass | `849b3826`, `1abfeb19`, `bf385429`; control, modal, header audits pass; surface audit 1 warning (`calendarSidebarUtils.ts`); vitest 1379 (components, theme, team), 9 files of last fixes 50; review findings fixed and clicked |
 | S5 | Labels and colours swept | unresolved | not run |
 | S6 | Shared elements added | unresolved | not run |
-| S7 | Docs slimmed, 0 dead links | unresolved | not run |
+| S7 | Docs slimmed, 0 dead links | unresolved | `afb8c406`; CLAUDE.md 39.8 to 15.5 KB; 7 link-check hits left that are not real links |
 | S8 | Full suites, e2e, review, CLAUDE.md updated | unresolved | not run |
