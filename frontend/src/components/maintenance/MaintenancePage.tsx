@@ -82,9 +82,7 @@ export const MaintenancePage: React.FC<MaintenancePageProps> = ({
               </div>
             )}
 
-            <p className="text-muted-foreground mb-3 text-xs font-medium tracking-[0.22em] uppercase">
-              {status.site_name}
-            </p>
+            <p className="text-muted-foreground mb-3 text-xs font-medium">{status.site_name}</p>
 
             <Badge variant="warning" className="gap-2">
               <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -109,9 +107,7 @@ export const MaintenancePage: React.FC<MaintenancePageProps> = ({
             <div className="border-line-subtle bg-muted/40 mt-6 w-full rounded-lg border px-4 py-4">
               {countdown.hasDeadline && !countdown.expired ? (
                 <>
-                  <p className="text-muted-foreground text-xs font-medium tracking-[0.18em] uppercase">
-                    Expected back in
-                  </p>
+                  <p className="text-muted-foreground text-xs font-medium">Expected back in</p>
                   {/* The ticking clock is announced nowhere: a live region that
                       changes every second talks over the page. The static
                       deadline line below is the one announced summary. */}
@@ -127,9 +123,7 @@ export const MaintenancePage: React.FC<MaintenancePageProps> = ({
                 </>
               ) : (
                 <>
-                  <p className="text-muted-foreground text-xs font-medium tracking-[0.18em] uppercase">
-                    Status
-                  </p>
+                  <p className="text-muted-foreground text-xs font-medium">Status</p>
                   <p role="status" className="mt-1 text-sm font-medium">
                     We'll be back as soon as the update is complete.
                   </p>

@@ -248,9 +248,7 @@ export function PmEmployeeDrawer({
                 />
               </div>
               <section className="space-y-2">
-                <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                  Assigned clients
-                </h3>
+                <h3 className="text-muted-foreground text-xs font-semibold">Assigned clients</h3>
                 {resolvedMember.clients.length ? (
                   <div className="flex flex-wrap gap-1.5">
                     {resolvedMember.clients.map((client) => (
@@ -265,9 +263,7 @@ export function PmEmployeeDrawer({
               </section>
               {resolvedMember.techs.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                    Technologies
-                  </h3>
+                  <h3 className="text-muted-foreground text-xs font-semibold">Technologies</h3>
                   <div className="flex flex-wrap gap-1.5">
                     {resolvedMember.techs.map((tech) => (
                       <Badge key={tech} variant="secondary" className="text-xs font-normal">

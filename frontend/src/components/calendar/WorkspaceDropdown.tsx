@@ -78,12 +78,10 @@ export const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({
         aria-label="Select Active Teams"
         align="start"
         sideOffset={6}
-        className="w-72 rounded-2xl p-2"
+        className="w-72 rounded-xl p-2"
       >
         <div className="border-border/50 mb-1 flex items-center justify-between border-b px-2 py-1.5 pb-2">
-          <span className="text-muted-foreground font-mono text-xs font-bold tracking-wider uppercase">
-            Select Active Teams
-          </span>
+          <span className="text-muted-foreground text-xs font-bold">Select Active Teams</span>
           {canMultiSelect && (
             <div className="flex items-center gap-2">
               <button

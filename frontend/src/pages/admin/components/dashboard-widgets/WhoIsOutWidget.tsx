@@ -34,9 +34,7 @@ export const WhoIsOutWidget: React.FC<TrendWidgetProps> = ({
       <div className="space-y-4 text-xs">
         {leave.length > 0 && (
           <section aria-label="On leave">
-            <h4 className="text-muted-foreground mb-1 font-semibold tracking-wider uppercase">
-              On leave ({leave.length})
-            </h4>
+            <h4 className="text-muted-foreground mb-1 font-semibold">On leave ({leave.length})</h4>
             <ul className="space-y-1">
               {leave.map((p) => (
                 <li key={`l${p.user_id}`} className="flex justify-between gap-2">
@@ -49,7 +47,7 @@ export const WhoIsOutWidget: React.FC<TrendWidgetProps> = ({
         )}
         {standby.length > 0 && (
           <section aria-label="On standby">
-            <h4 className="text-muted-foreground mb-1 font-semibold tracking-wider uppercase">
+            <h4 className="text-muted-foreground mb-1 font-semibold">
               On standby ({standby.length})
             </h4>
             <ul className="space-y-1">

@@ -57,7 +57,7 @@ export const LeaveBalanceAuditDialog: React.FC<LeaveBalanceAuditDialogProps> = (
         </DialogHeader>
         {balance && (
           <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-4">
-            <div className="border-border bg-card flex items-center justify-between rounded-2xl border p-3.5">
+            <div className="border-border bg-card flex items-center justify-between rounded-xl border p-3.5">
               <div className="flex items-center gap-3">
                 <span
                   aria-hidden="true"
@@ -79,7 +79,7 @@ export const LeaveBalanceAuditDialog: React.FC<LeaveBalanceAuditDialogProps> = (
               )}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="border-border bg-surface-sunken rounded-2xl border p-3.5">
+              <div className="border-border bg-surface-sunken rounded-xl border p-3.5">
                 <span className="text-muted-foreground text-xs">Remaining</span>
                 <div className="mt-0.5 font-mono text-2xl font-black">
                   {fmt(remaining)}
@@ -96,7 +96,7 @@ export const LeaveBalanceAuditDialog: React.FC<LeaveBalanceAuditDialogProps> = (
                   {pct(remaining, total)}% of {fmt(total)}d
                 </div>
               </div>
-              <div className="border-border bg-surface-sunken rounded-2xl border p-3.5">
+              <div className="border-border bg-surface-sunken rounded-xl border p-3.5">
                 <span className="text-muted-foreground text-xs">Used</span>
                 <div className="text-tone-danger-text mt-0.5 font-mono text-2xl font-black">
                   {fmt(used)}
@@ -113,7 +113,7 @@ export const LeaveBalanceAuditDialog: React.FC<LeaveBalanceAuditDialogProps> = (
                   {pct(used, total)}% of {fmt(total)}d
                 </div>
               </div>
-              <div className="border-border bg-surface-sunken rounded-2xl border p-3.5">
+              <div className="border-border bg-surface-sunken rounded-xl border p-3.5">
                 <span className="text-muted-foreground text-xs">Pending review</span>
                 <div className="text-tone-warning-text mt-0.5 font-mono text-2xl font-black">
                   {fmt(pending)}
@@ -131,7 +131,7 @@ export const LeaveBalanceAuditDialog: React.FC<LeaveBalanceAuditDialogProps> = (
                 </div>
               </div>
             </div>
-            <div className="border-line-subtle bg-surface-sunken text-muted-foreground rounded-2xl border p-3.5 text-xs">
+            <div className="border-line-subtle bg-surface-sunken text-muted-foreground rounded-xl border p-3.5 text-xs">
               {balance.is_carry_over ? (
                 <>
                   <strong className="text-foreground">Carry-over balance.</strong>{" "}

@@ -148,7 +148,7 @@ export const NotificationPreferencesSection: React.FC = () => {
           <tr>
             <td
               colSpan={3}
-              className="bg-muted/30 text-muted-foreground px-4 py-1.5 text-xs font-semibold tracking-wide uppercase"
+              className="bg-muted/30 text-muted-foreground px-4 py-1.5 text-xs font-semibold"
             >
               {title}
             </td>

@@ -548,7 +548,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                     <div className="flex items-center justify-between">
                       <h3
                         className={cn(
-                          "inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase",
+                          "inline-flex items-center gap-1.5 text-xs font-semibold",
                           toneTextClass.warning
                         )}
                       >
@@ -717,7 +717,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                 {/* Flat divide-y History Section */}
                 <section aria-label="Request history" className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                    <h3 className="text-muted-foreground text-xs font-semibold">
                       History ({historyRequests.length})
                     </h3>
                     <div className="bg-muted inline-flex rounded-lg p-0.5 text-xs">

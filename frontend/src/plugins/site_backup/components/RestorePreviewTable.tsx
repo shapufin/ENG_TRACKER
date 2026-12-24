@@ -135,9 +135,7 @@ export const RestorePreviewTable: React.FC<RestorePreviewTableProps> = ({
                       )}
                     </label>
                   ) : (
-                    <span className="text-muted-foreground/60 font-mono text-xs tracking-wider uppercase">
-                      n/a
-                    </span>
+                    <span className="text-muted-foreground/60 text-xs">n/a</span>
                   )}
                 </td>
               </tr>

@@ -55,7 +55,7 @@ export const LeaveKpiStrip: React.FC<LeaveKpiStripProps> = ({
   return (
     <section
       aria-label="Leave summary metrics"
-      className="border-line-subtle bg-card overflow-hidden rounded-2xl border shadow-xs"
+      className="border-line-subtle bg-card overflow-hidden rounded-xl border shadow-xs"
     >
       <div className="divide-line-subtle grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
         {/* 1. Total requests */}

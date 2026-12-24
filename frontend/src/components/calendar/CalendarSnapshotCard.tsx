@@ -44,7 +44,7 @@ export const CalendarSnapshotCard: React.FC<CalendarSnapshotCardProps> = ({
       }`}
     >
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-primary flex items-center gap-1 text-xs font-bold tracking-wider uppercase">
+        <span className="text-primary flex items-center gap-1 text-xs font-bold">
           <Plane className="h-2.5 w-2.5" />
           Current
         </span>

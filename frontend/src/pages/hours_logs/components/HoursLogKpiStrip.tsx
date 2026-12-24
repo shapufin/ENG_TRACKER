@@ -150,7 +150,7 @@ export const HoursLogKpiStrip: React.FC<HoursLogKpiStripProps> = ({
                     <span className="text-sm font-bold tabular-nums">
                       {formatHoursValue(seg.hours)}h
                     </span>
-                    <span className="text-muted-foreground max-w-[72px] truncate text-xs font-medium uppercase">
+                    <span className="text-muted-foreground max-w-[72px] truncate text-xs font-medium">
                       {seg.label}
                     </span>
                   </button>

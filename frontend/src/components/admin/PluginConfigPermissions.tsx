@@ -178,14 +178,9 @@ export const PluginConfigPermissions: React.FC<PluginConfigPermissionsProps> = (
           className="bg-muted/40 grid grid-cols-[minmax(0,1fr)_repeat(var(--permission-columns),minmax(5.5rem,0.7fr))] items-center gap-3 border-b px-4 py-3"
           style={{ "--permission-columns": actions.length } as React.CSSProperties}
         >
-          <div className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-            User category
-          </div>
+          <div className="text-muted-foreground text-xs font-semibold">User category</div>
           {actions.map((action) => (
-            <div
-              key={action}
-              className="text-muted-foreground text-center text-xs font-semibold tracking-wide uppercase"
-            >
+            <div key={action} className="text-muted-foreground text-center text-xs font-semibold">
               {ACTION_LABELS[action].label}
             </div>
           ))}
@@ -358,13 +353,11 @@ export const PluginConfigPermissions: React.FC<PluginConfigPermissionsProps> = (
                       className="bg-muted/40 grid grid-cols-[minmax(0,1fr)_repeat(var(--permission-columns),minmax(5.5rem,0.7fr))_2rem] items-center gap-3 border-b px-4 py-3"
                       style={{ "--permission-columns": actions.length } as React.CSSProperties}
                     >
-                      <div className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                        Group
-                      </div>
+                      <div className="text-muted-foreground text-xs font-semibold">Group</div>
                       {actions.map((action) => (
                         <div
                           key={action}
-                          className="text-muted-foreground text-center text-xs font-semibold tracking-wide uppercase"
+                          className="text-muted-foreground text-center text-xs font-semibold"
                         >
                           {ACTION_LABELS[action].label}
                         </div>

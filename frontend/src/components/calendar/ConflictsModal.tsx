@@ -46,7 +46,7 @@ export const ConflictsModal: React.FC<ConflictsModalProps> = ({
           <div className="shrink-0 p-6 pb-4">
             <div className="flex items-start justify-between">
               <div className="flex items-start gap-4">
-                <div className="bg-tone-danger-surface flex h-12 w-12 items-center justify-center rounded-2xl">
+                <div className="bg-tone-danger-surface flex h-12 w-12 items-center justify-center rounded-xl">
                   <AlertTriangle className="text-tone-danger-text h-6 w-6" />
                 </div>
                 <div>

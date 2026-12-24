@@ -119,9 +119,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         >
           <GlassCard animateOnMount={false} className="h-full overflow-y-auto p-4 sm:h-auto">
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                Details
-              </span>
+              <span className="text-muted-foreground text-xs font-semibold">Details</span>
               <div className="flex gap-1">
                 <Button
                   variant="ghost"

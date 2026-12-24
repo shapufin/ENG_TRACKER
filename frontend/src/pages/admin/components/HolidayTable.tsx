@@ -53,9 +53,7 @@ export const HolidayTable: React.FC<HolidayTableProps> = ({
         accessorKey: "country_code",
         header: "Country",
         cell: ({ row }) => (
-          <span className="text-muted-foreground text-sm tracking-wide uppercase">
-            {row.original.country_code || "-"}
-          </span>
+          <span className="text-muted-foreground text-sm">{row.original.country_code || "-"}</span>
         ),
       },
       {

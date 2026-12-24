@@ -162,7 +162,7 @@ export function ResourceAccessPage() {
         <div className="grid gap-0 md:grid-cols-[1.4fr_1fr]">
           <div className="border-border/60 border-b p-6 md:border-r md:border-b-0 md:p-8">
             <div className="flex items-start gap-4">
-              <div className="bg-primary/10 text-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+              <div className="bg-primary/10 text-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
                 <KeyRound className="h-6 w-6" />
               </div>
               <div className="space-y-1">
@@ -179,16 +179,12 @@ export function ResourceAccessPage() {
           </div>
           <div className="divide-border/60 grid grid-cols-2 divide-x">
             <div className="flex flex-col justify-center p-6">
-              <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-                Groups
-              </p>
+              <p className="text-muted-foreground text-xs font-medium">Groups</p>
               <p className="mt-2 text-3xl font-semibold tracking-tight">{totalCount}</p>
               <p className="text-muted-foreground mt-1 text-xs">Reusable access sets</p>
             </div>
             <div className="flex flex-col justify-center p-6">
-              <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-                Memberships
-              </p>
+              <p className="text-muted-foreground text-xs font-medium">Memberships</p>
               <p className="mt-2 text-3xl font-semibold tracking-tight">
                 {groupList.reduce((sum, g) => sum + (g.member_count ?? 0), 0)}
               </p>

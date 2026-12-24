@@ -108,9 +108,7 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
   return (
     <div className="border-border/70 bg-muted/30 mt-3 space-y-3 rounded-lg border p-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-          Levels
-        </h3>
+        <h3 className="text-muted-foreground text-xs font-semibold">Levels</h3>
         <span className="text-muted-foreground text-xs">
           Lowest rank first. Order sets seniority.
         </span>

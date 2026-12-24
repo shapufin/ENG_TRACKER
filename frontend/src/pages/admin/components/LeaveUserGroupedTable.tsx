@@ -303,7 +303,7 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
   }, [onSelectUser, showWindowDays]);
 
   return (
-    <div className="border-line-subtle bg-card overflow-hidden rounded-2xl border shadow-xs">
+    <div className="border-line-subtle bg-card overflow-hidden rounded-xl border shadow-xs">
       {header}
       <div className="p-4">
         <DataTable

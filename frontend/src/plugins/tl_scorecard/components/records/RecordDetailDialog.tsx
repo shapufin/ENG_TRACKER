@@ -56,9 +56,7 @@ const isBlock = (item: DetailItem): boolean =>
 
 const DetailFact: React.FC<{ item: DetailItem }> = ({ item }) => (
   <div className="border-line-subtle rounded-lg border px-3.5 py-2.5">
-    <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-      {item.label}
-    </h3>
+    <h3 className="text-muted-foreground text-xs font-semibold">{item.label}</h3>
     <p className="mt-1 text-sm font-medium break-words">{item.text}</p>
   </div>
 );
@@ -69,7 +67,7 @@ const DetailBlock: React.FC<{ item: DetailItem; headingId: string }> = ({ item, 
     className="border-line-subtle overflow-hidden rounded-lg border"
   >
     <div className="border-line-subtle bg-muted/40 flex flex-wrap items-center gap-2 border-b px-3.5 py-2">
-      <h3 id={headingId} className="text-foreground text-xs font-semibold tracking-wider uppercase">
+      <h3 id={headingId} className="text-foreground text-xs font-semibold">
         {item.label}
       </h3>
       <VisibilityChip item={item} />

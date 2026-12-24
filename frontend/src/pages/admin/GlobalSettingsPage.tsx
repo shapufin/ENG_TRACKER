@@ -269,9 +269,7 @@ const GlobalSettingsForm: React.FC<{ settings: GlobalSettings }> = ({ settings }
 
           <div className="my-4 space-y-4">
             <div className="border-primary/20 bg-primary/5 rounded-xl border p-3.5">
-              <div className="text-primary text-xs font-semibold tracking-wider uppercase">
-                Next Carry-Over Expiration
-              </div>
+              <div className="text-primary text-xs font-semibold">Next Carry-Over Expiration</div>
               <div className="text-foreground mt-1 text-xl font-bold">{calculatedExpiry}</div>
               <p className="text-muted-foreground mt-1 text-xs">
                 Active carry-over balances in the current cycle will automatically expire on this
@@ -473,7 +471,7 @@ const SiteBrandingForm: React.FC<{ branding: SiteBranding }> = ({ branding }) =>
 
         {/* Mockup 1: Top Bar Header */}
         <div className="border-border bg-card space-y-2 rounded-xl border p-3 shadow-sm">
-          <div className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+          <div className="text-muted-foreground text-xs font-semibold">
             Navigation Header Preview
           </div>
           <div className="bg-surface-sunken/60 border-border/60 flex items-center justify-between rounded-lg border px-3 py-2">
@@ -500,9 +498,7 @@ const SiteBrandingForm: React.FC<{ branding: SiteBranding }> = ({ branding }) =>
 
         {/* Mockup 2: Login Card Preview */}
         <div className="border-border bg-card space-y-3 rounded-xl border p-4 shadow-sm">
-          <div className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Login Screen Preview
-          </div>
+          <div className="text-muted-foreground text-xs font-semibold">Login Screen Preview</div>
           <div className="bg-background border-border/80 flex flex-col items-center rounded-lg border p-4 text-center">
             <div className="bg-surface-sunken border-border mb-2 flex h-10 w-10 items-center justify-center rounded-lg border">
               {activeLogo ? (

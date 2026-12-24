@@ -8,7 +8,7 @@ interface FieldLabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {
 }
 
 /**
- * Mono uppercase micro-label. The standard label for form fields, metric
+ * Sentence-case micro-label. The standard label for form fields, metric
  * captions and section captions. Renders a `<label>` so `htmlFor` keeps the
  * accessible-name association intact.
  */
@@ -21,7 +21,7 @@ export const FieldLabel = ({
 }: FieldLabelProps) => (
   <label
     className={cn(
-      "text-muted-foreground flex items-center gap-1.5 font-mono text-xs font-semibold tracking-wider uppercase",
+      "text-muted-foreground flex items-center gap-1.5 text-xs font-semibold",
       className
     )}
     {...props}
@@ -32,6 +32,6 @@ export const FieldLabel = ({
         *
       </span>
     )}
-    {hint && <span className="ml-auto font-normal normal-case">{hint}</span>}
+    {hint && <span className="ml-auto font-normal">{hint}</span>}
   </label>
 );

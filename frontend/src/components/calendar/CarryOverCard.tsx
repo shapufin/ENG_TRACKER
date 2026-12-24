@@ -27,7 +27,7 @@ export const CarryOverCard: React.FC<CarryOverCardProps> = ({
     : "31 Mar";
 
   return (
-    <div className="border-tone-success-border bg-tone-success-surface mt-3 rounded-2xl border p-4">
+    <div className="border-tone-success-border bg-tone-success-surface mt-3 rounded-xl border p-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="bg-tone-success-surface rounded-lg p-1.5">

@@ -57,10 +57,7 @@ const UserRow: React.FC<{
             {name}
           </div>
           {team && (
-            <div
-              className="text-muted-foreground truncate font-mono text-xs tracking-wider uppercase"
-              title={team}
-            >
+            <div className="text-muted-foreground truncate text-xs" title={team}>
               {team}
             </div>
           )}
@@ -96,9 +93,7 @@ export const CalendarSidebarUserList: React.FC<CalendarSidebarUserListProps> = (
 }) => {
   const heading = (
     <div className="border-border/60 flex shrink-0 items-center justify-between gap-1.5 border-b px-2.5 py-1">
-      <span className="text-muted-foreground text-xs font-bold tracking-wider uppercase">
-        Staff ({staffCount})
-      </span>
+      <span className="text-muted-foreground text-xs font-bold">Staff ({staffCount})</span>
       <button
         type="button"
         onClick={onShowAll}
@@ -119,7 +114,7 @@ export const CalendarSidebarUserList: React.FC<CalendarSidebarUserListProps> = (
                 <div className="flex items-center gap-1.5 px-2 pt-1 pb-0.5">
                   <span className="bg-primary block h-1.5 w-1.5 rounded-full" aria-hidden="true" />
                   <span
-                    className="text-muted-foreground truncate text-xs font-bold tracking-wider uppercase"
+                    className="text-muted-foreground truncate text-xs font-bold"
                     title={group.workspaceName}
                   >
                     {group.workspaceName}

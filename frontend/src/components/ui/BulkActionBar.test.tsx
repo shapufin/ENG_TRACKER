@@ -32,7 +32,7 @@ describe("BulkActionBar surface", () => {
 
     const bar = screen.getByRole("status");
     expect(bar).toBeInTheDocument();
-    expect(bar.className).toContain("rounded-2xl");
+    expect(bar.className).toContain("rounded-xl");
     expect(bar.className).toContain("bg-popover/95");
     expect(bar.className).toContain("shadow-pop");
     expect(bar.className).not.toContain("hover:-translate-y-1");

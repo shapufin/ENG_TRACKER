@@ -42,7 +42,7 @@ export const SkillsMemberDetail: React.FC<SkillsMemberDetailProps> = ({
           : group.skills.slice(0, INITIAL_SKILLS_PER_CATEGORY);
         return (
           <section key={group.name} aria-label={`${group.name} skills`}>
-            <h3 className="text-muted-foreground px-3 py-2 text-xs font-semibold tracking-wide uppercase">
+            <h3 className="text-muted-foreground px-3 py-2 text-xs font-semibold">
               {group.name} ({group.skills.length})
             </h3>
             <div className="divide-border/70 divide-y">

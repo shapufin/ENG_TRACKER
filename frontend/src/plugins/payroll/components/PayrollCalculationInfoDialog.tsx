@@ -48,9 +48,7 @@ function bandWindow(band: BandId, b: CalculationBands): string {
 }
 
 const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <h3 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
-    {children}
-  </h3>
+  <h3 className="text-muted-foreground mb-2 text-xs font-semibold">{children}</h3>
 );
 
 const DayTimeline: React.FC<{ bands: CalculationBands }> = ({ bands }) => {
@@ -304,8 +302,8 @@ export const PayrollCalculationInfoDialog: React.FC<PayrollCalculationInfoDialog
                 </li>
                 <li>
                   Saturday is a normal day. Sundays and public holidays use the Sunday / holiday
-                  column; a public holiday that falls on a Saturday uses the Sunday / holiday
-                  column too. After midnight the next day&apos;s type applies.
+                  column; a public holiday that falls on a Saturday uses the Sunday / holiday column
+                  too. After midnight the next day&apos;s type applies.
                 </li>
                 <li>
                   Entries that start in the same paid hour share that hour, so it is paid once.

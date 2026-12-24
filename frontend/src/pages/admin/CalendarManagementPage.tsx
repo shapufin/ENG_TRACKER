@@ -201,7 +201,7 @@ export const CalendarManagementPage: React.FC = () => {
 
           {(calendarGroups?.length ?? 0) > 0 && (
             <div className="space-y-3">
-              <h2 className="text-muted-foreground text-sm font-semibold tracking-wide uppercase">
+              <h2 className="text-muted-foreground text-sm font-semibold">
                 Shared Calendar Groups
               </h2>
               <div className="grid gap-3">
@@ -287,9 +287,7 @@ export const CalendarManagementPage: React.FC = () => {
           <GlassCard className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="text-muted-foreground text-xs font-semibold uppercase">
-                  Holiday Catalog
-                </p>
+                <p className="text-muted-foreground text-xs font-semibold">Holiday Catalog</p>
                 <h3 className="text-lg font-semibold">Global & Workspace Holidays</h3>
                 <p className="text-muted-foreground mt-1 text-xs">
                   {isPayrollActive

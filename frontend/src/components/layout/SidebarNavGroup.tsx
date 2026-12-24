@@ -217,7 +217,7 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
               onFocus={openFlyout}
               onBlur={handleFlyoutBlur}
             >
-              <div className="border-border/50 text-muted-foreground mb-1 border-b px-2 pb-2 text-xs font-semibold tracking-wider uppercase">
+              <div className="border-border/50 text-muted-foreground mb-1 border-b px-2 pb-2 text-xs font-semibold">
                 {label}
               </div>
               {renderSubItems()}

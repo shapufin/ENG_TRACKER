@@ -63,7 +63,7 @@ const Stepper: React.FC<{ cycle: MyEprCycle }> = ({ cycle }) => {
   );
 };
 
-const SUBHEAD = "text-muted-foreground text-xs font-semibold tracking-wider uppercase";
+const SUBHEAD = "text-muted-foreground text-xs font-semibold";
 
 const Goals: React.FC<{ goals: MyEprCycle["goals"] }> = ({ goals }) => (
   <div>

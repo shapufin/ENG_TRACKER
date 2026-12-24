@@ -197,7 +197,7 @@ const RoleToggle: React.FC<{
       <span className="flex-1 font-medium">{label}</span>
       <span
         className={cn(
-          "shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold tracking-wide uppercase",
+          "shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold",
           ROLE_STATE_STYLES[state]
         )}
       >
@@ -324,7 +324,7 @@ export const UserBulkCommandDrawer: React.FC<UserBulkCommandDrawerProps> = ({
         {onRemoveSelected && selectedCount > 0 && (
           <div className="border-line-subtle bg-surface-sunken/50 -mx-1 shrink-0 space-y-1.5 rounded-xl border px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-muted-foreground font-semibold tracking-wider uppercase">
+              <span className="text-muted-foreground font-semibold">
                 Target users ({selectedCount}):
               </span>
               <span className="text-muted-foreground">Select × to exclude from batch</span>

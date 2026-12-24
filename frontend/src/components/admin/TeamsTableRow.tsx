@@ -54,7 +54,7 @@ export const TeamsTableRow: React.FC<TeamsTableRowProps> = ({
 
     {isTeamsColumnVisible(columnVisibility, "team") && (
       <div className="flex items-center gap-4">
-        <div className="bg-primary/10 text-foreground flex h-[var(--control-h)] w-[var(--control-h)] items-center justify-center rounded-2xl font-semibold">
+        <div className="bg-primary/10 text-foreground flex h-[var(--control-h)] w-[var(--control-h)] items-center justify-center rounded-xl font-semibold">
           {getInitials(team.name)}
         </div>
         <div>

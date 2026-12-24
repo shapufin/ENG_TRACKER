@@ -57,9 +57,7 @@ export const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
       <div className="flex flex-wrap items-end gap-4">
         {/* Teams Filter — Popover combobox */}
         <div className="min-w-[180px] flex-1 space-y-1.5">
-          <Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Teams
-          </Label>
+          <Label className="text-muted-foreground text-xs font-semibold">Teams</Label>
           <FilterMultiSelect
             options={teamOptions}
             value={selectedTeams}
@@ -71,9 +69,7 @@ export const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
 
         {/* Users Filter — Popover combobox with search */}
         <div className="min-w-[180px] flex-1 space-y-1.5">
-          <Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Users
-          </Label>
+          <Label className="text-muted-foreground text-xs font-semibold">Users</Label>
           <FilterMultiSelect
             options={userOptions}
             value={selectedUsers}
@@ -85,9 +81,7 @@ export const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
 
         {/* Categories — compact toggle buttons */}
         <div className="space-y-1.5">
-          <Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Categories
-          </Label>
+          <Label className="text-muted-foreground text-xs font-semibold">Categories</Label>
           <div className="flex gap-1">
             {CATEGORIES.map((cat) => {
               const active = selectedCategories.includes(cat);
@@ -108,9 +102,7 @@ export const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
 
         {/* Status — compact toggle buttons */}
         <div className="space-y-1.5">
-          <Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Status
-          </Label>
+          <Label className="text-muted-foreground text-xs font-semibold">Status</Label>
           <div className="flex gap-1">
             {STATUSES.map((status) => {
               const active = selectedStatuses.includes(status);

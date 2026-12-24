@@ -323,7 +323,7 @@ export function PmLineManagerDetailPage() {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                  <p className="text-muted-foreground text-xs font-medium">
                     Latest shared note ·{" "}
                     <span className="text-foreground font-semibold normal-case">
                       {latestSharedNote.pm_note?.trim() ? "Note for you" : "Shared summary"} ·{" "}

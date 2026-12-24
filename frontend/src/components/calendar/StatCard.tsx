@@ -22,7 +22,7 @@ const toneMap = {
  */
 export const StatCard: React.FC<MiniStatCardProps> = ({ label, value, suffix, sub, tone }) => {
   return (
-    <div className="border-line-subtle bg-card rounded-2xl border p-4">
+    <div className="border-line-subtle bg-card rounded-xl border p-4">
       <div className="flex items-center gap-1.5">
         <span className={cn("inline-flex", toneMap[tone])} aria-hidden="true">
           <span className="h-1.5 w-1.5 rounded-full bg-current" />

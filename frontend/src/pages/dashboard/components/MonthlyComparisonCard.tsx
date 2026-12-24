@@ -28,10 +28,10 @@ const BarChart: React.FC<{
       </div>
       <div className="flex flex-col items-center gap-2">
         <div
-          className="bg-primary/20 relative flex w-24 items-end overflow-hidden rounded-t-2xl"
+          className="bg-primary/20 relative flex w-24 items-end overflow-hidden rounded-t-xl"
           style={{ height: `${currHeight}px` }}
         >
-          <div className="from-primary to-primary/60 h-full w-full rounded-t-2xl bg-linear-to-t shadow-[0_0_40px_hsl(var(--primary)/0.45)]" />
+          <div className="from-primary to-primary/60 h-full w-full rounded-t-xl bg-linear-to-t shadow-[0_0_40px_hsl(var(--primary)/0.45)]" />
         </div>
         <span className="text-base font-semibold tabular-nums">{current}</span>
         <span className="text-muted-foreground">{currentLabel}</span>

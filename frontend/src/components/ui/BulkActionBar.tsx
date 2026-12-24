@@ -68,7 +68,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className="border-border bg-popover/95 text-popover-foreground shadow-pop flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 supports-[backdrop-filter]:backdrop-blur-md pointer-coarse:[&_button]:min-h-11"
+            className="border-border bg-popover/95 text-popover-foreground shadow-pop flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 supports-[backdrop-filter]:backdrop-blur-md pointer-coarse:[&_button]:min-h-11"
           >
             <div className="flex items-center gap-2.5 pr-1">
               <div

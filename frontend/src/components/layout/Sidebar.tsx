@@ -91,9 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="leading-tight">
               <span className="md:inline">{branding?.site_name || "Time Tracker"}</span>
               {roleSubtitle && (
-                <div className="text-foreground font-mono text-xs font-semibold tracking-wider uppercase">
-                  {roleSubtitle}
-                </div>
+                <div className="text-foreground text-xs font-semibold">{roleSubtitle}</div>
               )}
             </div>
           )}

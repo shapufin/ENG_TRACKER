@@ -29,7 +29,7 @@ const ReportUserRow: React.FC<{ activeTab: ReportUserTableProps["activeTab"]; us
       </div>
     </td>
     <td className={TABLE_BODY_CELL_CLASS}>
-      <Badge variant="secondary" className="bg-muted text-xs font-bold tracking-tighter uppercase">
+      <Badge variant="secondary" className="bg-muted text-xs font-bold">
         {u.team || "Unassigned"}
       </Badge>
     </td>

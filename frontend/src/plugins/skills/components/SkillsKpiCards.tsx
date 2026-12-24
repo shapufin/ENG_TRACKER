@@ -50,7 +50,7 @@ const ProficiencyCard: React.FC<{ kpi: TeamProficiencyKpi | null }> = ({ kpi }) 
       trend={
         <span className="block">
           <span className="font-mono tabular-nums">{`${kpi.label} · ${kpi.ratedCells} ${kpi.ratedCells === 1 ? "rating" : "ratings"}`}</span>
-          <MiniBar pct={kpi.pct} fillClass="bg-amber-500/70" />
+          <MiniBar pct={kpi.pct} fillClass="bg-tone-warning-text/70" />
         </span>
       }
     />
@@ -76,7 +76,7 @@ const DomainCard: React.FC<{
       trend={
         <span className="block">
           <span className="font-mono tabular-nums">{`${avg}/5 · ${ratedCells} ${ratedCells === 1 ? "rating" : "ratings"}`}</span>
-          <MiniBar pct={pct} fillClass="bg-blue-500/70" />
+          <MiniBar pct={pct} fillClass="bg-tone-info-text/70" />
         </span>
       }
     />

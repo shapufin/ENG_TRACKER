@@ -68,7 +68,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={expanded}
         aria-controls="calendar-sidebar-facets"
-        className="text-muted-foreground hover:text-foreground flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-md px-1 py-1 text-xs font-bold tracking-wider uppercase transition"
+        className="text-muted-foreground hover:text-foreground flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-md px-1 py-1 text-xs font-bold transition"
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -81,10 +81,13 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
       </button>
 
       {expanded && (
-        <div id="calendar-sidebar-facets" className="mt-1.5 flex flex-col gap-2">
+        <div
+          id="calendar-sidebar-facets"
+          className="mt-1.5 flex flex-col gap-2 pointer-coarse:[&_button]:min-h-11"
+        >
           {hasTypeFilters && onToggleType && (
             <div className="flex flex-col gap-1">
-              <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+              <span className="text-muted-foreground text-xs font-semibold">
                 Legend / Event Types
               </span>
               <div className="flex flex-wrap gap-1">

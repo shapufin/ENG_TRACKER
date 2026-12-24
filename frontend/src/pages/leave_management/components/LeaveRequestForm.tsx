@@ -29,9 +29,13 @@ interface LeaveRequestFormProps {
 }
 
 const REQUEST_TYPE_OPTIONS = [
-  { value: "vacation" as const, label: "Vacation", dotClass: "bg-emerald-500" },
-  { value: "sick" as const, label: "Sick Leave", dotClass: "bg-rose-500" },
-  { value: "recovery_holiday" as const, label: "Recovery Holiday", dotClass: "bg-violet-500" },
+  { value: "vacation" as const, label: "Vacation", dotClass: "bg-tone-success-text" },
+  { value: "sick" as const, label: "Sick Leave", dotClass: "bg-tone-danger-text" },
+  {
+    value: "recovery_holiday" as const,
+    label: "Recovery Holiday",
+    dotClass: "bg-tone-accent-text",
+  },
 ];
 
 // fallow-ignore-next-line complexity

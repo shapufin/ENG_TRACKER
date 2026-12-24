@@ -26,13 +26,13 @@ export const buildMetricBars = (
       label: "Used",
       value: `${formatDays(usedDays)}d of ${formatDays(totalVacationDays)}d`,
       progress: totalVacationDays > 0 ? Math.min(100, (usedDays / totalVacationDays) * 100) : 0,
-      colorClass: "bg-pink-500",
+      colorClass: "bg-chart-5",
     },
     {
       label: "Pending",
       value: `${formatDays(pendingDays)}d of ${formatDays(totalVacationDays)}d`,
       progress: totalVacationDays > 0 ? Math.min(100, (pendingDays / totalVacationDays) * 100) : 0,
-      colorClass: "bg-amber-500",
+      colorClass: "bg-tone-warning-text",
     },
   ];
 };

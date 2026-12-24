@@ -312,13 +312,13 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
       <div className="bg-muted/40 border-border/60 space-y-3 border-t px-4 py-3 text-sm">
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">Request note</p>
+            <p className="text-muted-foreground text-xs font-medium">Request note</p>
             <p className="text-foreground mt-0.5 break-words">
               {showNote ? row.reason?.trim() || "No note provided." : "Note unavailable."}
             </p>
           </div>
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">
+            <p className="text-muted-foreground text-xs font-medium">
               Annual balance ({balance ? balance.year : "current"})
             </p>
             {balance ? (
@@ -332,7 +332,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             )}
           </div>
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">Submitted</p>
+            <p className="text-muted-foreground text-xs font-medium">Submitted</p>
             <p className="text-foreground mt-0.5 font-mono text-xs tabular-nums">
               {submittedStamp ? formatDateTime(submittedStamp) : "Unavailable"}
             </p>
@@ -349,7 +349,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
 
         <div className={cn("grid gap-3 sm:grid-cols-2", overlapNotice && "hidden")}>
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">
+            <p className="text-muted-foreground text-xs font-medium">
               Team overlaps ({overlaps.teamOverlaps.length})
             </p>
             {overlaps.teamOverlaps.length === 0 ? (
@@ -382,7 +382,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             )}
           </div>
           <div>
-            <p className="text-muted-foreground text-xs font-medium uppercase">
+            <p className="text-muted-foreground text-xs font-medium">
               Peer Line Manager overlaps ({overlaps.peerLmOverlaps.length})
             </p>
             {overlaps.peerLmOverlaps.length === 0 ? (
@@ -418,7 +418,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
 
         {!overlapNotice && overlaps.affectedClients.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-muted-foreground text-xs font-medium uppercase">Clients:</span>
+            <span className="text-muted-foreground text-xs font-medium">Clients:</span>
             {overlaps.affectedClients.map((client) => (
               <Badge key={client} variant="outline" className="text-xs font-normal">
                 {clientChipLabel(client)}

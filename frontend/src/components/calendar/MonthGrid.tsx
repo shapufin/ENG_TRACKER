@@ -61,10 +61,7 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
     >
       <div className={`grid shrink-0 grid-cols-7 ${calendarGridHeader}`} role="row">
         {weekDays.map((wd) => (
-          <div
-            key={wd}
-            className="text-muted-foreground py-1.5 text-center font-mono text-[10px] font-bold tracking-wider uppercase sm:text-[11px]"
-          >
+          <div key={wd} className="text-muted-foreground py-1.5 text-center text-xs font-bold">
             {wd}
           </div>
         ))}

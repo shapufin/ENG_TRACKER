@@ -310,7 +310,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                 <div className="border-primary/20 bg-primary/10 flex h-7 w-7 items-center justify-center rounded-lg border">
                   <FileText className="text-primary h-4 w-4" />
                 </div>
-                <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                <span className="text-muted-foreground text-xs font-semibold">
                   {descriptionLabel}
                 </span>
               </div>
@@ -362,7 +362,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <p className="text-muted-foreground mb-0.5 text-xs font-medium tracking-wide uppercase">
+                        <p className="text-muted-foreground mb-0.5 text-xs font-medium">
                           {field.label}
                         </p>
                         <p
@@ -388,7 +388,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
 
             {siblings && siblings.items.length > 0 && (
               <div className="border-border/80 bg-muted/40 rounded-xl border p-4">
-                <p className="text-muted-foreground mb-2.5 text-xs font-semibold tracking-wider uppercase">
+                <p className="text-muted-foreground mb-2.5 text-xs font-semibold">
                   {siblings.title}
                 </p>
                 <div className="space-y-1.5">

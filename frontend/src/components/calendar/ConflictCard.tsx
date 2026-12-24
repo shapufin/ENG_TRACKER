@@ -35,7 +35,7 @@ const getTypeColor = (type: string) => {
 };
 
 export const ConflictCard: React.FC<ConflictCardProps> = ({ conflict }) => (
-  <div className="border-line-subtle bg-surface-sunken relative overflow-hidden rounded-2xl border p-4">
+  <div className="border-line-subtle bg-surface-sunken relative overflow-hidden rounded-xl border p-4">
     <div className="absolute top-0 right-0 h-full w-[30%] bg-[radial-gradient(circle_at_center,rgba(239,68,68,0.1),transparent_70%)]" />
     <div className="relative">
       <div className="mb-3 flex items-center justify-between">

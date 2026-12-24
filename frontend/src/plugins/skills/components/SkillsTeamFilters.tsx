@@ -121,9 +121,7 @@ export const SkillsTeamFilters: React.FC<SkillsTeamFiltersProps> = ({
       {/* The gap controls stay in the Filters card at every viewport size. */}
       <GlassCard className="space-y-3 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Filters
-          </h2>
+          <h2 className="text-muted-foreground text-xs font-semibold">Filters</h2>
           <div className="flex flex-wrap items-center gap-2">
             {!isMobile && <SkillsLevelLegend />}
             {isActive && (

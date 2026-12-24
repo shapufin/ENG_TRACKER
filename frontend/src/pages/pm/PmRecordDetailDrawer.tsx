@@ -96,7 +96,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
 
             <dl className="border-border grid gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-muted-foreground text-xs uppercase">Line Manager</dt>
+                <dt className="text-muted-foreground text-xs">Line Manager</dt>
                 <dd className="mt-0.5 font-medium">
                   <Link
                     to={`/pm/line-managers/${resolved.line_manager_id}`}
@@ -108,7 +108,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
                 </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground text-xs uppercase">Relevant person</dt>
+                <dt className="text-muted-foreground text-xs">Relevant person</dt>
                 <dd className="text-foreground mt-0.5 font-medium">
                   {canOpenPerson && personMember && personTeamQuery.data ? (
                     <PmEmployeeDrawer
@@ -122,21 +122,19 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
               </div>
               {resolved.team_name && (
                 <div>
-                  <dt className="text-muted-foreground text-xs uppercase">Team</dt>
+                  <dt className="text-muted-foreground text-xs">Team</dt>
                   <dd className="text-foreground mt-0.5">{resolved.team_name}</dd>
                 </div>
               )}
               {resolved.decision_owner && (
                 <div>
-                  <dt className="text-muted-foreground text-xs uppercase">Decision owner</dt>
+                  <dt className="text-muted-foreground text-xs">Decision owner</dt>
                   <dd className="text-foreground mt-0.5">{resolved.decision_owner}</dd>
                 </div>
               )}
               {metadataEntries.map(([key, value]) => (
                 <div key={key}>
-                  <dt className="text-muted-foreground text-xs uppercase">
-                    {METADATA_LABELS[key]}
-                  </dt>
+                  <dt className="text-muted-foreground text-xs">{METADATA_LABELS[key]}</dt>
                   <dd className="text-foreground mt-0.5 font-mono text-xs tabular-nums">{value}</dd>
                 </div>
               ))}
@@ -144,9 +142,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
 
             {resolved.pm_note?.trim() && (
               <section aria-label="Note for you" className="space-y-1.5">
-                <h3 className="text-muted-foreground text-xs font-medium uppercase">
-                  Note for you
-                </h3>
+                <h3 className="text-muted-foreground text-xs font-medium">Note for you</h3>
                 <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
                   {resolved.pm_note}
                 </p>
@@ -154,9 +150,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
             )}
 
             <section aria-label="Shared summary" className="space-y-1.5">
-              <h3 className="text-muted-foreground text-xs font-medium uppercase">
-                Shared summary
-              </h3>
+              <h3 className="text-muted-foreground text-xs font-medium">Shared summary</h3>
               {resolved.shared_summary ? (
                 <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
                   {resolved.shared_summary}

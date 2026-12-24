@@ -135,7 +135,7 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
         {/* Header with title + actions */}
         <div className="border-border/70 flex flex-wrap items-start justify-between gap-3 border-b p-4">
           <div className="min-w-0">
-            <p className="text-muted-foreground text-xs tracking-wide uppercase">Skill catalog</p>
+            <p className="text-muted-foreground text-xs">Skill catalog</p>
             <h2
               className="truncate text-xl font-semibold"
               title={selectedCategoryData?.name ?? "All skills"}

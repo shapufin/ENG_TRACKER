@@ -30,9 +30,7 @@ export const ModalSection = ({
     {(title || description) && (
       <legend className="mb-1 space-y-0.5 p-0">
         {title && (
-          <span className="text-muted-foreground block font-mono text-xs font-semibold tracking-wider uppercase">
-            {title}
-          </span>
+          <span className="text-muted-foreground block text-xs font-semibold">{title}</span>
         )}
         {description && <span className="text-muted-foreground block text-sm">{description}</span>}
       </legend>

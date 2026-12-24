@@ -62,7 +62,7 @@ export const SidebarSection: React.FC<SidebarSectionProps> = ({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="text-muted-foreground/80 hover:text-foreground focus-visible:ring-ring flex h-7 w-full items-center gap-1 rounded-md px-2.5 text-xs font-semibold tracking-wider uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="text-muted-foreground/80 hover:text-foreground focus-visible:ring-ring flex h-7 w-full items-center gap-1 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         <span className="flex-1 text-left">{label}</span>
         <ChevronDown

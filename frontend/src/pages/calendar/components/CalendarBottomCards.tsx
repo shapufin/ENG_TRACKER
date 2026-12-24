@@ -65,9 +65,7 @@ const CardShell: React.FC<{
     )}
   >
     <span className="flex w-full items-center justify-between gap-2">
-      <span className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-        {label}
-      </span>
+      <span className="text-muted-foreground text-xs font-semibold">{label}</span>
       {trailing}
     </span>
     {children}

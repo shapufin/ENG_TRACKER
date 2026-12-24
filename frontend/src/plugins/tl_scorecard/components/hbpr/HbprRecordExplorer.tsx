@@ -296,9 +296,7 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
           {/* Per-kind totals would cost one request per kind; the API pages a
               single kind at a time, so only the active kind shows its server total. */}
           <GlassCard animateOnMount={false} className="hidden p-3 lg:block">
-            <p className="text-muted-foreground px-3 py-2 text-xs font-bold tracking-wider uppercase">
-              Record types
-            </p>
+            <p className="text-muted-foreground px-3 py-2 text-xs font-bold">Record types</p>
             <ul className="space-y-1.5">
               {HBPR_RECORD_RESOURCES.map((r) => {
                 const active = r.value === filters.resource;
@@ -357,7 +355,7 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
           ) : (
             <GlassCard animateOnMount={false} className="overflow-hidden p-0">
               <div className="border-line-subtle flex items-center justify-between gap-3 border-b px-5 py-3.5">
-                <h2 className="text-foreground flex items-center gap-2 text-sm font-bold tracking-wider uppercase">
+                <h2 className="text-foreground flex items-center gap-2 text-sm font-bold">
                   {cardTitle}
                   <span
                     className="bg-tone-success-text h-1.5 w-1.5 rounded-full"

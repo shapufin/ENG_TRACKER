@@ -266,7 +266,7 @@ export const PayrollRunDetailPage: React.FC = () => {
 
               {pendingLineManagers.length > 0 && (
                 <div className="mt-2 space-y-2">
-                  <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                  <p className="text-muted-foreground text-xs font-semibold">
                     Line Managers yet to finalize
                   </p>
                   <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-3">

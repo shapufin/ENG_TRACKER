@@ -42,7 +42,7 @@ export const ListViewAgenda: React.FC<ListViewAgendaProps> = ({
     <div className="space-y-4 p-3">
       {days.map(([day, dayEvents]) => (
         <section key={day}>
-          <h3 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
+          <h3 className="text-muted-foreground mb-2 text-xs font-semibold">
             {format(parseISO(day), "EEE, MMM d")}
           </h3>
           <ul className="divide-border/50 border-border/50 bg-card divide-y rounded-xl border">

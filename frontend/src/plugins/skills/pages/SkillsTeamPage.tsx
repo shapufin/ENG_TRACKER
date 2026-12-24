@@ -308,7 +308,7 @@ export const SkillsTeamPage: React.FC = () => {
     >
       {/* Eyebrow pill (mockup header) */}
       <div className="mb-1 flex items-center gap-2">
-        <span className="border-primary/20 bg-primary/10 text-foreground rounded-full border px-2.5 py-0.5 text-xs font-semibold tracking-widest uppercase">
+        <span className="border-primary/20 bg-primary/10 text-foreground rounded-full border px-2.5 py-0.5 text-xs font-semibold">
           Skills Matrix
         </span>
         <span className="text-muted-foreground text-xs font-medium">Team Competency</span>

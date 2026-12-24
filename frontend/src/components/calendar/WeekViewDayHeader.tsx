@@ -24,9 +24,7 @@ export const WeekViewDayHeader: React.FC<WeekViewDayHeaderProps> = ({ days, conf
             conflict && "border-tone-warning-border bg-tone-warning-surface/25 border-2"
           )}
         >
-          <p className="text-muted-foreground text-xs tracking-[0.3em] uppercase">
-            {format(day, "EEE")}
-          </p>
+          <p className="text-muted-foreground text-xs">{format(day, "EEE")}</p>
           <h3
             className={cn(
               "mt-1 text-lg font-semibold",
