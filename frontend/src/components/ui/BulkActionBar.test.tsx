@@ -39,7 +39,9 @@ describe("BulkActionBar surface", () => {
     expect(bar.className).not.toContain("border-l-4");
     expect(bar.parentElement?.className).toContain("fixed");
     expect(bar.parentElement?.className).toContain("bottom-5");
-    expect(bar.parentElement?.className).toContain("max-md:bottom-[calc(var(--bottom-nav-h,0px)+0.5rem)]");
+    expect(bar.parentElement?.className).toContain(
+      "max-md:bottom-[calc(var(--bottom-nav-h,0px)+0.5rem)]"
+    );
   });
 
   it("labels every action button accessibly", () => {

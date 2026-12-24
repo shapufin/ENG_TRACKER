@@ -29,7 +29,9 @@ export const useCalendarEventFilters = () => {
   }, []);
 
   const hiddenFilterCount = useMemo(
-    () => [showStandby, showVacation, showSick, showRecovery, showLeave].filter((value) => !value).length,
+    () =>
+      [showStandby, showVacation, showSick, showRecovery, showLeave].filter((value) => !value)
+        .length,
     [showStandby, showVacation, showSick, showRecovery, showLeave]
   );
 

@@ -51,7 +51,7 @@ export const MyClientsSection: React.FC<MyClientsSectionProps> = ({
     <GlassCard delay={0.07}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Building2 className="h-5 w-5" />
+          <Building2 className="h-4 w-4" />
           My Clients
         </CardTitle>
       </CardHeader>

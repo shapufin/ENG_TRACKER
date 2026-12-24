@@ -194,13 +194,7 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
                 <Icon className={`h-4 w-4 shrink-0 ${hasActiveChild ? "text-primary" : ""}`} />
               </button>
             </TooltipTrigger>
-            {!open && (
-              <TooltipContent
-                side="right"
-              >
-                {label}
-              </TooltipContent>
-            )}
+            {!open && <TooltipContent side="right">{label}</TooltipContent>}
           </Tooltip>
         </TooltipProvider>
 

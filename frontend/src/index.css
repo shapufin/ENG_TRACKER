@@ -373,10 +373,3 @@
     background-color: hsl(var(--muted-foreground) / 0.5);
   }
 }
-
-/* The bottom nav is hidden from md up but still publishes --bottom-nav-h. */
-@media (min-width: 768px) {
-  [data-sonner-toaster] {
-    --toast-nav-h: 0px;
-  }
-}

@@ -131,11 +131,7 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
               {inner}
             </Link>
           </TooltipTrigger>
-          <TooltipContent
-            side="right"
-          >
-            {collapsedLabel}
-          </TooltipContent>
+          <TooltipContent side="right">{collapsedLabel}</TooltipContent>
         </Tooltip>
       </TooltipProvider>
     </li>

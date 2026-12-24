@@ -67,7 +67,7 @@ export const SettingsPage: React.FC = () => {
         <GlassCard delay={0}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5" />
+              <User className="h-4 w-4" />
               Profile
             </CardTitle>
           </CardHeader>

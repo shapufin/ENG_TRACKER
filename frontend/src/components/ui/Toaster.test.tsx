@@ -11,7 +11,7 @@ describe("Toaster", () => {
     removeEventListener: () => undefined,
   }));
 
-  it("is a token-backed bottom-right stack that clears the bottom bars", async () => {
+  it("is a token-backed top-right stack, clear of action footers", async () => {
     render(
       <ThemeProvider>
         <Toaster />
@@ -21,13 +21,8 @@ describe("Toaster", () => {
       toast.success("Saved");
     });
     const list = (await screen.findByText("Saved")).closest("ol")!;
-    expect(list.getAttribute("data-y-position")).toBe("bottom");
+    expect(list.getAttribute("data-y-position")).toBe("top");
     expect(list.getAttribute("data-x-position")).toBe("right");
     expect(list.style.getPropertyValue("--normal-bg")).toBe("hsl(var(--popover))");
-    for (const prefix of ["--offset", "--mobile-offset"]) {
-      const bottom = list.style.getPropertyValue(`${prefix}-bottom`);
-      expect(bottom).toContain("var(--toast-nav-h, var(--bottom-nav-h");
-      expect(bottom).toContain("--bulk-bar-h");
-    }
   });
 });

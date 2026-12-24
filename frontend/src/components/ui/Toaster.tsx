@@ -2,11 +2,6 @@ import type { CSSProperties } from "react";
 import { Toaster as Sonner } from "sonner";
 import { useTheme } from "@/hooks/useTheme";
 
-// Clears the mobile bottom nav and the floating bulk bar, both published as CSS variables.
-const clearance = {
-  bottom: "calc(var(--toast-nav-h, var(--bottom-nav-h, var(--safe-area-bottom))) + var(--bulk-bar-h, 0px) + 1rem)",
-};
-
 const surface = {
   "--normal-bg": "hsl(var(--popover))",
   "--normal-text": "hsl(var(--popover-foreground))",
@@ -17,11 +12,10 @@ export function Toaster() {
   const { resolved } = useTheme();
   return (
     <Sonner
-      position="bottom-right"
+      // Top-right so a toast never covers the action footer of a drawer, dialog or sheet.
+      position="top-right"
       closeButton
       theme={resolved}
-      offset={clearance}
-      mobileOffset={clearance}
       style={surface}
       toastOptions={{
         classNames: {
