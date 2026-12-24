@@ -24,7 +24,7 @@ rely on this file + CLAUDE.md.
 ## Named direction: "Obsidian Enterprise" (+ admin lift, 2026-10-10)
 
 Deep-slate layered surfaces, muted slate dividers, single accent via the
-`primary` token — **cobalt `221 83% 53%` in light and dark** (PM_MOCKUP look,
+`primary` token — **cobalt `221 83% 53%` in light and dark** (PM*MOCKUP look,
 2026-12-23; white text 5.17:1; dark text role `--primary-text: 213 94% 68%`) —
 monospace numerics, no gradients except the primary CTA
 (`Button variant="gradient"`; the `.admin-canvas` glow tokens are now alpha 0),
@@ -32,7 +32,7 @@ no glassmorphism except `GlassCard` and modal
 backdrops. Any surface that reaches for raw palette classes
 (`slate-`/`zinc-`/`gray-`/`blue-`/`emerald-`/hex) or a second accent is
 off-direction — including anything copied from the AdminGUI mockup, which is a
-_translation source_ (see lift section), never a literal class spec.
+\_translation source* (see lift section), never a literal class spec.
 
 ## Tokens (light values re-measured 2026-12-23)
 
@@ -267,38 +267,23 @@ grep for `tabular-nums` found ~15 other hero-number spots that had
 typography app-wide is a Batch B call (visual regression risk across many
 surfaces, needs screenshot validation), not a mechanical Batch A swap.
 
-## Table header contract (2026-10-05) — OVERRIDES THE MOCKUPS
+## Table header contract (2026-10-05, look updated 2026-12-24)
 
-The table header treatment is **deliberately not the mockup's**. The mockups
-(`Time Tracker UI Project/{Admin,Employee,TL}/assets/tokens.css`) specify:
-
-```css
-table.data-table thead th {
-  padding: 0.75rem 1rem;
-  color: #94a3b8;
-  font-weight: 600;
-  border-bottom: 1px solid #1e2738;
-  background: #0c1019;
-  white-space: nowrap;
-}
-```
-
-— i.e. 12px, weight 600, muted slate, an **opaque `#0C1019` band**, and no
-`text-transform`/`letter-spacing` anywhere. That was **overridden by an explicit
-user decision (2026-10-05)**: the shadcn treatment (normal-case, body size,
-`text-foreground`, transparent header) reads better. **Do not "restore" the mockup
-values** — this note is the only reason the override survives.
+Header look and density follow `PM_MOCKUP`: 12px, weight 600, muted, `bg-muted/40`
+tint, about 36px tall, sentence case (never all caps); body text 12px. This
+replaces the 2026-10-05 shadcn override of the older mockups. The header colour is
+`muted-foreground` (not the mockup's slate-500) for AA contrast.
 
 Single source of truth: `frontend/src/components/ui/tableStyles.ts`. No `<thead>`
 may declare header typography or a header fill inline; that is how 4 tracking
 values, 3 font sizes and 5 band variants accumulated across 21 files.
 
-| Constant                                         | Use                                                                              |
-| ------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `TABLE_HEAD_ROW_CLASS`                           | header row: transparent, separated by its bottom border only                     |
-| `TABLE_HEAD_CELL_CLASS`                          | header cell: `text-foreground px-4 py-3 text-left font-medium whitespace-nowrap` |
-| `TABLE_HEAD_CELL_CHECKBOX_CLASS`                 | the selection cell: `w-10 px-4 py-3 text-left`                                   |
-| `TABLE_BODY_CELL_CLASS`, `TABLE_ROW_HOVER_CLASS` | body cell / row hover                                                            |
+| Constant                                         | Use                                              |
+| ------------------------------------------------ | ------------------------------------------------ |
+| `TABLE_HEAD_ROW_CLASS`                           | header row: light tint and bottom border         |
+| `TABLE_HEAD_CELL_CLASS`                          | header cell: 12px semibold muted, `px-4 py-2.5`  |
+| `TABLE_HEAD_CELL_CHECKBOX_CLASS`                 | the selection cell: `w-10 px-4 py-2.5 text-left` |
+| `TABLE_BODY_CELL_CLASS`, `TABLE_ROW_HOVER_CLASS` | body cell / row hover                            |
 
 Two traps, both test-pinned:
 
@@ -389,15 +374,15 @@ status"/"Recommendation" sections for what's left for a future pass.
 
 Quick reference for adjusting density or swapping shared primitives without hunting across docs:
 
-| Primitive | Source file | Current density / contract | Companion doc / gate |
-| --- | --- | --- | --- |
-| `Button` | `frontend/src/components/ui/button.tsx` | `default: h-9 px-3.5`, `sm: h-8 px-3 text-xs`, `xs: h-7 px-2.5 text-xs`, `icon: h-8 w-8`, `lg: h-10 px-6` + `control-*` token sizes | `button.test.tsx`, `control-audit.mjs` |
-| `Card` | `frontend/src/components/ui/card.tsx` | `rounded-xl border shadow-card`, `p-4 sm:p-5`, `CardTitle: text-lg`, `CardDescription: text-xs` | — |
-| `Input` / `Select` / `SearchField` | `frontend/src/components/ui/controlSurface.ts` | `--control-h` (`36px` / `h-9`), `--control-radius` (`0.5rem`), `border-control-edge` | `docs/ui-control-kit.md`, `tokens.test.ts`, `control-audit.mjs` |
-| `SegmentedSwitch` | `frontend/src/components/ui/SegmentedSwitch.tsx` | `tone: "primary" \| "ink"`, `size: "xs" \| "sm"`, `role="group"`, `aria-pressed` | `SegmentedSwitch.test.tsx` |
-| `Tabs` | `frontend/src/components/ui/tabs.tsx` | `variant: "pill" \| "underline"` (with `layoutId` indicator) | `tabs.test.tsx` |
-| `Dialog` / drawers | `frontend/src/components/ui/dialog.tsx`, `DetailDrawer.tsx` | `side="right"`, `size: "panel" (480px) \| "panel-md" (540px) \| "panel-lg" (580px)` | `dialog.test.tsx`, `modal-audit.mjs` |
-| `Table` | `frontend/src/components/ui/tableStyles.ts` | Shared header/body/action cell classes (never inline `<thead>` classes) | `docs/table-header-contract.md`, `table-header-audit.mjs` |
-| `Sidebar` & `AdminSidebar` | `frontend/src/components/layout/{Sidebar,AdminSidebar,SidebarNavLink,SidebarSection,SidebarProfileMenu}.tsx` | `244 / 68px`, flat `bg-card`, `min-h-[56px]`, full-row active pill (`bg-primary/10 ring-1`), `badgeTone` + collapsed dot | `Sidebar*.test.tsx`, `AdminSidebar.test.tsx` |
-| `StatusBadge` / tones | `frontend/src/components/ui/StatusBadge.tsx`, `tone.ts` | Semantic `toneSurfaceClass` / `toneFillClass` / `toneTextClass` (never raw hex or `dark:`) | `docs/ui-parity-workflow.md` |
-| Tokens | `frontend/src/index.css`, `frontend/tailwind.config.js` | `--primary` cobalt `221 83% 53%` (light and dark); Plus Jakarta Sans + JetBrains Mono (`font-mono tabular-nums` on KPIs) | `frontend/src/theme/tokens.test.ts` |
+| Primitive                          | Source file                                                                                                  | Current density / contract                                                                                                          | Companion doc / gate                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `Button`                           | `frontend/src/components/ui/button.tsx`                                                                      | `default: h-9 px-3.5`, `sm: h-8 px-3 text-xs`, `xs: h-7 px-2.5 text-xs`, `icon: h-8 w-8`, `lg: h-10 px-6` + `control-*` token sizes | `button.test.tsx`, `control-audit.mjs`                          |
+| `Card`                             | `frontend/src/components/ui/card.tsx`                                                                        | `rounded-xl border shadow-card`, `p-4 sm:p-5`, `CardTitle: text-lg`, `CardDescription: text-xs`                                     | —                                                               |
+| `Input` / `Select` / `SearchField` | `frontend/src/components/ui/controlSurface.ts`                                                               | `--control-h` (`36px` / `h-9`), `--control-radius` (`0.5rem`), `border-control-edge`                                                | `docs/ui-control-kit.md`, `tokens.test.ts`, `control-audit.mjs` |
+| `SegmentedSwitch`                  | `frontend/src/components/ui/SegmentedSwitch.tsx`                                                             | `tone: "primary" \| "ink"`, `size: "xs" \| "sm"`, `role="group"`, `aria-pressed`                                                    | `SegmentedSwitch.test.tsx`                                      |
+| `Tabs`                             | `frontend/src/components/ui/tabs.tsx`                                                                        | `variant: "pill" \| "underline"` (with `layoutId` indicator)                                                                        | `tabs.test.tsx`                                                 |
+| `Dialog` / drawers                 | `frontend/src/components/ui/dialog.tsx`, `DetailDrawer.tsx`                                                  | `side="right"`, `size: "panel" (480px) \| "panel-md" (540px) \| "panel-lg" (580px)`                                                 | `dialog.test.tsx`, `modal-audit.mjs`                            |
+| `Table`                            | `frontend/src/components/ui/tableStyles.ts`                                                                  | Shared header/body/action cell classes (never inline `<thead>` classes)                                                             | `docs/table-header-contract.md`, `table-header-audit.mjs`       |
+| `Sidebar` & `AdminSidebar`         | `frontend/src/components/layout/{Sidebar,AdminSidebar,SidebarNavLink,SidebarSection,SidebarProfileMenu}.tsx` | `244 / 68px`, flat `bg-card`, `min-h-[56px]`, full-row active pill (`bg-primary/10 ring-1`), `badgeTone` + collapsed dot            | `Sidebar*.test.tsx`, `AdminSidebar.test.tsx`                    |
+| `StatusBadge` / tones              | `frontend/src/components/ui/StatusBadge.tsx`, `tone.ts`                                                      | Semantic `toneSurfaceClass` / `toneFillClass` / `toneTextClass` (never raw hex or `dark:`)                                          | `docs/ui-parity-workflow.md`                                    |
+| Tokens                             | `frontend/src/index.css`, `frontend/tailwind.config.js`                                                      | `--primary` cobalt `221 83% 53%` (light and dark); Plus Jakarta Sans + JetBrains Mono (`font-mono tabular-nums` on KPIs)            | `frontend/src/theme/tokens.test.ts`                             |

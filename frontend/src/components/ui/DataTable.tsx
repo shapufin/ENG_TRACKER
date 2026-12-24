@@ -16,6 +16,7 @@ import {
   TABLE_ACTIONS_HEAD_CLASS,
   TABLE_BODY_CELL_CLASS,
   TABLE_CELL_FIT_PX_CLASS,
+  TABLE_CHECKBOX_HIT_CLASS,
   TABLE_HEAD_CELL_CHECKBOX_CLASS,
   TABLE_HEAD_CELL_CLASS,
   TABLE_HEAD_ROW_CLASS,
@@ -477,7 +478,8 @@ export const DataTable = function DataTable<TData extends RowData>({
         {enableRowSelection && (
           <td
             className={cn(
-              "w-10 px-4 py-3 text-center align-middle",
+              "w-10 px-4 py-2 text-center align-middle",
+              TABLE_CHECKBOX_HIT_CLASS,
               isChild && "border-l-primary/40 border-l-2"
             )}
           >
@@ -574,7 +576,8 @@ export const DataTable = function DataTable<TData extends RowData>({
         const checkboxCell = enableRowSelection ? (
           <td
             className={cn(
-              "w-10 px-4 py-3 text-center align-middle",
+              "w-10 px-4 py-2 text-center align-middle",
+              TABLE_CHECKBOX_HIT_CLASS,
               isExpanded && "border-l-primary/60 border-l-2"
             )}
           >
@@ -647,6 +650,9 @@ export const DataTable = function DataTable<TData extends RowData>({
     el.addEventListener("scroll", updateScrollShadows, { passive: true });
     const ro = new ResizeObserver(updateScrollShadows);
     ro.observe(el);
+    // The table can narrow (auto-hidden column) while its container keeps its size.
+    const table = el.querySelector("table");
+    if (table) ro.observe(table);
     return () => {
       el.removeEventListener("scroll", updateScrollShadows);
       ro.disconnect();
@@ -743,7 +749,7 @@ export const DataTable = function DataTable<TData extends RowData>({
               {/* `table-auto` (no `min-w-max`): every cell keeps its min-content, so
               nothing spills; the table scrolls only when that truly exceeds the
               container. Column `size` stays a width hint on the cells. */}
-              <table className="text-dense w-full">
+              <table className="w-full text-xs">
                 <thead>
                   <tr className={TABLE_HEAD_ROW_CLASS}>
                     {enableRowSelection && (
@@ -798,7 +804,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                             {header.isPlaceholder ? null : header.column.getCanSort() ? (
                               <button
                                 type="button"
-                                className="focus-visible:ring-focus flex min-h-11 items-center gap-1 rounded-sm transition-colors hover:opacity-80 focus-visible:ring-2 focus-visible:outline-hidden"
+                                className="focus-visible:ring-focus -my-1 flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:opacity-80 focus-visible:ring-2 focus-visible:outline-hidden pointer-coarse:my-0 pointer-coarse:min-h-11"
                                 onClick={header.column.getToggleSortingHandler()}
                                 aria-label={`Sort by ${header.column.id}`}
                                 title={`Sort by ${header.column.id}`}
@@ -817,7 +823,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                             ) : (
                               <div
                                 className={cn(
-                                  "flex min-h-11 items-center",
+                                  "flex items-center",
                                   header.column.id === "actions" ? "justify-end" : "justify-start"
                                 )}
                               >

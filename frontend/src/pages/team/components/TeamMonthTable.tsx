@@ -329,7 +329,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                 >
                   <div
                     className={cn(
-                      "flex min-h-11 items-center",
+                      "flex items-center pointer-coarse:min-h-11",
                       header.column.id === "actions" ? "justify-end" : "justify-start"
                     )}
                   >

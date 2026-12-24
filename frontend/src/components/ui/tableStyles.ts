@@ -6,14 +6,13 @@
  * codebase accumulated 4 tracking values, 3 font sizes and 5 band variants across
  * 21 files before `scripts/table-header-audit.mjs` existed.
  *
- * The header treatment is an explicit override of the `Time Tracker UI Project/`
- * mockups, which specify 12px/weight-600/muted-slate with an opaque #0C1019 band.
- * Recorded in DESIGN.md ("Table header contract") — read that note before
- * "restoring" the mockup values.
+ * Header look and density follow `PM_MOCKUP` (12px, semibold, muted, slate-50
+ * tint, ~36px tall, sentence case); the text stays `muted-foreground`, not the
+ * mockup's slate-500, for AA contrast. See DESIGN.md ("Table header contract").
  */
 
-/** Header row, non-sticky: transparent, separated by its bottom border only. */
-export const TABLE_HEAD_ROW_CLASS = "border-border/70 border-b";
+/** Header row, non-sticky: light tint plus its bottom border. */
+export const TABLE_HEAD_ROW_CLASS = "border-border/70 bg-muted/40 border-b";
 
 /**
  * Header cell. Left-aligned by default; an action column composes it with
@@ -22,17 +21,21 @@ export const TABLE_HEAD_ROW_CLASS = "border-border/70 border-b";
  * utilities would survive and CSS source order, not the class attribute, decides.
  */
 export const TABLE_HEAD_CELL_CLASS =
-  "text-foreground px-4 py-2.5 text-left font-medium whitespace-nowrap";
+  "text-muted-foreground px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap";
 
 /**
- * Header cell for the selection checkbox: fixed width, no typography.
- * Never use `TABLE_HEAD_CELL_CLASS` here — its padding fights `w-10` and breaks
- * `DataTable.test.tsx`'s "select-all checks every row on the current page".
+ * Touch target for a 16px table checkbox: an invisible 44px hit area on coarse
+ * pointers. Declared before the header constant that composes it. Never use
+ * `TABLE_HEAD_CELL_CLASS` on the selection cell: its padding fights `w-10`.
  */
-export const TABLE_HEAD_CELL_CHECKBOX_CLASS = "w-10 px-4 py-2.5 text-left font-medium";
+export const TABLE_CHECKBOX_HIT_CLASS =
+  "pointer-coarse:[&_[role=checkbox]]:relative pointer-coarse:[&_[role=checkbox]]:after:absolute pointer-coarse:[&_[role=checkbox]]:after:-inset-3.5";
+
+/** Header cell for the selection checkbox. */
+export const TABLE_HEAD_CELL_CHECKBOX_CLASS = `w-10 px-4 py-2.5 text-left font-medium ${TABLE_CHECKBOX_HIT_CLASS}`;
 
 /** Body cell. */
-export const TABLE_BODY_CELL_CLASS = "px-4 py-2 align-middle";
+export const TABLE_BODY_CELL_CLASS = "px-4 py-2 align-middle text-xs";
 
 /**
  * Horizontal cell gutter `DataTable` composes onto its head and body cells (never
@@ -59,7 +62,7 @@ export const TABLE_BODY_DIVIDER_CLASS = "divide-border/50 divide-y";
  * `cn("grid grid-cols-[...]", TABLE_HEAD_GRID_CLASS)`.
  */
 export const TABLE_HEAD_GRID_CLASS =
-  "border-border/70 text-foreground gap-4 border-b px-6 py-2.5 text-sm font-medium";
+  "border-border/70 bg-muted/40 text-muted-foreground gap-4 border-b px-6 py-2.5 text-xs font-semibold";
 
 /**
  * Actions column (DataTable column `id === "actions"`): right-aligned and sized
