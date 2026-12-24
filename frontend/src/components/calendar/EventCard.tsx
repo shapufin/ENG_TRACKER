@@ -84,10 +84,10 @@ export const EventCard = React.forwardRef<HTMLDivElement, EventCardProps>(
 
     const statusColor =
       event.status === "approved"
-        ? "bg-emerald-500"
+        ? "bg-emerald-600"
         : event.status === "pending"
-          ? "bg-amber-500"
-          : "bg-rose-500";
+          ? "bg-amber-600"
+          : "bg-rose-600";
 
     return (
       <div

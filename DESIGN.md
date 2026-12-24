@@ -4,8 +4,8 @@ Persistent design memory. Read before any UI work. Source of truth order:
 
 1. This file.
 2. Theme tokens (`frontend/src/components/ui/tone.ts`, `frontend/src/theme/tokens.*`, `tailwind.config`).
-3. Admin lift plan + invariants: `docs/superpowers/plans/2026-10-10-admin-visual-lift.md`,
-   CLAUDE.md Hot Invariant "Admin visual lift (2026-10-10)" (traps 1–5),
+3. Admin lift invariants: `docs/archive/CLAUDE-invariants-full.md`,
+   "Admin visual lift" (traps 1 to 5),
    `docs/ui-control-kit.md`, `docs/table-header-contract.md`.
 4. Approved mockups in `Time Tracker UI Project/extra/` (Settings, HR Reports,
    Add Skills dialog, Admin Users — structural targets, already ported) and the
@@ -82,10 +82,9 @@ off-direction — including anything copied from the AdminGUI mockup, which is a
 
 All 27 admin routes were visually lifted to the `Downloads/AdminGUI` mockup's
 density/polish. **If your checkout predates the merge, merge `main` first — do
-not rebuild these primitives.** Full spec:
-`docs/superpowers/plans/2026-10-10-admin-visual-lift.md` (findings F1–F12,
-decisions D1–D5, Page Gate G1–G5); traps (1)–(5) are pinned in CLAUDE.md's
-"Admin visual lift" Hot Invariant.
+not rebuild these primitives.** Full rule,
+including traps (1) to (5): `docs/archive/CLAUDE-invariants-full.md`,
+"Admin visual lift".
 
 | Mockup pattern                                 | Primitive                                                                                      | Notes                                                                                                                                                                                                                                                                              |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

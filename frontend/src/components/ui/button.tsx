@@ -20,7 +20,7 @@ const buttonVariants = cva(
         approve:
           "border border-tone-success-border bg-tone-success-surface text-tone-success-text shadow-2xs hover:bg-tone-success-border",
         reject:
-          "border border-tone-danger-border bg-tone-danger-surface text-tone-danger-text shadow-2xs hover:bg-tone-danger-border",
+          "border border-tone-danger-border bg-tone-danger-surface text-tone-danger-text shadow-2xs hover:bg-tone-danger-border/60",
         /** Opt-in hero CTA. Use once per surface — page header or modal submit. */
         gradient:
           "bg-linear-to-r from-primary to-primary-hover text-primary-foreground shadow-lg shadow-primary/25 hover:brightness-110",

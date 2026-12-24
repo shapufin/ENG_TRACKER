@@ -512,7 +512,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
               {showViewAll && (
                 <Link
                   to="/pm/leave"
-                  className="text-primary focus-visible:ring-primary/40 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-primary focus-visible:ring-primary/40 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
                 >
                   View all
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -522,7 +522,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                 type="button"
                 variant="outline"
                 size="icon"
-                className="h-8 w-8"
+                className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11"
                 aria-label={`Export ${requests.length} of ${totalCount} pending decisions (CSV)`}
                 disabled={requests.length === 0 || isLoading}
                 onClick={handleExportCsv}
