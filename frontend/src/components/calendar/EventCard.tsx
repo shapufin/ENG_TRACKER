@@ -131,7 +131,7 @@ export const EventCard = React.forwardRef<HTMLDivElement, EventCardProps>(
           <div className="flex min-w-0 items-center gap-1 truncate">
             <span
               className={cn(
-                "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded text-[9px] font-bold",
+                "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border border-current/40 text-[9px] font-bold",
                 styles.chip
               )}
             >

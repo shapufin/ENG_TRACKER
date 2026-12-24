@@ -54,7 +54,7 @@ const WeekEventPill = React.forwardRef<
     <div className="truncate" title={event.compactLabel}>
       {event.compactLabel}
     </div>
-    <div className="mt-0.5 text-xs opacity-70">
+    <div className="mt-0.5 text-xs">
       {event.start !== event.end
         ? `${format(parseISOToLocal(event.start), "MMM d")} → ${format(parseISOToLocal(event.end), "MMM d")}`
         : format(parseISOToLocal(event.start), "MMM d")}

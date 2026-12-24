@@ -321,6 +321,13 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     expect(contrast(text, relative(surface))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("keeps text on a solid info fill AA in both themes", () => {
+    for (const block of [lightBlock, darkBlock]) {
+      const text = relative(rgbOf(block, "--info-foreground"));
+      expect(contrast(text, relative(rgbOf(block, "--info")))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("keeps every tooltip tone AA on the ink surface in both themes", () => {
     const tip = css.slice(css.indexOf(".bg-tooltip {"));
     const scope = tip.slice(0, tip.indexOf("}"));

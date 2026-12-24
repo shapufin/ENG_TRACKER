@@ -149,7 +149,7 @@
     --border-focus: 219 45% 34%;
     --focus: 217 91% 60%;
     --info: 213 94% 68%;
-    --info-foreground: 0 0% 100%;
+    --info-foreground: 223 33% 4%;
     --shadow-card:
       inset 0 1px 0 hsl(220 40% 100% / 0.04), 0 1px 2px hsl(0 0% 0% / 0.4),
       0 1px 3px hsl(0 0% 0% / 0.3);
