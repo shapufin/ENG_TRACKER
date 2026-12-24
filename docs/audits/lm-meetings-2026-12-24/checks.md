@@ -22,12 +22,12 @@ Verdicts: `pass`, `fail` or `unresolved`. Evidence is a fresh command result, a 
 | 1.8 | LM can share and stop; no text says a PM reads an unshared 1:1 | yes | pass | 9 tests in `meetingShareCopy`, `RecordDetailDialog`, `LogMeetingDialog` failed first, then green. Click (temporary `e2e/zz-p0-click.spec.ts`, e2e DB): LM disabled reason, log-dialog copy, share PM and HBPR, stop both with confirm, record stays open; desktop and 390 px, light and dark, 4/4 |
 | 1.9 | HBPR and PM screens correct | yes | pass | 6 tests in `HbprWorkspacePage` and `PmScorecardPage` failed first. Same 4/4 click run: both alert links opened from the bell, PM and HBPR see the minutes (HBPR without the PM note), gone for both after stop, no sideways overflow, no console error except the expected signed-out refresh probe between users |
 | 1.10 | Docs updated | - | pass | Reader table, `pm_note`, 1:1 door, 1:1 alert, item 103(i), release note; `check_agent_docs.mjs` PASS |
-| 2.1 | Old meetings unchanged | - | unresolved | |
-| 2.2 | Detail tables and attendance | - | unresolved | |
-| 2.3 | Action items outlive their meetings | - | unresolved | |
-| 2.4 | Archive correct; existing archives still purgeable | - | unresolved | |
-| 2.5 | Purge handles items | - | unresolved | |
-| 2.6 | Deletion and backup proven | - | unresolved | |
+| 2.1 | Old meetings unchanged; one template meeting per day | - | unresolved | |
+| 2.2 | Detail tables and attendance; limits enforced; no new API key | - | unresolved | |
+| 2.3 | Action items outlive their meetings; delete budget 228 | - | unresolved | |
+| 2.4 | Archive correct; counts unchanged; no confidential text, notes or skip reason | - | unresolved | |
+| 2.5 | Purge removes only items closed that year; dry run agrees | - | unresolved | |
+| 2.6 | Deletion, erase and backup round trip proven; no alerts on load | - | unresolved | |
 | 2.7 | Docs updated | - | unresolved | |
 | 3.1 | Only known sections accepted | - | unresolved | |
 | 3.2 | Deadline skips weekends and holidays | - | unresolved | |
@@ -90,3 +90,9 @@ Verdicts: `pass`, `fail` or `unresolved`. Evidence is a fresh command result, a 
 Fixed. 1-5 test first (six tests failed for the expected reason, then passed); 6-7 copy and docs. Frontend: `npx vitest run` 787 files, 5392 tests passed; `tsc -b --noEmit`, eslint and prettier on changed `.ts(x)` files clean; `check_agent_docs.mjs` pass.
 
 NOT RUN for these: any Django test or server (a full backend run was already in progress; finding 6 changes one string in `notification_types.py` during it), ruff, build, browser.
+
+## CI risk: alert test without `db.sqlite3` (2026-12-24)
+
+`test_meeting_pm_note.py::test_editing_only_the_note_does_not_alert_the_hbpr` failed on a clean export when its file ran alone ("Called 0 times"). Cause: receivers are connected by `ready()` only for plugins enabled in the database at startup. It passes after other tests that connect them, so a full serial run hides it. Test defect, not an app defect. Fixed with `signals.connect()` in `setUpClass`: same export, 14 tests OK. Uncommitted.
+
+NOT RUN: full backend suite, PostgreSQL.

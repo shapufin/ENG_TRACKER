@@ -1,8 +1,8 @@
 # LM meetings refactor: progress
 
-**State (2026-12-24):** plan reviewed again and corrected with the owner's rulings. Nothing built. Branch `feat/LM-MEETINGS-REFACTOR` at db34c93e.
+**State (2026-12-24):** Phases 0 and 1 are committed on `feat/LM-MEETINGS-REFACTOR` (6d52ca70, 37692bd0), not pushed. Uncommitted: the test fix in `test_meeting_pm_note.py` and these documents. Phase 2 is planned in detail and not started.
 
-**First step to implement: 0.2** (private notes out of the meetings server CSV). Then 0.3 to 0.8 in order. The owner runs 0.1 in production at any time; it blocks only 5.7.
+**First step to implement: 2.1**, then 2.2 to 2.7 in order. No owner decision blocks Phase 2. The owner runs 0.1 in production at any time; it blocks only 5.7.
 
 **Read to resume:** this file, the current row in `plan.md`, then only the `report.md` section it names. Skip `survey.md` and the inventories. Step numbers changed on 2026-12-24; `round-1.md` does not use them.
 
@@ -18,7 +18,7 @@
 
 ## Open, not blocking the start
 
-- **N1 (before 2.7):** old free-text `notes` can be read by admins today. Default: unchanged for old rows; the new confidential block is closed to everyone but the LM. Should old notes close too?
+- **N1 (before 3.7; does not block Phase 2):** old free-text `notes` can be read by admins today. Default: unchanged for old rows; the new confidential block is closed to everyone but the LM. Should old notes close too?
 - **N2 (before 3.3):** may an LM also share squad minutes with the PM by hand? Default: no. The 22 December ruling stands: the PM reads only the "Note for your Project Manager".
 - 0.1 production counts; 4.1 mockup approval; low disk space before any test run.
 
@@ -26,11 +26,11 @@ NOT RUN: tests, builds, servers, browser checks, production queries.
 
 ## Phase 0 (2026-12-24)
 
-Steps 0.2-0.8 done, uncommitted. 0.1 (production counts) still with the owner. Evidence in `checks.md`.
+Steps 0.2-0.8 done, committed (6d52ca70). 0.1 (production counts) still with the owner. Evidence in `checks.md`.
 
 ## Phase 1 (2026-12-24)
 
-Steps 1.1-1.10 done, uncommitted. Phase 1 gate still open: full backend suite and senior review. Still release 1.5-1.9 together.
+Steps 1.1-1.10 done, committed (37692bd0). Senior review: no blocking findings (`review-p1.md`). No full backend run is recorded in `checks.md` yet; record it before the PR. Still release 1.5-1.9 together.
 
 1.8-1.10 (2026-12-24): whole vitest 787 files, 5385 tests passed; `tsc`, eslint and prettier on changed files, modal, control and surface audits, docs check and `npm run build` clean. After that run one pager noun in `SharedOneOnOnes.tsx` changed ("meetings"); its page tests (42), `tsc`, prettier and the build were rerun.
 
@@ -50,4 +50,4 @@ NOT RUN for 1.1-1.3: full backend suite, mutation run of the access rule, a back
 
 NOT RUN for 1.4-1.7: full backend suite, PostgreSQL, two real requests at once, browser.
 
-2026-12-24: review-p1 findings 1-7 fixed (details in `checks.md`). Finding 8 (delete `frontend/e2e/zz-p0-click.spec.ts`) is still open, before commit.
+2026-12-24: review-p1 findings 1-7 fixed (details in `checks.md`). Finding 8 (delete `frontend/e2e/zz-p0-click.spec.ts`) is still open.

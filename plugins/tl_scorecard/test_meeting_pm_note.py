@@ -19,6 +19,7 @@ from apps.users.models import Team, TeamMembership
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from apps.users.services.pm_assignments import assign_pm, end_pm_assignment
 from core.utils.clock_testing import pin_clock
+from plugins.tl_scorecard import signals
 from plugins.tl_scorecard.models import Meeting, MeetingAttendee, MeetingShare
 
 User = get_user_model()
@@ -43,6 +44,12 @@ def _mk(username, *roles, team=None, **links):
 
 
 class MeetingNoteTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # ready() connects these only when the dev database has the plugin enabled; CI has none.
+        signals.connect()
+
     def setUp(self):
         cache.clear()
         call_command('seed_plugin_permissions', verbosity=0)

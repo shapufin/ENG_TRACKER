@@ -86,6 +86,52 @@ Read-only, at db34c93e. Second review the same day: owner rulings applied, secti
 - **Sharing** also writes plain text to `shared_summary`, so My Records and the year archive keep working.
 - **Site Backup:** any migration changes its version check. Old archives restore only with their own code version, so take a backup before and after release. New tables need no registration: the backup dumps every model not excluded (`plugins/site_backup/services/backup.py:30-52`). A full backup therefore contains the confidential block, like any database copy.
 
+### Exact fields (Phase 2)
+
+Values come from the owner's template brief. Stored value first, label in brackets. Every choice field may be blank until filled in.
+
+**Rules for all of them**
+- New columns on `Meeting` and `MeetingAttendee` are nullable, or have both `default` and `db_default`. During a deploy the old version still inserts rows without them; `default` alone would make those inserts fail on PostgreSQL.
+- New tables use plain `models.Model` with `created_at` and `updated_at`, like `OneOnOnePlan`, not `BaseModel`: soft-delete columns are unused and add a user link to every table. Table names start with `tl_scorecard_`.
+
+| Model | Field | Type and values |
+| - | - | - |
+| `Meeting` | `template_version`, `revision` | Whole numbers, default 0 |
+| | `started_at`, `minutes_due_at`, `first_shared_at` | Date and time, nullable |
+| | `frequency` | `weekly`, `biweekly`, `monthly`; blank default |
+| | `header`, `sections`, `published_minutes` | JSON, nullable; null on old rows |
+| | limits | `unique_template_one_on_one_per_day` (organizer, counterparty, occurred_on; one_on_one) and `unique_template_squad_per_day` (organizer, team, occurred_on; team_meeting), both only where `template_version` is 1 or more |
+| `MeetingAttendee` | `role` | Add `project_manager` (Project Manager) |
+| | `attended` | Yes, no or null; null = not recorded |
+| | `absence_reason` | `leave` (Leave), `shift` (Shift or standby), `client_work` (Client work), `other` (Other); blank default |
+| `OneOnOneDetail` | `meeting` | One to one, CASCADE, `related_name='one_on_one_detail'` |
+| | `allocation_status` | `active` (Active), `idle_risk` (IDLE risk) |
+| | `pulse_workload`, `pulse_autonomy`, `pulse_motivation` | 1 to 5, nullable; validators and a database check |
+| | `standby_load` (Standby and overtime load) | `normal`, `high`, `critical` |
+| | `call_count` (approximate number of calls) | Whole number, nullable |
+| `TeamMeetingDetail` | `meeting` | One to one, CASCADE, `related_name='team_detail'` |
+| | `topic_type`, `next_topic_type` | `knowledge` (Knowledge sharing, type A), `improvement` (Improvement and engagement, type B) |
+| | `team_pulse` | 1 to 5, nullable, with database check |
+| | `next_presenter`, `next_topic` | Short text, 255. The presenter is text, not a user link |
+| `MeetingConfidential` | `meeting` | One to one, CASCADE, `related_name='confidential'` |
+| | `attrition_risk` | `low`, `medium`, `high` |
+| | `key_signals` | Text |
+| | `escalation_needed`, `escalation_topic`, `escalation_date` | Yes/no default no; short text 255; date, nullable |
+| | `revision` | Whole number, default 0 (its own, step 3.7) |
+| `MeetingActionItem` | `leader` | User, CASCADE, `related_name='meeting_action_items'` |
+| | `employee`, `owner`, `team` | SET_NULL, nullable, `related_name='+'`. Employee for a 1:1, team for a squad: checked by the API (3.8), not the database, because either link can become empty later |
+| | `opened_in`, `closed_in` | `Meeting`, SET_NULL, nullable, `related_name` `items_opened`, `items_closed` |
+| | `text`, `due_date` | Text; date, nullable |
+| | `status` | `open`, `ongoing`, `closed`; default `open` |
+| | `closed_on` | Date, nullable. Set by the server to `business_today()` on close and emptied on reopen (3.8). The yearly purge needs it, because `closed_in` is empty once the meeting is gone |
+| | `escalate`, `revision` | Yes/no default no; whole number default 0 |
+| | index | (`leader`, `status`) |
+
+**Deletion and archive**
+- The archive holds shared minutes as text (`shared_summary`), including their action items. Items and confidential blocks of a meeting that was never shared are not archived, like private notes today, and go at the purge.
+- Skips: the archive says that a reason was given, not the reason. No endpoint returns the text today, and archive readers are a wider group than the LM. Skips are never purged.
+- Erasing an employee or removing an owner empties the link; the item text stays with the LM. Erasing the LM deletes their items.
+
 ## e. Live editing
 
 | | Debounced PATCH (recommended) | WebSockets |
@@ -207,6 +253,10 @@ Read-only, at db34c93e. Second review the same day: owner rulings applied, secti
 | Year purge | Adding skips to `leader_records` would make every existing archive disagree with the live count and block its purge (`retention.py`, `_count_mismatch`) | Skips on their own sheet, uncounted (2.4) |
 | Year purge | An item tied by `CASCADE` to a purged meeting would vanish while open | `SET_NULL` (2.3, 2.5) |
 | User deletion | Attendance rows are `CASCADE` to the person, so anyone who attended a squad meeting is deactivated, not deleted | Accepted, matches WI 83; tested in 2.6 |
+| Year purge | Closed items cannot be found through `closed_in` after the meetings are deleted | Own `closed_on` date (2.3, 2.5) |
+| Year archive | Skip reasons would become readable by every archive reader | Only "Reason given" is written (2.4) |
+| Deploy | A required column without a database default breaks inserts by the version still running | Nullable or `db_default` (2.1, 2.2) |
+| Tests without a database file | Alerts are connected at startup only for plugins enabled in `db.sqlite3`; CI has none, so an alert test can depend on which test ran before it | `signals.connect()` in `setUpClass` (plan rule 6) |
 | Closed years | Meeting endpoints never check them today | New saves, start and discard use `is_year_closed` (3.5, 3.6, 3.9) |
 | Alerts | Creating a squad meeting alerts the HBPR, so "Start" would alert before anything is written, even if discarded | Template rows alert on first share (3.11) |
 | KPI | An invited but absent HBPR would count as present | Template rows need `attended`; old rows count as today (3.12) |
@@ -224,6 +274,7 @@ Read-only, at db34c93e. Second review the same day: owner rulings applied, secti
 | `test_tl_scorecard_actions.py`: attendee-note tests (287-346) and `test_meeting_attendees_list_is_ordered_and_warns_none`; `test_tl_scorecard_events.py:102-130`; `test_tl_scorecard_hbpr.py:427`; `test_hbpr_invariants.py:40,55`; `test_row_ownership_matrix.py` where it calls the route; `hbpr-governance.spec.ts:514-544` | 0.5 | The route is gone. Keep each privacy assertion on the meeting itself; the invariants test must keep walking all routes |
 | `meetingShareCopy.test.ts`, `LogMeetingDialog.test.tsx`, `RecordDetailDialog.test.tsx`, 1:1 copy only | 1.8 | The PM no longer reads a 1:1 on save |
 | `test_pm_scorecard_api.py`: `setUp` creates two 1:1s (63, 69), so add their shares there; also cases that create their own (246, 254, 268, and any of 380-553); `test_meeting_pm_note.py:137`, and 81 and 143 if they use a 1:1; `test_pm_records_export.py` if it lists a 1:1; `PmRecordDetailDrawer.test.tsx` | 1.5, 1.9 | Q1: add a share first, plus a "not shared, not visible" case |
+| `test_bulk_delete_budget.py` (224 to 228) and `kept` in `test_user_delete_blockers.py` | 2.3 | One more table that belongs to a user |
 | `test_tl_scorecard_events.py:68` | 3.4 | Any person as Manager was allowed on purpose (F8) |
 | `test_tl_scorecard_notifications.py:179` | 3.11 | A squad share now has readers to tell |
 | `test_cadence_reminders.py`, `test_one_on_one_plans.py`, `test_meeting_plans.py`, only cases with a late meeting | 3.14 | A2 |
