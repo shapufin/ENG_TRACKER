@@ -26,10 +26,10 @@ describe("ConflictsModal scroll contract", () => {
     expect(cls).not.toMatch(/(^|\s)h-\[80vh\]/);
   });
 
-  it("matches the mockup surface: rounded-3xl shell with a bar-free scroll body", () => {
+  it("matches the mockup surface: rounded-xl shell with a bar-free scroll body", () => {
     render(<ConflictsModal open onOpenChange={vi.fn()} conflicts={conflicts} />);
     const dlg = document.querySelector("[role='dialog']") as HTMLElement;
-    expect(dlg.className).toContain("sm:rounded-3xl");
+    expect(dlg.className).toContain("rounded-xl");
     const body = document.querySelector(".flex-1.overflow-y-auto") as HTMLElement;
     expect(body.className).toContain("no-scrollbar");
   });

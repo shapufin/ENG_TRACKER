@@ -32,10 +32,10 @@ export const ControlRoomAccessBulkBar: React.FC<ControlRoomAccessBulkBarProps> =
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:flex">
-        <Button variant="outline" size="sm" onClick={onClear} className="w-full sm:w-auto">
+        <Button variant="outline" size="sm" onClick={onClear} className="pointer-coarse:min-h-11 w-full sm:w-auto">
           Clear selection
         </Button>
-        <Button size="sm" onClick={onOpen} className="w-full sm:w-auto">
+        <Button size="sm" onClick={onOpen} className="pointer-coarse:min-h-11 w-full sm:w-auto">
           Bulk update
         </Button>
       </div>

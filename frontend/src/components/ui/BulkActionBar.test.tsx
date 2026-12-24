@@ -39,6 +39,7 @@ describe("BulkActionBar surface", () => {
     expect(bar.className).not.toContain("border-l-4");
     expect(bar.parentElement?.className).toContain("fixed");
     expect(bar.parentElement?.className).toContain("bottom-5");
+    expect(bar.parentElement?.className).toContain("max-md:bottom-[calc(var(--bottom-nav-h,0px)+0.5rem)]");
   });
 
   it("labels every action button accessibly", () => {
@@ -49,13 +50,14 @@ describe("BulkActionBar surface", () => {
     expect(screen.getByRole("button", { name: /clear selection/i })).toBeInTheDocument();
   });
 
-  it("keeps the animated gradient count badge (never a flat circle)", () => {
+  it("keeps the animated solid count badge", () => {
     renderBar();
     const badge = screen.getByLabelText("3 selected");
-    expect(badge.className).toContain("bg-linear-to-br");
-    expect(badge.className).toContain("from-primary");
+    expect(badge.className).toContain("bg-primary");
+    expect(badge.className).toContain("rounded-full");
+    expect(badge.className).not.toContain("bg-linear");
     // AnimatedNumber springs from 0, so only the shape of the value is stable
-    // at first paint; the pinning here is the gradient, not the digit.
+    // at first paint; the pinning here is the disc, not the digit.
     expect(badge.textContent).toMatch(/^\d+$/);
   });
 });

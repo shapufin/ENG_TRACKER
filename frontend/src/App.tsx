@@ -5,7 +5,7 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import { MaintenanceGate } from "@/components/maintenance/MaintenanceGate";
 import { PermissionProvider } from "@/context/PermissionContext";
 import { CalendarWorkspaceProvider } from "@/context/CalendarWorkspaceContext";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/Toaster";
 import { PluginProvider } from "@/context/PluginContext";
 import { PluginWidgetProvider } from "@/context/PluginWidgetContext";
 import { AppRoutes, EXPORT_ROUTE_PATH, PublicExportRoutes } from "@/components/routing/AppRoutes";
@@ -33,7 +33,7 @@ function SessionApp() {
             <PluginWidgetProvider>
               <CalendarWorkspaceProvider>
                 <div className="bg-background min-h-dvh min-h-screen">
-                  <Toaster position="top-right" richColors closeButton />
+                  <Toaster />
                   <AppRoutes />
                   <OfflineIndicator />
                   <ServiceWorkerUpdateNotice />

@@ -197,7 +197,6 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
             {!open && (
               <TooltipContent
                 side="right"
-                className="border-border bg-popover text-popover-foreground rounded-md px-2 py-1 text-xs font-medium shadow-md"
               >
                 {label}
               </TooltipContent>

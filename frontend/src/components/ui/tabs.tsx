@@ -100,21 +100,15 @@ const TabsTrigger = React.forwardRef<
       ref={ref}
       className={cn(
         isUnderline
-          ? "text-muted-foreground focus-visible:ring-focus data-[state=inactive]:hover:text-foreground data-[state=active]:text-primary relative -mb-px inline-flex h-9 shrink-0 touch-manipulation items-center justify-center rounded-none bg-transparent px-4 py-2 whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
-          : "text-muted-foreground focus-visible:ring-focus data-[state=inactive]:hover:text-foreground data-[state=active]:text-foreground inline-flex h-[var(--control-h-sm)] touch-manipulation items-center justify-center rounded-[calc(var(--control-radius)-2px)] px-3 whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+          ? "text-muted-foreground focus-visible:ring-focus data-[state=inactive]:hover:text-foreground data-[state=active]:text-primary relative -mb-px inline-flex h-9 shrink-0 touch-manipulation text-xs font-semibold pointer-coarse:min-h-11 items-center justify-center rounded-none bg-transparent px-4 py-2 whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+          : "text-muted-foreground focus-visible:ring-focus data-[state=inactive]:hover:text-foreground data-[state=active]:text-foreground inline-flex h-[var(--control-h-sm)] pointer-coarse:min-h-11 text-xs font-semibold touch-manipulation items-center justify-center rounded-[calc(var(--control-radius)-2px)] px-3 whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
         isUnderline
           ? !hasLayoutIndicator &&
               "after:bg-primary after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:opacity-0 after:transition-opacity after:duration-150 data-[state=active]:after:opacity-100 motion-reduce:after:transition-none"
           : hasLayoutIndicator
             ? "relative"
             : "data-[state=active]:bg-card data-[state=active]:shadow-card",
-        isUnderline
-          ? density === "compact"
-            ? "text-xs font-semibold"
-            : "text-sm font-medium"
-          : density === "compact"
-            ? "px-3.5 text-xs font-semibold"
-            : "px-3 text-sm font-medium",
+        !isUnderline && (density === "compact" ? "px-3.5" : "px-3"),
         className
       )}
       {...props}

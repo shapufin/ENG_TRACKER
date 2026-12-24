@@ -37,7 +37,7 @@ export function TeamGroupControl<V extends string>({
     <div
       role="group"
       aria-label="Row grouping"
-      className="border-line-subtle bg-secondary/60 inline-flex h-9 max-w-full items-center overflow-x-auto rounded-md border p-0.5"
+      className="border-line-subtle bg-secondary/60 pointer-coarse:h-auto inline-flex h-9 max-w-full items-center overflow-x-auto rounded-md border p-0.5"
     >
       <span className="text-muted-foreground hidden shrink-0 items-center gap-1 px-2 text-xs font-medium lg:inline-flex">
         <Layers className="h-3 w-3" aria-hidden="true" />
@@ -56,7 +56,7 @@ export function TeamGroupControl<V extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
             className={cn(
-              "focus-visible:border-ring focus-visible:ring-ring/20 h-7 shrink-0 cursor-pointer rounded-sm border px-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-hidden motion-reduce:transition-none sm:px-2.5",
+              "focus-visible:border-ring focus-visible:ring-ring/20 pointer-coarse:h-11 h-7 shrink-0 cursor-pointer rounded-sm border px-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-hidden motion-reduce:transition-none sm:px-2.5",
               isActive
                 ? "border-primary/30 bg-primary/10 text-primary shadow-2xs"
                 : "text-muted-foreground hover:text-foreground border-transparent"

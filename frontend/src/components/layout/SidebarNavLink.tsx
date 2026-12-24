@@ -133,7 +133,6 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
           </TooltipTrigger>
           <TooltipContent
             side="right"
-            className="border-border bg-popover text-popover-foreground rounded-md px-2 py-1 text-xs font-medium shadow-md"
           >
             {collapsedLabel}
           </TooltipContent>

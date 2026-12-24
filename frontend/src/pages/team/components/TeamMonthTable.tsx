@@ -233,7 +233,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                 type="button"
                 aria-expanded={!collapsed}
                 onClick={() => toggleSection(section, collapsed)}
-                className="hover:bg-table-hover flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2 text-left transition-colors"
+                className="hover:bg-table-hover pointer-coarse:min-h-11 flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2 text-left transition-colors"
               >
                 <span className="text-foreground flex items-center gap-2 text-xs font-semibold">
                   {collapsed ? (
@@ -279,7 +279,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                         ? `Show fewer entries in ${section.title}`
                         : `Show all ${appRows.length} entries in ${section.title}`
                     }
-                    className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors"
+                    className="text-primary hover:text-primary/80 pointer-coarse:min-h-11 cursor-pointer text-xs font-medium transition-colors"
                   >
                     {showAll ? "Show fewer entries" : `Show all ${appRows.length} entries`}
                   </button>
@@ -380,7 +380,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                       type="button"
                       aria-expanded={!collapsed}
                       onClick={() => toggleSection(section, collapsed)}
-                      className="text-foreground hover:text-primary inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold transition-colors"
+                      className="text-foreground hover:text-primary pointer-coarse:min-h-11 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold transition-colors"
                     >
                       {collapsed ? (
                         <ChevronRight className="text-muted-foreground h-3.5 w-3.5" />
@@ -520,7 +520,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                           ? `Show fewer entries in ${section.title}`
                           : `Show all ${sectionTableRows.length} entries in ${section.title}`
                       }
-                      className="text-primary hover:text-primary/80 cursor-pointer text-xs font-medium transition-colors"
+                      className="text-primary hover:text-primary/80 pointer-coarse:min-h-11 cursor-pointer text-xs font-medium transition-colors"
                     >
                       {showAll
                         ? "Show fewer entries"

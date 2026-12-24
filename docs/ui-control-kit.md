@@ -3,6 +3,12 @@
 Short, tracked summary (the detailed notes live in the local `.devin/context/03-FRONTEND-PATTERNS.md` §19).
 Fix a look in the token or the primitive, never per call site.
 
+## Shared primitives (PM mockup look)
+
+- `Badge`/`StatusBadge`: `rounded-md`, `text-xs`. `Dialog`: 12px radius. `SegmentedSwitch`: ink (dark) active option by default.
+- Toasts: mount `components/ui/Toaster` only (bottom-right, token surface, clears the bottom nav and bulk bar).
+- Touch (`pointer-coarse`): menu and select items, tabs, segmented options, bulk-bar controls and month-group toggles are 44px.
+
 ## Control kit (`frontend/src/components/ui/`)
 
 - `controlSurface.ts` is the single definition of a field: height, radius, fill, edge, text size,
