@@ -49,6 +49,7 @@ export const DYNAMIC_FIXTURES = [
   "payroll-run",
   "org-chart",
   "onboarding-document",
+  "live-meeting",
 ];
 
 // layout: "app" (AppShell, CRUserGuard-wrapped except /settings) | "admin"
@@ -724,6 +725,26 @@ export const ROUTES = [
     layout: "app",
     roles: ["tl", "tl_hr", "admin"],
     expectedHeading: "Engagement Visualization",
+    mockup: "NONE",
+    extraction: "NONE",
+  },
+  {
+    path: "/tl-scorecard/meetings/:id",
+    label: "tl-scorecard-live-meeting",
+    layout: "app",
+    roles: ["tl"],
+    expectedHeading: /.+/,
+    mockup: "NONE",
+    extraction: "NONE",
+    dynamicFixture: "live-meeting",
+    note: "no fixture resolver yet: capture tooling SKIPs it (NO FIXTURE) until one is added",
+  },
+  {
+    path: "/admin/meeting-templates",
+    label: "admin-meeting-templates",
+    layout: "admin",
+    roles: ["admin"],
+    expectedHeading: "Meeting templates",
     mockup: "NONE",
     extraction: "NONE",
   },
