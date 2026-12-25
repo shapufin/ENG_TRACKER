@@ -19,7 +19,8 @@ from apps.users.models import Team, TeamMembership
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from apps.users.services.pm_assignments import assign_pm, end_pm_assignment
 from core.utils.clock_testing import pin_clock
-from plugins.tl_scorecard.models import Meeting, MeetingAttendee
+from plugins.tl_scorecard import signals
+from plugins.tl_scorecard.models import Meeting, MeetingAttendee, MeetingShare
 
 User = get_user_model()
 MEETINGS = '/api/plugins/tl_scorecard/meetings/'
@@ -43,6 +44,12 @@ def _mk(username, *roles, team=None, **links):
 
 
 class MeetingNoteTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # ready() connects these only when the dev database has the plugin enabled; CI has none.
+        signals.connect()
+
     def setUp(self):
         cache.clear()
         call_command('seed_plugin_permissions', verbosity=0)
@@ -135,8 +142,10 @@ class MeetingNoteTests(TestCase):
         self.assertEqual(api.get(f'{PM_RECORDS}meeting/{meeting.id}/').status_code, 404)
 
     def test_one_on_one_and_manager_sync_show_the_summary_and_the_note(self):
-        self._meeting('one_on_one', counterparty=self.member)
+        meeting = self._meeting('one_on_one', counterparty=self.member)
         self._meeting('tl_sync', counterparty=self.manager)
+        self.assertEqual(self._api(self.pm).get(PM_RECORDS).data['count'], 1)  # the 1-on-1 is not shared yet
+        MeetingShare.objects.create(meeting=meeting, reader=self.pm, shared_by=self.lm, role='project_manager')
         rows = self._api(self.pm).get(PM_RECORDS).data['results']
         self.assertEqual([(row['shared_summary'], row['pm_note']) for row in rows], [(SQUAD, NOTE)] * 2)
 

@@ -304,7 +304,7 @@ export function PmScorecardRecords({
       >
         <CardHeaderBand
           title="Governance records & shared notes"
-          description="Shared summaries and notes for you only; private notes are never shown."
+          description="What your Line Managers shared with you, and their notes for you."
           actions={
             <Button
               type="button"
@@ -337,6 +337,11 @@ export function PmScorecardRecords({
             <p className="text-foreground text-sm font-medium">
               No governance records match the active filters.
             </p>
+            {typeFilter === "meeting" && statusFilter === "one_on_one" && (
+              <p className="text-muted-foreground text-sm">
+                A 1-on-1 appears here when the Line Manager shares it with you.
+              </p>
+            )}
             {activeFilterParts.length > 0 && (
               <Button type="button" size="sm" variant="outline" onClick={onClearFilters}>
                 Clear filters

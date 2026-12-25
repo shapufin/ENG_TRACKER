@@ -1,8 +1,12 @@
+import type { SharedMinutes } from "@/types/meetingMinutes";
+
 export interface MyOneOnOne {
   id: number;
   occurred_on: string;
   with_name: string;
   summary: string;
+  /** The summary in parts; null for a meeting logged with the old form. */
+  minutes?: SharedMinutes | null;
 }
 
 /** A squad meeting summary shared with the members of that squad. */
@@ -12,6 +16,7 @@ export interface MyTeamMeeting {
   with_name: string;
   team_name: string;
   summary: string;
+  minutes?: SharedMinutes | null;
 }
 
 /** A Manager meeting summary (the counterparty is a Manager). */

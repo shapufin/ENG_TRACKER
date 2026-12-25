@@ -11,11 +11,13 @@ from openpyxl import load_workbook
 from apps.users.models import HbprAlbanianTlAssignment
 from plugins.engagement.models import TLApprovalMetric
 from plugins.tl_scorecard.models import (
-    EPRCycle, EPRStageRecord, HbprGovernanceEvidence, IdleFlag, ScorecardMonthSnapshot,
+    EPRCycle, EPRStageRecord, HbprGovernanceEvidence, IdleFlag, Meeting, MeetingConfidential,
+    MeetingPlanSkip, OneOnOneSkip, ScorecardMonthSnapshot,
 )
 from plugins.year_close.services import archive_sets  # noqa: F401  bind before any patch
 from plugins.year_close.services.closer import close_year
 from plugins.year_close.services.readiness import check_year_readiness
+from plugins.year_close.services.retention import live_count
 from plugins.year_close.test_year_close import YearCloseFixture
 
 
@@ -91,6 +93,90 @@ class ArchiveSetsTests(YearCloseFixture):
             self.assertEqual(snapshot.status, 'ready', snapshot.readiness)
             with self._company(snapshot) as archive:
                 self.assertNotIn('scorecard/epr.xlsx', archive.namelist())
+
+
+class MeetingArchiveTests(YearCloseFixture):
+    """Meetings and skipped meetings in the leader history (LM meetings refactor 2.4)."""
+
+    def setUp(self):
+        super().setUp()
+        self.other = User.objects.create_user(username='yc_other_lm', password='x')
+        IdleFlag.objects.create(
+            employee=self.member, flagged_by=self.tl, flagged_on=date(self.year, 5, 5))
+        squad = Meeting.objects.create(
+            meeting_type='team_meeting', organizer=self.tl, team=self.team,
+            occurred_on=date(self.year, 4, 1), notes='private-notes-marker', shared_summary='squad minutes')
+        one_on_one = Meeting.objects.create(
+            meeting_type='one_on_one', organizer=self.tl, counterparty=self.member,
+            occurred_on=date(self.year, 4, 2), notes='private-notes-marker', template_version=1)
+        MeetingConfidential.objects.create(meeting=one_on_one, key_signals='confidential-marker')
+        MeetingConfidential.objects.create(meeting=squad, escalation_topic='confidential-marker')
+        OneOnOneSkip.objects.create(
+            leader=self.tl, employee=self.member, slot_date=date(self.year, 6, 1),
+            reason='skip-reason-marker')
+        MeetingPlanSkip.objects.create(
+            leader=self.tl, meeting_type='team_meeting', team=self.team,
+            slot_date=date(self.year, 6, 2), reason='')
+        OneOnOneSkip.objects.create(
+            leader=self.other, employee=self.member, slot_date=date(self.year, 6, 3),
+            reason='skip-reason-marker')
+        OneOnOneSkip.objects.create(
+            leader=self.tl, employee=self.member, slot_date=date(self.year + 1, 1, 5),
+            reason='skip-reason-marker')
+
+    def _leaders(self, leader_id=None):
+        data, counts = archive_sets.leaders_workbook(self.year, leader_id)
+        workbook = load_workbook(io.BytesIO(data))
+        return {ws.title: [list(row) for row in ws.iter_rows(values_only=True)]
+                for ws in workbook.worksheets}, counts
+
+    def test_meeting_rows_carry_the_label_and_the_team(self):
+        sheets, _ = self._leaders(self.tl.id)
+        header, *rows = sheets['Leader records']
+        self.assertEqual(header[-1], 'Team')
+        teams = {row[0]: row[-1] or '' for row in rows}
+        self.assertEqual(teams, {
+            'Idle flag': '', 'Meeting (1-on-1)': '', 'Meeting (Squad meeting)': self.team.name})
+
+    def test_skipped_meetings_sheet_says_only_that_a_reason_was_given(self):
+        sheets, _ = self._leaders()
+        header, *rows = sheets['Skipped meetings']
+        self.assertEqual(header, ['Type', 'Line Manager', 'With', 'Date', 'Reason given'])
+        tl, other = archive_sets._name(self.tl), archive_sets._name(self.other)
+        member = archive_sets._name(self.member)
+        self.assertEqual(sorted(rows, key=lambda row: row[3]), [
+            ['1-on-1', tl, member, f'{self.year}-06-01', 'Yes'],
+            ['Squad meeting', tl, self.team.name, f'{self.year}-06-02', 'No'],
+            ['1-on-1', other, member, f'{self.year}-06-03', 'Yes'],
+        ])
+
+    def test_one_leaders_export_has_only_their_skips(self):
+        sheets, _ = self._leaders(self.other.id)
+        self.assertEqual([row[3] for row in sheets['Skipped meetings'][1:]], [f'{self.year}-06-03'])
+
+    def test_skips_are_not_counted(self):
+        _, counts = self._leaders()
+        self.assertEqual(
+            set(counts),
+            {'scorecard_months', 'engagement_months', 'governance_evidence', 'leader_records'})
+        self.assertEqual(counts['leader_records'], 3)
+        self.assertEqual(counts['leader_records'], live_count(self.year, 'leader_records'))
+
+    def test_minutes_longer_than_a_cell_go_on_in_the_next_row(self):
+        # The purge deletes the original, so nothing may be cut in silence.
+        text = 'start ' + 'x' * (2 * archive_sets.CELL_LIMIT) + ' end'
+        Meeting.objects.filter(shared_summary='squad minutes').update(shared_summary=text)
+        sheets, counts = self._leaders(self.tl.id)
+        rows = [row for row in sheets['Leader records'][1:] if row[0].startswith('Meeting (Squad')]
+        self.assertEqual(''.join(row[5] for row in rows), text)
+        self.assertEqual([row[0].endswith('continued') for row in rows], [False, True, True])
+        self.assertEqual(len({(row[1], row[3], row[6]) for row in rows}), 1)
+        self.assertEqual(counts['leader_records'], 3)
+
+    def test_private_text_is_nowhere_in_the_workbook(self):
+        sheets, _ = self._leaders()
+        for marker in ('private-notes-marker', 'confidential-marker', 'skip-reason-marker'):
+            self.assertNotIn(marker, str(sheets))
 
 
 class DecemberRuleTests(YearCloseFixture):

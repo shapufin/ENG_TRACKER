@@ -117,7 +117,7 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
       />
       {(hasCompliance || hasOnboarding) && (
         <PrintSeriesFigure
-          title="1:1 compliance"
+          title="1-on-1 compliance"
           data={monthly}
           category="month"
           formatCategory={formatMonthTick}
@@ -128,16 +128,16 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
           ]}
           series={[
             ...(hasCompliance
-              ? [{ key: "one_on_one_compliance_pct", label: "1:1 compliance (%)", color: 1 }]
+              ? [{ key: "one_on_one_compliance_pct", label: "1-on-1 compliance (%)", color: 1 }]
               : []),
             ...(hasOnboarding
-              ? [{ key: "onboarding_pct", label: "Onboarding 1:1s (%)", color: 2 }]
+              ? [{ key: "onboarding_pct", label: "Onboarding 1-on-1s (%)", color: 2 }]
               : []),
           ]}
         />
       )}
       <PrintSeriesFigure
-        title="Meeting notes within 24 hours"
+        title="Minutes within 24 working-day hours"
         data={monthly}
         category="month"
         formatCategory={formatMonthTick}
@@ -145,7 +145,7 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
         series={[
           {
             key: "team_meeting_notes_within_24h",
-            label: "Within 24h",
+            label: "Within 24 working-day hours",
             color: 2,
             bar: true,
             stack: "notes",

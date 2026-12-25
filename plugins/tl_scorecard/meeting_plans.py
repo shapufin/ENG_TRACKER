@@ -19,7 +19,8 @@ from core.utils.cadence import next_due_slot, schedule_errors
 from core.utils.timezone_local import business_today
 
 from .models import Meeting, MeetingPlan, MeetingPlanSkip
-from .one_on_one import LOOKAHEAD_DAYS, Slot, _expand, cadence_label
+from .names import display_name
+from .one_on_one import LOOKAHEAD_DAYS, MAX_SKIP_ALL, Slot, _expand, cadence_label
 
 
 def _key(row):
@@ -54,20 +55,30 @@ def usable(plans) -> list:
     ]
 
 
+def check_own_team(leader, team) -> None:
+    """A squad meeting is held for an active team the leader belongs to or leads."""
+    if team is None or (leader.id, team.id) not in _leader_teams({leader.id}):
+        raise ValidationError({'team': 'Choose one of your own active teams.'})
+
+
+def check_manager(leader, counterparty) -> None:
+    """A Manager meeting is held with an active Manager other than the leader."""
+    if (
+        counterparty is None or counterparty.id == leader.id or not counterparty.is_active
+        or counterparty.id not in italian_tl_user_ids(among={counterparty.id})
+    ):
+        raise ValidationError({'counterparty': 'Choose an active Manager.'})
+
+
 def set_plan(leader, *, meeting_type, team=None, counterparty=None, cadence, day_of_week, nth_week, effective_from=None):
     """Create or replace a Line Manager's plan for one squad or one Manager."""
     if leader.id not in albanian_tl_user_ids(among={leader.id}, include_linked=True):
         raise ValidationError({'non_field_errors': 'Only a Line Manager can plan these meetings.'})
     if meeting_type == 'team_meeting':
-        if team is None or (leader.id, team.id) not in _leader_teams({leader.id}):
-            raise ValidationError({'team': 'Choose one of your own active teams.'})
+        check_own_team(leader, team)
         target = {'team': team}
     elif meeting_type == 'tl_sync':
-        if (
-            counterparty is None or counterparty.id == leader.id or not counterparty.is_active
-            or counterparty.id not in italian_tl_user_ids(among={counterparty.id})
-        ):
-            raise ValidationError({'counterparty': 'Choose an active Manager.'})
+        check_manager(leader, counterparty)
         target = {'counterparty': counterparty}
     else:
         raise ValidationError({'meeting_type': 'Choose a squad meeting or a Manager meeting.'})
@@ -160,8 +171,14 @@ def skip_slot(plan, *, reason, today=None) -> MeetingPlanSkip:
     )
 
 
-def _name(user):
-    return user.get_full_name() or user.username
+@transaction.atomic
+def skip_all_due(plan, *, reason, today=None) -> list:
+    """Skip every slot that is due or overdue with one reason, one record per slot, or none."""
+    today = today or business_today()
+    skips = [skip_slot(plan, reason=reason, today=today)]
+    while len(skips) < MAX_SKIP_ALL and next_slots([plan], today=today)[plan.id].due_on <= today:
+        skips.append(skip_slot(plan, reason=reason, today=today))
+    return skips
 
 
 def plan_payloads(leader, *, today=None) -> list:
@@ -177,7 +194,7 @@ def plan_payloads(leader, *, today=None) -> list:
             'meeting_type': plan.meeting_type,
             'team': plan.team_id,
             'counterparty': plan.counterparty_id,
-            'with_name': plan.team.name if plan.team_id else _name(plan.counterparty),
+            'with_name': plan.team.name if plan.team_id else display_name(plan.counterparty),
             'cadence': plan.cadence,
             'cadence_day_of_week': plan.cadence_day_of_week,
             'cadence_nth_week': plan.cadence_nth_week,

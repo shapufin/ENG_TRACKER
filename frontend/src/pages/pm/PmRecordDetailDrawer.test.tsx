@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { sharedMinutes } from "@/components/meetings/testMinutes";
 import { PmRecordDetailDrawer } from "./PmRecordDetailDrawer";
 import { pmScorecardService, type PmGovernanceRecord } from "@/services/pmScorecardService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
@@ -70,8 +71,10 @@ const teamWithMember = {
   ],
 };
 
-const renderDrawer = (record: PmGovernanceRecord | null = personRecord) => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const renderDrawer = (
+  record: PmGovernanceRecord | null = personRecord,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) => {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -160,7 +163,49 @@ describe("PmRecordDetailDrawer person link", () => {
     expect(screen.getByText("Summary restricted or unavailable")).toBeInTheDocument();
   });
 
-  it("explains that a squad summary is never shared with PMs", async () => {
+  it("drops the loaded copy when the record is no longer available", async () => {
+    vi.mocked(pmScorecardService.getRecordDetail).mockRejectedValue({
+      response: { status: 404 },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderDrawer({ ...personRecord, pm_note: "Context." }, client);
+
+    expect(
+      await screen.findByText("This record is no longer available to you")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Weekly sync notes.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Context.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing the latest loaded summary/)).not.toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["pm", "scorecard", "records"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["pm", "scorecard", "overview"] });
+  });
+
+  it("keeps the loaded copy when the refresh fails for another reason", async () => {
+    vi.mocked(pmScorecardService.getRecordDetail).mockRejectedValue({
+      response: { status: 500 },
+    });
+    renderDrawer();
+
+    expect(await screen.findByText(/Showing the latest loaded summary/)).toBeInTheDocument();
+    expect(screen.getByText("Weekly sync notes.")).toBeInTheDocument();
+  });
+
+  it("shows the parts of new minutes with a PDF, and no word about private notes", async () => {
+    const [item] = sharedMinutes().action_items;
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue({
+      ...personRecord,
+      minutes: sharedMinutes({ action_items: [{ ...item, escalate: true }] }),
+    });
+    renderDrawer();
+    expect(await screen.findByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
+    expect(screen.getByText("For PM/HBPR")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /PDF/ })).toBeEnabled();
+    expect(screen.queryByText("Weekly sync notes.")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/private/i);
+  });
+
+  it("explains that the squad minutes were not shared with this PM", async () => {
     const record = {
       ...personRecord,
       subtype: "team_meeting",
@@ -172,7 +217,7 @@ describe("PmRecordDetailDrawer person link", () => {
 
     expect(await screen.findByText("Squad context.")).toBeInTheDocument();
     expect(
-      screen.getByText("The squad summary is not shared with Project Managers.")
+      screen.getByText("The Line Manager has not shared the squad minutes with you.")
     ).toBeInTheDocument();
     expect(screen.queryByText("Summary restricted or unavailable")).not.toBeInTheDocument();
   });

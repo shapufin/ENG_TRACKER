@@ -3,18 +3,23 @@
 from datetime import date
 
 from django.contrib.auth.models import User
-from django.db import IntegrityError
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from core.mixins.permissions import PluginPermissionMixin
 
 
 from ..csv_export import CsvExportMixin
+from ..meeting_access import can_read_shared_meeting, covers_meeting
+from ..meeting_live import discard_error
+from ..meeting_plans import check_manager, check_own_team
+from ..names import display_name
 from ..scope import scoreable_member_ids
 from ..models import (
     Absence,
@@ -22,7 +27,7 @@ from ..models import (
     IdleFlag,
     IdleStatusUpdate,
     Meeting,
-    MeetingAttendee,
+    MeetingShare,
     ReviewDelivery,
     ScorecardMonthSnapshot,
 )
@@ -31,7 +36,6 @@ from ..serializers import (
     EngagementSurveyResponseSerializer,
     IdleFlagSerializer,
     IdleStatusUpdateSerializer,
-    MeetingAttendeeSerializer,
     MeetingSerializer,
     ReviewDeliverySerializer,
 )
@@ -40,12 +44,19 @@ from core.mixins.viewer_scope import HbprScopedQuerysetMixin
 from core.utils.timezone_local import business_today
 
 
+class TemplateMeetingConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = 'This meeting is edited on its own page, not here.'
+    default_code = 'template_meeting'
+
+
 class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):
     """1-on-1s, Manager syncs, and team meetings — a TL only ever manages
     their own (organizer=request.user); staff see everything."""
     plugin_name = 'tl_scorecard'
     serializer_class = MeetingSerializer
     csv_filename = 'meetings'
+    csv_exclude = ('notes', 'template_version')
 
     hbpr_leader_field = 'organizer'
     hbpr_member_field = 'counterparty'
@@ -61,24 +72,42 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
     private_search_fields = ('notes', 'pm_note')
 
     def base_queryset(self):
-        return Meeting.objects.select_related(
-            'organizer', 'counterparty', 'recorded_by',
+        meetings = Meeting.objects.select_related(
+            'organizer', 'counterparty', 'recorded_by', 'team',
         ).prefetch_related('attendees__user')
+        if self.action == 'list':
+            # Large texts that MeetingSerializer never reads.
+            meetings = meetings.defer('header', 'sections', 'published_minutes', 'partner_summary')
+        return meetings
 
     def own_q(self, user):
         return Q(organizer=user)
+
+    def get_object(self):
+        meeting = super().get_object()
+        # These writes know nothing of the revision, so they would overwrite live text.
+        if meeting.template_version and self.action in ('update', 'partial_update', 'share', 'destroy'):
+            raise TemplateMeetingConflict()
+        return meeting
 
     def perform_create(self, serializer):
         meeting_type = serializer.validated_data.get('meeting_type')
         counterparty = serializer.validated_data.get('counterparty')
         team = serializer.validated_data.get('team')
         if meeting_type in ('one_on_one', 'tl_sync') and counterparty is None:
-            raise ValidationError({'counterparty': 'Required for one-on-one and TL-sync meetings.'})
+            raise ValidationError({'counterparty': 'Required for 1-on-1 and TL-sync meetings.'})
         if meeting_type == 'team_meeting' and team is None:
             raise ValidationError({'team': 'Required for team meetings.'})
-        if (meeting_type == 'one_on_one' and not is_staff_user(self.request.user)
-                and counterparty.id not in scoreable_member_ids(self.request.user)):
-            raise ValidationError({'counterparty': 'You can only hold one-on-ones with your own team members.'})
+        if not is_staff_user(self.request.user):
+            if meeting_type == 'one_on_one' and counterparty.id not in scoreable_member_ids(self.request.user):
+                raise ValidationError({'counterparty': 'You can only hold 1-on-1s with your own team members.'})
+            try:
+                if meeting_type == 'tl_sync':
+                    check_manager(self.request.user, counterparty)
+                elif meeting_type == 'team_meeting':
+                    check_own_team(self.request.user, team)
+            except DjangoValidationError as exc:
+                raise ValidationError(exc.message_dict) from exc
         extra = {}
         if meeting_type == 'team_meeting' and (serializer.validated_data.get('notes') or '').strip():
             extra['notes_published_at'] = timezone.now()
@@ -97,6 +126,15 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
             extra['notes_published_at'] = timezone.now()
         serializer.save(**extra)
 
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        meeting = self._locked(self.get_object())
+        error = discard_error(meeting)
+        if error:
+            return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
+        meeting.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     @action(detail=True, methods=['post'])
     def share(self, request, pk=None):
         """Publish a summary for the other side: the employee, the Manager or the squad.
@@ -112,54 +150,108 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
         return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
 
+    # --- Sharing minutes by hand: a 1-on-1 with the PM or HBPR, a squad meeting with the PM ---
+
+    def _own_shareable(self):
+        meeting = self.get_object()
+        # `get_object` lets staff through; only the Line Manager who held it may share.
+        if meeting.organizer_id != self.request.user.id:
+            raise PermissionDenied('Only the Line Manager who held this meeting can share it.')
+        if meeting.meeting_type not in ('one_on_one', 'team_meeting'):
+            raise ValidationError({'role': 'A Manager meeting is not shared this way.'})
+        return meeting
+
+    @staticmethod
+    def _locked(meeting):
+        """The current row, held until the transaction ends: shares of one meeting queue up here."""
+        locked = Meeting.objects.select_for_update().filter(pk=meeting.pk).first()
+        if locked is None:
+            raise NotFound()
+        return locked
+
+    def _requested_role(self):
+        role = self.request.data.get('role')
+        if role not in [code for code, _label in MeetingShare.ROLE_CHOICES]:
+            raise ValidationError({'role': "Use 'project_manager' or 'hbpr'."})
+        return role
+
+    @staticmethod
+    def _paired_reader(meeting, role):
+        """Who could read this meeting as ``role`` if it were shared today, or None."""
+        from apps.users.services.hbpr_scope import hbpr_user_ids_for
+        from apps.users.services.pm_scope import current_pm_id
+
+        if role == 'project_manager':
+            user_id = current_pm_id(meeting.organizer)
+        elif meeting.counterparty_id:
+            user_id = next(iter(hbpr_user_ids_for(meeting.counterparty, meeting.organizer_id)), None)
+        else:
+            user_id = None  # a squad meeting too: its HBPR reads the shared minutes anyway
+        reader = User.objects.filter(pk=user_id).first() if user_id else None
+        # A pairing outlives a team change. A share they cannot open would only wait
+        # there and open by itself later.
+        return reader if reader and covers_meeting(reader, meeting, role) else None
+
+    def _readers_response(self, meeting):
+        readers = {}
+        for role, _label in MeetingShare.ROLE_CHOICES:
+            reader = self._paired_reader(meeting, role)
+            if reader is None:
+                readers[role] = None
+                continue
+            share = MeetingShare.objects.filter(
+                meeting=meeting, role=role, reader=reader, stopped_at__isnull=True).first()
+            readable = share is not None and can_read_shared_meeting(reader, meeting)
+            readers[role] = {
+                'name': display_name(reader),
+                'shared_at': share.shared_at if readable else None,
+            }
+        return Response(readers)
+
+    @action(detail=True, methods=['get'], pagination_class=None)
+    def readers(self, request, pk=None):
+        return self._readers_response(self._own_shareable())
+
+    @action(detail=True, methods=['post'], url_path='share-with')
+    def share_with(self, request, pk=None):
+        meeting = self._own_shareable()
+        role = self._requested_role()
+        with transaction.atomic():
+            meeting = self._locked(meeting)
+            if meeting.meeting_type == 'one_on_one' and meeting.counterparty_id is None:
+                raise ValidationError({'role': 'This meeting has no employee.'})
+            if meeting.shared_at is None:
+                first = 'employee' if meeting.meeting_type == 'one_on_one' else 'squad'
+                return Response(
+                    {'detail': f'Share the summary with the {first} first.'}, status=status.HTTP_409_CONFLICT)
+            reader = self._paired_reader(meeting, role)
+            if reader is None:
+                raise ValidationError({'role': 'Nobody can receive this meeting in that role today.'})
+            active = MeetingShare.objects.filter(meeting=meeting, role=role, stopped_at__isnull=True)
+            active.exclude(reader=reader).update(stopped_at=timezone.now())
+            if not active.exists():
+                MeetingShare.objects.create(
+                    meeting=meeting, reader=reader, shared_by=request.user, role=role)
+        return self._readers_response(meeting)
+
+    @action(detail=True, methods=['post'], url_path='stop-sharing')
+    def stop_sharing(self, request, pk=None):
+        meeting = self._own_shareable()
+        role = self._requested_role()
+        with transaction.atomic():
+            meeting = self._locked(meeting)
+            MeetingShare.objects.filter(
+                meeting=meeting, role=role, stopped_at__isnull=True,
+            ).update(stopped_at=timezone.now())
+        return self._readers_response(meeting)
+
     @action(detail=False, methods=['get'], url_path='project-manager', pagination_class=None)
     def project_manager(self, request):
         """Who reads the caller's notes for their Project Manager, or null when unpaired."""
         from apps.users.services.pm_scope import current_pm_id
 
         pm = User.objects.filter(pk=current_pm_id(request.user)).first()
-        return Response({'name': (pm.get_full_name() or pm.username) if pm else None})
-
-
-class MeetingAttendeeViewSet(HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):
-    """Attendee roles (member/hrbp/observer) for a Meeting — write access is
-    scoped through the meeting's own organizer, same as MeetingViewSet."""
-    plugin_name = 'tl_scorecard'
-    serializer_class = MeetingAttendeeSerializer
-
-    hbpr_leader_field = 'meeting__organizer'
-    hbpr_member_field = 'meeting__counterparty'
-    hbpr_member_nullable = True
-    # An attendee row of a one-on-one is a side door to the meeting itself.
-    hbpr_exclude = ~Q(meeting__meeting_type='one_on_one')
-
-    def base_queryset(self):
-        return MeetingAttendee.objects.select_related('meeting', 'user').order_by('-id')
-
-    def own_q(self, user):
-        return Q(meeting__organizer=user)
-
-    def perform_create(self, serializer):
-        meeting = serializer.validated_data['meeting']
-        if not is_staff_user(self.request.user) and meeting.organizer_id != self.request.user.id:
-            raise PermissionDenied("You can only manage attendees on meetings you organize.")
-        serializer.save()
-
-    def perform_update(self, serializer):
-        meeting = serializer.validated_data.get('meeting')
-        if meeting and not is_staff_user(self.request.user) and meeting.organizer_id != self.request.user.id:
-            raise PermissionDenied("You can only manage attendees on meetings you organize.")
-        serializer.save()
-
-    @action(detail=True, methods=['post'])
-    def notes(self, request, pk=None):
-        """The attendee's own private notes on a meeting they attended."""
-        attendee = self.get_object()
-        if attendee.user_id != request.user.id:
-            raise PermissionDenied('You can only write your own attendance notes.')
-        attendee.notes = (request.data.get('notes') or '').strip()
-        attendee.save(update_fields=['notes'])
-        return Response(self.get_serializer(attendee).data)
+        return Response({'name': display_name(pm)})
 
 
 class IdleFlagViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):
@@ -217,7 +309,7 @@ class IdleFlagViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionM
 
 class IdleStatusUpdateViewSet(HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):
     """Weekly status log entries for an IdleFlag — write access scoped
-    through the flag's own flagged_by, same pattern as MeetingAttendee."""
+    through the flag's own flagged_by, same pattern as the parent record."""
     plugin_name = 'tl_scorecard'
     serializer_class = IdleStatusUpdateSerializer
 

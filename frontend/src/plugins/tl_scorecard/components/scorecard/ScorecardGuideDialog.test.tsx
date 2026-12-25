@@ -33,6 +33,13 @@ describe("ScorecardGuideDialog", () => {
       )
     ).toBeInTheDocument();
 
+    expect(screen.getByRole("heading", { name: "Squad meetings" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Minutes within 24 working-day hours. Counted from the start of the meeting; weekends and public holidays do not count. Older meetings keep the earlier rule."
+      )
+    ).toBeInTheDocument();
+
     expect(screen.getByRole("heading", { name: "Overtime" })).toBeInTheDocument();
     expect(
       screen.getByText(

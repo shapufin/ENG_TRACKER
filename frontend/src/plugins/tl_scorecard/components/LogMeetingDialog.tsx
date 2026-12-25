@@ -19,6 +19,7 @@ import { userService } from "@/services/userService";
 import type { Meeting, MeetingKind } from "../types/tlScorecard";
 import { tlScorecardService } from "../services/tlScorecardService";
 import { OptionSelect, type SelectOption } from "./MemberSelectField";
+import { loadTeamMemberOptions } from "./useTeamMemberOptions";
 
 type MeetingType = MeetingKind;
 
@@ -38,13 +39,10 @@ interface LogMeetingDialogProps {
   /** In edit mode type, counterparty and team are fixed; `onCreate` receives the edited values. */
   mode?: "create" | "edit";
   initial?: Meeting;
-  /** Create mode: start from a planned slot (1-on-1, squad or Manager meeting) on a date. */
-  prefill?: {
-    meetingType?: MeetingType;
-    counterparty?: number;
-    team?: number;
-    occurredOn?: string;
-  };
+  /** Create mode: the person and date of a planned slot. */
+  prefill?: { counterparty?: number; occurredOn?: string };
+  /** Create mode for who holds live meetings: 1-on-1s and squad meetings have their own page. */
+  managerOnly?: boolean;
 }
 
 const todayIso = () => currentBusinessDateISO();
@@ -56,17 +54,18 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
   mode = "create",
   initial,
   prefill,
+  managerOnly = false,
 }) => {
   const isEdit = mode === "edit";
   const { user } = useAuth();
   const [meetingType, setMeetingType] = useState<MeetingType>(
-    initial?.meeting_type ?? prefill?.meetingType ?? "one_on_one"
+    initial?.meeting_type ?? (managerOnly ? "tl_sync" : "one_on_one")
   );
   const [counterpartyId, setCounterpartyId] = useState<number | null>(
     initial?.counterparty ?? prefill?.counterparty ?? null
   );
   const [teamId, setTeamId] = useState<number | null>(
-    initial?.team ?? prefill?.team ?? user?.teams?.[0]?.id ?? null
+    initial?.team ?? user?.teams?.[0]?.id ?? null
   );
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -120,11 +119,7 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
     let cancelled = false;
     const load: Promise<SelectOption[]> =
       meetingType === "one_on_one"
-        ? userService
-            .getMyTeamMembers({ excludeLeaders: true })
-            .then((profiles) =>
-              profiles.map((p) => ({ id: p.user.id, label: p.user.full_name || p.user.username }))
-            )
+        ? loadTeamMemberOptions()
         : userService
             .getItalianTeamLeaders()
             .then((leaders) =>
@@ -185,8 +180,12 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isEdit ? "Edit meeting" : "Log a meeting"}
-      description="Logs a 1-on-1 (individual meeting), Manager meeting or squad meeting — private notes stay visible only to you and staff."
+      title={isEdit ? "Edit meeting" : managerOnly ? "Log a Manager meeting" : "Log a meeting"}
+      description={
+        managerOnly
+          ? "Private notes stay visible only to you and staff."
+          : "Logs a 1-on-1 (individual meeting), Manager meeting or squad meeting — private notes stay visible only to you and staff."
+      }
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
       submitLabel={isEdit ? "Save changes" : "Log meeting"}
@@ -208,32 +207,34 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
           />
         ) : (
           <>
-            <div className="space-y-2">
-              <FieldLabel htmlFor="meeting-type" required>
-                Type
-              </FieldLabel>
-              <Select
-                value={meetingType}
-                onValueChange={(v) => {
-                  const nextType = v as MeetingType;
-                  setMeetingType(nextType);
-                  setCounterpartyId(null);
-                  setOptions([]);
-                  if (nextType !== "one_on_one") {
-                    setOnboardingDiscussed(false);
-                  }
-                }}
-              >
-                <SelectTrigger id="meeting-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="one_on_one">1-on-1 (Individual meeting)</SelectItem>
-                  <SelectItem value="tl_sync">Manager meeting</SelectItem>
-                  <SelectItem value="team_meeting">Squad meeting</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {!managerOnly && (
+              <div className="space-y-2">
+                <FieldLabel htmlFor="meeting-type" required>
+                  Type
+                </FieldLabel>
+                <Select
+                  value={meetingType}
+                  onValueChange={(v) => {
+                    const nextType = v as MeetingType;
+                    setMeetingType(nextType);
+                    setCounterpartyId(null);
+                    setOptions([]);
+                    if (nextType !== "one_on_one") {
+                      setOnboardingDiscussed(false);
+                    }
+                  }}
+                >
+                  <SelectTrigger id="meeting-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="one_on_one">1-on-1 (Individual meeting)</SelectItem>
+                    <SelectItem value="tl_sync">Manager meeting</SelectItem>
+                    <SelectItem value="team_meeting">Squad meeting</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {needsCounterparty && (
               <div className="space-y-2">
@@ -306,6 +307,8 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
             id="meeting-date"
             type="date"
             value={occurredOn}
+            // An old future-dated row stays editable; the API refuses moving it later.
+            max={initial && initial.occurred_on > todayIso() ? undefined : todayIso()}
             onChange={(e) => setOccurredOn(e.target.value)}
           />
         </div>
@@ -331,7 +334,9 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
               rows={2}
             />
             <p className="text-muted-foreground text-xs">
-              Shared with {pmName} when you save. Nobody else sees it except administrators.
+              {meetingType === "one_on_one"
+                ? "Your Project Manager sees this only while you share this 1-on-1 with them."
+                : `Shared with ${pmName} when you save. Nobody else sees it except administrators.`}
             </p>
           </div>
         )}

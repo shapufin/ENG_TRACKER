@@ -36,4 +36,8 @@ export const controlSurface = cva(
   }
 );
 
+/** 44px on touch for a control that is lower with a mouse: one with a label, and a square icon. */
+export const touchTarget = "pointer-coarse:min-h-11";
+export const touchTargetIcon = "pointer-coarse:h-11 pointer-coarse:w-11";
+
 export type ControlSize = NonNullable<VariantProps<typeof controlSurface>["controlSize"]>;

@@ -18,6 +18,7 @@ from ..excel_export import build_workbook_bytes
 from core.utils import export_sections
 from ..report_kpis import year_summary
 
+from ..names import display_name
 from ..scope import scoreable_member_ids
 from ..snapshots import epr_roster, frozen_member_ids
 from ..models import (
@@ -145,7 +146,7 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
 
     @staticmethod
     def _mask_one_on_one(request, leader, *payloads):
-        """An HBPR reads a TL's governance, never their employee one-on-ones —
+        """An HBPR reads a TL's governance, never their employee 1-on-1s —
         and the compliance % is derived from exactly those meetings."""
         user = request.user
         if user.is_staff or user.is_superuser or leader.id == user.id:
@@ -240,7 +241,7 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
 
         Carries pay and leave, so an HBPR is refused outright (even for an
         in-scope Line Manager), and anyone else may read only their own team
-        unless they are staff. One-on-one dates are the leader's or staff's only.
+        unless they are staff. 1-on-1 dates are the leader's or staff's only.
         """
         user = request.user
         if is_hbpr_only(user):
@@ -522,7 +523,7 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
                 'kind_display': row.get_kind_display(),
                 'status': row.status,
                 'cancel_reason': row.cancel_reason,
-                'recorded_by': row.recorded_by.get_full_name() or row.recorded_by.username,
+                'recorded_by': display_name(row.recorded_by),
                 'occurred_on': row.occurred_on.isoformat(),
                 'reporting_year': row.reporting_year,
                 'shared_summary': row.shared_summary,

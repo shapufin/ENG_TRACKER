@@ -51,7 +51,7 @@ import { downloadBlobResponse } from "@/lib/download";
 import { exportService } from "@/services/exportService";
 import { staggerContainer } from "@/lib/motion";
 import { formatMonthTick } from "@/lib/monthOptions";
-import type { Scorecard } from "../types/tlScorecard";
+import { MINUTES_RULE_TEXT, type Scorecard } from "../types/tlScorecard";
 import { tlScorecardService } from "../services/tlScorecardService";
 
 /** Pro-rata review target: a year's 12 reviews are due evenly, so by the end of
@@ -65,13 +65,16 @@ const meetingCadenceConfig: ChartConfig = {
 };
 
 const oneOnOneConfig: ChartConfig = {
-  one_on_one: { label: "1:1 compliance (%)", color: "hsl(var(--chart-1))" },
+  one_on_one: { label: "1-on-1 compliance (%)", color: "hsl(var(--chart-1))" },
   onboarding: { label: "Onboarding 1-on-1s (%)", color: "hsl(var(--chart-2))" },
 };
 
 const notesConfig: ChartConfig = {
-  notes_within_24h: { label: "Notes within 24h", color: "hsl(var(--chart-2))" },
-  notes_late_or_missing: { label: "Late / missing notes", color: "hsl(var(--muted-foreground))" },
+  notes_within_24h: { label: "Minutes within 24 working-day hours", color: "hsl(var(--chart-2))" },
+  notes_late_or_missing: {
+    label: "Late or missing minutes",
+    color: "hsl(var(--muted-foreground))",
+  },
 };
 
 const reviewsConfig: ChartConfig = {
@@ -224,7 +227,7 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
           <div className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-4">
             {latest.meetings.one_on_one_compliance_pct !== null && (
               <MetricTile
-                label="1:1 compliance (individual meetings)"
+                label="1-on-1 compliance (individual meetings)"
                 value={`${latest.meetings.one_on_one_compliance_pct}%`}
                 tone="info"
                 icon={<CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -233,7 +236,7 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
                     percent={latest.meetings.one_on_one_compliance_pct}
                     tone="info"
                     label={`${latest.meetings.one_on_one_compliance_pct}%`}
-                    ariaLabel="1:1 compliance"
+                    ariaLabel="1-on-1 compliance"
                   />
                 }
               />
@@ -316,8 +319,8 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
       {hasOneOnOne && (
         <ChartSection
           id="viz-one-on-one"
-          title="1:1 compliance (individual meetings)"
-          description="Share of planned employee one-on-ones held, with 80% watch and 100% target lines"
+          title="1-on-1 compliance (individual meetings)"
+          description="Share of planned employee 1-on-1s held, with 80% watch and 100% target lines"
           pdfSpan="half"
         >
           <ChartContainer config={oneOnOneConfig} className={CHART_CLASS}>
@@ -364,8 +367,8 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
 
       <ChartSection
         id="viz-notes-24h"
-        title="Meeting notes within 24h"
-        description="Team meetings with notes recorded within 24 hours vs late or missing"
+        title="Minutes within 24 working-day hours"
+        description={MINUTES_RULE_TEXT}
         pdfSpan={hasOneOnOne ? "half" : "full"}
       >
         <ChartContainer config={notesConfig} className={CHART_CLASS}>

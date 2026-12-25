@@ -4,7 +4,6 @@ from .scorecard import (
 )
 from .records import (
     MeetingViewSet,
-    MeetingAttendeeViewSet,
     IdleFlagViewSet,
     IdleStatusUpdateViewSet,
     ReviewDeliveryViewSet,
@@ -26,7 +25,6 @@ from .evidence import (
 __all__ = [
     'TLScorecardViewSet',
     'MeetingViewSet',
-    'MeetingAttendeeViewSet',
     'IdleFlagViewSet',
     'IdleStatusUpdateViewSet',
     'ReviewDeliveryViewSet',

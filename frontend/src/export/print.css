@@ -291,6 +291,42 @@
   align-items: end;
 }
 
+/* Meeting minutes: parts may break between points, never right after their heading. */
+.print-minutes-part {
+  margin-block-start: 6mm;
+}
+
+.print-minutes-part ul {
+  margin-block-start: 1.5mm;
+  padding-inline-start: 5mm;
+  list-style: disc;
+}
+
+.print-minutes-part li {
+  break-inside: avoid;
+  margin-block-end: 1mm;
+}
+
+.print-minutes-part .print-table {
+  margin-block-start: 2mm;
+}
+
+.print-minutes-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2mm 6mm;
+  margin-block-start: 1.5mm;
+}
+
+.print-minutes-facts dt {
+  font-size: 8pt;
+  color: hsl(var(--muted-foreground));
+}
+
+.print-minutes-facts dd {
+  font-weight: 600;
+}
+
 /* Payroll run cover: tighter rhythm so cover, KPIs, composition and both tables share page 1. */
 .print-run-cover .print-cover {
   padding: 9mm 8mm 5mm;

@@ -81,7 +81,7 @@ const renderTab = () => {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <TeamTab />
+        <TeamTab canHold />
       </MemoryRouter>
     </QueryClientProvider>
   );

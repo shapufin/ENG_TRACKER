@@ -1,0 +1,395 @@
+"""Rules of the live template meetings (``template_version`` 1 and up).
+
+The viewset parses and answers; everything that decides or writes is here. The caller is
+always the Line Manager, or the Manager with direct reports, who holds the meeting (``viewsets_live.py``).
+"""
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied, ValidationError
+
+from apps.leave_management.models import LeaveRequest
+from apps.overtime.models import Client
+from apps.permissions.services.role_service import has_role
+from apps.users.models import Team, TeamMembership
+from apps.users.services.approval_periods import is_year_closed
+from apps.users.services.hbpr_scope import hbpr_user_ids_for
+from apps.users.services.pm_scope import current_pm_id, is_pm, pm_user_ids
+from apps.users.services.team_leaders import albanian_tl_user_ids, managed_member_ids_bulk
+from core.utils.timezone_local import business_tz
+
+from .meeting_actions import meetings_listing, put_back
+from .meeting_deadline import minutes_due_at
+from .meeting_minutes import as_text, build_minutes, for_reader, own_audience
+from .meeting_plans import _leader_teams, check_own_team
+from .meeting_template import clean_sections, newest, section_keys
+from .models import (
+    Meeting,
+    MeetingActionItem,
+    MeetingAttendee,
+    MeetingConfidential,
+    MeetingPlan,
+    OneOnOneDetail,
+    OneOnOnePlan,
+    ScorecardMonthSnapshot,
+    TeamMeetingDetail,
+)
+from .names import display_name
+from .scope import scoreable_member_ids
+from .serializers_live import OneOnOneDetailSerializer, TeamMeetingDetailSerializer
+
+User = get_user_model()
+TEMPLATE_VERSION = 1
+
+
+def closed_year_error(day) -> str | None:
+    return f'{day.year} is closed, so its meetings are read-only.' if is_year_closed(day.year) else None
+
+
+def refuse_closed_year(day) -> None:
+    error = closed_year_error(day)
+    if error:
+        raise ValidationError({'detail': error})
+
+
+def squad_members(leader, team):
+    """Active people of ``team`` who are led by ``leader``: those who may read its minutes
+    (the rule of ``own_squad_meetings`` in ``meeting_access.py``, seen from the meeting). A Project
+    Manager is never one of them: they read minutes only by hand share."""
+    in_team = TeamMembership.objects.filter(
+        team=team, is_deleted=False, team__is_active=True, team__is_deleted=False,
+    ).values('user_profile_id')
+    led = managed_member_ids_bulk({leader.pk}, active_only=True)[leader.pk]
+    return User.objects.filter(pk__in=led - pm_user_ids(among=led), profile__in=in_team).exclude(pk=leader.pk).order_by(
+        'first_name', 'last_name', 'username')
+
+
+def current_partner_ids(leader) -> dict:
+    """The Line Manager's HBPR and Project Manager today, by attendee role."""
+    return {
+        'hrbp': next(iter(hbpr_user_ids_for(leader, leader.id)), None),
+        'project_manager': current_pm_id(leader),
+    }
+
+
+def guests(meeting) -> list:
+    """The HBPR and Project Manager who may be added to a squad meeting today."""
+    if meeting.meeting_type != 'team_meeting':
+        return []
+    partners = {role: pk for role, pk in current_partner_ids(meeting.organizer).items() if pk}
+    names = {user.pk: display_name(user) for user in User.objects.filter(pk__in=partners.values())}
+    return [{'user': pk, 'name': names[pk], 'role': role} for role, pk in partners.items() if pk in names]
+
+
+def _is_line_manager(user) -> bool:
+    return user.id in albanian_tl_user_ids(among={user.id}, include_linked=True)
+
+
+def _is_manager_with_reports(user) -> bool:
+    """Holds the Manager role (a link alone is not enough) and leads somebody active. Never a Project Manager."""
+    return (has_role(user, 'italian_tl') and not is_pm(user)
+            and User.objects.filter(pk__in=scoreable_member_ids(user), is_active=True).exists())
+
+
+def _header(leader, employee, team, members) -> dict:
+    """The names as they are now. They stay as written when somebody moves or leaves."""
+    manager, line_manager = (employee or leader).profile.italian_tl, leader
+    if not _is_line_manager(leader):
+        manager, line_manager = leader, employee.profile.albanian_tl if employee else None
+    partners = current_partner_ids(leader)
+    names = {user.pk: display_name(user) for user in User.objects.filter(pk__in=[i for i in partners.values() if i])}
+    clients = Client.objects.filter(assigned_users__user__in=[employee] if employee else members)
+    return {
+        'employee': display_name(employee),
+        'team': team.name if team else None,
+        'clients': sorted(set(clients.values_list('name', flat=True))),
+        'manager': display_name(manager),
+        'line_manager': display_name(line_manager),
+        'hbpr': names.get(partners['hrbp']),
+        'project_manager': names.get(partners['project_manager']),
+    }
+
+
+def _planned_frequency(leader, employee, team) -> str:
+    if employee:
+        plans = OneOnOnePlan.objects.filter(leader=leader, employee=employee)
+    else:
+        plans = MeetingPlan.objects.filter(leader=leader, meeting_type='team_meeting', team=team)
+    return plans.values_list('cadence', flat=True).first() or ''
+
+
+def _check_target(leader, meeting_type, employee, team) -> None:
+    if meeting_type == 'one_on_one':
+        if team is not None:
+            raise ValidationError({'team': 'A 1-on-1 has no team.'})
+        if employee is None or not employee.is_active or employee.id not in scoreable_member_ids(leader):
+            raise ValidationError({'counterparty': 'You can only hold 1-on-1s with your own active team members.'})
+        return
+    if employee is not None:
+        raise ValidationError({'counterparty': 'A squad meeting has no single counterpart.'})
+    try:
+        check_own_team(leader, team)
+    except DjangoValidationError as exc:
+        raise ValidationError(exc.message_dict) from exc
+    if not _is_line_manager(leader) and not squad_members(leader, team).exists():
+        raise ValidationError({'team': 'None of your direct reports is in this squad.'})
+
+
+def _existing(draft):
+    """The template meeting already held with the same people on the same day."""
+    return Meeting.objects.filter(
+        organizer=draft.organizer, meeting_type=draft.meeting_type, counterparty=draft.counterparty,
+        team=draft.team, occurred_on=draft.occurred_on, template_version__gte=1,
+    ).first()
+
+
+def _planned_topic(meeting) -> dict:
+    """The topic that the last squad meeting before this one planned as the next."""
+    last = TeamMeetingDetail.objects.filter(
+        meeting__organizer=meeting.organizer, meeting__team=meeting.team, meeting__meeting_type='team_meeting',
+        meeting__template_version__gte=1, meeting__occurred_on__lt=meeting.occurred_on,
+    ).order_by('-meeting__occurred_on').first()
+    if last is None:
+        return {}
+    title = ': '.join(part for part in (last.next_presenter, last.next_topic) if part)
+    limit = TeamMeetingDetail._meta.get_field('topic_title').max_length
+    return {'topic_type': last.next_topic_type, 'topic_title': title[:limit]}
+
+
+def _create(draft, members) -> None:
+    # Nobody is told that a meeting started: there is nothing to read yet.
+    draft._skip_notifications = True
+    draft.save()
+    if draft.meeting_type == 'one_on_one':
+        OneOnOneDetail.objects.create(meeting=draft)
+        return
+    TeamMeetingDetail.objects.create(meeting=draft, **_planned_topic(draft))
+    # Only "Leave", never which kind (owner ruling Q3).
+    away = set(LeaveRequest.objects.filter(
+        user__in=members, status='approved', is_half_day=False,
+        start_date__lte=draft.occurred_on, end_date__gte=draft.occurred_on,
+    ).values_list('user_id', flat=True))
+    MeetingAttendee.objects.bulk_create([
+        MeetingAttendee(
+            meeting=draft, user=user, role='member', attended=False if user.pk in away else None,
+            absence_reason='leave' if user.pk in away else '')
+        for user in members
+    ])
+
+
+@transaction.atomic
+def start(leader, *, meeting_type, employee=None, team=None, started_at=None, frequency='') -> tuple:
+    """``(meeting, created)``. Starting twice on one day opens the meeting already started."""
+    if not (_is_line_manager(leader) or _is_manager_with_reports(leader)):
+        raise PermissionDenied('Only a Line Manager, or a Manager with direct reports, can start this meeting.')
+    now = timezone.now()
+    started_at = started_at or now
+    if started_at > now:
+        raise ValidationError({'started_at': 'A meeting cannot start in the future.'})
+    _check_target(leader, meeting_type, employee, team)
+    occurred_on = started_at.astimezone(business_tz()).date()
+    refuse_closed_year(occurred_on)
+    draft = Meeting(
+        meeting_type=meeting_type, organizer=leader, recorded_by=leader, counterparty=employee, team=team,
+        occurred_on=occurred_on, template_version=TEMPLATE_VERSION, started_at=started_at)
+    existing = _existing(draft)
+    if existing:
+        return existing, False
+    members = list(squad_members(leader, team)) if team else []
+    draft.minutes_due_at = minutes_due_at(started_at)
+    draft.frequency = frequency or _planned_frequency(leader, employee, team)
+    draft.header = _header(leader, employee, team, members)
+    draft.sections = {key: [] for key in section_keys(meeting_type)}
+    draft.template_text = newest(meeting_type)
+    try:
+        with transaction.atomic():
+            _create(draft, members)
+    except IntegrityError:
+        # Another request saved the same meeting after we looked.
+        existing = _existing(draft)
+        if existing is None:
+            raise
+        return existing, False
+    return draft, True
+
+
+def _save_details(meeting, changes) -> None:
+    if meeting.meeting_type == 'one_on_one':
+        row, serializer_class = meeting.one_on_one_detail, OneOnOneDetailSerializer
+    else:
+        row, serializer_class = meeting.team_detail, TeamMeetingDetailSerializer
+    unknown = sorted(str(key) for key in set(changes) - set(serializer_class.Meta.fields))
+    if unknown:
+        raise ValidationError({'details': {key: 'This meeting has no such field.' for key in unknown}})
+    serializer = serializer_class(row, data=changes, partial=True)
+    if not serializer.is_valid():
+        raise ValidationError({'details': serializer.errors})
+    serializer.save()
+
+
+def _new_attendee_role(meeting, user_id):
+    """The role in which ``user_id`` may be added today, or None."""
+    for role, partner_id in current_partner_ids(meeting.organizer).items():
+        if user_id == partner_id:
+            return role
+    if (meeting.meeting_type == 'team_meeting'
+            and squad_members(meeting.organizer, meeting.team).filter(pk=user_id).exists()):
+        return 'member'
+    return None
+
+
+def _save_attendance(meeting, changes) -> None:
+    listed = {row.user_id: row for row in meeting.attendees.all()}
+    for change in changes:
+        row = listed.get(change['user'])
+        if row is None:
+            role = _new_attendee_role(meeting, change['user'])
+            if role is None:
+                raise ValidationError({'attendance': (
+                    'Only a current squad member, your HBPR or your Project Manager can be listed.')})
+            row = MeetingAttendee(meeting=meeting, user_id=change['user'], role=role)
+        row.attended = change.get('attended', row.attended)
+        if row.attended is False:
+            row.absence_reason = change.get('absence_reason', row.absence_reason)
+        elif change.get('absence_reason'):
+            raise ValidationError({'attendance': 'Only an absent person has a reason.'})
+        else:
+            row.absence_reason = ''
+        row.save()
+
+
+def _check_pm_note(meeting, note) -> None:
+    if meeting.meeting_type != 'team_meeting':
+        raise ValidationError({'pm_note': 'Only a squad meeting has a note for the Project Manager.'})
+    if note and note != meeting.pm_note and current_pm_id(meeting.organizer) is None:
+        raise ValidationError(
+            {'pm_note': 'No Project Manager is paired with this Line Manager, so nobody could read this note.'})
+
+
+def update(meeting, changes) -> None:
+    """Save the changed fields of a meeting whose row the caller has locked."""
+    if 'sections' in changes:
+        meeting.sections = {**(meeting.sections or {}), **clean_sections(meeting.meeting_type, changes['sections'])}
+    if 'pm_note' in changes:
+        _check_pm_note(meeting, changes['pm_note'])
+        meeting.pm_note = changes['pm_note']
+    if 'onboarding_discussed' in changes:
+        if changes['onboarding_discussed'] and meeting.meeting_type != 'one_on_one':
+            raise ValidationError(
+                {'onboarding_discussed': 'Only a 1-on-1 meeting can be an onboarding meeting.'})
+        meeting.onboarding_discussed = changes['onboarding_discussed']
+    meeting.frequency = changes.get('frequency', meeting.frequency)
+    if 'details' in changes:
+        _save_details(meeting, changes['details'])
+    if 'attendance' in changes:
+        _save_attendance(meeting, changes['attendance'])
+    meeting.revision += 1
+    meeting.save(update_fields=[
+        'sections', 'pm_note', 'onboarding_discussed', 'frequency', 'revision', 'updated_at'])
+
+
+def share(meeting) -> None:
+    """Give the readers the minutes as they are now. No text comes from the client."""
+    minutes = build_minutes(meeting)
+    if not any(section['bullets'] for section in minutes['sections']) and not minutes['action_items']:
+        raise ValidationError({'detail': 'There is nothing to share yet. Write a point or add an action item.'})
+    now = timezone.now()
+    meeting.published_minutes = minutes
+    meeting.shared_summary = as_text(for_reader(minutes, own_audience(meeting)))
+    meeting.partner_summary = as_text(for_reader(minutes, 'partner'))
+    meeting.shared_at = now
+    meeting.first_shared_at = meeting.first_shared_at or now  # the deadline counts the first share
+    meeting.summary_open_to_participants = True
+    meeting.save(update_fields=[
+        'published_minutes', 'shared_summary', 'partner_summary', 'shared_at', 'first_shared_at', 'summary_open_to_participants',
+        'updated_at'])
+
+
+def final_months(leader_id):
+    """The months whose scorecard is final. A meeting may still be entered there, but never deleted."""
+    return ScorecardMonthSnapshot.objects.filter(leader=leader_id)
+
+
+def start_options(leader) -> dict:
+    """What the start dialog must know: the squads ``start`` accepts and the final months."""
+    teams = Team.objects.filter(
+        pk__in=[team_id for _leader_id, team_id in _leader_teams({leader.id})]).order_by('name', 'id')
+    if not _is_line_manager(leader):
+        teams = [team for team in teams if squad_members(leader, team).exists()]
+    return {
+        'teams': [{'id': team.id, 'name': team.name} for team in teams],
+        'final_months': list(final_months(leader.id).order_by('month').values_list('month', flat=True)),
+    }
+
+
+def discard_error(meeting) -> str | None:
+    """Why this meeting, old or template, can no longer be deleted; None when it can."""
+    if meeting.shared_at:
+        return 'This meeting was shared, so it can no longer be deleted.'
+    month = meeting.occurred_on.replace(day=1)
+    if final_months(meeting.organizer_id).filter(month=month).exists():
+        return f'The scorecard of {month:%B %Y} is final, so its meetings can no longer be deleted.'
+    return closed_year_error(meeting.occurred_on)
+
+
+def same_target(meeting):
+    """The template meetings of this Line Manager with the same person or squad, this one included."""
+    return Meeting.objects.filter(
+        organizer=meeting.organizer_id, meeting_type=meeting.meeting_type, counterparty=meeting.counterparty_id,
+        team=meeting.team_id, template_version__gte=1)
+
+
+def _keepers(meeting, item):
+    """The other meetings that list ``item`` when one of them was shared, so it must stay; else None."""
+    others = meetings_listing(item).exclude(pk=meeting.pk)
+    return others if others.filter(shared_at__isnull=False).exists() else None
+
+
+def discard_preview(meeting) -> dict:
+    """What ``discard`` would do now, by the text of the items."""
+    preview = {'reason': discard_error(meeting), 'deleted': [], 'kept': [], 'reopened': []}
+    opened = MeetingActionItem.objects.filter(
+        Q(closed_in__isnull=True) | Q(closed_in=meeting), opened_in=meeting).select_related('opened_in')
+    for item in opened:
+        preview['deleted' if _keepers(meeting, item) is None else 'kept'].append(item.text)
+    # An item opened here and closed here is in the lists above.
+    preview['reopened'] = [item.text for item in meeting.items_closed.all() if item.opened_in_id != meeting.pk]
+    return preview
+
+
+def discard(meeting) -> None:
+    """Delete a meeting and what only it brought, but no item that a shared meeting lists.
+
+    The caller has locked ``same_target(meeting)``, so none of them is shared meanwhile.
+    """
+    items = MeetingActionItem.objects.select_for_update()
+    for item in items.filter(closed_in=meeting):
+        put_back(item)
+    # After the loop above, an item still closed in a meeting was closed in another one.
+    for item in items.filter(opened_in=meeting, closed_in__isnull=True):
+        others = _keepers(meeting, item)
+        if others is None:
+            item.delete()
+        elif item.employee_id or item.team_id:
+            # Without a first meeting it would also appear in the meetings before this one.
+            item.opened_in = others.order_by('occurred_on').first()
+            item.revision += 1
+            item.save()
+    meeting.delete()
+
+
+def confidential_block(meeting) -> MeetingConfidential:
+    """The stored block, or an unsaved empty one: looking creates nothing."""
+    if meeting.meeting_type != 'one_on_one':
+        raise ValidationError({'detail': 'Only a 1-on-1 has confidential notes.'})
+    return MeetingConfidential.objects.filter(meeting=meeting).first() or MeetingConfidential(meeting=meeting)
+
+
+def update_confidential(block, changes) -> None:
+    # The meeting itself is not touched: its answers must not say that this block exists.
+    for field, value in changes.items():
+        setattr(block, field, value)
+    block.revision += 1
+    block.save()

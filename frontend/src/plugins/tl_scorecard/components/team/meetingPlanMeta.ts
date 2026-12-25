@@ -1,6 +1,7 @@
 import type { Tone } from "@/components/ui/tone";
 import { currentBusinessDateISO, formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import type { MeetingPlan, MeetingPlanStatus } from "../../types/tlScorecard";
+import { MEETING_NOUN } from "../meetings/meetingMeta";
 import { ONE_ON_ONE_STATUS_LABEL, ONE_ON_ONE_STATUS_TONE } from "./oneOnOneMeta";
 
 /** A plan that can still be held; `inactive` has no slot at all. */
@@ -19,8 +20,7 @@ export const MEETING_PLAN_STATUS_TONE: Record<ActiveMeetingPlanStatus, Tone> = {
   upcoming: ONE_ON_ONE_STATUS_TONE.upcoming,
 };
 
-export const meetingPlanKindLabel = (plan: MeetingPlan): string =>
-  plan.meeting_type === "team_meeting" ? "Squad meeting" : "Manager meeting";
+export const meetingPlanKindLabel = (plan: MeetingPlan): string => MEETING_NOUN[plan.meeting_type];
 
 /** "Moved from 18/11/2026 (public holiday)"; null when the slot did not move. */
 export const meetingPlanMovedNote = (plan: MeetingPlan): string | null => {
@@ -29,15 +29,11 @@ export const meetingPlanMovedNote = (plan: MeetingPlan): string | null => {
   return `Moved from ${formatDateDDMMYYYY(plan.moved_from)} (${why})`;
 };
 
-/** Only a slot that is due or overdue can be skipped. */
-export const canSkipMeetingPlan = (plan: MeetingPlan): boolean =>
-  plan.status === "due" || plan.status === "overdue";
-
 /**
  * The date to log: the due date when it is today or earlier (an overdue meeting is
  * logged on its slot), otherwise today for an upcoming one.
  */
-export const meetingPlanLogDate = (plan: MeetingPlan): string => {
+export const meetingPlanLogDate = (plan: Pick<MeetingPlan, "next_due_on">): string => {
   const today = currentBusinessDateISO();
   return plan.next_due_on && plan.next_due_on <= today ? plan.next_due_on : today;
 };

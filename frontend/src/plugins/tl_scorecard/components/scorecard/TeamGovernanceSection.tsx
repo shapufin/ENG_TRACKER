@@ -2,6 +2,7 @@ import React from "react";
 import {
   Award,
   ClipboardList,
+  Info,
   PhoneCall,
   Plus,
   ShieldAlert,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Tone } from "@/components/ui/tone";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { currentBusinessMonthKey } from "@/lib/date-format-utils";
 import type {
   CompleteEprStagePayload,
@@ -22,6 +24,7 @@ import type {
   PIPRecord,
   Scorecard,
 } from "../../types/tlScorecard";
+import { MINUTES_RULE_TEXT } from "../../types/tlScorecard";
 import { EPRSection } from "../EPRSection";
 import { EscalationsPanel } from "../EscalationsPanel";
 import { PIPListPanel } from "../PIPListPanel";
@@ -183,7 +186,21 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
             value={`${meetings.team_meetings_with_hrbp}/${meetings.team_meetings_held}`}
             tone="accent"
             icon={<UsersRound className="h-3.5 w-3.5" aria-hidden="true" />}
-            subtext={`${meetings.team_meeting_notes_within_24h} notes sent within 24h`}
+            subtext={`Minutes within 24 working-day hours: ${meetings.team_meeting_notes_within_24h}`}
+            trailing={
+              <TooltipProvider delayDuration={200}>
+                <Tooltip>
+                  <TooltipTrigger
+                    type="button"
+                    aria-label="How the 24 hours are counted"
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-6 w-6 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">{MINUTES_RULE_TEXT}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            }
           />
 
           <MetricTile

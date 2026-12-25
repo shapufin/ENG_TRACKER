@@ -14,6 +14,7 @@ import { HbprEvidenceTimeline } from "../components/hbpr/HbprEvidenceTimeline";
 import { HbprRecordExplorer, type HbprRecordFilters } from "../components/hbpr/HbprRecordExplorer";
 import { HbprWorkspaceEmptyState } from "../components/hbpr/HbprWorkspaceEmptyState";
 import { HbprWorkspaceHeader, type HbprView } from "../components/hbpr/HbprWorkspaceHeader";
+import { SharedOneOnOnes } from "../components/hbpr/SharedOneOnOnes";
 import {
   DEFAULT_RECORD_RESOURCE,
   HBPR_EVIDENCE_PAGE_SIZE,
@@ -23,7 +24,7 @@ import {
   useHbprWorkspaceQueries,
 } from "../hooks/useHbprWorkspaceQueries";
 
-const VIEWS: HbprView[] = ["overview", "leaders", "records", "evidence"];
+const VIEWS: HbprView[] = ["overview", "leaders", "records", "shared", "evidence"];
 
 const Skeleton: React.FC = () => (
   <div aria-busy="true" className="space-y-3">
@@ -191,6 +192,13 @@ export const HbprWorkspacePage: React.FC = () => {
           isLoading={records.isLoading}
           isError={records.isError}
           onRetry={() => void records.refetch()}
+        />
+      )}
+
+      {view === "shared" && (
+        <SharedOneOnOnes
+          page={page}
+          onPageChange={(next) => setParam("page", next > 1 ? String(next) : null)}
         />
       )}
 

@@ -59,6 +59,7 @@ interface TeamMemberDetailPanelProps {
   /** 1-on-1 actions, owned by the Team tab (it holds the dialogs). */
   onSchedule?: (member: TeamMemberSummary) => void;
   onLogOneOnOne?: (member: TeamMemberSummary) => void;
+  logLabel?: string;
   onSkipOneOnOne?: (member: TeamMemberSummary) => void;
   onClearSchedule?: (member: TeamMemberSummary) => void;
 }
@@ -77,6 +78,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
   onOpenChange,
   onSchedule,
   onLogOneOnOne,
+  logLabel = "Log 1-on-1",
   onSkipOneOnOne,
   onClearSchedule,
 }) => {
@@ -328,7 +330,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
 
           {/* Meetings */}
           <DetailDrawerSection id="team-panel-meetings" title="Meetings" icon={Clock}>
-            <DetailDrawerRow label="Last 1:1 (individual meeting)">
+            <DetailDrawerRow label="Last 1-on-1 (individual meeting)">
               {meetings.last_one_on_one_on ? (
                 formatDateDDMMYYYY(meetings.last_one_on_one_on)
               ) : (
@@ -338,7 +340,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
             {meetings.plan ? (
               <>
                 <DetailDrawerRow label="Schedule">{meetings.plan.cadence_display}</DetailDrawerRow>
-                <DetailDrawerRow label="Next 1:1">
+                <DetailDrawerRow label="Next 1-on-1">
                   <span className="flex flex-wrap items-center justify-end gap-2">
                     {formatDateDDMMYYYY(meetings.plan.next_due_on)}
                     <Badge
@@ -357,7 +359,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
                 )}
                 <div className="flex flex-wrap gap-2 pt-2">
                   <Button type="button" size="control-sm" onClick={() => onLogOneOnOne?.(member)}>
-                    Log 1-on-1
+                    {logLabel}
                   </Button>
                   {canSkip(meetings.plan) && (
                     <Button

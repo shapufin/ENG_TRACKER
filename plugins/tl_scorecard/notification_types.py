@@ -11,6 +11,8 @@ from django.contrib.auth import get_user_model
 from apps.users.services.hbpr_scope import hbpr_user_ids_covering, hbpr_user_ids_for
 from plugins.notifications.types.base import NotificationType
 
+from .meeting_live import squad_members
+
 User = get_user_model()
 
 _RECORDS_LINK = '/tl-scorecard?tab=records'
@@ -79,6 +81,43 @@ class RecordShared(_RecordsItem):
 
     def dedupe_key(self, context, user):
         return f'record-shared:{context["instance"].pk}:user:{user.id}'
+
+
+class ManagerMeetingShared(_RecordsItem):
+    event_type = 'scorecard_manager_meeting_shared'
+    label = 'A Manager meeting summary was shared with me'
+    description = 'Sent to a Manager when a Line Manager shares the summary of a meeting they held together.'
+
+    def recipients(self, context):
+        return User.objects.filter(id=context['instance'].counterparty_id, is_active=True)
+
+    def title(self, context):
+        return 'Manager meeting shared with you'
+
+    def message(self, context):
+        return 'A Line Manager shared the summary of a meeting with you.'
+
+    def dedupe_key(self, context, user):
+        return f'manager-meeting-shared:{context["instance"].pk}:user:{user.id}'
+
+
+class SquadMeetingShared(_RecordsItem):
+    event_type = 'scorecard_squad_meeting_shared'
+    label = 'Squad meeting minutes were shared with me'
+    description = 'Sent to the squad members when their team leader shares the minutes of a squad meeting.'
+
+    def recipients(self, context):
+        meeting = context['instance']
+        return squad_members(meeting.organizer, meeting.team)
+
+    def title(self, context):
+        return 'Squad meeting minutes shared'
+
+    def message(self, context):
+        return 'Your team leader shared the minutes of a squad meeting.'
+
+    def dedupe_key(self, context, user):
+        return f'squad-meeting-shared:{context["instance"].pk}:user:{user.id}'
 
 
 class PipStarted(_RecordsItem):
@@ -488,9 +527,9 @@ class HbprMeetingChanged(NotificationType):
         meeting = context['instance']
         if meeting.meeting_type == 'one_on_one':
             return User.objects.none()
-        subject = meeting.counterparty or meeting.organizer
+        # The Line Manager, not the Manager they met: a Manager is in nobody's team.
         return User.objects.filter(
-            id__in=hbpr_user_ids_for(subject, meeting.organizer_id)
+            id__in=hbpr_user_ids_for(meeting.organizer, meeting.organizer_id)
         )
 
     def title(self, context):
@@ -502,6 +541,49 @@ class HbprMeetingChanged(NotificationType):
     def dedupe_key(self, context, user):
         meeting = context['instance']
         return f'hbpr-meeting:{meeting.pk}:{meeting.updated_at.isoformat()}:user:{user.id}'
+
+
+class _OneOnOneShared(NotificationType):
+    """A Line Manager shared one 1-on-1 (or squad meeting) with one named reader. The share row is the event,
+    so sharing again after a stop is a new row and a new alert."""
+    notification_type = 'info'
+    push_by_default = False
+
+    def recipients(self, context):
+        return User.objects.filter(id=context['instance'].reader_id, is_active=True)
+
+    @staticmethod
+    def _what(context):
+        squad = context['instance'].meeting.meeting_type == 'team_meeting'
+        return 'squad meeting' if squad else '1-on-1'
+
+    def title(self, context):
+        return f'A {self._what(context)} was shared with you'
+
+    def message(self, context):
+        return f'A Line Manager shared the minutes of a {self._what(context)} with you.'
+
+    def dedupe_key(self, context, user):
+        return f'one-on-one-shared:{context["instance"].pk}:user:{user.id}'
+
+
+class OneOnOneSharedWithPm(_OneOnOneShared):
+    event_type = 'scorecard_one_on_one_shared_pm'
+    label = 'Meeting minutes were shared with me'
+    description = (
+        'Sent to a Project Manager when a paired Line Manager shares the minutes of a 1-on-1 or squad meeting with them.')
+    category = 'pm'
+    link = '/pm/scorecard?tab=records'
+
+
+class OneOnOneSharedWithHbpr(_OneOnOneShared):
+    event_type = 'scorecard_one_on_one_shared_hbpr'
+    label = 'A 1-on-1 was shared with me'
+    description = 'Sent to the HR business partner when a Line Manager shares the minutes of a 1-on-1 with them.'
+    category = 'oversight'
+    preference_group = HBPR_MEETINGS
+    preference_group_label = 'Meetings & cadence'
+    link = '/hbpr?view=shared'
 
 
 class OneOnOneDue(NotificationType):
@@ -564,10 +646,10 @@ class PlannedMeetingDue(NotificationType):
 # re-register and unregister the set as a unit (class bodies only run once per
 # process, so REGISTRY must be restored explicitly after a disable/enable cycle).
 ALL_TYPES = (
-    RecordShared, PipStarted, EprStageShared, PipAwaitingApproval, PipDecided,
+    RecordShared, ManagerMeetingShared, SquadMeetingShared, PipStarted, EprStageShared, PipAwaitingApproval, PipDecided,
     PipClosed, FlagRaised, PromotionNominated, HbprCadenceEvidenceRecorded,
     HbprEprEvidenceRecorded, HbprReviewDelivered, PromotionDecided,
     HbprCadenceDue, HbprCadenceOverdue,
     HbprAssignmentChanged, FlagResolved, EprStageCompleted, HbprMeetingChanged,
-    OneOnOneDue, PlannedMeetingDue,
+    OneOnOneSharedWithPm, OneOnOneSharedWithHbpr, OneOnOneDue, PlannedMeetingDue,
 )

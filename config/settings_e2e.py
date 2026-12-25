@@ -15,9 +15,11 @@ DATABASES = {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': environ.get('E2E_SQLITE_PATH') or BASE_DIR / 'db.e2e.sqlite3',
         # Parallel dev-server threads write to one SQLite file; WAL plus a long
-        # busy timeout stops "database is locked" 500s on slow CI disks.
+        # busy timeout stops "database is locked" 500s on slow CI disks. IMMEDIATE takes the
+        # write lock first: SQLite does not wait when a transaction that has read turns to writing.
         'OPTIONS': {
             'timeout': 30,
+            'transaction_mode': 'IMMEDIATE',
             'init_command': 'PRAGMA journal_mode=WAL;',
         },
     }

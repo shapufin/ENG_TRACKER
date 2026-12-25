@@ -27,6 +27,7 @@ from apps.overtime.models.core import OvertimeLog
 from apps.permissions.services.role_service import has_role
 from apps.users.services.leader_ownership import owned_by_leader_q
 
+from .names import display_name
 from .scope import scoreable_member_ids
 from .models import (
     Absence,
@@ -318,11 +319,22 @@ def meeting_compliance_metrics(leader, team_member_ids, month: date, window: Tre
     one_on_one_pct = round((compliant_members / eligible) * 100, 1) if eligible else None
     # `.attendees.all()`, not `.filter(...)` — the latter bypasses the
     # prefetch_related cache above and re-queries per meeting (N+1).
-    held_with_hrbp = sum(1 for m in team_meetings if any(a.role == 'hrbp' for a in m.attendees.all()))
-    notes_within_24h = sum(
-        1 for m in team_meetings
-        if m.notes_published_at and (m.notes_published_at - m.created_at) <= timedelta(hours=24)
-    )
+    def _hbpr_present(meeting):
+        # An old row says only who was listed; a template row records who came.
+        return any(
+            a.role == 'hrbp' and (not meeting.template_version or a.attended) for a in meeting.attendees.all())
+
+    def _minutes_in_time(meeting):
+        if meeting.template_version:
+            return bool(
+                meeting.first_shared_at and meeting.minutes_due_at
+                and meeting.first_shared_at <= meeting.minutes_due_at)
+        return bool(
+            meeting.notes_published_at
+            and (meeting.notes_published_at - meeting.created_at) <= timedelta(hours=24))
+
+    held_with_hrbp = sum(1 for m in team_meetings if _hbpr_present(m))
+    notes_within_24h = sum(1 for m in team_meetings if _minutes_in_time(m))
 
     return {
         'one_on_one_compliance_pct': one_on_one_pct,
@@ -489,12 +501,6 @@ def epr_metrics(team_member_ids, year: int) -> dict:
     }
 
 
-def _pack_name(user):
-    if user is None:
-        return None
-    return user.get_full_name() or user.username
-
-
 def employee_epr_presence(leader, year: int) -> list[dict]:
     """Per employee of ``leader``: when Mid-year and Final Review were held and
     whether the HBPR attended. Dates and the flag only, never the summary, so
@@ -527,7 +533,7 @@ def employee_epr_presence(leader, year: int) -> list[dict]:
     return [
         {
             'user_id': person.id,
-            'user_name': _pack_name(person),
+            'user_name': display_name(person),
             'mid_year': _stage(cycles.get(person.id), 'mid_year'),
             'final_review': _stage(cycles.get(person.id), 'final_review'),
         }
@@ -593,15 +599,15 @@ def build_year_end_pack(assignment, year: int, evidence_qs) -> dict:
             'shared_summary': r.shared_summary,
             'action_items': r.action_items,
             'reference_url': r.reference_url,
-            'recorded_by_name': _pack_name(r.recorded_by),
+            'recorded_by_name': display_name(r.recorded_by),
             'cancel_reason': r.cancel_reason,
         }
 
     return {
         'assignment': {
             'id': assignment.id,
-            'albanian_tl_name': _pack_name(assignment.albanian_tl),
-            'hbpr_name': _pack_name(assignment.hbpr),
+            'albanian_tl_name': display_name(assignment.albanian_tl),
+            'hbpr_name': display_name(assignment.hbpr),
             'cadence': assignment.cadence,
             'cadence_display': assignment.cadence_display,
             'cadence_missing': not assignment.cadence,
@@ -794,7 +800,7 @@ def governance_records(
             'employee': str(c.user), 'year': c.year,
             'stage': stage_labels.get(r.stage, r.stage),
             'completed_on': _on(getattr(c, f'{r.stage}_completed_at')),
-            'recorded_by': _pack_name(r.recorded_by),
+            'recorded_by': display_name(r.recorded_by),
             'hbpr_present': r.hbpr_present,
             'shared_with_employee': r.shared_with_employee,
             'reference_url': r.reference_url if include_review_content else '',
@@ -952,16 +958,16 @@ def onboarding_joiners(leader, month: date, member_ids=None) -> list[dict]:
                 earliest_meeting[cid] = m
 
     joiners = []
-    for user_id in sorted(due_map.keys(), key=lambda uid: (due_map[uid], _pack_name(users.get(uid)) or '')):
+    for user_id in sorted(due_map.keys(), key=lambda uid: (due_map[uid], display_name(users.get(uid)) or '')):
         user = users.get(user_id)
         due = due_map[user_id]
         m = earliest_meeting.get(user_id)
         joiners.append({
             'user_id': user_id,
-            'name': _pack_name(user) if user else str(user_id),
+            'name': display_name(user) if user else str(user_id),
             'due': due,
             'met_on': m.occurred_on if m else None,
-            'organizer_name': _pack_name(m.organizer) if m and m.organizer else None,
+            'organizer_name': display_name(m.organizer) if m and m.organizer else None,
         })
     return joiners
 

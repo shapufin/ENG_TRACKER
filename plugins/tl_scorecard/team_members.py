@@ -20,6 +20,7 @@ from django.db.models.functions import Coalesce
 
 from apps.leave_management.models import LeaveBalance, LeaveRequest
 
+from .names import display_name
 from .one_on_one import plan_payloads as plan_payloads_for
 from .models import Absence, EPRCycle, EPRGoal, IdleFlag, Meeting, PIPRecord, PromotionFlag
 from .scope import scoreable_member_ids
@@ -145,7 +146,7 @@ def _upcoming_leave(member_ids, today):
 def team_member_summaries(leader, today: date, include_meetings: bool) -> list[dict]:
     """One summary per scoreable member of `leader`'s team, ordered by name.
 
-    `include_meetings` is decided by the caller: one-on-one dates are only ever
+    `include_meetings` is decided by the caller: 1-on-1 dates are only ever
     returned to the leader themself or to staff (see `_mask_one_on_one`).
     """
     member_ids = list(scoreable_member_ids(leader))
@@ -204,7 +205,7 @@ def team_member_summaries(leader, today: date, include_meetings: bool) -> list[d
         }
         rows.append({
             'id': member.id,
-            'full_name': member.get_full_name() or member.username,
+            'full_name': display_name(member),
             'username': member.username,
             'email': member.email,
             'code': profile.code if profile is not None else None,

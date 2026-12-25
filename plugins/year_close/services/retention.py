@@ -369,8 +369,8 @@ def _plan(year: int, key: str) -> list[tuple]:
     if not scorecard_available():
         return []
     from plugins.tl_scorecard.models import (
-        Absence, EPRCycle, EPRStageRecord, IdleFlag, Meeting, PIPRecord, PromotionFlag,
-        ScorecardMonthSnapshot,
+        Absence, EPRCycle, EPRStageRecord, IdleFlag, Meeting, MeetingActionItem, PIPRecord,
+        PromotionFlag, ScorecardMonthSnapshot,
     )
 
     if key == 'scorecard':
@@ -396,6 +396,10 @@ def _plan(year: int, key: str) -> list[tuple]:
             ('PIPs', PIPRecord.objects.filter(start_date__year=year), True),
             ('Meetings', Meeting.objects.filter(occurred_on__year=year), True),
             ('Promotion nominations', PromotionFlag.objects.filter(nominated_on__year=year), True),
+            # By `closed_on`, not `closed_in`: the meetings above are gone by now. Open and
+            # ongoing items stay.
+            ('Closed meeting action items',
+             MeetingActionItem.objects.filter(status='closed', closed_on__year=year), True),
         ]
     return []
 

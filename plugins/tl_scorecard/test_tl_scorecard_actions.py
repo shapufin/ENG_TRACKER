@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.utils import timezone
 from core.utils import timezone_local
 from core.utils.timezone_local import business_today
-from rest_framework.test import APIRequestFactory, force_authenticate
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
@@ -19,7 +19,6 @@ from .models import Absence, IdleFlag, Meeting, MeetingAttendee, PIPRecord, Prom
 from .viewsets import (
     AbsenceViewSet,
     IdleFlagViewSet,
-    MeetingAttendeeViewSet,
     MeetingViewSet,
     PIPRecordViewSet,
     PromotionFlagViewSet,
@@ -277,75 +276,38 @@ class MeetingShareAndPrivacyTests(ActionsBase):
         self.assertEqual(data['notes'], 'private evidence')
 
 
-class AttendeeRulesTests(ActionsBase):
-    def setUp(self):
-        super().setUp()
-        self.meeting = Meeting.objects.create(
+class AttendingDoesNotOpenNotesTests(ActionsBase):
+    def test_attendee_reads_neither_private_notes_nor_reference_link(self):
+        meeting = Meeting.objects.create(
             meeting_type='team_meeting', organizer=self.tl, occurred_on=self.today,
-            team=None)
-
-    def test_hrbp_attendee_must_be_an_hbpr_hr_or_staff(self):
-        resp = self.call(
-            MeetingAttendeeViewSet, 'create', self.tl, None,
-            {'meeting': self.meeting.id, 'user': self.member.id, 'role': 'hrbp'})
-        self.assertEqual(resp.status_code, 400)
-        resp = self.call(
-            MeetingAttendeeViewSet, 'create', self.tl, None,
-            {'meeting': self.meeting.id, 'user': self.hbpr.id, 'role': 'hrbp'})
-        self.assertEqual(resp.status_code, 201, resp.data)
-
-    def test_attendee_notes_are_visible_only_to_the_attendee_and_staff(self):
-        att = MeetingAttendee.objects.create(
-            meeting=self.meeting, user=self.hbpr, role='hrbp', notes='my own notes')
+            notes='only the LM', reference_url='https://example.com/private')
+        MeetingAttendee.objects.create(meeting=meeting, user=self.hbpr, role='hrbp')
 
         def read(user):
             request = self.factory.get('/x/')
             force_authenticate(request, user=user)
-            return MeetingAttendeeViewSet.as_view({'get': 'retrieve'})(request, pk=att.id).data
+            return MeetingViewSet.as_view({'get': 'retrieve'})(request, pk=meeting.id).data
 
-        self.assertEqual(read(self.hbpr)['notes'], 'my own notes')
-        self.assertEqual(read(self.staff)['notes'], 'my own notes')
-        self.assertEqual(read(self.tl)['notes'], '')
+        attendee = read(self.hbpr)
+        self.assertEqual((attendee['notes'], attendee['reference_url']), ('', ''))
+        for user in (self.tl, self.staff):
+            self.assertEqual(read(user)['notes'], 'only the LM')
 
 
-class AttendeeOwnNotesTests(ActionsBase):
-    """HBPR is read-only: it never writes attendee notes. The organizer (TL)
-    still manages attendees on their own meetings."""
-
-    def setUp(self):
-        super().setUp()
-        self.meeting = Meeting.objects.create(
-            meeting_type='team_meeting', organizer=self.tl, occurred_on=self.today)
-        self.att = MeetingAttendee.objects.create(meeting=self.meeting, user=self.hbpr, role='hrbp')
-
-    def test_hbpr_cannot_write_attendee_notes(self):
-        resp = self.call(MeetingAttendeeViewSet, 'notes', self.hbpr, self.att.id, {'notes': 'Agreed actions'})
-        self.assertIn(resp.status_code, (403, 404))
-        self.att.refresh_from_db()
-        self.assertEqual(self.att.notes, '')
-
-    def test_cannot_write_someone_elses_notes(self):
-        other = _make_user('hbpr_other')
-        assign_role(other, 'hbpr')
-        resp = self.call(MeetingAttendeeViewSet, 'notes', other, self.att.id, {'notes': 'x'})
-        self.assertIn(resp.status_code, (403, 404))
-        self.att.refresh_from_db()
-        self.assertEqual(self.att.notes, '')
-
-    def test_out_of_scope_meeting_is_not_reachable(self):
-        outsider = _make_user('albanian_only_tl')
-        assign_role(outsider, 'albanian_tl')
+class AttendeeRouteRemovedTests(ActionsBase):
+    def test_the_attendee_route_is_gone_for_every_role(self):
         meeting = Meeting.objects.create(
-            meeting_type='team_meeting', organizer=outsider, occurred_on=self.today)
-        att = MeetingAttendee.objects.create(meeting=meeting, user=self.hbpr, role='hrbp')
-        resp = self.call(MeetingAttendeeViewSet, 'notes', self.hbpr, att.id, {'notes': 'x'})
-        self.assertIn(resp.status_code, (403, 404))
-        att.refresh_from_db()
-        self.assertEqual(att.notes, '')
-
-    def test_the_tl_cannot_use_it_to_write_the_attendees_notes(self):
-        resp = self.call(MeetingAttendeeViewSet, 'notes', self.tl, self.att.id, {'notes': 'x'})
-        self.assertIn(resp.status_code, (403, 404))
+            meeting_type='team_meeting', organizer=self.tl, occurred_on=self.today)
+        att = MeetingAttendee.objects.create(
+            meeting=meeting, user=self.hbpr, role='hrbp', notes='old note')
+        client = APIClient()
+        for user in (self.tl, self.hbpr, self.staff):
+            client.force_authenticate(user=user)
+            for url in ('meeting-attendees/', f'meeting-attendees/{att.id}/',
+                        f'meeting-attendees/{att.id}/notes/'):
+                self.assertEqual(client.get(f'/api/plugins/tl_scorecard/{url}').status_code, 404, url)
+            nested = client.get(f'/api/plugins/tl_scorecard/meetings/{meeting.id}/').data
+            self.assertNotIn('notes', nested['attendees'][0])
 
 
 class LegacyPipRowTests(ActionsBase):
@@ -540,31 +502,6 @@ class CadenceEditTests(ActionsBase):
         self.assertFalse(serializer.is_valid())
         self.assertIn('cadence_nth_week', serializer.errors)
 
-    def test_meeting_attendees_list_is_ordered_and_warns_none(self):
-        """MeetingAttendeeViewSet base queryset is explicitly ordered to avoid pagination warnings."""
-        import warnings
-
-        meeting = Meeting.objects.create(
-            organizer=self.tl,
-            meeting_type='team_meeting',
-            occurred_on=date(2026, 1, 15),
-        )
-        MeetingAttendee.objects.create(meeting=meeting, user=self.member, role='member')
-
-        req = self.factory.get('/api/plugins/tl_scorecard/meeting-attendees/')
-        force_authenticate(req, user=self.staff)
-        view = MeetingAttendeeViewSet.as_view({'get': 'list'})
-        with warnings.catch_warnings(record=True) as captured:
-            warnings.simplefilter('always')
-            resp = view(req)
-            self.assertEqual(resp.status_code, 200)
-            pagination_warnings = [
-                w for w in captured
-                if 'UnorderedObjectListWarning' in str(w.category)
-            ]
-            self.assertEqual(pagination_warnings, [], f"Unexpected pagination warning: {pagination_warnings}")
-
-
 class NoCadenceAssignmentTests(ActionsBase):
     """An assignment created without a schedule, until the Line Manager sets one."""
 
@@ -690,7 +627,7 @@ class MeetingOnboardingTests(ActionsBase):
         self.assertEqual(resp_sync.status_code, 400, resp_sync.data)
         self.assertEqual(
             resp_sync.data.get('onboarding_discussed'),
-            ['Only a one-on-one meeting can be an onboarding meeting.'],
+            ['Only a 1-on-1 meeting can be an onboarding meeting.'],
         )
 
         # team_meeting
@@ -711,7 +648,7 @@ class MeetingOnboardingTests(ActionsBase):
         self.assertEqual(resp_team.status_code, 400, resp_team.data)
         self.assertEqual(
             resp_team.data.get('onboarding_discussed'),
-            ['Only a one-on-one meeting can be an onboarding meeting.'],
+            ['Only a 1-on-1 meeting can be an onboarding meeting.'],
         )
 
     def test_patch_type_away_from_one_on_one_with_flag_set_is_rejected(self):
@@ -735,7 +672,7 @@ class MeetingOnboardingTests(ActionsBase):
         self.assertEqual(resp.status_code, 400, resp.data)
         self.assertEqual(
             resp.data.get('onboarding_discussed'),
-            ['Only a one-on-one meeting can be an onboarding meeting.'],
+            ['Only a 1-on-1 meeting can be an onboarding meeting.'],
         )
 
         # Serializer validate directly for changing meeting_type and setting flag to False -> valid

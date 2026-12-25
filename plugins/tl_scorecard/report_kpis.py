@@ -102,7 +102,7 @@ def kpi_rows(scorecard, *, include_restricted=True, extra_rows=()) -> list[dict]
         row('Overtime', 'OT approval turnaround (days)', scorecard['overtime']['avg_turnaround_days'], 'num'),
         row('Overtime', 'OT decided within 2 working days', scorecard['overtime'].get('pct_within_sla'),
             'pct', targets.get('ot_within_sla_pct', TARGETS['ot_within_sla_pct'])),
-        row('Meetings', '1:1 compliance', meetings['one_on_one_compliance_pct'], 'pct',
+        row('Meetings', '1-on-1 compliance', meetings['one_on_one_compliance_pct'], 'pct',
             targets['one_on_one_pct']),
         row('Meetings', 'Onboarding 1-on-1s within 14 days', onboarding_pct, 'pct',
             TARGETS['onboarding_pct'] if onboarding_pct is not None else None),

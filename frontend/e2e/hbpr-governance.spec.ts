@@ -511,13 +511,6 @@ test.describe("Employee one-on-ones stay private through every door", () => {
     expect(meeting.status()).toBe(201);
     const meetingId = ((await meeting.json()) as { id: number }).id;
 
-    const attendee = await request.post(`${API}/api/plugins/tl_scorecard/meeting-attendees/`, {
-      headers: tlAuth,
-      data: { meeting: meetingId, user: employeeId, role: "observer" },
-    });
-    expect(attendee.status()).toBe(201);
-    const attendeeId = ((await attendee.json()) as { id: number }).id;
-
     const hbprToken = await fetchApiToken(E2E_CREDENTIALS.hbpr);
     const ids = async (path: string) => {
       const res = await get(request, hbprToken, path);
@@ -539,11 +532,6 @@ test.describe("Employee one-on-ones stay private through every door", () => {
     );
     expect(paged.status).toBe(200);
     expect((paged.body.results as { id: number }[]).map((row) => row.id)).not.toContain(meetingId);
-    expect(await ids("/api/plugins/tl_scorecard/meeting-attendees/")).not.toContain(attendeeId);
-    expect(
-      (await get(request, hbprToken, `/api/plugins/tl_scorecard/meeting-attendees/${attendeeId}/`))
-        .status
-    ).toBe(404);
 
     // The compliance percentage is derived from one-on-ones: hidden from the
     // HBPR, still shown to the owner who now has one logged this month.

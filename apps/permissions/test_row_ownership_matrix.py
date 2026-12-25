@@ -216,6 +216,9 @@ WIDENED_EXTRA = {
 # Aggregates, exports and per-viewer payloads with no owner key or name: the walker
 # cannot prove their scope, which the owning app's own tests cover.
 AGGREGATE_ROUTES = {
+    '/api/plugins/tl_scorecard/live-meetings/start-options/': (
+        "the caller's own squads and final months, without people; other leaders' are left out, pinned in "
+        'test_meeting_live.py LiveStartTests.test_what_the_start_dialog_offers'),
     '/api/plugins/tl_scorecard/pm/records/export/': (
         'an xlsx of the PM records list, built from the same scoped query; rows, privacy and refusals '
         'are pinned in test_pm_records_export.py'),
@@ -284,9 +287,15 @@ AGGREGATE_ROUTES['/api/plugins/skills/progression/summary/'] = (
 # Row models too costly to populate in this world; the walker still checks the route
 # returns no foreign owner ids.
 NOT_POPULATED_ROUTES = {
+    '/api/plugins/tl_scorecard/action-items/': (
+        "the caller's own meeting action items only, no staff bypass; every other role is pinned in "
+        'test_meeting_live.py ActionItemTests.test_nobody_else'),
     '/api/plugins/tl_scorecard/meeting-plans/': (
         "the caller's own recurring meetings only; privacy between leaders is pinned in "
         'test_meeting_plans.py'),
+    '/api/plugins/tl_scorecard/shared-one-on-ones/': (
+        '1-on-1s a Line Manager shared with this HBPR, names and minutes without ids; everyone else, '
+        'staff included, gets 403; scope is pinned in test_meeting_visibility.py'),
 }
 for _url in (
     '/api/plugins/onboarding/clients/', '/api/plugins/onboarding/documents/',

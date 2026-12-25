@@ -29,7 +29,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
     <Popover open={open && query.trim().length > 0} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
           <input
             type="search"
             role="searchbox"
@@ -43,13 +43,14 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
             onFocus={() => setOpen(true)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && results[0]) {
+                e.preventDefault();
                 goTo(results[0].path);
               } else if (e.key === "Escape") {
                 setQuery("");
                 setOpen(false);
               }
             }}
-            className="h-9 w-full rounded-full border border-border bg-muted/50 pl-9 pr-3 text-sm outline-hidden transition-colors focus:border-border-focus focus:bg-card"
+            className="border-border bg-muted/50 focus:border-border-focus focus:bg-card h-9 w-full rounded-full border pr-3 pl-9 text-sm outline-hidden transition-colors"
           />
         </div>
       </PopoverTrigger>
@@ -59,7 +60,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {results.length === 0 ? (
-          <p className="px-2 py-2 text-sm text-muted-foreground">
+          <p className="text-muted-foreground px-2 py-2 text-sm">
             No pages found for &ldquo;{query.trim()}&rdquo;.
           </p>
         ) : (
@@ -68,9 +69,9 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
               key={item.path}
               type="button"
               onClick={() => goTo(item.path)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent"
+              className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm"
             >
-              <item.icon className="h-4 w-4 text-muted-foreground" />
+              <item.icon className="text-muted-foreground h-4 w-4" />
               {item.label}
             </button>
           ))

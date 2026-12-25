@@ -102,7 +102,7 @@ class HousekeepingAllowListTests(TestCase):
             'tl_scorecard.PIPRecord', 'tl_scorecard.Meeting', 'tl_scorecard.Absence',
             'tl_scorecard.IdleFlag', 'tl_scorecard.PromotionFlag', 'tl_scorecard.ReviewDelivery',
             'tl_scorecard.ScorecardMonthSnapshot', 'tl_scorecard.EPRCycle',
-            'users.ApprovalPeriodCloseMember', 'ticket_kpi.MonthlyKPI', 'ticket_kpi.KPIEvidence',
+            'users.ApprovalPeriodCloseMember', 'ticket_kpi.MonthlyKPI', 'ticket_kpi.KPIEvidence', 'tl_scorecard.MeetingActionItem',
         }
         self.assertEqual(kept & HOUSEKEEPING_MODELS, set())
         self.assertEqual(kept - _cascade_labels(), set(), 'a listed model no longer cascades from User')

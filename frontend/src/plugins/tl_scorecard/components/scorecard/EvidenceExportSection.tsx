@@ -36,7 +36,7 @@ export const EvidenceExportSection: React.FC<EvidenceExportSectionProps> = ({
           </p>
           <p className="text-muted-foreground mt-1 text-xs">
             Scorecard metrics, governance records and the HBPR↔Line Manager partnership log for this
-            month. Employee one-on-one content is never included.
+            month. Employee 1-on-1 content is never included.
           </p>
         </div>
         <ExportButton leaderId={leaderId} month={month} />

@@ -171,7 +171,7 @@ def _build_trend_sheet(wb, fmt, trend, include_restricted=True):
     ws.hide_gridlines(2)
     _print_setup(ws, (3, 3))
     headers = [
-        "Month", "1:1 compliance", "Team meetings held", "Manager syncs",
+        "Month", "1-on-1 compliance", "Team meetings held", "Manager syncs",
         "Team meetings with HRBP", "Management reviews (YTD)", "Pro-rata target",
         "Promotion ratio",
     ]
@@ -381,7 +381,7 @@ def _build_hbpr_evidence_sheet(wb, fmt, evidence):
     """HBPR ↔ Line Manager governance evidence.
 
     Cadence meetings and the mid-year / year-end EPR participation records the
-    Line Manager authored for the HBPR relationship. Employee one-on-one meetings are
+    Line Manager authored for the HBPR relationship. Employee 1-on-1 meetings are
     never part of this data set.
     """
     ws = wb.add_worksheet("HBPR partnership log")
@@ -433,7 +433,7 @@ def build_workbook_bytes(scorecard, governance, period_label, hbpr_evidence=None
     """Build the tl_scorecard summary workbook and return raw .xlsx bytes.
 
     ``trend`` (optional) is the list of scorecard points, oldest first, with the
-    same one-on-one masking the Summary gets. It adds the Trend sheet.
+    same 1-on-1 masking the Summary gets. It adds the Trend sheet.
     ``extra_rows`` are Summary rows another plugin contributed.
     """
     buffer = io.BytesIO()

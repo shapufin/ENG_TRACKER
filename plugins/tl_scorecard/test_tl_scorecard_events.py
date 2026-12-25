@@ -1,11 +1,14 @@
 """Tests for Phase 2 event-logging endpoints: Meeting, IdleFlag,
 ReviewDelivery, EngagementSurveyResponse."""
+from datetime import date
+
 from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.permissions.models import Role, UserRole
-from apps.users.models.core import Team
+from apps.users.models import Team
+from core.utils.clock_testing import pin_clock
 
 from .testing import make_user as _make_user
 from .models import EngagementSurveyResponse, IdleFlag, Meeting
@@ -13,7 +16,6 @@ from .viewsets import (
     EngagementSurveyResponseViewSet,
     IdleFlagViewSet,
     IdleStatusUpdateViewSet,
-    MeetingAttendeeViewSet,
     MeetingViewSet,
     ReviewDeliveryViewSet,
 )
@@ -65,14 +67,46 @@ class MeetingAPITests(TestCase):
         self.assertEqual(meeting.organizer, self.leader)
         self.assertEqual(meeting.recorded_by, self.leader)
 
-    def test_tl_sync_counterparty_not_required_to_be_a_direct_report(self):
-        # The Italy Technical Lead isn't resolved by get_team_member_ids() —
-        # any user can be the counterparty for a tl_sync.
-        outsider = _make_user('italy_tech_lead')
-        resp = self._create(self.leader, {
-            'meeting_type': 'tl_sync', 'occurred_on': '2026-09-10', 'counterparty': outsider.id,
+    def _sync(self, counterparty, user=None):
+        return self._create(user or self.leader, {
+            'meeting_type': 'tl_sync', 'occurred_on': '2026-09-10', 'counterparty': counterparty.id,
         })
-        self.assertEqual(resp.status_code, 201, resp.data)
+
+    def test_tl_sync_needs_another_active_manager(self):
+        # Not a direct report, but it must be a Manager (F8).
+        self.assertEqual(self._sync(self.other_leader).status_code, 201)
+        gone = _make_user('leader_gone', is_active=False)
+        _assign_tl_role(gone, 'italian_tl')
+        for counterparty in (_make_user('outsider_m'), self.leader, gone):
+            resp = self._sync(counterparty)
+            self.assertEqual(resp.status_code, 400, counterparty)
+            self.assertIn('counterparty', resp.data)
+        self.assertEqual(self._sync(self.member, _make_user('admin_m', is_staff=True)).status_code, 201)
+
+    def test_team_meeting_needs_an_own_active_team(self):
+        own = Team.objects.create(name='Own', code='EVO', team_leader=self.leader)
+        other = Team.objects.create(name='Other', code='EVX', team_leader=self.other_leader)
+        archived = Team.objects.create(name='Old', code='EVA', team_leader=self.leader, is_active=False)
+
+        def create(team, user=self.leader):
+            return self._create(user, {
+                'meeting_type': 'team_meeting', 'occurred_on': '2026-09-10', 'team': team.id})
+
+        self.assertEqual(create(own).status_code, 201)
+        for team in (other, archived):
+            resp = create(team)
+            self.assertEqual(resp.status_code, 400)
+            self.assertIn('team', resp.data)
+        self.assertEqual(create(other, _make_user('admin_t', is_staff=True)).status_code, 201)
+
+    def test_an_old_sync_with_an_outsider_is_still_editable(self):
+        outsider = _make_user('outsider_old')
+        row = Meeting.objects.create(
+            meeting_type='tl_sync', organizer=self.leader, counterparty=outsider, occurred_on=date(2026, 9, 10))
+        request = self.factory.patch('/x/', {'notes': 'changed', 'counterparty': outsider.id})
+        force_authenticate(request, user=self.leader)
+        resp = MeetingViewSet.as_view({'patch': 'partial_update'})(request, pk=row.pk)
+        self.assertEqual(resp.status_code, 200, resp.data)
 
     def test_leader_only_sees_own_meetings(self):
         self._create(self.leader, {
@@ -83,47 +117,45 @@ class MeetingAPITests(TestCase):
         self.assertEqual(len(resp.data['results']), 0)
 
 
-class MeetingAttendeeAPITests(TestCase):
+class MeetingDateTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(date(2026, 12, 15)))
         self.factory = APIRequestFactory()
         call_command('seed_plugin_permissions')
-        self.leader = _make_user('leader_att')
-        _assign_tl_role(self.leader)
-        self.other_leader = _make_user('leader_att2')
-        _assign_tl_role(self.other_leader)
-        self.hrbp = _make_user('hrbp_att')
-        _assign_tl_role(self.hrbp, 'hbpr')  # an HRBP attendee must hold a real HRBP-type role
-        self.team = Team.objects.create(name='Attendee Team', code='ATT')
-        self.meeting = Meeting.objects.create(
-            meeting_type='team_meeting', organizer=self.leader, team=self.team, occurred_on='2026-09-10',
-        )
+        self.leader = _make_user('leader_d')
+        _assign_tl_role(self.leader, 'italian_tl')
+        self.member = _make_user('member_d')
+        self.member.profile.italian_tl = self.leader
+        self.member.profile.save()
 
-    def _create(self, user, data):
-        request = self.factory.post('/api/plugins/tl_scorecard/meeting-attendees/', data)
-        force_authenticate(request, user=user)
-        return MeetingAttendeeViewSet.as_view({'post': 'create'})(request)
-
-    def test_organizer_can_add_hrbp_attendee(self):
-        resp = self._create(self.leader, {'meeting': self.meeting.id, 'user': self.hrbp.id, 'role': 'hrbp'})
-        self.assertEqual(resp.status_code, 201, resp.data)
-
-    def test_non_organizer_cannot_add_attendee(self):
-        resp = self._create(self.other_leader, {'meeting': self.meeting.id, 'user': self.hrbp.id, 'role': 'hrbp'})
-        self.assertEqual(resp.status_code, 403)
-
-    def test_cannot_reassign_attendee_to_a_meeting_you_do_not_organize_via_update(self):
-        other_meeting = Meeting.objects.create(
-            meeting_type='team_meeting', organizer=self.other_leader, team=self.team, occurred_on='2026-09-11',
-        )
-        create_resp = self._create(self.leader, {'meeting': self.meeting.id, 'user': self.hrbp.id, 'role': 'hrbp'})
-        attendee_id = create_resp.data['id']
-
-        request = self.factory.patch(f'/api/plugins/tl_scorecard/meeting-attendees/{attendee_id}/', {
-            'meeting': other_meeting.id,
-        })
+    def _call(self, method, action, data, pk=None):
+        request = getattr(self.factory, method)('/x/', data)
         force_authenticate(request, user=self.leader)
-        resp = MeetingAttendeeViewSet.as_view({'patch': 'partial_update'})(request, pk=attendee_id)
-        self.assertEqual(resp.status_code, 403)
+        kwargs = {'pk': pk} if pk else {}
+        return MeetingViewSet.as_view({method: action})(request, **kwargs)
+
+    def _create(self, occurred_on):
+        return self._call('post', 'create', {
+            'meeting_type': 'one_on_one', 'occurred_on': occurred_on, 'counterparty': self.member.id,
+        })
+
+    def _old_future_row(self):
+        return Meeting.objects.create(
+            meeting_type='one_on_one', organizer=self.leader, counterparty=self.member,
+            occurred_on=date(2027, 1, 10))
+
+    def test_a_future_date_is_refused_and_today_is_accepted(self):
+        resp = self._create('2026-12-16')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('occurred_on', resp.data)
+        self.assertEqual(self._create('2026-12-15').status_code, 201)
+
+    def test_an_old_future_row_can_still_be_edited_but_not_moved_later(self):
+        row = self._old_future_row()
+        resp = self._call('patch', 'partial_update', {'notes': 'x', 'occurred_on': '2027-01-10'}, row.id)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        resp = self._call('patch', 'partial_update', {'occurred_on': '2027-01-11'}, row.id)
+        self.assertEqual(resp.status_code, 400)
 
 
 class IdleFlagAPITests(TestCase):

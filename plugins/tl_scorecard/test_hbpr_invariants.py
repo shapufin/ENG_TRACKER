@@ -24,7 +24,7 @@ class HbprNeverSeesOneOnOnesOnAnyRoute(HbprScorecardBase):
         self.one_on_one.shared_summary = MARKER
         self.one_on_one.shared_at = timezone.now()
         self.one_on_one.save()
-        self.attendee = MeetingAttendee.objects.create(
+        MeetingAttendee.objects.create(
             meeting=self.one_on_one, user=self.staff, role='observer', notes=MARKER)
 
     def _model_viewsets(self):
@@ -37,7 +37,6 @@ class HbprNeverSeesOneOnOnesOnAnyRoute(HbprScorecardBase):
         # Guard against the walk silently matching nothing.
         prefixes = {prefix for prefix, _ in self._model_viewsets()}
         self.assertIn('meetings', prefixes)
-        self.assertIn('meeting-attendees', prefixes)
         self.assertGreaterEqual(len(prefixes), 8)
 
     def test_no_list_route_leaks_a_one_on_one(self):
@@ -52,7 +51,6 @@ class HbprNeverSeesOneOnOnesOnAnyRoute(HbprScorecardBase):
     def test_no_detail_route_resolves_a_one_on_one_by_guessed_id(self):
         ids = {
             'meetings': self.one_on_one.id,
-            'meeting-attendees': self.attendee.id,
         }
         for prefix, viewset in self._model_viewsets():
             for guess_prefix, pk in ids.items():

@@ -8,7 +8,7 @@ outside the assignment is never counted.
 Two things are deliberately **not** surfaced here:
 
 * Employee one-on-one meetings — an HBPR sees governance records, not the
-  private employee 1:1, so there is no "behind on 1-on-1s" metric.
+  private employee 1-on-1, so there is no "behind on 1-on-1s" metric.
 * Approval/decision counts (PIP awaiting approval, promotions to decide) — those
   are HR/staff decisions the HBPR does not make, so an attention card about them
   would imply an action the HBPR cannot take. The HBPR's attention surface is
@@ -24,6 +24,7 @@ from apps.users.services.hbpr_assignments import today as app_today
 from core.mixins.permissions import is_staff_user
 
 from .models import EPRStageRecord, HbprGovernanceEvidence, PIPRecord
+from .names import display_name
 
 User = get_user_model()
 
@@ -33,7 +34,7 @@ EPR_KINDS = ('epr_mid_year', 'epr_year_end')
 
 
 def _person(user):
-    return {'id': user.id, 'name': user.get_full_name() or user.username} if user else None
+    return {'id': user.id, 'name': display_name(user)} if user else None
 
 
 def parse_reporting_year(raw):

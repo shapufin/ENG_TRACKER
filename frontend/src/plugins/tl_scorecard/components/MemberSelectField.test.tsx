@@ -28,6 +28,9 @@ vi.mock("@/components/ui/select", () => ({
         <button type="button" onClick={() => onValueChange?.("7")}>
           pick
         </button>
+        <button type="button" onClick={() => onValueChange?.("")}>
+          empty
+        </button>
         {children}
       </div>
     );
@@ -73,5 +76,12 @@ describe("MemberSelectField", () => {
     );
     expect(screen.getByText("Team member")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Could not load the team");
+  });
+
+  it("ignores the empty value Radix reports by itself, so nothing chosen is lost", () => {
+    const onChange = vi.fn();
+    render(<OptionSelect id="x" value={5} options={[]} placeholder="Pick" onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "empty" }));
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

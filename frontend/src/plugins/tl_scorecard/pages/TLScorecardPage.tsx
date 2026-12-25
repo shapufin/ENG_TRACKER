@@ -21,6 +21,7 @@ import { HbprPartnershipSection } from "../components/scorecard/HbprPartnershipS
 import { ScorecardOverview } from "../components/scorecard/ScorecardOverview";
 import { TeamGovernanceSection } from "../components/scorecard/TeamGovernanceSection";
 import { TLScorecardHeader, type TLScorecardTab } from "../components/scorecard/TLScorecardHeader";
+import { MeetingsTab } from "../components/meetings/MeetingsTab";
 import { TeamTab } from "../components/team/TeamTab";
 import { FlagAbsenceDialog } from "../components/FlagAbsenceDialog";
 import { FlagIdleDialog } from "../components/FlagIdleDialog";
@@ -33,6 +34,7 @@ import type { RecordKind } from "../components/records/recordKinds";
 import { RecordsTab } from "../components/records/RecordsTab";
 import { StartEPRCycleDialog } from "../components/StartEPRCycleDialog";
 import { evidenceForYear } from "../hooks/useHbprWorkspaceQueries";
+import { refreshAfterMeeting, refreshScorecard } from "../hooks/refreshScorecard";
 import { tlScorecardService } from "../services/tlScorecardService";
 import type {
   CompleteEprStagePayload,
@@ -62,15 +64,29 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   renderSkillsReadiness,
 }) => {
   const queryClient = useQueryClient();
-  const { isAdmin, isSuperuser, isTeamLeader, isAlbanianTL, isItalianTL } = usePermissions();
+  const { isAdmin, isSuperuser, isTeamLeader, isAlbanianTL, isItalianTL, isProjectManager } =
+    usePermissions();
   const { user } = useAuth();
   // The API gates PIP approve/reject, promotion decide and evidence authoring on
   // `is_staff or is_superuser`; `isAdmin` is `is_staff` only.
   const isStaff = isAdmin || isSuperuser;
+  // Only a Line Manager plans squad and Manager meetings (the API refuses anyone else).
+  const isLineManager = isAlbanianTL || (isTeamLeader && !isItalianTL);
+  // The API refuses a Project Manager who is not a Line Manager; they keep the old form.
+  const isPlainManager = isItalianTL && !isLineManager && !isProjectManager;
+  const reportsQuery = useQuery({
+    queryKey: ["tl-scorecard", "team-members", "self"],
+    queryFn: async () => (await tlScorecardService.getTeamMembers()).data,
+    enabled: isPlainManager,
+  });
+  // A Manager with direct reports holds 1-on-1s and squad meetings on the same page.
+  const canHold = isLineManager || (isPlainManager && Boolean(reportsQuery.data?.length));
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab: TLScorecardTab =
-    rawTab === "records" || rawTab === "evidence" || rawTab === "team" ? rawTab : "overview";
+    rawTab === "records" || rawTab === "evidence" || rawTab === "team" || rawTab === "meetings"
+      ? rawTab
+      : "overview";
   const currentYear = currentBusinessYear();
   // Match the API's bounds (2000-2100); a hand-edited `?year=` falls back to the business year.
   const yearParam = Number(params.get("year"));
@@ -140,21 +156,14 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
 
   // A new record changes the metrics AND the Records tab (list + category counts);
   // refreshing only the scorecard left the tab stale until a reload.
-  const invalidateScorecard = () => {
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "scorecard"] });
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "records"] });
-  };
-  const invalidateEprCycles = () =>
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "epr-cycles"] });
-  const invalidatePartnership = () => {
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "partnership"] });
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "hbpr-evidence"] });
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "hbpr-overview"] });
-  };
+  const invalidateScorecard = () => refreshScorecard(queryClient, "scorecard", "records");
+  const invalidateEprCycles = () => refreshScorecard(queryClient, "epr-cycles");
+  const invalidatePartnership = () =>
+    refreshScorecard(queryClient, "partnership", "hbpr-evidence", "hbpr-overview");
 
   const createMeetingMutation = useMutation({
     mutationFn: tlScorecardService.createMeeting,
-    onSuccess: invalidateScorecard,
+    onSuccess: () => refreshAfterMeeting(queryClient),
     onError: notifyError,
   });
   const createIdleFlagMutation = useMutation({
@@ -298,10 +307,15 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     enabled: onEvidence && Boolean(partnershipQuery.data?.assignment),
   });
 
+  // Who may hold a meeting starts, enters or logs it on the Meetings tab.
+  const logMeeting = () => {
+    if (canHold) setParams({ tab: "meetings" });
+    else setMeetingDialogOpen(true);
+  };
   const openCreateDialog = (kind: RecordKind) =>
     (
       ({
-        meetings: setMeetingDialogOpen,
+        meetings: logMeeting,
         idle: setIdleDialogOpen,
         absences: setAbsenceDialogOpen,
         reviews: setReviewDialogOpen,
@@ -315,7 +329,10 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   const createDialogs = (
     <>
       <LogMeetingDialog
+        // It chooses its type once, and a Manager's reports are known only after a request.
+        key={String(canHold)}
         open={meetingDialogOpen}
+        managerOnly={canHold}
         onOpenChange={setMeetingDialogOpen}
         onCreate={async (data) => {
           await createMeetingMutation.mutateAsync(data);
@@ -376,6 +393,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     overview:
       scorecard && monthLabel ? `${monthLabel} · ${scorecard.team_size} team member(s)` : undefined,
     team: "Your team's leave, EPR, governance and pay at a glance.",
+    meetings: "What is due, and every 1-on-1, squad and Manager meeting you held.",
     records:
       "Historical activity log, compliance benchmarks, and employee touchpoints recorded by team leaders.",
     evidence:
@@ -383,10 +401,18 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   };
 
   const renderTabBody = () => {
-    if (tab === "team") {
-      // Only a Line Manager plans squad and Manager meetings (the API refuses anyone else).
+    if (tab === "team") return <TeamTab canHold={canHold} />;
+
+    if (tab === "meetings") {
       return (
-        <TeamTab canManageRecurringMeetings={isAlbanianTL || (isTeamLeader && !isItalianTL)} />
+        <>
+          <MeetingsTab
+            canHold={canHold}
+            canPlan={isLineManager}
+            onLog={() => setMeetingDialogOpen(true)}
+          />
+          {createDialogs}
+        </>
       );
     }
 
@@ -496,7 +522,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
           onCompleteStage={async (cycleId, data) => {
             await completeEPRStageMutation.mutateAsync({ cycleId, data });
           }}
-          onLogMeeting={() => setMeetingDialogOpen(true)}
+          onLogMeeting={logMeeting}
           onLogReview={() => setReviewDialogOpen(true)}
           onFlagIdle={() => setIdleDialogOpen(true)}
           onFlagAbsence={() => setAbsenceDialogOpen(true)}

@@ -35,7 +35,8 @@ export const OptionSelect: React.FC<OptionSelectProps> = ({
     // caller resets the field (e.g. Log meeting clears the person when the type
     // changes). Never pass `undefined` here.
     value={value === null ? "" : String(value)}
-    onValueChange={(v) => onChange(Number(v))}
+    // It also reports "" when a value arrives together with its options: nobody chose that.
+    onValueChange={(v) => v && onChange(Number(v))}
   >
     <SelectTrigger id={id} className="w-full">
       <SelectValue placeholder={placeholder} />

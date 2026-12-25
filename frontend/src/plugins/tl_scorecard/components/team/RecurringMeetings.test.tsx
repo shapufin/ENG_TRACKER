@@ -3,26 +3,26 @@ import { render, screen, waitFor, fireEvent, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { RecurringMeetings } from "./RecurringMeetings";
+import { meetingsService } from "../../services/meetingsService";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import { userService } from "@/services/userService";
 import type { MeetingPlan } from "../../types/tlScorecard";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("../../services/tlScorecardService", () => ({
+  listAllPages: vi.fn(),
   tlScorecardService: {
     listMeetingPlans: vi.fn(),
     saveMeetingPlan: vi.fn(),
     removeMeetingPlan: vi.fn(),
-    skipMeetingPlan: vi.fn(),
-    createMeeting: vi.fn(),
-    getMyProjectManager: vi.fn(),
   },
 }));
 vi.mock("@/services/userService", () => ({
   userService: { getItalianTeamLeaders: vi.fn(), getMyTeamMembers: vi.fn() },
 }));
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ user: { id: 1, teams: [{ id: 5, name: "Alpha Squad" }] } }),
+  // A member of no squad: the API says which ones this Line Manager may plan.
+  useAuth: () => ({ user: { id: 1, teams: [] } }),
 }));
 // Today is pinned; every other date helper stays real.
 vi.mock("@/lib/date-format-utils", async (importOriginal) => {
@@ -49,11 +49,11 @@ const plan = (overrides: Partial<MeetingPlan> = {}): MeetingPlan => ({
   ...overrides,
 });
 
-const renderCard = (canManage = true) => {
+const renderCard = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <RecurringMeetings canManage={canManage} />
+      <RecurringMeetings />
     </QueryClientProvider>
   );
 };
@@ -76,11 +76,12 @@ describe("RecurringMeetings", () => {
       }
     );
     setPlans([]);
+    vi.spyOn(meetingsService, "startOptions").mockResolvedValue({
+      teams: [{ id: 5, name: "Alpha Squad" }],
+      final_months: [],
+    });
     mocked(tlScorecardService.saveMeetingPlan).mockResolvedValue({});
     mocked(tlScorecardService.removeMeetingPlan).mockResolvedValue({});
-    mocked(tlScorecardService.skipMeetingPlan).mockResolvedValue({});
-    mocked(tlScorecardService.createMeeting).mockResolvedValue({});
-    mocked(tlScorecardService.getMyProjectManager).mockResolvedValue({ name: null });
     mocked(userService.getItalianTeamLeaders).mockResolvedValue([
       { id: 9, username: "mira", full_name: "Mira Manager", team_name: null, member_count: 3 },
     ]);
@@ -122,6 +123,10 @@ describe("RecurringMeetings", () => {
     renderCard();
     fireEvent.click(await screen.findByRole("button", { name: /add meeting/i }));
 
+    // The only squad is chosen already.
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Squad" })).toHaveTextContent("Alpha Squad")
+    );
     fireEvent.click(await screen.findByRole("combobox", { name: /meeting cadence/i }));
     fireEvent.click(await screen.findByRole("option", { name: /^weekly$/i }));
     fireEvent.click(screen.getByRole("button", { name: /save recurring meeting/i }));
@@ -202,81 +207,11 @@ describe("RecurringMeetings", () => {
     });
   });
 
-  it("will not skip without a reason, then sends it", async () => {
-    setPlans([plan({ status: "due", next_due_on: "2026-12-23" })]);
+  it("only schedules: starting, logging and skipping are in the list of what is due", async () => {
+    setPlans([plan({ status: "overdue" })]);
     renderCard();
-    fireEvent.click(await screen.findByRole("button", { name: /^skip squad meeting with/i }));
-
-    const submit = await screen.findByRole("button", { name: /skip meeting/i });
-    expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: "On a client site" } });
-    expect(submit).toBeEnabled();
-    fireEvent.click(submit);
-    await waitFor(() =>
-      expect(tlScorecardService.skipMeetingPlan).toHaveBeenCalledWith(1, "On a client site")
-    );
-  });
-
-  it("prefills a squad meeting log on its due date", async () => {
-    setPlans([plan({ status: "overdue", next_due_on: "2026-12-20" })]);
-    renderCard();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Log squad meeting with Alpha Squad" })
-    );
-    fireEvent.click(await screen.findByRole("button", { name: /^log meeting$/i }));
-
-    await waitFor(() => expect(tlScorecardService.createMeeting).toHaveBeenCalled());
-    expect(mocked(tlScorecardService.createMeeting).mock.calls[0][0]).toEqual(
-      expect.objectContaining({
-        meeting_type: "team_meeting",
-        team: 5,
-        counterparty: null,
-        occurred_on: "2026-12-20",
-      })
-    );
-  });
-
-  it("prefills a Manager meeting log with the Manager", async () => {
-    setPlans([
-      plan({
-        id: 6,
-        meeting_type: "tl_sync",
-        team: null,
-        counterparty: 9,
-        with_name: "Mira Manager",
-        status: "due",
-        next_due_on: "2026-12-23",
-      }),
-    ]);
-    renderCard();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Log manager meeting with Mira Manager" })
-    );
-    fireEvent.click(await screen.findByRole("button", { name: /^log meeting$/i }));
-
-    await waitFor(() => expect(tlScorecardService.createMeeting).toHaveBeenCalled());
-    expect(mocked(tlScorecardService.createMeeting).mock.calls[0][0]).toEqual(
-      expect.objectContaining({
-        meeting_type: "tl_sync",
-        team: null,
-        counterparty: 9,
-        occurred_on: "2026-12-23",
-      })
-    );
-  });
-
-  it("logs an upcoming plan on today, not on its future slot", async () => {
-    setPlans([plan({ status: "upcoming", next_due_on: "2026-12-30" })]);
-    renderCard();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Log squad meeting with Alpha Squad" })
-    );
-    fireEvent.click(await screen.findByRole("button", { name: /^log meeting$/i }));
-
-    await waitFor(() => expect(tlScorecardService.createMeeting).toHaveBeenCalled());
-    expect(mocked(tlScorecardService.createMeeting).mock.calls[0][0]).toEqual(
-      expect.objectContaining({ occurred_on: "2026-12-23" })
-    );
+    await screen.findByRole("button", { name: /^edit/i });
+    expect(screen.queryByRole("button", { name: /^(log|skip)/i })).not.toBeInTheDocument();
   });
 
   it("removes a plan only after the confirmation", async () => {
@@ -291,11 +226,5 @@ describe("RecurringMeetings", () => {
     await waitFor(() =>
       expect(mocked(tlScorecardService.removeMeetingPlan).mock.calls[0][0]).toBe(1)
     );
-  });
-
-  it("is not shown to a viewer who cannot manage the scorecard", async () => {
-    renderCard(false);
-    await waitFor(() => expect(screen.queryByText("Recurring meetings")).not.toBeInTheDocument());
-    expect(tlScorecardService.listMeetingPlans).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,11 @@
 import React from "react";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TeamTab } from "./TeamTab";
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
+import { meetingsService } from "../../services/meetingsService";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { OneOnOnePlan, TeamMemberSummary } from "../../types/tlScorecard";
 
@@ -17,9 +19,6 @@ vi.mock("../../services/tlScorecardService", () => ({
     createMeeting: vi.fn(),
     listMeetingPlans: vi.fn(),
   },
-}));
-vi.mock("@/services/userService", () => ({
-  userService: { getMyTeamMembers: vi.fn().mockResolvedValue([]) },
 }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { teams: [] } }) }));
 
@@ -66,12 +65,12 @@ const member = (id: number, name: string, plan: OneOnOnePlan | null): TeamMember
   meetings: { last_one_on_one_on: null, plan },
 });
 
-const renderTab = () => {
+const renderTab = (canHold = false) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <TeamTab />
+        <TeamTab canHold={canHold} />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -123,7 +122,33 @@ describe("TeamTab 1-on-1 schedule", () => {
     expect(body.cadence).toBe("weekly");
   });
 
+  it("a Line Manager starts the meeting on its own page, from the row or the panel", async () => {
+    const start = vi.spyOn(meetingsService, "start").mockResolvedValue({ id: 7 } as never);
+    renderTab(true);
+    expect(screen.queryByRole("button", { name: /^log/i })).not.toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start 1-on-1 with Bora Unplanned" })
+    );
+    // Nothing starts by a slip of the finger: the dialog names the person first.
+    const dialog = await screen.findByRole("dialog", { name: /start a meeting/i });
+    expect(start).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Start meeting" }));
+    await waitFor(() =>
+      expect(start).toHaveBeenCalledWith({ meeting_type: "one_on_one", counterparty: 2 })
+    );
+    expect(tlScorecardService.createMeeting).not.toHaveBeenCalled();
+  });
+
+  it("the panel of a Line Manager offers Start, not the old form", async () => {
+    renderTab(true);
+    fireEvent.click(await screen.findByText("Ana Planned"));
+    fireEvent.click(await screen.findByRole("button", { name: "Start 1-on-1" }));
+    expect(await screen.findByRole("dialog", { name: /start a meeting/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Log 1-on-1" })).not.toBeInTheDocument();
+  });
+
   it("logs a meeting straight from the row, without opening the detail panel", async () => {
+    const refreshed = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     renderTab();
     fireEvent.click(await screen.findByRole("button", { name: "Log meeting with Bora Unplanned" }));
     // A person with no schedule can be logged too; the dialog is a 1-on-1 with them, dated today.
@@ -134,6 +159,13 @@ describe("TeamTab 1-on-1 schedule", () => {
     const body = (tlScorecardService.createMeeting as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(body.counterparty).toBe(2);
     expect(body.meeting_type).toBe("one_on_one");
+    // The Records and Meetings tabs list it too.
+    await waitFor(() =>
+      expect(refreshed.mock.calls.map(([filter]) => filter?.queryKey?.[1])).toEqual(
+        expect.arrayContaining(["records", "meeting-plans"])
+      )
+    );
+    refreshed.mockRestore();
   });
 
   it("a planned person's row log is dated on the due slot", async () => {
@@ -144,6 +176,27 @@ describe("TeamTab 1-on-1 schedule", () => {
     const body = (tlScorecardService.createMeeting as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(body.counterparty).toBe(1);
     expect(body.occurred_on).toBe("2026-11-18");
+  });
+
+  it("logging an upcoming slot is dated today, and no later date can be picked", async () => {
+    const plan: OneOnOnePlan = {
+      ...PLAN,
+      next_due_on: "2099-01-07",
+      status: "upcoming",
+      moved_from: null,
+      moved_reason: null,
+    };
+    vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({
+      data: [member(1, "Ana Planned", plan)],
+    } as never);
+    renderTab();
+    fireEvent.click(await screen.findByRole("button", { name: "Log meeting with Ana Planned" }));
+    const today = currentBusinessDateISO();
+    expect(await screen.findByLabelText(/^date/i)).toHaveAttribute("max", today);
+    fireEvent.click(screen.getByRole("button", { name: /^log meeting$/i }));
+    await waitFor(() => expect(tlScorecardService.createMeeting).toHaveBeenCalled());
+    const calls = vi.mocked(tlScorecardService.createMeeting).mock.calls;
+    expect(calls[calls.length - 1][0].occurred_on).toBe(today);
   });
 
   it("will not skip without a reason, then sends it", async () => {

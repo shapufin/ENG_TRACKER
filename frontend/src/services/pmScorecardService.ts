@@ -1,3 +1,4 @@
+import type { SharedMinutes } from "@/types/meetingMinutes";
 import api from "@/lib/api";
 import { csvCell } from "@/lib/csvSafe";
 import { PM_SLA_STATE_LABELS, pmSlaStateOf } from "@/lib/pmLeaveUtils";
@@ -53,6 +54,8 @@ export interface PmGovernanceRecord {
   team_name: string | null;
   decision_owner: string | null;
   shared_summary: string | null;
+  /** Only in the detail: the summary in parts, or null for a meeting logged with the old form. */
+  minutes?: SharedMinutes | null;
   /** The Line Manager's note for their paired Project Manager. */
   pm_note?: string | null;
   metadata: Record<string, string | null | undefined>;

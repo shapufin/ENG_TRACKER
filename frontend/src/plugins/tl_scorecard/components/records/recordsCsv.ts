@@ -37,7 +37,7 @@ export const recordsToCsv = (config: KindConfig<RecordRow>, rows: RecordRow[]): 
         ...[
           config.typeChip(row),
           config.person(row),
-          config.focus(row) ?? "",
+          (config.csvFocus ?? config.focus)(row) ?? "",
           config.state(row).label,
           onboardingValue,
           pmNote,

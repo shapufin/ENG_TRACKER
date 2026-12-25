@@ -120,6 +120,17 @@ class MeetingPlanTests(TestCase):
         self.assertEqual(MeetingPlanSkip.objects.count(), 2)
         self.assertEqual(Meeting.objects.count(), 0)  # a skip is never a held meeting
 
+    def test_skip_all_due_records_one_skip_per_slot(self):
+        plan_id = self._save().data['id']
+        url = f'{URL}{plan_id}/skip/'
+        self.assertEqual(self.api.post(url, {'reason': '', 'all_due': True}, format='json').status_code, 400)
+        response = self.api.post(url, {'reason': 'Client outage', 'all_due': True}, format='json')
+        self.assertEqual((response.status_code, response.data['next_due_on']), (200, date(2026, 12, 21)))
+        self.assertEqual(
+            sorted(MeetingPlanSkip.objects.values_list('slot_date', 'reason')),
+            [(date(2026, 12, 7), 'Client outage'), (date(2026, 12, 14), 'Client outage')])
+        self.assertEqual(self.api.post(url, {'reason': 'x', 'all_due': True}, format='json').status_code, 400)
+
     def test_only_own_teams_and_real_managers(self):
         self.assertIn('team', self._save(team=self.other_team.id).data)
         self.assertIn('counterparty', self._save(

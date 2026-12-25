@@ -37,7 +37,7 @@ const data = {
   epr: { stages: { goal_setting: stage, mid_year: stage, final_review: stage } },
 };
 
-it("places EPR goals in a prose column and leaves masked 1:1 data off the charts", () => {
+it("places EPR goals in a prose column and leaves masked 1-on-1 data off the charts", () => {
   const longGoal = "Complete the cross-team review and document the approved maintenance process.";
   render(
     <TLScorecardReportPrint
@@ -67,7 +67,7 @@ it("places EPR goals in a prose column and leaves masked 1:1 data off the charts
   expect(within(cycles).getByRole("columnheader", { name: "Goals" })).toHaveClass("text-left");
   expect(within(cycles).getByRole("cell", { name: longGoal })).not.toHaveClass("text-right");
   expect(within(cycles).getByText("2026-06-12 (HBPR)")).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "1:1 compliance" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "1-on-1 compliance" })).not.toBeInTheDocument();
 });
 
 it("marks review pace and renders horizontal risk labels", () => {

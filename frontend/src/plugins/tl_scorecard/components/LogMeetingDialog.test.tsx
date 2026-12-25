@@ -55,16 +55,15 @@ vi.mock("@/hooks/useAuth", () => ({
 
 vi.mock("@/services/userService", () => ({
   userService: {
-    getMyTeamMembers: vi.fn(),
     getItalianTeamLeaders: vi.fn(),
   },
 }));
 
 vi.mock("../services/tlScorecardService", () => ({
-  tlScorecardService: { getMyProjectManager: vi.fn() },
+  tlScorecardService: { getMyProjectManager: vi.fn(), getTeamMembers: vi.fn() },
 }));
 
-const MEMBER = { id: 10, user: { id: 20, username: "member1", full_name: "Member One" } };
+const MEMBER = { id: 20, username: "member1", full_name: "Member One" };
 const ITALY_TL = {
   id: 77,
   username: "tl_it",
@@ -79,7 +78,7 @@ const pick = (label: string) => fireEvent.click(screen.getByRole("option", { nam
 describe("LogMeetingDialog", () => {
   beforeEach(() => {
     auth.teams = [{ id: 5, name: "Team A" }];
-    mocked(userService.getMyTeamMembers).mockResolvedValue([MEMBER]);
+    mocked(tlScorecardService.getTeamMembers).mockResolvedValue({ data: [MEMBER] });
     mocked(userService.getItalianTeamLeaders).mockResolvedValue([ITALY_TL]);
     mocked(tlScorecardService.getMyProjectManager).mockResolvedValue({ name: "Pia Manager" });
   });
@@ -91,7 +90,7 @@ describe("LogMeetingDialog", () => {
     expect(dialog).not.toHaveClass("max-w-md");
   });
 
-  it("requires a counterparty for a one-on-one before allowing submit", async () => {
+  it("requires a counterparty for a 1-on-1 before allowing submit", async () => {
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
 
     await waitFor(() =>
@@ -103,7 +102,7 @@ describe("LogMeetingDialog", () => {
     expect(screen.getByRole("button", { name: /log meeting/i })).not.toBeDisabled();
   });
 
-  it("submits a one-on-one with the selected counterparty and date", async () => {
+  it("submits a 1-on-1 with the selected counterparty and date", async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
 
@@ -134,6 +133,22 @@ describe("LogMeetingDialog", () => {
     await waitFor(() =>
       expect(onCreate).toHaveBeenCalledWith(
         expect.objectContaining({ meeting_type: "tl_sync", counterparty: 77, team: null })
+      )
+    );
+  });
+
+  it("is only for the Manager meeting when the others have their own page", async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(<LogMeetingDialog open managerOnly onOpenChange={() => {}} onCreate={onCreate} />);
+    expect(screen.getByRole("dialog", { name: "Log a Manager meeting" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /squad|1-on-1/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await screen.findByRole("option", { name: "Italy Lead" });
+    pick("Italy Lead");
+    fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ meeting_type: "tl_sync", counterparty: 77 })
       )
     );
   });
@@ -170,7 +185,7 @@ describe("LogMeetingDialog", () => {
   });
 
   it("shows a message when the people list fails to load", async () => {
-    mocked(userService.getMyTeamMembers).mockRejectedValue(new Error("boom"));
+    mocked(tlScorecardService.getTeamMembers).mockRejectedValue(new Error("boom"));
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not load/i);
@@ -343,17 +358,27 @@ describe("LogMeetingDialog", () => {
     expect(onCreate.mock.calls[0][0]).not.toHaveProperty("pm_note");
   });
 
+  it("says a 1-on-1 PM note is seen only while shared, and keeps squad and Manager copy", async () => {
+    render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
+    const oneOnOne = "Your Project Manager sees this only while you share this 1-on-1 with them.";
+    const onSave =
+      "Shared with Pia Manager when you save. Nobody else sees it except administrators.";
+
+    expect(await screen.findByText(oneOnOne)).toBeInTheDocument();
+    expect(screen.queryByText(onSave)).not.toBeInTheDocument();
+    for (const type of ["Manager meeting", "Squad meeting"]) {
+      pick(type);
+      expect(screen.getByText(onSave)).toBeInTheDocument();
+      expect(screen.queryByText(oneOnOne)).not.toBeInTheDocument();
+    }
+  });
+
   it("shows the PM note with its helper for every meeting type and sends it", async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
 
     const field = await screen.findByLabelText("Note for your Project Manager");
     expect(field).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Shared with Pia Manager when you save. Nobody else sees it except administrators."
-      )
-    ).toBeInTheDocument();
     fireEvent.change(field, { target: { value: "Context for the PM" } });
 
     await waitFor(() =>

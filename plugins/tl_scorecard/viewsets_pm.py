@@ -10,8 +10,12 @@ Privacy guardrails:
   selected or returned.
 - ``Meeting.shared_summary`` is returned only when ``shared_at`` is set;
   otherwise ``None`` (rendered as "Summary restricted or unavailable").
-- A squad meeting appears only when the Line Manager wrote a ``pm_note``, and its
-  ``shared_summary`` is never returned: that text is for the squad (ruling 2026-12-22).
+- A 1-on-1 appears only while its Line Manager shares it with this PM and the
+  employee already has the minutes (owner ruling Q1, 2026-12-24). Until then no
+  door shows it, not even that it took place.
+- A squad meeting appears when the Line Manager wrote a ``pm_note`` or shares its minutes
+  with this PM by hand; only the second one opens the minutes (rulings 2026-12-22 and -24).
+- Minutes of a template meeting are the partner text (``partner_summary``).
 - ``EPR`` is intentionally excluded (separate scorecard domain per DESIGN.md §4).
 """
 
@@ -42,7 +46,10 @@ from core.mixins.permissions import PluginEnabledMixin
 from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
+from .meeting_access import active_share_ids
+from .meeting_minutes import shared_view
 from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
+from .names import display_name
 
 User = get_user_model()
 
@@ -64,9 +71,7 @@ _STRIP_CHARS = ''.join(chr(value) for value in (
 
 
 def _display_name(user) -> str:
-    if user is None:
-        return ''
-    return user.get_full_name() or user.username
+    return display_name(user) or ''
 
 
 def _parse_optional_date(value: str | None, param: str) -> date | None:
@@ -149,6 +154,22 @@ def _matches_filters(item: dict, *, lm_id: int | None, kind: str | None, status_
     return True
 
 
+def _shared_squad_minutes(scope):
+    return Q(shared_at__isnull=False, pk__in=active_share_ids(scope.pm_user_id, 'project_manager'))
+
+
+def _meeting_minutes(scope):
+    """The minutes this PM may read, or ''. A squad meeting can be listed for its note alone.
+
+    Partner text, else the text of an old row, as in ``SharedOneOnOneSerializer.get_summary``."""
+    return Case(
+        When(shared_at__isnull=True, then=Value('')),
+        When(Q(meeting_type='team_meeting') & ~_shared_squad_minutes(scope), then=Value('')),
+        When(~Q(partner_summary=''), then=F('partner_summary')),
+        default=F('shared_summary'), output_field=TextField(),
+    )
+
+
 def _scoped_record_querysets(scope, *, lm_filter: int | None = None):
     """Apply the same current-owner boundary to list, detail, and counts."""
     leaders = {lm_filter} if lm_filter is not None else set(scope.line_manager_ids)
@@ -162,12 +183,17 @@ def _scoped_record_querysets(scope, *, lm_filter: int | None = None):
         return condition
 
     meetings = (
-        Q(meeting_type='one_on_one') & pairs('organizer_id', 'counterparty_id')
+        (
+            Q(meeting_type='one_on_one', shared_at__isnull=False,
+              pk__in=active_share_ids(scope.pm_user_id, 'project_manager'))
+            & pairs('organizer_id', 'counterparty_id')
+        )
         | Q(
             meeting_type='tl_sync', organizer_id__in=leaders,
             counterparty_id__in=italian_tl_user_ids(), counterparty__is_active=True,
         )
-        | (Q(meeting_type='team_meeting', organizer_id__in=leaders) & ~Q(pm_note=''))
+        | (Q(meeting_type='team_meeting', organizer_id__in=leaders)
+           & (~Q(pm_note='') | _shared_squad_minutes(scope)))
     )
     return {
         'meeting': Meeting.objects.filter(meetings),
@@ -269,9 +295,7 @@ def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_fil
                     When(meeting_type='one_on_one', then=Value('1-on-1')),
                     default=_record_label('meeting_type', Meeting.MEETING_TYPE_CHOICES), output_field=TextField(),
                 )
-                shared = Case(When(Q(shared_at__isnull=False) & ~Q(meeting_type='team_meeting'),
-                                   then=F('shared_summary')),
-                              default=Value(''), output_field=TextField())
+                shared = _meeting_minutes(scope)
                 team = Case(When(meeting_type='team_meeting', then=Coalesce(F('team__name'), Value(''))),
                             default=Value(''), output_field=TextField())
             else:
@@ -439,7 +463,8 @@ def _serialize_records_for_scope(
         querysets['meeting']
         .select_related('organizer', 'counterparty', 'team')
         .only('id', 'meeting_type', 'organizer_id', 'counterparty_id', 'team_id', 'team__name', 'occurred_on',
-              'shared_summary', 'shared_at', 'pm_note', *_name_fields('organizer'), *_name_fields('counterparty'))
+              'pm_note', *_name_fields('organizer'), *_name_fields('counterparty'))
+        .annotate(_pm_minutes=_meeting_minutes(scope))
         .distinct()
     ), 'meeting')
     for row in meetings:
@@ -456,8 +481,7 @@ def _serialize_records_for_scope(
             person_name = person.get_full_name() or 'Manager'
         else:
             person_name = _display_name(person)
-        is_squad = row.meeting_type == 'team_meeting'
-        shared = row.shared_summary if (row.shared_at and row.shared_summary and not is_squad) else None
+        shared = row._pm_minutes or None
         pm_note = row.pm_note or None
         records.append({
             'id': f'meeting-{row.id}',
@@ -902,5 +926,9 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         target_id = int(pk)
         for item in _serialize_records_for_scope(scope, lm_users, record_kind=kind_lower, record_id=target_id):
             if item['kind'] == kind_lower and item['record_id'] == target_id:
+                if kind_lower == 'meeting':
+                    # The text is there only while this PM may read the minutes, so the parts follow it.
+                    item['minutes'] = (
+                        shared_view(Meeting.objects.get(pk=target_id), 'partner') if item['shared_summary'] else None)
                 return Response(item)
         raise NotFound('Governance record not found.')

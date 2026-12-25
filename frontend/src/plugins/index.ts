@@ -263,9 +263,21 @@ const PLUGIN_COMPONENTS: Partial<
   tl_scorecard: {
     TLScorecardReportPrint: lazy(() => import("./tl_scorecard/export/TLScorecardReportPrint")),
     TLScorecardVisualPrint: lazy(() => import("./tl_scorecard/export/TLScorecardVisualPrint")),
+    MeetingMinutesPrint: lazy(() => import("./tl_scorecard/export/MeetingMinutesPrint")),
     EvidencePackPrint: lazy(() => import("./tl_scorecard/export/EvidencePackPrint")),
     TLScorecardPage: ScorecardWorkspace,
     TLScorecardVisualizationPage: ScorecardWorkspace,
+    LiveMeetingPage: lazy(() =>
+      import("./tl_scorecard/pages/LiveMeetingPage").then((m) => ({ default: m.LiveMeetingPage }))
+    ),
+    MeetingTemplatesPage: lazy(() =>
+      import("./tl_scorecard/pages/MeetingTemplatesPage").then((m) => ({
+        default: m.MeetingTemplatesPage,
+      }))
+    ),
+    MeetingTemplatesSidebarItem: lazy(
+      () => import("./tl_scorecard/components/MeetingTemplatesSidebarItem")
+    ),
     TLScorecardSidebarLink: lazy(() => import("./tl_scorecard/components/TLScorecardSidebarLink")),
     MyRecordsPage: lazy(() =>
       import("./tl_scorecard/pages/MyRecordsPage").then((m) => ({ default: m.MyRecordsPage }))

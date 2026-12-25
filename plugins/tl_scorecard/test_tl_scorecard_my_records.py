@@ -90,7 +90,7 @@ class MyRecordsTests(TestCase):
         self.assertEqual(len(data['one_on_ones']), 1)
         row = data['one_on_ones'][0]
         self.assertEqual(row['summary'], 'Agreed to pair on reviews')
-        self.assertEqual(set(row), {'id', 'occurred_on', 'with_name', 'summary'})
+        self.assertEqual(set(row), {'id', 'occurred_on', 'with_name', 'summary', 'minutes'})
         self.assertEqual(row['with_name'], 'Tina Lead')
 
     def test_unshared_and_other_peoples_meetings_never_appear(self):

@@ -13,7 +13,7 @@ from apps.overtime.models import OvertimeLog
 from apps.reports.models import AuditLog
 from plugins.engagement.models import TLApprovalMetric
 from plugins.tl_scorecard.models import (
-    EPRCycle, IdleFlag, ScorecardMonthSnapshot,
+    EPRCycle, IdleFlag, Meeting, MeetingActionItem, ScorecardMonthSnapshot,
 )
 from plugins.year_close.notification_types import ArchiveRemovalNotice
 from plugins.year_close.services import retention as svc
@@ -53,6 +53,9 @@ class RetentionFixture(YearCloseFixture):
             employee=self.member, flagged_by=self.tl, flagged_on=date(year, 5, 5))
         IdleFlag.objects.create(
             employee=self.member, flagged_by=self.tl, flagged_on=date(year - 1, 5, 5))
+        self.meeting = Meeting.objects.create(
+            meeting_type='one_on_one', organizer=self.tl, counterparty=self.member,
+            occurred_on=date(year, 9, 1))
         self.snapshot = close_year(self.year)
         self.assertEqual(self.snapshot.status, 'ready', self.snapshot.readiness)
         settings_row = carry_over._settings()
@@ -172,6 +175,27 @@ class PurgeTests(RetentionFixture):
         self.assertEqual(list(EPRCycle.objects.values_list('year', flat=True)), [self.year - 1])
         self.assertEqual(list(IdleFlag.objects.values_list('flagged_on__year', flat=True)),
                          [self.year - 1])
+
+
+    def test_records_remove_only_the_action_items_closed_that_year(self):
+        def item(status, closed_on):
+            return MeetingActionItem.objects.create(
+                leader=self.tl, employee=self.member, text=status, status=status, closed_on=closed_on,
+                opened_in=self.meeting, closed_in=self.meeting if closed_on else None)
+
+        gone = item('closed', date(self.year, 9, 1))
+        kept = [
+            item('closed', date(self.year - 1, 12, 31)), item('closed', date(self.year + 1, 1, 2)),
+            item('open', None), item('ongoing', None),
+        ]
+        dry = svc.purge(self.year, 'records', dry_run=True, today=self.purge_day)
+        real = svc.purge(self.year, 'records', dry_run=False, today=self.purge_day)
+        self.assertEqual(real['rows'], dry['rows'])
+        self.assertEqual(real['rows']['Closed meeting action items'], 1)
+        self.assertFalse(MeetingActionItem.objects.filter(pk=gone.pk).exists())
+        self.assertEqual(
+            list(MeetingActionItem.objects.values_list('pk', 'opened_in', 'closed_in')),
+            [(row.pk, None, None) for row in kept])
 
 
 class PurgeApiTests(RetentionFixture):

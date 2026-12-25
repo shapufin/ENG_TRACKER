@@ -11,8 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { IdleFlag } from "../../types/tlScorecard";
+import type { IdleFlag, Meeting } from "../../types/tlScorecard";
 import { DETAIL_ITEMS, type DetailItem } from "./recordDetails";
+import { MeetingSharing } from "./MeetingSharing";
 import { StateBadge } from "./StateBadge";
 import { canManage, type KindConfig, type RecordRow, type Viewer } from "./recordKinds";
 
@@ -130,6 +131,11 @@ export const RecordDetailDialog: React.FC<RecordDetailDialogProps> = ({
               ))}
             </div>
           )}
+          {config.key === "meetings" &&
+            (record as Meeting).meeting_type === "one_on_one" &&
+            (record as Meeting).organizer === viewer.userId && (
+              <MeetingSharing meeting={record as Meeting} />
+            )}
           {blocks.length > 0 && (
             <div className="space-y-3">
               {blocks.map((item, index) => (

@@ -50,8 +50,9 @@ const reference = (url: string | null | undefined): DetailItem[] =>
 
 const ATTENDEE_ROLE_LABELS: Record<MeetingAttendeeRole, string> = {
   member: "Member",
-  hrbp: "HRBP",
+  hrbp: "HBPR",
   observer: "Observer",
+  project_manager: "Project Manager",
 };
 
 const attendeeList = (meeting: Meeting): React.ReactNode => {
@@ -64,21 +65,12 @@ const attendeeList = (meeting: Meeting): React.ReactNode => {
       {attendees.map((attendee) => {
         const name = attendee.user_name ?? "Unknown";
         return (
-          <li key={attendee.id}>
-            <div className="flex items-center gap-2.5">
-              <UserAvatar name={name} size="sm" colorSeed={avatarSeed(name)} />
-              <span className="text-sm font-medium">{name}</span>
-              <Badge variant="neutral" className="whitespace-nowrap">
-                {ATTENDEE_ROLE_LABELS[attendee.role]}
-              </Badge>
-            </div>
-            {/* The API redacts this for everyone but the attendee and staff —
-                a blank value means "nothing to show", not "missing". */}
-            {attendee.notes && (
-              <p className="text-muted-foreground mt-1 ml-9 text-xs whitespace-pre-wrap">
-                {attendee.notes}
-              </p>
-            )}
+          <li key={attendee.id} className="flex items-center gap-2.5">
+            <UserAvatar name={name} size="sm" colorSeed={avatarSeed(name)} />
+            <span className="text-sm font-medium">{name}</span>
+            <Badge variant="neutral" className="whitespace-nowrap">
+              {ATTENDEE_ROLE_LABELS[attendee.role]}
+            </Badge>
           </li>
         );
       })}
@@ -116,7 +108,7 @@ const weeklyLog = (flag: IdleFlag): React.ReactNode => {
 const meetingItems = (row: RecordRow): DetailItem[] => {
   const m = row as Meeting;
   return [
-    { label: "With", text: m.counterparty_name ?? "Whole team" },
+    { label: "With", text: m.counterparty_name ?? m.team_name ?? "Whole team" },
     // The flag only exists on a 1-on-1; showing "No" on a sync or team meeting
     // reads as a missed onboarding step that was never applicable.
     ...(m.meeting_type === "one_on_one"
@@ -127,7 +119,7 @@ const meetingItems = (row: RecordRow): DetailItem[] => {
       text: m.notes,
       emptyText: "No notes recorded.",
       visibility: "private",
-      sharedWith: "visible to you, attendees and staff",
+      sharedWith: "visible to you and staff",
     },
     {
       label: "Shared summary",
@@ -141,8 +133,13 @@ const meetingItems = (row: RecordRow): DetailItem[] => {
           {
             label: "Note for your Project Manager",
             text: m.pm_note,
-            visibility: "shared",
-            sharedWith: "your Project Manager",
+            // A 1-on-1 note reaches the PM only through an explicit share.
+            ...(m.meeting_type === "one_on_one"
+              ? {
+                  visibility: "private",
+                  sharedWith: "your Project Manager reads it only while you share this 1-on-1",
+                }
+              : { visibility: "shared", sharedWith: "your Project Manager" }),
           } as DetailItem,
         ]
       : []),

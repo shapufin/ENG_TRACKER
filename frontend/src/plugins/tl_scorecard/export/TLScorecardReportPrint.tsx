@@ -158,7 +158,7 @@ export default function TLScorecardReportPrint({ payload }: PrintBodyProps) {
         />
         {governance.onboarding && (
           <RecordTable
-            title="Onboarding 1:1s"
+            title="Onboarding 1-on-1s"
             rows={governance.onboarding}
             columns={[
               ["Employee", (row) => row.name],

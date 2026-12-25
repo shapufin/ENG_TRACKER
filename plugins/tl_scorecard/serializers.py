@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from core.mixins.permissions import is_staff_user
 
+from .names import display_name
 from .scope import scoreable_member_ids
 from .models import (
     Absence,
@@ -22,12 +23,6 @@ from .models import (
     ReviewDelivery,
 )
 from core.utils.timezone_local import business_today
-
-
-def _display_name(user):
-    if user is None:
-        return None
-    return user.get_full_name() or user.username
 
 
 _UNSET = object()
@@ -161,64 +156,55 @@ class _OwnerOnlyNotesMixin:
 
 
 class MeetingAttendeeSerializer(serializers.ModelSerializer):
+    """Read-only, nested in a meeting. `notes` is deliberately not exposed."""
+
     user_name = serializers.SerializerMethodField()
 
     class Meta:
         model = MeetingAttendee
-        fields = ['id', 'meeting', 'user', 'user_name', 'role', 'notes']
-        read_only_fields = ['id']
+        fields = ['id', 'meeting', 'user', 'user_name', 'role']
+        read_only_fields = fields
 
     def get_user_name(self, obj):
-        return _display_name(obj.user)
-
-    def validate(self, attrs):
-        role = attrs.get('role', getattr(self.instance, 'role', 'member'))
-        attendee = attrs.get('user', getattr(self.instance, 'user', None))
-        if role == 'hrbp' and attendee is not None:
-            from apps.users.services.hbpr_scope import is_hbpr
-            from core.mixins.permissions import has_hr_role
-            if not (is_hbpr(attendee) or has_hr_role(attendee) or _is_staff(attendee)):
-                raise serializers.ValidationError(
-                    {'user': 'An HRBP attendee must be an HBPR, HR or staff user.'})
-        return attrs
-
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        viewer = _viewer(self)
-        # An attendee's notes are theirs: the attendee and staff only.
-        if not (_is_staff(viewer) or (viewer and viewer.id == instance.user_id)):
-            data['notes'] = ''
-        return data
+        return display_name(obj.user)
 
 
 class MeetingSerializer(serializers.ModelSerializer):
     organizer_name = serializers.SerializerMethodField()
     counterparty_name = serializers.SerializerMethodField()
     recorded_by_name = serializers.SerializerMethodField()
+    team_name = serializers.CharField(source='team.name', read_only=True, default=None)
     attendees = MeetingAttendeeSerializer(many=True, read_only=True)
 
     class Meta:
         model = Meeting
         fields = [
             'id', 'meeting_type', 'organizer', 'organizer_name', 'counterparty', 'counterparty_name',
-            'team', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
+            'team', 'team_name', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
             'shared_summary', 'shared_at',
             'recorded_by', 'recorded_by_name', 'recorded_at', 'attendees',
-            'onboarding_discussed', 'pm_note',
+            'onboarding_discussed', 'pm_note', 'template_version',
         ]
         read_only_fields = [
             'id', 'organizer', 'recorded_by', 'recorded_at', 'shared_summary', 'shared_at',
             'notes_published_at',  # the 24h KPI clock: stamped by the server only
+            'template_version',
         ]
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
         instance = getattr(self, 'instance', None)
+        occurred_on = attrs.get('occurred_on')
+        # A meeting is logged after it happened. Older rows with a future date stay
+        # editable as long as the date itself is left alone.
+        if occurred_on and occurred_on > business_today() and (
+                instance is None or occurred_on != instance.occurred_on):
+            raise serializers.ValidationError({'occurred_on': 'A meeting cannot be dated in the future.'})
         meeting_type = attrs.get('meeting_type', instance.meeting_type if instance else None)
         flag = attrs.get('onboarding_discussed', instance.onboarding_discussed if instance else False)
         if flag and meeting_type != 'one_on_one':
             raise serializers.ValidationError(
-                {'onboarding_discussed': 'Only a one-on-one meeting can be an onboarding meeting.'}
+                {'onboarding_discussed': 'Only a 1-on-1 meeting can be an onboarding meeting.'}
             )
         note = (attrs.get('pm_note') or '').strip()
         if note and note != (instance.pm_note if instance else ''):
@@ -236,30 +222,20 @@ class MeetingSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         viewer = _viewer(self)
-        # Private notes: organizer, staff, or someone who attended.
-        allowed = _is_staff(viewer) or (
-            viewer is not None and (
-                viewer.id == instance.organizer_id
-                or any(a.user_id == viewer.id for a in instance.attendees.all())
-            )
-        )
-        if not allowed:
-            data['notes'] = ''
-            data['reference_url'] = ''
-        # Narrower than `notes`: attending the meeting does not open it. Blanked, not
-        # removed, because the CSV download takes its columns from the first row.
+        # The organizer's private fields: attending the meeting does not open them.
+        # Blanked, not removed, because the CSV download takes its columns from the first row.
         if not (_is_staff(viewer) or (viewer is not None and viewer.id == instance.organizer_id)):
-            data['pm_note'] = ''
+            data['notes'] = data['reference_url'] = data['pm_note'] = ''
         return data
 
     def get_organizer_name(self, obj):
-        return _display_name(obj.organizer)
+        return display_name(obj.organizer)
 
     def get_counterparty_name(self, obj):
-        return _display_name(obj.counterparty)
+        return display_name(obj.counterparty)
 
     def get_recorded_by_name(self, obj):
-        return _display_name(obj.recorded_by)
+        return display_name(obj.recorded_by)
 
 
 class IdleStatusUpdateSerializer(serializers.ModelSerializer):
@@ -275,7 +251,7 @@ class IdleStatusUpdateSerializer(serializers.ModelSerializer):
         validators = []
 
     def get_recorded_by_name(self, obj):
-        return _display_name(obj.recorded_by)
+        return display_name(obj.recorded_by)
 
 
 class IdleFlagSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
@@ -294,10 +270,10 @@ class IdleFlagSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
         read_only_fields = ['id', 'flagged_by', 'status', 'resolved_on']
 
     def get_employee_name(self, obj):
-        return _display_name(obj.employee)
+        return display_name(obj.employee)
 
     def get_flagged_by_name(self, obj):
-        return _display_name(obj.flagged_by)
+        return display_name(obj.flagged_by)
 
 
 class ReviewDeliverySerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
@@ -317,7 +293,7 @@ class ReviewDeliverySerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer
         read_only_fields = ['id', 'leader', 'recorded_by', 'recorded_at']
 
     def get_leader_name(self, obj):
-        return _display_name(obj.leader)
+        return display_name(obj.leader)
 
 
 class EngagementSurveyResponseSerializer(serializers.ModelSerializer):
@@ -335,7 +311,7 @@ class EngagementSurveyResponseSerializer(serializers.ModelSerializer):
         return value
 
     def get_respondent_name(self, obj):
-        return _display_name(obj.respondent)
+        return display_name(obj.respondent)
 
 
 class AbsenceSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
@@ -353,10 +329,10 @@ class AbsenceSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
         read_only_fields = ['id', 'flagged_by', 'recorded_at', 'addressed_on']
 
     def get_employee_name(self, obj):
-        return _display_name(obj.employee)
+        return display_name(obj.employee)
 
     def get_flagged_by_name(self, obj):
-        return _display_name(obj.flagged_by)
+        return display_name(obj.flagged_by)
 
 
 class PIPRecordSerializer(serializers.ModelSerializer):
@@ -386,13 +362,13 @@ class PIPRecordSerializer(serializers.ModelSerializer):
         return data
 
     def get_employee_name(self, obj):
-        return _display_name(obj.employee)
+        return display_name(obj.employee)
 
     def get_tl_name(self, obj):
-        return _display_name(obj.tl)
+        return display_name(obj.tl)
 
     def get_approved_by_name(self, obj):
-        return _display_name(obj.approved_by)
+        return display_name(obj.approved_by)
 
 
 class PromotionFlagSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
@@ -412,10 +388,10 @@ class PromotionFlagSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer)
         ]
 
     def get_employee_name(self, obj):
-        return _display_name(obj.employee)
+        return display_name(obj.employee)
 
     def get_nominated_by_name(self, obj):
-        return _display_name(obj.nominated_by)
+        return display_name(obj.nominated_by)
 
 
 class EPRGoalSerializer(serializers.ModelSerializer):
@@ -439,7 +415,7 @@ class EPRStageRecordSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'cycle', 'stage', 'recorded_by', 'created_at']
 
     def get_recorded_by_name(self, obj):
-        return _display_name(obj.recorded_by)
+        return display_name(obj.recorded_by)
 
 
 class EPRCycleSerializer(serializers.ModelSerializer):
@@ -467,7 +443,7 @@ class EPRCycleSerializer(serializers.ModelSerializer):
         validators = []
 
     def get_user_name(self, obj):
-        return _display_name(obj.user)
+        return display_name(obj.user)
 
     def get_goal_count(self, obj):
         return obj.goals.count()
@@ -492,7 +468,7 @@ class EPRCycleSerializer(serializers.ModelSerializer):
                         'has_reference': bool(r.reference_url),
                         'shared_with_employee': r.shared_with_employee,
                         'hbpr_present': r.hbpr_present,
-                        'recorded_by_name': _display_name(r.recorded_by),
+                        'recorded_by_name': display_name(r.recorded_by),
                         'created_at': r.created_at,
                     }
                     for r in obj.stage_records.all()
@@ -569,19 +545,19 @@ class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
                 .order_by('cycle__user__first_name', 'cycle__user__last_name', 'cycle__user_id')
             )
             cache[key] = [
-                {'user_id': r.cycle.user_id, 'name': _display_name(r.cycle.user)}
+                {'user_id': r.cycle.user_id, 'name': display_name(r.cycle.user)}
                 for r in records
             ]
         return cache[key]
 
     def get_albanian_tl_name(self, obj):
-        return _display_name(obj.assignment.albanian_tl)
+        return display_name(obj.assignment.albanian_tl)
 
     def get_recorded_by_name(self, obj):
-        return _display_name(obj.recorded_by)
+        return display_name(obj.recorded_by)
 
     def get_updated_by_name(self, obj):
-        return _display_name(obj.updated_by)
+        return display_name(obj.updated_by)
 
     def _last_cadence_on(self, obj):
         """Latest cadence meeting for the owning assignment.

@@ -18,6 +18,7 @@ export const pluginPrintBodies: Readonly<
   "tl-scorecard-report": { plugin: "tl_scorecard", component: "TLScorecardReportPrint" },
   "tl-scorecard-visual": { plugin: "tl_scorecard", component: "TLScorecardVisualPrint" },
   "tl-scorecard-evidence": { plugin: "tl_scorecard", component: "EvidencePackPrint" },
+  "meeting-minutes": { plugin: "tl_scorecard", component: "MeetingMinutesPrint" },
   "payroll-run": { plugin: "payroll", component: "PayrollRunPrint" },
   payslip: { plugin: "payroll", component: "PayslipPrint" },
   organigrama: { plugin: "organigrama", component: "OrganigramaPrint", landscape: true },

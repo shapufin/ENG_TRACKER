@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { sharedMinutes } from "@/components/meetings/testMinutes";
+import type { SharedMinutes } from "@/types/meetingMinutes";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { HbprWorkspacePage } from "./HbprWorkspacePage";
 import { tlScorecardService } from "../services/tlScorecardService";
@@ -29,6 +31,7 @@ vi.mock("../services/tlScorecardService", () => ({
     listHbprEvidencePage: vi.fn(),
     getHbprRecordsPage: vi.fn(),
     getHbprRecordsSummary: vi.fn(),
+    listSharedOneOnOnes: vi.fn(),
   },
 }));
 
@@ -309,10 +312,13 @@ describe("HbprWorkspacePage", () => {
     }
   });
 
-  it("does not surface one-on-one or approval-decision alerts", async () => {
+  it("does not surface 1-on-1 or approval-decision alerts", async () => {
     renderPage();
     await screen.findByText("Cadence meetings overdue");
-    expect(screen.queryByText(/1-on-1/i)).not.toBeInTheDocument();
+    // Only the tab for the shared ones.
+    expect(screen.getAllByText(/1-on-1/i).map((element) => element.textContent)).toEqual([
+      "Shared 1-on-1s",
+    ]);
     expect(screen.queryByText(/awaiting approval/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/promotions to decide/i)).not.toBeInTheDocument();
   });
@@ -602,5 +608,88 @@ describe("HbprWorkspacePage", () => {
     const active = within(nav).getByRole("button", { name: /absences/i });
     expect(active).toHaveAttribute("aria-pressed", "true");
     expect(within(active).getByText("1")).toBeInTheDocument();
+  });
+});
+
+describe("HbprWorkspacePage shared 1-on-1s", () => {
+  const ROW = {
+    id: 41,
+    occurred_on: `${YEAR}-04-02`,
+    line_manager_name: "Alb TL",
+    employee_name: "Anna Rossi",
+    summary: "Agreed a training plan.\nReview in June.",
+    minutes: null as SharedMinutes | null,
+  };
+  const page = (results: unknown[], count = results.length) => ok({ count, results });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    svc.getHbprOverview.mockResolvedValue(ok(OVERVIEW));
+    svc.listSharedOneOnOnes.mockResolvedValue(page([ROW]));
+  });
+
+  it("opens from the alert link and lists what was shared", async () => {
+    renderPage("/hbpr?view=shared");
+    expect(await screen.findByText("Anna Rossi")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Shared 1-on-1s" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.getByText(/Line Manager: Alb TL/)).toBeInTheDocument();
+    expect(svc.listSharedOneOnOnes).toHaveBeenCalledWith(1);
+  });
+
+  it("shows the whole minutes in a detail dialog", async () => {
+    renderPage("/hbpr?view=shared");
+    fireEvent.click(await screen.findByRole("button", { name: /view 1-on-1 with Anna Rossi/i }));
+    const dialog = screen.getByRole("dialog", { name: "1-on-1 with Anna Rossi" });
+    expect(dialog).toHaveTextContent("Agreed a training plan.");
+    expect(dialog).toHaveTextContent("Review in June.");
+    expect(dialog).toHaveTextContent("Alb TL");
+  });
+
+  it("shows the parts of a 1-on-1 held on its own page, with a PDF", async () => {
+    const minutes = sharedMinutes({ summary: [{ label: "Allocation", value: "IDLE risk" }] });
+    svc.listSharedOneOnOnes.mockResolvedValue(page([{ ...ROW, minutes }]));
+    renderPage("/hbpr?view=shared");
+    fireEvent.click(await screen.findByRole("button", { name: /view 1-on-1 with Anna Rossi/i }));
+    const dialog = screen.getByRole("dialog", { name: "1-on-1 with Anna Rossi" });
+    expect(within(dialog).getByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("IDLE risk");
+    expect(dialog).not.toHaveTextContent("Agreed a training plan.");
+    expect(within(dialog).getByRole("button", { name: /PDF/ })).toBeEnabled();
+  });
+
+  it("says when a 1-on-1 appears while nothing is shared", async () => {
+    svc.listSharedOneOnOnes.mockResolvedValue(page([]));
+    renderPage("/hbpr?view=shared");
+    expect(
+      await screen.findByText("A 1-on-1 appears here when the Line Manager shares it with you.")
+    ).toBeInTheDocument();
+  });
+
+  it("offers a retry when the list fails", async () => {
+    svc.listSharedOneOnOnes.mockRejectedValueOnce(new Error("boom"));
+    renderPage("/hbpr?view=shared");
+    fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
+    expect(await screen.findByText("Anna Rossi")).toBeInTheDocument();
+  });
+
+  it("pages through the server's list", async () => {
+    svc.listSharedOneOnOnes.mockResolvedValue(page([ROW], 60));
+    renderPage("/hbpr?view=shared");
+    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(svc.listSharedOneOnOnes).toHaveBeenCalledWith(2));
+  });
+
+  it("goes back to the first page when stops emptied the open one", async () => {
+    svc.listSharedOneOnOnes.mockImplementation(((requested: number) =>
+      requested === 1
+        ? Promise.resolve(page([ROW], 60))
+        : Promise.reject({ response: { status: 404 } })) as never);
+    renderPage("/hbpr?view=shared");
+    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(svc.listSharedOneOnOnes).toHaveBeenCalledWith(2));
+    expect(await screen.findByText("Anna Rossi")).toBeInTheDocument();
   });
 });

@@ -98,6 +98,7 @@ Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item
 | calendar, workspace | `.devin/context/07-CALENDAR.md` |
 | chart, Recharts, analytics | `.devin/context/08-ANALYTICS-VISUALIZATION.md` |
 | scorecard, EPR, PIP, HBPR, cadence | `docs/hbpr-and-scorecard.md` |
+| LM meetings, 1-on-1, squad minutes, meeting templates | `docs/lm-meetings.md` |
 | LM KPI targets, onboarding 1-on-1 | WI 91; `docs/line-manager-kpi-measurement.md` |
 | passkey, WebAuthn | WI 89; `docs/deploy/production-runbook.md` 5.8 |
 | phone approval, QR sign-in | WI 90; runbook 5.9 |
@@ -136,6 +137,7 @@ Read the named detail before touching the area; full wording: `docs/workflow-inv
 - **Self-approval (SEC-09)**: nobody decides their own request; two role exceptions.
 - **Team confidentiality**: employees see self only; TLs their members (WI §Team confidentiality).
 - **Passkeys & phone approval**: second factors only; out of Site Backup (WI 89-90).
+- **LM meetings**: minutes only through `shared_view()`; private notes only for their author; the PM and HBPR read by hand share; wording is versioned, never edited (`docs/lm-meetings.md`).
 - **MFA**: fails closed; no tokens before MFA passes (WI 27-28).
 - **HR isolation**: `is_hr_only()`; `/admin/*` admin only, HR `/hr/*`.
 - **CR-scoped UI**: no My Clients, notification prefs or org chart.

@@ -1,3 +1,4 @@
+import type { SharedMinutes } from "@/types/meetingMinutes";
 import type { HbprCadence, HbprCadenceStatus } from "@/types/hbprAssignment";
 
 export interface LeaveSla {
@@ -180,7 +181,7 @@ export interface PIPRecord {
 
 export type MeetingKind = "one_on_one" | "tl_sync" | "team_meeting";
 
-export type MeetingAttendeeRole = "member" | "hrbp" | "observer";
+export type MeetingAttendeeRole = "member" | "hrbp" | "observer" | "project_manager";
 
 export interface MeetingAttendee {
   id: number;
@@ -188,8 +189,6 @@ export interface MeetingAttendee {
   user: number;
   user_name: string | null;
   role: MeetingAttendeeRole;
-  /** The attendee's own notes — the API redacts them unless the viewer is that attendee or staff. */
-  notes: string;
 }
 
 export interface Meeting {
@@ -200,6 +199,9 @@ export interface Meeting {
   counterparty: number | null;
   counterparty_name: string | null;
   team: number | null;
+  team_name?: string | null;
+  /** 1 and up: held on its own page; 0 or absent: logged with the old form. */
+  template_version?: number;
   occurred_on: string;
   notes: string;
   shared_summary: string;
@@ -213,6 +215,30 @@ export interface Meeting {
   recorded_by_name?: string | null;
   recorded_at?: string;
   onboarding_discussed?: boolean;
+}
+
+/** Who a Line Manager may hand-share minutes with; squad minutes only with the Project Manager. */
+export type MeetingShareRole = "project_manager" | "hbpr";
+
+/** `shared_at` is null until that person can read the meeting. */
+export interface MeetingReader {
+  name: string;
+  shared_at: string | null;
+}
+
+/** Null means nobody could read the meeting in that role today. */
+export type MeetingReaders = Record<MeetingShareRole, MeetingReader | null>;
+
+/** One 1-on-1 a Line Manager shared with the HBPR: the published minutes only. */
+export interface SharedOneOnOne {
+  id: number;
+  occurred_on: string;
+  line_manager_name: string;
+  employee_name: string;
+  /** The minutes as text. */
+  summary: string;
+  /** The same in parts; null for a meeting logged with the old form. */
+  minutes: SharedMinutes | null;
 }
 
 /** Weekly check-in logged against an idle flag (`status_updates` on the serializer). */
@@ -654,3 +680,7 @@ export interface MeetingPlanPayload {
   cadence_day_of_week: number | null;
   cadence_nth_week: number | null;
 }
+
+/** How the "Minutes within 24 working-day hours" figure is counted. */
+export const MINUTES_RULE_TEXT =
+  "Counted from the start of the meeting; weekends and public holidays do not count. Older meetings keep the earlier rule.";

@@ -258,7 +258,7 @@ class HbprExportScopeTests(HbprScorecardBase):
 
     def test_hbpr_xlsx_export_has_no_leave_or_overtime_kpis(self):
         text = self._xlsx_text(self._export_body(self.hbpr, 'xlsx'))
-        self.assertIn('1:1 compliance', text)
+        self.assertIn('1-on-1 compliance', text)
         self.assertNotIn('Leave decided within 2 business days', text)
         self.assertNotIn('Pending leave at month-end', text)
         self.assertNotIn('OT approval turnaround', text)
@@ -266,7 +266,7 @@ class HbprExportScopeTests(HbprScorecardBase):
     def test_hbpr_pdf_export_has_no_leave_or_overtime_kpis(self):
         payload, text = self._pdf_payload(self.hbpr)
         metrics = [row['metric'] for row in payload['kpis']]
-        self.assertIn('1:1 compliance', metrics)
+        self.assertIn('1-on-1 compliance', metrics)
         self.assertNotIn('Leave decided within 2 business days', metrics)
         self.assertNotIn('Pending leave at month-end', metrics)
         # Neither the KPI rows nor any scorecard point may carry leave or overtime data.
@@ -423,22 +423,6 @@ class HbprScorecardEndpointTests(HbprScorecardBase):
 class HbprOneOnOneLeakTests(HbprScorecardBase):
     """Employee one-on-ones stay invisible through every route, not just
     the meeting list: attendee rows and scorecard aggregates included."""
-
-    def test_hbpr_never_sees_attendee_rows_of_a_one_on_one(self):
-        from .models import MeetingAttendee
-        from .viewsets import MeetingAttendeeViewSet
-
-        secret = MeetingAttendee.objects.create(
-            meeting=self.one_on_one, user=self.staff, role='observer')
-        visible = MeetingAttendee.objects.create(
-            meeting=self.meeting_in, user=self.staff, role='observer')
-        ids = self._list_ids(MeetingAttendeeViewSet, self.hbpr)
-        self.assertIn(visible.id, ids)
-        self.assertNotIn(secret.id, ids)
-        request = self.factory.get('/x/')
-        force_authenticate(request, user=self.hbpr)
-        resp = MeetingAttendeeViewSet.as_view({'get': 'retrieve'})(request, pk=secret.id)
-        self.assertEqual(resp.status_code, 404)
 
     def test_hbpr_cannot_retrieve_a_one_on_one_by_guessed_id(self):
         """A guessed meeting id must look exactly like an id that does not exist.

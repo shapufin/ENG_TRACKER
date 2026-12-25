@@ -20,6 +20,7 @@ from core.utils.sheet_titles import safe_sheet_title
 from .readiness import plugin_available
 
 CELL_LIMIT = 32000  # Excel refuses a cell above 32767 characters
+CONTINUED = ', continued'
 
 
 def scorecard_available() -> bool:
@@ -176,24 +177,48 @@ def _record_rows(year: int, leader_id=None) -> list[list]:
     for obj in authored(IdleFlag.objects.filter(flagged_on__year=year, is_deleted=False),
                         'flagged_by_id').select_related('flagged_by', 'employee'):
         rows.append(['Idle flag', _name(obj.flagged_by), _name(obj.employee),
-                     obj.flagged_on.isoformat(), obj.status, obj.productivity_task[:CELL_LIMIT]])
+                     obj.flagged_on.isoformat(), obj.status, obj.productivity_task[:CELL_LIMIT], ''])
     for obj in authored(Absence.objects.filter(absence_date__year=year, is_deleted=False),
                         'flagged_by_id').select_related('flagged_by', 'employee'):
         rows.append(['Absence', _name(obj.flagged_by), _name(obj.employee),
-                     obj.absence_date.isoformat(), '', obj.reason[:CELL_LIMIT]])
+                     obj.absence_date.isoformat(), '', obj.reason[:CELL_LIMIT], ''])
     for obj in authored(PIPRecord.objects.filter(start_date__year=year, is_deleted=False),
                         'tl_id').select_related('tl', 'employee'):
         rows.append(['PIP', _name(obj.tl), _name(obj.employee), obj.start_date.isoformat(),
-                     obj.status, obj.shared_notes[:CELL_LIMIT]])
+                     obj.status, obj.shared_notes[:CELL_LIMIT], ''])
     for obj in authored(Meeting.objects.filter(occurred_on__year=year, is_deleted=False),
-                        'organizer_id').select_related('organizer', 'counterparty'):
-        rows.append([f'Meeting ({obj.meeting_type})', _name(obj.organizer),
-                     _name(obj.counterparty), obj.occurred_on.isoformat(), '',
-                     obj.shared_summary[:CELL_LIMIT]])
+                        'organizer_id').select_related('organizer', 'counterparty', 'team'):
+        kind = f'Meeting ({obj.get_meeting_type_display()})'
+        # The purge deletes the original, so what one cell cannot hold goes on in the next row.
+        for start in range(0, max(len(obj.shared_summary), 1), CELL_LIMIT):
+            rows.append([kind + (CONTINUED if start else ''), _name(obj.organizer),
+                         _name(obj.counterparty), obj.occurred_on.isoformat(), '',
+                         obj.shared_summary[start:start + CELL_LIMIT], obj.team.name if obj.team else ''])
     for obj in authored(PromotionFlag.objects.filter(nominated_on__year=year, is_deleted=False),
                         'nominated_by_id').select_related('nominated_by', 'employee'):
         rows.append(['Promotion nomination', _name(obj.nominated_by), _name(obj.employee),
-                     obj.nominated_on.isoformat(), obj.status, obj.decision_note[:CELL_LIMIT]])
+                     obj.nominated_on.isoformat(), obj.status, obj.decision_note[:CELL_LIMIT], ''])
+    return rows
+
+
+def _skip_rows(year: int, leader_id=None) -> list[list]:
+    """Meetings the leader chose not to hold. Only whether a reason was given is written:
+    no screen shows the text, and archive readers are a wider group than the leader."""
+    from plugins.tl_scorecard.models import MeetingPlanSkip, OneOnOneSkip
+
+    def of_year(model, *related):
+        queryset = model.objects.filter(slot_date__year=year).select_related('leader', *related)
+        return queryset.filter(leader_id=leader_id) if leader_id else queryset
+
+    def row(kind, skip, with_name):
+        return [kind, _name(skip.leader), with_name, skip.slot_date.isoformat(),
+                'Yes' if skip.reason.strip() else 'No']
+
+    rows = [row('1-on-1', skip, _name(skip.employee))
+            for skip in of_year(OneOnOneSkip, 'employee')]
+    rows += [row(skip.get_meeting_type_display(), skip,
+                 skip.team.name if skip.team else _name(skip.counterparty))
+             for skip in of_year(MeetingPlanSkip, 'team', 'counterparty')]
     return rows
 
 
@@ -215,11 +240,13 @@ def leaders_workbook(year: int, leader_id=None) -> tuple[bytes | None, dict]:
              'Summary', 'Action items', 'Reference', 'Recorded by', 'HBPR attended',
              'Cancel reason'], evidence),
         'Leader records': (
-            ['Type', 'Author', 'Employee', 'Date', 'Status', 'Shared text'], records),
+            ['Type', 'Author', 'Employee', 'Date', 'Status', 'Shared text', 'Team'], records),
+        'Skipped meetings': (
+            ['Type', 'Line Manager', 'With', 'Date', 'Reason given'], _skip_rows(year, leader_id)),
     })
     return data, {
         'scorecard_months': len(snapshots), 'engagement_months': len(engagement),
-        'governance_evidence': len(evidence), 'leader_records': len(records),
+        'governance_evidence': len(evidence), 'leader_records': sum(not row[0].endswith(CONTINUED) for row in records),
     }
 
 
