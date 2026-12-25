@@ -162,7 +162,7 @@ class MeetingAttendeeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MeetingAttendee
-        fields = ['id', 'meeting', 'user', 'user_name', 'role']
+        fields = ['id', 'meeting', 'user', 'user_name', 'role', 'attended', 'absence_reason']
         read_only_fields = fields
 
     def get_user_name(self, obj):

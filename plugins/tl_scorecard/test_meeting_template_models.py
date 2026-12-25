@@ -119,7 +119,9 @@ class MeetingDetailTableTests(TemplateModelsBase):
     def test_meeting_serializer_shows_nothing_new(self):
         meeting = self._make(version=1)
         self._details(meeting)
-        MeetingAttendee.objects.create(meeting=meeting, user=self.employee)
+        MeetingAttendee.objects.create(
+            meeting=meeting, user=self.employee, attended=False, absence_reason='leave', notes='private',
+        )
         data = MeetingSerializer(meeting).data
         new = {
             'revision', 'started_at', 'minutes_due_at', 'first_shared_at', 'frequency',
@@ -127,7 +129,14 @@ class MeetingDetailTableTests(TemplateModelsBase):
         }
         self.assertEqual(new & set(data), set())
         self.assertEqual(data['template_version'], 1)  # lets the screens tell the rows apart (step 3.6)
-        self.assertEqual(set(data['attendees'][0]), {'id', 'meeting', 'user', 'user_name', 'role'})
+        attendee = data['attendees'][0]
+        self.assertEqual(
+            set(attendee),
+            {'id', 'meeting', 'user', 'user_name', 'role', 'attended', 'absence_reason'},
+        )
+        self.assertIs(attendee['attended'], False)
+        self.assertEqual(attendee['absence_reason'], 'leave')
+        self.assertNotIn('notes', attendee)
 
 
 class MeetingActionItemTests(TemplateModelsBase):

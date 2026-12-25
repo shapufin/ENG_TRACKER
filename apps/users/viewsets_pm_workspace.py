@@ -365,6 +365,16 @@ def _person_payload(user, *, balances: dict[int, dict], away_ids: set[int]) -> d
 class PmWorkspaceViewSet(viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated, IsProjectManager]
 
+    @property
+    def throttle_scope(self):
+        # Throttle workbook downloads only so JSON reads do not drain the export budget.
+        if (
+            getattr(self, 'action', None) == 'line_manager_overtime_standby'
+            and self.request.query_params.get('export')
+        ):
+            return 'export'
+        return None
+
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=['get'], url_path='line-managers')
     def line_managers(self, request):

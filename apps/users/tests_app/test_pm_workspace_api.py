@@ -1,13 +1,16 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from io import BytesIO
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from openpyxl import load_workbook
 from rest_framework.test import APIClient
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.dashboard.models.calendar import PublicHoliday
 from apps.leave_management.models import LeaveBalance, LeaveRequest
@@ -550,3 +553,15 @@ class PmWorkspaceApiTests(TestCase):
         self.assertIn(('Closed at', '2027-01-03T00:30+01:00'), employee_summary)
         self.assertIn(('Closed by', 'Team Manager'), employee_summary)
         employee_workbook.close()
+
+    @mock.patch.object(ScopedRateThrottle, 'THROTTLE_RATES', {'export': '1/minute'})
+    def test_overtime_standby_workbook_export_is_throttled_only_for_export(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.api.force_authenticate(self.pm)
+        base = f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12'
+        # Normal JSON reads do not consume the export budget.
+        for _ in range(3):
+            self.assertEqual(self.api.get(base).status_code, 200)
+        self.assertEqual(self.api.get(f'{base}&export=xlsx').status_code, 200)
+        self.assertEqual(self.api.get(f'{base}&export=xlsx').status_code, 429)
