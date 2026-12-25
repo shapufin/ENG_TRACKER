@@ -169,7 +169,7 @@ class HbprRecordsSummaryTests(HbprScorecardBase):
                 self.assertEqual(response.data[kind], self._page_count(kind))
 
     def test_one_on_ones_are_not_counted(self):
-        # The base fixture holds an in-scope meeting plus a 1:1 and an
+        # The base fixture holds an in-scope meeting plus a 1-on-1 and an
         # out-of-scope meeting: only the governance meeting counts.
         self.assertEqual(self._get(self.hbpr).data['meetings'], 1)
 

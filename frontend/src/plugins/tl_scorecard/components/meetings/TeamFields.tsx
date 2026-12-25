@@ -82,7 +82,8 @@ export const TeamFields: React.FC<FieldsProps> = (props) => {
   return (
     <>
       <section aria-label="Meeting details" className="space-y-5 px-4 py-5 sm:px-6">
-        <Frequency team={meeting.team} readOnly={readOnly} />
+        {/* Only a Line Manager has squad schedules; a Manager's meeting names no Line Manager. */}
+        <Frequency team={meeting.team} readOnly={readOnly || !meeting.header.line_manager} />
         <Choices readOnly={readOnly}>
           <AttendanceField {...props} />
         </Choices>

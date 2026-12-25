@@ -22,7 +22,7 @@ import type { LiveMeetingType, MeetingTemplate, MeetingTemplateVersion } from ".
 
 const QUERY_KEY = ["tl-scorecard", "meeting-templates"];
 const TYPES = [
-  { value: "one_on_one", label: "1:1" },
+  { value: "one_on_one", label: "1-on-1" },
   { value: "team_meeting", label: "Squad meeting" },
 ] as const;
 const GROUPS = [
@@ -195,7 +195,7 @@ const TemplatesEditor: React.FC<{ rows: MeetingTemplateVersion[] }> = ({ rows })
   const current = toDraft(row.texts);
   const original = toDraft(row.original);
   const draft = drafts[type] ?? current;
-  const noun = type === "one_on_one" ? "1:1" : "squad meeting";
+  const noun = type === "one_on_one" ? "1-on-1" : "squad meeting";
   const isChanged = (of: MeetingTemplateVersion) => {
     const typed = drafts[of.meeting_type];
     return typed !== undefined && !same(typed, toDraft(of.texts));
@@ -357,7 +357,7 @@ export const MeetingTemplatesPage: React.FC = () => {
   return (
     <PageShell
       title="Meeting templates"
-      subtitle="The wording Line Managers see in 1:1s and squad meetings"
+      subtitle="The wording Line Managers see in 1-on-1s and squad meetings"
     >
       {templates.data ? (
         <TemplatesEditor rows={templates.data} />

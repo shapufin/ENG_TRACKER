@@ -69,6 +69,30 @@ class HeldOffPlanTests(SimpleTestCase):
         self.assertEqual(self._next('monthly', date(2026, 10, 30), 1), date(2026, 12, 7))
         self.assertEqual(self._next('monthly', date(2026, 12, 8), 1), date(2027, 1, 4))
 
+    def test_a_monthly_meeting_never_skips_the_next_month(self):
+        # First Monday: 7 December 2026 and 4 January 2027. The next one stays in the following month.
+        for held, due in (
+            (date(2026, 12, 4), date(2027, 1, 4)), (date(2026, 12, 7), date(2027, 1, 4)),
+            (date(2026, 12, 22), date(2027, 1, 4)), (date(2026, 12, 31), date(2027, 1, 4)),
+            (date(2026, 11, 24), date(2026, 12, 7)), (date(2026, 6, 30), date(2026, 7, 6)),
+        ):
+            self.assertEqual(self._next('monthly', held, 1), due, held)
+        # Last Friday, held far too early: 25 December 2026 is that month's slot.
+        self.assertEqual(self._next('monthly', date(2026, 12, 7), -1, 4), date(2027, 1, 29))
+
+    def test_only_a_few_days_across_a_month_change_count_for_the_other_month(self):
+        # First Saturday of January 2027 is the 2nd; last Friday of January 2026 is the 30th.
+        for held, nth, weekday, due in (
+            (date(2026, 12, 29), 1, 5, date(2027, 1, 2)), (date(2026, 12, 30), 1, 5, date(2027, 2, 6)),
+            (date(2026, 2, 2), -1, 4, date(2026, 2, 27)), (date(2026, 2, 3), -1, 4, date(2026, 3, 27)),
+        ):
+            self.assertEqual(self._next('monthly', held, nth, weekday), due, held)
+
+    def test_a_blocked_slot_after_a_late_monthly_meeting_moves_on_as_before(self):
+        self.assertEqual(
+            next_due_slot('monthly', 0, 1, date(2026, 1, 1), date(2026, 12, 22), blocked={date(2027, 1, 4)}),
+            (date(2027, 2, 1), date(2027, 1, 4)))
+
     def test_the_result_is_always_after_the_held_date(self):
         for offset in range(400):
             held = date(2026, 1, 1) + timedelta(days=offset)

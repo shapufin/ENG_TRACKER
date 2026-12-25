@@ -29,7 +29,7 @@ export const LiveMeetingPage: React.FC = () => {
       <EmptyState
         icon={CalendarX2}
         title="This meeting is not available"
-        description="It was discarded, or it belongs to another Line Manager."
+        description="It was discarded, or somebody else held it."
         action={
           <Button asChild variant="outline" size="control-sm">
             <Link to={MEETINGS_PATH}>Back to meetings</Link>

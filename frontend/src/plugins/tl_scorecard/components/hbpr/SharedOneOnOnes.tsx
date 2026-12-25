@@ -45,7 +45,7 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
   }, [pastEnd, onPageChange]);
 
   if (shared.isPending || pastEnd) {
-    return <LoadingBlock label="Loading shared 1:1s…" />;
+    return <LoadingBlock label="Loading shared 1-on-1s…" />;
   }
   if (shared.isError) {
     return (
@@ -53,7 +53,7 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
         title={
           isForbidden(shared.error)
             ? "Only HR business partners can open this view"
-            : "Could not load shared 1:1s"
+            : "Could not load shared 1-on-1s"
         }
         onRetry={() => void shared.refetch()}
       />
@@ -64,7 +64,7 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
   if (rows.length === 0) {
     return (
       <p className="border-border bg-card text-muted-foreground rounded-xl border px-5 py-10 text-center text-sm">
-        A 1:1 appears here when the Line Manager shares it with you.
+        A 1-on-1 appears here when the Line Manager shares it with you.
       </p>
     );
   }
@@ -74,7 +74,7 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
   return (
     <div className="space-y-3">
       <ul
-        aria-label="Shared 1:1s"
+        aria-label="Shared 1-on-1s"
         className="border-border bg-card divide-border/50 divide-y rounded-xl border shadow-xs"
       >
         {rows.map((row) => (
@@ -90,7 +90,7 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
               variant="outline"
               size="sm"
               className="min-h-11 sm:min-h-9"
-              aria-label={`View 1:1 with ${row.employee_name} on ${formatDateDDMMYYYY(row.occurred_on)}`}
+              aria-label={`View 1-on-1 with ${row.employee_name} on ${formatDateDDMMYYYY(row.occurred_on)}`}
               onClick={() => setOpenId(row.id)}
             >
               View
@@ -109,7 +109,7 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
         <Dialog open onOpenChange={(next) => !next && setOpenId(null)}>
           <DialogContent size="lg">
             <DialogHeader>
-              <DialogTitle>1:1 with {open.employee_name}</DialogTitle>
+              <DialogTitle>1-on-1 with {open.employee_name}</DialogTitle>
               <DialogDescription>
                 {formatDateDDMMYYYY(open.occurred_on)} · Line Manager: {open.line_manager_name}
               </DialogDescription>

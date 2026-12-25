@@ -65,7 +65,7 @@ const meetingCadenceConfig: ChartConfig = {
 };
 
 const oneOnOneConfig: ChartConfig = {
-  one_on_one: { label: "1:1 compliance (%)", color: "hsl(var(--chart-1))" },
+  one_on_one: { label: "1-on-1 compliance (%)", color: "hsl(var(--chart-1))" },
   onboarding: { label: "Onboarding 1-on-1s (%)", color: "hsl(var(--chart-2))" },
 };
 
@@ -227,7 +227,7 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
           <div className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-4">
             {latest.meetings.one_on_one_compliance_pct !== null && (
               <MetricTile
-                label="1:1 compliance (individual meetings)"
+                label="1-on-1 compliance (individual meetings)"
                 value={`${latest.meetings.one_on_one_compliance_pct}%`}
                 tone="info"
                 icon={<CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -236,7 +236,7 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
                     percent={latest.meetings.one_on_one_compliance_pct}
                     tone="info"
                     label={`${latest.meetings.one_on_one_compliance_pct}%`}
-                    ariaLabel="1:1 compliance"
+                    ariaLabel="1-on-1 compliance"
                   />
                 }
               />
@@ -319,8 +319,8 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
       {hasOneOnOne && (
         <ChartSection
           id="viz-one-on-one"
-          title="1:1 compliance (individual meetings)"
-          description="Share of planned employee one-on-ones held, with 80% watch and 100% target lines"
+          title="1-on-1 compliance (individual meetings)"
+          description="Share of planned employee 1-on-1s held, with 80% watch and 100% target lines"
           pdfSpan="half"
         >
           <ChartContainer config={oneOnOneConfig} className={CHART_CLASS}>

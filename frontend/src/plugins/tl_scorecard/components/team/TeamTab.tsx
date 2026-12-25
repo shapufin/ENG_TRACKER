@@ -175,7 +175,7 @@ const buildColumns = (
   {
     id: "next_one_on_one",
     size: 160,
-    header: "Next 1:1",
+    header: "Next 1-on-1",
     cell: ({ row }) => <NextOneOnOne member={row.original} />,
   },
   {

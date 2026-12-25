@@ -101,7 +101,7 @@ describe("TLScorecardVisualizationPage", () => {
     );
     for (const title of [
       "Meeting cadence",
-      "1:1 compliance (individual meetings)",
+      "1-on-1 compliance (individual meetings)",
       "Minutes within 24 working-day hours",
       "Review deliveries vs target",
       "Team risk snapshot (now)",
@@ -161,7 +161,7 @@ describe("TLScorecardVisualizationPage", () => {
     expect(screen.getByText(/EPR stage progress/)).toBeInTheDocument();
   });
 
-  it("omits the 1:1 compliance section when every point is masked", async () => {
+  it("omits the 1-on-1 compliance section when every point is masked", async () => {
     const masked = (month: string) => {
       const p = point(month, 4);
       p.meetings.one_on_one_compliance_pct = null;
@@ -178,9 +178,9 @@ describe("TLScorecardVisualizationPage", () => {
       expect(screen.getByRole("heading", { name: "Meeting cadence" })).toBeInTheDocument()
     );
     expect(
-      screen.queryByRole("heading", { name: "1:1 compliance (individual meetings)" })
+      screen.queryByRole("heading", { name: "1-on-1 compliance (individual meetings)" })
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("1:1 compliance %")).not.toBeInTheDocument();
+    expect(screen.queryByText("1-on-1 compliance %")).not.toBeInTheDocument();
   });
 
   it("sends an HBPR-only viewer to their own workspace without calling the trend API", async () => {

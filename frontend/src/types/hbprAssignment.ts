@@ -126,7 +126,8 @@ function getNthWeekdayOfMonth(year: number, month: number, nth: number, weekday:
 
 /**
  * The slot after a held meeting, as `raw_next_due` in core/utils/cadence.py: the meeting counts
- * for the planned slot nearest to it, so a late one does not move the schedule.
+ * for the planned slot nearest to it (monthly: the slot of its month, or the one at most three days
+ * away across a month change), so a late one does not move the schedule or skip a month.
  */
 function slotAfterHeldMeeting(
   cadence: HbprCadence,
@@ -148,10 +149,9 @@ function slotAfterHeldMeeting(
     const first = new Date(Date.UTC(year, month - 1 + by, 1));
     return getNthWeekdayOfMonth(first.getUTCFullYear(), first.getUTCMonth() + 1, nthWeek, weekday);
   };
-  const distance = (by: number) => Math.abs(Date.parse(slotOf(by)) - held);
-  // A tie goes to the earlier slot.
-  const nearest = [-1, 0, 1].reduce((best, by) => (distance(by) < distance(best) ? by : best));
-  return slotOf(nearest + 1);
+  const threeDays = 3 * 86_400_000;
+  const across = [-1, 1].find((by) => Math.abs(Date.parse(slotOf(by)) - held) <= threeDays);
+  return slotOf((across ?? 0) + 1);
 }
 
 /**

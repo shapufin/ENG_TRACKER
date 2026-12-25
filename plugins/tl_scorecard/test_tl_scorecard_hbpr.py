@@ -258,7 +258,7 @@ class HbprExportScopeTests(HbprScorecardBase):
 
     def test_hbpr_xlsx_export_has_no_leave_or_overtime_kpis(self):
         text = self._xlsx_text(self._export_body(self.hbpr, 'xlsx'))
-        self.assertIn('1:1 compliance', text)
+        self.assertIn('1-on-1 compliance', text)
         self.assertNotIn('Leave decided within 2 business days', text)
         self.assertNotIn('Pending leave at month-end', text)
         self.assertNotIn('OT approval turnaround', text)
@@ -266,7 +266,7 @@ class HbprExportScopeTests(HbprScorecardBase):
     def test_hbpr_pdf_export_has_no_leave_or_overtime_kpis(self):
         payload, text = self._pdf_payload(self.hbpr)
         metrics = [row['metric'] for row in payload['kpis']]
-        self.assertIn('1:1 compliance', metrics)
+        self.assertIn('1-on-1 compliance', metrics)
         self.assertNotIn('Leave decided within 2 business days', metrics)
         self.assertNotIn('Pending leave at month-end', metrics)
         # Neither the KPI rows nor any scorecard point may carry leave or overtime data.

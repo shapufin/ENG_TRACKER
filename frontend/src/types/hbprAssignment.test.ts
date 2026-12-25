@@ -39,6 +39,16 @@ describe("calculateNextCadenceOccurrence after a held meeting", () => {
     ["2026-01-28", 4, -1, "2026-02-27"],
     ["2026-10-30", 0, 1, "2026-12-07"],
     ["2026-12-08", 0, 1, "2027-01-04"],
+    // Held long after its slot: the next one stays in the following month.
+    ["2026-12-04", 0, 1, "2027-01-04"],
+    ["2026-12-22", 0, 1, "2027-01-04"],
+    ["2026-12-31", 0, 1, "2027-01-04"],
+    ["2026-11-24", 0, 1, "2026-12-07"],
+    ["2026-12-07", 4, -1, "2027-01-29"],
+    // Only three days across a month change count for the other month.
+    ["2026-12-29", 5, 1, "2027-01-02"],
+    ["2026-12-30", 5, 1, "2027-02-06"],
+    ["2026-02-03", 4, -1, "2026-03-27"],
   ])("monthly held %s (weekday %s, week %s) gives %s", (held, weekday, nth, due) => {
     expect(next("monthly", held, weekday, nth)).toBe(due);
   });

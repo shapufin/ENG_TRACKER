@@ -330,7 +330,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
 
           {/* Meetings */}
           <DetailDrawerSection id="team-panel-meetings" title="Meetings" icon={Clock}>
-            <DetailDrawerRow label="Last 1:1 (individual meeting)">
+            <DetailDrawerRow label="Last 1-on-1 (individual meeting)">
               {meetings.last_one_on_one_on ? (
                 formatDateDDMMYYYY(meetings.last_one_on_one_on)
               ) : (
@@ -340,7 +340,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
             {meetings.plan ? (
               <>
                 <DetailDrawerRow label="Schedule">{meetings.plan.cadence_display}</DetailDrawerRow>
-                <DetailDrawerRow label="Next 1:1">
+                <DetailDrawerRow label="Next 1-on-1">
                   <span className="flex flex-wrap items-center justify-end gap-2">
                     {formatDateDDMMYYYY(meetings.plan.next_due_on)}
                     <Badge

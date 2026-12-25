@@ -146,7 +146,7 @@ def _upcoming_leave(member_ids, today):
 def team_member_summaries(leader, today: date, include_meetings: bool) -> list[dict]:
     """One summary per scoreable member of `leader`'s team, ordered by name.
 
-    `include_meetings` is decided by the caller: one-on-one dates are only ever
+    `include_meetings` is decided by the caller: 1-on-1 dates are only ever
     returned to the leader themself or to staff (see `_mask_one_on_one`).
     """
     member_ids = list(scoreable_member_ids(leader))

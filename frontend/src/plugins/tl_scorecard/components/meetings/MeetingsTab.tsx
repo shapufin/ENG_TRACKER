@@ -97,13 +97,15 @@ const CARD: DataTableCardSpec = {
 };
 
 interface MeetingsTabProps {
-  /** A Line Manager. Other leaders cannot start a meeting (the API refuses), so they log it. */
+  /** A Line Manager, or a Manager with direct reports. The API refuses everybody else. */
   canHold: boolean;
+  /** A Line Manager: only they plan recurring squad and Manager meetings. */
+  canPlan: boolean;
   onLog: () => void;
 }
 
 /** What is due, then every meeting in one table, then how often each one repeats. */
-export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
+export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLog }) => {
   const client = useQueryClient();
   const { user } = useAuth();
   const { isAdmin, isSuperuser } = usePermissions();
@@ -132,7 +134,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
     queryFn: async () => (await tlScorecardService.getTeamMembers()).data,
     enabled: canHold,
   });
-  const plans = useMeetingPlans(canHold);
+  const plans = useMeetingPlans(canPlan);
   const logManager = useMutation({
     mutationFn: tlScorecardService.createMeeting,
     onSuccess: () => {
@@ -198,13 +200,13 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
             message="Check your connection and try again."
             onRetry={() => {
               void members.refetch();
-              void plans.refetch();
+              if (canPlan) void plans.refetch();
             }}
           />
-        ) : members.data && plans.data ? (
+        ) : members.data && (plans.data || !canPlan) ? (
           <DueMeetings
             members={members.data}
-            plans={plans.data}
+            plans={plans.data ?? []}
             onLogManagerMeeting={(manager, dueOn) => setLogFor({ manager, dueOn })}
           />
         ) : (
@@ -260,7 +262,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
       {canHold && (
         <div className="grid items-start gap-7 xl:grid-cols-2">
           {members.data && members.data.length > 0 && <OneOnOneSchedules members={members.data} />}
-          <RecurringMeetings />
+          {canPlan && <RecurringMeetings />}
         </div>
       )}
 

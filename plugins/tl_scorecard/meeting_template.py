@@ -118,7 +118,7 @@ def clean_texts(meeting_type, sections, guide) -> dict:
     texts = {'sections': [rows[key] for key in keys], 'guide': None}
     if meeting_type != 'one_on_one':
         if guide is not None:
-            raise ValidationError({'guide': 'Only a one-on-one has a question guide.'})
+            raise ValidationError({'guide': 'Only a 1-on-1 has a question guide.'})
         return texts
     if (not isinstance(guide, dict) or set(guide) != set(QUESTION_GUIDE)
             or any(not isinstance(questions, list) for questions in guide.values())):

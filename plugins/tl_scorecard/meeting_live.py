@@ -1,7 +1,7 @@
 """Rules of the live template meetings (``template_version`` 1 and up).
 
 The viewset parses and answers; everything that decides or writes is here. The caller is
-always the Line Manager who holds the meeting (``viewsets_live.py``).
+always the Line Manager, or the Manager with direct reports, who holds the meeting (``viewsets_live.py``).
 """
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -12,10 +12,11 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.leave_management.models import LeaveRequest
 from apps.overtime.models import Client
+from apps.permissions.services.role_service import has_role
 from apps.users.models import Team, TeamMembership
 from apps.users.services.approval_periods import is_year_closed
 from apps.users.services.hbpr_scope import hbpr_user_ids_for
-from apps.users.services.pm_scope import current_pm_id
+from apps.users.services.pm_scope import current_pm_id, is_pm, pm_user_ids
 from apps.users.services.team_leaders import albanian_tl_user_ids, managed_member_ids_bulk
 from core.utils.timezone_local import business_tz
 
@@ -55,12 +56,13 @@ def refuse_closed_year(day) -> None:
 
 def squad_members(leader, team):
     """Active people of ``team`` who are led by ``leader``: those who may read its minutes
-    (the rule of ``_team_meetings`` in ``viewsets_my_records.py``, seen from the meeting)."""
+    (the rule of ``own_squad_meetings`` in ``meeting_access.py``, seen from the meeting). A Project
+    Manager is never one of them: they read minutes only by hand share."""
     in_team = TeamMembership.objects.filter(
         team=team, is_deleted=False, team__is_active=True, team__is_deleted=False,
     ).values('user_profile_id')
     led = managed_member_ids_bulk({leader.pk}, active_only=True)[leader.pk]
-    return User.objects.filter(pk__in=led, profile__in=in_team).exclude(pk=leader.pk).order_by(
+    return User.objects.filter(pk__in=led - pm_user_ids(among=led), profile__in=in_team).exclude(pk=leader.pk).order_by(
         'first_name', 'last_name', 'username')
 
 
@@ -81,8 +83,21 @@ def guests(meeting) -> list:
     return [{'user': pk, 'name': names[pk], 'role': role} for role, pk in partners.items() if pk in names]
 
 
+def _is_line_manager(user) -> bool:
+    return user.id in albanian_tl_user_ids(among={user.id}, include_linked=True)
+
+
+def _is_manager_with_reports(user) -> bool:
+    """Holds the Manager role (a link alone is not enough) and leads somebody active. Never a Project Manager."""
+    return (has_role(user, 'italian_tl') and not is_pm(user)
+            and User.objects.filter(pk__in=scoreable_member_ids(user), is_active=True).exists())
+
+
 def _header(leader, employee, team, members) -> dict:
     """The names as they are now. They stay as written when somebody moves or leaves."""
+    manager, line_manager = (employee or leader).profile.italian_tl, leader
+    if not _is_line_manager(leader):
+        manager, line_manager = leader, employee.profile.albanian_tl if employee else None
     partners = current_partner_ids(leader)
     names = {user.pk: display_name(user) for user in User.objects.filter(pk__in=[i for i in partners.values() if i])}
     clients = Client.objects.filter(assigned_users__user__in=[employee] if employee else members)
@@ -90,8 +105,8 @@ def _header(leader, employee, team, members) -> dict:
         'employee': display_name(employee),
         'team': team.name if team else None,
         'clients': sorted(set(clients.values_list('name', flat=True))),
-        'manager': display_name((employee or leader).profile.italian_tl),
-        'line_manager': display_name(leader),
+        'manager': display_name(manager),
+        'line_manager': display_name(line_manager),
         'hbpr': names.get(partners['hrbp']),
         'project_manager': names.get(partners['project_manager']),
     }
@@ -108,9 +123,9 @@ def _planned_frequency(leader, employee, team) -> str:
 def _check_target(leader, meeting_type, employee, team) -> None:
     if meeting_type == 'one_on_one':
         if team is not None:
-            raise ValidationError({'team': 'A one-on-one has no team.'})
-        if employee is None or employee.id not in scoreable_member_ids(leader):
-            raise ValidationError({'counterparty': 'You can only hold one-on-ones with your own team members.'})
+            raise ValidationError({'team': 'A 1-on-1 has no team.'})
+        if employee is None or not employee.is_active or employee.id not in scoreable_member_ids(leader):
+            raise ValidationError({'counterparty': 'You can only hold 1-on-1s with your own active team members.'})
         return
     if employee is not None:
         raise ValidationError({'counterparty': 'A squad meeting has no single counterpart.'})
@@ -118,6 +133,8 @@ def _check_target(leader, meeting_type, employee, team) -> None:
         check_own_team(leader, team)
     except DjangoValidationError as exc:
         raise ValidationError(exc.message_dict) from exc
+    if not _is_line_manager(leader) and not squad_members(leader, team).exists():
+        raise ValidationError({'team': 'None of your direct reports is in this squad.'})
 
 
 def _existing(draft):
@@ -165,8 +182,8 @@ def _create(draft, members) -> None:
 @transaction.atomic
 def start(leader, *, meeting_type, employee=None, team=None, started_at=None, frequency='') -> tuple:
     """``(meeting, created)``. Starting twice on one day opens the meeting already started."""
-    if leader.id not in albanian_tl_user_ids(among={leader.id}, include_linked=True):
-        raise PermissionDenied('Only a Line Manager can start this meeting.')
+    if not (_is_line_manager(leader) or _is_manager_with_reports(leader)):
+        raise PermissionDenied('Only a Line Manager, or a Manager with direct reports, can start this meeting.')
     now = timezone.now()
     started_at = started_at or now
     if started_at > now:
@@ -261,7 +278,7 @@ def update(meeting, changes) -> None:
     if 'onboarding_discussed' in changes:
         if changes['onboarding_discussed'] and meeting.meeting_type != 'one_on_one':
             raise ValidationError(
-                {'onboarding_discussed': 'Only a one-on-one meeting can be an onboarding meeting.'})
+                {'onboarding_discussed': 'Only a 1-on-1 meeting can be an onboarding meeting.'})
         meeting.onboarding_discussed = changes['onboarding_discussed']
     meeting.frequency = changes.get('frequency', meeting.frequency)
     if 'details' in changes:
@@ -296,10 +313,13 @@ def final_months(leader_id):
 
 
 def start_options(leader) -> dict:
-    """What the start dialog must know: the squads ``check_own_team`` accepts and the final months."""
-    teams = [team_id for _leader_id, team_id in _leader_teams({leader.id})]
+    """What the start dialog must know: the squads ``start`` accepts and the final months."""
+    teams = Team.objects.filter(
+        pk__in=[team_id for _leader_id, team_id in _leader_teams({leader.id})]).order_by('name', 'id')
+    if not _is_line_manager(leader):
+        teams = [team for team in teams if squad_members(leader, team).exists()]
     return {
-        'teams': list(Team.objects.filter(pk__in=teams).order_by('name', 'id').values('id', 'name')),
+        'teams': [{'id': team.id, 'name': team.name} for team in teams],
         'final_months': list(final_months(leader.id).order_by('month').values_list('month', flat=True)),
     }
 
@@ -363,7 +383,7 @@ def discard(meeting) -> None:
 def confidential_block(meeting) -> MeetingConfidential:
     """The stored block, or an unsaved empty one: looking creates nothing."""
     if meeting.meeting_type != 'one_on_one':
-        raise ValidationError({'detail': 'Only a one-on-one has confidential notes.'})
+        raise ValidationError({'detail': 'Only a 1-on-1 has confidential notes.'})
     return MeetingConfidential.objects.filter(meeting=meeting).first() or MeetingConfidential(meeting=meeting)
 
 

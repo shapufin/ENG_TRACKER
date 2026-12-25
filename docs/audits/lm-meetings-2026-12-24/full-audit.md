@@ -59,7 +59,7 @@ Audit only: no code changed, nothing committed. HEAD 3eef2435 plus the uncommitt
 | # | Status | What was done, or why not |
 | - | - | - |
 | 500 / T1 | Fixed | `transaction_mode: IMMEDIATE` in `config/settings_e2e.py`, pinned by `config/test_settings_e2e.py`. No 500 in the browser runs. `config/settings.py` (dev) still has the weakness: not asked for |
-| M1 | **Skipped** | The owner decides; `cadence.py` and the preview are untouched |
+| M1 | Fixed later | Owner ruling, 2026-12-25: see the end of `progress.md` |
 | M2 | Fixed | The dialog for a past meeting names the final month before the meeting exists, and waits until it knows. Late entry stays possible, discard rules unchanged |
 | M3 | Fixed | Both dialogs take the squads from the new `live-meetings/start-options/` (same rule as `start/`), no longer from `user.teams` |
 | L1 | Fixed | No answer or a 5xx: the page looks whether the action was stored, at once and again before a second try |

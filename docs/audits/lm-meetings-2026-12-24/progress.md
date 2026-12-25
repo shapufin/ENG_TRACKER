@@ -197,3 +197,23 @@ Done, **uncommitted**; no migration. Status per finding: end of `full-audit.md` 
 - M1: may a late monthly meeting skip the next month?
 - Wording (P3): one of "1:1", "1-on-1" and "One-on-one"; page labels that differ from the minutes.
 - Dialogs elsewhere in the app that open from state lose the keyboard focus when cancelled. One fix in `components/ui/dialog.tsx` would reach all of them, so it needs its own change and check.
+
+## Four owner rulings (2026-12-25)
+
+Done, **uncommitted**. They close, above: "Managers with direct reports", 5.8, M1 and the "1-on-1" part of P3.
+
+- **M1, monthly:** a meeting counts for its own month; only one at most 3 days from a slot across a month change counts for that slot. Same in the preview. Weekly, biweekly, holidays and leave unchanged. Due dates are computed, so nothing stored changes, but a date shown before may move.
+- **Managers:** `start/` accepts the `italian_tl` role with direct reports. Types, the narrowest reading: 1-on-1, and the squad meeting they could already log, now only with a direct report in the squad. No squad or Manager schedule, no PM or HBPR share. No route changed. `POST meetings/` still accepts their old rows.
+- **Spelling:** "1-on-1". Migration 0021 only changes the choice label. Old archives, frozen minutes and published wording untouched.
+- **`CLAUDE.md`:** the router row and the line of 5.8 were added; no older line was removed.
+
+**For the owner:** a meeting held up to 3 days before a month change for the next month's slot (30 October for Monday 2 November) counts for November, so the next is in December and the monthly figure, which goes by calendar date, shows none in November. Step 3.14 decided this; main gave 2 November.
+
+**Fix pass after the senior review (2026-12-25), uncommitted, no migration**
+
+- B1: a Project Manager in a squad read its minutes on My Records and in the PDF without a hand share. Closed in `squad_members` and `own_squad_meetings`, so meetings stored earlier are covered. Their own older 1-on-1s, held with them as an employee, stay theirs.
+- #4: `start/` refuses an inactive person, for an LM and a Manager; history stays readable.
+- #5: a Manager who is also a Project Manager sees no Start buttons and keeps the whole form.
+- Waiting for the owner: #2 (an LM who reports to a Manager reads that Manager's squad minutes), #3 (template wording).
+
+Owner rulings 2026-12-25: a Line Manager who reports to a Manager stays in that squad; the question guide keeps "Line Manager" (company role name); 1-on-1s reach the PM and HBPR only when shared by hand.

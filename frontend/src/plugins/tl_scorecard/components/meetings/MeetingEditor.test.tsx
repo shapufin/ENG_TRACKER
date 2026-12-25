@@ -21,8 +21,11 @@ vi.mock("./copyMinutes", () => ({ copyMinutes: vi.fn() }));
 vi.mock("@/lib/download", () => ({ downloadBlobResponse: vi.fn() }));
 vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const auth = vi.hoisted(() => ({ requestLogout: (_after: () => void) => {} }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: 1 }, ...auth }) }));
+const auth = vi.hoisted(() => ({
+  user: { id: 1, username: "lira", full_name: "" },
+  requestLogout: (_after: () => void) => {},
+}));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));
 vi.mock("../../services/tlScorecardService", () => ({
   listAllPages: vi.fn(),
   tlScorecardService: {
@@ -369,6 +372,22 @@ describe("one-on-one", () => {
     // The action is still read in full.
     const action = screen.getByText("Order laptop").closest("li")!;
     expect(action).toHaveTextContent(/Ana Hoxha.*20\/12\/2026.*Open.*Escalated/);
+  });
+
+  it("offers the author by name as owner, also a Manager who is not the Line Manager", async () => {
+    auth.user = { id: 1, username: "marco", full_name: "Marco Rossi" };
+    Element.prototype.scrollIntoView = vi.fn();
+    const user = await open(oneOnOne({ action_items: [actionItem()] }));
+    await user.click(screen.getByRole("combobox", { name: /owner/i }));
+    expect(await screen.findByRole("option", { name: "Marco Rossi" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Lira" })).toBeNull();
+    auth.user = { id: 1, username: "lira", full_name: "" };
+  });
+
+  it("sends a Manager to no squad schedule: only a Line Manager has them", async () => {
+    await open(squad({ header: { ...squad().header, line_manager: null } }));
+    expect(await screen.findByText("No schedule")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "See the schedules" })).toBeNull();
   });
 
   it("names the refused field in the header and marks it in the form", async () => {

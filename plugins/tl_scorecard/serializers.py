@@ -204,7 +204,7 @@ class MeetingSerializer(serializers.ModelSerializer):
         flag = attrs.get('onboarding_discussed', instance.onboarding_discussed if instance else False)
         if flag and meeting_type != 'one_on_one':
             raise serializers.ValidationError(
-                {'onboarding_discussed': 'Only a one-on-one meeting can be an onboarding meeting.'}
+                {'onboarding_discussed': 'Only a 1-on-1 meeting can be an onboarding meeting.'}
             )
         note = (attrs.get('pm_note') or '').strip()
         if note and note != (instance.pm_note if instance else ''):

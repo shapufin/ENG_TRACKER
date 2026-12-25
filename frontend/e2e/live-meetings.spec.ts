@@ -82,7 +82,7 @@ for (const scheme of ["light", "dark"] as const) {
     };
 
     /** Enters a past meeting on a free day and waits for its page. */
-    const enterPast = async (page: Page, family: "1:1" | "Squad") => {
+    const enterPast = async (page: Page, family: "1-on-1" | "Squad") => {
       const token = await fetchApiToken(LM);
       const days = new Set<string>();
       // Page by page: a day that is taken would open its meeting, already filled in.
@@ -105,7 +105,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Enter a past meeting" }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: family, exact: true }).click();
-      if (family === "1:1") {
+      if (family === "1-on-1") {
         await dialog.getByRole("combobox").click();
         await page.getByRole("option").first().click();
       }
@@ -153,7 +153,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.goto("/tl-scorecard?tab=meetings");
       await expect(page.getByRole("heading", { name: "All meetings" })).toBeVisible();
       await look("meetings-tab");
-      const { id } = await enterPast(page, "1:1");
+      const { id } = await enterPast(page, "1-on-1");
       await expect(page.locator("fieldset [aria-pressed=true]")).toHaveCount(0);
       await look("one-on-one-empty");
       if (lm.phone) await shortHeader(page);
@@ -274,7 +274,7 @@ for (const scheme of ["light", "dark"] as const) {
 
       // From the table back to the page.
       await page.getByRole("link", { name: "Back to meetings" }).click();
-      await page.getByRole("button", { name: "1:1", exact: true }).click();
+      await page.getByRole("button", { name: "1-on-1", exact: true }).click();
       await expect(page).toHaveURL(/family=one_on_one/);
       expect(id).toBeGreaterThan(0);
       for (const { errors } of [lm, employee, pm]) expect(errors).toEqual([]);
@@ -483,7 +483,7 @@ for (const scheme of ["light", "dark"] as const) {
     test("a lost answer and a sign-out: no text comes back or stays", async ({ browser }, info) => {
       const lm = await signIn(browser, info, LM, /409|401|ERR_FAILED|ERR_INTERNET_DISCONNECTED/);
       const { page, context } = lm;
-      const { id } = await enterPast(page, "1:1");
+      const { id } = await enterPast(page, "1-on-1");
       const door = `**/live-meetings/${id}/`;
       const growth = page.getByRole("textbox", { name: /^Two-Way/ });
       const stored = async () => {
@@ -658,7 +658,7 @@ for (const scheme of ["light", "dark"] as const) {
       const mark = `C${Date.now()}`;
       const lm = await signIn(browser, info, LM, /ERR_FAILED/);
       const { page } = lm;
-      const { id } = await enterPast(page, "1:1");
+      const { id } = await enterPast(page, "1-on-1");
       const here = new RegExp(`/tl-scorecard/meetings/${id}$`);
       await page.getByRole("textbox", { name: /^Workload, Standby/ }).fill(mark);
       const add = page.getByRole("textbox", { name: "New action" });
@@ -707,7 +707,7 @@ for (const scheme of ["light", "dark"] as const) {
       const lm = await signIn(browser, info, LM);
       const { page, look, context } = lm;
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-      const { id, date } = await enterPast(page, "1:1");
+      const { id, date } = await enterPast(page, "1-on-1");
       const menu = async (item: string) => {
         await page.getByRole("button", { name: "More actions" }).click();
         return page.getByRole("menuitem", { name: item });
@@ -844,7 +844,7 @@ for (const scheme of ["light", "dark"] as const) {
       const mark = `W${Date.now()}`;
       const headers = { Authorization: `Bearer ${await fetchApiToken(ADMIN)}` };
       const lm = await signIn(browser, info, LM);
-      await enterPast(lm.page, "1:1");
+      await enterPast(lm.page, "1-on-1");
       const before = lm.page.url();
       const admin = await signIn(browser, info, ADMIN);
       const { page, look } = admin;
@@ -882,7 +882,7 @@ for (const scheme of ["light", "dark"] as const) {
 
         await lm.page.reload();
         await expect(lm.page.getByRole("textbox", { name: /^Workload, Standby/ })).toBeVisible();
-        await enterPast(lm.page, "1:1");
+        await enterPast(lm.page, "1-on-1");
         expect(lm.page.url()).not.toBe(before);
         await expect(lm.page.getByRole("textbox", { name: `${mark} load` })).toBeVisible();
         await lm.look("new-wording");
@@ -1147,7 +1147,7 @@ for (const scheme of ["light", "dark"] as const) {
       const { page, look } = lm;
       const shell = page.getByRole("dialog");
 
-      // 1:1, from the row of the person.
+      // 1-on-1, from the row of the person.
       await page.goto("/tl-scorecard?tab=team");
       await page
         .getByRole("button", { name: /^Start 1-on-1 with/ })
@@ -1174,7 +1174,7 @@ for (const scheme of ["light", "dark"] as const) {
       await shell.getByRole("button", { name: "Log meeting" }).click();
       await expect(shell).toHaveCount(0);
 
-      // An old 1:1 stays readable, editable and shareable.
+      // An old 1-on-1 stays readable, editable and shareable.
       const people = await (await page.request.get(`${API}/team-members/`, { headers })).json();
       const old = await page.request.post(`${API}/meetings/`, {
         headers,
@@ -1209,16 +1209,75 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(row).toBeVisible();
       await expect(row.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
 
-      // A Manager cannot start a template meeting, so the form still offers every kind.
+      for (const { errors } of [lm, employee]) expect(errors).toEqual([]);
+      for (const { context } of [lm, employee]) await context.close();
+    });
+
+    test("a Manager holds and shares a 1-on-1 with a direct report", async ({ browser }, info) => {
+      const mark = `M${Date.now()}`;
       const manager = await signIn(browser, info, MANAGER);
-      await manager.page.goto("/tl-scorecard?tab=meetings");
-      await expect(manager.page.getByRole("button", { name: "Start meeting" })).toHaveCount(0);
-      await manager.page.getByRole("button", { name: "Log meeting" }).click();
-      await expect(
-        manager.page.getByRole("dialog", { name: "Log a meeting" }).locator("#meeting-type")
-      ).toBeVisible();
-      for (const { errors } of [lm, employee, manager]) expect(errors).toEqual([]);
-      for (const { context } of [lm, employee, manager]) await context.close();
+      const { page, look } = manager;
+      const shell = page.getByRole("dialog");
+      await page.goto("/tl-scorecard?tab=meetings");
+      // No squad or Manager schedule: only a Line Manager plans those.
+      await expect(page.getByRole("button", { name: "Start meeting" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add meeting" })).toHaveCount(0);
+      await look("manager-meetings");
+      // The form is only for the Manager meeting.
+      await page.getByRole("button", { name: "Log Manager meeting", exact: true }).click();
+      await expect(shell).toContainText("Log a Manager meeting");
+      await expect(shell.locator("#meeting-type")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("button", { name: "Start meeting" }).click();
+      await shell.getByRole("combobox").click();
+      // The Line Manager who reports to them is not somebody to hold a 1-on-1 with.
+      await expect(page.getByRole("option")).toHaveCount(2);
+      // Not the first: one-on-one-plan.spec.ts needs a backlog for them.
+      const person = page.getByRole("option").last();
+      const name = (await person.textContent())!.trim();
+      await person.click();
+      await shell.getByRole("button", { name: "Start meeting" }).click();
+      await page.waitForURL(/\/tl-scorecard\/meetings\/\d+$/);
+      const url = page.url();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+      await page.getByRole("textbox", { name: /^Workload/ }).fill(`${mark} public`);
+      await page.getByRole("textbox", { name: "Key signals" }).fill(`${mark} private`);
+      await page.keyboard.press("Tab");
+      await expect(page.getByText(/^Saved/).first()).toBeVisible();
+      await look("manager-one-on-one");
+      await page.getByRole("button", { name: /^Share (again|with (?!Project|HBPR))/ }).click();
+      await shell.getByRole("button", { name: /^Share/ }).click();
+      await isShared(manager);
+      await page.reload();
+      await expect(page.getByRole("textbox", { name: "Key signals" })).toHaveValue(
+        `${mark} private`
+      );
+
+      // The employee reads the minutes, never the private notes.
+      const who = [E2E_CREDENTIALS.employeeA, E2E_CREDENTIALS.employeeB];
+      const seen: string[] = [];
+      for (const reader of who) {
+        const token = await fetchApiToken(reader);
+        const headers = { Authorization: `Bearer ${token}` };
+        const answer = await page.request.get(`${API}/my-records/`, { headers });
+        const text = await answer.text();
+        expect(text).not.toContain(`${mark} private`);
+        if (text.includes(`${mark} public`)) seen.push(reader.username);
+        const id = url.split("/").pop();
+        const door = await page.request.get(`${API}/live-meetings/${id}/confidential/`, {
+          headers,
+        });
+        expect([403, 404]).toContain(door.status());
+      }
+      expect(seen).toHaveLength(1);
+
+      // Another leader who types the address sees nothing.
+      const lm = await signIn(browser, info, LM, /404|403/);
+      await lm.page.goto(new URL(url).pathname);
+      await expect(lm.page.getByText("This meeting is not available")).toBeVisible();
+      for (const { errors } of [manager, lm]) expect(errors).toEqual([]);
+      for (const { context } of [manager, lm]) await context.close();
     });
   });
 }

@@ -68,14 +68,17 @@ const meeting = (extra: object) => ({
 });
 
 const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
-const show = (canHold = true) => {
+const show = (canHold = true, canPlan = canHold) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/tl-scorecard?tab=meetings"]}>
         <Where />
         <Routes>
-          <Route path="/tl-scorecard" element={<MeetingsTab canHold={canHold} onLog={vi.fn()} />} />
+          <Route
+            path="/tl-scorecard"
+            element={<MeetingsTab canHold={canHold} canPlan={canPlan} onLog={vi.fn()} />}
+          />
           <Route path="*" element={null} />
         </Routes>
       </MemoryRouter>
@@ -240,7 +243,7 @@ describe("MeetingsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Squad" }));
     expect(within(table).getAllByRole("row")).toHaveLength(2);
     expect(within(table).getByText("Squad V")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "1:1" }));
+    fireEvent.click(screen.getByRole("button", { name: "1-on-1" }));
     fireEvent.click(within(table).getByText("Old Row"));
     const dialog = await screen.findByRole("dialog");
     expect(where()).toBe("/tl-scorecard");
@@ -255,7 +258,17 @@ describe("MeetingsTab", () => {
     expect(screen.queryByRole("button", { name: "Log meeting" })).toBeNull();
   });
 
-  it("a leader who is not a Line Manager sees the list and nothing to start", async () => {
+  it("a Manager with direct reports starts meetings but plans no squad or Manager meeting", async () => {
+    vi.mocked(tlScorecardService.listMeetingPlans).mockClear();
+    show(true, false);
+    expect(await screen.findByRole("region", { name: "Due now and next" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start meeting" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log Manager meeting" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add meeting" })).toBeNull();
+    expect(tlScorecardService.listMeetingPlans).not.toHaveBeenCalled();
+  });
+
+  it("somebody who leads nobody sees the list and nothing to start", async () => {
     show(false);
     await screen.findByRole("table");
     expect(screen.queryByRole("button", { name: /start/i })).toBeNull();

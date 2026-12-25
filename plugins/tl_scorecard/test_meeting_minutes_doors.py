@@ -10,7 +10,9 @@ from rest_framework.test import APIClient
 from apps.permissions.models import UserRole
 from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import PluginPermission
+from apps.users.models import TeamMembership
 from apps.users.services.pm_assignments import end_pm_assignment
+from plugins.notifications.models import Notification
 from plugins.tl_scorecard.models import Meeting, MeetingAttendee, MeetingShare
 from plugins.tl_scorecard.test_meeting_live import ActionItemBase
 from plugins.tl_scorecard.test_meeting_visibility import API, User
@@ -191,6 +193,30 @@ class MinutesPdfTests(MinutesDoorsBase):
             meeting = self._held(kind)
             for user in (self.staff, self.hbpr, self.pm, self.manager, self.other_lm):
                 self.assertEqual(self._pdf(user, meeting)[0], 403, (kind, user))
+
+    def test_a_project_manager_in_the_squad_reads_only_by_hand_share(self):
+        # Meetings stored earlier, one in each form, list them as a member.
+        self.pm.profile.albanian_tl = self.lm
+        self.pm.profile.save()
+        TeamMembership.objects.create(user_profile=self.pm.profile, team=self.team)
+        squad, old = self._held('team_meeting'), self._meeting('team_meeting')
+        for meeting in (squad, old):
+            MeetingAttendee.objects.get_or_create(meeting=meeting, user=self.pm, defaults={'role': 'member'})
+        self.assertEqual(self._call(self.pm, 'get', f'{API}my-records/').data['team_meetings'], [])
+        self.assertEqual(self._pdf(self.pm, squad)[0], 403)
+        self.assertEqual(len(self._call(self.employee, 'get', f'{API}my-records/').data['team_meetings']), 2)
+        self._share_with(squad, 'project_manager')
+        self.assertEqual(self._pdf(self.pm, squad)[0], 200)
+        # The PM page is their door, also now: My Records stays closed.
+        self.assertEqual(self._call(self.pm, 'get', f'{API}my-records/').data['team_meetings'], [])
+
+    def test_no_alert_calls_a_project_manager_a_squad_member(self):
+        self.pm.profile.albanian_tl = self.lm
+        self.pm.profile.save()
+        TeamMembership.objects.create(user_profile=self.pm.profile, team=self.team)
+        self._held('team_meeting')
+        self.assertTrue(Notification.objects.filter(user=self.employee).exists())
+        self.assertFalse(Notification.objects.filter(user=self.pm).exists())
 
     def test_access_ends_with_the_pairing_the_role_the_team_and_the_grant(self):
         meeting, squad = self._held(), self._held('team_meeting')

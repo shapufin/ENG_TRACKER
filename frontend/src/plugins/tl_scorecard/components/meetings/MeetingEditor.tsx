@@ -249,7 +249,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
     ? meeting.attendees.filter((person) => person.role === "member")
     : [{ user: meeting.counterparty, name }];
   const owners = [
-    { id: user!.id, name: meeting.header.line_manager ?? "Line Manager" },
+    { id: user!.id, name: user!.full_name || user!.username },
     ...members.flatMap((person) =>
       person.user === null ? [] : [{ id: person.user, name: person.name }]
     ),

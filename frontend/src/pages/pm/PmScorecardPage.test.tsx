@@ -264,7 +264,7 @@ describe("PmScorecardPage", () => {
     });
   });
 
-  it("says when a 1:1 appears if the 1-on-1 filter is empty", async () => {
+  it("says when a 1-on-1 appears if the 1-on-1 filter is empty", async () => {
     vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
       count: 0,
       page: 1,
@@ -273,7 +273,7 @@ describe("PmScorecardPage", () => {
     });
     renderPage("/pm/scorecard?tab=records&type=meeting&status=one_on_one");
     expect(
-      await screen.findByText("A 1:1 appears here when the Line Manager shares it with you.")
+      await screen.findByText("A 1-on-1 appears here when the Line Manager shares it with you.")
     ).toBeInTheDocument();
   });
 
@@ -288,7 +288,7 @@ describe("PmScorecardPage", () => {
     expect(
       await screen.findByText("No governance records match the active filters.")
     ).toBeInTheDocument();
-    expect(screen.queryByText(/A 1:1 appears here/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/A 1-on-1 appears here/)).not.toBeInTheDocument();
   });
 
   it("does not export while the visible search is waiting to apply", async () => {

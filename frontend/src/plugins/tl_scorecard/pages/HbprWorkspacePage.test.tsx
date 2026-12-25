@@ -312,10 +312,13 @@ describe("HbprWorkspacePage", () => {
     }
   });
 
-  it("does not surface one-on-one or approval-decision alerts", async () => {
+  it("does not surface 1-on-1 or approval-decision alerts", async () => {
     renderPage();
     await screen.findByText("Cadence meetings overdue");
-    expect(screen.queryByText(/1-on-1/i)).not.toBeInTheDocument();
+    // Only the tab for the shared ones.
+    expect(screen.getAllByText(/1-on-1/i).map((element) => element.textContent)).toEqual([
+      "Shared 1-on-1s",
+    ]);
     expect(screen.queryByText(/awaiting approval/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/promotions to decide/i)).not.toBeInTheDocument();
   });
@@ -608,7 +611,7 @@ describe("HbprWorkspacePage", () => {
   });
 });
 
-describe("HbprWorkspacePage shared 1:1s", () => {
+describe("HbprWorkspacePage shared 1-on-1s", () => {
   const ROW = {
     id: 41,
     occurred_on: `${YEAR}-04-02`,
@@ -628,7 +631,7 @@ describe("HbprWorkspacePage shared 1:1s", () => {
   it("opens from the alert link and lists what was shared", async () => {
     renderPage("/hbpr?view=shared");
     expect(await screen.findByText("Anna Rossi")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Shared 1:1s" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Shared 1-on-1s" })).toHaveAttribute(
       "aria-selected",
       "true"
     );
@@ -638,30 +641,30 @@ describe("HbprWorkspacePage shared 1:1s", () => {
 
   it("shows the whole minutes in a detail dialog", async () => {
     renderPage("/hbpr?view=shared");
-    fireEvent.click(await screen.findByRole("button", { name: /view 1:1 with Anna Rossi/i }));
-    const dialog = screen.getByRole("dialog", { name: "1:1 with Anna Rossi" });
+    fireEvent.click(await screen.findByRole("button", { name: /view 1-on-1 with Anna Rossi/i }));
+    const dialog = screen.getByRole("dialog", { name: "1-on-1 with Anna Rossi" });
     expect(dialog).toHaveTextContent("Agreed a training plan.");
     expect(dialog).toHaveTextContent("Review in June.");
     expect(dialog).toHaveTextContent("Alb TL");
   });
 
-  it("shows the parts of a 1:1 held on its own page, with a PDF", async () => {
+  it("shows the parts of a 1-on-1 held on its own page, with a PDF", async () => {
     const minutes = sharedMinutes({ summary: [{ label: "Allocation", value: "IDLE risk" }] });
     svc.listSharedOneOnOnes.mockResolvedValue(page([{ ...ROW, minutes }]));
     renderPage("/hbpr?view=shared");
-    fireEvent.click(await screen.findByRole("button", { name: /view 1:1 with Anna Rossi/i }));
-    const dialog = screen.getByRole("dialog", { name: "1:1 with Anna Rossi" });
+    fireEvent.click(await screen.findByRole("button", { name: /view 1-on-1 with Anna Rossi/i }));
+    const dialog = screen.getByRole("dialog", { name: "1-on-1 with Anna Rossi" });
     expect(within(dialog).getByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
     expect(dialog).toHaveTextContent("IDLE risk");
     expect(dialog).not.toHaveTextContent("Agreed a training plan.");
     expect(within(dialog).getByRole("button", { name: /PDF/ })).toBeEnabled();
   });
 
-  it("says when a 1:1 appears while nothing is shared", async () => {
+  it("says when a 1-on-1 appears while nothing is shared", async () => {
     svc.listSharedOneOnOnes.mockResolvedValue(page([]));
     renderPage("/hbpr?view=shared");
     expect(
-      await screen.findByText("A 1:1 appears here when the Line Manager shares it with you.")
+      await screen.findByText("A 1-on-1 appears here when the Line Manager shares it with you.")
     ).toBeInTheDocument();
   });
 

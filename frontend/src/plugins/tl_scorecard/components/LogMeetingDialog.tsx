@@ -40,7 +40,7 @@ interface LogMeetingDialogProps {
   initial?: Meeting;
   /** Create mode: the person and date of a planned slot. */
   prefill?: { counterparty?: number; occurredOn?: string };
-  /** Create mode for a Line Manager: 1-on-1s and squad meetings have their own page. */
+  /** Create mode for who holds live meetings: 1-on-1s and squad meetings have their own page. */
   managerOnly?: boolean;
 }
 
@@ -338,7 +338,7 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
             />
             <p className="text-muted-foreground text-xs">
               {meetingType === "one_on_one"
-                ? "Your Project Manager sees this only while you share this 1:1 with them."
+                ? "Your Project Manager sees this only while you share this 1-on-1 with them."
                 : `Shared with ${pmName} when you save. Nobody else sees it except administrators.`}
             </p>
           </div>

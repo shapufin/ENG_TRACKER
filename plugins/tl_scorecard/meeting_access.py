@@ -79,9 +79,10 @@ def own_one_on_ones(user):
 
 def own_squad_meetings(user):
     """Shared squad meetings held by the reader's CURRENT leaders for a team the reader is in.
-    Team membership alone is calendar-only and must not open them."""
+    Team membership alone is calendar-only and must not open them, and a Project Manager who is in
+    the squad reads them only by hand share, meetings stored earlier included."""
     profile = getattr(user, 'profile', None)
-    if profile is None:
+    if profile is None or is_pm(user):
         return Meeting.objects.none()
     team_ids = TeamMembership.objects.filter(
         user_profile=profile, is_deleted=False, team__is_active=True, team__is_deleted=False,

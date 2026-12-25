@@ -1,9 +1,9 @@
 /**
  * Recurring 1-on-1 plans on the scorecard Team tab, exercised with real clicks:
  * set a schedule for the whole team, see the next date, skip with a reason (the
- * reason is required), log the due 1-on-1 with the date prefilled, remove a schedule.
+ * reason is required), open the start dialog for the person, remove a schedule.
  *
- * Uses the seeded Line Manager `e2e_tl` and cleans up every plan it creates.
+ * Uses the seeded Manager `e2e_tl`, who has direct reports, and cleans up every plan it creates.
  */
 import { execSync } from "node:child_process";
 import { expect, request, test, type APIRequestContext } from "@playwright/test";
@@ -78,20 +78,18 @@ test("a leader schedules the team, skips with a reason, and removes a schedule",
   await page.getByText(firstName, { exact: true }).first().click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByText("Weekly")).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Log 1-on-1" })).toBeVisible();
 
-  // Log: the date field is prefilled with the due slot, not blank or today by accident.
-  await panel.getByRole("button", { name: "Log 1-on-1" }).click();
-  const log = page.getByRole("dialog", { name: /log a meeting/i });
-  await expect(log.getByLabel("Date")).not.toHaveValue("");
-  await log.getByRole("button", { name: "Cancel" }).click();
+  // Start: the person is already chosen.
+  await panel.getByRole("button", { name: "Start 1-on-1" }).click();
+  const start = page.getByRole("dialog", { name: "Start a meeting" });
+  await expect(start.getByRole("combobox")).toContainText(firstName);
+  await start.getByRole("button", { name: "Cancel" }).click();
 
-  // The row itself logs a meeting too, without opening the panel.
+  // The row itself opens it too, without opening the panel.
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: `Log meeting with ${firstName}`, exact: true }).click();
-  const rowLog = page.getByRole("dialog", { name: /log a meeting/i });
-  await expect(rowLog).toBeVisible();
-  await rowLog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: `Start 1-on-1 with ${firstName}`, exact: true }).click();
+  await expect(start.getByRole("combobox")).toContainText(firstName);
+  await start.getByRole("button", { name: "Cancel" }).click();
   await page.getByText(firstName, { exact: true }).first().click();
 
   // Remove the schedule for this member through the confirm dialog.

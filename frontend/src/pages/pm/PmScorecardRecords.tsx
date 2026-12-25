@@ -339,7 +339,7 @@ export function PmScorecardRecords({
             </p>
             {typeFilter === "meeting" && statusFilter === "one_on_one" && (
               <p className="text-muted-foreground text-sm">
-                A 1:1 appears here when the Line Manager shares it with you.
+                A 1-on-1 appears here when the Line Manager shares it with you.
               </p>
             )}
             {activeFilterParts.length > 0 && (

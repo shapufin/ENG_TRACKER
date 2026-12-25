@@ -41,7 +41,7 @@ class MeetingTemplateText(models.Model):
     """One published wording of a template: headings, hints and question guide, in the shape of
     ``meeting_template.template_texts``. Publishing always adds a row; none is edited or deleted,
     because meetings keep pointing at the wording they were started with."""
-    MEETING_TYPE_CHOICES = [('one_on_one', 'One-on-one'), ('team_meeting', 'Squad meeting')]
+    MEETING_TYPE_CHOICES = [('one_on_one', '1-on-1'), ('team_meeting', 'Squad meeting')]
 
     meeting_type = models.CharField(max_length=20, choices=MEETING_TYPE_CHOICES)
     version = models.PositiveIntegerField()
@@ -71,7 +71,7 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     tracked_fields = (
         'occurred_on', 'shared_summary', 'shared_at', 'summary_open_to_participants', 'first_shared_at')
     MEETING_TYPE_CHOICES = [
-        ('one_on_one', 'One-on-one'),
+        ('one_on_one', '1-on-1'),
         ('tl_sync', 'Manager meeting'),
         ('team_meeting', 'Squad meeting'),
     ]

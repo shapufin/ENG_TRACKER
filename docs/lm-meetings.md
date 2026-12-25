@@ -1,12 +1,20 @@
 # LM meetings
 
-1-on-1, squad and Manager meetings of a Line Manager (LM). This file owns the rules; other documents link here.
+1-on-1, squad and Manager meetings of a Line Manager (LM) or a Manager with direct reports. This file owns the rules; other documents link here.
 Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/plugins/tl_scorecard/`), migrations
-0014-0020. Plan, rulings and evidence: `docs/audits/lm-meetings-2026-12-24/`.
+0014-0021. Plan, rulings and evidence: `docs/audits/lm-meetings-2026-12-24/`.
 
 - **1-on-1 and squad:** held on a page of their own (`template_version` 1). **Manager meeting:** the simple form, until
   the owner designs a template. **Old rows** (version 0) stay readable, editable and shareable with the old dialog.
-- A Manager with direct reports cannot start a template meeting, so they still log every type with the form.
+- **Managers (owner ruling, 2026-12-25):** the `italian_tl` role plus at least one direct report opens the same page
+  for a 1-on-1 with a direct report and for a squad with a direct report in it; a link without the role, or a Project
+  Manager, is refused. Everything below about "the LM who wrote it" holds for them. They plan 1-on-1s, not squad or
+  Manager meetings, and have no PM or HBPR, so nobody can be given their minutes by hand. The header names them as
+  Manager, never as Line Manager. A Manager who leads nobody keeps the simple form.
+- **Who can be met:** active people only, for an LM too; older meetings stay readable. **A Project Manager in a squad is
+  not a squad member:** not listed, not alerted, and no squad minutes on My Records, stored meetings included. They read
+  only by hand share. A squad whose only direct report is a PM cannot be started by a Manager.
+- **Spelling:** "1-on-1", plural "1-on-1s", in every text a user reads. Codes, URLs and stored wording keep theirs.
 
 ## Tables (`tl_scorecard_` prefix)
 
@@ -28,7 +36,7 @@ a reader that private notes exist.
 | Door | For | Rule |
 | - | - | - |
 | `meetings/` | Old rows | On a template row PATCH, PUT, `share/` and DELETE answer 409; reading, `readers/`, `share-with/`, `stop-sharing/` work |
-| `live-meetings/` | Template rows | **Only the organizer**, no staff bypass: `start-options/`, `start/`, GET, PATCH, `confidential/`, `share/`, `minutes/`, `discard-preview/`, DELETE |
+| `live-meetings/` | Template rows | `start/`: an LM, or a Manager with direct reports. The rest: **only the organizer**, no staff bypass: `start-options/`, `start/`, GET, PATCH, `confidential/`, `share/`, `minutes/`, `discard-preview/`, DELETE |
 | `action-items/` | Items | Only `leader`: list, create, PATCH, `close/`, `reopen/`, DELETE |
 | `meeting-templates/` | Wording | `IsAdminUser`: GET, POST. Not HR. Never the plugin action `configure`: it is public |
 

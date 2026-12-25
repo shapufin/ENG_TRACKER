@@ -64,13 +64,23 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   renderSkillsReadiness,
 }) => {
   const queryClient = useQueryClient();
-  const { isAdmin, isSuperuser, isTeamLeader, isAlbanianTL, isItalianTL } = usePermissions();
+  const { isAdmin, isSuperuser, isTeamLeader, isAlbanianTL, isItalianTL, isProjectManager } =
+    usePermissions();
   const { user } = useAuth();
   // The API gates PIP approve/reject, promotion decide and evidence authoring on
   // `is_staff or is_superuser`; `isAdmin` is `is_staff` only.
   const isStaff = isAdmin || isSuperuser;
-  // Only a Line Manager plans and holds these meetings (the API refuses anyone else).
+  // Only a Line Manager plans squad and Manager meetings (the API refuses anyone else).
   const isLineManager = isAlbanianTL || (isTeamLeader && !isItalianTL);
+  // The API refuses a Project Manager who is not a Line Manager; they keep the old form.
+  const isPlainManager = isItalianTL && !isLineManager && !isProjectManager;
+  const reportsQuery = useQuery({
+    queryKey: ["tl-scorecard", "team-members", "self"],
+    queryFn: async () => (await tlScorecardService.getTeamMembers()).data,
+    enabled: isPlainManager,
+  });
+  // A Manager with direct reports holds 1-on-1s and squad meetings on the same page.
+  const canHold = isLineManager || (isPlainManager && Boolean(reportsQuery.data?.length));
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab: TLScorecardTab =
@@ -297,9 +307,9 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     enabled: onEvidence && Boolean(partnershipQuery.data?.assignment),
   });
 
-  // A Line Manager starts, enters or logs a meeting on the Meetings tab.
+  // Who may hold a meeting starts, enters or logs it on the Meetings tab.
   const logMeeting = () => {
-    if (isLineManager) setParams({ tab: "meetings" });
+    if (canHold) setParams({ tab: "meetings" });
     else setMeetingDialogOpen(true);
   };
   const openCreateDialog = (kind: RecordKind) =>
@@ -319,8 +329,10 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   const createDialogs = (
     <>
       <LogMeetingDialog
+        // It chooses its type once, and a Manager's reports are known only after a request.
+        key={String(canHold)}
         open={meetingDialogOpen}
-        managerOnly={isLineManager}
+        managerOnly={canHold}
         onOpenChange={setMeetingDialogOpen}
         onCreate={async (data) => {
           await createMeetingMutation.mutateAsync(data);
@@ -389,12 +401,16 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   };
 
   const renderTabBody = () => {
-    if (tab === "team") return <TeamTab canHold={isLineManager} />;
+    if (tab === "team") return <TeamTab canHold={canHold} />;
 
     if (tab === "meetings") {
       return (
         <>
-          <MeetingsTab canHold={isLineManager} onLog={() => setMeetingDialogOpen(true)} />
+          <MeetingsTab
+            canHold={canHold}
+            canPlan={isLineManager}
+            onLog={() => setMeetingDialogOpen(true)}
+          />
           {createDialogs}
         </>
       );

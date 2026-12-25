@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone as dt_timezone
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
@@ -12,6 +13,7 @@ from rest_framework.test import APIClient
 from apps.dashboard.models.calendar import PublicHoliday
 from apps.leave_management.models import LeaveRequest
 from apps.overtime.models import Client
+from apps.permissions.services.role_service import assign_role
 from apps.users.models import ClosedYear, Team, TeamMembership
 from apps.users.services.approval_periods import clear_closed_year_cache
 from plugins.audit_log.models import AuditLog
@@ -36,9 +38,11 @@ from plugins.tl_scorecard.models import (
     ScorecardMonthSnapshot,
     TeamMeetingDetail,
 )
+from plugins.tl_scorecard.scope import scoreable_member_ids
 from plugins.tl_scorecard.serializers_live import OneOnOneDetailSerializer, TeamMeetingDetailSerializer
 from plugins.tl_scorecard.test_meeting_visibility import API, MeetingReadersBase
 
+User = get_user_model()
 DAY = date(2026, 12, 8)
 TIRANE = ZoneInfo('Europe/Tirane')
 
@@ -540,12 +544,151 @@ class LiveStartTests(LiveBase):
                 self.assertEqual(self._start(user, **body).status_code, expected, user)
         self.assertEqual(Meeting.objects.count(), 0)
 
+    def test_an_inactive_person_cannot_be_met_but_the_history_stays(self):
+        url = f"{self.LIVE}{self._start().data['id']}/"
+        type(self.employee).objects.filter(pk=self.employee.pk).update(is_active=False)
+        self.assertEqual(self._start(
+            meeting_type='one_on_one', counterparty=self.employee.id,
+            started_at='2026-12-07T10:00:00+01:00').status_code, 400)
+        self.assertEqual(self._call(self.lm, 'get', url).status_code, 200)
+
     def test_only_the_author_opens_it_and_old_rows_are_elsewhere(self):
         url = f"{self.LIVE}{self._start().data['id']}/"
         for user in self._strangers():
             self.assertIn(self._call(user, 'get', url).status_code, (403, 404), user)
         old = self._meeting()
         self.assertEqual(self._call(self.lm, 'get', f'{self.LIVE}{old.pk}/').status_code, 404)
+
+
+class ManagerLiveMeetingTests(LiveBase):
+    """A Manager holds meetings with direct reports on the same page (owner ruling, 2026-12-25)."""
+
+    def setUp(self):
+        super().setUp()
+        self.report = self._user('mv_report', 'employee', italian_tl=self.manager)
+        self.team_of_report = Team.objects.create(name='Squad M', code='MVM', team_leader=self.manager)
+        TeamMembership.objects.create(user_profile=self.report.profile, team=self.team_of_report)
+
+    def _one(self, user=None, employee=None):
+        return self._start(
+            user or self.manager, meeting_type='one_on_one', counterparty=(employee or self.report).id)
+
+    def _squad(self, team):
+        return self._start(self.manager, meeting_type='team_meeting', team=team.id)
+
+    def test_a_one_on_one_with_a_direct_report_from_start_to_share(self):
+        started = self._one()
+        self.assertEqual(started.status_code, 201, started.data)
+        url = f"{self.LIVE}{started.data['id']}/"
+        self.assertEqual(self._call(
+            self.manager, 'patch', url, {'revision': 0, 'sections': {'workload': ['Busy']}}).status_code, 200)
+        shared = self._call(self.manager, 'post', f'{url}share/', {'revision': 1})
+        self.assertEqual(shared.status_code, 200, shared.data)
+        records = self._call(self.report, 'get', f'{API}my-records/').data['one_on_ones']
+        self.assertEqual([row['with_name'] for row in records], ['mv_manager'])
+        # Nothing reaches a Project Manager or HBPR: a Manager has neither.
+        readers = self._call(self.manager, 'get', f"{API}meetings/{started.data['id']}/readers/").data
+        self.assertEqual(readers, {'project_manager': None, 'hbpr': None})
+        self.assertEqual(MeetingShare.objects.count(), 0)
+
+    def test_the_minutes_do_not_call_the_manager_a_line_manager(self):
+        self.employee.profile.italian_tl = self.manager
+        self.employee.profile.save()
+        header = self._one().data['header']
+        self.assertEqual((header['manager'], header['line_manager']), ('mv_manager', None))
+        header = self._one(employee=self.employee).data['header']
+        self.assertEqual((header['manager'], header['line_manager']), ('mv_manager', 'mv_lm'))
+        header = self._squad(self.team_of_report).data['header']
+        self.assertEqual((header['manager'], header['line_manager']), ('mv_manager', None))
+
+    def test_only_direct_reports(self):
+        self.lm.profile.italian_tl = self.manager
+        self.lm.profile.save()
+        for person in (self.employee, self.lm, self.other_lm, self.pm, self.manager):
+            self.assertEqual(self._one(employee=person).status_code, 400, person)
+        # Leading or belonging to a squad is not enough: a direct report must be in it.
+        led = Team.objects.create(name='Squad N', code='MVN', team_leader=self.manager)
+        TeamMembership.objects.create(user_profile=self.manager.profile, team=self.team)
+        for team in (led, self.team):
+            self.assertEqual(self._squad(team).status_code, 400, team)
+        self.assertEqual(self._start(
+            self.manager, meeting_type='tl_sync', counterparty=self.report.id).status_code, 400)
+        self.assertEqual(Meeting.objects.count(), 0)
+        options = self._call(self.manager, 'get', f'{self.LIVE}start-options/').data
+        self.assertEqual([team['name'] for team in options['teams']], ['Squad M'])
+
+    def test_a_squad_meeting_lists_only_direct_reports(self):
+        TeamMembership.objects.create(user_profile=self.employee.profile, team=self.team_of_report)
+        started = self._squad(self.team_of_report)
+        self.assertEqual(started.status_code, 201, started.data)
+        self.assertEqual([row['user'] for row in started.data['attendees']], [self.report.id])
+
+    def test_nobody_else_starts_or_opens_it(self):
+        url = f"{self.LIVE}{self._one().data['id']}/"
+        self.assertEqual(self._call(self.manager, 'get', url).status_code, 200)
+        self._call(self.manager, 'patch', f'{url}confidential/', {'revision': 0, 'key_signals': 'PRIVATE'})
+        # The Line Manager of the same person is a stranger to the Manager's meeting.
+        self.report.profile.albanian_tl = self.lm
+        self.report.profile.save()
+        other = self._user('mv_other_manager', 'italian_tl')
+        root = User.objects.create_superuser(username='mv_root', password='pw')
+        strangers = [self.staff, root, self.hbpr, self.pm, self.lm, self.other_lm, self.report, other]
+        for user in strangers:
+            for path in ('', 'confidential/', 'minutes/', 'discard-preview/'):
+                self.assertIn(self._call(user, 'get', url + path).status_code, (403, 404), (user, path))
+            self.assertIn(self._call(user, 'patch', url, {'revision': 0}).status_code, (403, 404), user)
+        for user in (self.staff, root, self.hbpr, self.pm, self.report, other):
+            self.assertEqual(self._one(user).status_code, 403, user)
+
+    def test_the_manager_opens_no_meeting_of_a_line_manager(self):
+        self.employee.profile.italian_tl = self.manager
+        self.employee.profile.save()
+        url = f"{self.LIVE}{self._start().data['id']}/"
+        for path in ('', 'confidential/', 'minutes/'):
+            self.assertEqual(self._call(self.manager, 'get', url + path).status_code, 404, path)
+
+    def test_a_link_without_the_role_is_not_enough_and_a_pm_is_never_a_leader(self):
+        assign_role(self.pm, 'italian_tl')
+        for user in (self.pm, self.hbpr, self.staff):
+            self.report.profile.italian_tl = user
+            self.report.profile.save()
+            self.assertEqual(self._one(user).status_code, 403, user)
+        self.assertEqual(Meeting.objects.count(), 0)
+
+    def test_a_project_manager_in_the_squad_is_no_member_of_it(self):
+        self.pm.profile.italian_tl = self.manager
+        self.pm.profile.save()
+        only_pm = Team.objects.create(name='Squad P', code='MVP', team_leader=self.manager)
+        for team in (only_pm, self.team_of_report):
+            TeamMembership.objects.create(user_profile=self.pm.profile, team=team)
+        self.assertEqual(self._squad(only_pm).status_code, 400)
+        options = self._call(self.manager, 'get', f'{self.LIVE}start-options/').data
+        self.assertEqual([team['name'] for team in options['teams']], ['Squad M'])
+        started = self._squad(self.team_of_report)
+        self.assertEqual([row['user'] for row in started.data['attendees']], [self.report.id])
+        added = self._call(self.manager, 'patch', f"{self.LIVE}{started.data['id']}/", {
+            'revision': 0, 'attendance': [{'user': self.pm.id, 'attended': True}]})
+        self.assertEqual(added.status_code, 400)
+
+    def test_an_inactive_direct_report_cannot_be_met_but_the_history_stays(self):
+        url = f"{self.LIVE}{self._one().data['id']}/"
+        User.objects.filter(pk=self.report.pk).update(is_active=False)
+        # Nobody active is left, so the Manager holds no meeting at all.
+        self.assertEqual(self._one().status_code, 403)
+        self._user('mv_report_2', 'employee', italian_tl=self.manager)
+        self.manager = User.objects.get(pk=self.manager.pk)
+        late = {'meeting_type': 'one_on_one', 'counterparty': self.report.id,
+                'started_at': '2026-12-07T10:00:00+01:00'}
+        self.assertEqual(self._start(self.manager, **late).status_code, 400)
+        self.assertEqual(self._squad(self.team_of_report).status_code, 400)
+        self.assertEqual(self._call(self.manager, 'get', url).status_code, 200)
+
+    def test_a_manager_gains_no_other_right(self):
+        self._one()
+        self.assertEqual(self._call(self.manager, 'post', f'{API}meeting-plans/', {
+            'meeting_type': 'team_meeting', 'team': self.team_of_report.id, 'cadence': 'weekly',
+            'cadence_day_of_week': 0}).status_code, 400)
+        self.assertNotIn(self.manager.id, scoreable_member_ids(self.lm))
 
 
 class LiveEditBase(LiveBase):

@@ -8,7 +8,7 @@ outside the assignment is never counted.
 Two things are deliberately **not** surfaced here:
 
 * Employee one-on-one meetings — an HBPR sees governance records, not the
-  private employee 1:1, so there is no "behind on 1-on-1s" metric.
+  private employee 1-on-1, so there is no "behind on 1-on-1s" metric.
 * Approval/decision counts (PIP awaiting approval, promotions to decide) — those
   are HR/staff decisions the HBPR does not make, so an attention card about them
   would imply an action the HBPR cannot take. The HBPR's attention surface is

@@ -91,7 +91,7 @@ describe("LogMeetingDialog", () => {
     expect(dialog).not.toHaveClass("max-w-md");
   });
 
-  it("requires a counterparty for a one-on-one before allowing submit", async () => {
+  it("requires a counterparty for a 1-on-1 before allowing submit", async () => {
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
 
     await waitFor(() =>
@@ -103,7 +103,7 @@ describe("LogMeetingDialog", () => {
     expect(screen.getByRole("button", { name: /log meeting/i })).not.toBeDisabled();
   });
 
-  it("submits a one-on-one with the selected counterparty and date", async () => {
+  it("submits a 1-on-1 with the selected counterparty and date", async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
 
@@ -361,7 +361,7 @@ describe("LogMeetingDialog", () => {
 
   it("says a 1-on-1 PM note is seen only while shared, and keeps squad and Manager copy", async () => {
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
-    const oneOnOne = "Your Project Manager sees this only while you share this 1:1 with them.";
+    const oneOnOne = "Your Project Manager sees this only while you share this 1-on-1 with them.";
     const onSave =
       "Shared with Pia Manager when you save. Nobody else sees it except administrators.";
 

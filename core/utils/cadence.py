@@ -38,7 +38,8 @@ def raw_next_due(cadence, day_of_week, nth_week, effective_from, last_meeting_on
     """Next slot after the last meeting (or the start date), ignoring holidays.
 
     With a planned weekday, a meeting held early or late counts for the planned slot
-    nearest to it, so the schedule returns to its weekday instead of drifting.
+    nearest to it (monthly: the slot of its month), so the schedule returns to its weekday
+    instead of drifting.
     """
     anchor = last_meeting_on or effective_from
 
@@ -63,13 +64,15 @@ def raw_next_due(cadence, day_of_week, nth_week, effective_from, last_meeting_on
             year = effective_from.year + (1 if effective_from.month == 12 else 0)
             month = 1 if effective_from.month == 12 else effective_from.month + 1
             return get_nth_weekday_of_month(year, month, nth_week, day_of_week)
-        slots = [
-            get_nth_weekday_of_month(
+        # A meeting counts for its own month, however late, so the next month is never skipped.
+        # Only one held a few days across a month change counts for the slot on the other side.
+        counts_for = last_meeting_on
+        for by in (-1, 1):
+            slot = get_nth_weekday_of_month(
                 *_shift_month(last_meeting_on.year, last_meeting_on.month, by), nth_week, day_of_week)
-            for by in (-1, 0, 1)
-        ]
-        nearest = min(slots, key=lambda slot: abs(slot - last_meeting_on))  # a tie: the earlier one
-        return get_nth_weekday_of_month(*_shift_month(nearest.year, nearest.month, 1), nth_week, day_of_week)
+            if abs((slot - last_meeting_on).days) <= 3:
+                counts_for = slot
+        return get_nth_weekday_of_month(*_shift_month(counts_for.year, counts_for.month, 1), nth_week, day_of_week)
 
     year, month = anchor.year, anchor.month
     if month == 12:

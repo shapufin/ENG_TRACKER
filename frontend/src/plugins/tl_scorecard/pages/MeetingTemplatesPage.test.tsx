@@ -174,7 +174,7 @@ describe("MeetingTemplatesPage", () => {
     fireEvent.click(button("Squad meeting"));
     expect(heading()).toHaveValue("Rotating Topic");
     expect(screen.queryByLabelText("Every month")).not.toBeInTheDocument();
-    fireEvent.click(button("1:1"));
+    fireEvent.click(button("1-on-1"));
     expect(heading()).toHaveValue("Half done");
   });
 

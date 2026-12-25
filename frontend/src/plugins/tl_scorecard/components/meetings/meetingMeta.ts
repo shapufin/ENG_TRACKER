@@ -26,7 +26,7 @@ export const MEETING_NOUN: Record<MeetingKind, string> = {
 };
 /** The short one, for a filter or a column. */
 export const MEETING_SHORT: Record<MeetingKind, string> = {
-  one_on_one: "1:1",
+  one_on_one: "1-on-1",
   team_meeting: "Squad",
   tl_sync: "Manager",
 };

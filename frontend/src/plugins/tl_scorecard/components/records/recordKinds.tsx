@@ -166,7 +166,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     csvFocus: (r) => r.shared_summary || null,
     typeChip: (r) =>
       r.meeting_type === "one_on_one" && r.onboarding_discussed
-        ? "One-on-one · Onboarding"
+        ? "1-on-1 · Onboarding"
         : MEETING_LABELS[r.meeting_type],
     state: (r) =>
       r.shared_at

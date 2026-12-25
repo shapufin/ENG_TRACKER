@@ -91,12 +91,12 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         counterparty = serializer.validated_data.get('counterparty')
         team = serializer.validated_data.get('team')
         if meeting_type in ('one_on_one', 'tl_sync') and counterparty is None:
-            raise ValidationError({'counterparty': 'Required for one-on-one and TL-sync meetings.'})
+            raise ValidationError({'counterparty': 'Required for 1-on-1 and TL-sync meetings.'})
         if meeting_type == 'team_meeting' and team is None:
             raise ValidationError({'team': 'Required for team meetings.'})
         if not is_staff_user(self.request.user):
             if meeting_type == 'one_on_one' and counterparty.id not in scoreable_member_ids(self.request.user):
-                raise ValidationError({'counterparty': 'You can only hold one-on-ones with your own team members.'})
+                raise ValidationError({'counterparty': 'You can only hold 1-on-1s with your own team members.'})
             try:
                 if meeting_type == 'tl_sync':
                     check_manager(self.request.user, counterparty)

@@ -627,7 +627,7 @@ class MeetingOnboardingTests(ActionsBase):
         self.assertEqual(resp_sync.status_code, 400, resp_sync.data)
         self.assertEqual(
             resp_sync.data.get('onboarding_discussed'),
-            ['Only a one-on-one meeting can be an onboarding meeting.'],
+            ['Only a 1-on-1 meeting can be an onboarding meeting.'],
         )
 
         # team_meeting
@@ -648,7 +648,7 @@ class MeetingOnboardingTests(ActionsBase):
         self.assertEqual(resp_team.status_code, 400, resp_team.data)
         self.assertEqual(
             resp_team.data.get('onboarding_discussed'),
-            ['Only a one-on-one meeting can be an onboarding meeting.'],
+            ['Only a 1-on-1 meeting can be an onboarding meeting.'],
         )
 
     def test_patch_type_away_from_one_on_one_with_flag_set_is_rejected(self):
@@ -672,7 +672,7 @@ class MeetingOnboardingTests(ActionsBase):
         self.assertEqual(resp.status_code, 400, resp.data)
         self.assertEqual(
             resp.data.get('onboarding_discussed'),
-            ['Only a one-on-one meeting can be an onboarding meeting.'],
+            ['Only a 1-on-1 meeting can be an onboarding meeting.'],
         )
 
         # Serializer validate directly for changing meeting_type and setting flag to False -> valid

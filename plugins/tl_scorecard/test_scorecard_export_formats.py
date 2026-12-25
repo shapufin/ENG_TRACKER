@@ -88,7 +88,7 @@ class SummaryExportFormatTests(TestCase):
     def test_workbook_sheets_and_numeric_one_to_one_summary(self):
         wb = load_workbook(io.BytesIO(self._get({'file_format': 'xlsx'}).content))
         self.assertEqual(wb.sheetnames, SHEETS)
-        row = _find_row(wb['Summary'], '1:1 compliance')
+        row = _find_row(wb['Summary'], '1-on-1 compliance')
         self.assertIsInstance(row[2].value, (int, float))
         self.assertNotIsInstance(row[2].value, bool)
 
@@ -119,7 +119,7 @@ class SummaryExportFormatTests(TestCase):
         scorecard['meetings']['onboarding_done'] = 2
         wb = load_workbook(io.BytesIO(build_workbook_bytes(scorecard, governance, 'Oct 2026')))
         ws = wb['Summary']
-        row_1on1 = _find_row(ws, '1:1 compliance')
+        row_1on1 = _find_row(ws, '1-on-1 compliance')
         row_onb = _find_row(ws, 'Onboarding 1-on-1s within 14 days')
         self.assertEqual(row_onb[0].row, row_1on1[0].row + 1)
         self.assertEqual(row_onb[2].value, 100.0)
@@ -385,7 +385,7 @@ class HbprExportFormatTests(HbprScorecardBase):
         second = _make_user('second_member_formats')
         second.profile.albanian_tl = self.tl
         second.profile.save()
-        # One of two direct reports met 1:1 this month -> a real, non-trivial %.
+        # One of two direct reports met 1-on-1 this month -> a real, non-trivial %.
         Meeting.objects.create(
             organizer=self.tl, counterparty=self.member, meeting_type='one_on_one',
             occurred_on=date.today(),
@@ -402,19 +402,19 @@ class HbprExportFormatTests(HbprScorecardBase):
         resp = self._export('xlsx')
         self.assertEqual(resp.status_code, 200)
         wb = load_workbook(io.BytesIO(resp.content))
-        self.assertEqual(_find_row(wb['Summary'], '1:1 compliance')[2].value, '—')
+        self.assertEqual(_find_row(wb['Summary'], '1-on-1 compliance')[2].value, '—')
 
         trend = wb['Trend']
         rows = list(trend.iter_rows(values_only=True))
         header_idx, header = next(
-            (i, r) for i, r in enumerate(rows) if r and '1:1 compliance' in r
+            (i, r) for i, r in enumerate(rows) if r and '1-on-1 compliance' in r
         )
-        column = header.index('1:1 compliance')
+        column = header.index('1-on-1 compliance')
         data_rows = [row for row in rows[header_idx + 1:] if row[0] is not None]
         self.assertEqual(len(data_rows), 6)
         for row in data_rows:
             self.assertEqual(row[column], '—')
-        # H2 guard: masked 1:1 compliance (col B) must never be plotted as a 0% series.
+        # H2 guard: masked 1-on-1 compliance (col B) must never be plotted as a 0% series.
         refs = [
             getattr(getattr(s.val, 'numRef', None), 'f', '')
             for c in trend._charts
@@ -428,9 +428,9 @@ class HbprExportFormatTests(HbprScorecardBase):
     def test_pdf_never_contains_the_leaders_one_to_one_percentage(self):
         payload = self._payload()
         rows = {row['metric']: row for row in payload['kpis']}
-        self.assertIn('1:1 compliance', rows)
+        self.assertIn('1-on-1 compliance', rows)
         self.assertIsNone(payload['scorecard']['meetings']['one_on_one_compliance_pct'])
-        self.assertIsNone(rows['1:1 compliance']['value'])
+        self.assertIsNone(rows['1-on-1 compliance']['value'])
         for point in payload['trend']:
             self.assertIsNone(point['meetings']['one_on_one_compliance_pct'])
         self.assertNotIn(f'{self.expected_pct}', payload_text(payload).replace('"one_on_one_compliance_pct": null', ''))
@@ -509,7 +509,7 @@ class ReportKpiStatusTests(SimpleTestCase):
         })
         reviews = next(r for r in rows if r['metric'].startswith('Management reviews'))
         self.assertEqual(reviews['target'], 2)  # 4 a year, pro-rata to June
-        one_on_one = next(r for r in rows if r['metric'].startswith('1:1'))
+        one_on_one = next(r for r in rows if r['metric'].startswith('1-on-1'))
         self.assertEqual(one_on_one['target'], 80.0)
 
 

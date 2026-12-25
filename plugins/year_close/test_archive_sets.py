@@ -136,7 +136,7 @@ class MeetingArchiveTests(YearCloseFixture):
         self.assertEqual(header[-1], 'Team')
         teams = {row[0]: row[-1] or '' for row in rows}
         self.assertEqual(teams, {
-            'Idle flag': '', 'Meeting (One-on-one)': '', 'Meeting (Squad meeting)': self.team.name})
+            'Idle flag': '', 'Meeting (1-on-1)': '', 'Meeting (Squad meeting)': self.team.name})
 
     def test_skipped_meetings_sheet_says_only_that_a_reason_was_given(self):
         sheets, _ = self._leaders()
@@ -145,9 +145,9 @@ class MeetingArchiveTests(YearCloseFixture):
         tl, other = archive_sets._name(self.tl), archive_sets._name(self.other)
         member = archive_sets._name(self.member)
         self.assertEqual(sorted(rows, key=lambda row: row[3]), [
-            ['One-on-one', tl, member, f'{self.year}-06-01', 'Yes'],
+            ['1-on-1', tl, member, f'{self.year}-06-01', 'Yes'],
             ['Squad meeting', tl, self.team.name, f'{self.year}-06-02', 'No'],
-            ['One-on-one', other, member, f'{self.year}-06-03', 'Yes'],
+            ['1-on-1', other, member, f'{self.year}-06-03', 'Yes'],
         ])
 
     def test_one_leaders_export_has_only_their_skips(self):
