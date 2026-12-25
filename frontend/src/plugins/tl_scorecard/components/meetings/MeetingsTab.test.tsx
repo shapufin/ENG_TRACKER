@@ -16,11 +16,6 @@ vi.mock("@/hooks/useAuth", () => ({
 vi.mock("@/context/PermissionContext", () => ({
   usePermissions: () => ({ isAdmin: false, isSuperuser: false }),
 }));
-vi.mock("@/services/userService", () => ({
-  userService: {
-    getMyTeamMembers: async () => [{ user: { id: 5, full_name: "Ana Hoxha", username: "ana" } }],
-  },
-}));
 vi.mock("@/lib/date-format-utils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/date-format-utils")>();
   return { ...actual, currentBusinessDateISO: () => "2026-12-23" };

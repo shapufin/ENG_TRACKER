@@ -609,3 +609,25 @@ class HbprSharedOneOnOnesApiTests(MeetingReadersBase):
         after, ids = queries()
         self.assertEqual(ids, [newest.pk, later.pk, self.meeting.pk])
         self.assertEqual(after, before)
+
+
+class MeetingListPayloadTests(MeetingReadersBase):
+    """The list leaves the minutes and sections in the database: no row shows them."""
+    UNUSED = ('"header"', '"sections"', '"published_minutes"', '"partner_summary"')
+
+    def _read(self, **params):
+        with CaptureQueriesContext(connection) as captured:
+            response = self._get(self.lm, MEETINGS, **params)
+        self.assertEqual(response.status_code, 200)
+        return [query['sql'] for query in captured if '"tl_scorecard_meetings"' in query['sql']], len(captured)
+
+    def test_unused_text_is_not_read_and_no_row_is_read_again(self):
+        self._meeting(sections={'workload': ['Busy']}, published_minutes={'a': 1}, partner_summary='P')
+        for params in ({}, {'file_format': 'csv'}):
+            with self.subTest(params=params):
+                self._read(**params)  # fills the caches
+                meetings, few = self._read(**params)
+                self.assertFalse([name for sql in meetings for name in self.UNUSED if name in sql])
+                for kind in ('team_meeting', 'tl_sync', 'one_on_one'):
+                    self._meeting(kind)
+                self.assertEqual(self._read(**params)[1], few)

@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from "react";
+import React, { memo, useCallback, useId, useRef, useState } from "react";
 import { CheckCircle2, CornerDownRight, Flag, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { actionFacts } from "@/components/meetings/minutesFacts";
 import { Button } from "@/components/ui/button";
@@ -34,19 +34,38 @@ const STATUSES = [
   { value: "ongoing", label: "Ongoing" },
 ] as const;
 
-interface ItemRowProps extends ActionItemsProps {
+interface ItemRowProps extends Pick<ActionItemsProps, "owners"> {
   item: ActionItem;
   number: number;
-  onDelete: (button: HTMLElement) => void;
+  /** The words in the box, perhaps not saved yet. */
+  text: string;
+  error?: string;
+  actions: ActionItemsState["rowActions"];
+  meetingId: number;
+  isSquad: boolean;
+  readOnly: boolean;
+  onDelete: (button: HTMLElement, id: number, text: string) => void;
 }
 
-const ItemRow: React.FC<ItemRowProps> = ({ meeting, state, owners, item, number, onDelete }) => {
+/** Drawn again only when its own action changes: every key in the minutes draws the page. */
+const ItemRow = memo(function ItemRow({
+  item,
+  number,
+  text,
+  error,
+  owners,
+  actions,
+  meetingId,
+  isSquad,
+  readOnly,
+  onDelete,
+}: ItemRowProps) {
   const id = useId();
   const closed = item.status === "closed";
-  const readOnly = meeting.read_only !== null;
   const fixed = closed || readOnly;
-  const isSquad = meeting.meeting_type === "team_meeting";
-  const carried = item.opened_in !== meeting.id && item.opened_on;
+  // The HBPR reads the squad's version, which never says what is escalated.
+  const escalateLabel = isSquad ? "Escalate to PM" : "Escalate to PM/HBPR";
+  const carried = item.opened_in !== meetingId && item.opened_on;
   // Somebody who has left the squad is still the owner on record.
   const listed =
     item.owner === null || owners.some((owner) => owner.id === item.owner)
@@ -54,7 +73,8 @@ const ItemRow: React.FC<ItemRowProps> = ({ meeting, state, owners, item, number,
       : [...owners, { id: item.owner, name: item.owner_name ?? "Former member" }];
 
   return (
-    <li className="flex gap-3 py-4 first:pt-0">
+    // One line per action when the list is wide enough for it (`@4xl`), whatever the sidebar takes.
+    <li className="flex gap-3 py-4 first:pt-0 @4xl:py-3">
       <span
         aria-hidden="true"
         className="text-muted-foreground w-5 shrink-0 pt-2 text-right font-mono text-xs tabular-nums"
@@ -65,7 +85,7 @@ const ItemRow: React.FC<ItemRowProps> = ({ meeting, state, owners, item, number,
         {fixed ? (
           <p
             className={cn(
-              "min-w-0 flex-1 basis-full pt-1.5 text-sm break-words whitespace-pre-wrap sm:basis-0",
+              "min-w-0 flex-1 basis-full pt-1.5 text-sm break-words whitespace-pre-wrap @4xl:basis-0",
               closed && "text-muted-foreground"
             )}
           >
@@ -75,67 +95,35 @@ const ItemRow: React.FC<ItemRowProps> = ({ meeting, state, owners, item, number,
           <Textarea
             aria-label={`Action ${number}`}
             rows={1}
-            value={state.textOf(item)}
-            onChange={(event) => state.setText(item.id, event.target.value)}
-            onBlur={() => void state.saveText(item.id)}
+            value={text}
+            onChange={(event) => actions.setText(item.id, event.target.value)}
+            onBlur={() => void actions.saveText(item.id)}
             className={cn(
-              "field-sizing-content min-h-9 flex-1 basis-full resize-none py-1.5 sm:w-auto sm:basis-0",
+              "field-sizing-content min-h-9 flex-1 basis-full resize-none py-1.5 @4xl:w-auto @4xl:basis-0",
               touchTarget
             )}
           />
         )}
-        {!readOnly && (
-          <div className="ml-auto flex items-center gap-1 max-sm:order-last">
-            {/* One button with two meanings, so the keyboard stays on it. */}
-            <Button
-              type="button"
-              variant={closed ? "ghost" : "outline"}
-              size="control-sm"
-              className={touchTarget}
-              aria-label={`${closed ? "Reopen" : "Close"} action ${number}`}
-              onClick={async () => {
-                if (closed) await state.reopen(item.id);
-                else if (await state.saveText(item.id)) await state.close(item.id);
-              }}
-            >
-              {closed ? (
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {closed ? "Reopen" : "Close"}
-            </Button>
-            {!closed && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="control-icon-sm"
-                className={touchTargetIcon}
-                aria-label={`Delete action ${number}`}
-                onClick={(event) => onDelete(event.currentTarget)}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            )}
-          </div>
-        )}
         {carried && (
-          <p className="text-muted-foreground flex basis-full items-center gap-1.5 text-xs">
+          <p className="text-muted-foreground flex basis-full items-center gap-1.5 text-xs @4xl:order-1">
             <CornerDownRight className="h-3.5 w-3.5" aria-hidden="true" />
             Carried over from {formatDateDDMMYYYY(item.opened_on)}
           </p>
         )}
-        <div className="flex basis-full flex-wrap items-end gap-x-3 gap-y-2.5">
+        <div className="flex min-w-0 basis-full flex-wrap items-end gap-x-3 gap-y-2.5 sm:flex-1 sm:basis-0 @4xl:flex-none @4xl:basis-auto @4xl:flex-nowrap @4xl:items-center @4xl:gap-x-2">
           {!fixed && (
             <>
-              <div className="w-full min-w-0 space-y-1.5 sm:w-44">
-                <Label htmlFor={`${id}-owner`} className="text-muted-foreground text-xs">
+              <div className="w-full min-w-0 space-y-1.5 sm:w-44 @4xl:w-28">
+                <Label
+                  htmlFor={`${id}-owner`}
+                  className="text-muted-foreground text-xs @4xl:sr-only"
+                >
                   Owner
                 </Label>
                 <Select
                   value={item.owner === null ? NOBODY : String(item.owner)}
                   onValueChange={(value) =>
-                    void state.update(item.id, { owner: value === NOBODY ? null : Number(value) })
+                    void actions.update(item.id, { owner: value === NOBODY ? null : Number(value) })
                   }
                 >
                   <SelectTrigger id={`${id}-owner`}>
@@ -151,29 +139,36 @@ const ItemRow: React.FC<ItemRowProps> = ({ meeting, state, owners, item, number,
                   </SelectContent>
                 </Select>
               </div>
-              <div className="w-full min-w-0 sm:w-44">
+              <div className="w-full min-w-0 sm:w-44 @4xl:w-36 @4xl:[&_input]:pr-7 @4xl:[&_input]:pl-2 @4xl:[&_input]:text-xs">
                 <OptionalDate
                   id={`${id}-due`}
                   label="Due date"
-                  labelClassName="text-muted-foreground text-xs"
+                  labelClassName="text-muted-foreground text-xs @4xl:sr-only"
                   value={item.due_date}
-                  onChange={(due_date) => void state.update(item.id, { due_date })}
+                  onChange={(due_date) => void actions.update(item.id, { due_date })}
                 />
               </div>
               <SegmentedSwitch
                 ariaLabel={`Status of action ${number}`}
+                className="@4xl:[&>button]:px-1.5"
                 options={STATUSES}
                 value={item.status as "open" | "ongoing"}
-                onChange={(status) => void state.update(item.id, { status })}
+                onChange={(status) => void actions.update(item.id, { status })}
               />
               <Chip
                 pressed={item.escalate}
-                className={cn("h-[var(--control-h)]", touchTarget)}
-                onClick={() => void state.update(item.id, { escalate: !item.escalate })}
+                title={escalateLabel}
+                className={cn(
+                  "h-[var(--control-h)] justify-center pointer-coarse:min-w-11",
+                  touchTarget
+                )}
+                onClick={() => void actions.update(item.id, { escalate: !item.escalate })}
               >
-                <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                {/* The HBPR reads the squad's version, which never says what is escalated. */}
-                {isSquad ? "Escalate to PM" : "Escalate to PM/HBPR"}
+                <Flag
+                  className={cn("h-3.5 w-3.5", item.escalate && "fill-current")}
+                  aria-hidden="true"
+                />
+                <span className="@4xl:sr-only">{escalateLabel}</span>
               </Chip>
             </>
           )}
@@ -195,21 +190,63 @@ const ItemRow: React.FC<ItemRowProps> = ({ meeting, state, owners, item, number,
             </span>
           )}
         </div>
-        <ErrorText className="basis-full">{state.errors[item.id]}</ErrorText>
+        <ErrorText className="basis-full sm:order-1">{error}</ErrorText>
+        {!readOnly && (
+          <div className="ml-auto flex items-center gap-1 self-end @4xl:self-start">
+            {/* One button with two meanings, so the keyboard stays on it. */}
+            <Button
+              type="button"
+              variant={closed ? "ghost" : "outline"}
+              size="control-sm"
+              className={touchTarget}
+              aria-label={`${closed ? "Reopen" : "Close"} action ${number}`}
+              onClick={async () => {
+                if (closed) await actions.reopen(item.id);
+                else if (await actions.saveText(item.id)) await actions.close(item.id);
+              }}
+            >
+              {closed ? (
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5 @4xl:hidden" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 @4xl:hidden" aria-hidden="true" />
+              )}
+              {closed ? "Reopen" : "Close"}
+            </Button>
+            {!closed && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="control-icon-sm"
+                className={touchTargetIcon}
+                aria-label={`Delete action ${number}`}
+                onClick={(event) => onDelete(event.currentTarget, item.id, text)}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </li>
   );
-};
+});
 
 /** What somebody agreed to do. An open item comes back in the next meeting until it is closed. */
 export const ActionItems: React.FC<ActionItemsProps> = (props) => {
-  const { meeting, state } = props;
+  const { meeting, state, owners } = props;
   const id = useId();
   const readOnly = meeting.read_only !== null;
   const newAction = useRef<HTMLTextAreaElement>(null);
   const [removing, setRemoving] = useState<{ id: number; text: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const focusAfterRef = useDialogFocus(removing !== null);
+  const askDelete = useCallback(
+    (button: HTMLElement, id: number, text: string) => {
+      focusAfterRef.current = button;
+      setRemoving({ id, text });
+    },
+    [focusAfterRef]
+  );
   const remove = async (item: number) => {
     setIsDeleting(true);
     // The button that opened the dialog goes with the action.
@@ -237,17 +274,20 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
         </p>
       </div>
       {meeting.action_items.length > 0 && (
-        <ul className="divide-line-subtle divide-y">
+        <ul className="divide-line-subtle @container divide-y">
           {meeting.action_items.map((item, index) => (
             <ItemRow
               key={item.id}
-              {...props}
               item={item}
               number={index + 1}
-              onDelete={(button) => {
-                focusAfterRef.current = button;
-                setRemoving({ id: item.id, text: state.textOf(item) });
-              }}
+              text={state.textOf(item)}
+              error={state.errors[item.id]}
+              owners={owners}
+              actions={state.rowActions}
+              meetingId={meeting.id}
+              isSquad={meeting.meeting_type === "team_meeting"}
+              readOnly={readOnly}
+              onDelete={askDelete}
             />
           ))}
         </ul>

@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
-import { userService } from "@/services/userService";
+import { tlScorecardService } from "../services/tlScorecardService";
 import type { SelectOption } from "./MemberSelectField";
 
+export const loadTeamMemberOptions = async (): Promise<SelectOption[]> =>
+  (await tlScorecardService.getTeamMembers()).data.map(({ id, full_name, username }) => ({
+    id,
+    label: full_name || username,
+  }));
+
 /**
- * The TL's current team members as Select options, loaded once `open` is true.
+ * Whom the API accepts as the subject of a record or 1-on-1 of this leader (active, no leader, no
+ * Project Manager), as Select options, loaded once `open` is true.
  * A failed load surfaces `loadError` — the old raw <select> silently rendered
  * an empty list, so a TL could not tell "no members" from "load failed".
  */
@@ -14,16 +21,10 @@ export const useTeamMemberOptions = (open: boolean, enabled = true) => {
   useEffect(() => {
     if (!open || !enabled) return;
     let cancelled = false;
-    userService
-      .getMyTeamMembers({ excludeLeaders: true })
-      .then((profiles) => {
+    loadTeamMemberOptions()
+      .then((loaded) => {
         if (cancelled) return;
-        setOptions(
-          profiles.map((p) => ({
-            id: p.user.id,
-            label: p.user.full_name || p.user.username,
-          }))
-        );
+        setOptions(loaded);
         setLoadError(null);
       })
       .catch(() => {

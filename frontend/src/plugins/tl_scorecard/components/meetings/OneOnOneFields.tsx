@@ -9,6 +9,8 @@ import { Choices, ChoiceField, ErrorText, ScoreField, TemplateSectionField } fro
 import { refusedText, ALLOCATIONS, LOADS } from "./meetingMeta";
 
 const MAX_CALLS = 9999;
+/** Label and control on the rows of the grid around it, so a label of two lines moves its neighbours too. */
+const CELL = "row-span-2 grid grid-rows-subgrid gap-y-1.5 space-y-0";
 
 /** The public part of a one-on-one. Nothing is chosen until the Line Manager chooses it. */
 export const OneOnOneFields: React.FC<FieldsProps> = (props) => {
@@ -28,6 +30,7 @@ export const OneOnOneFields: React.FC<FieldsProps> = (props) => {
             <ScoreField label="Autonomy" {...score("pulse_autonomy")} />
             <ScoreField label="Motivation" {...score("pulse_motivation")} />
             <ChoiceField
+              className={CELL}
               label="Allocation"
               hint="Not shown to the employee"
               options={ALLOCATIONS}
@@ -35,37 +38,40 @@ export const OneOnOneFields: React.FC<FieldsProps> = (props) => {
               onChange={(next) => set("details.allocation_status", next)}
             />
             <ChoiceField
+              className={CELL}
               label="Standby and overtime load"
               options={LOADS}
               value={value("details.standby_load") as "normal" | "high" | "critical" | ""}
               onChange={(next) => set("details.standby_load", next)}
             />
           </Choices>
-          <div className="space-y-1.5">
+          <div className={CELL}>
             <Label htmlFor={`${id}-calls`} className="flex items-baseline">
               <span className="text-sm font-medium">Calls this month, about</span>
             </Label>
-            <Input
-              id={`${id}-calls`}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={MAX_CALLS}
-              readOnly={readOnly}
-              aria-invalid={callsRefused ? true : undefined}
-              aria-describedby={callsRefused ? `${id}-calls-error` : undefined}
-              className="font-mono tabular-nums"
-              value={value("details.call_count") ?? ""}
-              onChange={(event) => {
-                const typed = event.target.valueAsNumber;
-                change(
-                  "details.call_count",
-                  Number.isNaN(typed) ? null : Math.min(MAX_CALLS, Math.max(0, Math.trunc(typed)))
-                );
-              }}
-              onBlur={() => leave("details.call_count")}
-            />
-            <ErrorText id={`${id}-calls-error`}>{callsRefused}</ErrorText>
+            <div className="space-y-1.5">
+              <Input
+                id={`${id}-calls`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={MAX_CALLS}
+                readOnly={readOnly}
+                aria-invalid={callsRefused ? true : undefined}
+                aria-describedby={callsRefused ? `${id}-calls-error` : undefined}
+                className="font-mono tabular-nums"
+                value={value("details.call_count") ?? ""}
+                onChange={(event) => {
+                  const typed = event.target.valueAsNumber;
+                  change(
+                    "details.call_count",
+                    Number.isNaN(typed) ? null : Math.min(MAX_CALLS, Math.max(0, Math.trunc(typed)))
+                  );
+                }}
+                onBlur={() => leave("details.call_count")}
+              />
+              <ErrorText id={`${id}-calls-error`}>{callsRefused}</ErrorText>
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-2">

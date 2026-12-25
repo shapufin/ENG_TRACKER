@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { FlagIdleDialog } from "./FlagIdleDialog";
-import { userService } from "@/services/userService";
+import { tlScorecardService } from "../services/tlScorecardService";
 
 // Radix Select is unreliable to drive via fireEvent in JSDOM, so render it flat:
 // the trigger is a labelled combobox and each item is an option that calls onValueChange.
@@ -34,20 +34,19 @@ vi.mock("@/components/ui/select", () => {
   };
 });
 
-vi.mock("@/services/userService", () => ({
-  userService: {
-    getMyTeamMembers: vi.fn(),
+vi.mock("../services/tlScorecardService", () => ({
+  tlScorecardService: {
+    getTeamMembers: vi.fn(),
   },
 }));
 
-const MEMBER = {
-  id: 10,
-  user: { id: 20, username: "member1", full_name: "Member One" },
-};
+const MEMBER = { id: 20, username: "member1", full_name: "Member One" };
 
 describe("FlagIdleDialog", () => {
   it("disables submit until a team member is selected", async () => {
-    (userService.getMyTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue([MEMBER]);
+    (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [MEMBER],
+    });
     render(<FlagIdleDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
 
     await waitFor(() => expect(screen.getByText("Member One")).toBeInTheDocument());
@@ -58,7 +57,9 @@ describe("FlagIdleDialog", () => {
   });
 
   it("submits the selected employee with productivity task and notes", async () => {
-    (userService.getMyTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue([MEMBER]);
+    (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [MEMBER],
+    });
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<FlagIdleDialog open onOpenChange={() => {}} onCreate={onCreate} />);
 

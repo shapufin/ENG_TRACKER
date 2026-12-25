@@ -26,6 +26,16 @@ const auth = vi.hoisted(() => ({
   requestLogout: (_after: () => void) => {},
 }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));
+const drawn = vi.hoisted(() => ({ names: [] as string[] }));
+vi.mock("@/components/ui/SegmentedSwitch", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/ui/SegmentedSwitch")>();
+  return {
+    SegmentedSwitch: (props: React.ComponentProps<typeof actual.SegmentedSwitch>) => {
+      drawn.names.push(props.ariaLabel);
+      return <actual.SegmentedSwitch {...props} />;
+    },
+  };
+});
 vi.mock("../../services/tlScorecardService", () => ({
   listAllPages: vi.fn(),
   tlScorecardService: {
@@ -388,6 +398,23 @@ describe("one-on-one", () => {
     await open(squad({ header: { ...squad().header, line_manager: null } }));
     expect(await screen.findByText("No schedule")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "See the schedules" })).toBeNull();
+  });
+
+  it("draws again only the action that is typed in", async () => {
+    const rows = [1, 2, 3].map((id) => actionItem({ id, text: `Action text ${id}` }));
+    const user = await open(oneOnOne({ action_items: rows }));
+    const statuses = () => drawn.names.filter((name) => name.startsWith("Status of action"));
+    drawn.names.length = 0;
+    await user.type(box(/^workload/i), "a");
+    expect(drawn.names).toContain("Autonomy"); // the page itself was drawn
+    expect(statuses()).toEqual([]);
+    await user.type(box(/^action 2$/i), "c");
+    expect(new Set(statuses())).toEqual(new Set(["Status of action 2"]));
+    // An untouched row still acts on the newest words and revision.
+    await user.click(screen.getByRole("button", { name: "Close action 2" }));
+    await waitFor(() =>
+      expect(row.action_items[1]).toMatchObject({ text: "Action text 2c", status: "closed" })
+    );
   });
 
   it("names the refused field in the header and marks it in the form", async () => {

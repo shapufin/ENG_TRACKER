@@ -19,6 +19,7 @@ import { userService } from "@/services/userService";
 import type { Meeting, MeetingKind } from "../types/tlScorecard";
 import { tlScorecardService } from "../services/tlScorecardService";
 import { OptionSelect, type SelectOption } from "./MemberSelectField";
+import { loadTeamMemberOptions } from "./useTeamMemberOptions";
 
 type MeetingType = MeetingKind;
 
@@ -118,11 +119,7 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
     let cancelled = false;
     const load: Promise<SelectOption[]> =
       meetingType === "one_on_one"
-        ? userService
-            .getMyTeamMembers({ excludeLeaders: true })
-            .then((profiles) =>
-              profiles.map((p) => ({ id: p.user.id, label: p.user.full_name || p.user.username }))
-            )
+        ? loadTeamMemberOptions()
         : userService
             .getItalianTeamLeaders()
             .then((leaders) =>

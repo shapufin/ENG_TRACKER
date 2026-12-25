@@ -72,9 +72,13 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
     private_search_fields = ('notes', 'pm_note')
 
     def base_queryset(self):
-        return Meeting.objects.select_related(
+        meetings = Meeting.objects.select_related(
             'organizer', 'counterparty', 'recorded_by', 'team',
         ).prefetch_related('attendees__user')
+        if self.action == 'list':
+            # Large texts that MeetingSerializer never reads.
+            meetings = meetings.defer('header', 'sections', 'published_minutes', 'partner_summary')
+        return meetings
 
     def own_q(self, user):
         return Q(organizer=user)

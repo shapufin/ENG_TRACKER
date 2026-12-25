@@ -103,6 +103,10 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
   added. jsdom does not show this; test it in a browser.
 - **Closed year:** text boxes are `readOnly`, not disabled (disabled text is too pale); choices sit in `Choices`.
 - A dialog opened from state returns the keyboard with `useDialogFocus`; Radix does it only for its own trigger.
+- **Action rows** are memoized (`ItemRow`): give them `state.rowActions` and kept `owners`, never a new function or
+  array per render, or every key in the minutes draws them all. One line per action needs a list of 56rem
+  (`@4xl`), as at 1920 px; at 1280 and 1440 px with the sidebar open the text has its own line.
+- **Who to pick** in a dialog about a team member comes from `team-members/` (`useTeamMemberOptions`), as the API checks.
 - After a meeting is held, logged or discarded call `refreshAfterMeeting()`: the due dates come from held meetings.
 - What is due and the squad and Manager schedules are on the Meetings tab only; a 1-on-1 schedule also opens from
   the Team tab. Core PM pages use `components/meetings/`, never the plugin.

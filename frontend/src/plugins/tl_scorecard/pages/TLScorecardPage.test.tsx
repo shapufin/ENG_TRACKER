@@ -7,7 +7,6 @@ import { TLScorecardPage } from "./TLScorecardPage";
 import { currentBusinessYear } from "@/lib/date-format-utils";
 import { tlScorecardService } from "../services/tlScorecardService";
 import { downloadBlobResponse } from "@/lib/download";
-import { userService } from "@/services/userService";
 import type { Scorecard } from "../types/tlScorecard";
 
 vi.mock("../services/tlScorecardService", () => ({
@@ -578,11 +577,15 @@ describe("TLScorecardPage", () => {
         disconnect() {}
       }
     );
-    perms.value = { isAdmin: false, isTeamLeader: true, isItalianTL: true };
+    // A Manager who is also a Project Manager logs every kind with the form.
+    perms.value = {
+      isAdmin: false,
+      isTeamLeader: true,
+      isItalianTL: true,
+      isProjectManager: true,
+    };
     vi.mocked(tlScorecardService.createMeeting).mockResolvedValue({} as never);
-    vi.mocked(userService.getMyTeamMembers).mockResolvedValue([
-      { user: { id: 5, full_name: "Ana Hoxha", username: "ana" } },
-    ] as never);
+    vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({ data: [REPORT] } as never);
     const refreshed = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     renderPage("/tl-scorecard?tab=meetings");
     fireEvent.click(await screen.findByRole("button", { name: "Log meeting" }));
@@ -596,7 +599,7 @@ describe("TLScorecardPage", () => {
       )
     );
     refreshed.mockRestore();
-    vi.mocked(userService.getMyTeamMembers).mockResolvedValue([]);
+    vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({ data: [] } as never);
     perms.value = { isAdmin: false };
   });
 

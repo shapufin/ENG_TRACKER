@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getErrorStatus } from "@/lib/api";
 import { errorMessage } from "../components/records/errorMessage";
@@ -153,14 +153,9 @@ export function useActionItems(meeting: LiveMeeting) {
     return saved;
   };
 
-  return {
-    errors,
-    newText,
-    setNewText,
-    add,
+  const actions = {
     update,
     saveText,
-    textOf: (item: ActionItem) => drafts[item.id] ?? item.text,
     setText: (id: number, text: string) => setDrafts((all) => ({ ...all, [id]: text })),
     close: (id: number) =>
       write(id, async () => {
@@ -170,6 +165,27 @@ export function useActionItems(meeting: LiveMeeting) {
       write(id, async () => {
         await replace(await meetingsService.reopenItem(id, newest(id).revision));
       }),
+  };
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  });
+  /** The same functions at every render, so typing in one place does not draw every row again. */
+  const [rowActions] = useState<typeof actions>(() => ({
+    update: (...args) => latest.current.update(...args),
+    saveText: (...args) => latest.current.saveText(...args),
+    setText: (...args) => latest.current.setText(...args),
+    close: (...args) => latest.current.close(...args),
+    reopen: (...args) => latest.current.reopen(...args),
+  }));
+
+  return {
+    errors,
+    newText,
+    setNewText,
+    add,
+    rowActions,
+    textOf: (item: ActionItem) => drafts[item.id] ?? item.text,
     remove: async (id: number) => {
       const removed = await write(id, async () => {
         await meetingsService.deleteItem(id);

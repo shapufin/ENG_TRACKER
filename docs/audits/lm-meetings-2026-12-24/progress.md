@@ -214,6 +214,15 @@ Done, **uncommitted**. They close, above: "Managers with direct reports", 5.8, M
 - B1: a Project Manager in a squad read its minutes on My Records and in the PDF without a hand share. Closed in `squad_members` and `own_squad_meetings`, so meetings stored earlier are covered. Their own older 1-on-1s, held with them as an employee, stay theirs.
 - #4: `start/` refuses an inactive person, for an LM and a Manager; history stays readable.
 - #5: a Manager who is also a Project Manager sees no Start buttons and keeps the whole form.
-- Waiting for the owner: #2 (an LM who reports to a Manager reads that Manager's squad minutes), #3 (template wording).
+- Owner, 2026-12-25: an LM who reports to a Manager keeps reading that Manager's squad minutes (#2); the template wording stays (#3).
 
 Owner rulings 2026-12-25: a Line Manager who reports to a Manager stays in that squad; the question guide keeps "Line Manager" (company role name); 1-on-1s reach the PM and HBPR only when shared by hand.
+
+**Final review of `25b41336` (2026-12-25), fixes uncommitted, no migration**
+
+- 1: the pickers of the scorecard dialogs (meeting, idle, absence, PIP, promotion, EPR) list what `team-members/` returns: no Project Manager and nobody inactive. Sorted by last name now.
+- 2: typing in the minutes draws no action row again. Median per key, dev build, 0/5/10/20 rows: 22/26/40/64 ms before, 9/10/21/22 ms after.
+- 4: the meetings list no longer reads `header`, `sections`, `published_minutes` and `partner_summary`.
+- 6: one line per action where the list is at least 56rem wide (1920 px; not 1280 or 1440 px with the sidebar open), so the text keeps over 300 px. Below that the text has its own line and the controls follow it, in the order of the keyboard.
+- 7: allocation, standby load and calls share a line.
+- **Later:** 3, the Meetings tab loads the whole list instead of a page; 5, a shared meeting is sent with its minutes twice (`summary` text and `minutes`). Both change what the server sends.

@@ -1213,6 +1213,63 @@ for (const scheme of ["light", "dark"] as const) {
       for (const { context } of [lm, employee]) await context.close();
     });
 
+    test("an action is one row where it fits, and the pulse controls share a line", async ({
+      browser,
+    }, info) => {
+      test.skip(info.project.name.startsWith("mobile"), "a desktop layout");
+      const lm = await signIn(browser, info, LM);
+      const { page } = lm;
+      await enterPast(page, "1-on-1");
+      await page.getByRole("textbox", { name: "New action" }).fill("Book the exam");
+      await page.getByRole("textbox", { name: "New action" }).press("Enter");
+      // The new one is the last; earlier meetings may have left others open.
+      const item = page.getByRole("region", { name: "Action items" }).getByRole("listitem").last();
+      const text = item.getByRole("textbox", { name: /^Action \d+$/ });
+      await expect(text).toHaveValue("Book the exam");
+      const date = item.getByRole("textbox", { name: "Due date" });
+      await date.fill("30122026");
+      await expect(item.getByRole("button", { name: "Clear due date" })).toBeVisible();
+      const top = async (part: Locator) => (await part.boundingBox())!.y;
+      // Asked again until the page has settled at its new width.
+      const near = (parts: Locator[], first: Locator) =>
+        expect(async () => {
+          const line = await top(first);
+          for (const part of parts) expect(Math.abs((await top(part)) - line)).toBeLessThan(3);
+        }).toPass({ timeout: 5_000 });
+      const row = [
+        item.getByRole("combobox", { name: "Owner" }),
+        date,
+        item.getByRole("group", { name: /^Status of action/ }),
+        item.getByRole("button", { name: /^Escalate to PM/ }),
+        item.getByRole("button", { name: /^Close action/ }),
+      ];
+      for (const [width, oneRow] of [
+        [1280, false], // beside the open sidebar the text would have no room
+        [1440, false],
+        [1920, true],
+      ] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        const pulse = page.getByRole("group", { name: /^Allocation/ });
+        await near(
+          [page.getByRole("group", { name: /^Standby and/ }), page.getByLabel(/^Calls this month/)],
+          pulse
+        );
+        if (oneRow) await near(row, text);
+        else expect(await top(row[0])).toBeGreaterThan((await top(text)) + 20);
+        // Room for a sentence, not a column of single words.
+        expect((await text.boundingBox())!.width).toBeGreaterThan(300);
+        // The keyboard goes the way the eye does.
+        await text.focus();
+        await page.keyboard.press("Tab");
+        await expect(row[0]).toBeFocused();
+        await lm.look(`action-row-${width}`);
+        // The whole date can be read.
+        expect(await date.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+      expect(lm.errors).toEqual([]);
+      await lm.context.close();
+    });
+
     test("a Manager holds and shares a 1-on-1 with a direct report", async ({ browser }, info) => {
       const mark = `M${Date.now()}`;
       const manager = await signIn(browser, info, MANAGER);

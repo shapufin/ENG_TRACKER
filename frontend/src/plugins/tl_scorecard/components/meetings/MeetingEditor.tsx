@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -245,15 +245,19 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
   const guide = meeting.template.guide && (
     <QuestionGuide guide={meeting.template.guide} day={meeting.occurred_on} open={!isNarrow} />
   );
-  const members = isSquad
-    ? meeting.attendees.filter((person) => person.role === "member")
-    : [{ user: meeting.counterparty, name }];
-  const owners = [
-    { id: user!.id, name: user!.full_name || user!.username },
-    ...members.flatMap((person) =>
-      person.user === null ? [] : [{ id: person.user, name: person.name }]
-    ),
-  ];
+  const { attendees, counterparty } = meeting;
+  // Kept while typing, so the action rows are not drawn again.
+  const owners = useMemo(() => {
+    const members = isSquad
+      ? attendees.filter((person) => person.role === "member")
+      : [{ user: counterparty, name }];
+    return [
+      { id: user!.id, name: user!.full_name || user!.username },
+      ...members.flatMap((person) =>
+        person.user === null ? [] : [{ id: person.user, name: person.name }]
+      ),
+    ];
+  }, [user, isSquad, attendees, counterparty, name]);
   const projectManager = [...meeting.guests, ...meeting.attendees].find(
     (person) => person.role === "project_manager"
   );

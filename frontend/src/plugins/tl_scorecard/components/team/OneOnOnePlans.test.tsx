@@ -20,14 +20,6 @@ vi.mock("../../services/tlScorecardService", () => ({
     listMeetingPlans: vi.fn(),
   },
 }));
-vi.mock("@/services/userService", () => ({
-  userService: {
-    getMyTeamMembers: vi.fn(async () => [
-      { user: { id: 1, username: "ana", full_name: "Ana Planned" } },
-      { user: { id: 2, username: "bora", full_name: "Bora Unplanned" } },
-    ]),
-  },
-}));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { teams: [] } }) }));
 
 const PLAN: OneOnOnePlan = {

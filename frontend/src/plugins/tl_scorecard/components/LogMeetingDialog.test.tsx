@@ -55,16 +55,15 @@ vi.mock("@/hooks/useAuth", () => ({
 
 vi.mock("@/services/userService", () => ({
   userService: {
-    getMyTeamMembers: vi.fn(),
     getItalianTeamLeaders: vi.fn(),
   },
 }));
 
 vi.mock("../services/tlScorecardService", () => ({
-  tlScorecardService: { getMyProjectManager: vi.fn() },
+  tlScorecardService: { getMyProjectManager: vi.fn(), getTeamMembers: vi.fn() },
 }));
 
-const MEMBER = { id: 10, user: { id: 20, username: "member1", full_name: "Member One" } };
+const MEMBER = { id: 20, username: "member1", full_name: "Member One" };
 const ITALY_TL = {
   id: 77,
   username: "tl_it",
@@ -79,7 +78,7 @@ const pick = (label: string) => fireEvent.click(screen.getByRole("option", { nam
 describe("LogMeetingDialog", () => {
   beforeEach(() => {
     auth.teams = [{ id: 5, name: "Team A" }];
-    mocked(userService.getMyTeamMembers).mockResolvedValue([MEMBER]);
+    mocked(tlScorecardService.getTeamMembers).mockResolvedValue({ data: [MEMBER] });
     mocked(userService.getItalianTeamLeaders).mockResolvedValue([ITALY_TL]);
     mocked(tlScorecardService.getMyProjectManager).mockResolvedValue({ name: "Pia Manager" });
   });
@@ -186,7 +185,7 @@ describe("LogMeetingDialog", () => {
   });
 
   it("shows a message when the people list fails to load", async () => {
-    mocked(userService.getMyTeamMembers).mockRejectedValue(new Error("boom"));
+    mocked(tlScorecardService.getTeamMembers).mockRejectedValue(new Error("boom"));
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not load/i);
