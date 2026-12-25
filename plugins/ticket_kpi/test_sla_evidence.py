@@ -30,6 +30,7 @@ def run(extra, mapping=None, transforms=None, opened='2026-03-06 17:00', resolve
 
 
 class NoEvidenceNoVerdictTests(SimpleTestCase):
+    databases = {'default'}
     def test_informational_sla_column_is_not_a_breach(self):
         for header, value in (('SLA Tier', 'Standard'), ('SLA Plan', 'Gold'), ('SLA Target', '4h'),
                               ('SLA Category', 'Tier 1'), ('SLA Priority', 'P1')):
@@ -46,6 +47,7 @@ class NoEvidenceNoVerdictTests(SimpleTestCase):
 
 
 class ImplicitColumnTests(SimpleTestCase):
+    databases = {'default'}
     def test_order_does_not_matter(self):
         self.assertIs(run({'SLA Priority': 'P1', 'SLA Breached': 'No'}), False)
         self.assertIs(run({'SLA Breached': 'No', 'SLA Priority': 'P1'}), False)
@@ -60,6 +62,7 @@ class ImplicitColumnTests(SimpleTestCase):
 
 
 class ExplicitColumnTests(SimpleTestCase):
+    databases = {'default'}
     def mapped(self, header, value, **kw):
         return run({header: value}, mapping={'sla_breached': header}, **kw)
 
@@ -101,6 +104,7 @@ class ExplicitColumnTests(SimpleTestCase):
 
 
 class ItalianServiceNowExportTests(SimpleTestCase):
+    databases = {'default'}
     def test_italian_columns_compute_resolution_from_business_duration_and_sla(self):
         df = pd.DataFrame([
             {
