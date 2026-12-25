@@ -10,7 +10,7 @@ export type TopicType = "knowledge" | "improvement";
 export type ActionItemStatus = "open" | "ongoing" | "closed";
 
 /** Names as they were at the start; null when there was none. */
-export interface MeetingHeader {
+interface MeetingHeader {
   employee: string | null;
   team: string | null;
   clients: string[];
@@ -65,7 +65,7 @@ export interface Attendance {
   absence_reason: AbsenceReason | "";
 }
 
-export interface LiveAttendee extends Attendance {
+interface LiveAttendee extends Attendance {
   user: number;
   name: string;
   role: AttendeeRole;

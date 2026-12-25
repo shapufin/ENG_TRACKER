@@ -47,7 +47,7 @@ export const RISKS: Options<"low" | "medium" | "high"> = [
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
 ];
-export const FREQUENCIES: Options<MeetingFrequency> = [
+const FREQUENCIES: Options<MeetingFrequency> = [
   { value: "weekly", label: "Weekly" },
   { value: "biweekly", label: "Biweekly" },
   { value: "monthly", label: "Monthly" },
@@ -149,7 +149,7 @@ const offsetFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** "Wed 9 Dec 14:00", in Tirane time whatever the browser's zone is. */
-export const formatWhen = (iso: string) => whenFormat.format(new Date(iso)).replaceAll(",", "");
+const formatWhen = (iso: string) => whenFormat.format(new Date(iso)).replaceAll(",", "");
 export const formatClock = (date: Date) => clockFormat.format(date);
 
 /** A clock time in Tirane as the API wants it: with the offset of that day. */
