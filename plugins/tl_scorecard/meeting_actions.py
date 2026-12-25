@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from core.utils.timezone_local import business_today
 
+from .meeting_types import definition_of
 from .models import Meeting, MeetingActionItem
 
 
@@ -16,18 +17,16 @@ def items_for(meeting):
 
     An item closed after this date stays listed: sharing these minutes again must not drop it.
     """
-    if meeting.meeting_type == 'team_meeting':
-        target = {'team_id': meeting.team_id}
-    else:
-        target = {'employee_id': meeting.counterparty_id}
-    if None in target.values():
+    definition = definition_of(meeting.meeting_type)
+    target_id = getattr(meeting, f'{definition.target_field}_id')
+    if target_id is None:
         return MeetingActionItem.objects.none()
     day = meeting.occurred_on
     return MeetingActionItem.objects.filter(
         Q(opened_in__isnull=True) | Q(opened_in__occurred_on__lte=day),
         ~Q(status='closed') | Q(closed_in=meeting) | Q(closed_in__occurred_on__gt=day)
         | Q(closed_in__isnull=True, closed_on__gte=day),
-        leader_id=meeting.organizer_id, **target,
+        leader_id=meeting.organizer_id, **{f'{definition.item_field}_id': target_id},
     ).select_related('owner', 'opened_in')
 
 
@@ -70,10 +69,10 @@ def _apply(item, changes) -> None:
 
 def create(meeting, changes) -> MeetingActionItem:
     """A new item for the employee or team of ``meeting``, first listed there."""
-    is_squad = meeting.meeting_type == 'team_meeting'
+    definition = definition_of(meeting.meeting_type)
     item = MeetingActionItem(
         leader=meeting.organizer, opened_in=meeting,
-        employee=None if is_squad else meeting.counterparty, team=meeting.team if is_squad else None)
+        **{definition.item_field: getattr(meeting, definition.target_field)})
     if item.employee_id is None and item.team_id is None:
         raise ValidationError({'meeting': 'The employee or squad of this meeting is gone.'})
     _apply(item, changes)

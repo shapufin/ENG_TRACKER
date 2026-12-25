@@ -15,6 +15,7 @@ from apps.users.services.team_leaders import managed_member_ids_bulk
 from core.mixins.permissions import is_hbpr_only, is_hr_only
 
 from .meeting_minutes import own_audience
+from .meeting_types import EMPLOYEE, MEETING_TYPES, SQUAD, definition_of
 from .models import Meeting, MeetingShare
 
 
@@ -51,16 +52,21 @@ def hbpr_shared_one_on_ones(user):
 def covers_meeting(user, meeting, role) -> bool:
     """Whether ``user`` is the ``role`` of this meeting's Line Manager (and employee), so that
     a share would open it. Says nothing about whether it is shared."""
-    if meeting.meeting_type == 'team_meeting':
-        return role == 'project_manager' and meeting.organizer_id in get_pm_scope(user).line_manager_ids
+    definition = definition_of(meeting.meeting_type)
+    if role not in definition.hand_share_roles:
+        return False
     if role == 'project_manager':
-        return meeting.organizer_id in get_pm_scope(user).member_to_lm_ids.get(meeting.counterparty_id, [])
+        scope = get_pm_scope(user)
+        return meeting.organizer_id in {
+            SQUAD: scope.line_manager_ids,
+            EMPLOYEE: scope.member_to_lm_ids.get(meeting.counterparty_id, []),
+        }[definition.held_with]
     return Meeting.objects.filter(_hbpr_pairs(user), pk=meeting.pk).exists()
 
 
 def can_read_shared_meeting(user, meeting) -> bool:
     """Whether ``user`` may read ``meeting`` through a share, as Project Manager or as HBPR."""
-    if (meeting.meeting_type in ('one_on_one', 'team_meeting')
+    if (meeting.meeting_type in MEETING_TYPES
             and is_pm(user) and _shared_with(user, 'project_manager', meeting.meeting_type).filter(pk=meeting.pk).exists()
             and covers_meeting(user, meeting, 'project_manager')):
         return True

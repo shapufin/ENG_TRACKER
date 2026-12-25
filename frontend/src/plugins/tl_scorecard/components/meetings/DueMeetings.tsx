@@ -29,6 +29,7 @@ import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { ONE_ON_ONE_STATUS_LABEL, ONE_ON_ONE_STATUS_TONE } from "../team/oneOnOneMeta";
 import { SkipOneOnOneDialog } from "../team/SkipOneOnOneDialog";
 import { MEETING_NOUN } from "./meetingMeta";
+import { meetingType } from "./meetingTypes";
 import { useStartMeeting } from "./useStartMeeting";
 
 interface Slot {
@@ -212,11 +213,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
                         aria-label={`Start ${label}`}
                         disabled={start.isPending}
                         onClick={() =>
-                          start.mutate(
-                            slot.kind === "one_on_one"
-                              ? { meeting_type: "one_on_one", counterparty: slot.target }
-                              : { meeting_type: "team_meeting", team: slot.target }
-                          )
+                          start.mutate(meetingType(slot.kind).startPayload(slot.target))
                         }
                       >
                         <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />

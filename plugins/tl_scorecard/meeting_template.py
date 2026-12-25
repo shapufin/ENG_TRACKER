@@ -1,12 +1,13 @@
-"""The sections of a template meeting: which exist, their wording and what may be stored.
+"""The wording of a template meeting and what may be stored in its sections.
 
-The keys, their number and their order are fixed here. An admin may publish other words
-(``MeetingTemplateText``); the ones below are the original, used until then.
+The keys, their number and their order are fixed in ``meeting_types.py``, with the original
+words. An admin may publish others (``MeetingTemplateText``).
 """
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from .meeting_types import definition_of
 from .models import MeetingTemplateText
 
 MAX_BULLETS = 12
@@ -16,78 +17,35 @@ MAX_HINT_LENGTH = 200
 MAX_QUESTIONS = 8
 MAX_QUESTION_LENGTH = 300
 
-# The headings are the owner's wording. A squad meeting shows one topic, but both keep
-# their own text, so switching the topic type loses nothing.
-SECTIONS = {
-    'one_on_one': {
-        'workload': 'Workload, Standby & EPR Evidence',
-        'blockers': 'Blockers, Friction & Support',
-        'growth': 'Two-Way Feedback & Growth',
-    },
-    'team_meeting': {
-        'priorities': 'Priorities & Allocations',
-        'standby': 'Standby, Blockers & Backup',
-        'topic_knowledge': 'Rotating Topic',
-        'topic_improvement': 'Rotating Topic',
-    },
-}
-
-# Help for the Line Manager while writing. The words of the owner's two Word files, with the
-# names used on screen (item 52). Hints and questions never enter the minutes.
-HINTS = {
-    'one_on_one': {
-        'workload': (
-            'Daily BAU vs. out-of-hours calls; 1 task completed autonomously this month as EPR evidence (4 min)'),
-        'blockers': (
-            'Client/Manager blockers, compliance with overtime compensation/rest rules, '
-            'items Line Manager needs to escalate (4 min)'),
-        'growth': (
-            '1 strength + 1 improvement area from Line Manager/Manager; employee feedback for Line Manager; '
-            'training/certification/goal progress (4 min)'),
-    },
-    'team_meeting': {
-        'priorities': (
-            'Company/PM updates; which clients are entering critical phases (migrations/upgrades) '
-            'or showing IDLE risk? (5 min)'),
-        'standby': (
-            'Who had heavy standby/overtime call load and needs backup? '
-            'What client/Manager blockers require Line Manager escalation? (10 min)'),
-        'topic_knowledge': '1 team member shares 1 incident, script, or lesson learned. (10 min)',
-        'topic_improvement': '1 process/runbook to improve + quick team pulse (1\u20135 in chat). (10 min)',
-    },
-}
-# Every month the core questions, plus those of the odd or even month of the meeting date.
-QUESTION_GUIDE = {
-    'core': [
-        'How were standby and overtime this month \u2014 real emergencies or recurring unresolved issues?',
-        'Is there any blocker with the client or Manager that I should step in to resolve?',
-    ],
-    'odd': [
-        'Which technical task or incident did you handle autonomously this month that we should log for EPR?',
-        'Are you still learning new technologies on this account, or has it turned into routine tickets?',
-    ],
-    'even': [
-        'If you were in my shoes, what is the first thing you would change to stay 100% motivated '
-        'over the next 12 months?',
-        'How can I support you better as your Line Manager next month?',
-    ],
-}
-
 
 def template_texts(meeting_type) -> dict:
     """The original wording around the fields. ``guide`` is None for a squad meeting."""
+    definition = definition_of(meeting_type)
     return {
         'sections': [
-            {'key': key, 'heading': heading, 'hint': HINTS[meeting_type][key]}
-            for key, heading in SECTIONS[meeting_type].items()
+            {'key': key, 'heading': heading, 'hint': definition.hints[key]}
+            for key, heading in definition.sections.items()
         ],
-        'guide': QUESTION_GUIDE if meeting_type == 'one_on_one' else None,
+        'guide': definition.guide,
     }
 
 
+def texts_in_use(meeting_type, row) -> dict:
+    """The words of ``row``, or the original ones without it. A section that is newer than the
+    row has its original words, so old wording still works; the row itself never changes."""
+    original = template_texts(meeting_type)
+    if row is None:
+        return original
+    published = {section['key']: section for section in row.texts['sections']}
+    return {**row.texts, 'sections': [published.get(section['key'], section) for section in original['sections']]}
+
+
 def texts_of(meeting) -> dict:
-    """The wording this meeting was started with, whatever was published since."""
-    return meeting.template_text.texts if meeting.template_text_id else template_texts(meeting.meeting_type)
+    """The wording and the sections this meeting was started with, whatever came since."""
+    texts = texts_in_use(meeting.meeting_type, meeting.template_text)
+    if not meeting.sections:
+        return texts
+    return {**texts, 'sections': [section for section in texts['sections'] if section['key'] in meeting.sections]}
 
 
 def newest(meeting_type):
@@ -102,7 +60,7 @@ def _one_line(value, max_length, *, required=False) -> str:
 
 def clean_texts(meeting_type, sections, guide) -> dict:
     """Published wording, tidied and in the fixed order. Every key must be there, and no other."""
-    keys = section_keys(meeting_type)
+    keys, groups = section_keys(meeting_type), definition_of(meeting_type).guide
     if (not isinstance(sections, list) or any(not isinstance(row, dict) for row in sections)
             or sorted(str(row.get('key')) for row in sections) != sorted(keys)
             or any(set(row) != {'key', 'heading', 'hint'} for row in sections)):
@@ -116,15 +74,15 @@ def clean_texts(meeting_type, sections, guide) -> dict:
         except ValidationError as exc:
             raise ValidationError({'sections': {row['key']: exc.detail}}) from exc
     texts = {'sections': [rows[key] for key in keys], 'guide': None}
-    if meeting_type != 'one_on_one':
+    if groups is None:
         if guide is not None:
             raise ValidationError({'guide': 'Only a 1-on-1 has a question guide.'})
         return texts
-    if (not isinstance(guide, dict) or set(guide) != set(QUESTION_GUIDE)
+    if (not isinstance(guide, dict) or set(guide) != set(groups)
             or any(not isinstance(questions, list) for questions in guide.values())):
         raise ValidationError({'guide': 'Send the questions of every month, of odd months and of even months.'})
     texts['guide'] = {}
-    for group in QUESTION_GUIDE:
+    for group in groups:
         try:
             questions = [_one_line(question, MAX_QUESTION_LENGTH) for question in guide[group]]
         except ValidationError as exc:
@@ -149,7 +107,7 @@ def publish(meeting_type, version, texts, user):
 
 
 def section_keys(meeting_type) -> tuple:
-    return tuple(SECTIONS[meeting_type])
+    return tuple(definition_of(meeting_type).sections)
 
 
 def _clean_bullets(value) -> list:
@@ -172,7 +130,7 @@ def clean_sections(meeting_type, data) -> dict:
     """The sections in ``data``, trimmed and without empty bullets. Only the keys that were sent."""
     if not isinstance(data, dict):
         raise ValidationError({'sections': 'Send the sections by name.'})
-    unknown = sorted(str(key) for key in set(data) - set(SECTIONS[meeting_type]))
+    unknown = sorted(str(key) for key in set(data) - set(section_keys(meeting_type)))
     if unknown:
         raise ValidationError({'sections': f"Unknown section: {', '.join(unknown)}."})
     cleaned = {}

@@ -139,6 +139,52 @@ class MeetingTemplateTextTests(LiveBase):
         for helper in ('New hint', 'New question?'):
             self.assertNotIn(helper, str(meeting.published_minutes) + meeting.partner_summary)
 
+    def _without_growth(self):
+        """A wording published before the section "growth" existed."""
+        texts = self._texts()
+        texts['sections'] = [section for section in texts['sections'] if section['key'] != 'growth']
+        return MeetingTemplateText.objects.create(
+            meeting_type='one_on_one', version=1, texts=texts, published_by=self.staff)
+
+    def _share(self, url, revision):
+        return self._call(self.lm, 'post', f'{url}share/', {'revision': revision})
+
+    def test_a_wording_older_than_a_section_uses_the_original_words_for_it(self):
+        stored = deepcopy(self._without_growth().texts)
+        started = self._start()
+        self.assertEqual(started.status_code, 201, started.data)
+        self.assertEqual(
+            self._headings(started.data), ['New heading', 'Blockers, Friction & Support', 'Two-Way Feedback & Growth'])
+        url = f"{self.LIVE}{started.data['id']}/"
+        self._call(self.lm, 'patch', url, {'revision': 0, 'sections': {'growth': ['Course'], 'workload': ['Fine']}})
+        shared = self._share(url, 1)
+        self.assertEqual((shared.status_code, shared.data['edited_since_share']), (200, False))
+        self.assertEqual(self._call(self.lm, 'get', url).status_code, 200)
+        summary = Meeting.objects.get().shared_summary
+        self.assertIn('New heading\n- Fine', summary)
+        self.assertIn('Two-Way Feedback & Growth\n- Course', summary)
+        self.assertEqual(MeetingTemplateText.objects.get().texts, stored)
+
+    def test_a_meeting_older_than_a_section_keeps_the_sections_it_started_with(self):
+        for wording in (None, self._without_growth()):
+            with self.subTest(wording=wording):
+                Meeting.objects.all().delete()
+                url = f"{self.LIVE}{self._start().data['id']}/"
+                Meeting.objects.update(sections={'workload': ['Fine'], 'blockers': []}, template_text=wording)
+                self.assertEqual(len(self._headings(self._call(self.lm, 'get', url).data)), 2)
+                shared = self._share(url, 0)
+                self.assertEqual((shared.status_code, shared.data['edited_since_share']), (200, False))
+                self.assertEqual(self._call(self.lm, 'get', url).status_code, 200)
+                keys = [section['key'] for section in Meeting.objects.get().published_minutes['sections']]
+                self.assertEqual(keys, ['workload', 'blockers'])
+
+    def test_an_admin_can_publish_over_a_wording_older_than_a_section(self):
+        self._without_growth()
+        texts = self._call(self.staff, 'get', TEMPLATES).data[0]['texts']
+        self.assertEqual([section['key'] for section in texts['sections']], ['workload', 'blockers', 'growth'])
+        self.assertEqual(texts['sections'][0]['heading'], 'New heading')
+        self.assertEqual(self._publish(texts, version=1).status_code, 201)
+
     def test_a_squad_meeting_uses_the_wording_of_its_own_type(self):
         self._publish()
         self.assertEqual(self._start_squad().data['template'], template_texts('team_meeting'))

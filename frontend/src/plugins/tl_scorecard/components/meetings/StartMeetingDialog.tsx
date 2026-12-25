@@ -15,12 +15,10 @@ import { MemberSelectField, OptionSelect } from "../MemberSelectField";
 import { useTeamMemberOptions } from "../useTeamMemberOptions";
 import { ErrorText } from "./fields";
 import { MEETING_SHORT, tiraneISO } from "./meetingMeta";
+import { LIVE_MEETING_TYPES, meetingType } from "./meetingTypes";
 import { useStartMeeting } from "./useStartMeeting";
 
-const TYPES = [
-  { value: "one_on_one", label: MEETING_SHORT.one_on_one },
-  { value: "team_meeting", label: MEETING_SHORT.team_meeting },
-] as const;
+const TYPES = LIVE_MEETING_TYPES.map((value) => ({ value, label: MEETING_SHORT[value] }));
 
 const monthName = (month: string) =>
   new Date(`${month}T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
@@ -43,7 +41,11 @@ export const StartMeetingDialog: React.FC<{
   const [time, setTime] = useState("");
   const { options, loadError } = useTeamMemberOptions(true);
 
-  const target = type === "one_on_one" ? employee : team;
+  const targets: Record<LiveMeetingType, number | null> = {
+    one_on_one: employee,
+    team_meeting: team,
+  };
+  const target = targets[type];
   // A past meeting waits for the final months: the warning must come before the meeting exists.
   const ready =
     target !== null && (!past || (date !== "" && time !== "" && startOptions.isSuccess));
@@ -68,11 +70,7 @@ export const StartMeetingDialog: React.FC<{
         event.preventDefault();
         if (target === null || !ready) return;
         const when = past ? { started_at: tiraneISO(date, time) } : {};
-        start.mutate(
-          type === "one_on_one"
-            ? { meeting_type: type, counterparty: target, ...when }
-            : { meeting_type: type, team: target, ...when }
-        );
+        start.mutate({ ...meetingType(type).startPayload(target), ...when });
       }}
     >
       <div className="space-y-4">

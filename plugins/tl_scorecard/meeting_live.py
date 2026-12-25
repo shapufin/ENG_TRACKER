@@ -25,20 +25,20 @@ from .meeting_deadline import minutes_due_at
 from .meeting_minutes import as_text, build_minutes, for_reader, own_audience
 from .meeting_plans import _leader_teams, check_own_team
 from .meeting_template import clean_sections, newest, section_keys
+from .meeting_types import EMPLOYEE, SQUAD, definition_of
 from .models import (
     Meeting,
     MeetingActionItem,
     MeetingAttendee,
     MeetingConfidential,
     MeetingPlan,
-    OneOnOneDetail,
     OneOnOnePlan,
     ScorecardMonthSnapshot,
     TeamMeetingDetail,
 )
 from .names import display_name
 from .scope import scoreable_member_ids
-from .serializers_live import OneOnOneDetailSerializer, TeamMeetingDetailSerializer
+from .serializers_live import DETAIL_SERIALIZERS
 
 User = get_user_model()
 TEMPLATE_VERSION = 1
@@ -76,7 +76,7 @@ def current_partner_ids(leader) -> dict:
 
 def guests(meeting) -> list:
     """The HBPR and Project Manager who may be added to a squad meeting today."""
-    if meeting.meeting_type != 'team_meeting':
+    if not definition_of(meeting.meeting_type).has_attendance:
         return []
     partners = {role: pk for role, pk in current_partner_ids(meeting.organizer).items() if pk}
     names = {user.pk: display_name(user) for user in User.objects.filter(pk__in=partners.values())}
@@ -121,12 +121,17 @@ def _planned_frequency(leader, employee, team) -> str:
 
 
 def _check_target(leader, meeting_type, employee, team) -> None:
-    if meeting_type == 'one_on_one':
-        if team is not None:
-            raise ValidationError({'team': 'A 1-on-1 has no team.'})
-        if employee is None or not employee.is_active or employee.id not in scoreable_member_ids(leader):
-            raise ValidationError({'counterparty': 'You can only hold 1-on-1s with your own active team members.'})
-        return
+    _TARGET_CHECKS[definition_of(meeting_type).held_with](leader, employee, team)
+
+
+def _check_employee(leader, employee, team) -> None:
+    if team is not None:
+        raise ValidationError({'team': 'A 1-on-1 has no team.'})
+    if employee is None or not employee.is_active or employee.id not in scoreable_member_ids(leader):
+        raise ValidationError({'counterparty': 'You can only hold 1-on-1s with your own active team members.'})
+
+
+def _check_squad(leader, employee, team) -> None:
     if employee is not None:
         raise ValidationError({'counterparty': 'A squad meeting has no single counterpart.'})
     try:
@@ -135,6 +140,9 @@ def _check_target(leader, meeting_type, employee, team) -> None:
         raise ValidationError(exc.message_dict) from exc
     if not _is_line_manager(leader) and not squad_members(leader, team).exists():
         raise ValidationError({'team': 'None of your direct reports is in this squad.'})
+
+
+_TARGET_CHECKS = {EMPLOYEE: _check_employee, SQUAD: _check_squad}
 
 
 def _existing(draft):
@@ -162,10 +170,11 @@ def _create(draft, members) -> None:
     # Nobody is told that a meeting started: there is nothing to read yet.
     draft._skip_notifications = True
     draft.save()
-    if draft.meeting_type == 'one_on_one':
-        OneOnOneDetail.objects.create(meeting=draft)
+    definition = definition_of(draft.meeting_type)
+    planned = _planned_topic(draft) if definition.detail_model is TeamMeetingDetail else {}
+    definition.detail_model.objects.create(meeting=draft, **planned)
+    if not definition.has_attendance:
         return
-    TeamMeetingDetail.objects.create(meeting=draft, **_planned_topic(draft))
     # Only "Leave", never which kind (owner ruling Q3).
     away = set(LeaveRequest.objects.filter(
         user__in=members, status='approved', is_half_day=False,
@@ -216,10 +225,8 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
 
 
 def _save_details(meeting, changes) -> None:
-    if meeting.meeting_type == 'one_on_one':
-        row, serializer_class = meeting.one_on_one_detail, OneOnOneDetailSerializer
-    else:
-        row, serializer_class = meeting.team_detail, TeamMeetingDetailSerializer
+    row = getattr(meeting, definition_of(meeting.meeting_type).detail_relation)
+    serializer_class = DETAIL_SERIALIZERS[meeting.meeting_type]
     unknown = sorted(str(key) for key in set(changes) - set(serializer_class.Meta.fields))
     if unknown:
         raise ValidationError({'details': {key: 'This meeting has no such field.' for key in unknown}})
@@ -234,7 +241,7 @@ def _new_attendee_role(meeting, user_id):
     for role, partner_id in current_partner_ids(meeting.organizer).items():
         if user_id == partner_id:
             return role
-    if (meeting.meeting_type == 'team_meeting'
+    if (definition_of(meeting.meeting_type).has_attendance
             and squad_members(meeting.organizer, meeting.team).filter(pk=user_id).exists()):
         return 'member'
     return None
@@ -261,7 +268,7 @@ def _save_attendance(meeting, changes) -> None:
 
 
 def _check_pm_note(meeting, note) -> None:
-    if meeting.meeting_type != 'team_meeting':
+    if not definition_of(meeting.meeting_type).has_pm_note:
         raise ValidationError({'pm_note': 'Only a squad meeting has a note for the Project Manager.'})
     if note and note != meeting.pm_note and current_pm_id(meeting.organizer) is None:
         raise ValidationError(
@@ -276,7 +283,7 @@ def update(meeting, changes) -> None:
         _check_pm_note(meeting, changes['pm_note'])
         meeting.pm_note = changes['pm_note']
     if 'onboarding_discussed' in changes:
-        if changes['onboarding_discussed'] and meeting.meeting_type != 'one_on_one':
+        if changes['onboarding_discussed'] and not definition_of(meeting.meeting_type).has_onboarding:
             raise ValidationError(
                 {'onboarding_discussed': 'Only a 1-on-1 meeting can be an onboarding meeting.'})
         meeting.onboarding_discussed = changes['onboarding_discussed']
@@ -382,7 +389,7 @@ def discard(meeting) -> None:
 
 def confidential_block(meeting) -> MeetingConfidential:
     """The stored block, or an unsaved empty one: looking creates nothing."""
-    if meeting.meeting_type != 'one_on_one':
+    if not definition_of(meeting.meeting_type).has_private_notes:
         raise ValidationError({'detail': 'Only a 1-on-1 has confidential notes.'})
     return MeetingConfidential.objects.filter(meeting=meeting).first() or MeetingConfidential(meeting=meeting)
 

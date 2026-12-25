@@ -21,6 +21,7 @@ import { NEW_ITEM, type ActionItemsState } from "../../hooks/useActionItems";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import type { ActionItem, LiveMeeting } from "../../types/meetings";
 import { ErrorText, OptionalDate } from "./fields";
+import { meetingType } from "./meetingTypes";
 
 interface ActionItemsProps {
   meeting: LiveMeeting;
@@ -42,7 +43,7 @@ interface ItemRowProps extends Pick<ActionItemsProps, "owners"> {
   error?: string;
   actions: ActionItemsState["rowActions"];
   meetingId: number;
-  isSquad: boolean;
+  escalateLabel: string;
   readOnly: boolean;
   onDelete: (button: HTMLElement, id: number, text: string) => void;
 }
@@ -56,15 +57,13 @@ const ItemRow = memo(function ItemRow({
   owners,
   actions,
   meetingId,
-  isSquad,
+  escalateLabel,
   readOnly,
   onDelete,
 }: ItemRowProps) {
   const id = useId();
   const closed = item.status === "closed";
   const fixed = closed || readOnly;
-  // The HBPR reads the squad's version, which never says what is escalated.
-  const escalateLabel = isSquad ? "Escalate to PM" : "Escalate to PM/HBPR";
   const carried = item.opened_in !== meetingId && item.opened_on;
   // Somebody who has left the squad is still the owner on record.
   const listed =
@@ -236,6 +235,7 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
   const { meeting, state, owners } = props;
   const id = useId();
   const readOnly = meeting.read_only !== null;
+  const { escalateLabel, escalationReaders } = meetingType(meeting.meeting_type);
   const newAction = useRef<HTMLTextAreaElement>(null);
   const [removing, setRemoving] = useState<{ id: number; text: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -268,9 +268,7 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
         </div>
         <p className="text-muted-foreground mt-0.5 text-xs">
           Open actions come back in the next meeting. The escalation is only in the version for your{" "}
-          {meeting.meeting_type === "team_meeting"
-            ? "Project Manager."
-            : "Project Manager and HBPR."}
+          {escalationReaders}
         </p>
       </div>
       {meeting.action_items.length > 0 && (
@@ -285,7 +283,7 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
               owners={owners}
               actions={state.rowActions}
               meetingId={meeting.id}
-              isSquad={meeting.meeting_type === "team_meeting"}
+              escalateLabel={escalateLabel}
               readOnly={readOnly}
               onDelete={askDelete}
             />

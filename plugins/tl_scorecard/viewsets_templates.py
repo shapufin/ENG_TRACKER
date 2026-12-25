@@ -9,7 +9,8 @@ from rest_framework.response import Response
 
 from core.mixins.permissions import PluginEnabledMixin
 
-from .meeting_template import SECTIONS, clean_texts, newest, publish, template_texts
+from .meeting_template import clean_texts, newest, publish, template_texts, texts_in_use
+from .meeting_types import MEETING_TYPES
 from .models import MeetingTemplateText
 from .names import display_name
 from .serializers_live import KnownFieldsSerializer
@@ -46,7 +47,7 @@ def _body(meeting_type, row) -> dict:
         'version': row.version if row else 0,
         'published_at': row and row.published_at,
         'published_by': display_name(author),
-        'texts': row.texts if row else template_texts(meeting_type),
+        'texts': texts_in_use(meeting_type, row),
         'original': template_texts(meeting_type),
     }
 
@@ -59,7 +60,7 @@ class MeetingTemplateViewSet(PluginEnabledMixin, viewsets.ViewSet):
 
     @extend_schema(responses=MeetingTemplateSerializer(many=True))
     def list(self, request):
-        return Response([_body(meeting_type, newest(meeting_type)) for meeting_type in SECTIONS])
+        return Response([_body(meeting_type, newest(meeting_type)) for meeting_type in MEETING_TYPES])
 
     @extend_schema(
         request=PublishTemplateSerializer,
