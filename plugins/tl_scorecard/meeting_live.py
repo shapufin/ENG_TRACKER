@@ -12,18 +12,18 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.leave_management.models import LeaveRequest
 from apps.overtime.models import Client
-from apps.users.models import TeamMembership
+from apps.users.models import Team, TeamMembership
 from apps.users.services.approval_periods import is_year_closed
 from apps.users.services.hbpr_scope import hbpr_user_ids_for
 from apps.users.services.pm_scope import current_pm_id
 from apps.users.services.team_leaders import albanian_tl_user_ids, managed_member_ids_bulk
 from core.utils.timezone_local import business_tz
 
-from .meeting_actions import meetings_listing
+from .meeting_actions import meetings_listing, put_back
 from .meeting_deadline import minutes_due_at
-from .meeting_minutes import as_text, build_minutes, for_reader
-from .meeting_plans import check_own_team
-from .meeting_template import clean_sections, section_keys
+from .meeting_minutes import as_text, build_minutes, for_reader, own_audience
+from .meeting_plans import _leader_teams, check_own_team
+from .meeting_template import clean_sections, newest, section_keys
 from .models import (
     Meeting,
     MeetingActionItem,
@@ -35,15 +35,12 @@ from .models import (
     ScorecardMonthSnapshot,
     TeamMeetingDetail,
 )
+from .names import display_name
 from .scope import scoreable_member_ids
 from .serializers_live import OneOnOneDetailSerializer, TeamMeetingDetailSerializer
 
 User = get_user_model()
 TEMPLATE_VERSION = 1
-
-
-def _name(user):
-    return (user.get_full_name() or user.username) if user else None
 
 
 def closed_year_error(day) -> str | None:
@@ -80,21 +77,21 @@ def guests(meeting) -> list:
     if meeting.meeting_type != 'team_meeting':
         return []
     partners = {role: pk for role, pk in current_partner_ids(meeting.organizer).items() if pk}
-    names = {user.pk: _name(user) for user in User.objects.filter(pk__in=partners.values())}
+    names = {user.pk: display_name(user) for user in User.objects.filter(pk__in=partners.values())}
     return [{'user': pk, 'name': names[pk], 'role': role} for role, pk in partners.items() if pk in names]
 
 
 def _header(leader, employee, team, members) -> dict:
     """The names as they are now. They stay as written when somebody moves or leaves."""
     partners = current_partner_ids(leader)
-    names = {user.pk: _name(user) for user in User.objects.filter(pk__in=[i for i in partners.values() if i])}
+    names = {user.pk: display_name(user) for user in User.objects.filter(pk__in=[i for i in partners.values() if i])}
     clients = Client.objects.filter(assigned_users__user__in=[employee] if employee else members)
     return {
-        'employee': _name(employee),
+        'employee': display_name(employee),
         'team': team.name if team else None,
         'clients': sorted(set(clients.values_list('name', flat=True))),
-        'manager': _name((employee or leader).profile.italian_tl),
-        'line_manager': _name(leader),
+        'manager': display_name((employee or leader).profile.italian_tl),
+        'line_manager': display_name(leader),
         'hbpr': names.get(partners['hrbp']),
         'project_manager': names.get(partners['project_manager']),
     }
@@ -188,6 +185,7 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
     draft.frequency = frequency or _planned_frequency(leader, employee, team)
     draft.header = _header(leader, employee, team, members)
     draft.sections = {key: [] for key in section_keys(meeting_type)}
+    draft.template_text = newest(meeting_type)
     try:
         with transaction.atomic():
             _create(draft, members)
@@ -282,8 +280,7 @@ def share(meeting) -> None:
         raise ValidationError({'detail': 'There is nothing to share yet. Write a point or add an action item.'})
     now = timezone.now()
     meeting.published_minutes = minutes
-    meeting.shared_summary = as_text(
-        for_reader(minutes, 'employee' if meeting.meeting_type == 'one_on_one' else 'squad'))
+    meeting.shared_summary = as_text(for_reader(minutes, own_audience(meeting)))
     meeting.partner_summary = as_text(for_reader(minutes, 'partner'))
     meeting.shared_at = now
     meeting.first_shared_at = meeting.first_shared_at or now  # the deadline counts the first share
@@ -293,12 +290,26 @@ def share(meeting) -> None:
         'updated_at'])
 
 
+def final_months(leader_id):
+    """The months whose scorecard is final. A meeting may still be entered there, but never deleted."""
+    return ScorecardMonthSnapshot.objects.filter(leader=leader_id)
+
+
+def start_options(leader) -> dict:
+    """What the start dialog must know: the squads ``check_own_team`` accepts and the final months."""
+    teams = [team_id for _leader_id, team_id in _leader_teams({leader.id})]
+    return {
+        'teams': list(Team.objects.filter(pk__in=teams).order_by('name', 'id').values('id', 'name')),
+        'final_months': list(final_months(leader.id).order_by('month').values_list('month', flat=True)),
+    }
+
+
 def discard_error(meeting) -> str | None:
     """Why this meeting, old or template, can no longer be deleted; None when it can."""
     if meeting.shared_at:
         return 'This meeting was shared, so it can no longer be deleted.'
     month = meeting.occurred_on.replace(day=1)
-    if ScorecardMonthSnapshot.objects.filter(leader=meeting.organizer_id, month=month).exists():
+    if final_months(meeting.organizer_id).filter(month=month).exists():
         return f'The scorecard of {month:%B %Y} is final, so its meetings can no longer be deleted.'
     return closed_year_error(meeting.occurred_on)
 
@@ -335,9 +346,7 @@ def discard(meeting) -> None:
     """
     items = MeetingActionItem.objects.select_for_update()
     for item in items.filter(closed_in=meeting):
-        item.status, item.closed_in, item.closed_on = 'open', None, None
-        item.revision += 1
-        item.save()
+        put_back(item)
     # After the loop above, an item still closed in a meeting was closed in another one.
     for item in items.filter(opened_in=meeting, closed_in__isnull=True):
         others = _keepers(meeting, item)

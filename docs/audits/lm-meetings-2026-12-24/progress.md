@@ -163,3 +163,37 @@ Steps 4.4-4.13, 4.15, 4.16 done, **uncommitted**. Migration 0019 (additive), dev
 **Corrected (review-p4b.md B1, B2):** an earlier version said that only the Back button leaves without asking and that only an offline private note could be lost. That was wrong: the command palette, header search, profile menu, alerts and log out also went round the question, and an unsent note for the PM or the text of an action was lost, online too. Fixed: every way out saves first and asks when that failed; an action still being created counts as unsaved. See `checks.md`.
 
 **Known limits:** public text that cannot be saved is kept in this tab only, without a question (N3), except at a log out. When a session ends by itself, unsaved words go with it. On a squad action the button says "Escalate to PM"; that the HBPR does not get it is unchanged (N5). Open from the review: N3, N4, N7, N8, N9. Backend row locks and two real requests at once are still untested on PostgreSQL.
+
+## Admin wording and Phase 5 (2026-12-25)
+
+Steps 4.14, 5.0-5.6 and 5.8 done, **uncommitted**. Migration 0020 (additive: one table, one empty link), dev DB migrated. Rules: `docs/lm-meetings.md`; note for users: `release-note.md`; evidence: `checks.md`.
+
+**Choices to confirm**
+
+- `shared-one-on-ones/` calls the text `summary`; `minutes` is now the structured version, as on My Records. The route was never released.
+- The structured version comes in words (labels included), so page, copy, PDF and text have one source.
+- The author copies and prints the version of the employee or squad, never the one with allocation and escalations.
+- Staff, and the HBPR of a squad meeting, have no structured page, so no PDF. They read the text as before.
+- The API still accepts old 1-on-1 and squad rows (`POST meetings/`); only the forms of a Line Manager are gone.
+- Squad and Manager schedules are now only on the Meetings tab (report, section c).
+
+**Owner input**
+
+- **Managers with direct reports** can plan 1-on-1s, but `start/` refuses them. Taking their old form away would leave overdue slots nobody can log, so they keep it. Decide: may they use the live page, or keep the form? Until then the 1-on-1 and squad parts of `LogMeetingDialog` stay.
+- 5.7 (drop `MeetingAttendee.notes`, role `observer`) waits for the production counts of 0.1.
+- 5.8, `CLAUDE.md`: not edited, it needs approval. Proposed router row: `LM meetings, 1-on-1, squad minutes, meeting templates | docs/lm-meetings.md`. Proposed line (the owner picks which older line it replaces): "**LM meetings**: minutes only through `shared_view()`; private notes only for their author; the PM and HBPR read by hand share; wording is versioned, never edited."
+- Phase 6 (Manager template) waits for the owner's design.
+
+**Found, not touched:** `plugins/year_close/plugin.py` declares its admin menu item with `section`, and `PluginSlot` in the admin sidebar leaves such items out. The Archives link is probably missing there for superusers. In the admin menu on a phone, tapping any plugin item (Notifications, Meeting templates) does not close the menu.
+
+## Fix pass on the full audit and the design review (2026-12-25)
+
+Done, **uncommitted**; no migration. Status per finding: end of `full-audit.md` and `design-dry-review.md`; evidence: `checks.md`.
+
+**API added:** `GET live-meetings/start-options/`: `{teams, final_months}` of the caller.
+
+**Owner input**
+
+- M1: may a late monthly meeting skip the next month?
+- Wording (P3): one of "1:1", "1-on-1" and "One-on-one"; page labels that differ from the minutes.
+- Dialogs elsewhere in the app that open from state lose the keyboard focus when cancelled. One fix in `components/ui/dialog.tsx` would reach all of them, so it needs its own change and check.

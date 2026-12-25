@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { MeetingMinutes } from "@/components/meetings/MeetingMinutes";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,8 +12,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { getErrorStatus } from "@/lib/api";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { tlScorecardService } from "../../services/tlScorecardService";
+import { LoadingBlock } from "../LoadingBlock";
 import { isForbidden } from "./isForbidden";
 import { PageNav } from "./PageNav";
 
@@ -36,19 +39,13 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
   });
 
   // Stops can shrink the list below the open page, which the API answers with 404.
-  const pastEnd =
-    page > 1 &&
-    (shared.error as { response?: { status?: number } } | null)?.response?.status === 404;
+  const pastEnd = page > 1 && getErrorStatus(shared.error) === 404;
   useEffect(() => {
     if (pastEnd) onPageChange(1);
   }, [pastEnd, onPageChange]);
 
   if (shared.isPending || pastEnd) {
-    return (
-      <div aria-busy="true" className="bg-muted/40 h-40 animate-pulse rounded-xl border">
-        <span className="sr-only">Loading shared 1:1s…</span>
-      </div>
-    );
+    return <LoadingBlock label="Loading shared 1:1s…" />;
   }
   if (shared.isError) {
     return (
@@ -118,9 +115,7 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
-              <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">
-                {open.minutes}
-              </p>
+              <MeetingMinutes meetingId={open.id} minutes={open.minutes} text={open.summary} />
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setOpenId(null)}>

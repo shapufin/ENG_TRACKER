@@ -2,6 +2,7 @@ import React, { useEffect, useId, useImperativeHandle } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { touchTarget } from "@/components/ui/controlSurface";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,8 +18,8 @@ import { meetingsService } from "../../services/meetingsService";
 import type { ConfidentialBlock } from "../../types/meetings";
 import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { ConflictNotice } from "./ConflictNotice";
-import { ChoiceField, OptionalDate } from "./fields";
-import { RISKS, confidentialKey } from "./meetingMeta";
+import { Choices, ChoiceField, ErrorText, OptionalDate } from "./fields";
+import { refusedText, RISKS, confidentialKey } from "./meetingMeta";
 import { SaveStatus } from "./SaveStatus";
 
 export interface ConfidentialHandle {
@@ -63,27 +64,35 @@ const Fields: React.FC<PanelProps & { block: ConfidentialBlock }> = ({
   useEffect(() => onUnsaved(unsaved), [onUnsaved, unsaved]);
   useImperativeHandle(ref, () => ({ flush }), [flush]);
 
+  const errorOf = (field: keyof ConfidentialFields) => refusedText(saving.refused, field);
+  const signalsError = errorOf("key_signals");
+  const topicError = errorOf("escalation_topic");
+
   const set = <K extends keyof ConfidentialFields>(field: K, next: ConfidentialFields[K]) => {
     change(field, next);
     leave(field);
   };
 
   return (
-    <fieldset disabled={readOnly} className="min-w-0 space-y-5 px-4 py-5 sm:px-6">
+    <fieldset className="min-w-0 space-y-5 px-4 py-5 sm:px-6">
       <legend className="sr-only">Private notes</legend>
-      <SaveStatus {...saving} onRetry={() => void flush()} />
+      {!readOnly && (
+        <SaveStatus {...saving} labelOf={(field) => LABELS[field]} onRetry={() => void flush()} />
+      )}
       <ConflictNotice
         conflicts={saving.conflicts}
         labelOf={(field) => LABELS[field]}
         onResolve={(field, choice) => resolve(field as keyof ConfidentialFields, choice)}
       />
-      <ChoiceField
-        label="Attrition risk"
-        options={RISKS}
-        value={value("attrition_risk")}
-        onChange={(next) => set("attrition_risk", next)}
-        className="sm:max-w-sm"
-      />
+      <Choices readOnly={readOnly}>
+        <ChoiceField
+          label="Attrition risk"
+          options={RISKS}
+          value={value("attrition_risk")}
+          onChange={(next) => set("attrition_risk", next)}
+          className="sm:max-w-sm"
+        />
+      </Choices>
       <div className="space-y-1.5">
         <Label htmlFor={`${id}-signals`}>Key signals</Label>
         <Textarea
@@ -91,17 +100,25 @@ const Fields: React.FC<PanelProps & { block: ConfidentialBlock }> = ({
           value={value("key_signals")}
           onChange={(event) => change("key_signals", event.target.value)}
           onBlur={() => leave("key_signals")}
+          readOnly={readOnly}
+          aria-invalid={signalsError ? true : undefined}
+          aria-describedby={signalsError ? `${id}-signals-error` : undefined}
           autoComplete="off"
           className="field-sizing-content"
         />
+        <ErrorText id={`${id}-signals-error`}>{signalsError}</ErrorText>
       </div>
-      <div className="flex items-center gap-2 pointer-coarse:min-h-11">
+      <div className="flex items-center gap-2">
         <Checkbox
           id={`${id}-escalate`}
+          disabled={readOnly}
           checked={value("escalation_needed")}
           onCheckedChange={(checked) => set("escalation_needed", checked === true)}
         />
-        <Label htmlFor={`${id}-escalate`} className="cursor-pointer">
+        <Label
+          htmlFor={`${id}-escalate`}
+          className={cn("flex cursor-pointer items-center", touchTarget)}
+        >
           I need to escalate something
         </Label>
       </div>
@@ -113,17 +130,23 @@ const Fields: React.FC<PanelProps & { block: ConfidentialBlock }> = ({
               id={`${id}-topic`}
               maxLength={255}
               autoComplete="off"
+              readOnly={readOnly}
+              aria-invalid={topicError ? true : undefined}
+              aria-describedby={topicError ? `${id}-topic-error` : undefined}
               value={value("escalation_topic")}
               onChange={(event) => change("escalation_topic", event.target.value)}
               onBlur={() => leave("escalation_topic")}
             />
+            <ErrorText id={`${id}-topic-error`}>{topicError}</ErrorText>
           </div>
-          <OptionalDate
-            id={`${id}-date`}
-            label="Date to escalate"
-            value={value("escalation_date")}
-            onChange={(next) => set("escalation_date", next)}
-          />
+          <Choices readOnly={readOnly}>
+            <OptionalDate
+              id={`${id}-date`}
+              label="Date to escalate"
+              value={value("escalation_date")}
+              onChange={(next) => set("escalation_date", next)}
+            />
+          </Choices>
         </div>
       )}
     </fieldset>

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { getErrorStatus } from "@/lib/api";
 import { errorMessage } from "../components/records/errorMessage";
 import { meetingKey } from "../components/meetings/meetingMeta";
 import { meetingsService, staleRow } from "../services/meetingsService";
@@ -23,6 +24,8 @@ export function useActionItems(meeting: LiveMeeting) {
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [newText, setNewText] = useState("");
+  /** A new action sent without an answer, so perhaps stored, and the actions there before it. */
+  const unanswered = useRef<{ text: string; known: Set<number> } | null>(null);
 
   const without = <T>(all: Record<number, T>, id: number) =>
     Object.fromEntries(Object.entries(all).filter(([each]) => Number(each) !== id));
@@ -108,14 +111,44 @@ export function useActionItems(meeting: LiveMeeting) {
     return true;
   };
 
+  const list = (row: ActionItem) =>
+    store((items) => [...items.filter((item) => item.id !== row.id), row]);
+
+  /** Whether the server has the unanswered action after all; then it is listed. */
+  const wasStored = async (): Promise<boolean> => {
+    const { text, known } = unanswered.current!;
+    const { action_items } = await meetingsService.get(meeting.id);
+    const row = action_items.find((item) => item.text === text && !known.has(item.id));
+    if (!row) return false;
+    unanswered.current = null;
+    await list(row);
+    return true;
+  };
+
+  const createOnce = async (text: string) => {
+    // Sent before: a second create would list the same action twice.
+    if (unanswered.current?.text !== text) unanswered.current = null;
+    else if (await wasStored()) return;
+    const known =
+      unanswered.current?.known ??
+      new Set(client.getQueryData<LiveMeeting>(key)?.action_items.map((item) => item.id));
+    try {
+      const row = await meetingsService.createItem({ meeting: meeting.id, text });
+      unanswered.current = null;
+      await list(row);
+    } catch (error) {
+      const status = getErrorStatus(error);
+      if (status !== null && status < 500) throw error; // a clear no
+      unanswered.current = { text, known };
+      if (!(await wasStored().catch(() => false))) throw error;
+    }
+  };
+
   const add = async (): Promise<boolean> => {
     const text = newText.trim();
     if (!text) return true;
     setNewText("");
-    const saved = await write(NEW_ITEM, async () => {
-      const row = await meetingsService.createItem({ meeting: meeting.id, text });
-      await store((items) => [...items.filter((item) => item.id !== row.id), row]);
-    });
+    const saved = await write(NEW_ITEM, () => createOnce(text));
     if (!saved) setNewText((typed) => (typed ? `${text}\n${typed}` : text));
     return saved;
   };

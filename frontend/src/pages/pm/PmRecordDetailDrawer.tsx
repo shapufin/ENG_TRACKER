@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { Lock } from "lucide-react";
+import { MeetingMinutes } from "@/components/meetings/MeetingMinutes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { getErrorStatus } from "@/lib/api";
 import { formatShortDateRange } from "@/lib/pmLeaveUtils";
 import {
   PM_RECORD_TYPE_LABELS,
@@ -48,7 +50,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
 
   // A 404 means access ended (sharing stopped): the loaded copies must go too.
   const queryClient = useQueryClient();
-  const status = (detailQuery.error as { response?: { status?: number } } | null)?.response?.status;
+  const status = getErrorStatus(detailQuery.error);
   const unavailable = open && status === 404;
   useEffect(() => {
     if (!unavailable) return;
@@ -108,8 +110,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
               </div>
               <DialogTitle className="text-lg font-semibold">{resolved.title}</DialogTitle>
               <DialogDescription className="text-muted-foreground text-xs">
-                Read-only shared governance summary. Private 1-on-1 notes are never exposed to
-                Project Managers.
+                Read-only: what the Line Manager shared with you.
               </DialogDescription>
             </div>
 
@@ -169,7 +170,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
 
             {resolved.pm_note?.trim() && (
               <section aria-label="Note for you" className="space-y-1.5">
-                <h3 className="text-muted-foreground text-xs font-medium">Note for you</h3>
+                <h3 className="text-sm font-semibold">Note for you</h3>
                 <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
                   {resolved.pm_note}
                 </p>
@@ -177,11 +178,16 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
             )}
 
             <section aria-label="Shared summary" className="space-y-1.5">
-              <h3 className="text-muted-foreground text-xs font-medium">Shared summary</h3>
+              <h3 className="text-sm font-semibold">Shared summary</h3>
               {resolved.shared_summary ? (
-                <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
-                  {resolved.shared_summary}
-                </p>
+                <div className="border-border bg-muted/40 text-foreground rounded-lg border p-3">
+                  <MeetingMinutes
+                    meetingId={resolved.record_id}
+                    minutes={resolved.minutes}
+                    text={resolved.shared_summary}
+                    headingLevel={4}
+                  />
+                </div>
               ) : isSquadMeeting ? (
                 <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
                   <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -193,9 +199,6 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
                   <span>Summary restricted or unavailable</span>
                 </div>
               )}
-              <p className="text-muted-foreground text-xs">
-                Private 1-on-1 notes remain hidden from Project Manager views.
-              </p>
             </section>
 
             <DialogFooter className="border-border border-t pt-3">

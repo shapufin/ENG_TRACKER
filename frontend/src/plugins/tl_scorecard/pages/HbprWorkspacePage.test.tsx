@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { sharedMinutes } from "@/components/meetings/testMinutes";
+import type { SharedMinutes } from "@/types/meetingMinutes";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { HbprWorkspacePage } from "./HbprWorkspacePage";
 import { tlScorecardService } from "../services/tlScorecardService";
@@ -612,7 +614,8 @@ describe("HbprWorkspacePage shared 1:1s", () => {
     occurred_on: `${YEAR}-04-02`,
     line_manager_name: "Alb TL",
     employee_name: "Anna Rossi",
-    minutes: "Agreed a training plan.\nReview in June.",
+    summary: "Agreed a training plan.\nReview in June.",
+    minutes: null as SharedMinutes | null,
   };
   const page = (results: unknown[], count = results.length) => ok({ count, results });
 
@@ -640,6 +643,18 @@ describe("HbprWorkspacePage shared 1:1s", () => {
     expect(dialog).toHaveTextContent("Agreed a training plan.");
     expect(dialog).toHaveTextContent("Review in June.");
     expect(dialog).toHaveTextContent("Alb TL");
+  });
+
+  it("shows the parts of a 1:1 held on its own page, with a PDF", async () => {
+    const minutes = sharedMinutes({ summary: [{ label: "Allocation", value: "IDLE risk" }] });
+    svc.listSharedOneOnOnes.mockResolvedValue(page([{ ...ROW, minutes }]));
+    renderPage("/hbpr?view=shared");
+    fireEvent.click(await screen.findByRole("button", { name: /view 1:1 with Anna Rossi/i }));
+    const dialog = screen.getByRole("dialog", { name: "1:1 with Anna Rossi" });
+    expect(within(dialog).getByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("IDLE risk");
+    expect(dialog).not.toHaveTextContent("Agreed a training plan.");
+    expect(within(dialog).getByRole("button", { name: /PDF/ })).toBeEnabled();
   });
 
   it("says when a 1:1 appears while nothing is shared", async () => {

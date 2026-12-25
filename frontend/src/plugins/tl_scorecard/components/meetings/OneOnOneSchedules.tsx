@@ -1,45 +1,19 @@
 import React, { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Repeat, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { touchTarget, touchTargetIcon } from "@/components/ui/controlSurface";
 import { cn } from "@/lib/utils";
-import { tlScorecardService } from "../../services/tlScorecardService";
+import { useOneOnOneSchedule } from "../../hooks/useOneOnOneSchedule";
 import type { TeamMemberSummary } from "../../types/tlScorecard";
-import { errorMessage } from "../records/errorMessage";
 import { SCORECARD_CARD_CLASS, SectionBand } from "../scorecard/primitives";
 import { OneOnOnePlanDialog } from "../team/OneOnOnePlanDialog";
 
 /** How often each person's 1-on-1 repeats. Due dates and skipping are in the list above. */
 export const OneOnOneSchedules: React.FC<{ members: TeamMemberSummary[] }> = ({ members }) => {
-  const client = useQueryClient();
   const [editing, setEditing] = useState<number[] | null>(null);
   const [removing, setRemoving] = useState<TeamMemberSummary | null>(null);
-  const refresh = () => {
-    void client.invalidateQueries({ queryKey: ["tl-scorecard", "team-members"] });
-    void client.invalidateQueries({ queryKey: ["tl-scorecard", "scorecard"] });
-  };
-  const onError = (error: unknown) => toast.error(errorMessage(error));
-  const save = useMutation({
-    mutationFn: tlScorecardService.setOneOnOnePlans,
-    onSuccess: () => {
-      toast.success("Recurring 1-on-1 saved");
-      refresh();
-    },
-    onError,
-    meta: { silentError: true },
-  });
-  const remove = useMutation({
-    mutationFn: (id: number) => tlScorecardService.clearOneOnOnePlans([id]),
-    onSuccess: () => {
-      toast.success("Recurring 1-on-1 removed");
-      setRemoving(null);
-      refresh();
-    },
-    onError,
-    meta: { silentError: true },
-  });
+  const { save, remove } = useOneOnOneSchedule();
 
   return (
     <SectionBand
@@ -50,7 +24,7 @@ export const OneOnOneSchedules: React.FC<{ members: TeamMemberSummary[] }> = ({ 
           type="button"
           variant="outline"
           size="control-xs"
-          className="pointer-coarse:min-h-11"
+          className={touchTarget}
           onClick={() => setEditing(members.map((member) => member.id))}
         >
           <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
@@ -71,7 +45,7 @@ export const OneOnOneSchedules: React.FC<{ members: TeamMemberSummary[] }> = ({ 
               type="button"
               variant="ghost"
               size="control-xs"
-              className="pointer-coarse:min-h-11"
+              className={touchTarget}
               aria-label={`Change the 1-on-1 schedule of ${member.full_name}`}
               onClick={() => setEditing([member.id])}
             >
@@ -83,7 +57,7 @@ export const OneOnOneSchedules: React.FC<{ members: TeamMemberSummary[] }> = ({ 
                 type="button"
                 variant="ghost"
                 size="control-icon-xs"
-                className="pointer-coarse:h-11 pointer-coarse:w-11"
+                className={touchTargetIcon}
                 aria-label={`Remove the 1-on-1 schedule of ${member.full_name}`}
                 onClick={() => setRemoving(member)}
               >
@@ -112,7 +86,9 @@ export const OneOnOneSchedules: React.FC<{ members: TeamMemberSummary[] }> = ({ 
         confirmLabel="Remove"
         variant="destructive"
         isConfirming={remove.isPending}
-        onConfirm={() => removing && remove.mutate(removing.id)}
+        onConfirm={() =>
+          removing && remove.mutate(removing.id, { onSuccess: () => setRemoving(null) })
+        }
       />
     </SectionBand>
   );

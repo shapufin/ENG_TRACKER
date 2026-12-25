@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { sharedMinutes } from "@/components/meetings/testMinutes";
 import { PmRecordDetailDrawer } from "./PmRecordDetailDrawer";
 import { pmScorecardService, type PmGovernanceRecord } from "@/services/pmScorecardService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
@@ -188,6 +189,20 @@ describe("PmRecordDetailDrawer person link", () => {
 
     expect(await screen.findByText(/Showing the latest loaded summary/)).toBeInTheDocument();
     expect(screen.getByText("Weekly sync notes.")).toBeInTheDocument();
+  });
+
+  it("shows the parts of new minutes with a PDF, and no word about private notes", async () => {
+    const [item] = sharedMinutes().action_items;
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue({
+      ...personRecord,
+      minutes: sharedMinutes({ action_items: [{ ...item, escalate: true }] }),
+    });
+    renderDrawer();
+    expect(await screen.findByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
+    expect(screen.getByText("For PM/HBPR")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /PDF/ })).toBeEnabled();
+    expect(screen.queryByText("Weekly sync notes.")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/private/i);
   });
 
   it("explains that the squad minutes were not shared with this PM", async () => {

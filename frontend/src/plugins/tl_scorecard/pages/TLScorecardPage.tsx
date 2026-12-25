@@ -34,6 +34,7 @@ import type { RecordKind } from "../components/records/recordKinds";
 import { RecordsTab } from "../components/records/RecordsTab";
 import { StartEPRCycleDialog } from "../components/StartEPRCycleDialog";
 import { evidenceForYear } from "../hooks/useHbprWorkspaceQueries";
+import { refreshAfterMeeting, refreshScorecard } from "../hooks/refreshScorecard";
 import { tlScorecardService } from "../services/tlScorecardService";
 import type {
   CompleteEprStagePayload,
@@ -68,6 +69,8 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   // The API gates PIP approve/reject, promotion decide and evidence authoring on
   // `is_staff or is_superuser`; `isAdmin` is `is_staff` only.
   const isStaff = isAdmin || isSuperuser;
+  // Only a Line Manager plans and holds these meetings (the API refuses anyone else).
+  const isLineManager = isAlbanianTL || (isTeamLeader && !isItalianTL);
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab: TLScorecardTab =
@@ -143,21 +146,14 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
 
   // A new record changes the metrics AND the Records tab (list + category counts);
   // refreshing only the scorecard left the tab stale until a reload.
-  const invalidateScorecard = () => {
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "scorecard"] });
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "records"] });
-  };
-  const invalidateEprCycles = () =>
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "epr-cycles"] });
-  const invalidatePartnership = () => {
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "partnership"] });
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "hbpr-evidence"] });
-    queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "hbpr-overview"] });
-  };
+  const invalidateScorecard = () => refreshScorecard(queryClient, "scorecard", "records");
+  const invalidateEprCycles = () => refreshScorecard(queryClient, "epr-cycles");
+  const invalidatePartnership = () =>
+    refreshScorecard(queryClient, "partnership", "hbpr-evidence", "hbpr-overview");
 
   const createMeetingMutation = useMutation({
     mutationFn: tlScorecardService.createMeeting,
-    onSuccess: invalidateScorecard,
+    onSuccess: () => refreshAfterMeeting(queryClient),
     onError: notifyError,
   });
   const createIdleFlagMutation = useMutation({
@@ -301,10 +297,15 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     enabled: onEvidence && Boolean(partnershipQuery.data?.assignment),
   });
 
+  // A Line Manager starts, enters or logs a meeting on the Meetings tab.
+  const logMeeting = () => {
+    if (isLineManager) setParams({ tab: "meetings" });
+    else setMeetingDialogOpen(true);
+  };
   const openCreateDialog = (kind: RecordKind) =>
     (
       ({
-        meetings: setMeetingDialogOpen,
+        meetings: logMeeting,
         idle: setIdleDialogOpen,
         absences: setAbsenceDialogOpen,
         reviews: setReviewDialogOpen,
@@ -319,6 +320,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     <>
       <LogMeetingDialog
         open={meetingDialogOpen}
+        managerOnly={isLineManager}
         onOpenChange={setMeetingDialogOpen}
         onCreate={async (data) => {
           await createMeetingMutation.mutateAsync(data);
@@ -386,11 +388,8 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
       "Cadence meetings, EPR participation and the year-end summary for your HBPR partnership.",
   };
 
-  // Only a Line Manager plans and holds these meetings (the API refuses anyone else).
-  const isLineManager = isAlbanianTL || (isTeamLeader && !isItalianTL);
-
   const renderTabBody = () => {
-    if (tab === "team") return <TeamTab canManageRecurringMeetings={isLineManager} />;
+    if (tab === "team") return <TeamTab canHold={isLineManager} />;
 
     if (tab === "meetings") {
       return (
@@ -507,7 +506,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
           onCompleteStage={async (cycleId, data) => {
             await completeEPRStageMutation.mutateAsync({ cycleId, data });
           }}
-          onLogMeeting={() => setMeetingDialogOpen(true)}
+          onLogMeeting={logMeeting}
           onLogReview={() => setReviewDialogOpen(true)}
           onFlagIdle={() => setIdleDialogOpen(true)}
           onFlagAbsence={() => setAbsenceDialogOpen(true)}

@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi } from "vitest";
@@ -7,6 +7,7 @@ import { TLScorecardPage } from "./TLScorecardPage";
 import { currentBusinessYear } from "@/lib/date-format-utils";
 import { tlScorecardService } from "../services/tlScorecardService";
 import { downloadBlobResponse } from "@/lib/download";
+import { userService } from "@/services/userService";
 import type { Scorecard } from "../types/tlScorecard";
 
 vi.mock("../services/tlScorecardService", () => ({
@@ -30,6 +31,7 @@ vi.mock("../services/tlScorecardService", () => ({
     listReviewDeliveries: vi.fn(),
     listPromotionFlags: vi.fn(),
     getTeamMembers: vi.fn(),
+    createMeeting: vi.fn(),
   },
 }));
 
@@ -466,6 +468,72 @@ describe("TLScorecardPage", () => {
     );
     expect(await screen.findByText("No team members yet")).toBeInTheDocument();
     expect(tlScorecardService.getScorecard).not.toHaveBeenCalled();
+  });
+
+  it("takes a Line Manager who logs a meeting to the Meetings tab, others to the form", async () => {
+    // The checkbox of the form measures itself; jsdom has no ResizeObserver.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    mockDefaults();
+    perms.value = { isAdmin: false, isTeamLeader: true, isAlbanianTL: true };
+    const { unmount } = renderPage("/tl-scorecard?tab=records&kind=meetings");
+    fireEvent.click(await screen.findByRole("button", { name: "Log meeting" }));
+    expect(await screen.findByRole("button", { name: "Start meeting" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    unmount();
+    perms.value = { isAdmin: false, isTeamLeader: true, isItalianTL: true };
+    renderPage("/tl-scorecard?tab=records&kind=meetings");
+    fireEvent.click(await screen.findByRole("button", { name: "Log meeting" }));
+    expect(await screen.findByRole("dialog", { name: "Log a meeting" })).toBeInTheDocument();
+    perms.value = { isAdmin: false };
+  });
+
+  it("a logged meeting also moves the schedules and the team on", async () => {
+    // The due dates come from the held meetings, so a cached schedule would still say "Overdue".
+    mockDefaults();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    perms.value = { isAdmin: false, isTeamLeader: true, isItalianTL: true };
+    vi.mocked(tlScorecardService.createMeeting).mockResolvedValue({} as never);
+    vi.mocked(userService.getMyTeamMembers).mockResolvedValue([
+      { user: { id: 5, full_name: "Ana Hoxha", username: "ana" } },
+    ] as never);
+    const refreshed = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    renderPage("/tl-scorecard?tab=meetings");
+    fireEvent.click(await screen.findByRole("button", { name: "Log meeting" }));
+    const dialog = await screen.findByRole("dialog", { name: "Log a meeting" });
+    fireEvent.click(await within(dialog).findByRole("option", { name: "Ana Hoxha" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^log meeting$/i }));
+    await waitFor(() => expect(tlScorecardService.createMeeting).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(refreshed.mock.calls.map(([filter]) => filter?.queryKey?.[1])).toEqual(
+        expect.arrayContaining(["scorecard", "records", "meeting-plans", "team-members"])
+      )
+    );
+    refreshed.mockRestore();
+    vi.mocked(userService.getMyTeamMembers).mockResolvedValue([]);
+    perms.value = { isAdmin: false };
+  });
+
+  it("has one filled button on the Meetings tab", async () => {
+    mockDefaults();
+    perms.value = { isAdmin: false, isTeamLeader: true, isAlbanianTL: true };
+    renderPage("/tl-scorecard?tab=meetings");
+    expect(await screen.findByRole("button", { name: "Start meeting" })).toHaveClass("bg-primary");
+    expect(screen.getByRole("link", { name: /visualize/i })).not.toHaveClass("bg-primary");
+    perms.value = { isAdmin: false };
   });
 
   it("opens the create dialog from the records toolbar", async () => {

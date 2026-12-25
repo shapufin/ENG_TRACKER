@@ -1,0 +1,96 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { downloadBlobResponse } from "@/lib/download";
+import { exportService } from "@/services/exportService";
+import type { SharedMinutes } from "@/types/meetingMinutes";
+import { MeetingMinutes } from "./MeetingMinutes";
+import { sharedMinutes } from "./testMinutes";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/download", () => ({ downloadBlobResponse: vi.fn() }));
+vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: vi.fn() } }));
+
+const show = (minutes: SharedMinutes | null) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MeetingMinutes meetingId={7} minutes={minutes} text={"Old summary\nline two"} />
+    </QueryClientProvider>
+  );
+const pdf = () => screen.getByRole("button", { name: /PDF/ });
+
+describe("MeetingMinutes", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("shows the parts of the minutes", () => {
+    show(
+      sharedMinutes({
+        attendance: [
+          { name: "Ana Hoxha", role: null, status: "Absent (Leave)" },
+          { name: "Hana", role: "HBPR", status: null },
+        ],
+      })
+    );
+    expect(screen.getByText("Workload pulse").nextSibling).toHaveTextContent("4/5 (5 = too much)");
+    expect(screen.getByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
+    expect(screen.getByText("Too many <calls>")).toBeInTheDocument();
+    const people = screen.getByRole("list", { name: "Attendance" });
+    expect(within(people).getByText(/Ana Hoxha/)).toHaveTextContent("Absent (Leave)");
+    expect(within(people).getByText(/Hana/)).toHaveTextContent("HBPR");
+    const action = within(screen.getByRole("list", { name: "Action items" })).getByRole("listitem");
+    expect(action).toHaveTextContent(/Order laptop.*Ana Hoxha.*20\/12\/2026.*Open/);
+    expect(action).not.toHaveTextContent("PM/HBPR");
+    expect(screen.queryByText(/Old summary/)).not.toBeInTheDocument();
+  });
+
+  it("puts its headings below the one of the page around it", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MeetingMinutes meetingId={7} minutes={sharedMinutes()} text="" headingLevel={4} />
+      </QueryClientProvider>
+    );
+    expect(screen.getAllByRole("heading").map((heading) => heading.tagName)).toEqual(["H4", "H4"]);
+  });
+
+  it("marks what is escalated, in words", () => {
+    const errors = vi.spyOn(console, "error");
+    const [item] = sharedMinutes().action_items;
+    show(sharedMinutes({ action_items: [{ ...item, escalate: true }] }));
+    expect(screen.getByText("For PM/HBPR")).toBeInTheDocument();
+    expect(errors).not.toHaveBeenCalled(); // a block inside a paragraph is invalid HTML
+  });
+
+  it("leaves out empty parts", () => {
+    show(sharedMinutes({ summary: [], action_items: [] }));
+    expect(screen.queryByRole("list", { name: "Attendance" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Action items")).not.toBeInTheDocument();
+  });
+
+  it("shows the text of an old meeting, which has no PDF", () => {
+    show(null);
+    expect(screen.getByText(/Old summary/)).toHaveTextContent("line two");
+    expect(screen.queryByRole("button", { name: /PDF/ })).not.toBeInTheDocument();
+  });
+
+  it("downloads the PDF of this meeting", async () => {
+    const blob = new Blob(["x"]);
+    vi.mocked(exportService.renderPdf).mockResolvedValue({ blob, filename: "minutes.pdf" });
+    show(sharedMinutes());
+    fireEvent.click(pdf());
+    await waitFor(() => expect(downloadBlobResponse).toHaveBeenCalledWith(blob, "minutes.pdf"));
+    expect(exportService.renderPdf).toHaveBeenCalledWith("tl_scorecard.meeting", { meeting: 7 });
+  });
+
+  it("says why the PDF failed and can be tried again", async () => {
+    vi.mocked(exportService.renderPdf).mockRejectedValue(new Error("PDF service is busy"));
+    show(sharedMinutes());
+    await act(async () => void fireEvent.click(pdf()));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("PDF export failed", {
+        description: "PDF service is busy",
+      })
+    );
+    expect(pdf()).toBeEnabled();
+  });
+});

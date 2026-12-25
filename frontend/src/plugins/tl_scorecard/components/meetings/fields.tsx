@@ -1,12 +1,42 @@
 import React, { useId } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { touchTargetIcon } from "@/components/ui/controlSurface";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Label } from "@/components/ui/label";
 import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { bulletError, textToBullets } from "../../hooks/meetingBullets";
+import type { MeetingTemplate } from "../../types/meetings";
+import type { FieldsProps } from "./MeetingEditor";
+import { refusedText } from "./meetingMeta";
+
+/** What went wrong, said at once by a screen reader. Nothing without text. */
+export const ErrorText: React.FC<{
+  id?: string;
+  className?: string;
+  children?: React.ReactNode;
+}> = ({ id, className, children }) =>
+  children ? (
+    <p id={id} role="alert" className={cn("text-tone-danger-text text-xs", className)}>
+      {children}
+    </p>
+  ) : null;
+
+/**
+ * Choices of a meeting, which a read-only one shows but does not change. Text boxes stay outside
+ * and are `readOnly`: a disabled box dims its text below a readable contrast.
+ */
+export const Choices: React.FC<{
+  readOnly: boolean;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ readOnly, className, children }) => (
+  <fieldset role="none" disabled={readOnly} className={cn("min-w-0", className)}>
+    {children}
+  </fieldset>
+);
 
 interface ChoiceFieldProps<T extends string> {
   label: string;
@@ -68,23 +98,27 @@ interface SectionEditorProps {
   value: string;
   onChange: (value: string) => void;
   onLeave: () => void;
-  className?: string;
+  readOnly: boolean;
+  /** What the server said when it did not take the text. */
+  refused: string | null;
 }
 
 /** One section of the minutes: every line is a point. */
-export const SectionEditor: React.FC<SectionEditorProps> = ({
+const SectionEditor: React.FC<SectionEditorProps> = ({
   heading,
   hint,
   value,
   onChange,
   onLeave,
-  className,
+  readOnly,
+  refused,
 }) => {
   const id = useId();
-  const error = bulletError(value);
+  const tooLong = bulletError(value);
+  const error = tooLong ? `${tooLong} This section is not saved until it fits.` : refused;
   const count = textToBullets(value).length;
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
+    <div className="flex min-w-0 flex-col gap-2">
       {/* Takes the free height, so two boxes side by side start on one line. */}
       <div className="flex-1">
         <div className="flex items-baseline justify-between gap-3">
@@ -106,18 +140,33 @@ export const SectionEditor: React.FC<SectionEditorProps> = ({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onLeave}
-        placeholder="One point per line"
+        readOnly={readOnly}
+        placeholder={readOnly ? "Nothing written" : "One point per line"}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error ${id}-hint` : `${id}-hint`}
         // Grows with its text where the browser can; elsewhere it scrolls and can be dragged.
         className="field-sizing-content shrink-0"
       />
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-tone-danger-text text-xs">
-          {error} This section is not saved until it fits.
-        </p>
-      )}
+      <ErrorText id={`${id}-error`}>{error}</ErrorText>
     </div>
+  );
+};
+
+/** A section of the template, tied to its autosave field. */
+export const TemplateSectionField: React.FC<
+  FieldsProps & { section: MeetingTemplate["sections"][number] }
+> = ({ section: { key, heading, hint }, value, change, leave, refused, readOnly }) => {
+  const field = `sections.${key}` as const;
+  return (
+    <SectionEditor
+      heading={heading}
+      hint={hint}
+      value={value(field)}
+      onChange={(text) => change(field, text)}
+      onLeave={() => leave(field)}
+      readOnly={readOnly}
+      refused={refusedText(refused, field)}
+    />
   );
 };
 
@@ -140,9 +189,13 @@ export const OptionalDate: React.FC<{
           type="button"
           variant="ghost"
           size="control-icon-xs"
-          className="shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
+          className={cn("shrink-0", touchTargetIcon)}
           aria-label={`Clear ${label.toLowerCase()}`}
-          onClick={() => onChange(null)}
+          onClick={() => {
+            onChange(null);
+            // This button goes with the date, so the keyboard moves to the empty field.
+            document.getElementById(id)?.focus();
+          }}
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>

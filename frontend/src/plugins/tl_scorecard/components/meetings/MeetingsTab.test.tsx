@@ -10,7 +10,8 @@ import { oneOnOne } from "./testMeetings";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ user: { id: 1, teams: [{ id: 3, name: "Squad V" }] } }),
+  // A member of no squad: what may be started comes from the API, never from here.
+  useAuth: () => ({ user: { id: 1, teams: [] } }),
 }));
 vi.mock("@/context/PermissionContext", () => ({
   usePermissions: () => ({ isAdmin: false, isSuperuser: false }),
@@ -135,6 +136,10 @@ beforeEach(() => {
     meeting({ id: 14, meeting_type: "tl_sync", counterparty_name: "Marco" }),
   ] as never);
   vi.spyOn(meetingsService, "start").mockResolvedValue(oneOnOne({ id: 77 }));
+  vi.spyOn(meetingsService, "startOptions").mockResolvedValue({
+    teams: [{ id: 3, name: "Squad V" }],
+    final_months: ["2026-11-01"],
+  });
 });
 
 describe("MeetingsTab", () => {
@@ -182,6 +187,9 @@ describe("MeetingsTab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Enter a past meeting" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Squad" }));
+    expect(await within(dialog).findByRole("combobox", { name: /squad/i })).toHaveTextContent(
+      "Squad V"
+    );
     fireEvent.change(within(dialog).getByLabelText(/date/i), { target: { value: "2026-12-08" } });
     fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "14:30" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /open meeting/i }));
@@ -192,6 +200,37 @@ describe("MeetingsTab", () => {
         started_at: "2026-12-08T14:30:00+01:00",
       })
     );
+  });
+
+  it("says before it opens that a meeting of a final month cannot be deleted later", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Enter a past meeting" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Squad" }));
+    await within(dialog).findByRole("combobox", { name: /squad/i });
+    const date = within(dialog).getByLabelText(/date/i);
+    fireEvent.change(date, { target: { value: "2026-12-08" } });
+    expect(within(dialog).queryByText(/is final/i)).toBeNull();
+    fireEvent.change(date, { target: { value: "2026-11-30" } });
+    expect(within(dialog).getByRole("status")).toHaveTextContent(
+      "The scorecard of November 2026 is final, so this meeting cannot be deleted later."
+    );
+    fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "10:00" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /open meeting/i }));
+    await waitFor(() => expect(meetingsService.start).toHaveBeenCalled());
+  });
+
+  it("does not open a past meeting while it cannot tell whether the month is final", async () => {
+    vi.mocked(meetingsService.startOptions).mockRejectedValue(new Error("offline"));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Enter a past meeting" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/could not load/i);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Squad" }));
+    fireEvent.change(within(dialog).getByLabelText(/date/i), { target: { value: "2026-12-08" } });
+    fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "10:00" } });
+    expect(within(dialog).getByRole("button", { name: /open meeting/i })).toBeDisabled();
+    expect(within(dialog).queryByText(/no squad/i)).toBeNull();
   });
 
   it("filters by family and opens old and new rows each in their own way", async () => {
@@ -208,6 +247,12 @@ describe("MeetingsTab", () => {
     fireEvent.click(within(dialog).getAllByRole("button", { name: "Close" })[0]);
     fireEvent.click(within(table).getByText("Ana Hoxha"));
     await waitFor(() => expect(where()).toBe("/tl-scorecard/meetings/11"));
+  });
+
+  it("a Line Manager logs only the Manager meeting with the simple form", async () => {
+    show();
+    expect(await screen.findByRole("button", { name: "Log Manager meeting" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Log meeting" })).toBeNull();
   });
 
   it("a leader who is not a Line Manager sees the list and nothing to start", async () => {

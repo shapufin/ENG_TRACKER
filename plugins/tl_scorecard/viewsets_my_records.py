@@ -11,51 +11,37 @@ from rest_framework.response import Response
 
 from core.mixins.permissions import HbprBlockedMixin, HrOnlyBlockedMixin, PluginEnabledMixin
 
+from .meeting_access import current_leader_ids, own_one_on_ones, own_squad_meetings
+from .meeting_minutes import shared_view
 from .models import EPRCycle, Meeting, OneOnOnePlan, PIPRecord
+from .names import display_name
 from .one_on_one import cadence_label, next_slot
 
 
 def _name(user):
-    return (user.get_full_name() or user.username) if user else ''
+    return display_name(user) or ''
 
 
 def _one_on_ones(user):
-    meetings = (
-        Meeting.objects.filter(
-            meeting_type='one_on_one', counterparty=user, shared_at__isnull=False,
-        ).select_related('organizer').order_by('-occurred_on', '-id')
-    )
+    meetings = own_one_on_ones(user).select_related('organizer').order_by('-occurred_on', '-id')
     return [
         {
             'id': m.id,
             'occurred_on': m.occurred_on,
             'with_name': _name(m.organizer),
             'summary': m.shared_summary,
+            'minutes': shared_view(m, 'employee'),
         }
         for m in meetings
     ]
 
 
 def _team_meetings(user):
-    """Shared summaries of squad meetings held by the reader's CURRENT leaders for a team
-    the reader is in. Team membership alone is calendar-only and must not open them."""
-    from apps.users.models import TeamMembership
-
-    profile = getattr(user, 'profile', None)
-    if profile is None:
-        return []
-    leader_ids = [i for i in (profile.albanian_tl_id, profile.italian_tl_id) if i]
-    team_ids = TeamMembership.objects.filter(
-        user_profile=profile, is_deleted=False, team__is_active=True, team__is_deleted=False,
-    ).values('team_id')
-    meetings = Meeting.objects.filter(
-        meeting_type='team_meeting', organizer_id__in=leader_ids, team_id__in=team_ids,
-        shared_at__isnull=False, summary_open_to_participants=True,
-    ).select_related('organizer', 'team').order_by('-occurred_on', '-id')
+    meetings = own_squad_meetings(user).select_related('organizer', 'team').order_by('-occurred_on', '-id')
     return [
         {
             'id': m.id, 'occurred_on': m.occurred_on, 'with_name': _name(m.organizer),
-            'team_name': m.team.name, 'summary': m.shared_summary,
+            'team_name': m.team.name, 'summary': m.shared_summary, 'minutes': shared_view(m, 'squad'),
         }
         for m in meetings
     ]
@@ -82,7 +68,7 @@ def _next_one_on_one(user):
     profile = getattr(user, 'profile', None)
     if profile is None:
         return None
-    leader_ids = [i for i in (profile.albanian_tl_id, profile.italian_tl_id) if i]
+    leader_ids = current_leader_ids(profile)
     plans = {
         p.leader_id: p
         for p in OneOnOnePlan.objects.filter(employee=user, leader_id__in=leader_ids).select_related('leader')

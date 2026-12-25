@@ -1,10 +1,12 @@
 import React, { useId, useState } from "react";
 import { SearchX } from "lucide-react";
+import { MeetingMinutes } from "@/components/meetings/MeetingMinutes";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { SearchField } from "@/components/ui/SearchField";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
+import type { SharedMinutes } from "@/types/meetingMinutes";
 import { avatarSeed } from "../avatarSeed";
 import type { MyNextOneOnOne } from "../../types/myRecords";
 
@@ -14,6 +16,7 @@ export interface TimelineEntry {
   occurred_on: string;
   with_name: string;
   summary: string;
+  minutes?: SharedMinutes | null;
   /** Squad meetings name the squad they were held with. */
   team_name?: string;
 }
@@ -83,15 +86,20 @@ export const OneOnOneTimeline: React.FC<{
                   <span className="absolute top-3 -left-[2.95rem]">
                     <UserAvatar name={o.with_name} size="sm" colorSeed={avatarSeed(o.with_name)} />
                   </span>
-                  <GlassCard className="space-y-1 p-4">
-                    <p className="text-sm font-medium">
+                  <GlassCard className="space-y-2 p-4">
+                    <h3 className="text-sm font-medium">
                       <time dateTime={o.occurred_on}>{formatDateDDMMYYYY(o.occurred_on)}</time>
                       <span className="text-muted-foreground font-normal"> with {o.with_name}</span>
                       {o.team_name && (
                         <span className="text-muted-foreground font-normal"> · {o.team_name}</span>
                       )}
-                    </p>
-                    <p className="text-sm break-words whitespace-pre-wrap">{o.summary}</p>
+                    </h3>
+                    <MeetingMinutes
+                      meetingId={o.id}
+                      minutes={o.minutes}
+                      text={o.summary}
+                      headingLevel={4}
+                    />
                   </GlassCard>
                 </li>
               ))}

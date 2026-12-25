@@ -104,12 +104,17 @@ def close(item, meeting) -> None:
     _save(item)
 
 
+def put_back(item) -> None:
+    """Open again, without the checks of ``reopen``: a discard takes the closing meeting away."""
+    item.status, item.closed_in, item.closed_on = 'open', None, None
+    _save(item)
+
+
 def reopen(item) -> None:
     if item.status != 'closed':
         raise ValidationError({'detail': 'This item is not closed.'})
     _refuse_closed_with_the_year(item)
-    item.status, item.closed_in, item.closed_on = 'open', None, None
-    _save(item)
+    put_back(item)
 
 
 def delete_error(item) -> str | None:

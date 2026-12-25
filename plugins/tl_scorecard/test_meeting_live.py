@@ -18,7 +18,7 @@ from plugins.audit_log.models import AuditLog
 from plugins.notifications.models import Notification
 from plugins.tl_scorecard import meeting_live, signals
 from plugins.tl_scorecard.meeting_deadline import minutes_due_at
-from plugins.tl_scorecard.meeting_minutes import as_text, build_minutes, for_reader
+from plugins.tl_scorecard.meeting_minutes import _DETAILS, as_text, build_minutes, for_reader
 from plugins.tl_scorecard.meeting_template import (
     SECTIONS,
     clean_sections,
@@ -36,6 +36,7 @@ from plugins.tl_scorecard.models import (
     ScorecardMonthSnapshot,
     TeamMeetingDetail,
 )
+from plugins.tl_scorecard.serializers_live import OneOnOneDetailSerializer, TeamMeetingDetailSerializer
 from plugins.tl_scorecard.test_meeting_visibility import API, MeetingReadersBase
 
 DAY = date(2026, 12, 8)
@@ -214,6 +215,23 @@ class MinutesTests(MeetingReadersBase):
             with self.assertRaises(ValueError):
                 for_reader(minutes, audience)
 
+    def test_every_typed_field_is_in_the_minutes_or_left_out_by_decision(self):
+        # Two lists on purpose: a field added to the page must not enter the minutes by itself.
+        # A new one goes into `_DETAILS` or, with a reason, into `left_out`.
+        left_out = {'one_on_one': set(), 'team_meeting': set()}
+        for meeting_type, serializer in (
+                ('one_on_one', OneOnOneDetailSerializer), ('team_meeting', TeamMeetingDetailSerializer)):
+            listed = set(_DETAILS[meeting_type][1])
+            self.assertEqual(listed | left_out[meeting_type], set(serializer.Meta.fields))
+            self.assertFalse(listed & left_out[meeting_type])
+
+    def test_the_text_writes_a_date_like_the_screens(self):
+        meeting = self._one_on_one()
+        self._item(meeting, due_date=date(2027, 1, 15))
+        text = as_text(for_reader(build_minutes(meeting), 'employee'))
+        self.assertIn('due 15/01/2027', text)
+        self.assertNotIn('2027-01-15', text)
+
     def test_a_key_added_later_reaches_nobody_by_itself(self):
         minutes = {**build_minutes(self._one_on_one()), 'secret': 'x'}
         for audience in ('employee', 'squad', 'partner'):
@@ -234,7 +252,7 @@ class MinutesTests(MeetingReadersBase):
             'escalate': True}])
         text = as_text(minutes)
         for part in ('Workload, Standby & EPR Evidence', '- Too many calls', 'IDLE risk', '4/5', '5/5', '2/5',
-                     'Critical', '7', 'Order laptop', 'mv_employee', '2026-12-20', 'Open'):
+                     'Critical', '7', 'Order laptop', 'mv_employee', '20/12/2026', 'Open'):
             self.assertIn(part, text)
         self.assertNotIn('Blockers', text)  # an empty section has no heading
 
@@ -465,6 +483,25 @@ class LiveStartTests(LiveBase):
             meeting_type='one_on_one', counterparty=self.employee.id, started_at='2025-12-30T10:00:00+01:00')
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Meeting.objects.count(), 0)
+
+    def test_what_the_start_dialog_offers(self):
+        led = Team.objects.create(name='Led Only', code='MVB', team_leader=self.lm)
+        Team.objects.create(name='Gone', code='MVC', team_leader=self.lm, is_active=False)
+        Team.objects.create(name='Foreign', code='MVD', team_leader=self.other_lm)
+        for leader, month in ((self.lm, 11), (self.other_lm, 10)):
+            ScorecardMonthSnapshot.objects.create(
+                leader=leader, month=date(2026, month, 1), computed_at=timezone.now())
+        answer = self._call(self.lm, 'get', f'{self.LIVE}start-options/')
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(answer.json(), {
+            'teams': [{'id': led.pk, 'name': 'Led Only'}, {'id': self.team.pk, 'name': self.team.name}],
+            'final_months': ['2026-11-01']})
+        # What is offered can be started, and a meeting of a final month is kept for good.
+        self.assertEqual(self._start(meeting_type='team_meeting', team=led.pk).status_code, 201)
+        late = self._start(
+            meeting_type='one_on_one', counterparty=self.employee.pk, started_at='2026-11-10T10:00:00+01:00')
+        self.assertEqual(late.status_code, 201)
+        self.assertEqual(self._call(self.lm, 'delete', f"{self.LIVE}{late.data['id']}/").status_code, 409)
 
     def test_frequency_comes_from_the_request_the_plan_or_stays_empty(self):
         self.assertEqual(self._start().data['frequency'], '')
@@ -1191,14 +1228,15 @@ class LiveShareTests(ActionItemBase):
             self.assertEqual(response.status_code, 200, response.data)
         hbpr = self._call(self.hbpr, 'get', f'{API}shared-one-on-ones/{meeting.pk}/')
         pm = self._call(self.pm, 'get', f'{API}pm/records/meeting/{meeting.pk}/')
-        self.assertEqual(hbpr.data['minutes'], pm.data['shared_summary'])
+        self.assertEqual(hbpr.data['summary'], pm.data['shared_summary'])
         self.assertIn('for PM/HBPR', pm.data['shared_summary'])
         self.assertNotIn('PM/HBPR', text)
         texts = template_texts('one_on_one')
         for response in (hbpr, pm, self._call(self.employee, 'get', f'{API}my-records/')):
             self.assertIn('Too many calls', response.content.decode())
-            for word in (texts['sections'][0]['hint'], texts['guide']['core'][0], 'SECRET-MARK', 'escalat', 'TYPED', 'published_minutes'):
+            for word in (texts['sections'][0]['hint'], texts['guide']['core'][0], 'SECRET-MARK', 'TYPED', 'published_minutes'):
                 self.assertNotIn(word, response.content.decode())
+        self.assertNotIn('escalat', self._call(self.employee, 'get', f'{API}my-records/').content.decode())
 
     def test_the_readers_of_a_squad_meeting(self):
         meeting = self._on(8, 'team_meeting')

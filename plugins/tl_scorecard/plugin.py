@@ -75,6 +75,12 @@ class TlScorecardPlugin(BasePlugin):
                     "layout": "app",
                 },
                 {
+                    # The wording of the meeting templates. The API is for admins only.
+                    "path": "/admin/meeting-templates",
+                    "component": "MeetingTemplatesPage",
+                    "layout": "admin",
+                },
+                {
                     "path": "/tl-scorecard/visualize",
                     "component": "TLScorecardVisualizationPage",
                     "layout": "app",
@@ -113,6 +119,10 @@ class TlScorecardPlugin(BasePlugin):
                     "component": "MyRecordsSidebarLink",
                     "section": "core",
                     "self_service": True,
+                },
+                {
+                    "slot": "admin-sidebar-nav-system",
+                    "component": "MeetingTemplatesSidebarItem",
                 },
             ],
         })

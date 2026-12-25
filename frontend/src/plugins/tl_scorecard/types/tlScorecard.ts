@@ -1,3 +1,4 @@
+import type { SharedMinutes } from "@/types/meetingMinutes";
 import type { HbprCadence, HbprCadenceStatus } from "@/types/hbprAssignment";
 
 export interface LeaveSla {
@@ -234,7 +235,10 @@ export interface SharedOneOnOne {
   occurred_on: string;
   line_manager_name: string;
   employee_name: string;
-  minutes: string;
+  /** The minutes as text. */
+  summary: string;
+  /** The same in parts; null for a meeting logged with the old form. */
+  minutes: SharedMinutes | null;
 }
 
 /** Weekly check-in logged against an idle flag (`status_updates` on the serializer). */

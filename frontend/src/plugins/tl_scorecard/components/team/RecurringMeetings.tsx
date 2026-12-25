@@ -1,64 +1,43 @@
 import React, { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarClock, NotebookPen, Pencil, Plus, SkipForward, Trash2 } from "lucide-react";
+import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { touchTarget } from "@/components/ui/controlSurface";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
+import { refreshScorecard } from "../../hooks/refreshScorecard";
+import { useMeetingPlans } from "../../hooks/useMeetingPlans";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { MeetingPlan } from "../../types/tlScorecard";
 import { SectionBand, SCORECARD_CARD_CLASS } from "../scorecard/primitives";
-import { LogMeetingDialog } from "../LogMeetingDialog";
 import { errorMessage } from "../records/errorMessage";
-import { SkipOneOnOneDialog } from "./SkipOneOnOneDialog";
 import { RecurringMeetingPlanDialog } from "./RecurringMeetingPlanDialog";
 import {
   MEETING_PLAN_STATUS_LABEL,
   MEETING_PLAN_STATUS_TONE,
-  canSkipMeetingPlan,
   meetingPlanKindLabel,
-  meetingPlanLogDate,
   meetingPlanMovedNote,
 } from "./meetingPlanMeta";
 
-interface RecurringMeetingsProps {
-  /** The owner's authoring surface only; an HBPR viewing someone else never gets it. */
-  canManage?: boolean;
-  /** Beside a list of what is due, which already has its own log and skip. */
-  scheduleOnly?: boolean;
-}
-
 /**
- * The Line Manager's recurring squad and Manager meetings: next slot, log, skip,
- * edit the schedule or remove it. A plan only schedules; nothing is logged for them.
+ * The Line Manager's recurring squad and Manager meetings: change or remove the schedule. Holding,
+ * logging and skipping are in the list of what is due (`DueMeetings`).
  */
-export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({
-  canManage = true,
-  scheduleOnly = false,
-}) => {
+export const RecurringMeetings: React.FC = () => {
   const queryClient = useQueryClient();
   const [planDialog, setPlanDialog] = useState<{ plan: MeetingPlan | null } | null>(null);
-  const [skipFor, setSkipFor] = useState<MeetingPlan | null>(null);
   const [removeFor, setRemoveFor] = useState<MeetingPlan | null>(null);
-  const [logFor, setLogFor] = useState<MeetingPlan | null>(null);
 
-  const plansQuery = useQuery({
-    queryKey: ["tl-scorecard", "meeting-plans"],
-    queryFn: async () => (await tlScorecardService.listMeetingPlans()).data,
-    enabled: canManage,
-  });
+  const plansQuery = useMeetingPlans();
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "meeting-plans"] });
-    void queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "records"] });
-    void queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "scorecard"] });
-  };
+  const refresh = () => refreshScorecard(queryClient, "meeting-plans", "records", "scorecard");
   const notifyError = (error: unknown) => toast.error(errorMessage(error));
 
   const saveMutation = useMutation({
@@ -78,28 +57,6 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({
     },
     onError: notifyError,
   });
-  const skipMutation = useMutation({
-    mutationFn: ({ id, reason, allDue }: { id: number; reason: string; allDue: boolean }) =>
-      allDue
-        ? tlScorecardService.skipMeetingPlan(id, reason, true)
-        : tlScorecardService.skipMeetingPlan(id, reason),
-    onSuccess: () => {
-      toast.success("Meeting skipped");
-      refresh();
-    },
-    onError: notifyError,
-  });
-  const logMutation = useMutation({
-    mutationFn: tlScorecardService.createMeeting,
-    onSuccess: () => {
-      toast.success("Meeting logged");
-      refresh();
-    },
-    onError: notifyError,
-  });
-
-  if (!canManage) return null;
-
   const plans = plansQuery.data ?? [];
 
   const addButton = (
@@ -107,6 +64,7 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({
       type="button"
       variant="outline"
       size="control-xs"
+      className={touchTarget}
       onClick={() => setPlanDialog({ plan: null })}
     >
       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -189,39 +147,12 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({
                 {moved && <p className="text-muted-foreground text-xs">{moved}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                {!inactive && !scheduleOnly && (
-                  <>
-                    <Button
-                      type="button"
-                      variant={
-                        plan.status === "due" || plan.status === "overdue" ? "default" : "outline"
-                      }
-                      size="control-xs"
-                      aria-label={`Log ${meetingPlanKindLabel(plan).toLowerCase()} with ${plan.with_name}`}
-                      onClick={() => setLogFor(plan)}
-                    >
-                      <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
-                      Log
-                    </Button>
-                    {canSkipMeetingPlan(plan) && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="control-xs"
-                        aria-label={`Skip ${meetingPlanKindLabel(plan).toLowerCase()} with ${plan.with_name}`}
-                        onClick={() => setSkipFor(plan)}
-                      >
-                        <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-                        Skip
-                      </Button>
-                    )}
-                  </>
-                )}
                 {!inactive && (
                   <Button
                     type="button"
                     variant="outline"
                     size="control-xs"
+                    className={touchTarget}
                     aria-label={`Edit ${meetingPlanKindLabel(plan).toLowerCase()} with ${plan.with_name}`}
                     onClick={() => setPlanDialog({ plan })}
                   >
@@ -233,6 +164,7 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({
                   type="button"
                   variant="outline"
                   size="control-xs"
+                  className={touchTarget}
                   aria-label={`Remove ${meetingPlanKindLabel(plan).toLowerCase()} with ${plan.with_name}`}
                   onClick={() => setRemoveFor(plan)}
                 >
@@ -264,39 +196,6 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({
           plans={plans}
           onSave={async (data) => {
             await saveMutation.mutateAsync(data);
-          }}
-        />
-      )}
-      {skipFor && (
-        <SkipOneOnOneDialog
-          open
-          onOpenChange={(open) => !open && setSkipFor(null)}
-          employeeName={skipFor.with_name}
-          dueOn={skipFor.next_due_on ?? ""}
-          overdue={skipFor.status === "overdue"}
-          allDueLabel="Skip every overdue one"
-          title="Skip this meeting"
-          description={`${skipFor.with_name}, due ${formatDateDDMMYYYY(skipFor.next_due_on)}. A skipped meeting moves the schedule on but does not count as held.`}
-          submitLabel="Skip meeting"
-          reasonPlaceholder="Why this meeting will not happen..."
-          onSkip={async (reason, allDue) => {
-            await skipMutation.mutateAsync({ id: skipFor.id, reason, allDue });
-          }}
-        />
-      )}
-      {logFor && (
-        <LogMeetingDialog
-          open
-          onOpenChange={(open) => !open && setLogFor(null)}
-          prefill={{
-            meetingType: logFor.meeting_type,
-            counterparty:
-              logFor.meeting_type === "tl_sync" ? (logFor.counterparty ?? undefined) : undefined,
-            team: logFor.meeting_type === "team_meeting" ? (logFor.team ?? undefined) : undefined,
-            occurredOn: meetingPlanLogDate(logFor),
-          }}
-          onCreate={async (data) => {
-            await logMutation.mutateAsync(data);
           }}
         />
       )}

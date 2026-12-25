@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import { Button } from "@/components/ui/button";
+import { touchTarget } from "@/components/ui/controlSurface";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
 import { valueText } from "./meetingMeta";
@@ -52,7 +53,7 @@ export const ConflictNotice: React.FC<ConflictNoticeProps> = ({
                   type="button"
                   variant="outline"
                   size="control-sm"
-                  className="pointer-coarse:min-h-11"
+                  className={touchTarget}
                   aria-label={`${action}: ${labelOf(field)}`}
                   onClick={() => onResolve(field, choice)}
                 >

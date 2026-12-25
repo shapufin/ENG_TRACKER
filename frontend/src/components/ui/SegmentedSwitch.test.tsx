@@ -3,6 +3,22 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { SegmentedSwitch } from "./SegmentedSwitch";
 
 describe("SegmentedSwitch", () => {
+  it("looks disabled when a fieldset disables it, like a Chip", () => {
+    render(
+      <fieldset disabled>
+        <SegmentedSwitch
+          ariaLabel="Grouping"
+          value="a"
+          onChange={vi.fn()}
+          options={[{ value: "a", label: "Alpha" }]}
+        />
+      </fieldset>
+    );
+    const alpha = screen.getByRole("button", { name: "Alpha" });
+    expect(alpha).toBeDisabled();
+    expect(alpha).toHaveClass("disabled:cursor-not-allowed", "disabled:opacity-50");
+  });
+
   it("renders group label, marks active option with aria-pressed, and calls onChange", () => {
     const onChange = vi.fn();
     render(

@@ -8,7 +8,7 @@ from apps.users.models import Team
 
 from .meeting_actions import items_for
 from .meeting_minutes import build_minutes
-from .meeting_template import template_texts
+from .meeting_template import texts_of
 from .models import (
     FREQUENCY_CHOICES,
     Meeting,
@@ -18,6 +18,7 @@ from .models import (
     OneOnOneDetail,
     TeamMeetingDetail,
 )
+from .names import display_name
 
 User = get_user_model()
 
@@ -28,6 +29,17 @@ class StartMeetingSerializer(serializers.Serializer):
     team = serializers.PrimaryKeyRelatedField(queryset=Team.objects.all(), allow_null=True, default=None)
     started_at = serializers.DateTimeField(allow_null=True, default=None)
     frequency = serializers.ChoiceField(choices=FREQUENCY_CHOICES, allow_blank=True, default='')
+
+
+class StartTeamSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+
+
+class StartOptionsSerializer(serializers.Serializer):
+    teams = StartTeamSerializer(many=True, help_text='The squads the caller may hold a meeting with.')
+    final_months = serializers.ListField(
+        child=serializers.DateField(), help_text='First days; a meeting entered there can never be deleted.')
 
 
 class OneOnOneDetailSerializer(serializers.ModelSerializer):
@@ -51,7 +63,7 @@ class LiveAttendeeSerializer(serializers.ModelSerializer):
         fields = ['user', 'name', 'role', 'attended', 'absence_reason']
 
     def get_name(self, obj) -> str:
-        return obj.user.get_full_name() or obj.user.username
+        return display_name(obj.user)
 
 
 class ActionItemSerializer(serializers.ModelSerializer):
@@ -70,7 +82,7 @@ class ActionItemSerializer(serializers.ModelSerializer):
         return obj.opened_in.occurred_on if obj.opened_in else None
 
     def get_owner_name(self, obj) -> str | None:
-        return (obj.owner.get_full_name() or obj.owner.username) if obj.owner else None
+        return display_name(obj.owner)
 
 
 class LiveMeetingSerializer(serializers.ModelSerializer):
@@ -94,7 +106,7 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_template(self, obj) -> dict:
-        return template_texts(obj.meeting_type)
+        return texts_of(obj)
 
     def get_details(self, obj) -> dict:
         if obj.meeting_type == 'one_on_one':
@@ -126,7 +138,7 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         return {**build_minutes(obj), 'revision': None} != {**obj.published_minutes, 'revision': None}
 
 
-class _KnownFieldsSerializer(serializers.Serializer):
+class KnownFieldsSerializer(serializers.Serializer):
     """Refuses a field it does not know: typed text must never be dropped in silence."""
 
     def to_internal_value(self, data):
@@ -145,7 +157,7 @@ class AttendanceInputSerializer(serializers.Serializer):
         choices=MeetingAttendee.ABSENCE_REASON_CHOICES, allow_blank=True, required=False)
 
 
-class UpdateMeetingSerializer(_KnownFieldsSerializer):
+class UpdateMeetingSerializer(KnownFieldsSerializer):
     """``revision`` plus only what changed. Sections and details are checked per meeting type."""
     revision = serializers.IntegerField(min_value=0)
     sections = serializers.JSONField(required=False)
@@ -171,7 +183,7 @@ class ConfidentialSerializer(serializers.ModelSerializer):
         read_only_fields = ['revision']
 
 
-class UpdateConfidentialSerializer(_KnownFieldsSerializer, ConfidentialSerializer):
+class UpdateConfidentialSerializer(KnownFieldsSerializer, ConfidentialSerializer):
     revision = serializers.IntegerField(min_value=0)
 
     class Meta(ConfidentialSerializer.Meta):
@@ -189,7 +201,7 @@ class StaleConfidentialSerializer(serializers.Serializer):
     current = ConfidentialSerializer()
 
 
-class _ActionItemFields(_KnownFieldsSerializer):
+class _ActionItemFields(KnownFieldsSerializer):
     text = serializers.CharField(max_length=500)
     owner = serializers.IntegerField(allow_null=True, required=False)
     due_date = serializers.DateField(allow_null=True, required=False)
@@ -207,13 +219,13 @@ class UpdateActionItemSerializer(_ActionItemFields):
     revision = serializers.IntegerField(min_value=0)
 
 
-class CloseActionItemSerializer(_KnownFieldsSerializer):
+class CloseActionItemSerializer(KnownFieldsSerializer):
     revision = serializers.IntegerField(min_value=0)
     # Must be sent; null closes it outside a meeting, for a person or squad that is gone.
     meeting = serializers.IntegerField(allow_null=True)
 
 
-class RevisionSerializer(_KnownFieldsSerializer):
+class RevisionSerializer(KnownFieldsSerializer):
     revision = serializers.IntegerField(min_value=0)
 
 
@@ -224,6 +236,11 @@ class StaleActionItemSerializer(serializers.Serializer):
 
 class ShareMeetingSerializer(serializers.Serializer):
     revision = serializers.IntegerField(min_value=0)
+
+
+class SharedMinutesSerializer(serializers.Serializer):
+    summary = serializers.CharField(help_text='The shared minutes as text; empty before the first share.')
+    minutes = serializers.DictField(allow_null=True, help_text='The same in parts, ready to show.')
 
 
 class DiscardPreviewSerializer(serializers.Serializer):

@@ -6,9 +6,14 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.reports.export_registry import ExportKindSpec, register_export_kind
+from apps.users.services.pm_scope import is_pm
 from core.mixins.permissions import is_hbpr_only
 from core.utils.timezone_local import business_today
 
+from .meeting_access import minutes_audience
+from .meeting_minutes import shared_view
+from .models import Meeting
+from .names import display_name
 from .report_kpis import kpi_rows, reviews_target
 from .viewsets.evidence import HbprGovernanceEvidenceViewSet
 from .viewsets.scorecard import TLScorecardViewSet, scorecard_report_filename
@@ -30,6 +35,10 @@ class _VisualParams(_LeaderParams):
 class _EvidenceParams(serializers.Serializer):
     assignment = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     year = serializers.IntegerField(min_value=1, max_value=9999)
+
+
+class _MinutesParams(serializers.Serializer):
+    meeting = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
 
 
 def _validate(serializer_class, params):
@@ -81,10 +90,27 @@ def _check_evidence(user, params):
     return True
 
 
+def _minutes(user, params):
+    """The meeting and the version ``user`` reads on their own page; both None without access."""
+    meeting = Meeting.objects.filter(pk=params['meeting']).first()
+    audience = meeting and minutes_audience(user, meeting)
+    if not audience:
+        return None, None
+    # The pages of the author and the HBPR also ask for the plugin right; My Records and the PM's do not.
+    if meeting.organizer_id == user.pk or (audience == 'partner' and not is_pm(user)):
+        view = _view(TLScorecardViewSet, user, params)
+        view.check_plugin_permission(view.plugin_name, 'view')
+    return meeting, audience
+
+
+def _check_minutes(user, params):
+    return _minutes(user, params)[0] is not None
+
+
 def _metadata(user, subject, period):
     return {
         'subject': subject, 'period': period, 'generated_at': timezone.now().isoformat(),
-        'viewer': user.get_full_name() or user.username,
+        'viewer': display_name(user),
     }
 
 
@@ -101,7 +127,7 @@ def _report_payload(user, params):
             point.pop('leave', None)
             point.pop('overtime', None)
     return {
-        **_metadata(user, leader.get_full_name() or leader.username, data.pop('period_label')),
+        **_metadata(user, display_name(leader), data.pop('period_label')),
         **data,
         'review_targets': _review_targets(data['trend']),
     }
@@ -118,7 +144,7 @@ def _visual_payload(user, params):
     points = view._trend_data(view.request, leader, 6, month)
     period = ' – '.join(date.fromisoformat(point['month']).strftime('%b %Y') for point in (points[0], points[-1]))
     return {
-        **_metadata(user, leader.get_full_name() or leader.username, period),
+        **_metadata(user, display_name(leader), period),
         'scorecard': points[-1], 'trend': points,
         'review_targets': _review_targets(points),
         'epr': view._epr_progress_data(leader, params['year']),
@@ -130,6 +156,26 @@ def _evidence_payload(user, params):
     assignment = view._pack_assignment(user, params['assignment'])
     pack = view._pack_data(assignment, params['year'])
     return {**_metadata(user, pack['assignment']['albanian_tl_name'], str(pack['year'])), 'pack': pack}
+
+
+def _open_minutes(user, params):
+    """``_minutes`` after the check; access may have ended in between."""
+    meeting, audience = _minutes(user, params)
+    if meeting is None:
+        raise PermissionDenied()
+    return meeting, audience
+
+
+def _minutes_payload(user, params):
+    meeting, audience = _open_minutes(user, params)
+    minutes = shared_view(meeting, audience)
+    names = minutes['header']
+    subject = names.get('employee') or names.get('team') or ''
+    return {**_metadata(user, subject, minutes['date']), 'minutes': minutes}
+
+
+def _minutes_filename(user, params):
+    return f'meeting-minutes-{_open_minutes(user, params)[0].occurred_on}.pdf'
 
 
 def _report_filename(user, params):
@@ -146,6 +192,8 @@ def register():
         ('evidence', 'tl-scorecard-evidence', 'Year-end Evidence Pack', _EvidenceParams,
          _check_evidence, _evidence_payload,
          lambda user, params: f'tl-scorecard-evidence-{params["assignment"]}-{params["year"]}.pdf'),
+        ('meeting', 'meeting-minutes', 'Meeting Minutes', _MinutesParams,
+         _check_minutes, _minutes_payload, _minutes_filename),
     ):
         register_export_kind(ExportKindSpec(
             kind=f'tl_scorecard.{name}', route=route, plugin='tl_scorecard',

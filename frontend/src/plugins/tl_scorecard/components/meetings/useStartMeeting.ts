@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { refreshAfterMeeting } from "../../hooks/refreshScorecard";
 import { meetingsService } from "../../services/meetingsService";
 import type { StartMeetingPayload } from "../../types/meetings";
 import { errorMessage } from "../records/errorMessage";
@@ -15,8 +16,7 @@ export function useStartMeeting() {
     onSuccess: (meeting) => {
       client.setQueryData(meetingKey(meeting.id), meeting);
       // It counts as held at once, so the schedules move on.
-      for (const key of ["records", "scorecard", "team-members", "meeting-plans"])
-        void client.invalidateQueries({ queryKey: ["tl-scorecard", key] });
+      refreshAfterMeeting(client);
       void navigate(meetingPath(meeting.id));
     },
     onError: (error) => toast.error(errorMessage(error)),

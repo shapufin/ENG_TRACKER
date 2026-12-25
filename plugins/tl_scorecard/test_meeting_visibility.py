@@ -567,7 +567,7 @@ class HbprSharedOneOnOnesApiTests(MeetingReadersBase):
         self._meeting()  # held, given to the employee, not shared with the HBPR
         expected = {
             'id': self.meeting.pk, 'occurred_on': DATES['one_on_one'], 'line_manager_name': 'mv_lm',
-            'employee_name': 'mv_employee', 'minutes': marker('one_on_one', 'S'),
+            'employee_name': 'mv_employee', 'summary': marker('one_on_one', 'S'), 'minutes': None,
         }
         listing = self._get(self.hbpr, self.URL)
         self.assertEqual(listing.status_code, 200)

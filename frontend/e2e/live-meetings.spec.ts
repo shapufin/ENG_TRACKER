@@ -1,6 +1,6 @@
 /**
- * Template meetings, clicked as the Line Manager who holds them, then read as the employee and the
- * Project Manager. Each run enters meetings on free past days, so it can be repeated on one database.
+ * Template meetings, clicked as the Line Manager who holds them, then read as the employee, the
+ * HBPR and the Project Manager; their copy and PDF; the wording an admin publishes. Each run enters meetings on free past days, so it can be repeated on one database.
  *
  * SHOTS=<folder> also saves a picture of every screen.
  */
@@ -17,6 +17,9 @@ import { E2E_CREDENTIALS, fetchApiToken, loginAsUser } from "./helpers";
 const API = "http://127.0.0.1:8000/api/plugins/tl_scorecard";
 const LM = E2E_CREDENTIALS.albanianTeamLeader;
 const EMPLOYEE = E2E_CREDENTIALS.employeeC;
+const HBPR = E2E_CREDENTIALS.hbpr;
+const ADMIN = E2E_CREDENTIALS.admin;
+const MANAGER = E2E_CREDENTIALS.teamLeader;
 const PM = { username: "e2e_pm", password: LM.password };
 const SHOTS = process.env.SHOTS;
 
@@ -46,6 +49,11 @@ for (const scheme of ["light", "dark"] as const) {
         if (!expected.test(message.text())) errors.push(`${url} ${message.text()}`);
       });
       page.on("pageerror", (error) => errors.push(error.message));
+      // The first words of a server error say more than "500".
+      page.on("response", async (response) => {
+        if (response.status() >= 500)
+          errors.push((await response.text().catch(() => "")).slice(0, 300));
+      });
       const { id } = await loginAsUser(page, who);
       // A new tab has its own session storage, so it would show the two-factor prompt again.
       await context.addInitScript(
@@ -61,7 +69,9 @@ for (const scheme of ["light", "dark"] as const) {
                 /auto|scroll/.test(getComputedStyle(el).overflowX) ||
                 el === document.documentElement
             )
-            .filter((el) => !el.matches("[role=tablist], textarea, table, [data-scroll-x]"))
+            .filter(
+              (el) => !el.matches("[role=tablist], .no-scrollbar, textarea, table, [data-scroll-x]")
+            )
             .map((el) => `${el.tagName}.${String(el.className).slice(0, 80)}`)
         );
         expect(wide, `${name} scrolls sideways`).toEqual([]);
@@ -74,14 +84,19 @@ for (const scheme of ["light", "dark"] as const) {
     /** Enters a past meeting on a free day and waits for its page. */
     const enterPast = async (page: Page, family: "1:1" | "Squad") => {
       const token = await fetchApiToken(LM);
-      const taken = await (
-        await page.request.get(`${API}/meetings/?page_size=200`, {
+      const days = new Set<string>();
+      // Page by page: a day that is taken would open its meeting, already filled in.
+      for (let url: string | null = `${API}/meetings/`; url; ) {
+        const answer = await page.request.get(url, {
           headers: { Authorization: `Bearer ${token}` },
-        })
-      ).json();
-      const days = new Set(
-        (taken.results ?? taken).map((row: { occurred_on: string }) => row.occurred_on)
-      );
+        });
+        const body = (await answer.json()) as {
+          results: { occurred_on: string }[];
+          next: string | null;
+        };
+        for (const row of body.results) days.add(row.occurred_on);
+        url = body.next;
+      }
       const day = new Date();
       do day.setDate(day.getDate() - 1);
       while (days.has(day.toISOString().slice(0, 10)));
@@ -117,6 +132,16 @@ for (const scheme of ["light", "dark"] as const) {
         .filter({ has: page.locator("h1") })
         .boundingBox();
       expect(box!.height).toBeLessThan(120);
+    };
+    /** On a phone the bar goes when there is nothing left to share. */
+    const isShared = async ({ page, phone }: { page: Page; phone: boolean }) => {
+      await expect(
+        page.getByText("Shared on time").or(page.getByText("Shared late"))
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Shared", exact: true })).toHaveCount(
+        phone ? 0 : 1
+      );
+      await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     };
     const saved = (page: Page) =>
       expect(page.locator("header").getByText(/^Saved \d/)).toBeVisible({ timeout: 10_000 });
@@ -188,13 +213,15 @@ for (const scheme of ["light", "dark"] as const) {
         .getByRole("dialog")
         .getByRole("button", { name: /^Share with/ })
         .click();
-      await expect(page.getByRole("button", { name: "Shared", exact: true })).toBeVisible();
+      await isShared(lm);
 
       const employee = await signIn(browser, info, EMPLOYEE);
       await employee.page.goto("/my-records");
       await employee.page.getByRole("tab", { name: "1-on-1 feedback" }).click();
-      const minutes = employee.page.locator("li").filter({ hasText: `${mark} first point` });
-      await expect(minutes).toContainText("Workload pulse: 4/5 (5 = too much)");
+      const minutes = employee.page
+        .locator("li:has(time)")
+        .filter({ hasText: `${mark} first point` });
+      await expect(minutes).toContainText(/Workload pulse\s*4\/5 \(5 = too much\)/);
       await expect(minutes).not.toContainText(/idle|allocation|PM\/HBPR|SECRET/i);
       await minutes.scrollIntoViewIfNeeded();
       await employee.look("employee-minutes");
@@ -217,8 +244,8 @@ for (const scheme of ["light", "dark"] as const) {
       await pm.page.getByRole("button", { name: /^View/ }).locator("visible=true").first().click();
       // The PM reads what the employee does not: the allocation and what is escalated.
       const read = pm.page.getByRole("dialog");
-      await expect(read).toContainText("Allocation: IDLE risk");
-      await expect(read).toContainText("for PM/HBPR");
+      await expect(read).toContainText(/Allocation\s*IDLE risk/);
+      await expect(read).toContainText("For PM/HBPR");
       await expect(read).not.toContainText("SECRET");
       await pm.look("pm-records");
 
@@ -324,7 +351,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("button", { name: "Share with Project Manager" })).toBeDisabled();
       await page.getByRole("button", { name: "Share with squad" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Share with squad" }).click();
-      await expect(page.getByRole("button", { name: "Shared", exact: true })).toBeVisible();
+      await isShared(lm);
       expect((await pmRows())[0].shared_summary).toBeNull();
       await page.getByRole("button", { name: "Share with Project Manager" }).click();
       await expect(
@@ -341,7 +368,9 @@ for (const scheme of ["light", "dark"] as const) {
       const employee = await signIn(browser, info, EMPLOYEE);
       await employee.page.goto("/my-records");
       await employee.page.getByRole("tab", { name: "Squad meetings" }).click();
-      const minutes = employee.page.locator("li").filter({ hasText: `${mark} migration` });
+      const minutes = employee.page
+        .locator("li:has(time)")
+        .filter({ hasText: `${mark} migration` });
       await expect(minutes).toContainText("Lesson A");
       await expect(minutes).not.toContainText(/Runbook B|PM\/HBPR|note/);
       await employee.look("employee-squad");
@@ -429,6 +458,12 @@ for (const scheme of ["light", "dark"] as const) {
         .getByRole("button", { name: /^Delete action/ })
         .last()
         .click();
+      const sure = page.getByRole("dialog", { name: "Delete this action?" });
+      await expect(sure).toContainText("A typing mistake");
+      await look("delete-action");
+      await sure.getByRole("button", { name: "Delete action" }).click();
+      await expect(sure).toHaveCount(0);
+      await expect(add).toBeFocused();
       await expect(item).toHaveValue("Goes with the meeting");
 
       await page.getByRole("button", { name: "More actions" }).click();
@@ -657,13 +692,232 @@ for (const scheme of ["light", "dark"] as const) {
       await page.unroute("**/action-items/");
       await page.getByRole("button", { name: /^Share with (?!Project|HBPR)/ }).click();
       await dialog.getByRole("button", { name: /^Share with/ }).click();
-      await expect(page.getByRole("button", { name: "Shared", exact: true })).toBeVisible();
+      await isShared(lm);
       await expect(page.getByRole("textbox", { name: /^Action \d+$/ }).last()).toHaveValue(
         `${mark} action`
       );
       expect(shared).toHaveLength(1);
       expect(lm.errors).toEqual([]);
       await lm.context.close();
+    });
+
+    test("copy and PDF hold the shared version, for each reader", async ({ browser }, info) => {
+      test.setTimeout(180_000);
+      const mark = `P${Date.now()}`;
+      const lm = await signIn(browser, info, LM);
+      const { page, look, context } = lm;
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      const { id, date } = await enterPast(page, "1:1");
+      const menu = async (item: string) => {
+        await page.getByRole("button", { name: "More actions" }).click();
+        return page.getByRole("menuitem", { name: item });
+      };
+      await expect(await menu("Copy minutes")).toBeDisabled();
+      await expect(page.getByRole("menuitem", { name: "Download PDF" })).toBeDisabled();
+      await expect(page.getByText(/^Share the minutes first/)).toBeVisible();
+      await look("copy-before-share");
+      await page.keyboard.press("Escape");
+
+      // Long enough for a second page.
+      const lines = (name: string) =>
+        Array.from(
+          { length: 12 },
+          (_, i) => `${mark} ${name} ${i + 1} ${"long words ".repeat(38)}`
+        );
+      await page.getByRole("button", { name: "IDLE risk" }).click();
+      for (const name of [/^Workload, Standby/, /^Blockers/, /^Two-Way/]) {
+        const box = page.getByRole("textbox", { name });
+        await box.fill(lines("point").join("\n"));
+        await box.press("Tab");
+      }
+      const secret = page.getByRole("textbox", { name: "Key signals" });
+      await secret.fill(`${mark} SECRET`);
+      await secret.press("Tab");
+      const add = page.getByRole("textbox", { name: "New action" });
+      await add.fill(`${mark} call the client`);
+      await add.press("Enter");
+      await saved(page);
+      await page.getByRole("button", { name: /^Share with (?!Project|HBPR)/ }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^Share with/ })
+        .click();
+      await isShared(lm);
+      const growth = page.getByRole("textbox", { name: /^Two-Way/ });
+      await growth.fill(`${mark} NOT SHARED`);
+      await growth.press("Tab");
+      await expect(page.getByText(/^Changed since you shared it/)).toBeVisible();
+
+      await (await menu("Copy minutes")).click();
+      await expect(page.getByText("Minutes copied")).toBeVisible();
+      const [html, plain] = await page.evaluate(async () => {
+        const [item] = await navigator.clipboard.read();
+        return Promise.all(
+          ["text/html", "text/plain"].map(async (type) => (await item.getType(type)).text())
+        );
+      });
+      expect(html).toContain("<h3>");
+      for (const text of [html, plain]) {
+        expect(text).toContain(`${mark} point 1`);
+        expect(text).toContain(`${mark} call the client`);
+        expect(text).not.toMatch(/SECRET|NOT SHARED|IDLE/);
+      }
+
+      /** Clicks a download and keeps the file when pictures are wanted. */
+      const pdf = async (on: Page, click: () => Promise<void>, name: string) => {
+        const [download] = await Promise.all([
+          on.waitForEvent("download", { timeout: 60_000 }),
+          click(),
+        ]);
+        expect(download.suggestedFilename()).toMatch(/^meeting-minutes-.*\.pdf$/);
+        const file = `${SHOTS ?? info.outputDir}/${info.project.name}-${scheme}-${name}.pdf`;
+        await download.saveAs(file);
+      };
+      await look("shared-menu");
+      await pdf(page, async () => (await menu("Download PDF")).click(), "author");
+
+      const employee = await signIn(browser, info, EMPLOYEE);
+      await employee.page.goto("/my-records");
+      await employee.page.getByRole("tab", { name: "1-on-1 feedback" }).click();
+      const mine = employee.page
+        .locator("li")
+        .filter({ hasText: `${mark} point 1 ` })
+        .first();
+      await pdf(
+        employee.page,
+        () => mine.getByRole("button", { name: "Download PDF" }).click(),
+        "employee"
+      );
+
+      for (const role of ["Project Manager", "HBPR"]) {
+        await page.getByRole("button", { name: `Share with ${role}` }).click();
+        await expect(page.getByRole("button", { name: `Stop sharing with ${role}` })).toBeVisible();
+      }
+      const partners = [
+        { who: PM, name: "pm", path: `/pm/scorecard?tab=records&q=${mark}`, row: /^View/ },
+        {
+          who: HBPR,
+          name: "hbpr",
+          path: "/hbpr?view=shared",
+          row: new RegExp(`^View.*${date.split("-").reverse().join("/")}$`),
+        },
+      ];
+      const opened = [];
+      for (const { who, name, path, row } of partners) {
+        const reader = await signIn(browser, info, who, /403|404/);
+        await reader.page.goto(path);
+        await reader.page
+          .getByRole("button", { name: row })
+          .locator("visible=true")
+          .first()
+          .click();
+        const read = reader.page.getByRole("dialog");
+        await expect(read).toContainText(/Allocation\s*IDLE risk/);
+        await expect(read).toContainText(`${mark} point 1`);
+        await expect(read).not.toContainText(/SECRET|NOT SHARED|private/i);
+        await reader.look(`${name}-minutes`);
+        const button = read.getByRole("button", { name: "Download PDF" });
+        await pdf(reader.page, () => button.click(), name);
+        opened.push({ ...reader, button });
+      }
+      // Stopped while the window is still open: no more PDF, and gone after a reload.
+      for (const role of ["Project Manager", "HBPR"]) {
+        await page.getByRole("button", { name: `Stop sharing with ${role}` }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();
+        await expect(page.getByRole("button", { name: `Share with ${role}` })).toBeVisible();
+      }
+      for (const { page: reader, button } of opened) {
+        await button.click();
+        await expect(reader.getByText("PDF export failed")).toBeVisible();
+        await reader.reload();
+        await expect(reader.getByText(`${mark} point 1 `)).toHaveCount(0);
+      }
+      expect(id).toBeGreaterThan(0);
+      for (const { errors } of [lm, employee, ...opened]) expect(errors).toEqual([]);
+      for (const { context: open } of [lm, employee, ...opened]) await open.close();
+    });
+
+    test("an admin publishes new wording: only later meetings have it", async ({
+      browser,
+    }, info) => {
+      test.setTimeout(180_000);
+      const mark = `W${Date.now()}`;
+      const headers = { Authorization: `Bearer ${await fetchApiToken(ADMIN)}` };
+      const lm = await signIn(browser, info, LM);
+      await enterPast(lm.page, "1:1");
+      const before = lm.page.url();
+      const admin = await signIn(browser, info, ADMIN);
+      const { page, look } = admin;
+      try {
+        await page.goto("/admin");
+        if (admin.phone) await page.getByRole("button", { name: "Open menu" }).click();
+        await page
+          .getByRole("navigation", { name: "Admin navigation" })
+          .getByText("Meeting templates")
+          .click();
+        if (admin.phone) await page.getByRole("button", { name: "Close menu" }).click();
+        await page.waitForURL(/\/admin\/meeting-templates$/);
+        const heading = page.getByRole("textbox", { name: "Heading" }).first();
+        await expect(heading).toHaveValue(/^Workload, Standby/);
+        await look("templates");
+        await heading.fill("");
+        await expect(page.getByRole("alert")).toContainText("needs a heading");
+        await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+        await heading.fill(`${mark} load`);
+        await page.getByRole("textbox", { name: "Every month" }).fill(`${mark} question?`);
+        const preview = page.getByRole("region", { name: "Preview" });
+        await expect(preview).toContainText(`${mark} load`);
+        await expect(preview).toContainText(`${mark} question?`);
+        await preview.scrollIntoViewIfNeeded();
+        await look("templates-preview");
+        // Leaving with changes asks.
+        await page.evaluate(() => window.history.back());
+        const question = page.getByRole("dialog", { name: "Leave without saving?" });
+        await question.getByRole("button", { name: "Cancel" }).click();
+        await page.getByRole("button", { name: "Publish" }).click();
+        await look("templates-publish");
+        await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+        await expect(page.getByText(/^In use: version \d+/)).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+
+        await lm.page.reload();
+        await expect(lm.page.getByRole("textbox", { name: /^Workload, Standby/ })).toBeVisible();
+        await enterPast(lm.page, "1:1");
+        expect(lm.page.url()).not.toBe(before);
+        await expect(lm.page.getByRole("textbox", { name: `${mark} load` })).toBeVisible();
+        await lm.look("new-wording");
+
+        await page.getByRole("button", { name: "Restore the original" }).click();
+        await expect(heading).toHaveValue(/^Workload, Standby/);
+        await page.getByRole("button", { name: "Publish" }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+        await expect(page.getByRole("button", { name: "Restore the original" })).toBeDisabled();
+        await page.getByRole("button", { name: "Squad meeting" }).click();
+        await expect(page.getByRole("textbox", { name: "Heading" })).toHaveCount(4);
+        await look("templates-squad");
+      } finally {
+        // The other tests look for the original headings.
+        const rows = await (
+          await page.request.get(`${API}/meeting-templates/`, { headers })
+        ).json();
+        const [{ meeting_type, version, texts, original }] = rows;
+        if (JSON.stringify(texts) !== JSON.stringify(original))
+          await page.request.post(`${API}/meeting-templates/`, {
+            headers,
+            data: { meeting_type, version, ...original },
+          });
+      }
+      // HR has no such page and no such API.
+      const hrToken = await fetchApiToken(E2E_CREDENTIALS.hr);
+      const refused = await page.request.get(`${API}/meeting-templates/`, {
+        headers: { Authorization: `Bearer ${hrToken}` },
+      });
+      expect(refused.status()).toBe(403);
+      const hr = await signIn(browser, info, E2E_CREDENTIALS.hr, /403/);
+      await hr.page.goto("/admin/meeting-templates");
+      await expect(hr.page).not.toHaveURL(/meeting-templates/);
+      for (const { errors } of [lm, admin]) expect(errors).toEqual([]);
+      for (const { context } of [lm, admin, hr]) await context.close();
     });
 
     test("schedules: change each cadence, skip every overdue slot", async ({ browser }, info) => {
@@ -727,6 +981,244 @@ for (const scheme of ["light", "dark"] as const) {
       await page.request.delete(`${API}/meeting-plans/${id}/`, { headers });
       expect(lm.errors).toEqual([]);
       await lm.context.close();
+    });
+
+    test("keyboard, a refused field, a final month and a closed year", async ({
+      browser,
+    }, info) => {
+      const lm = await signIn(browser, info, LM, /status of (400|409)/);
+      const { page, look } = lm;
+
+      // A final month is said before the meeting exists; the answer names one here.
+      const month = "2026-11-01";
+      await page.route("**/live-meetings/start-options/", async (route) => {
+        const answer = await route.fetch();
+        await route.fulfill({
+          response: answer,
+          json: { ...(await answer.json()), final_months: [month] },
+        });
+      });
+      await page.goto("/tl-scorecard?tab=meetings");
+      await page.getByRole("button", { name: "Enter a past meeting" }).click();
+      const start = page.getByRole("dialog");
+      await start.locator("#start-date").fill("2026-12-01");
+      await expect(start.getByText(/is final/)).toHaveCount(0);
+      await start.locator("#start-date").fill("2026-11-30");
+      await expect(start.getByRole("status")).toContainText(
+        "The scorecard of November 2026 is final"
+      );
+      await look("start-final-month");
+      await page.keyboard.press("Escape");
+
+      const { id } = await enterPast(page, "Squad");
+      // The keyboard stays in the attendance when "Mark the rest present" and "Add" go away.
+      const people = page.getByRole("group", { name: "Attendance", exact: true });
+      const rest = page.getByRole("button", { name: "Mark the rest present" });
+      await rest.focus();
+      await page.keyboard.press("Enter");
+      await expect(rest).toHaveCount(0);
+      await expect(people.getByRole("button", { name: /: present$/ }).first()).toBeFocused();
+      await people.getByRole("button", { name: /^Add Project Manager/ }).focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        people.getByRole("button", { name: /\(Project Manager\): present/ })
+      ).toBeFocused();
+      await look("attendance-focus");
+
+      // Close and Reopen are one place; a refused delete gives the keyboard back.
+      await page.route("**/action-items/*/", (route) =>
+        route.request().method() === "DELETE"
+          ? route.fulfill({ status: 409, json: { detail: "Close the item instead." } })
+          : route.fallback()
+      );
+      const add = page.getByRole("textbox", { name: "New action" });
+      await add.fill("For the keyboard");
+      await add.press("Enter");
+      const item = page.getByRole("textbox", { name: /^Action \d+$/ }).last();
+      await expect(item).toHaveValue("For the keyboard");
+      const close = await closeName(item);
+      await page.getByRole("button", { name: close, exact: true }).focus();
+      await page.keyboard.press("Enter");
+      const reopen = page.getByRole("button", {
+        name: close.replace("Close", "Reopen"),
+        exact: true,
+      });
+      await expect(reopen).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: close, exact: true })).toBeFocused();
+      const remove = page.getByRole("button", {
+        name: close.replace("Close", "Delete"),
+        exact: true,
+      });
+      await remove.focus();
+      await page.keyboard.press("Enter");
+      const sure = page.getByRole("dialog", { name: "Delete this action?" });
+      await page.keyboard.press("Escape");
+      await expect(sure).toHaveCount(0);
+      await expect(remove).toBeFocused();
+      await page.keyboard.press("Enter");
+      await sure.getByRole("button", { name: "Delete action" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("li").getByRole("alert")).toHaveText("Close the item instead.");
+      await expect(remove).toBeFocused();
+
+      // The other two dialogs give the keyboard back as well.
+      const shareIt = page.getByRole("button", { name: "Share with squad" });
+      await shareIt.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(shareIt).toBeFocused();
+      const more = page.getByRole("button", { name: "More actions" });
+      await more.focus();
+      await page.keyboard.press("Enter");
+      await look("menu");
+      await page.getByRole("menuitem", { name: "Discard meeting" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.locator("[role=menu]")).toHaveCount(0); // it would take the Escape
+      await page.keyboard.press("Escape");
+      await expect(more).toBeFocused();
+
+      // Which field was refused, in the header and at the field.
+      const live = `**/live-meetings/${id}/`;
+      await page.route(live, (route) =>
+        route.request().method() === "PATCH" && route.request().postData()?.includes("REFUSE")
+          ? route.fulfill({ status: 400, json: { sections: ["This text is not allowed."] } })
+          : route.fallback()
+      );
+      const priorities = page.getByRole("textbox", { name: /^Priorities/ });
+      await priorities.fill("REFUSE this");
+      await priorities.press("Tab");
+      await expect(priorities).toHaveAttribute("aria-invalid", "true");
+      await expect(page.locator("header").getByRole("status").last()).toContainText(
+        /Not saved.*Priorities.*not allowed/
+      );
+      await toTop(page);
+      await look("refused-field");
+      if (lm.phone) await shortHeader(page);
+      await priorities.fill("Allowed");
+      await priorities.press("Tab");
+      await expect(priorities).not.toHaveAttribute("aria-invalid", "true");
+      await saved(page);
+
+      // The two topic buttons at 400% zoom.
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: 320, height: 700 });
+      const topics = page.getByRole("group", { name: "Topic", exact: true });
+      await topics.scrollIntoViewIfNeeded();
+      expect(await topics.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await look("topics-320");
+      await page.setViewportSize(size);
+
+      // A closed year is a page to read.
+      await page.unroute(live);
+      await page.route(live, async (route) => {
+        const answer = await route.fetch();
+        await route.fulfill({
+          response: answer,
+          json: {
+            ...(await answer.json()),
+            read_only: "2026 is closed, so its meetings are read-only.",
+          },
+        });
+      });
+      await page.reload();
+      await expect(page.getByText(/2026 is closed/)).toBeVisible();
+      await expect(priorities).toHaveValue("Allowed");
+      await expect(priorities).toHaveJSProperty("readOnly", true);
+      expect(await priorities.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+      const choice = topics.getByRole("button").first();
+      await expect(choice).toBeDisabled();
+      expect(await choice.evaluate((el) => getComputedStyle(el).opacity)).toBe("0.5");
+      await expect(add).toHaveCount(0);
+      await expect(page.getByText("Saves as you type")).toHaveCount(0);
+      await look("read-only");
+      expect(lm.errors).toEqual([]);
+      await lm.context.close();
+    });
+
+    test("the three kinds of meeting after the old forms, and an old record", async ({
+      browser,
+    }, info) => {
+      const mark = `K${Date.now()}`;
+      const headers = { Authorization: `Bearer ${await fetchApiToken(LM)}` };
+      const lm = await signIn(browser, info, LM);
+      const { page, look } = lm;
+      const shell = page.getByRole("dialog");
+
+      // 1:1, from the row of the person.
+      await page.goto("/tl-scorecard?tab=team");
+      await page
+        .getByRole("button", { name: /^Start 1-on-1 with/ })
+        .locator("visible=true")
+        .first()
+        .click();
+      await expect(shell.getByRole("combobox")).not.toContainText("Select a team member");
+      await look("start-from-team");
+      await shell.getByRole("button", { name: "Start meeting" }).click();
+      await page.waitForURL(/\/tl-scorecard\/meetings\/\d+$/);
+      // Squad, on a past date.
+      await enterPast(page, "Squad");
+      await expect(page.getByText(/^Squad meeting ·/)).toBeVisible();
+      // Manager, with the simple form.
+      await page.goto("/tl-scorecard?tab=records&kind=meetings");
+      await page.getByRole("button", { name: "Log meeting" }).click();
+      await page.getByRole("button", { name: "Log Manager meeting", exact: true }).click();
+      await expect(shell).toContainText("Log a Manager meeting");
+      await expect(shell.getByRole("combobox")).toHaveCount(1);
+      await shell.getByRole("combobox").click();
+      await page.getByRole("option").first().click();
+      await shell.getByLabel("Notes").fill(`${mark} sync`);
+      await look("log-manager");
+      await shell.getByRole("button", { name: "Log meeting" }).click();
+      await expect(shell).toHaveCount(0);
+
+      // An old 1:1 stays readable, editable and shareable.
+      const people = await (await page.request.get(`${API}/team-members/`, { headers })).json();
+      const old = await page.request.post(`${API}/meetings/`, {
+        headers,
+        data: {
+          meeting_type: "one_on_one",
+          counterparty: people[0].id,
+          occurred_on: "2026-10-06",
+          notes: `${mark} old notes`,
+        },
+      });
+      expect(old.status()).toBe(201);
+      await page.goto("/tl-scorecard?tab=records&kind=meetings&from=2026-10-06&to=2026-10-06");
+      await page
+        .getByRole("tabpanel")
+        .getByText(people[0].full_name, { exact: true })
+        .locator("visible=true")
+        .first()
+        .click();
+      await expect(shell).toContainText(/K\d+ old notes/);
+      await look("old-record");
+      const oldId = ((await old.json()) as { id: number }).id;
+      await page.keyboard.press("Escape");
+      const share = await page.request.post(`${API}/meetings/${oldId}/share/`, {
+        headers,
+        data: { summary: `${mark} old summary` },
+      });
+      expect(share.status()).toBe(200);
+      const employee = await signIn(browser, info, EMPLOYEE);
+      await employee.page.goto("/my-records");
+      await employee.page.getByRole("tab", { name: "1-on-1 feedback" }).click();
+      const row = employee.page.locator("li:has(time)").filter({ hasText: `${mark} old summary` });
+      await expect(row).toBeVisible();
+      await expect(row.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
+
+      // A Manager cannot start a template meeting, so the form still offers every kind.
+      const manager = await signIn(browser, info, MANAGER);
+      await manager.page.goto("/tl-scorecard?tab=meetings");
+      await expect(manager.page.getByRole("button", { name: "Start meeting" })).toHaveCount(0);
+      await manager.page.getByRole("button", { name: "Log meeting" }).click();
+      await expect(
+        manager.page.getByRole("dialog", { name: "Log a meeting" }).locator("#meeting-type")
+      ).toBeVisible();
+      for (const { errors } of [lm, employee, manager]) expect(errors).toEqual([]);
+      for (const { context } of [lm, employee, manager]) await context.close();
     });
   });
 }

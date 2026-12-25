@@ -20,6 +20,7 @@ from core.utils.sheet_titles import safe_sheet_title
 from .readiness import plugin_available
 
 CELL_LIMIT = 32000  # Excel refuses a cell above 32767 characters
+CONTINUED = ', continued'
 
 
 def scorecard_available() -> bool:
@@ -187,9 +188,12 @@ def _record_rows(year: int, leader_id=None) -> list[list]:
                      obj.status, obj.shared_notes[:CELL_LIMIT], ''])
     for obj in authored(Meeting.objects.filter(occurred_on__year=year, is_deleted=False),
                         'organizer_id').select_related('organizer', 'counterparty', 'team'):
-        rows.append([f'Meeting ({obj.get_meeting_type_display()})', _name(obj.organizer),
-                     _name(obj.counterparty), obj.occurred_on.isoformat(), '',
-                     obj.shared_summary[:CELL_LIMIT], obj.team.name if obj.team else ''])
+        kind = f'Meeting ({obj.get_meeting_type_display()})'
+        # The purge deletes the original, so what one cell cannot hold goes on in the next row.
+        for start in range(0, max(len(obj.shared_summary), 1), CELL_LIMIT):
+            rows.append([kind + (CONTINUED if start else ''), _name(obj.organizer),
+                         _name(obj.counterparty), obj.occurred_on.isoformat(), '',
+                         obj.shared_summary[start:start + CELL_LIMIT], obj.team.name if obj.team else ''])
     for obj in authored(PromotionFlag.objects.filter(nominated_on__year=year, is_deleted=False),
                         'nominated_by_id').select_related('nominated_by', 'employee'):
         rows.append(['Promotion nomination', _name(obj.nominated_by), _name(obj.employee),
@@ -242,7 +246,7 @@ def leaders_workbook(year: int, leader_id=None) -> tuple[bytes | None, dict]:
     })
     return data, {
         'scorecard_months': len(snapshots), 'engagement_months': len(engagement),
-        'governance_evidence': len(evidence), 'leader_records': len(records),
+        'governance_evidence': len(evidence), 'leader_records': sum(not row[0].endswith(CONTINUED) for row in records),
     }
 
 

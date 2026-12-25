@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
 import { userService } from "@/services/userService";
+import { useStartOptions } from "../../hooks/useStartOptions";
 import type { MeetingPlan, MeetingPlanPayload, MeetingPlanType } from "../../types/tlScorecard";
 import { OptionSelect, type SelectOption } from "../MemberSelectField";
 
@@ -58,13 +59,13 @@ export const RecurringMeetingPlanDialog: React.FC<RecurringMeetingPlanDialogProp
   onSave,
 }) => {
   const { user } = useAuth();
-  const teams = user?.teams ?? [];
+  const startOptions = useStartOptions();
+  const teams = startOptions.data?.teams ?? [];
   const [meetingType, setMeetingType] = useState<MeetingPlanType>(
     plan?.meeting_type ?? "team_meeting"
   );
-  const [teamId, setTeamId] = useState<number | null>(
-    plan?.team ?? (teams.length === 1 ? teams[0].id : null)
-  );
+  const [chosenTeam, setTeamId] = useState<number | null>(plan?.team ?? null);
+  const teamId = chosenTeam ?? (teams.length === 1 ? teams[0].id : null);
   const [counterpartyId, setCounterpartyId] = useState<number | null>(plan?.counterparty ?? null);
   const [schedule, setSchedule] = useState<CadenceScheduleValue>({
     cadence: plan?.cadence ?? null,
@@ -197,7 +198,13 @@ export const RecurringMeetingPlanDialog: React.FC<RecurringMeetingPlanDialogProp
               placeholder="Select a squad..."
               onChange={setTeamId}
             />
-            <FieldError message={fieldErrors.team} />
+            <FieldError
+              message={
+                startOptions.isError
+                  ? "Could not load your squads. Close this dialog and try again."
+                  : fieldErrors.team
+              }
+            />
           </div>
         ) : (
           <div className="space-y-2">

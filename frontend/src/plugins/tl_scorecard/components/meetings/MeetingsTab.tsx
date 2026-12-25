@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
+import { touchTarget } from "@/components/ui/controlSurface";
 import { DataTable } from "@/components/ui/DataTable";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -14,9 +15,12 @@ import { usePermissions } from "@/context/PermissionContext";
 import { useAuth } from "@/hooks/useAuth";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
+import { refreshAfterMeeting } from "../../hooks/refreshScorecard";
+import { useMeetingPlans } from "../../hooks/useMeetingPlans";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { Meeting, MeetingKind } from "../../types/tlScorecard";
 import { avatarSeed } from "../avatarSeed";
+import { LoadingBlock } from "../LoadingBlock";
 import { LogMeetingDialog } from "../LogMeetingDialog";
 import { errorMessage } from "../records/errorMessage";
 import { RECORD_CONFIGS } from "../records/recordKinds";
@@ -26,16 +30,12 @@ import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { meetingPlanLogDate } from "../team/meetingPlanMeta";
 import { RecurringMeetings } from "../team/RecurringMeetings";
 import { DueMeetings } from "./DueMeetings";
+import { MEETING_SHORT } from "./meetingMeta";
 import { OneOnOneSchedules } from "./OneOnOneSchedules";
 import { StartMeetingDialog } from "./StartMeetingDialog";
 
 const CONFIG = RECORD_CONFIGS.find((config) => config.key === "meetings")!;
-const FAMILIES: { value: MeetingKind; label: string }[] = [
-  { value: "one_on_one", label: "1:1" },
-  { value: "team_meeting", label: "Squad" },
-  { value: "tl_sync", label: "Manager" },
-];
-const FAMILY_LABEL = Object.fromEntries(FAMILIES.map(({ value, label }) => [value, label]));
+const FAMILIES: MeetingKind[] = ["one_on_one", "team_meeting", "tl_sync"];
 
 const COLUMNS: AppColumnDef<Meeting>[] = [
   {
@@ -68,13 +68,13 @@ const COLUMNS: AppColumnDef<Meeting>[] = [
   },
   {
     id: "meeting_type",
-    accessorFn: (row) => FAMILY_LABEL[row.meeting_type],
+    accessorFn: (row) => MEETING_SHORT[row.meeting_type],
     header: "Meeting",
     size: 130,
     meta: { priority: 2 },
     cell: ({ row }) => (
       <span>
-        {FAMILY_LABEL[row.original.meeting_type]}
+        {MEETING_SHORT[row.original.meeting_type]}
         {row.original.onboarding_discussed && (
           <span className="text-muted-foreground"> · Onboarding</span>
         )}
@@ -97,7 +97,7 @@ const CARD: DataTableCardSpec = {
 };
 
 interface MeetingsTabProps {
-  /** A Line Manager. Other leaders read their list and log with the old form. */
+  /** A Line Manager. Other leaders cannot start a meeting (the API refuses), so they log it. */
   canHold: boolean;
   onLog: () => void;
 }
@@ -109,7 +109,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
   const { isAdmin, isSuperuser } = usePermissions();
   const isStaff = isAdmin || isSuperuser;
   const [params, setParams] = useSearchParams();
-  const family = FAMILIES.find(({ value }) => value === params.get("family"))?.value ?? null;
+  const family = FAMILIES.find((kind) => kind === params.get("family")) ?? null;
   const setFamily = (next: MeetingKind | null) =>
     setParams(
       (old) => {
@@ -132,17 +132,12 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
     queryFn: async () => (await tlScorecardService.getTeamMembers()).data,
     enabled: canHold,
   });
-  const plans = useQuery({
-    queryKey: ["tl-scorecard", "meeting-plans"],
-    queryFn: async () => (await tlScorecardService.listMeetingPlans()).data,
-    enabled: canHold,
-  });
+  const plans = useMeetingPlans(canHold);
   const logManager = useMutation({
     mutationFn: tlScorecardService.createMeeting,
     onSuccess: () => {
       toast.success("Meeting logged");
-      for (const key of ["records", "scorecard", "meeting-plans"])
-        void client.invalidateQueries({ queryKey: ["tl-scorecard", key] });
+      refreshAfterMeeting(client);
     },
     onError: (error) => toast.error(errorMessage(error)),
     meta: { silentError: true },
@@ -192,7 +187,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
           onClick={onLog}
         >
           <NotebookPen className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          Log meeting
+          {canHold ? "Log Manager meeting" : "Log meeting"}
         </Button>
       </div>
 
@@ -213,12 +208,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
             onLogManagerMeeting={(manager, dueOn) => setLogFor({ manager, dueOn })}
           />
         ) : (
-          <div
-            aria-busy="true"
-            className="bg-muted/40 h-32 animate-pulse rounded-xl border motion-reduce:animate-none"
-          >
-            <span className="sr-only">Loading what is due…</span>
-          </div>
+          <LoadingBlock label="Loading what is due…" className="h-32" />
         ))}
 
       <section aria-labelledby="all-meetings" className="space-y-3">
@@ -240,19 +230,19 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
                 <div role="group" aria-label="Meeting type" className="flex flex-wrap gap-1.5">
                   <Chip
                     pressed={family === null}
-                    className="pointer-coarse:min-h-11"
+                    className={touchTarget}
                     onClick={() => setFamily(null)}
                   >
                     All
                   </Chip>
-                  {FAMILIES.map(({ value, label }) => (
+                  {FAMILIES.map((kind) => (
                     <Chip
-                      key={value}
-                      pressed={family === value}
-                      className="pointer-coarse:min-h-11"
-                      onClick={() => setFamily(value)}
+                      key={kind}
+                      pressed={family === kind}
+                      className={touchTarget}
+                      onClick={() => setFamily(kind)}
                     >
-                      {label}
+                      {MEETING_SHORT[kind]}
                     </Chip>
                   ))}
                 </div>
@@ -263,19 +253,14 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
             />
           </div>
         ) : (
-          <div
-            aria-busy="true"
-            className="bg-muted/40 h-48 animate-pulse rounded-xl border motion-reduce:animate-none"
-          >
-            <span className="sr-only">Loading your meetings…</span>
-          </div>
+          <LoadingBlock label="Loading your meetings…" className="h-48" />
         )}
       </section>
 
       {canHold && (
         <div className="grid items-start gap-7 xl:grid-cols-2">
           {members.data && members.data.length > 0 && <OneOnOneSchedules members={members.data} />}
-          <RecurringMeetings scheduleOnly />
+          <RecurringMeetings />
         </div>
       )}
 
@@ -289,9 +274,9 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, onLog }) => {
       {logFor && (
         <LogMeetingDialog
           open
+          managerOnly
           onOpenChange={(open) => !open && setLogFor(null)}
           prefill={{
-            meetingType: "tl_sync",
             counterparty: logFor.manager,
             occurredOn: meetingPlanLogDate({ next_due_on: logFor.dueOn }),
           }}

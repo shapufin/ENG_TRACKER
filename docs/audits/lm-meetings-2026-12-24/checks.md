@@ -62,16 +62,18 @@ Verdicts: `pass`, `fail` or `unresolved`. Evidence is a fresh command result, a 
 | 4.11 | Meetings tab | yes | pass | `MeetingsTab.test.tsx`. Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: start, past meeting, 1:1 filter. All filters and old rows by component test only |
 | 4.12 | Due list, schedules, skip all | yes | pass | `test_meeting_plans.py` skip-all; `RecurringMeetings.test.tsx`. Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: three cadences, skip every overdue slot |
 | 4.13 | Docs updated | - | pass | `docs/lm-meetings.md`, `docs/hbpr-and-scorecard.md`, item 103(i); `check_agent_docs.mjs` PASS |
+| 4.14 | Admin wording: versioned, admins only | yes | pass | `test_meeting_templates.py` (first red: module missing), `MeetingTemplatesPage.test.tsx`. Clicked: edit, preview, leave question, publish, old meeting keeps its words, restore; HR has no page and gets 403. The click found that the menu link was missing (fixed, test failed first) |
+| 5.0 | One structured version per reader | - | pass | `test_meeting_minutes_doors.py`, failed first: reader x door, gone after "Stop sharing", never live or private text |
 | 4.15 | PM reads squad minutes only when shared by hand | yes | pass | Migration 0019 `partner_summary`. PM x squad cells in `test_meeting_visibility.py`, `LiveShareTests`. Tests and code were written together, so no red run first; instead a scratch copy with the rule removed made 25 tests fail. Clicked as LM and PM |
 | 4.16 | Workload 5 = too much; employee never reads the allocation | yes | pass | `test_the_employee_never_reads_the_allocation`, same scratch copy proof. Clicked: employee minutes have no "IDLE", PM minutes do |
-| 5.1 | Copy is mail ready | yes | unresolved | |
-| 5.2 | PDF access and content | - | unresolved | |
-| 5.3 | PDF looks good | yes | unresolved | |
-| 5.4 | My Records minutes | yes | unresolved | |
-| 5.5 | HBPR and PM minutes | yes | unresolved | |
-| 5.6 | Old forms gone, every type can be logged | yes | unresolved | |
+| 5.1 | Copy is mail ready | yes | pass | `copyMinutes.test.ts`; clipboard read back in the browser as HTML and plain text, no private, live or escalated words. Not pasted into a real mail program |
+| 5.2 | PDF access and content | yes | pass | Same backend file: 403 for everybody else, after a stop, without the role, pairing or plugin right. PDFs of author, employee, PM and HBPR downloaded and searched |
+| 5.3 | PDF looks good | yes | pass | Five-page PDF viewed (dev renderer, not Gotenberg) |
+| 5.4 | My Records minutes | yes | pass | Employee, 1-on-1 and squad; old text rows unchanged. Manager meetings keep the text: not clicked |
+| 5.5 | HBPR and PM minutes | yes | pass | Shared, read, stopped, gone after reload. The click found invalid HTML (fixed) |
+| 5.6 | Old forms gone, every type can be logged | yes | pass | Line Manager: all three types, one on a past date, an old record opened. **Partly:** Managers keep the form (owner input, `progress.md`) |
 | 5.7 | Empty column and role dropped | - | unresolved | |
-| 5.8 | One owning document; CLAUDE.md does not grow | - | unresolved | |
+| 5.8 | One owning document; CLAUDE.md does not grow | - | partly | `docs/lm-meetings.md` 112 lines, `check_agent_docs.mjs` PASS. `CLAUDE.md` row waits for approval |
 | 6 | Manager meeting template, after its design | yes | unresolved | |
 
 ## Completion checklist
@@ -133,3 +135,22 @@ Found only in the browser, each fixed: Chrome runs the router's `popstate` liste
 - Whole vitest 795 files, 5515 tests; `plugins.tl_scorecard` 995 OK, 1 skipped; `tsc`, eslint and prettier on changed files, ruff, `makemigrations --check`, `check_agent_docs`: clean.
 
 NOT RUN: full backend suite, PostgreSQL, `npm run build`, the rest of the Playwright suite, Safari and Firefox (Back relies on the order of listeners), screen reader.
+
+## Final runs, 4.14 and Phase 5 (2026-12-25)
+
+- Browser, `live-meetings.spec.ts`, 10 flows x light and dark x desktop and 390 px, scratch databases: every flow passed, over several runs because test selectors were corrected; `one-on-one-plan.spec.ts` (desktop) 3 passed. Schedules: phone, light only; elsewhere skipped (backlog used up). One 500 on saving an action during a loaded run did not come back; cause not established.
+- Whole vitest 799 files, 5543 tests; `tsc`, eslint, prettier, ruff, `makemigrations --check`, control, surface, modal and table-header audits: clean.
+- Full backend suite once: 6279 tests, 5 skipped, 1 failure: the list of export kinds in `test_export_render.py` lacked the new one. Added, then `apps.reports`, `tl_scorecard`, year close, site backup, plugins, permissions and user-delete tests rerun: OK.
+
+NOT RUN: PostgreSQL (row locks, two real requests at once), real Gotenberg, `npm run build`, the rest of the Playwright suite, Safari and Firefox, screen reader, pasting into a mail program, senior review.
+
+## Fix pass on full-audit.md and design-dry-review.md (2026-12-25)
+
+- Red first: tests for the SQLite option, M2, M3, L1-L5, P1-1 to P1-4, the refresh after a logged meeting. D12 is a guard, green from the start. Written after the fix, so never seen red: the refresh after a log on the Team tab, `OptionSelect`, and focus after Cancel and share in jsdom (Cancel was red in the browser first).
+- Browser, scratch SQLite, light and dark, desktop and 390 px: `live-meetings.spec.ts` in full 37 passed, 3 skipped, 4 failed; the 4 were the new flow, whose delete was rightly refused after another flow had shared a later meeting. Flow corrected, then 4 of 4; "two tabs" (delete and focus) again on both sizes. After that full run only the header, attendance and Discard colours changed. `one-on-one-plan.spec.ts` (desktop) 3 passed. No server error in any run.
+- One extra script on real rows: a squad led without membership in both dialogs, a frozen October (warning, then discard refused), a stored action whose answer was cut (listed once), touch height of 44 px.
+- Keyboard: focus after delete, cancel, close, reopen, "Mark the rest present", "Add", share.
+- Whole vitest 800 files, 5565 tests; `tsc`, eslint, prettier, ruff, `makemigrations --check`, control, surface, modal and table-header audits, `check_agent_docs`: clean.
+- Full backend suite once: 6285 tests, 5 skipped, 1 failure: the new route was missing in `test_row_ownership_matrix.py`. Added; that file and `tl_scorecard` rerun: OK.
+
+NOT RUN: PostgreSQL, real Gotenberg, `npm run build`, the rest of the Playwright suite, screen reader (the live region is tested in jsdom only), axe, Safari and Firefox, contrast of hover states, a year archive opened in Excel.

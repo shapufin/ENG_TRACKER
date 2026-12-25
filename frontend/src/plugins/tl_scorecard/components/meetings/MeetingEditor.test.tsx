@@ -2,16 +2,24 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UserAvatar } from "@/components/calendar/UserAvatar";
+import { exportService } from "@/services/exportService";
+import { toast } from "sonner";
 import { useLogout } from "@/hooks/useLogout";
 import { clearSessionDrafts } from "@/lib/sessionDrafts";
 import { meetingsService } from "../../services/meetingsService";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { ActionItem, ConfidentialBlock, LiveMeeting } from "../../types/meetings";
+import { avatarSeed } from "../avatarSeed";
+import { copyMinutes } from "./copyMinutes";
 import { MeetingEditor } from "./MeetingEditor";
 import { meetingKey } from "./meetingMeta";
 import { actionItem, oneOnOne, squad } from "./testMeetings";
 
+vi.mock("./copyMinutes", () => ({ copyMinutes: vi.fn() }));
+vi.mock("@/lib/download", () => ({ downloadBlobResponse: vi.fn() }));
+vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const auth = vi.hoisted(() => ({ requestLogout: (_after: () => void) => {} }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: 1 }, ...auth }) }));
@@ -21,6 +29,7 @@ vi.mock("../../services/tlScorecardService", () => ({
     getMeetingReaders: vi.fn(),
     shareMeetingWith: vi.fn(),
     stopSharingMeeting: vi.fn(),
+    listMeetingPlans: vi.fn(),
   },
 }));
 
@@ -213,6 +222,7 @@ beforeEach(() => {
   vi.mocked(tlScorecardService.getMeetingReaders).mockResolvedValue({
     data: { project_manager: { name: "Piro", shared_at: null }, hbpr: null },
   } as never);
+  vi.mocked(tlScorecardService.listMeetingPlans).mockResolvedValue({ data: [] } as never);
 });
 
 describe("one-on-one", () => {
@@ -260,6 +270,8 @@ describe("one-on-one", () => {
       within(screen.getByRole("dialog")).getByRole("button", { name: /^share with/i })
     );
     await waitFor(() => expect(spies().share).toHaveBeenCalledWith(7, 1));
+    // The share button is disabled now, so the keyboard goes to the name of the meeting.
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
     expect(row.sections.workload).toEqual(["Last words"]);
     expect(row.action_items.map((item) => item.text)).toEqual(["Call the client"]);
     expect((await screen.findAllByText("Shared on time")).length).toBeGreaterThan(0);
@@ -322,11 +334,146 @@ describe("one-on-one", () => {
     await waitFor(() => expect(row.sections.workload).toEqual(["Mine"]));
   });
 
-  it("a meeting of a closed year cannot be typed in", async () => {
-    await open(oneOnOne({ read_only: "2026 is closed, so its meetings are read-only." }));
+  it("a meeting of a closed year is a page to read, not a form", async () => {
+    await open(
+      oneOnOne({
+        read_only: "2026 is closed, so its meetings are read-only.",
+        shared_at: "2026-12-08T10:00:00Z",
+        edited_since_share: true,
+        sections: { workload: ["Too many calls"], blockers: [] },
+        action_items: [
+          actionItem({ owner: 5, owner_name: "Ana Hoxha", due_date: "2026-12-20", escalate: true }),
+        ],
+      })
+    );
     expect(screen.getByText(/2026 is closed/)).toBeInTheDocument();
-    expect(box(/^workload/i)).toBeDisabled();
-    expect(shareButton()).toBeDisabled();
+    // Read-only and not disabled: a disabled box is dimmed below a readable contrast.
+    for (const field of [
+      box(/^workload/i),
+      await screen.findByRole("textbox", { name: "Key signals" }),
+    ]) {
+      expect(field).toHaveAttribute("readonly");
+      expect(field).toBeEnabled();
+    }
+    for (const choice of within(screen.getByRole("group", { name: /^autonomy/i })).getAllByRole(
+      "button"
+    ))
+      expect(choice).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Onboarding meeting" })).toBeDisabled();
+    // Nothing invites to write, save or share.
+    expect(screen.queryByText(/saves as you type/i)).toBeNull();
+    expect(screen.queryByText(/until you share again/i)).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /new action/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /(close|delete) action/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Share again" })).toBeDisabled();
+    // The action is still read in full.
+    const action = screen.getByText("Order laptop").closest("li")!;
+    expect(action).toHaveTextContent(/Ana Hoxha.*20\/12\/2026.*Open.*Escalated/);
+  });
+
+  it("names the refused field in the header and marks it in the form", async () => {
+    const user = await open(oneOnOne());
+    spies().save.mockImplementation(async (_id, { revision, ...body }) => {
+      if (body.sections?.blockers) throw refusal(400, { sections: ["This text is not allowed."] });
+      return (row = { ...row, revision: revision + 1 } as LiveMeeting);
+    });
+    await user.type(box(/^blockers/i), "Bad");
+    await user.tab();
+    await waitFor(() => expect(box(/^blockers/i)).toBeInvalid());
+    expect(box(/^blockers/i)).toHaveAccessibleDescription(/this text is not allowed/i);
+    expect(box(/^workload/i)).toBeValid();
+    expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent(
+      /not saved.*blockers.*not allowed/i
+    );
+    await user.type(box(/^blockers/i), " no more");
+    expect(box(/^blockers/i)).toBeValid();
+  });
+
+  it("marks a refused private note as well", async () => {
+    const user = await open(oneOnOne());
+    vi.mocked(meetingsService.saveConfidential).mockRejectedValue(
+      refusal(400, { key_signals: ["Too long."] })
+    );
+    const signals = await screen.findByRole("textbox", { name: "Key signals" });
+    await user.type(signals, "Words");
+    await user.tab();
+    await waitFor(() => expect(signals).toBeInvalid());
+    const panel = screen.getByRole("region", { name: "Private notes" });
+    expect(within(panel).getByRole("status")).toHaveTextContent(/not saved.*key signals/i);
+  });
+
+  it("shows one colour for one person here and in the lists", async () => {
+    await open(oneOnOne());
+    const { container } = render(
+      <UserAvatar name="Ana Hoxha" size="md" colorSeed={avatarSeed("Ana Hoxha")} />
+    );
+    expect(screen.getAllByTitle("Ana Hoxha")[0].className).toBe(
+      (container.firstChild as HTMLElement).className
+    );
+  });
+
+  describe("on a phone", () => {
+    beforeEach(() => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query.includes("max-width"),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+    });
+    afterEach(() => void vi.unstubAllGlobals());
+
+    it("the share bar goes when there is nothing to share", async () => {
+      const user = await open(oneOnOne({ sections: { workload: ["Text"], blockers: [] } }));
+      await user.click(shareButton());
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: /^share with/i })
+      );
+      await waitFor(() => expect(row.shared_at).not.toBeNull());
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.queryByRole("button", { name: "Shared" })).toBeNull();
+    });
+  });
+});
+
+describe("copy and PDF", () => {
+  const menuItem = async (name: string) => {
+    fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
+    return screen.findByRole("menuitem", { name });
+  };
+
+  it("wait for the first share, and say so", async () => {
+    await open(oneOnOne());
+    await menuItem("Copy minutes");
+    for (const name of ["Copy minutes", "Download PDF"]) {
+      const item = screen.getByRole("menuitem", { name });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      expect(item).toHaveAccessibleDescription(/share the minutes first/i);
+    }
+  });
+
+  it("take the shared version from the server, never the text on the page", async () => {
+    const user = await open(
+      oneOnOne({ shared_at: "2026-12-08T10:00:00Z", edited_since_share: true })
+    );
+    const shared = vi.spyOn(meetingsService, "sharedMinutes").mockResolvedValue({} as never);
+    vi.mocked(copyMinutes).mockImplementation(async (load) => void (await load()));
+    const copy = await menuItem("Copy minutes");
+    expect(copy).toHaveAccessibleDescription(/version you shared/i);
+    // A discard cannot be undone, so it does not look like the copy above it.
+    expect(screen.getByRole("menuitem", { name: /discard/i })).toHaveClass("text-tone-danger-text");
+    await user.click(copy);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Minutes copied"));
+    expect(shared).toHaveBeenCalledWith(7);
+    vi.mocked(exportService.renderPdf).mockResolvedValue({ blob: new Blob(), filename: "m.pdf" });
+    await user.click(await menuItem("Download PDF"));
+    expect(exportService.renderPdf).toHaveBeenCalledWith("tl_scorecard.meeting", { meeting: 7 });
+  });
+
+  it("say when a copy failed", async () => {
+    const user = await open(oneOnOne({ shared_at: "2026-12-08T10:00:00Z" }));
+    vi.mocked(copyMinutes).mockRejectedValue(new Error("refused"));
+    await user.click(await menuItem("Copy minutes"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 });
 
@@ -343,7 +490,9 @@ describe("action items", () => {
     await user.click(screen.getByRole("button", { name: /escalate to pm\/hbpr/i }));
     await waitFor(() => expect(row.action_items[0].escalate).toBe(true));
     await user.click(screen.getByRole("button", { name: /^close action/i }));
-    await user.click(await screen.findByRole("button", { name: /^reopen action/i }));
+    // The same place, so the keyboard does not start again at the top of the page.
+    expect(await screen.findByRole("button", { name: /^reopen action/i })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: /^reopen action/i }));
     await waitFor(() => expect(row.action_items[0].status).toBe("open"));
   });
 
@@ -356,8 +505,76 @@ describe("action items", () => {
       refusal(409, { detail: "Somebody may have read it. Close it instead." })
     );
     await user.click(screen.getByRole("button", { name: /^delete action/i }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete action" })
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent("Close it instead.");
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("textbox", { name: "Action 1" })).toBeInTheDocument();
+  });
+
+  it("asks before it deletes, naming the action, and keeps the keyboard in the list", async () => {
+    const user = await open(oneOnOne({ action_items: [actionItem()] }));
+    await user.type(box(/^action 1/i), " today");
+    await user.click(screen.getByRole("button", { name: "Delete action 1" }));
+    const dialog = screen.getByRole("dialog", { name: /delete this action/i });
+    expect(dialog).toHaveTextContent("Order laptop today");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(meetingsService.deleteItem).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Delete action 1" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Delete action 1" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete action" })
+    );
+    await waitFor(() => expect(row.action_items).toEqual([]));
+    await waitFor(() => expect(box(/new action/i)).toHaveFocus());
+  });
+
+  describe("an action whose answer was lost", () => {
+    /** Stored, but the browser hears nothing. */
+    const loseTheAnswer = () => {
+      const create = vi.mocked(meetingsService.createItem);
+      const store = create.getMockImplementation()!;
+      create.mockImplementationOnce(async (payload) => {
+        await store(payload);
+        throw new Error("Network Error");
+      });
+      return create;
+    };
+
+    it("is found again, so the words do not go back to the box", async () => {
+      const user = await open(oneOnOne());
+      const create = loseTheAnswer();
+      await user.type(box(/new action/i), "Call the client{Enter}");
+      expect(await screen.findByRole("textbox", { name: "Action 1" })).toHaveValue(
+        "Call the client"
+      );
+      expect(box(/new action/i)).toHaveValue("");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it("is looked for before a second try when the first look failed too", async () => {
+      const user = await open(oneOnOne());
+      const create = loseTheAnswer();
+      vi.mocked(meetingsService.get).mockRejectedValue(new Error("Network Error"));
+      await user.type(box(/new action/i), "Call the client{Enter}");
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(box(/new action/i)).toHaveValue("Call the client");
+      vi.mocked(meetingsService.get).mockImplementation(async () => row);
+      await user.type(box(/new action/i), "{Enter}");
+      await waitFor(() => expect(box(/new action/i)).toHaveValue(""));
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(row.action_items).toHaveLength(1);
+    });
+
+    it("does not take an older action with the same words for the new one", async () => {
+      const user = await open(oneOnOne({ action_items: [actionItem({ text: "Call" })] }));
+      vi.mocked(meetingsService.createItem).mockRejectedValueOnce(new Error("Network Error"));
+      await user.type(box(/new action/i), "Call{Enter}");
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(box(/new action/i)).toHaveValue("Call");
+    });
   });
 
   it("keeps the words when they could not be saved", async () => {
@@ -381,6 +598,15 @@ describe("squad meeting", () => {
     expect(row.sections.topic_knowledge).toEqual(["Lesson"]);
   });
 
+  it("reads the attendance of a closed year at full contrast, with nothing to add", async () => {
+    await open(squad({ read_only: "2026 is closed, so its meetings are read-only." }));
+    const ana = screen.getByRole("button", { name: /^Ana Hoxha: not recorded/ });
+    expect(ana).toBeDisabled();
+    expect(ana.className).not.toMatch(/disabled:opacity/);
+    expect(screen.queryByRole("button", { name: "Mark the rest present" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^add project manager/i })).toBeNull();
+  });
+
   it("toggles attendance and asks a general reason", async () => {
     const user = await open(squad());
     await user.click(screen.getByRole("button", { name: /^Ana Hoxha: not recorded/ }));
@@ -394,6 +620,54 @@ describe("squad meeting", () => {
     );
     await user.click(screen.getByRole("button", { name: /add project manager: piro/i }));
     await waitFor(() => expect(spies().save.mock.lastCall![1].attendance![0].user).toBe(9));
+  });
+
+  it("keeps the keyboard in the attendance when a button goes away", async () => {
+    const user = await open(squad());
+    await user.click(screen.getByRole("button", { name: "Mark the rest present" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Ana Hoxha: present/ })).toHaveFocus()
+    );
+    await user.click(screen.getByRole("button", { name: /add project manager: piro/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Piro .*: present/ })).toHaveFocus()
+    );
+  });
+
+  it("does not take the keyboard back from somebody who has moved on", async () => {
+    const user = await open(squad());
+    const answer = held<LiveMeeting>();
+    spies().save.mockReturnValueOnce(answer.promise);
+    await user.click(screen.getByRole("button", { name: /add project manager: piro/i }));
+    await user.type(box(/^priorities/i), "Next");
+    await act(async () =>
+      answer.resolve({
+        ...row,
+        revision: 1,
+        attendees: [
+          ...row.attendees,
+          { user: 9, name: "Piro", role: "project_manager", attended: true, absence_reason: "" },
+        ],
+      } as LiveMeeting)
+    );
+    expect(await screen.findByRole("button", { name: /^Piro .*: present/ })).toBeInTheDocument();
+    expect(box(/^priorities/i)).toHaveFocus();
+  });
+
+  it("reads how often it repeats from the schedule, where it can be changed", async () => {
+    vi.mocked(tlScorecardService.listMeetingPlans).mockResolvedValue({
+      data: [
+        { id: 1, meeting_type: "team_meeting", team: 8, cadence_display: "Monthly" },
+        { id: 2, meeting_type: "team_meeting", team: 3, cadence_display: "Weekly (Monday)" },
+      ],
+    } as never);
+    await open(squad());
+    expect(await screen.findByText("Weekly (Monday)")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Frequency" })).toBeNull();
+    expect(screen.getByRole("link", { name: /change the schedule/i })).toHaveAttribute(
+      "href",
+      "/tl-scorecard?tab=meetings"
+    );
   });
 
   it("gives the note to the Project Manager only by hand", async () => {
@@ -413,6 +687,15 @@ describe("squad meeting", () => {
     const button = await screen.findByRole("button", { name: "Share with Project Manager" });
     expect(button).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Share with HBPR" })).toBeNull();
+    expect(screen.getByText(/read the minutes once you share them/i)).toBeInTheDocument();
+  });
+
+  it("says that the squad can read shared minutes, not that it will", async () => {
+    await open(squad({ shared_at: "2026-12-08T10:00:00Z" }));
+    expect(
+      await screen.findByText("Your squad and its HBPR can read the minutes.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/once you share them/i)).toBeNull();
   });
 });
 
@@ -607,7 +890,10 @@ describe("what the page says about the Project Manager", () => {
     spies().save.mockRejectedValue(refusal(400, { pm_note: ["Refused"] }));
     await user.type(box(/note for your project manager/i), "For Piro");
     await user.click(screen.getByRole("button", { name: /send note/i }));
-    expect(await screen.findByText(/not saved/i)).toBeInTheDocument();
+    await waitFor(() => expect(box(/note for your project manager/i)).toBeInvalid());
+    expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent(
+      /not saved.*note for your project manager/i
+    );
     expect(screen.queryByText(/can read this note/i)).toBeNull();
     expect(screen.getByText("Not sent yet.")).toBeInTheDocument();
     const calls = spies().save.mock.calls.length;

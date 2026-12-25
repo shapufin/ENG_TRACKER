@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { touchTarget } from "@/components/ui/controlSurface";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconWell } from "@/components/ui/IconWell";
 import { toneSurfaceClass } from "@/components/ui/tone";
@@ -14,6 +15,7 @@ import {
   toLocalISODate,
 } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
+import { refreshScorecard } from "../../hooks/refreshScorecard";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type {
   MeetingKind,
@@ -21,10 +23,12 @@ import type {
   OneOnOneStatus,
   TeamMemberSummary,
 } from "../../types/tlScorecard";
+import { avatarSeed } from "../avatarSeed";
 import { errorMessage } from "../records/errorMessage";
 import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { ONE_ON_ONE_STATUS_LABEL, ONE_ON_ONE_STATUS_TONE } from "../team/oneOnOneMeta";
 import { SkipOneOnOneDialog } from "../team/SkipOneOnOneDialog";
+import { MEETING_NOUN } from "./meetingMeta";
 import { useStartMeeting } from "./useStartMeeting";
 
 interface Slot {
@@ -39,11 +43,6 @@ interface Slot {
   cadence: string;
 }
 
-const NOUN: Record<MeetingKind, string> = {
-  one_on_one: "1-on-1",
-  team_meeting: "Squad meeting",
-  tl_sync: "Manager meeting",
-};
 const DAYS_AHEAD = 7;
 
 /** Every planned slot that is overdue, due today or within a week; the oldest first. */
@@ -122,8 +121,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
     },
     onSuccess: () => {
       toast.success("Skipped");
-      for (const key of ["team-members", "meeting-plans", "scorecard"])
-        void client.invalidateQueries({ queryKey: ["tl-scorecard", key] });
+      refreshScorecard(client, "team-members", "meeting-plans", "scorecard");
     },
     onError: (error) => toast.error(errorMessage(error)),
     meta: { silentError: true },
@@ -148,7 +146,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
           <ul className="divide-line-subtle divide-y">
             {slots.map((slot) => {
               const due = slot.status !== "upcoming";
-              const label = `${NOUN[slot.kind].toLowerCase()} with ${slot.name}`;
+              const label = `${MEETING_NOUN[slot.kind].toLowerCase()} with ${slot.name}`;
               return (
                 <li
                   key={`${slot.kind}-${slot.target}`}
@@ -159,12 +157,12 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
                       <Users className="h-4 w-4" />
                     </IconWell>
                   ) : (
-                    <UserAvatar name={slot.name} size="md" colorSeed={slot.target} />
+                    <UserAvatar name={slot.name} size="md" colorSeed={avatarSeed(slot.name)} />
                   )}
                   <div className="min-w-0 flex-1 basis-40">
                     <h3 className="truncate text-sm font-medium">{slot.name}</h3>
                     <p className="text-muted-foreground text-xs">
-                      {NOUN[slot.kind]} · {slot.cadence}
+                      {MEETING_NOUN[slot.kind]} · {slot.cadence}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -185,7 +183,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
                         type="button"
                         variant="ghost"
                         size="control-sm"
-                        className="pointer-coarse:min-h-11"
+                        className={touchTarget}
                         aria-label={`Skip ${label}`}
                         onClick={() => setSkipping(slot)}
                       >
@@ -198,7 +196,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
                         type="button"
                         variant="outline"
                         size="control-sm"
-                        className="pointer-coarse:min-h-11"
+                        className={touchTarget}
                         aria-label={`Log ${label}`}
                         onClick={() => onLogManagerMeeting(slot.target, slot.dueOn)}
                       >
@@ -210,7 +208,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
                         type="button"
                         variant={due ? "default" : "outline"}
                         size="control-sm"
-                        className="pointer-coarse:min-h-11"
+                        className={touchTarget}
                         aria-label={`Start ${label}`}
                         disabled={start.isPending}
                         onClick={() =>
@@ -239,7 +237,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
           employeeName={skipping.name}
           dueOn={skipping.dueOn}
           overdue={skipping.status === "overdue"}
-          title={`Skip this ${NOUN[skipping.kind].toLowerCase()}`}
+          title={`Skip this ${MEETING_NOUN[skipping.kind].toLowerCase()}`}
           description={`${skipping.name}, due ${formatDateDDMMYYYY(skipping.dueOn)}. A skipped meeting moves the schedule on but does not count as held.`}
           submitLabel="Skip meeting"
           reasonPlaceholder="Why this meeting will not happen..."

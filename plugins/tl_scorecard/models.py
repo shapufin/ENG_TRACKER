@@ -37,6 +37,26 @@ class DocumentedEventMixin(models.Model):
 FREQUENCY_CHOICES = [('weekly', 'Weekly'), ('biweekly', 'Every two weeks'), ('monthly', 'Monthly')]
 
 
+class MeetingTemplateText(models.Model):
+    """One published wording of a template: headings, hints and question guide, in the shape of
+    ``meeting_template.template_texts``. Publishing always adds a row; none is edited or deleted,
+    because meetings keep pointing at the wording they were started with."""
+    MEETING_TYPE_CHOICES = [('one_on_one', 'One-on-one'), ('team_meeting', 'Squad meeting')]
+
+    meeting_type = models.CharField(max_length=20, choices=MEETING_TYPE_CHOICES)
+    version = models.PositiveIntegerField()
+    texts = models.JSONField()
+    published_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    published_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'tl_scorecard_meeting_template_texts'
+        # Two admins who publish over the same version: the second one is refused.
+        constraints = [
+            models.UniqueConstraint(fields=['meeting_type', 'version'], name='unique_meeting_template_version'),
+        ]
+
+
 class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     """Covers three KPIs at once (gap-audit findings #12/#13):
     1-on-1 compliance (meeting_type=one_on_one, counterparty=team member),
@@ -83,6 +103,9 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     # Template meetings (0 = made with the old free-text form). `db_default` lets the
     # previous release keep inserting rows while a deploy is running.
     template_version = models.PositiveSmallIntegerField(default=0, db_default=0)
+    # The wording at the start; empty = the built-in one.
+    template_text = models.ForeignKey(
+        MeetingTemplateText, null=True, blank=True, on_delete=models.PROTECT, related_name='+')
     revision = models.PositiveIntegerField(default=0, db_default=0)
     started_at = models.DateTimeField(null=True, blank=True)
     # Worked out once at the start, so a later holiday edit does not move it.

@@ -11,26 +11,33 @@ from apps.users.services.hbpr_scope import is_hbpr
 from core.mixins.permissions import PluginPermissionMixin
 
 from .meeting_access import hbpr_shared_one_on_ones
+from .meeting_minutes import shared_view
 from .models import Meeting
+from .names import display_name
 
 
 class SharedOneOnOneSerializer(serializers.ModelSerializer):
     line_manager_name = serializers.SerializerMethodField()
     employee_name = serializers.SerializerMethodField()
-    minutes = serializers.SerializerMethodField()
+    summary = serializers.SerializerMethodField(help_text='The minutes as text.')
+    minutes = serializers.SerializerMethodField(help_text='The same in parts; null for an old row.')
 
     class Meta:
         model = Meeting
-        fields = ['id', 'occurred_on', 'line_manager_name', 'employee_name', 'minutes']
+        fields = ['id', 'occurred_on', 'line_manager_name', 'employee_name', 'summary', 'minutes']
 
-    def get_minutes(self, obj) -> str:
+    def get_minutes(self, obj) -> dict | None:
+        return shared_view(obj, 'partner')
+
+    def get_summary(self, obj) -> str:
+        # The same choice in SQL: `_meeting_minutes` in viewsets_pm.py.
         return obj.partner_summary or obj.shared_summary
 
     def get_line_manager_name(self, obj) -> str:
-        return obj.organizer.get_full_name() or obj.organizer.username
+        return display_name(obj.organizer)
 
     def get_employee_name(self, obj) -> str:
-        return obj.counterparty.get_full_name() or obj.counterparty.username
+        return display_name(obj.counterparty)
 
 
 class SharedOneOnOneViewSet(PluginPermissionMixin, viewsets.ReadOnlyModelViewSet):

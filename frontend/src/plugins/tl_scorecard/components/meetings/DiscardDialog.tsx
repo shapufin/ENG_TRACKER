@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { meetingsService } from "../../services/meetingsService";
 import { errorMessage } from "../records/errorMessage";
+import { ErrorText } from "./fields";
 
 interface DiscardDialogProps {
   meetingId: number;
@@ -58,11 +59,7 @@ export const DiscardDialog: React.FC<DiscardDialogProps> = ({
             Checking its action items…
           </p>
         )}
-        {preview.data?.reason && (
-          <p role="alert" className="text-tone-danger-text text-sm">
-            {preview.data.reason}
-          </p>
-        )}
+        {preview.data?.reason && <ErrorText className="text-sm">{preview.data.reason}</ErrorText>}
         {preview.data && preview.data.reason === null && (
           <>
             <Items title="These actions are deleted too" items={preview.data.deleted} />
@@ -70,11 +67,7 @@ export const DiscardDialog: React.FC<DiscardDialogProps> = ({
             <Items title="These are open again" items={preview.data.reopened} />
           </>
         )}
-        {failure && (
-          <p role="alert" className="text-tone-danger-text text-sm">
-            {errorMessage(failure)}
-          </p>
-        )}
+        {failure && <ErrorText className="text-sm">{errorMessage(failure)}</ErrorText>}
       </div>
     </ConfirmDialog>
   );

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Eye, EyeOff, NotebookPen, Repeat, ShieldAlert, Target, Users } from "lucide-react";
+import { Eye, EyeOff, NotebookPen, Play, Repeat, ShieldAlert, Target, Users } from "lucide-react";
 import { UserCell } from "@/components/admin/UserCell";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -21,14 +21,16 @@ import {
 } from "../scorecard/primitives";
 import { toDays } from "@/pages/admin/hooks/leaveBalanceFilters";
 import { cn } from "@/lib/utils";
+import { refreshAfterMeeting, refreshScorecard } from "../../hooks/refreshScorecard";
+import { useOneOnOneSchedule } from "../../hooks/useOneOnOneSchedule";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { TeamMemberSummary } from "../../types/tlScorecard";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { LogMeetingDialog } from "../LogMeetingDialog";
+import { StartMeetingDialog } from "../meetings/StartMeetingDialog";
 import { meetingPlanLogDate } from "./meetingPlanMeta";
 import { errorMessage } from "../records/errorMessage";
 import { OneOnOnePlanDialog } from "./OneOnOnePlanDialog";
-import { RecurringMeetings } from "./RecurringMeetings";
 import { SkipOneOnOneDialog } from "./SkipOneOnOneDialog";
 import { TeamMemberDetailPanel } from "./TeamMemberDetailPanel";
 import { ONE_ON_ONE_STATUS_LABEL, ONE_ON_ONE_STATUS_TONE } from "./oneOnOneMeta";
@@ -117,7 +119,8 @@ const TEAM_CARD: DataTableCardSpec = {
 
 const buildColumns = (
   onLogMeeting: (member: TeamMemberSummary) => void,
-  showWages: boolean
+  showWages: boolean,
+  canHold: boolean
 ): AppColumnDef<TeamMemberSummary>[] => [
   {
     id: "full_name",
@@ -210,7 +213,7 @@ const buildColumns = (
     },
   },
   {
-    // Always visible (not the hover pill): logging a 1-on-1 is the leader's most common action here.
+    // Always visible (not the hover pill): holding a 1-on-1 is the leader's most common action here.
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,
     meta: { actionsDisplay: "column" },
@@ -220,14 +223,18 @@ const buildColumns = (
         variant="outline"
         size="control-xs"
         className="whitespace-nowrap"
-        aria-label={`Log meeting with ${row.original.full_name}`}
+        aria-label={`${canHold ? "Start 1-on-1" : "Log meeting"} with ${row.original.full_name}`}
         onClick={(event) => {
           event.stopPropagation();
           onLogMeeting(row.original);
         }}
       >
-        <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
-        Log meeting
+        {canHold ? (
+          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+        ) : (
+          <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+        {canHold ? "Start 1-on-1" : "Log meeting"}
       </Button>
     ),
   },
@@ -238,11 +245,11 @@ const buildColumns = (
  * The roster is one request; opening a member reads the row already loaded.
  */
 interface TeamTabProps {
-  /** The owner's authoring surface only; an HBPR viewing someone else never gets it. */
-  canManageRecurringMeetings?: boolean;
+  /** A Line Manager holds a 1-on-1 on its own page. Other leaders log it with the form. */
+  canHold: boolean;
 }
 
-export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = true }) => {
+export const TeamTab: React.FC<TeamTabProps> = ({ canHold }) => {
   const queryClient = useQueryClient();
   // Only the id is kept: the panel reads the member from the latest roster, so a skip, a log or a
   // schedule change made from the panel shows at once instead of the row as it was when opened.
@@ -256,38 +263,18 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = t
     queryKey: ["tl-scorecard", "team-members", "self"],
     queryFn: async () => (await tlScorecardService.getTeamMembers()).data,
   });
-  const columns = useMemo(() => buildColumns(setLogFor, showWages), [showWages]);
+  const columns = useMemo(() => buildColumns(setLogFor, showWages, canHold), [showWages, canHold]);
   const selected = teamQuery.data?.find((m) => m.id === selectedId) ?? null;
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "team-members"] });
-    void queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "scorecard"] });
-  };
   const notifyError = (error: unknown) => toast.error(errorMessage(error));
-  const scheduleMutation = useMutation({
-    mutationFn: tlScorecardService.setOneOnOnePlans,
-    onSuccess: () => {
-      toast.success("Recurring 1-on-1 saved");
-      refresh();
-    },
-    onError: notifyError,
-  });
-  const clearMutation = useMutation({
-    mutationFn: (id: number) => tlScorecardService.clearOneOnOnePlans([id]),
-    onSuccess: () => {
-      toast.success("Recurring 1-on-1 removed");
-      setClearFor(null);
-      refresh();
-    },
-    onError: notifyError,
-  });
+  const { save: scheduleMutation, remove: clearMutation } = useOneOnOneSchedule();
   const skipMutation = useMutation({
     mutationFn: (data: { employee: number; reason: string; all_due?: boolean }) =>
       tlScorecardService.skipOneOnOne(data),
     onSuccess: (response) => {
       const skipped = (response?.data as { skipped?: number } | undefined)?.skipped ?? 1;
       toast.success(skipped > 1 ? `${skipped} 1-on-1s skipped` : "1-on-1 skipped");
-      refresh();
+      refreshScorecard(queryClient, "team-members", "scorecard");
     },
     onError: notifyError,
   });
@@ -295,7 +282,7 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = t
     mutationFn: tlScorecardService.createMeeting,
     onSuccess: () => {
       toast.success("1-on-1 logged");
-      refresh();
+      refreshAfterMeeting(queryClient);
     },
     onError: notifyError,
   });
@@ -324,17 +311,14 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = t
   const members = teamQuery.data;
   if (members.length === 0) {
     return (
-      <div className="space-y-6">
-        <RecurringMeetings canManage={canManageRecurringMeetings} />
-        <GlassCard animateOnMount={false} className="p-0">
-          <EmptyState
-            icon={Users}
-            title="No team members yet"
-            description="Team members appear here once they are assigned to your team."
-            className="py-10"
-          />
-        </GlassCard>
-      </div>
+      <GlassCard animateOnMount={false} className="p-0">
+        <EmptyState
+          icon={Users}
+          title="No team members yet"
+          description="Team members appear here once they are assigned to your team."
+          className="py-10"
+        />
+      </GlassCard>
     );
   }
 
@@ -395,8 +379,6 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = t
         </div>
       </SectionBand>
 
-      <RecurringMeetings canManage={canManageRecurringMeetings} />
-
       <SectionBand
         divider
         title="Direct Reports Roster"
@@ -437,6 +419,7 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = t
         onOpenChange={(open) => !open && setSelectedId(null)}
         onSchedule={(m) => setScheduleIds([m.id])}
         onLogOneOnOne={setLogFor}
+        logLabel={canHold ? "Start 1-on-1" : "Log 1-on-1"}
         onSkipOneOnOne={setSkipFor}
         onClearSchedule={setClearFor}
       />
@@ -452,7 +435,10 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = t
           }}
         />
       )}
-      {logFor && (
+      {logFor && canHold && (
+        <StartMeetingDialog person={logFor.id} onOpenChange={(open) => !open && setLogFor(null)} />
+      )}
+      {logFor && !canHold && (
         <LogMeetingDialog
           open
           onOpenChange={(open) => !open && setLogFor(null)}
@@ -489,7 +475,9 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canManageRecurringMeetings = t
         confirmLabel="Remove"
         variant="destructive"
         isConfirming={clearMutation.isPending}
-        onConfirm={() => clearFor && clearMutation.mutate(clearFor.id)}
+        onConfirm={() =>
+          clearFor && clearMutation.mutate(clearFor.id, { onSuccess: () => setClearFor(null) })
+        }
       />
     </div>
   );

@@ -51,7 +51,11 @@ export const LiveMeetingPage: React.FC = () => {
     );
   }
   return (
-    <div aria-busy="true" className="mx-auto max-w-5xl space-y-5 p-6">
+    <div
+      aria-busy="true"
+      // ds-allow-hardcode: TL Scorecard page width, as in the existing layout
+      className="mx-auto max-w-[1360px] space-y-5 p-6"
+    >
       <span className="sr-only">Loading the meeting…</span>
       {["h-14", "h-40", "h-64"].map((height) => (
         <div

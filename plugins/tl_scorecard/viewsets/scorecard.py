@@ -18,6 +18,7 @@ from ..excel_export import build_workbook_bytes
 from core.utils import export_sections
 from ..report_kpis import year_summary
 
+from ..names import display_name
 from ..scope import scoreable_member_ids
 from ..snapshots import epr_roster, frozen_member_ids
 from ..models import (
@@ -522,7 +523,7 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
                 'kind_display': row.get_kind_display(),
                 'status': row.status,
                 'cancel_reason': row.cancel_reason,
-                'recorded_by': row.recorded_by.get_full_name() or row.recorded_by.username,
+                'recorded_by': display_name(row.recorded_by),
                 'occurred_on': row.occurred_on.isoformat(),
                 'reporting_year': row.reporting_year,
                 'shared_summary': row.shared_summary,

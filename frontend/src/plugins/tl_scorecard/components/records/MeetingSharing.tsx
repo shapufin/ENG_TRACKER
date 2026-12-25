@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { Meeting, MeetingReaders, MeetingShareRole } from "../../types/tlScorecard";
 import { errorMessage } from "./errorMessage";
@@ -29,6 +30,7 @@ export const MeetingSharing: React.FC<{
   const queryClient = useQueryClient();
   const idPrefix = useId();
   const [stopping, setStopping] = useState<{ role: MeetingShareRole; name: string } | null>(null);
+  const focusAfterRef = useDialogFocus(stopping !== null);
   const queryKey = ["tl-scorecard", "meeting-readers", meeting.id];
   const readers = useQuery({
     queryKey,
@@ -75,7 +77,9 @@ export const MeetingSharing: React.FC<{
       <div className="space-y-3 px-3.5 py-3">
         {isSquad && (
           <p className="text-muted-foreground text-xs">
-            Your squad and its HBPR read the minutes once you share them with the squad.
+            {meeting.shared_at
+              ? "Your squad and its HBPR can read the minutes."
+              : "Your squad and its HBPR read the minutes once you share them with the squad."}
           </p>
         )}
         {readers.isPending && (
@@ -128,7 +132,8 @@ export const MeetingSharing: React.FC<{
                     size="sm"
                     className="min-h-11 sm:min-h-9"
                     aria-label={`Stop sharing with ${label}`}
-                    onClick={() => {
+                    onClick={(event) => {
+                      focusAfterRef.current = event.currentTarget;
                       stop.reset();
                       setStopping({ role, name: reader.name });
                     }}

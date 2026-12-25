@@ -304,7 +304,7 @@ export function PmScorecardRecords({
       >
         <CardHeaderBand
           title="Governance records & shared notes"
-          description="Shared summaries and notes for you only; private notes are never shown."
+          description="What your Line Managers shared with you, and their notes for you."
           actions={
             <Button
               type="button"

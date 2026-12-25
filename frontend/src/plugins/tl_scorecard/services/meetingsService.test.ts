@@ -9,6 +9,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 
 const LIVE = "/plugins/tl_scorecard/live-meetings/";
 const ITEMS = "/plugins/tl_scorecard/action-items/";
+const TEMPLATES = "/plugins/tl_scorecard/meeting-templates/";
 const row = { id: 7 };
 
 describe("meetingsService", () => {
@@ -33,6 +34,7 @@ describe("meetingsService", () => {
       [`${LIVE}7/`, { revision: 2, sections: { workload: ["a"] } }],
     ],
     ["share", () => meetingsService.share(7, 2), "post", [`${LIVE}7/share/`, { revision: 2 }]],
+    ["sharedMinutes", () => meetingsService.sharedMinutes(7), "get", [`${LIVE}7/minutes/`]],
     [
       "getConfidential",
       () => meetingsService.getConfidential(7),
@@ -44,6 +46,19 @@ describe("meetingsService", () => {
       () => meetingsService.saveConfidential(7, { revision: 0, attrition_risk: "low" }),
       "patch",
       [`${LIVE}7/confidential/`, { revision: 0, attrition_risk: "low" }],
+    ],
+    ["listTemplates", () => meetingsService.listTemplates(), "get", [`${TEMPLATES}`]],
+    [
+      "publishTemplate",
+      () =>
+        meetingsService.publishTemplate({
+          meeting_type: "team_meeting",
+          version: 1,
+          sections: [],
+          guide: null,
+        }),
+      "post",
+      [TEMPLATES, { meeting_type: "team_meeting", version: 1, sections: [], guide: null }],
     ],
     [
       "createItem",

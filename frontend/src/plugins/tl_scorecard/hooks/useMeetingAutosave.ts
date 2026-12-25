@@ -116,6 +116,8 @@ interface Snapshot {
   savedAt: Date | null;
   error: unknown;
   conflicts: { field: string; mine: unknown; theirs: unknown }[];
+  /** The fields whose value the server did not take, with its answer. */
+  refused: Record<string, unknown>;
   value: (field: string) => unknown;
 }
 
@@ -220,6 +222,11 @@ function createAutosave<R extends Row>({ row: firstRow, fields, save, storageKey
     conflicts: [...entries]
       .filter(([, entry]) => entry.conflict)
       .map(([field, entry]) => ({ field, mine: entry.value, theirs: fields.read(row, field) })),
+    refused: Object.fromEntries(
+      [...entries]
+        .filter(([field, entry]) => isRefused(field, entry))
+        .map(([field, entry]) => [field, entry.refused!.error])
+    ),
     value,
   });
 

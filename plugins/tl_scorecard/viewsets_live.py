@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from core.mixins.permissions import PluginPermissionMixin
 
 from . import meeting_actions, meeting_live
+from .meeting_minutes import own_audience, shared_view
 from .models import Meeting, MeetingActionItem
 from .serializers_live import (
     ActionItemSerializer,
@@ -20,11 +21,13 @@ from .serializers_live import (
     ErrorSerializer,
     LiveMeetingSerializer,
     RevisionSerializer,
+    SharedMinutesSerializer,
     ShareMeetingSerializer,
     StaleActionItemSerializer,
     StaleConfidentialSerializer,
     StaleMeetingSerializer,
     StartMeetingSerializer,
+    StartOptionsSerializer,
     UpdateActionItemSerializer,
     UpdateConfidentialSerializer,
     UpdateMeetingSerializer,
@@ -76,6 +79,11 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         return Response(
             LiveMeetingSerializer(meeting).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
+    @extend_schema(responses=StartOptionsSerializer)
+    @action(detail=False, methods=['get'], url_path='start-options')
+    def start_options(self, request):
+        return Response(StartOptionsSerializer(meeting_live.start_options(request.user)).data)
+
     @extend_schema(
         request=UpdateMeetingSerializer, responses={200: LiveMeetingSerializer, 409: StaleMeetingSerializer})
     @transaction.atomic
@@ -122,6 +130,13 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
             return _stale(LiveMeetingSerializer(meeting).data)
         meeting_live.share(meeting)
         return Response(LiveMeetingSerializer(meeting).data)
+
+    @extend_schema(responses=SharedMinutesSerializer)
+    @action(detail=True, methods=['get'])
+    def minutes(self, request, pk=None):
+        """What the employee or the squad reads, for a copy. Never the live text."""
+        meeting = self.get_object()
+        return Response({'summary': meeting.shared_summary, 'minutes': shared_view(meeting, own_audience(meeting))})
 
     @extend_schema(responses=ConfidentialSerializer)
     @action(detail=True, methods=['get'])

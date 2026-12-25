@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { CircleDashed, UserCheck, UserPlus, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
+import { touchTarget } from "@/components/ui/controlSurface";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
 import type { FieldsProps } from "./MeetingEditor";
@@ -13,14 +14,12 @@ const LOOK = {
   absent: { icon: UserX, tone: "warning" },
 } as const;
 const NAME =
-  "focus-visible:ring-ring inline-flex h-[var(--control-h-sm)] items-center gap-1.5 rounded-[var(--control-radius)] border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none pointer-coarse:min-h-11";
+  "focus-visible:ring-ring inline-flex h-[var(--control-h-sm)] items-center gap-1.5 rounded-[var(--control-radius)] border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:cursor-not-allowed motion-reduce:transition-none pointer-coarse:min-h-11";
 
 /** One click: present; the next: absent, with a general reason. */
-export const AttendanceField: React.FC<Pick<FieldsProps, "meeting" | "value" | "set">> = ({
-  meeting,
-  value,
-  set,
-}) => {
+export const AttendanceField: React.FC<
+  Pick<FieldsProps, "meeting" | "value" | "set" | "readOnly">
+> = ({ meeting, value, set, readOnly }) => {
   const people = meeting.attendees.map((person) => ({
     ...person,
     ...value(`attendance.${person.user}`),
@@ -32,6 +31,19 @@ export const AttendanceField: React.FC<Pick<FieldsProps, "meeting" | "value" | "
   const absent = people.filter((person) => person.attended === false);
   const unknown = people.filter((person) => person.attended === null);
 
+  // "Mark the rest present" and "Add" go away when they are clicked, a guest only once saved.
+  const names = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<number | null>(null);
+  useEffect(() => {
+    const button =
+      focusNext.current !== null &&
+      names.current?.querySelector<HTMLElement>(`[data-person="${focusNext.current}"]`);
+    if (!button) return;
+    focusNext.current = null;
+    // Not away from somebody who has gone on to another field.
+    if (document.activeElement === document.body) button.focus();
+  });
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -41,24 +53,25 @@ export const AttendanceField: React.FC<Pick<FieldsProps, "meeting" | "value" | "
             {present} present, {absent.length} absent
           </span>
         </div>
-        {unknown.length > 0 && (
+        {!readOnly && unknown.length > 0 && (
           <Button
             type="button"
             variant="ghost"
             size="control-xs"
-            className="pointer-coarse:min-h-11"
-            onClick={() =>
+            className={touchTarget}
+            onClick={() => {
+              focusNext.current = unknown[0].user;
               unknown.forEach((person) =>
                 set(`attendance.${person.user}`, { attended: true, absence_reason: "" })
-              )
-            }
+              );
+            }}
           >
             Mark the rest present
           </Button>
         )}
       </div>
       {/* Not a list of toggles: a name has three states, so its label says which. */}
-      <div role="group" aria-label="Attendance" className="flex flex-wrap gap-1.5">
+      <div ref={names} role="group" aria-label="Attendance" className="flex flex-wrap gap-1.5">
         {people.map((person) => {
           const state =
             person.attended === null ? "unknown" : person.attended ? "present" : "absent";
@@ -68,6 +81,7 @@ export const AttendanceField: React.FC<Pick<FieldsProps, "meeting" | "value" | "
             <button
               key={person.user}
               type="button"
+              data-person={person.user}
               aria-label={`${person.name}${role ? ` (${role})` : ""}: ${attendanceText(person)}`}
               className={cn(NAME, toneSurfaceClass[tone])}
               onClick={() =>
@@ -80,7 +94,7 @@ export const AttendanceField: React.FC<Pick<FieldsProps, "meeting" | "value" | "
             </button>
           );
         })}
-        {invited.map((guest) => (
+        {(readOnly ? [] : invited).map((guest) => (
           <button
             key={guest.user}
             type="button"
@@ -88,7 +102,10 @@ export const AttendanceField: React.FC<Pick<FieldsProps, "meeting" | "value" | "
               NAME,
               "border-control-edge text-muted-foreground hover:text-foreground border-dashed"
             )}
-            onClick={() => set(`attendance.${guest.user}`, { attended: true, absence_reason: "" })}
+            onClick={() => {
+              focusNext.current = guest.user;
+              set(`attendance.${guest.user}`, { attended: true, absence_reason: "" });
+            }}
           >
             <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
             Add {ROLE_LABELS[guest.role]}: {guest.name}
@@ -107,7 +124,7 @@ export const AttendanceField: React.FC<Pick<FieldsProps, "meeting" | "value" | "
             <Chip
               key={reason.value}
               pressed={person.absence_reason === reason.value}
-              className="pointer-coarse:min-h-11"
+              className={touchTarget}
               onClick={() =>
                 set(`attendance.${person.user}`, {
                   attended: false,

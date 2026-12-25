@@ -138,6 +138,22 @@ describe("LogMeetingDialog", () => {
     );
   });
 
+  it("is only for the Manager meeting when the others have their own page", async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(<LogMeetingDialog open managerOnly onOpenChange={() => {}} onCreate={onCreate} />);
+    expect(screen.getByRole("dialog", { name: "Log a Manager meeting" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /squad|1-on-1/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await screen.findByRole("option", { name: "Italy Lead" });
+    pick("Italy Lead");
+    fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ meeting_type: "tl_sync", counterparty: 77 })
+      )
+    );
+  });
+
   it("uses the only team for a team meeting with no counterparty", async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);

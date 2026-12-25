@@ -213,7 +213,12 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
 
               <div className="flex items-center gap-1.5">
                 <ExportButton month={month} />
-                <Button size="control-sm" asChild>
+                {/* On the Meetings tab "Start meeting" leads. */}
+                <Button
+                  size="control-sm"
+                  variant={tab === "meetings" ? "outline" : "default"}
+                  asChild
+                >
                   <Link
                     ref={visualizeTrigger}
                     to={{ pathname: "/tl-scorecard/visualize", search }}

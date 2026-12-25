@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from core.mixins.permissions import is_staff_user
 
+from .names import display_name
 from .scope import scoreable_member_ids
 from .models import (
     Absence,
@@ -22,12 +23,6 @@ from .models import (
     ReviewDelivery,
 )
 from core.utils.timezone_local import business_today
-
-
-def _display_name(user):
-    if user is None:
-        return None
-    return user.get_full_name() or user.username
 
 
 _UNSET = object()
@@ -171,7 +166,7 @@ class MeetingAttendeeSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_user_name(self, obj):
-        return _display_name(obj.user)
+        return display_name(obj.user)
 
 
 class MeetingSerializer(serializers.ModelSerializer):
@@ -234,13 +229,13 @@ class MeetingSerializer(serializers.ModelSerializer):
         return data
 
     def get_organizer_name(self, obj):
-        return _display_name(obj.organizer)
+        return display_name(obj.organizer)
 
     def get_counterparty_name(self, obj):
-        return _display_name(obj.counterparty)
+        return display_name(obj.counterparty)
 
     def get_recorded_by_name(self, obj):
-        return _display_name(obj.recorded_by)
+        return display_name(obj.recorded_by)
 
 
 class IdleStatusUpdateSerializer(serializers.ModelSerializer):
@@ -256,7 +251,7 @@ class IdleStatusUpdateSerializer(serializers.ModelSerializer):
         validators = []
 
     def get_recorded_by_name(self, obj):
-        return _display_name(obj.recorded_by)
+        return display_name(obj.recorded_by)
 
 
 class IdleFlagSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
@@ -275,10 +270,10 @@ class IdleFlagSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
         read_only_fields = ['id', 'flagged_by', 'status', 'resolved_on']
 
     def get_employee_name(self, obj):
-        return _display_name(obj.employee)
+        return display_name(obj.employee)
 
     def get_flagged_by_name(self, obj):
-        return _display_name(obj.flagged_by)
+        return display_name(obj.flagged_by)
 
 
 class ReviewDeliverySerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
@@ -298,7 +293,7 @@ class ReviewDeliverySerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer
         read_only_fields = ['id', 'leader', 'recorded_by', 'recorded_at']
 
     def get_leader_name(self, obj):
-        return _display_name(obj.leader)
+        return display_name(obj.leader)
 
 
 class EngagementSurveyResponseSerializer(serializers.ModelSerializer):
@@ -316,7 +311,7 @@ class EngagementSurveyResponseSerializer(serializers.ModelSerializer):
         return value
 
     def get_respondent_name(self, obj):
-        return _display_name(obj.respondent)
+        return display_name(obj.respondent)
 
 
 class AbsenceSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
@@ -334,10 +329,10 @@ class AbsenceSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
         read_only_fields = ['id', 'flagged_by', 'recorded_at', 'addressed_on']
 
     def get_employee_name(self, obj):
-        return _display_name(obj.employee)
+        return display_name(obj.employee)
 
     def get_flagged_by_name(self, obj):
-        return _display_name(obj.flagged_by)
+        return display_name(obj.flagged_by)
 
 
 class PIPRecordSerializer(serializers.ModelSerializer):
@@ -367,13 +362,13 @@ class PIPRecordSerializer(serializers.ModelSerializer):
         return data
 
     def get_employee_name(self, obj):
-        return _display_name(obj.employee)
+        return display_name(obj.employee)
 
     def get_tl_name(self, obj):
-        return _display_name(obj.tl)
+        return display_name(obj.tl)
 
     def get_approved_by_name(self, obj):
-        return _display_name(obj.approved_by)
+        return display_name(obj.approved_by)
 
 
 class PromotionFlagSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer):
@@ -393,10 +388,10 @@ class PromotionFlagSerializer(_OwnerOnlyNotesMixin, serializers.ModelSerializer)
         ]
 
     def get_employee_name(self, obj):
-        return _display_name(obj.employee)
+        return display_name(obj.employee)
 
     def get_nominated_by_name(self, obj):
-        return _display_name(obj.nominated_by)
+        return display_name(obj.nominated_by)
 
 
 class EPRGoalSerializer(serializers.ModelSerializer):
@@ -420,7 +415,7 @@ class EPRStageRecordSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'cycle', 'stage', 'recorded_by', 'created_at']
 
     def get_recorded_by_name(self, obj):
-        return _display_name(obj.recorded_by)
+        return display_name(obj.recorded_by)
 
 
 class EPRCycleSerializer(serializers.ModelSerializer):
@@ -448,7 +443,7 @@ class EPRCycleSerializer(serializers.ModelSerializer):
         validators = []
 
     def get_user_name(self, obj):
-        return _display_name(obj.user)
+        return display_name(obj.user)
 
     def get_goal_count(self, obj):
         return obj.goals.count()
@@ -473,7 +468,7 @@ class EPRCycleSerializer(serializers.ModelSerializer):
                         'has_reference': bool(r.reference_url),
                         'shared_with_employee': r.shared_with_employee,
                         'hbpr_present': r.hbpr_present,
-                        'recorded_by_name': _display_name(r.recorded_by),
+                        'recorded_by_name': display_name(r.recorded_by),
                         'created_at': r.created_at,
                     }
                     for r in obj.stage_records.all()
@@ -550,19 +545,19 @@ class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
                 .order_by('cycle__user__first_name', 'cycle__user__last_name', 'cycle__user_id')
             )
             cache[key] = [
-                {'user_id': r.cycle.user_id, 'name': _display_name(r.cycle.user)}
+                {'user_id': r.cycle.user_id, 'name': display_name(r.cycle.user)}
                 for r in records
             ]
         return cache[key]
 
     def get_albanian_tl_name(self, obj):
-        return _display_name(obj.assignment.albanian_tl)
+        return display_name(obj.assignment.albanian_tl)
 
     def get_recorded_by_name(self, obj):
-        return _display_name(obj.recorded_by)
+        return display_name(obj.recorded_by)
 
     def get_updated_by_name(self, obj):
-        return _display_name(obj.updated_by)
+        return display_name(obj.updated_by)
 
     def _last_cadence_on(self, obj):
         """Latest cadence meeting for the owning assignment.

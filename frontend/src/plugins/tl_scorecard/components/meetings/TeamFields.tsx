@@ -1,87 +1,121 @@
 import React, { useId } from "react";
 import { Send } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { touchTarget } from "@/components/ui/controlSurface";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { useMeetingPlans } from "../../hooks/useMeetingPlans";
 import type { TopicType } from "../../types/meetings";
 import { AttendanceField } from "./AttendanceField";
 import type { FieldsProps } from "./MeetingEditor";
-import { ChoiceField, ScoreField, SectionEditor } from "./fields";
-import { FREQUENCIES, TOPICS } from "./meetingMeta";
+import { Choices, ChoiceField, ErrorText, ScoreField, TemplateSectionField } from "./fields";
+import { refusedText, MEETINGS_PATH, TOPICS } from "./meetingMeta";
 
 const TextField: React.FC<{
   label: string;
   field: `details.${string}`;
   placeholder?: string;
   props: FieldsProps;
-}> = ({ label, field, placeholder, props: { value, change, leave } }) => {
+}> = ({ label, field, placeholder, props: { value, change, leave, refused, readOnly } }) => {
   const id = useId();
+  const error = refusedText(refused, field);
   return (
     <div className="min-w-0 space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
         maxLength={255}
+        readOnly={readOnly}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         placeholder={placeholder}
         value={(value(field) as string | null) ?? ""}
         onChange={(event) => change(field, event.target.value)}
         onBlur={() => leave(field)}
       />
+      <ErrorText id={`${id}-error`}>{error}</ErrorText>
+    </div>
+  );
+};
+
+/** The two labels need more than a phone at 400% zoom has in one line. */
+const WRAP = "[&_button]:whitespace-normal";
+
+/** How often the squad meets, from its schedule. Changing it here would move no due date. */
+const Frequency: React.FC<{ team: number | null; readOnly: boolean }> = ({ team, readOnly }) => {
+  const plans = useMeetingPlans();
+  const plan = plans.data?.find((row) => row.meeting_type === "team_meeting" && row.team === team);
+  return (
+    <div className="space-y-1">
+      <p className="text-sm font-medium">Frequency</p>
+      <div className="flex flex-wrap items-center gap-x-3 text-sm">
+        <span aria-busy={plans.isPending}>
+          {plan?.cadence_display ??
+            (plans.isPending
+              ? "Checking the schedule…"
+              : plans.isError
+                ? "Could not load the schedule"
+                : "No schedule")}
+        </span>
+        {!readOnly && (
+          <Button asChild variant="link" size="xs" className={cn("h-auto px-0", touchTarget)}>
+            <Link to={MEETINGS_PATH}>{plan ? "Change the schedule" : "See the schedules"}</Link>
+          </Button>
+        )}
+      </div>
     </div>
   );
 };
 
 /** The minutes of a squad meeting. Both topics keep their own text when the type is switched. */
 export const TeamFields: React.FC<FieldsProps> = (props) => {
-  const { meeting, value, change, leave, set } = props;
+  const { meeting, value, set, readOnly } = props;
   const topic = value("details.topic_type") as TopicType | "";
   const shown = meeting.template.sections.filter(({ key }) => !key.startsWith("topic_"));
   const topicSection = meeting.template.sections.find(({ key }) => key === `topic_${topic}`);
-  const editor = ({ key, heading, hint }: (typeof shown)[number]) => (
-    <SectionEditor
-      key={key}
-      heading={heading}
-      hint={hint}
-      value={value(`sections.${key}`)}
-      onChange={(text) => change(`sections.${key}`, text)}
-      onLeave={() => leave(`sections.${key}`)}
-    />
+  const editor = (section: (typeof shown)[number]) => (
+    <TemplateSectionField key={section.key} {...props} section={section} />
   );
   return (
     <>
       <section aria-label="Meeting details" className="space-y-5 px-4 py-5 sm:px-6">
-        <ChoiceField
-          label="Frequency"
-          options={FREQUENCIES}
-          value={value("frequency")}
-          onChange={(next) => set("frequency", next)}
-          className="sm:max-w-sm"
-        />
-        <AttendanceField {...props} />
+        <Frequency team={meeting.team} readOnly={readOnly} />
+        <Choices readOnly={readOnly}>
+          <AttendanceField {...props} />
+        </Choices>
       </section>
       <div className="grid gap-6 px-4 py-5 sm:px-6 lg:grid-cols-2">{shown.map(editor)}</div>
       <section aria-label="Topic of this meeting" className="space-y-4 px-4 py-5 sm:px-6">
         <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
-          <ChoiceField
-            label="Topic"
-            options={TOPICS}
-            value={topic}
-            onChange={(next) => set("details.topic_type", next)}
-          />
+          <Choices readOnly={readOnly} className="contents">
+            <ChoiceField
+              label="Topic"
+              options={TOPICS}
+              value={topic}
+              onChange={(next) => set("details.topic_type", next)}
+              className={WRAP}
+            />
+          </Choices>
           <TextField label="Topic and presenter" field="details.topic_title" props={props} />
         </div>
         {topicSection ? (
           editor(topicSection)
         ) : (
-          <p className="text-muted-foreground text-sm">Choose a topic to write its summary.</p>
+          <p className="text-muted-foreground text-sm">
+            {readOnly ? "No topic was chosen." : "Choose a topic to write its summary."}
+          </p>
         )}
-        <ScoreField
-          label="Team pulse"
-          value={value("details.team_pulse") as number | null}
-          onChange={(next) => set("details.team_pulse", next)}
-          className="sm:max-w-sm"
-        />
+        <Choices readOnly={readOnly}>
+          <ScoreField
+            label="Team pulse"
+            value={value("details.team_pulse") as number | null}
+            onChange={(next) => set("details.team_pulse", next)}
+            className="sm:max-w-sm"
+          />
+        </Choices>
       </section>
       <section aria-labelledby="next-rotation" className="space-y-4 px-4 py-5 sm:px-6">
         <div>
@@ -93,13 +127,15 @@ export const TeamFields: React.FC<FieldsProps> = (props) => {
           </p>
         </div>
         <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
-          <ChoiceField
-            label="Next topic type"
-            options={TOPICS}
-            value={value("details.next_topic_type") as TopicType | ""}
-            onChange={(next) => set("details.next_topic_type", next)}
-            className="lg:col-span-2 lg:max-w-md"
-          />
+          <Choices readOnly={readOnly} className="contents">
+            <ChoiceField
+              label="Next topic type"
+              options={TOPICS}
+              value={value("details.next_topic_type") as TopicType | ""}
+              onChange={(next) => set("details.next_topic_type", next)}
+              className={cn(WRAP, "lg:col-span-2 lg:max-w-md")}
+            />
+          </Choices>
           <TextField label="Next presenter" field="details.next_presenter" props={props} />
           <TextField label="Next topic" field="details.next_topic" props={props} />
         </div>
@@ -116,7 +152,10 @@ export const PmNote: React.FC<{
   draft: string;
   onDraft: (text: string) => void;
   onSend: () => void;
-}> = ({ name, stored, draft, onDraft, onSend }) => {
+  readOnly: boolean;
+  /** What the server said when it did not take the note. */
+  refused: string | null;
+}> = ({ name, stored, draft, onDraft, onSend, readOnly, refused }) => {
   const id = useId();
   const changed = draft.trim() !== stored.trim();
   return (
@@ -131,16 +170,19 @@ export const PmNote: React.FC<{
         id={id}
         value={draft}
         onChange={(event) => onDraft(event.target.value)}
-        aria-describedby={`${id}-hint`}
+        readOnly={readOnly}
+        aria-invalid={refused ? true : undefined}
+        aria-describedby={refused ? `${id}-error ${id}-hint` : `${id}-hint`}
         className="field-sizing-content min-h-16"
       />
+      <ErrorText id={`${id}-error`}>{refused}</ErrorText>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
           variant="outline"
           size="control-sm"
-          className="pointer-coarse:min-h-11"
-          disabled={!changed}
+          className={touchTarget}
+          disabled={readOnly || !changed}
           onClick={onSend}
         >
           <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />

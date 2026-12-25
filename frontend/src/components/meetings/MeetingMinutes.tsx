@@ -1,0 +1,113 @@
+import React from "react";
+import { Download, Flag, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { touchTarget } from "@/components/ui/controlSurface";
+import type { SharedMinutes } from "@/types/meetingMinutes";
+import { actionFacts } from "./minutesFacts";
+import { useMinutesPdf } from "./useMinutesPdf";
+
+type HeadingLevel = 3 | 4;
+
+const Part: React.FC<{ title: string; level: HeadingLevel; children: React.ReactNode }> = ({
+  title,
+  level,
+  children,
+}) => {
+  const Heading = `h${level}` as const;
+  return (
+    <section className="space-y-1.5">
+      <Heading className="text-sm font-semibold break-words">{title}</Heading>
+      {children}
+    </section>
+  );
+};
+
+/** Shared minutes, read-only. `text` is what an old meeting has instead of parts. */
+export const MeetingMinutes: React.FC<{
+  meetingId: number;
+  minutes: SharedMinutes | null | undefined;
+  text: string;
+  /** One below the heading that names the meeting. */
+  headingLevel?: HeadingLevel;
+}> = ({ meetingId, minutes, text, headingLevel = 3 }) => {
+  const pdf = useMinutesPdf();
+  if (!minutes) return <p className="text-sm break-words whitespace-pre-wrap">{text}</p>;
+  const { summary, attendance, sections, action_items } = minutes;
+  return (
+    <div className="space-y-4 text-sm">
+      {summary.length > 0 && (
+        <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          {summary.map(({ label, value }) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-muted-foreground text-xs">{label}</dt>
+              <dd className="font-medium break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {attendance.length > 0 && (
+        <Part title="Attendance" level={headingLevel}>
+          <ul aria-label="Attendance" className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+            {attendance.map(({ name, role, status }, index) => (
+              <li key={index} className="break-words">
+                {name}
+                {role && ` (${role})`}
+                {status && <span className="text-muted-foreground"> · {status}</span>}
+              </li>
+            ))}
+          </ul>
+        </Part>
+      )}
+      {sections.map(({ key, heading, bullets }) => (
+        <Part key={key} title={heading} level={headingLevel}>
+          <ul className="list-disc space-y-1 pl-5">
+            {bullets.map((bullet, index) => (
+              <li key={index} className="leading-relaxed break-words">
+                {bullet}
+              </li>
+            ))}
+          </ul>
+        </Part>
+      ))}
+      {action_items.length > 0 && (
+        <Part title="Action items" level={headingLevel}>
+          <ul aria-label="Action items" className="divide-line-subtle divide-y">
+            {action_items.map((item, index) => (
+              <li key={index} className="py-2 first:pt-0 last:pb-0">
+                <p className="break-words">{item.text}</p>
+                <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                  <span>{actionFacts(item).join(" · ")}</span>
+                  {item.escalate && (
+                    <Badge variant="warning">
+                      <Flag className="mr-1 h-3 w-3" aria-hidden="true" />
+                      For PM/HBPR
+                    </Badge>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Part>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        size="control-sm"
+        className={touchTarget}
+        disabled={pdf.isPending}
+        onClick={() => pdf.mutate(meetingId)}
+      >
+        {pdf.isPending ? (
+          <Loader2
+            className="mr-1.5 h-4 w-4 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+        ) : (
+          <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+        )}
+        {pdf.isPending ? "Creating PDF…" : "Download PDF"}
+      </Button>
+    </div>
+  );
+};

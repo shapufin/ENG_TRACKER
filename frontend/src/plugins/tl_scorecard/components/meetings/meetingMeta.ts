@@ -8,6 +8,8 @@ import type {
   OneOnOneDetails,
   TopicType,
 } from "../../types/meetings";
+import type { MeetingKind } from "../../types/tlScorecard";
+import { errorMessage } from "../records/errorMessage";
 
 export const meetingKey = (id: number) => ["tl-scorecard", "live-meeting", id] as const;
 /** Not under `meetingKey`: refreshing the meeting must not touch the private notes. */
@@ -15,6 +17,19 @@ export const confidentialKey = (id: number) =>
   ["tl-scorecard", "meeting-confidential", id] as const;
 export const meetingPath = (id: number) => `/tl-scorecard/meetings/${id}`;
 export const MEETINGS_PATH = "/tl-scorecard?tab=meetings";
+
+/** The spelling in a sentence or a title. */
+export const MEETING_NOUN: Record<MeetingKind, string> = {
+  one_on_one: "1-on-1",
+  team_meeting: "Squad meeting",
+  tl_sync: "Manager meeting",
+};
+/** The short one, for a filter or a column. */
+export const MEETING_SHORT: Record<MeetingKind, string> = {
+  one_on_one: "1:1",
+  team_meeting: "Squad",
+  tl_sync: "Manager",
+};
 
 type Options<T extends string> = { value: T; label: string }[];
 
@@ -105,6 +120,12 @@ export function fieldLabel(meeting: LiveMeeting, field: string): string {
   if (group === "pm_note") return "Note for your Project Manager";
   return "Onboarding meeting";
 }
+
+/** The words beside a field whose value the server did not take. */
+export const refusedText = (refused: Record<string, unknown>, field: string): string | null =>
+  field in refused
+    ? `Not saved. ${errorMessage(refused[field], "The server did not take this text.")}`
+    : null;
 
 const TIRANE = "Europe/Tirane";
 const whenFormat = new Intl.DateTimeFormat("en-GB", {

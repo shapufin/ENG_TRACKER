@@ -19,6 +19,7 @@ from core.utils.cadence import next_due_slot, schedule_errors
 from core.utils.timezone_local import business_today
 
 from .models import Meeting, MeetingPlan, MeetingPlanSkip
+from .names import display_name
 from .one_on_one import LOOKAHEAD_DAYS, MAX_SKIP_ALL, Slot, _expand, cadence_label
 
 
@@ -180,10 +181,6 @@ def skip_all_due(plan, *, reason, today=None) -> list:
     return skips
 
 
-def _name(user):
-    return user.get_full_name() or user.username
-
-
 def plan_payloads(leader, *, today=None) -> list:
     """The leader's plans with their next slot; a plan whose target is gone has none."""
     plans = list(MeetingPlan.objects.filter(leader=leader).select_related('team', 'counterparty'))
@@ -197,7 +194,7 @@ def plan_payloads(leader, *, today=None) -> list:
             'meeting_type': plan.meeting_type,
             'team': plan.team_id,
             'counterparty': plan.counterparty_id,
-            'with_name': plan.team.name if plan.team_id else _name(plan.counterparty),
+            'with_name': plan.team.name if plan.team_id else display_name(plan.counterparty),
             'cadence': plan.cadence,
             'cadence_day_of_week': plan.cadence_day_of_week,
             'cadence_nth_week': plan.cadence_nth_week,

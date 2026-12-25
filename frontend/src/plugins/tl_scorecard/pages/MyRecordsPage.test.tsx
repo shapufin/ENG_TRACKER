@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { sharedMinutes } from "@/components/meetings/testMinutes";
 import { MyRecordsPage } from "./MyRecordsPage";
 import { getMyRecords } from "../services/myRecordsService";
 import type { MyRecords } from "../types/myRecords";
@@ -116,6 +117,38 @@ describe("MyRecordsPage", () => {
       target: { value: "zzz" },
     });
     expect(screen.getByText("No 1-on-1s match")).toBeInTheDocument();
+  });
+
+  it("shows the parts of new minutes with a PDF, and the text of old ones", async () => {
+    const [old, recent] = FULL.one_on_ones;
+    get.mockResolvedValue({
+      ...FULL,
+      one_on_ones: [
+        { ...old, minutes: null },
+        { ...recent, minutes: sharedMinutes() },
+      ],
+    });
+    renderPage();
+    await screen.findByRole("tab", { name: "1-on-1 feedback" });
+    openTab("1-on-1 feedback");
+    const [first, second] = screen
+      .getAllByRole("listitem")
+      .filter((item) => within(item).queryByText(/with Tina/));
+    expect(
+      within(first).getByRole("heading", { name: "Workload & EPR", level: 4 })
+    ).toBeInTheDocument();
+    // Several meetings have the same parts, so the date is the heading above them.
+    expect(within(first).getByRole("heading", { level: 3 })).toHaveTextContent(
+      /\d{2}\/\d{2}\/\d{4}/
+    );
+    expect(first).not.toHaveTextContent("Newer chat");
+    expect(within(first).getByRole("button", { name: /PDF/ })).toBeEnabled();
+    expect(second).toHaveTextContent("Older chat");
+    expect(within(second).queryByRole("button", { name: /PDF/ })).not.toBeInTheDocument();
+    // The search still looks at the words of the minutes.
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "newer" } });
+    expect(screen.getByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
+    expect(screen.queryByText("Older chat")).not.toBeInTheDocument();
   });
 
   it("shows the coaching tab only when a plan exists", async () => {

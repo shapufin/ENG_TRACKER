@@ -162,6 +162,17 @@ class MeetingArchiveTests(YearCloseFixture):
         self.assertEqual(counts['leader_records'], 3)
         self.assertEqual(counts['leader_records'], live_count(self.year, 'leader_records'))
 
+    def test_minutes_longer_than_a_cell_go_on_in_the_next_row(self):
+        # The purge deletes the original, so nothing may be cut in silence.
+        text = 'start ' + 'x' * (2 * archive_sets.CELL_LIMIT) + ' end'
+        Meeting.objects.filter(shared_summary='squad minutes').update(shared_summary=text)
+        sheets, counts = self._leaders(self.tl.id)
+        rows = [row for row in sheets['Leader records'][1:] if row[0].startswith('Meeting (Squad')]
+        self.assertEqual(''.join(row[5] for row in rows), text)
+        self.assertEqual([row[0].endswith('continued') for row in rows], [False, True, True])
+        self.assertEqual(len({(row[1], row[3], row[6]) for row in rows}), 1)
+        self.assertEqual(counts['leader_records'], 3)
+
     def test_private_text_is_nowhere_in_the_workbook(self):
         sheets, _ = self._leaders()
         for marker in ('private-notes-marker', 'confidential-marker', 'skip-reason-marker'):

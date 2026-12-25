@@ -1,5 +1,7 @@
 /** Template meetings: the bodies of `live-meetings/` and `action-items/` (docs/lm-meetings.md). */
 
+import type { SharedMinutes } from "@/types/meetingMinutes";
+
 export type LiveMeetingType = "one_on_one" | "team_meeting";
 export type MeetingFrequency = "weekly" | "biweekly" | "monthly";
 export type AbsenceReason = "leave" | "shift" | "client_work" | "other";
@@ -24,6 +26,20 @@ export interface MeetingTemplate {
   /** Only for a one-on-one: `core` every month, `odd` or `even` by the month of the meeting. */
   guide: { core: string[]; odd: string[]; even: string[] } | null;
 }
+
+/** The wording an admin published for one type of meeting. Version 0 = the original wording. */
+export interface MeetingTemplateVersion {
+  meeting_type: LiveMeetingType;
+  version: number;
+  published_at: string | null;
+  published_by: string | null;
+  texts: MeetingTemplate;
+  original: MeetingTemplate;
+}
+
+/** Always a new version; `version` is the one these words were edited from. */
+export type PublishTemplatePayload = MeetingTemplate &
+  Pick<MeetingTemplateVersion, "meeting_type" | "version">;
 
 export interface OneOnOneDetails {
   allocation_status: "active" | "idle_risk" | "";
@@ -99,6 +115,12 @@ interface LiveMeetingBase {
   read_only: string | null;
 }
 
+/** What the employee or the squad reads. `minutes` is null and `summary` empty before the first share. */
+export interface SharedMinutesAnswer {
+  summary: string;
+  minutes: SharedMinutes | null;
+}
+
 /** What discarding would do now, by the text of the action items. */
 export interface DiscardPreview {
   /** Why it is not possible, or null. */
@@ -122,6 +144,13 @@ export type StartMeetingPayload = {
   | { meeting_type: "one_on_one"; counterparty: number }
   | { meeting_type: "team_meeting"; team: number }
 );
+
+export interface StartMeetingOptions {
+  /** The squads this Line Manager may hold a meeting with. */
+  teams: { id: number; name: string }[];
+  /** First days of the months whose scorecard is final: a meeting entered there stays for good. */
+  final_months: string[];
+}
 
 /** `revision` is the one last read; send only what changed. */
 export interface SaveMeetingPayload {

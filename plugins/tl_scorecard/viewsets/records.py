@@ -19,6 +19,7 @@ from ..csv_export import CsvExportMixin
 from ..meeting_access import can_read_shared_meeting, covers_meeting
 from ..meeting_live import discard_error
 from ..meeting_plans import check_manager, check_own_team
+from ..names import display_name
 from ..scope import scoreable_member_ids
 from ..models import (
     Absence,
@@ -198,7 +199,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
                 meeting=meeting, role=role, reader=reader, stopped_at__isnull=True).first()
             readable = share is not None and can_read_shared_meeting(reader, meeting)
             readers[role] = {
-                'name': reader.get_full_name() or reader.username,
+                'name': display_name(reader),
                 'shared_at': share.shared_at if readable else None,
             }
         return Response(readers)
@@ -246,7 +247,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         from apps.users.services.pm_scope import current_pm_id
 
         pm = User.objects.filter(pk=current_pm_id(request.user)).first()
-        return Response({'name': (pm.get_full_name() or pm.username) if pm else None})
+        return Response({'name': display_name(pm)})
 
 
 class IdleFlagViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMixin, viewsets.ModelViewSet):

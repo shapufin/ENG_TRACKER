@@ -20,6 +20,7 @@ from django.db.models.functions import Coalesce
 
 from apps.leave_management.models import LeaveBalance, LeaveRequest
 
+from .names import display_name
 from .one_on_one import plan_payloads as plan_payloads_for
 from .models import Absence, EPRCycle, EPRGoal, IdleFlag, Meeting, PIPRecord, PromotionFlag
 from .scope import scoreable_member_ids
@@ -204,7 +205,7 @@ def team_member_summaries(leader, today: date, include_meetings: bool) -> list[d
         }
         rows.append({
             'id': member.id,
-            'full_name': member.get_full_name() or member.username,
+            'full_name': display_name(member),
             'username': member.username,
             'email': member.email,
             'code': profile.code if profile is not None else None,

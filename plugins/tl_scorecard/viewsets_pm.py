@@ -47,7 +47,9 @@ from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
 from .meeting_access import active_share_ids
+from .meeting_minutes import shared_view
 from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
+from .names import display_name
 
 User = get_user_model()
 
@@ -69,9 +71,7 @@ _STRIP_CHARS = ''.join(chr(value) for value in (
 
 
 def _display_name(user) -> str:
-    if user is None:
-        return ''
-    return user.get_full_name() or user.username
+    return display_name(user) or ''
 
 
 def _parse_optional_date(value: str | None, param: str) -> date | None:
@@ -159,7 +159,9 @@ def _shared_squad_minutes(scope):
 
 
 def _meeting_minutes(scope):
-    """The minutes this PM may read, or ''. A squad meeting can be listed for its note alone."""
+    """The minutes this PM may read, or ''. A squad meeting can be listed for its note alone.
+
+    Partner text, else the text of an old row, as in ``SharedOneOnOneSerializer.get_summary``."""
     return Case(
         When(shared_at__isnull=True, then=Value('')),
         When(Q(meeting_type='team_meeting') & ~_shared_squad_minutes(scope), then=Value('')),
@@ -924,5 +926,9 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         target_id = int(pk)
         for item in _serialize_records_for_scope(scope, lm_users, record_kind=kind_lower, record_id=target_id):
             if item['kind'] == kind_lower and item['record_id'] == target_id:
+                if kind_lower == 'meeting':
+                    # The text is there only while this PM may read the minutes, so the parts follow it.
+                    item['minutes'] = (
+                        shared_view(Meeting.objects.get(pk=target_id), 'partner') if item['shared_summary'] else None)
                 return Response(item)
         raise NotFound('Governance record not found.')

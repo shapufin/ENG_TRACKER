@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
   History,
   Lock,
   MoreHorizontal,
@@ -14,13 +16,17 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { headerRows } from "@/components/meetings/minutesFacts";
+import { useMinutesPdf } from "@/components/meetings/useMinutesPdf";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { touchTargetIcon } from "@/components/ui/controlSurface";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconWell } from "@/components/ui/IconWell";
@@ -31,7 +37,9 @@ import { useIsBelowXl } from "@/hooks/useIsBelowXl";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
+import { refreshAfterMeeting, refreshScorecard } from "../../hooks/refreshScorecard";
 import { useActionItems } from "../../hooks/useActionItems";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import {
   meetingFields,
   useMeetingAutosave,
@@ -39,14 +47,24 @@ import {
 } from "../../hooks/useMeetingAutosave";
 import { meetingsService, staleRow } from "../../services/meetingsService";
 import type { LiveMeeting } from "../../types/meetings";
+import { avatarSeed } from "../avatarSeed";
 import { errorMessage } from "../records/errorMessage";
 import { MeetingSharing } from "../records/MeetingSharing";
 import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { ActionItems } from "./ActionItems";
 import { ConfidentialPanel, type ConfidentialHandle } from "./ConfidentialPanel";
 import { ConflictNotice } from "./ConflictNotice";
+import { copyMinutes } from "./copyMinutes";
 import { DiscardDialog } from "./DiscardDialog";
-import { MEETINGS_PATH, deadlineOf, fieldLabel, meetingKey } from "./meetingMeta";
+import { ErrorText } from "./fields";
+import {
+  refusedText,
+  MEETINGS_PATH,
+  MEETING_NOUN,
+  deadlineOf,
+  fieldLabel,
+  meetingKey,
+} from "./meetingMeta";
 import { OneOnOneFields } from "./OneOnOneFields";
 import { QuestionGuide } from "./QuestionGuide";
 import { SaveStatus } from "./SaveStatus";
@@ -55,10 +73,12 @@ import { useLeaveGuard } from "./useLeaveGuard";
 
 type Autosave = ReturnType<typeof useMeetingAutosave<LiveMeeting, MeetingFields>>;
 
-export interface FieldsProps extends Pick<Autosave, "value" | "change" | "leave"> {
+export interface FieldsProps extends Pick<Autosave, "value" | "change" | "leave" | "refused"> {
   meeting: LiveMeeting;
   /** For a click: nothing more is typed, so it is saved at once. */
   set: Autosave["change"];
+  /** The year is closed: everything can be read and nothing changed. */
+  readOnly: boolean;
 }
 
 const NOT_SAVED =
@@ -86,25 +106,16 @@ const Deadline: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) => {
 };
 
 /** Plain facts of the header row; what is missing is left out. */
-const Names: React.FC<{ meeting: LiveMeeting }> = ({ meeting: { header } }) => {
-  const rows = [
-    ["Client", header.clients.join(", ")],
-    ["Manager", header.manager],
-    ["Line Manager", header.line_manager],
-    ["HBPR", header.hbpr],
-    ["Project Manager", header.project_manager],
-  ].filter((row): row is [string, string] => Boolean(row[1]));
-  return (
-    <dl className="flex flex-wrap gap-x-8 gap-y-3 px-4 py-4 sm:px-6">
-      {rows.map(([label, name]) => (
-        <div key={label} className="min-w-0">
-          <dt className="text-muted-foreground text-xs">{label}</dt>
-          <dd className="text-sm font-medium break-words">{name}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-};
+const Names: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) => (
+  <dl className="flex flex-wrap gap-x-8 gap-y-3 px-4 py-4 sm:px-6">
+    {headerRows(meeting.header).map(({ label, value }) => (
+      <div key={label} className="min-w-0">
+        <dt className="text-muted-foreground text-xs">{label}</dt>
+        <dd className="text-sm font-medium break-words">{value}</dd>
+      </div>
+    ))}
+  </dl>
+);
 
 /**
  * One template meeting while it is held, for the Line Manager who holds it. Mount it with a `key`
@@ -137,7 +148,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
     save: async (body) => store(await meetingsService.save(meeting.id, body)),
     storageKey: `meeting:${user?.id}:${meeting.id}`,
   });
-  const { value, change, leave } = autosave;
+  const { value, change, leave, refused } = autosave;
   const set: Autosave["change"] = (field, next) => {
     change(field, next);
     leave(field);
@@ -166,6 +177,9 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
   });
 
   const [dialog, setDialog] = useState<"share" | "discard" | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const focusAfterRef = useDialogFocus(dialog !== null);
   const share = useMutation({
     mutationFn: async () => {
       const saved = await Promise.all([items.flush(), autosave.flush()]);
@@ -174,10 +188,10 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
     },
     onSuccess: async (row) => {
       await store(row);
+      focusAfterRef.current = heading.current; // the share button is disabled now, or gone on a phone
       setDialog(null);
       toast.success(isSquad ? "Shared with the squad" : `Shared with ${meeting.header.employee}`);
-      void client.invalidateQueries({ queryKey: ["tl-scorecard", "records"] });
-      void client.invalidateQueries({ queryKey: ["tl-scorecard", "scorecard"] });
+      refreshScorecard(client, "records", "scorecard");
     },
     onError: async (error) => {
       const current = staleRow<LiveMeeting>(error);
@@ -189,6 +203,18 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
     share.error &&
     (share.error.message === NOT_SAVED ? NOT_SAVED : errorMessage(share.error, NOT_SAVED));
 
+  const copyNoteId = useId();
+  const pdf = useMinutesPdf();
+  // Both ask the server, so what is typed since the share cannot slip in.
+  const copy = async () => {
+    try {
+      await copyMinutes(() => meetingsService.sharedMinutes(meeting.id));
+      toast.success("Minutes copied");
+    } catch {
+      toast.error("Could not copy the minutes. Try again, or download the PDF.");
+    }
+  };
+
   const name = (isSquad ? meeting.header.team : meeting.header.employee) ?? "Former member";
   const shareLabel = `Share with ${isSquad ? "squad" : name.split(" ")[0]}`;
   const upToDate = meeting.shared_at !== null && !meeting.edited_since_share;
@@ -199,7 +225,8 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
       className={cn("shrink-0", isMobile && "w-full")}
       variant={upToDate ? "outline" : "default"}
       disabled={readOnly || upToDate || share.isPending}
-      onClick={() => {
+      onClick={(event) => {
+        focusAfterRef.current = event.currentTarget;
         share.reset();
         setDialog("share");
       }}
@@ -213,7 +240,8 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
     </Button>
   );
 
-  const fields: FieldsProps = { meeting, value, change, leave, set };
+  const fields: FieldsProps = { meeting, value, change, leave, set, refused, readOnly };
+  const labelOf = (field: string) => fieldLabel(meeting, field);
   const guide = meeting.template.guide && (
     <QuestionGuide guide={meeting.template.guide} day={meeting.occurred_on} open={!isNarrow} />
   );
@@ -241,7 +269,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
             asChild
             variant="ghost"
             size="control-icon-sm"
-            className="-ml-2 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
+            className={cn("-ml-2 shrink-0", touchTargetIcon)}
           >
             <Link to={MEETINGS_PATH} aria-label="Back to meetings">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -252,21 +280,36 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               <Users className="h-4 w-4" />
             </IconWell>
           ) : (
-            <UserAvatar name={name} size="md" colorSeed={meeting.counterparty ?? undefined} />
+            <UserAvatar name={name} size="md" colorSeed={avatarSeed(name)} />
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">{name}</h1>
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="truncate text-base font-semibold tracking-tight outline-hidden sm:text-lg"
+            >
+              {name}
+            </h1>
             <p className="text-muted-foreground truncate text-xs">
-              {isSquad ? "Squad meeting" : "1-on-1"} ·{" "}
+              {MEETING_NOUN[meeting.meeting_type]} ·{" "}
               <span className="tabular-nums">{formatDateDDMMYYYY(meeting.occurred_on)}</span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 max-md:order-last max-md:basis-full">
-            <SaveStatus
-              {...autosave}
-              onRetry={() => void autosave.flush()}
-              onShowConflict={() => conflictNotice.current?.focus()}
-            />
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-x-4 gap-y-1 max-md:order-last max-md:basis-full",
+              // Its reason needs a line of its own beside the name and the buttons.
+              autosave.status === "failed" && "order-last basis-full"
+            )}
+          >
+            {!readOnly && (
+              <SaveStatus
+                {...autosave}
+                labelOf={labelOf}
+                onRetry={() => void autosave.flush()}
+                onShowConflict={() => conflictNotice.current?.focus()}
+              />
+            )}
             <Deadline meeting={meeting} />
           </div>
           {!isMobile && primary}
@@ -274,17 +317,46 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
+                ref={menuButton}
                 type="button"
                 variant="ghost"
                 size="control-icon-sm"
-                className="shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
+                className={cn("shrink-0", touchTargetIcon)}
                 aria-label="More actions"
               >
                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setDialog("discard")}>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem
+                disabled={!meeting.shared_at}
+                aria-describedby={copyNoteId}
+                onSelect={() => void copy()}
+              >
+                <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
+                Copy minutes
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!meeting.shared_at || pdf.isPending}
+                aria-describedby={copyNoteId}
+                onSelect={() => pdf.mutate(meeting.id)}
+              >
+                <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                Download PDF
+              </DropdownMenuItem>
+              <p id={copyNoteId} className="text-muted-foreground px-2 pb-1.5 text-xs text-pretty">
+                {meeting.shared_at
+                  ? `Both hold the version you shared with ${isSquad ? "the squad" : name}.`
+                  : "Share the minutes first: both hold only what was shared."}
+              </p>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-tone-danger-text focus:text-tone-danger-text"
+                onSelect={() => {
+                  focusAfterRef.current = menuButton.current;
+                  setDialog("discard");
+                }}
+              >
                 <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
                 Discard meeting
               </DropdownMenuItem>
@@ -303,7 +375,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               label={meeting.read_only}
             />
           )}
-          {meeting.edited_since_share && (
+          {meeting.edited_since_share && !readOnly && (
             <InfoCallout
               tone="info"
               icon={<History className="h-4 w-4" />}
@@ -313,12 +385,11 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
           <ConflictNotice
             ref={conflictNotice}
             conflicts={autosave.conflicts}
-            labelOf={(field) => fieldLabel(meeting, field)}
+            labelOf={labelOf}
             onResolve={(field, choice) => autosave.resolve(field as keyof MeetingFields, choice)}
           />
           {isNarrow && guide}
           <fieldset
-            disabled={readOnly}
             className={cn(
               SCORECARD_CARD_CLASS,
               "divide-line-subtle min-w-0 divide-y overflow-hidden p-0"
@@ -333,6 +404,8 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
                 name={projectManager?.name ?? "Your Project Manager"}
                 stored={meeting.pm_note}
                 draft={noteDraft ?? sentNote}
+                readOnly={readOnly}
+                refused={noteUnsent ? null : refusedText(refused, "pm_note")}
                 onDraft={setNoteDraft}
                 onSend={() => {
                   set("pm_note", (noteDraft ?? sentNote).trim());
@@ -360,7 +433,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
         </aside>
       </div>
 
-      {isMobile && (
+      {isMobile && !readOnly && !upToDate && (
         <div className="border-line-subtle bg-card sticky bottom-0 z-20 border-t px-4 py-2.5">
           {primary}
         </div>
@@ -390,11 +463,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               ? "Not included: what is escalated and the note for your Project Manager. Your Project Manager reads the minutes only when you share them by hand."
               : "Not included: your private notes, the allocation and what is escalated. Your Project Manager and HBPR read it only when you share it with them by hand."}
           </p>
-          {shareError && (
-            <p role="alert" className="text-tone-danger-text text-sm">
-              {shareError}
-            </p>
-          )}
+          <ErrorText className="text-sm">{shareError}</ErrorText>
         </div>
       </ConfirmDialog>
       {dialog === "discard" && (
@@ -405,10 +474,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
             guard.release();
             autosave.discard();
             toast.success("Meeting discarded");
-            void client.invalidateQueries({ queryKey: ["tl-scorecard", "records"] });
-            void client.invalidateQueries({ queryKey: ["tl-scorecard", "team-members"] });
-            void client.invalidateQueries({ queryKey: ["tl-scorecard", "meeting-plans"] });
-            void client.invalidateQueries({ queryKey: ["tl-scorecard", "scorecard"] });
+            refreshAfterMeeting(client);
             void navigate(MEETINGS_PATH, { replace: true });
           }}
         />

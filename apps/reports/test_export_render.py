@@ -326,6 +326,7 @@ class RegisteredExportKindDenialTests(APITestCase):
         'tl_scorecard.report': ({}, 'regular'),
         'tl_scorecard.visual': ({}, 'regular'),
         'tl_scorecard.evidence': ({'assignment': 1, 'year': 2026}, 'regular'),
+        'tl_scorecard.meeting': ({'meeting': 1}, 'regular'),
     }
 
     def test_every_registered_kind_denies_an_unprivileged_user(self):

@@ -65,7 +65,8 @@ class BulkDeleteQueryTests(TestCase):
         # Not a regression.
         # 2026-12-24: 228/user — MeetingActionItem carries leader (CASCADE, one more delete-blocker
         # count), employee and owner (SET_NULL) User FKs. Not a regression.
-        self.assertLessEqual((large - small) / 6, 228)
+        # 2026-12-25: 229/user — MeetingTemplateText carries published_by (SET_NULL). Not a regression.
+        self.assertLessEqual((large - small) / 6, 229)
 
 
 class ProtectedUserDeleteTests(TestCase):

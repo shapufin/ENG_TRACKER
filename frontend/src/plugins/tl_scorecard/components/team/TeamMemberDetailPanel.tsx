@@ -59,6 +59,7 @@ interface TeamMemberDetailPanelProps {
   /** 1-on-1 actions, owned by the Team tab (it holds the dialogs). */
   onSchedule?: (member: TeamMemberSummary) => void;
   onLogOneOnOne?: (member: TeamMemberSummary) => void;
+  logLabel?: string;
   onSkipOneOnOne?: (member: TeamMemberSummary) => void;
   onClearSchedule?: (member: TeamMemberSummary) => void;
 }
@@ -77,6 +78,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
   onOpenChange,
   onSchedule,
   onLogOneOnOne,
+  logLabel = "Log 1-on-1",
   onSkipOneOnOne,
   onClearSchedule,
 }) => {
@@ -357,7 +359,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
                 )}
                 <div className="flex flex-wrap gap-2 pt-2">
                   <Button type="button" size="control-sm" onClick={() => onLogOneOnOne?.(member)}>
-                    Log 1-on-1
+                    {logLabel}
                   </Button>
                   {canSkip(meetings.plan) && (
                     <Button

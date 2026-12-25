@@ -8,10 +8,13 @@ the HBPR reads those without a share. Staff get no bypass here; they read meetin
 """
 from django.db.models import Q
 
+from apps.users.models import TeamMembership
 from apps.users.services.hbpr_scope import get_hbpr_scope
-from apps.users.services.pm_scope import get_pm_scope
+from apps.users.services.pm_scope import get_pm_scope, is_pm
 from apps.users.services.team_leaders import managed_member_ids_bulk
+from core.mixins.permissions import is_hbpr_only, is_hr_only
 
+from .meeting_minutes import own_audience
 from .models import Meeting, MeetingShare
 
 
@@ -58,7 +61,46 @@ def covers_meeting(user, meeting, role) -> bool:
 def can_read_shared_meeting(user, meeting) -> bool:
     """Whether ``user`` may read ``meeting`` through a share, as Project Manager or as HBPR."""
     if (meeting.meeting_type in ('one_on_one', 'team_meeting')
-            and _shared_with(user, 'project_manager', meeting.meeting_type).filter(pk=meeting.pk).exists()
+            and is_pm(user) and _shared_with(user, 'project_manager', meeting.meeting_type).filter(pk=meeting.pk).exists()
             and covers_meeting(user, meeting, 'project_manager')):
         return True
     return hbpr_shared_one_on_ones(user).filter(pk=meeting.pk).exists()
+
+
+def current_leader_ids(profile) -> list:
+    """The Line Manager first: the next 1-on-1 on My Records takes the first plan it finds."""
+    return [i for i in (profile.albanian_tl_id, profile.italian_tl_id) if i]
+
+
+def own_one_on_ones(user):
+    """The 1-on-1s held with ``user`` whose minutes they were given."""
+    return Meeting.objects.filter(meeting_type='one_on_one', counterparty=user, shared_at__isnull=False)
+
+
+def own_squad_meetings(user):
+    """Shared squad meetings held by the reader's CURRENT leaders for a team the reader is in.
+    Team membership alone is calendar-only and must not open them."""
+    profile = getattr(user, 'profile', None)
+    if profile is None:
+        return Meeting.objects.none()
+    team_ids = TeamMembership.objects.filter(
+        user_profile=profile, is_deleted=False, team__is_active=True, team__is_deleted=False,
+    ).values('team_id')
+    return Meeting.objects.filter(
+        meeting_type='team_meeting', organizer_id__in=current_leader_ids(profile), team_id__in=team_ids,
+        shared_at__isnull=False, summary_open_to_participants=True)
+
+
+def minutes_audience(user, meeting):
+    """Which version of the shared minutes ``user`` may print, or None. The same rules as the pages:
+    the live page of its author, My Records, and the shares by hand. Staff have no such page."""
+    if not meeting.published_minutes:
+        return None
+    if meeting.organizer_id == user.pk:
+        return own_audience(meeting)
+    # My Records is closed for these two.
+    if not (is_hr_only(user) or is_hbpr_only(user)) and (
+            own_one_on_ones(user).filter(pk=meeting.pk).exists()
+            or own_squad_meetings(user).filter(pk=meeting.pk).exists()):
+        return own_audience(meeting)
+    return 'partner' if can_read_shared_meeting(user, meeting) else None
