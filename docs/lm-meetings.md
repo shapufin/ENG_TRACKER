@@ -1,8 +1,81 @@
-# LM meetings
+# Meetings: Line Manager, Manager, Project Manager, HBPR
 
-1-on-1, squad and Manager meetings of a Line Manager (LM) or a Manager with direct reports. This file owns the rules; other documents link here.
+The one reference for every meeting, cadence and minute in the app, and for the roles that hold or read them. Read it
+before changing any of these for a Line Manager (LM, `albanian_tl`), Manager (`italian_tl`), Project Manager (PM,
+`project_manager`), HBPR (`hbpr`) or a new role. Other documents link here.
+
 Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/plugins/tl_scorecard/`), migrations
-0014-0021. Plan, rulings and evidence: `docs/audits/lm-meetings-2026-12-24/`.
+0014-0021. History and evidence: `docs/audits/lm-meetings-2026-12-24/`.
+
+**Find it:** [who does what](#who-does-what) · [rulings](#owner-rulings) · [cadences and KPIs](#cadences-and-kpis) ·
+[code map](#code-map) · [doors](#doors) · [minutes and readers](#minutes-and-readers) ·
+[add a type, field or cadence](#adding-or-changing-a-meeting-template-or-cadence) · [add a role](#adding-a-role) ·
+[tests](#tests-and-gates) · [open items](#open-items)
+
+## Who does what
+
+| Meeting (code) | Held by | With | Who else attends | Who reads the minutes, and when |
+| - | - | - | - | - |
+| 1-on-1 (`one_on_one`) | LM; Manager with direct reports | One active direct report | Nobody | The employee, on "Share". PM and HBPR only while the LM shares that one by hand |
+| Squad (`team_meeting`) | LM; Manager with a direct report in it | A squad they lead or belong to | HBPR and PM of the LM, as guests | Squad members and the LM's HBPR, on "Share". PM only while shared by hand |
+| Manager meeting (`tl_sync`) | LM, old simple form (a Manager can log one with another Manager) | An active Manager | Nobody | That Manager, the LM's HBPR and PM, on "Share"; no hand share |
+| HBPR cadence meeting | The assigned LM records it | Their HBPR | Nobody | That HBPR and staff, once recorded. **Not a `Meeting`:** `HbprGovernanceEvidence`, `docs/hbpr-and-scorecard.md` |
+
+| Role | Holds | Reads | Never |
+| - | - | - | - |
+| LM | 1-on-1, squad, Manager meeting | Their own, all of it; as an employee, what their Manager shared | Another LM's |
+| Manager | 1-on-1, squad (direct reports only) | Their own; Manager meetings shared with them | An LM's 1-on-1s or private notes |
+| PM | Nothing | "Note for your Project Manager" once sent; hand-shared minutes of a paired LM | A 1-on-1 because they are paired or were invited |
+| HBPR | Nothing | Shared squad and Manager meetings of assigned LMs; hand-shared 1-on-1s | 1-on-1 figures or lists |
+| Employee | Nothing | Their own 1-on-1s and their squad's minutes, on My Records | Allocation, escalations, that private notes exist |
+| Staff | Nothing on the live page | Old-style text through `meetings/` | Private notes, the structured minutes, the PDF |
+| HR | Nothing | Nothing by default (no plugin grant; My Records is closed) | |
+
+## Owner rulings
+
+Final unless the owner changes them. A change needs a new dated line here and the test that pins it.
+
+- **Employee first (2026-12-24):** the employee always gets their 1-on-1 minutes; PM and HBPR only by hand share.
+- **Private notes (2026-12-24):** only the author reads them. No role, staff included, is an exception.
+- **Squad (2026-12-24):** sees general absence reasons and no escalation flag.
+- **24 hours (2026-12-24):** skips weekends and public holidays. Starting counts as held; discard until shared.
+- **Workload (2026-12-24):** 5 means "too much". The employee never reads the allocation.
+- **Monthly (2026-12-25):** a meeting counts for its own month; one at most 3 days from a slot across a month change
+  counts for that slot. A late one no longer skips the next month.
+- **An LM who reports to a Manager** stays in that Manager's squad and reads its minutes (2026-12-25).
+- **Wording (2026-12-25):** the question guide keeps "Line Manager".
+
+## Cadences and KPIs
+
+| Meeting | Schedule | Who sets it | Choices | KPI |
+| - | - | - | - | - |
+| 1-on-1 | `OneOnOnePlan`, `one-on-one-plans/` | LM, Manager | weekly, biweekly, monthly | 100% of eligible members per calendar month, whatever the schedule. A skip with a reason is not a miss |
+| Onboarding 1-on-1 | None: a tick on a 1-on-1 | Holder | | 100% within 14 days of joining |
+| Squad | `MeetingPlan`, `meeting-plans/` | LM only | same | No yearly target; shows minutes in time and HBPR present |
+| Manager meeting | `MeetingPlan` | LM only | same | 26 a year is judged, 45 is only shown (`SCORECARD_TARGETS_BY_ROLE`) |
+| HBPR cadence | `HbprAlbanianTlAssignment.cadence` | Assigned LM or staff | same, or not set | Held against expected in the year-end pack |
+
+- One schedule maths for all: `core/utils/cadence.py`. A plan only computes the next slot and never creates a meeting.
+- Slots move past public holidays; 1-on-1, squad and Manager slots also past approved leave.
+- Reminders are hourly jobs in `TS/plugin.py` (`get_scheduled_jobs`); each re-checks the current leader link.
+- Full KPI rules: `docs/line-manager-kpi-measurement.md` and `docs/workflow-invariants.md` items 84, 86 and 91.
+
+## Code map
+
+| Concern | Where |
+| - | - |
+| What a type is | `TS/meeting_types.py`; screens: `FE/components/meetings/meetingTypes.ts` |
+| Start, save, share, discard | `TS/meeting_live.py`, `TS/viewsets_live.py`, `TS/serializers_live.py` |
+| Minutes and who reads them | `TS/meeting_minutes.py`, `TS/meeting_access.py`; My Records, PM and HBPR doors: `TS/viewsets_my_records.py`, `TS/viewsets_pm.py`, `TS/viewsets_shared.py` |
+| Actions, deadline, wording | `TS/meeting_actions.py`, `TS/meeting_deadline.py`, `TS/meeting_template.py`, `TS/viewsets_templates.py` |
+| Schedules and reminders | `TS/one_on_one.py`, `TS/meeting_plans.py`, `TS/reminders.py`, `core/utils/cadence.py` |
+| Old rows, HBPR evidence | `TS/viewsets/records.py`, `TS/viewsets/evidence.py` |
+| Alerts, PDF, KPIs | `TS/signals.py`, `TS/notification_types.py`, `TS/export_kinds.py`, `TS/services.py` |
+| Who is whose | `apps/users/services/`: `team_leaders.py`, `leader_ownership.py`, `pm_scope.py`, `hbpr_scope.py`; `TS/scope.py` |
+| Pages | `FE/pages/LiveMeetingPage.tsx`, `FE/pages/MyRecordsPage.tsx`, `FE/pages/HbprWorkspacePage.tsx`, `FE/pages/MeetingTemplatesPage.tsx`, `frontend/src/pages/pm/` |
+| Shared minutes view | `frontend/src/components/meetings/` (core: PM pages may not import the plugin) |
+
+## Details that bite
 
 - **1-on-1 and squad:** held on a page of their own (`template_version` 1). **Manager meeting:** the simple form, until
   the owner designs a template. **Old rows** (version 0) stay readable, editable and shareable with the old dialog.
@@ -16,11 +89,11 @@ Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/pl
   only by hand share. A squad whose only direct report is a PM cannot be started by a Manager.
 - **Spelling:** "1-on-1", plural "1-on-1s", in every text a user reads. Codes, URLs and stored wording keep theirs.
 
-## Tables (`tl_scorecard_` prefix)
+## Tables
 
 | Model | Holds | Who may read |
 | - | - | - |
-| `Meeting` | One meeting | By meeting type, `docs/hbpr-and-scorecard.md` |
+| `Meeting` | One meeting | [Who does what](#who-does-what) |
 | `MeetingAttendee` | Role, `attended` (empty = not recorded), general absence reason (sick leave is "Leave") | With the meeting |
 | `MeetingShare` | Minutes the LM shared by hand: 1-on-1 with the PM or HBPR, squad meeting with the PM | `meeting_access.py` decides |
 | `OneOnOneDetail`, `TeamMeetingDetail` | Typed fields: allocation, pulses, load; topic, team pulse, next rotation | The author; readers through the minutes |
@@ -174,12 +247,81 @@ change, and shared ones say "Changed since you shared it".
 
 **Order for B-D:** ruling, failing test, model and migration (`migrate`, `makemigrations --check`), rules, readers, screens,
 this file. Never edit or backfill `published_minutes`, `MeetingTemplateText` rows or frozen snapshots; never rename a stored key.
-**Gates:** the files under "Tests", plus `test_meeting_visibility.py` cases for every reader and refused role;
+**Gates:** the files under "Tests and gates", plus `test_meeting_visibility.py` cases for every reader and refused role;
 `core/utils/test_cadence.py`, `TS/test_{cadence_reminders,meeting_plans,one_on_one_plans}.py` and `hbprAssignment.test.ts`
 for D; then the Test and Frontend gates of `docs/workflow-invariants.md`, with a click through start, autosave,
 share, reader, PDF and discard. Take a Site Backup before a release with a migration.
 
-## Tests
+## Adding a role
+
+Ask the owner first: does the role **hold** meetings, **attend** them, or **read** them, and which; from which day; by
+itself or by hand share; does it have a scorecard, a KPI, a cadence? Then `docs/role-movement-checklist.md` (3 and 4),
+`docs/team-lifecycle.md` section 8, and `docs/workflow-invariants.md` item 103 for how the PM was added.
+
+| Place | What to decide |
+| - | - |
+| `apps/permissions/migrations/` | Seed the `Role` row. Copy `0009_seed_project_manager_role.py`: its reverse refuses while grants exist. No code containing `hr` |
+| `MANAGED_ROLE_CODES` in `apps/users/services/user_creation.py` | Without it the admin form cannot give it. Every saved `roles` list must carry it, or it is revoked |
+| `TL_ROLE_CODES` in `leader_ownership.py`, `SIDES` in `team_leaders.py` | Only for a real leader with a link on `UserProfile`. The PM and HBPR are not in it |
+| `NON_TEAM_ROLES` in `non_team_roles.py`, `TS/scope.py` | Is it outside every team? May it be scored or met 1-on-1? |
+| A pairing | Dated and with one reader, like `pm_scope.py` or `hbpr_scope.py`. Never a second copy of the rule |
+| `core/mixins/permissions.py` | An "only this role" predicate if it must be blocked somewhere (`is_hbpr_only`) |
+| `apps/permissions/services/permission_service.py` | `can_approve`: nothing by default |
+| `get_permission_manifest()` of every plugin | `TS/plugin.py` lists who may `view` and `manage`. Never `configure`: it is public there |
+| Holding: `_is_line_manager`, `_is_manager_with_reports`, `_header`, `_TARGET_CHECKS` in `TS/meeting_live.py`; `set_plan` in `TS/meeting_plans.py` | Who may start and schedule, with whom, and the name in the header |
+| Attending: `MeetingAttendee.ROLE_CHOICES`, `current_partner_ids`, `squad_members` | Guest or member. The code of the HBPR here is `hrbp` |
+| Reading: `hand_share_roles` in `TS/meeting_types.py`, `MeetingShare` roles, `covers_meeting`, `minutes_audience`, `for_reader` | Which version. The partner version has allocation and escalations |
+| Other doors to the same text | `TS/viewsets_my_records.py`, `TS/viewsets_pm.py`, `TS/viewsets_shared.py`, `TS/viewsets/records.py`, `TS/export_kinds.py`, year archive (`plugins/year_close/services/archive_sets.py`) |
+| `TS/notification_types.py`, `TS/signals.py`, `plugins/notifications/viewsets.py` | Who is told, without name or text |
+| `SCORECARD_TARGETS_BY_ROLE` in `TS/services.py` | A role without an entry gets the LM's targets |
+| Names on screen | `ROLE_DISPLAY_NAMES` in `apps/permissions/display_names.py`; `docs/workflow-invariants.md` item 52 |
+| `frontend/src/context/computePermissions.ts` | The flag, `isEmployee`, the dashboards |
+| Routes and menus | A guard like `components/auth/PMRoute.tsx`, `HomeRedirect.tsx`, `useVisibleNavItems.ts`, `paletteItems.ts`, `AppShell.tsx` |
+| Admin forms | `UserFormCore.tsx`, `UserFilterTabs.tsx`, `UserBulkCommandDrawer.tsx`, `useUserColumns.tsx` |
+| Screens | `shareRoles` in `meetingTypes.ts`, `MeetingSharing.tsx`, `minutesFacts.ts` |
+| Org chart, payroll, control room, skills, Ticket KPI, engagement, importer | Search for `project_manager`: each decided it on purpose |
+| Leaving | Revoking and deactivating while a pairing is open (`role_service.py`, `user_deactivation.py`) |
+
+Tests to extend: `apps/permissions/test_row_ownership_matrix.py`, `TS/test_meeting_visibility.py` (every type, as a reader and as
+a refused role), a role test like `apps/permissions/test_project_manager_role.py`, `seed_e2e_data.py` with
+`frontend/e2e/role-workflows.spec.ts`. Then add the role to the two tables at the top.
+
+## Tests and gates
 
 `TS/test_meeting_{live,types,templates,minutes_doors,visibility,template_models}.py`; `components/meetings/*.test.*` in core
 and plugin; browser: `frontend/e2e/live-meetings.spec.ts` (all roles, light and dark, desktop and 390 px).
+
+```powershell
+py -3.14 manage.py test plugins.tl_scorecard core.utils.test_cadence apps.permissions
+cd frontend; npx vitest run src/plugins/tl_scorecard src/components/meetings src/pages/pm
+```
+
+Then the Test and Frontend gates of `docs/workflow-invariants.md`: a UI change is done when it was clicked.
+
+## Open items
+
+**Manager meeting template (Phase 6): waits for the owner's design.** Until then the simple form stays. To answer:
+1. Which sections, in which order, and a question guide or not?
+2. Typed fields (pulse, risk, topic)? Private notes?
+3. Who starts it: the LM only, or the Manager too? Who owns its actions?
+4. Readers: today the Manager, HBPR and PM read it once shared. Keep that, or hand share as for a 1-on-1?
+5. Weekly or biweekly by default, against the 26 / 45 target?
+6. Length and minutes per section; does the 24-hour deadline count for it?
+
+**In the two Word templates, not on the screen** (the owner decides if they are missed): the total length (15 and 30
+minutes) and the time for the action points; "pick 2-3 questions per cycle"; "cover only changes, blockers, standby
+backup and one rotating topic", no round of "what I did yesterday".
+
+**Deferred from the reviews** (`progress.md` and `review-p4b.md` in the audit folder):
+
+| Item | Where |
+| - | - |
+| The Meetings tab loads the whole list, not a page | `TS/viewsets/records.py`, `MeetingsTab.tsx` |
+| A shared meeting is sent with its minutes twice (`summary` and `minutes`) | The reader doors |
+| Leaving with refused public text does not ask; the copy stays in that tab only | `MeetingEditor.tsx` |
+| Staff and HBPR see absent people as "attendee" in the detail dialog | `MeetingAttendeeSerializer`, `recordDetails.tsx` |
+| A second "past meeting" on a day opens the first and drops the typed time | `start()`, `useStartMeeting.ts` |
+| A guest added by mistake can only be marked absent | `AttendanceField.tsx` |
+| Dropping `MeetingAttendee.notes` and the role `observer` needs production counts (plan 0.1, 5.7) | `TS/models.py` |
+| Row locks and two real requests at once were never tried on PostgreSQL | `TS/meeting_live.py` |
+| Outside the plan: `.docx`, sending mail, a "request access" button, one schedule engine | |

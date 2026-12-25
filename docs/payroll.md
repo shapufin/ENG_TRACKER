@@ -3,8 +3,7 @@
 Tracked source of truth for how the Payroll plugin works **as a system**: the
 month pipeline, the data flow between payroll and the rest of the app, the
 permission model, and the immutability guarantees. Rule-level invariants stay
-where they are (`docs/workflow-invariants.md`, CLAUDE.md Hot Invariants,
-`.devin/context/PLUGINS/01-payroll.md` — local-only). This document is the map
+where they are (`docs/workflow-invariants.md`, CLAUDE.md Hot Invariants). This document is the map
 that connects them; when you change payroll, verify the sections below against
 the code and update this file in the same change.
 

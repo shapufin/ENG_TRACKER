@@ -38,7 +38,7 @@ checklist and the map.
 6. Never rewrite `approved_by`, `flagged_by`, `organizer`, `tl`, `leader` to hand records over (item 69).
 7. A new request type with approvals needs the owner rule added deliberately, or an explicit decision to follow the links (like leave).
 8. A person who leaves is deactivated, never deleted (item 83). A new model with a CASCADE key to `User` blocks user deletes by default; add it to `HOUSEKEEPING_MODELS` only when its rows are account-only. Evidence that must survive the superuser erase needs a `PROTECT` key to `User`.
-9. A new role or movement (PM, deputy, part-time, secondment, team merge): answer `docs/team-lifecycle.md` section 8, then run the checklist below.
+9. A new role: work through "Adding a role" in `docs/lm-meetings.md`. A new role or movement (PM, deputy, part-time, secondment, team merge): answer `docs/team-lifecycle.md` section 8, then run the checklist below.
 10. Never decide approval from a capability row or `has_permission`: `can_approve` is role predicates plus team scope (`workflow-invariants.md`, role drift section).
 11. Role changes go through `assign_role` / `revoke_role` only. The legacy role flags no longer exist (migration `users.0029`), so there is no drift to check.
 
@@ -68,7 +68,7 @@ Run the checklist in `docs/workflow-invariants.md` item 86 (no auto-written evid
 1. Leave has no owner rule: both linked leaders may decide a request.
 2. An employee who leaves a team keeps the old leader's scope until the link changes (item 36).
 3. HBPR loses a Line Manager's records about an employee who moves to another Line Manager; the new HBPR cannot read them.
-4. A `tl_sync` meeting with the Manager as counterparty is invisible to the assigned HBPR.
+4. Closed: the assigned HBPR reads a shared `tl_sync` meeting with the Manager (`docs/lm-meetings.md`).
 5. Control Room scope includes members of an archived team.
 6. Two leaders closing one employee leave two closure rows (harmless).
 7. Promotion history gaps (item 73).

@@ -2,7 +2,9 @@
 
 ## Sources of truth
 - `CLAUDE.md` (task router, hot invariants, verification), `docs/workflow-invariants.md` (domain rules and recipes), `DESIGN.md`, `docs/table-header-contract.md`.
-- Local-only (`.devin/` is gitignored): `.devin/rules/CONTEXT.md` (router), `.devin/context/`, `.devin/plans/`, `.devin/tracking/`.
+- `docs/lm-meetings.md`: read first for anything about a Line Manager, Manager, Project Manager, HBPR, a new role, a meeting or a cadence.
+- `docs/context/`: area notes, chosen by the router in `CLAUDE.md`. New PC: `docs/new-machine-setup.md`.
+- `.devin/` is local-only and partly outdated: plans and history, not rules. The repository is public: nothing private in tracked files.
 
 ## Scope & git safety
 - Read relevant code before editing; keep edits strictly in scope and preserve existing API contracts.
@@ -20,7 +22,7 @@
 
 ## Graphify & context
 - Rules: `CLAUDE.md` §graphify. Query narrow symbols: `graphify query "<topic>" --budget 2000`, `graphify explain "<Symbol>"`.
-- Load `.devin/` context only when the router selects it; never append dated session logs here (gate: `node scripts/check_agent_docs.mjs`).
+- Load a context file only when the router selects it; never append dated session logs here (gate: `node scripts/check_agent_docs.mjs`).
 
 ## Delegation & completion
 - Define checkable success criteria before non-trivial tasks; clarify ambiguous requirements instead of guessing.

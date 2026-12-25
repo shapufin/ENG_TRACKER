@@ -2,8 +2,8 @@
 
 This file is the tracked home for project rules that agents must keep when
 they change payroll, overtime, standby, leave, notifications, or the e2e
-environment. `.devin/context/` is local-only (`.gitignore`), so anything a
-future maintainer or agent must know lives here. Keep this file short and
+environment. Area notes are in `docs/context/`; this file wins over them.
+`.devin/` is local-only (`.gitignore`): nothing anybody needs may live only there. Keep this file short and
 update it in the same PR as the behaviour change.
 
 Last verified: 2026-11-04 (security handover pass: 1528 tests across users, permissions, overtime, standby, reports, leave_management, dashboard OK; `tsc -b` clean).
@@ -373,7 +373,7 @@ Older verbatim text is in `docs/archive/CLAUDE-invariants-full.md`.
 - **Vite outdated optimize dep** — `504 (Outdated Optimize Dep)` / dynamic import failures mean stale Vite optimizer; run `npx vite --force` and list lazy-only deps in `optimizeDeps.include` (`frontend/vite.config.ts`).
 - **Production admin routing** — Django admin is at `/django-admin/`; `/admin/*` is React SPA. Never proxy `/admin` to Django; keep `frontend/docker/nginx.conf.template` uppercase env vars distinct from `$lowercase` nginx vars.
 - **Defer heavy feature libs** — `React.lazy` does not defer static imports inside a page; dynamically `await import(...)` heavy libs (e.g. an export print body) inside click handlers.
-- **Payroll access & drafts** — Only staff, superusers, and `profile.is_hr` have company scope; `manage` alone is team-scoped (`_scoped_lines`, `_ensure_unrestricted`). `finalize_run` refuses stale snapshots/wages (`Regenerate` first). See `.devin/context/PLUGINS/01-payroll.md`.
+- **Payroll access & drafts** — Only staff, superusers, and `profile.is_hr` have company scope; `manage` alone is team-scoped (`_scoped_lines`, `_ensure_unrestricted`). `finalize_run` refuses stale snapshots/wages (`Regenerate` first). See `docs/payroll.md`.
 - **Month closure & lifecycle** — One closer (Line Manager OR Manager); cutoff day 5 (`MONTH_CUTOFF_DAY`, next working day, `Europe/Tirane`), auto-closed by `auto_finalize_approval_periods`. `cancel_run` is a tombstone. See `docs/workflow-invariants.md` items 56–59.
 - **Reference-table read caching** — Use `CacheKey.dashboard_reference` + `get_cached_response_data`; check cache before `get_or_create`. Tests hitting cached endpoints must call `cache.clear()` in `setUp()`.
 - **Optional-plugin imports fail closed** — Catch `except ImportError:` only, never bare `except Exception:` returning `True`.
@@ -402,7 +402,7 @@ Older verbatim text is in `docs/archive/CLAUDE-invariants-full.md`.
 - **Calendar invariants** — Team calendars use `is_public=False`; API calls use `useValidWorkspaceIds`.
 - **OT/standby monthly lock & `PayrollRunEntry`** — `MonthlyLockMixin` blocks past-month updates (pending deletes allowed); `perform_destroy` returns 400 if `PayrollRunEntry` references the row; past-month detail/delete calls pass `?ignore_date_filter=true`.
 - **Tech levels** — `UserTech` is a plain `models.Model` on `user_profiles_techs` (never regenerate migration `0015`; never inherit `BaseModel`); write via `services/tech_assignments.py`.
-- **Skills Matrix** — Read `.devin/context/PLUGINS/04-skills.md`; use `user_skill_id` for rate mutations.
+- **Skills Matrix** — Read `docs/context/plugins/skills.md`; use `user_skill_id` for rate mutations.
 - **Frontend plugin URLs & Query keys** — Plugin services use `BASE = "/plugins/<name>"` (never `/api/plugins/...`); query keys include all result-changing params.
 - **Dialog contract** — Use `size="sm|md|lg|xl|panel"`, `side="right"` for detail panels, `DialogBody` for scroll, tone tokens (never `dark:`). Gate: `cd frontend && node scripts/modal-audit.mjs`.
 - **Interaction baseline** — Never `prompt()`/`confirm()`/`alert()`; `role="button"` needs `tabIndex` + Enter/Space; clear `rowSelection` on filter change; use `DescriptionColumn` for truncated descriptions.
@@ -415,7 +415,7 @@ Older verbatim text is in `docs/archive/CLAUDE-invariants-full.md`.
 - **React Query mutation deps** — Never put the `useMutation(...)` return object in a `useMemo`/`useCallback` dep array: it is a new object every render, so the memo (and any table column/row model built from it) rebuilds on unrelated renders. Depend on the destructured stable primitives instead — `const { mutate } = mutation`, `isPending` — as `useTeamColumns.tsx` does. An unpaginated table that opens every section by default must also window its rows (see `TeamMonthTable`, `SECTION_INITIAL_ROWS`), because `defaultOpenAll` multiplies row count by section count; see `docs/workflow-invariants.md` item 98.
 - **Plugin removal safety** — Never statically import `plugins/<name>` from core or other plugins; use `PluginSlot` / `getPluginComponent`.
 - **OnlyOffice & plugin permissions** — Validate URLs with `is_document_server_url()` + `fetch_document_bytes()`; plugin actions are `view`/`manage`/`configure`/`export` only.
-- **Data import** — Importer class is single source of truth; blank cell on UPDATE leaves optional fields unchanged; `file_format=` for templates; read `.devin/context/PLUGINS/06-data-import.md`.
+- **Data import** — Importer class is single source of truth; blank cell on UPDATE leaves optional fields unchanged; `file_format=` for templates; read `docs/context/plugins/data-import.md`.
 - **Table header contract & tokens** — Headers come from `tableStyles.ts` (`TABLE_HEAD_CELL_CHECKBOX_CLASS` for selection, `cn(TABLE_HEAD_CELL_CLASS, ...)`); gate: `node scripts/table-header-audit.mjs`. `text-primary` (`--primary-text`) != `bg-primary` (`--primary`). Keep `.dark` block flat in `src/index.css`.
 - **Dependency/build files** — Keep anchored `/lib/` `/lib64/` in `.gitignore`; install `requirements.txt` + `requirements-production.txt` in one `pip install` in `Dockerfile`.
 - **Performance page & year pack** — The `ticket_kpi` plugin shows as **My Performance / Team Performance / Performance** (codes and URLs unchanged; no "Ticket KPI" in UI text). The year pack is its only personal export; add content with `PackSheet`/`PackDocument`, never a new page or a core import of the plugin (item 96).
@@ -504,7 +504,7 @@ Older verbatim text is in `docs/archive/CLAUDE-invariants-full.md`.
 - column priority: `DataTable` fits by priority, never `min-w-max`; only explicit menu toggles pin
 - sidebar section: Section state key, active section, one profile row, deferred dialog actions, e2e logout path
 - session timeout: 4h idle / 8h absolute session timeout & SW user-activation contract
-- upgrade: Cross-phase upgrade history and gotchas (git-tracked, unlike `.devin/context/`)
+- upgrade: Cross-phase upgrade history and gotchas (git-tracked)
 - mobile: Cards reuse the table cells; tab bar pins only visible nav items; fixed bottom notices clear the bar
 - cross-stack impact: Precomputed graph — use instead of 10 grep/read calls
 - codebase structure: Architecture + cross-community impact; complements trace-mcp's exact symbol usage

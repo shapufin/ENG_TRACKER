@@ -49,6 +49,7 @@ Self-contained tracker for resuming the Project Manager rebuild cleanly across c
 - **R4:** The PM never approves overtime or standby (approval SLA figures and counts only where verified).
 - **R5:** The PM approves/rejects pending leave of their own paired Line Managers only (409 under row lock if already decided).
 - **R7 (kept 2026-12-20):** Org chart shows `"PM: name"` on Line Manager nodes plus `"Project Manager"` badge; not a tree level.
+- **`PM_MOCKUP/` is not in the repository.** It was a local folder; a later version, `PM_MOCKUp-UPDATED/`, is in the owner's private backup. The rules that came from it are in `docs/workflow-invariants.md` item 103 and in the code.
 - **2026-12-18 ruling (supersedes old R6):** `PM_MOCKUP/DESIGN.md` is authoritative for PM UI and permissions; PM sees paired Line Managers' team data as shown in the mockup (never wages, payroll, private 1-on-1 notes, HBPR partnership data, or employee leave reasons).
 - **2026-12-20 leave visibility clarification:** While a Line Manager is currently paired, the PM may see their full leave history, including requests predating the pairing. The PM may see annual leave balances for employees on paired Line Managers' teams, read-only.
 - **2026-12-21 leave-note clarification:** For a currently paired Line Manager, hide historical leave notes and rejection reasons from PM access, and hide all sick-leave notes, including pending requests.

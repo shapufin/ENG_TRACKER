@@ -2,8 +2,7 @@
 
 Current design as of 2026-10-02 (all ten phases of the HBPR megaplan landed). This
 file is **git-tracked** and is the durable source of truth for operators and for every
-AI/agent working here; `.devin/context/PLUGINS/08-hbpr-scorecard.md` is a local,
-gitignored mirror with more detail. The one-paragraph rule summary lives in `CLAUDE.md`
+AI/agent working here. Meetings and minutes: `docs/lm-meetings.md`. The one-paragraph rule summary lives in `CLAUDE.md`
 (HBPR hot invariant). Read this before touching anything HBPR, scorecard, evidence,
 cadence, or the governance notifications.
 
@@ -340,7 +339,7 @@ py -3.14 manage.py check && py -3.14 manage.py makemigrations --check
 python -m ruff check --output-format=concise apps core plugins
 py -3.14 manage.py test plugins.tl_scorecard plugins.notifications plugins.engagement apps.users apps.plugins apps.leave_management apps.dashboard
 cd frontend && npx tsc -b --noEmit && npx vitest run && npm run build && node scripts/modal-audit.mjs
-# browser evidence (prepare_e2e_db BEFORE the servers; see .devin/context/12-VISUAL-VERIFICATION.md)
+# browser evidence (prepare_e2e_db BEFORE the servers; see docs/context/visual-verification.md)
 DJANGO_SETTINGS_MODULE=config.settings_e2e py -3.14 manage.py prepare_e2e_db
 npx playwright test e2e/hbpr-governance.spec.ts --project=chromium
 ```
@@ -542,7 +541,7 @@ riskiest option for no user-visible gain); `UserViewSet.bulk_update` (complexity
 1. Load this file (router row: scorecard/HBPR/EPR/PIP/cadence) before coding.
 2. TDD; never claim a phase done without the test names and counts.
 3. Test on py3.14 (production Django), not just the default interpreter.
-4. `.devin/` is gitignored — durable knowledge goes in this file or `CLAUDE.md`, not only there.
+4. Durable knowledge goes in this file or `CLAUDE.md`; `.devin/` is gitignored.
 5. Do not write real credentials into source, tests, plans or logs.
 
 ## Organigrama for HBPR (2026-10-30)

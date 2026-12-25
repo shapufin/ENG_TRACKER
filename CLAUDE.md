@@ -4,7 +4,7 @@ Senior full-stack engineer for a Django + React codebase. Preserve
 permissions, business-day leave, calendar privacy, OT/standby monthly
 lock, and `PayrollRunEntry` invariants. Prefer TDD. Keep diffs minimal.
 
-Shared, tracked invariants and recipes: `docs/workflow-invariants.md`. `.devin/` is gitignored and local-only, so `.devin/context/...` links below are local aids that may be absent on other clones; follow the tracked doc when they are.
+Shared invariants and recipes: `docs/workflow-invariants.md`; it wins over `docs/context/`. Everything routed below is tracked. `.devin/` (plans, session archives, old notes) is local-only: never route to it. The repository is public: no secrets, personal data or open weaknesses in any tracked file. New PC: `docs/new-machine-setup.md`.
 
 ## Universal Safety Rules
 
@@ -12,7 +12,7 @@ Shared, tracked invariants and recipes: `docs/workflow-invariants.md`. `.devin/`
 - Never commit or push unless explicitly requested.
 - Do not scan unrelated documentation, generated files, logs, node_modules, venv, or .git.
 - Load the routed context file (Task Router below) before coding and check its invariants — do not reapply fixes already documented as complete.
-- **A UI change is not done until it was clicked, not just rendered.** Anything that changes what a table, calendar or export shows must pass the Frontend gate in `docs/workflow-invariants.md` and be exercised in the browser on dummy data (select, bulk action, approve, edit, export). The routed context files under `.devin/` are local-only, so a rule that agents must know goes into the tracked docs, never only there. Do not push a UI change on unit tests and a screenshot alone (2026-11-16 bulk-delete incident).
+- **A UI change is not done until it was clicked, not just rendered.** Anything that changes what a table, calendar or export shows must pass the Frontend gate in `docs/workflow-invariants.md` and be exercised in the browser on dummy data (select, bulk action, approve, edit, export). Do not push a UI change on unit tests and a screenshot alone (2026-11-16 bulk-delete incident).
 - Use TDD for implementation and bug fixes (write/update targeted test -> fail -> implement -> pass).
 - **Migrate the dev DB after any model/migration change.** `db.sqlite3` is not migrated automatically. After pulling, switching branches, or touching a model, run `python manage.py migrate` and confirm `showmigrations <app>` has no `[ ]`. A runtime `OperationalError: no such column: <table>.<col>` means an unapplied migration, not a code bug. Check `showmigrations` before debugging the code.
 
@@ -32,7 +32,7 @@ Before writing or modifying any code, follow this mandatory 7-step ladder:
 
 - **Quiet Flags:** Always run terminal commands with quiet/concise flags (`pip install -q`, `npm install --silent`, `python -m ruff check --output-format=concise`).
 - **Targeted Reads:** Use bounded output (`head`, `tail`, `git diff --stat`, or targeted `grep`) instead of dumping raw log files or huge terminal outputs into the context window.
-- **Excluded Paths:** Exclude `node_modules/`, `venv/`, `.git/`, generated bundles, logs, and `.devin/tracking/` archives from broad searches unless explicitly requested.
+- **Excluded Paths:** Exclude `node_modules/`, `venv/`, `.git/`, generated bundles, logs, and `.devin/` from broad searches unless explicitly requested.
 - **Execution Strategy:** Run only targeted unit tests while iterating; run the full verification suite exactly once at the end of implementation.
 - **Process hygiene (2026-11-29):** before blaming "the machine is slow", after an interrupted tool call, or whenever `node`/`vite`/`vitest` counts look wrong, run `node scripts/proc-report.mjs` (read-only, never stops anything; never use `Get-CimInstance`/`wmic` here, they hang) and follow `docs/agent-process-hygiene.md` — one test runner or dev server at a time, start servers with the 2-hour background timeout, and stop only PIDs you started, found by port, never by image name. If `manage.py` hangs on start, Windows WMI is wedged (pandas calls `platform.uname()`, which asks WMI); the fix is an elevated `Restart-Service winmgmt -Force` or a reboot, not an agent action. See `docs/handover/2026-11-29-team-overview-parity.md`.
 
@@ -42,24 +42,25 @@ Before writing or modifying any code, follow this mandatory 7-step ladder:
 
 ## Task Router — Keyword → On-Demand Context
 
-Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item n; `03-FRONTEND` = `.devin/context/03-FRONTEND-PATTERNS.md`. `.devin/` is local-only.
+Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item n; `CTX/` = `docs/context/`; `FE-PAT` = `docs/context/frontend-patterns.md`.
 
 | Keywords | Load |
 | --- | --- |
-| permission, role, auth, group, TL scope | `.devin/context/01-PERMISSIONS.md`; groups: `.devin/context/09-RESOURCE-ACCESS.md` |
-| model, field, migration, queryset | `.devin/context/02-DATA-MODELS.md` |
-| component, hook, page, React, CSS, frontend test | `.devin/context/03-FRONTEND-PATTERNS.md` |
-| table, DataTable, column, sort | 03-FRONTEND §Table header rule; `docs/table-header-contract.md` |
-| screenshot, visual diff, playwright, e2e | `.devin/context/12-VISUAL-VERIFICATION.md` |
-| input, search, toolbar, chip, card surface | `docs/ui-control-kit.md`; 03-FRONTEND §19 |
+| Line Manager, Manager, PM, HBPR, new role, meeting, 1-on-1, squad minutes, sharing, meeting template, cadence, meeting KPI | **`docs/lm-meetings.md` first** (matrix, rulings, "Adding a role"); then the row of the area |
+| permission, role, auth, group, TL scope | WI §Role drift, §Team confidentiality; `docs/role-movement-checklist.md`; groups: `CTX/resource-access.md` |
+| model, field, migration, queryset | the model itself (`get_outline`); WI §Change-class checklists |
+| component, hook, page, React, CSS, frontend test | `FE-PAT`; `DESIGN.md` |
+| table, DataTable, column, sort | `docs/table-header-contract.md` |
+| screenshot, visual diff, playwright, e2e | `CTX/visual-verification.md` |
+| input, search, toolbar, chip, card surface | `docs/ui-control-kit.md` |
 | mockup, parity, spacing, shared component change | `docs/ui-parity-workflow.md` |
-| button, light mode, cloakbrowser | 03-FRONTEND §18 |
-| breadcrumb, row actions, kpi card, empty state | 03-FRONTEND §20 |
-| modal, dialog, drawer | 03-FRONTEND §13; WI 50; `scripts/modal-audit.mjs` |
-| checkbox, bulk bar, motion, status colour | 03-FRONTEND §10, §14, §15 |
-| endpoint, serializer, ViewSet, service | `.devin/context/04-API-PATTERNS.md` |
-| new feature, page or endpoint | `.devin/context/05-COMMON-TASKS.md` |
-| overtime, standby, leave, balance, MonthlyLock | `.devin/context/06-DOMAIN-INVARIANTS.md` |
+| button, light mode | `docs/ui-control-kit.md`; `DESIGN.md` §Tokens |
+| breadcrumb, row actions, kpi card, empty state | `DESIGN.md` §Admin visual lift |
+| modal, dialog, drawer | `FE-PAT` §13; WI 50; `frontend/scripts/modal-audit.mjs` |
+| checkbox, bulk bar, motion, status colour | `FE-PAT` §10, §14, §15 |
+| endpoint, serializer, ViewSet, service | `CTX/api-patterns.md` |
+| new feature, page or endpoint | WI §Change-class checklists; `CTX/api-patterns.md`; `FE-PAT` §1 |
+| overtime, standby, leave, balance, MonthlyLock | WI §Month cutoff, §Approval transitions, §Leave balances |
 | Line Manager change, owner rule, promotion, mid-month move | `docs/role-movement-checklist.md`; WI 82 |
 | year pack, Performance page, annual export | WI 96 |
 | print route, PDF, Gotenberg, payslip | WI 101; `apps/reports/export_registry.py` |
@@ -68,7 +69,7 @@ Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item
 | leave day count, carry-over | WI §Leave balances |
 | paid block, overtime share | WI 23; `apps/overtime/paid_blocks.py` |
 | timezone, business day, month key | WI §Business calendar day, 38 |
-| year close, closed year, archives, snapshot | WI 31-33, 77, 88 |
+| year close, closed year, archives, snapshot | WI 31-33, 77, 88; `CTX/plugins/year-close.md` |
 | delete or deactivate user | WI 83 |
 | leader-owned record, 1-on-1 plan | WI 84, 86; `docs/hbpr-and-scorecard.md` |
 | notification, push | WI §Notification delivery |
@@ -77,43 +78,43 @@ Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item
 | team archive, lifecycle, month freeze | `docs/team-lifecycle.md`; WI 36, 97 |
 | client archive, delete, purge | WI 30 |
 | confidentiality, employee scope | WI §Team confidentiality |
-| payroll, wage, payslip | `.devin/context/PLUGINS/01-payroll.md` |
-| project manager, PM, PM_MOCKUP | `docs/handover/PM-INTEGRATION-TRACKER.md`; WI 103; `PM_MOCKUP/DESIGN.md` |
+| payroll, wage, payslip | `docs/payroll.md` |
+| PM workspace pages, pairing | WI 103; `docs/handover/PM-INTEGRATION-TRACKER.md` |
 | bundle/group rows, selection, bulk actions, list export | WI §Change-class checklists + §Frontend gate |
 | overtime bands, pricing, overnight, holiday rate | `docs/payroll.md` §4; WI 62-63 |
 | month cutoff, finalize_period | WI §Payroll and TL closure, 56 |
-| control room, standby projection | `.devin/context/PLUGINS/02-control-room.md` |
-| ticket, KPI, documents, imports review | `.devin/context/PLUGINS/03-ticket-kpi.md`; WI 69 |
-| skills, matrix, gap report | `.devin/context/PLUGINS/04-skills.md` |
+| control room, standby projection | `CTX/plugins/control-room.md` |
+| ticket, KPI, documents, imports review | `CTX/plugins/ticket-kpi.md`; WI 69 |
+| skills, matrix, gap report | `CTX/plugins/skills.md` |
 | skill progression chart | WI 99; `plugins/skills/services/progression.py` |
-| organigrama, org chart | `.devin/context/PLUGINS/05-organigrama.md` |
+| organigrama, org chart | `CTX/plugins/organigrama.md` |
 | CSV export, formula injection, keydown | WI 38 |
 | Line Manager dashboard | WI 93 |
 | admin dashboard, this month | WI 39 |
-| engagement, SLA, TTA, breach | `docs/engagement-metrics.md`; WI 41; 09-engagement in PLUGINS |
+| engagement, SLA, TTA, breach | `docs/engagement-metrics.md`; WI 41 |
 | Manager wording, rosters | WI 15, 40, 49, 52; `apps/permissions/display_names.py` |
-| data import, importer | `.devin/context/PLUGINS/06-data-import.md` |
-| backup, restore | `.devin/context/PLUGINS/07-backup-restore.md`; `docs/site-backup-and-restore.md` |
-| maintenance mode | WI 37; `.devin/context/13-MAINTENANCE.md` |
-| calendar, workspace | `.devin/context/07-CALENDAR.md` |
-| chart, Recharts, analytics | `.devin/context/08-ANALYTICS-VISUALIZATION.md` |
+| data import, importer | `CTX/plugins/data-import.md` |
+| backup, restore | `docs/site-backup-and-restore.md`; code: `CTX/plugins/backup-restore.md` |
+| maintenance mode | WI 37; `CTX/maintenance.md` |
+| calendar, workspace | `CTX/calendar.md` |
+| chart, Recharts, analytics | `CTX/analytics.md` |
 | scorecard, EPR, PIP, HBPR, cadence | `docs/hbpr-and-scorecard.md` |
-| LM meetings, 1-on-1, squad minutes, meeting templates | `docs/lm-meetings.md` |
 | LM KPI targets, onboarding 1-on-1 | WI 91; `docs/line-manager-kpi-measurement.md` |
 | passkey, WebAuthn | WI 89; `docs/deploy/production-runbook.md` 5.8 |
 | phone approval, QR sign-in | WI 90; runbook 5.9 |
 | password, MFA, TOTP, server move | WI 27; `docs/deploy/server-migration-checklist.md` |
-| plugin permission, slot, removal | `.devin/context/09-RESOURCE-ACCESS.md`; `.devin/context/10-PLUGIN-PERMISSIONS.md` |
-| file location | `.devin/context/PROJECT_INDEX.md` |
-| plan, refactor plan, plan review | `.devin/context/11-PLAN-CREATION.md`; WI 22 |
+| plugin permission, slot, removal | `CTX/plugin-permissions.md`; `CTX/resource-access.md` |
+| file location | graphify or trace-mcp `search` |
+| plan, refactor plan, plan review | WI 22; `docs/harness-template.md` |
 | employee code | WI 21 |
-| past bug, history | `.devin/tracking/agents-archive-*.md` |
+| past bug, history, current state | `git log`; newest file in `docs/handover/` |
+| new PC, setup, env variables, what is not in git | `docs/new-machine-setup.md` |
 | deploy, Docker, TLS, rollback, cron | `docs/deploy/production-runbook.md` |
 | column auto-fit, sidebar, profile menu | `docs/table-header-contract.md` §7a; WI 94 |
 | session timeout, PWA update | WI 48 |
 | dependency upgrade | `docs/superpowers/UPGRADE-JOURNAL.md` |
 | mobile, tablet, bottom nav | `docs/mobile-redesign.md`; WI 61 |
-| blast radius, call graph | `.devin/context/trace-mcp.md`; trace-mcp `get_change_impact` |
+| blast radius, call graph | trace-mcp `get_change_impact`; graphify |
 
 ## Hot Invariants
 
@@ -137,7 +138,7 @@ Read the named detail before touching the area; full wording: `docs/workflow-inv
 - **Self-approval (SEC-09)**: nobody decides their own request; two role exceptions.
 - **Team confidentiality**: employees see self only; TLs their members (WI §Team confidentiality).
 - **Passkeys & phone approval**: second factors only; out of Site Backup (WI 89-90).
-- **LM meetings**: minutes only through `shared_view()`; private notes only for their author; the PM and HBPR read by hand share; wording is versioned, never edited (`docs/lm-meetings.md`).
+- **Roles and meetings**: any change for a Line Manager, Manager, PM, HBPR or a new role, or to a meeting or cadence, starts in `docs/lm-meetings.md` and updates it in the same change. Minutes only through `shared_view()`; private notes only for their author; a 1-on-1 reaches the PM and HBPR only by hand share; wording is versioned, never edited.
 - **MFA**: fails closed; no tokens before MFA passes (WI 27-28).
 - **HR isolation**: `is_hr_only()`; `/admin/*` admin only, HR `/hr/*`.
 - **CR-scoped UI**: no My Clients, notification prefs or org chart.
@@ -181,6 +182,8 @@ Read the named detail before touching the area; full wording: `docs/workflow-inv
 - When another session shares the checkout, check the branch and commit by path.
 
 ## Hooks and scripts
+
+`.claude/` and `.git/hooks/` are not in a clone: restore them with `docs/new-machine-setup.md` §Agent hooks.
 
 | Trigger | What runs |
 | --- | --- |

@@ -32,8 +32,9 @@ Sign in with the username and password your administrator gave you. What you see
 
 Agents working in this repository follow [`CLAUDE.md`](CLAUDE.md) (task router, hot
 invariants, verification commands) and the tracked
-[`docs/workflow-invariants.md`](docs/workflow-invariants.md). The `.devin/` directory is
-local-only (gitignored), so links into it are aids that may be absent on other clones.
+[`docs/workflow-invariants.md`](docs/workflow-invariants.md). Notes per area are in
+[`docs/context/`](docs/context/). On a new computer start with
+[`docs/new-machine-setup.md`](docs/new-machine-setup.md).
 
 ---
 
@@ -68,13 +69,15 @@ npx tsc -b
 
 ## Documentation
 
-Tracked documentation lives in `docs/`; `.devin/` (AI context) is local-only and may be absent.
+Documentation lives in `docs/`.
 
 | Document | Description |
 |----------|-------------|
 | [CLAUDE.md](CLAUDE.md) | Task router, hot invariants, verification commands |
 | [docs/workflow-invariants.md](docs/workflow-invariants.md) | Shared invariants and recipes (leave, payroll, timezone, retention, E2E) |
 | [docs/deploy/production-runbook.md](docs/deploy/production-runbook.md) | First deploy, upgrade, rollback, backups, scheduled jobs, ingress checklist |
+| [docs/new-machine-setup.md](docs/new-machine-setup.md) | New computer: tools, install, restore, tests, what is not in git |
+| [docs/lm-meetings.md](docs/lm-meetings.md) | Meetings, cadences and minutes; Line Manager, Manager, Project Manager and HBPR; adding a role |
 | [docs/hbpr-and-scorecard.md](docs/hbpr-and-scorecard.md) | HBPR role and TL scorecard rules |
 | [docs/engagement-metrics.md](docs/engagement-metrics.md) | TL engagement SLA rules |
 | [docs/table-header-contract.md](docs/table-header-contract.md) | Table header rule and audit gate |
@@ -100,7 +103,7 @@ Optional features live in `plugins/` and start disabled after a fresh deploy (en
 ## Progressive Web App (PWA)
 
 The Engineering Tracker is installable as a PWA on desktop and mobile
-browsers. The readiness plan lives in `.devin/plans/` (local-only, may be absent).
+browsers.
 
 ### Browser support
 

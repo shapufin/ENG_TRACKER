@@ -1,6 +1,6 @@
 # UI control kit, surfaces and admin page chrome
 
-Short, tracked summary (the detailed notes live in the local `.devin/context/03-FRONTEND-PATTERNS.md` §19).
+The reference for fields, buttons and surfaces. Other frontend rules: `docs/context/frontend-patterns.md`.
 Fix a look in the token or the primitive, never per call site.
 
 ## Shared primitives (PM mockup look)

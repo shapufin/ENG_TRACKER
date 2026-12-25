@@ -13,13 +13,10 @@ Persistent design memory. Read before any UI work. Source of truth order:
    and its data is fake — see the lift section below). `Design System.md` was
    merged into this file on 2026-10-10 — read this file, not that one.
 
-Full design pattern reference lives in `.devin/context/03-FRONTEND-PATTERNS.md`
-(§10 a11y, §11 layout contracts, §13 dialog contract, §14 checkbox/bulk, §15
-tone scale coverage, §18 buttons/light tokens, §19 control kit) — this file
-does not repeat that content, only indexes it. CLAUDE.md's router also points
-at a §20 (lift anatomy) added with the lift; `.devin/` is untracked, so a
-checkout whose copy predates the lift won't have it — those sessions must
-rely on this file + CLAUDE.md.
+Pattern rules live in `docs/context/frontend-patterns.md` (§10 accessibility and
+motion, §13 dialog contract, §14 checkboxes and bulk bars, §15 tone scale) and
+`docs/ui-control-kit.md` (fields, buttons, surfaces). This file does not repeat
+them.
 
 ## Named direction: "Obsidian Enterprise" (+ admin lift, 2026-10-10)
 

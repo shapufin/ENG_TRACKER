@@ -1,8 +1,7 @@
 # TL Engagement Metrics (tracked source of truth)
 
 Plugin: `plugins/engagement`. Pages: `/engagement/metrics`, `/engagement/visualize`.
-Keep this file in sync with `.devin/context/PLUGINS/09-engagement.md` and the
-`CLAUDE.md` engagement entry when the rules change.
+Update this file in the same change as the rules.
 
 ## What it measures
 
