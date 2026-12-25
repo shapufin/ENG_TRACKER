@@ -123,6 +123,59 @@ the Manager when shared, the HBPR when logged or changed. Start, autosave, share
 - Attendance, meetings and items make a user deactivated, not deleted (item 83). Erasing the LM deletes their items.
 - A Site Backup holds the private notes: as sensitive as the database. Take one before and after a release.
 
+## Adding or changing a meeting template or cadence
+
+First pick the smallest class. Only A needs no developer. Get the owner's ruling on fields, readers and KPI before B-D.
+
+**A. Wording** (heading, hint, 1-on-1 questions): an admin publishes at `/admin/meeting-templates`. Do not edit `SECTIONS`,
+`HINTS` or `QUESTION_GUIDE` in `meeting_template.py` for this: meetings without a `template_text` read them live, so
+their headings change, and shared ones say "Changed since you shared it".
+
+**B. A field or a section in an existing type**
+1. Section: `SECTIONS` and `HINTS`. The screen, the admin page, autosave and the minutes list it by themselves.
+   **Blocker, fix first with a failing test:** a published wording lacks the new key, so `_sections()` in
+   `meeting_minutes.py` raises `KeyError` when such a meeting is shared or, once shared, opened; the admin page gets
+   400 until "Restore the original". Both the meeting's own wording and `newest()` must cope with old rows.
+2. Typed field: `OneOnOneDetail` or `TeamMeetingDetail` (nullable or `db_default`) and a migration; its serializer in
+   `serializers_live.py`; `_DETAILS` and `_facts()` in `meeting_minutes.py`; `types/meetings.ts`; `OneOnOneFields.tsx`
+   or `TeamFields.tsx`; `DETAIL_LABELS` and any options in `meetingMeta.ts`. Autosave needs nothing.
+3. Decide who reads it. `for_reader()` removes only `allocation_status` and `escalate`, so **a new detail reaches the
+   employee and the squad by default**. A private field goes in `MeetingConfidential` and nowhere else.
+4. A new key in `build_minutes()` makes `edited_since_share` true on every shared meeting of that type. Handle it.
+
+**C. A new template type** (next: Manager meeting, stored as `tl_sync`; the type, its schedule and its KPI exist)
+1. Rulings: sections, fields, private notes or not, who reads (today the Manager, HBPR and PM read a shared one
+   without a hand share), and who may start it.
+2. `models.py`: detail table, `MeetingTemplateText.MEETING_TYPE_CHOICES`, a unique limit per day on `Meeting`; migration.
+3. Every `meeting_type` branch in `meeting_template.py`, `meeting_live.py`, `meeting_minutes.py`, `meeting_actions.py`
+   and `serializers_live.py`. **Most say "1-on-1, else squad"**, so a third type runs squad rules without an error:
+   `_check_target`, `_create`, `_save_details`, `get_details`, `_facts`, `own_audience`. Name each type; refuse unknown ones.
+4. Readers: `meeting_access.py` (`minutes_audience`), `viewsets_my_records.py` (`_manager_syncs` has no `minutes`),
+   `viewsets_pm.py`, `MeetingViewSet._own_shareable`, `signals.py`, the subject in `export_kinds.py`. `share()` always
+   fills `partner_summary`, and the PM list prefers it: check what it would show.
+5. Screens: `LiveMeetingType` in `types/meetings.ts`, `types/meetingMinutes.ts` (core), `MeetingEditor.tsx` (`isSquad`),
+   `StartMeetingDialog.tsx`, `DueMeetings.tsx`, `ActionItems.tsx`, `MeetingSharing.tsx`, `MeetingTemplatesPage.tsx`
+   (`TYPES`), a fields component. Not squad means 1-on-1 there, **private panel included**.
+6. Keep the old form for old rows, and remove it for new ones only after the live page is released.
+
+**D. A new cadence** (say quarterly; choosing weekly, biweekly or monthly needs no code)
+1. `raw_next_due()` and `schedule_errors()` in `core/utils/cadence.py`. An unknown value is counted as monthly.
+2. `FREQUENCY_CHOICES` (10 characters at most), `OneOnOnePlan.CADENCE_CHOICES`, and `CADENCE_CHOICES` in
+   `apps/users/models/hbpr.py`, which the 1-on-1 plan API reads too; migrations in both apps.
+3. `cadence_label()` in `one_on_one.py` ("else Biweekly") and the expected HBPR meetings in `services.py` ("else monthly").
+4. Frontend: `HbprCadence`, `CADENCE_LABELS` and `calculateNextCadenceOccurrence()` in `src/types/hbprAssignment.ts`,
+   `CadenceScheduleFields.tsx`, `FREQUENCIES`, `expectedAnnualFromCadence`, the unions in `types/tlScorecard.ts`. The
+   HBPR dialog shares this list, so it offers the new value too.
+5. **KPI:** 1-on-1 compliance is per calendar month and Manager meetings have yearly targets
+   (`SCORECARD_TARGETS_BY_ROLE`), whatever the schedule says. A quarterly 1-on-1 reads as missed: ask the owner first.
+
+**Order for B-D:** ruling, failing test, model and migration (`migrate`, `makemigrations --check`), rules, readers, screens,
+this file. Never edit or backfill `published_minutes`, `MeetingTemplateText` rows or frozen snapshots; never rename a stored key.
+**Gates:** the files under "Tests", plus `test_meeting_visibility.py` cases for every reader and refused role;
+`core/utils/test_cadence.py`, `TS/test_{cadence_reminders,meeting_plans,one_on_one_plans}.py` and `hbprAssignment.test.ts`
+for D; then the Test and Frontend gates of `docs/workflow-invariants.md`, with a click through start, autosave,
+share, reader, PDF and discard. Take a Site Backup before a release with a migration.
+
 ## Tests
 
 `TS/test_meeting_{live,templates,minutes_doors,visibility,template_models}.py`; `components/meetings/*.test.*` in core
