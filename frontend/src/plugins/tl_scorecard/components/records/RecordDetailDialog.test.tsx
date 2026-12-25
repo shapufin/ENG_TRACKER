@@ -113,7 +113,7 @@ describe("RecordDetailDialog — meetings", () => {
     // Attendees with roles; no per-attendee notes.
     expect(within(dialog).getByText("Jane Hrbp")).toBeInTheDocument();
     expect(within(dialog).getByText("Bob Member")).toBeInTheDocument();
-    expect(within(dialog).getByText("HRBP")).toBeInTheDocument();
+    expect(within(dialog).getByText("HBPR")).toBeInTheDocument();
     // Reference URL becomes a link.
     expect(within(dialog).getByRole("link", { name: /example\.com\/minutes/ })).toHaveAttribute(
       "href",

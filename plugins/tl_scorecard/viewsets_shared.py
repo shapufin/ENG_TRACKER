@@ -17,11 +17,14 @@ from .models import Meeting
 class SharedOneOnOneSerializer(serializers.ModelSerializer):
     line_manager_name = serializers.SerializerMethodField()
     employee_name = serializers.SerializerMethodField()
-    minutes = serializers.CharField(source='shared_summary', read_only=True)
+    minutes = serializers.SerializerMethodField()
 
     class Meta:
         model = Meeting
         fields = ['id', 'occurred_on', 'line_manager_name', 'employee_name', 'minutes']
+
+    def get_minutes(self, obj) -> str:
+        return obj.partner_summary or obj.shared_summary
 
     def get_line_manager_name(self, obj) -> str:
         return obj.organizer.get_full_name() or obj.organizer.username

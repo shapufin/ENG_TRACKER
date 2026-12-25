@@ -1,3 +1,4 @@
+import { clearSessionDrafts } from "../sessionDrafts";
 import { clearOfflineApiCache } from "./offlineApiCache";
 
 /**
@@ -147,6 +148,7 @@ export function migrateLegacyQueue(userId = getUserScope()): void {
 export function clearOfflineUserData(): void {
   clearQueue();
   clearOfflineApiCache();
+  clearSessionDrafts();
   if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
     navigator.serviceWorker.controller.postMessage({ type: "CLEAR_USER_DATA" });
   }

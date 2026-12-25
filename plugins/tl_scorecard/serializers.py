@@ -178,13 +178,14 @@ class MeetingSerializer(serializers.ModelSerializer):
     organizer_name = serializers.SerializerMethodField()
     counterparty_name = serializers.SerializerMethodField()
     recorded_by_name = serializers.SerializerMethodField()
+    team_name = serializers.CharField(source='team.name', read_only=True, default=None)
     attendees = MeetingAttendeeSerializer(many=True, read_only=True)
 
     class Meta:
         model = Meeting
         fields = [
             'id', 'meeting_type', 'organizer', 'organizer_name', 'counterparty', 'counterparty_name',
-            'team', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
+            'team', 'team_name', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
             'shared_summary', 'shared_at',
             'recorded_by', 'recorded_by_name', 'recorded_at', 'attendees',
             'onboarding_discussed', 'pm_note', 'template_version',

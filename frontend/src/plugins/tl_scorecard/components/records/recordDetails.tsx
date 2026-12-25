@@ -50,8 +50,9 @@ const reference = (url: string | null | undefined): DetailItem[] =>
 
 const ATTENDEE_ROLE_LABELS: Record<MeetingAttendeeRole, string> = {
   member: "Member",
-  hrbp: "HRBP",
+  hrbp: "HBPR",
   observer: "Observer",
+  project_manager: "Project Manager",
 };
 
 const attendeeList = (meeting: Meeting): React.ReactNode => {
@@ -107,7 +108,7 @@ const weeklyLog = (flag: IdleFlag): React.ReactNode => {
 const meetingItems = (row: RecordRow): DetailItem[] => {
   const m = row as Meeting;
   return [
-    { label: "With", text: m.counterparty_name ?? "Whole team" },
+    { label: "With", text: m.counterparty_name ?? m.team_name ?? "Whole team" },
     // The flag only exists on a 1-on-1; showing "No" on a sync or team meeting
     // reads as a missed onboarding step that was never applicable.
     ...(m.meeting_type === "one_on_one"

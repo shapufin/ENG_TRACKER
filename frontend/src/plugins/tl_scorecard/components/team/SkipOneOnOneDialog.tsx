@@ -18,6 +18,7 @@ interface SkipOneOnOneDialogProps {
   description?: string;
   submitLabel?: string;
   reasonPlaceholder?: string;
+  allDueLabel?: string;
 }
 
 /** A skipped meeting needs a reason. It is not a held meeting and does not count as one. */
@@ -32,6 +33,7 @@ export const SkipOneOnOneDialog: React.FC<SkipOneOnOneDialogProps> = ({
   description,
   submitLabel = "Skip 1-on-1",
   reasonPlaceholder = "Why this 1-on-1 will not happen...",
+  allDueLabel = "Skip all overdue 1-on-1s",
 }) => {
   const [reason, setReason] = useState("");
   const [allDue, setAllDue] = useState(false);
@@ -82,9 +84,9 @@ export const SkipOneOnOneDialog: React.FC<SkipOneOnOneDialogProps> = ({
             <Checkbox
               checked={allDue}
               onCheckedChange={(v) => setAllDue(v === true)}
-              aria-label="Skip all overdue 1-on-1s"
+              aria-label={allDueLabel}
             />
-            Skip all overdue 1-on-1s
+            {allDueLabel}
           </label>
         )}
       </div>

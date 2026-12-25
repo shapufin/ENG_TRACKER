@@ -1,0 +1,220 @@
+import React from "react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { meetingsService } from "../../services/meetingsService";
+import { tlScorecardService } from "../../services/tlScorecardService";
+import { MeetingsTab } from "./MeetingsTab";
+import { oneOnOne } from "./testMeetings";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ user: { id: 1, teams: [{ id: 3, name: "Squad V" }] } }),
+}));
+vi.mock("@/context/PermissionContext", () => ({
+  usePermissions: () => ({ isAdmin: false, isSuperuser: false }),
+}));
+vi.mock("@/services/userService", () => ({
+  userService: {
+    getMyTeamMembers: async () => [{ user: { id: 5, full_name: "Ana Hoxha", username: "ana" } }],
+  },
+}));
+vi.mock("@/lib/date-format-utils", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/date-format-utils")>();
+  return { ...actual, currentBusinessDateISO: () => "2026-12-23" };
+});
+vi.mock("../../services/tlScorecardService", () => ({
+  listAllPages: vi.fn(),
+  tlScorecardService: {
+    listMeetings: vi.fn(),
+    listMeetingPlans: vi.fn(),
+    getTeamMembers: vi.fn(),
+    skipOneOnOne: vi.fn(),
+    skipMeetingPlan: vi.fn(),
+    getMyProjectManager: vi.fn(),
+  },
+}));
+
+const plan = (extra: object) => ({
+  cadence: "weekly",
+  cadence_day_of_week: 0,
+  cadence_nth_week: null,
+  cadence_display: "Weekly (Monday)",
+  moved_from: null,
+  moved_reason: null,
+  ...extra,
+});
+const member = (id: number, full_name: string, slot: object | null) => ({
+  id,
+  full_name,
+  meetings: { plan: slot && plan(slot) },
+});
+const meeting = (extra: object) => ({
+  id: 1,
+  meeting_type: "one_on_one",
+  organizer: 1,
+  counterparty: 5,
+  counterparty_name: "Ana Hoxha",
+  team: null,
+  team_name: null,
+  occurred_on: "2026-12-01",
+  notes: "",
+  shared_summary: "",
+  shared_at: null,
+  template_version: 0,
+  ...extra,
+});
+
+const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
+const show = (canHold = true) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/tl-scorecard?tab=meetings"]}>
+        <Where />
+        <Routes>
+          <Route path="/tl-scorecard" element={<MeetingsTab canHold={canHold} onLog={vi.fn()} />} />
+          <Route path="*" element={null} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+};
+const where = () => screen.getByTestId("where").textContent;
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.hasPointerCapture = vi.fn();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+  );
+  vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({
+    data: [
+      member(5, "Ana Hoxha", { next_due_on: "2026-12-21", status: "overdue" }),
+      member(6, "Ben Dema", { next_due_on: "2027-02-01", status: "upcoming" }),
+    ],
+  } as never);
+  vi.mocked(tlScorecardService.listMeetingPlans).mockResolvedValue({
+    data: [
+      plan({
+        id: 8,
+        meeting_type: "team_meeting",
+        team: 3,
+        counterparty: null,
+        with_name: "Squad V",
+        next_due_on: "2026-12-14",
+        status: "overdue",
+      }),
+      plan({
+        id: 9,
+        meeting_type: "tl_sync",
+        team: null,
+        counterparty: 4,
+        with_name: "Marco",
+        next_due_on: "2026-12-23",
+        status: "due",
+      }),
+    ],
+  } as never);
+  vi.mocked(tlScorecardService.listMeetings).mockResolvedValue([
+    meeting({ id: 11, template_version: 1 }),
+    meeting({ id: 12, occurred_on: "2026-11-01", counterparty_name: "Old Row" }),
+    meeting({
+      id: 13,
+      meeting_type: "team_meeting",
+      counterparty_name: null,
+      team_name: "Squad V",
+    }),
+    meeting({ id: 14, meeting_type: "tl_sync", counterparty_name: "Marco" }),
+  ] as never);
+  vi.spyOn(meetingsService, "start").mockResolvedValue(oneOnOne({ id: 77 }));
+});
+
+describe("MeetingsTab", () => {
+  it("lists what is due, the oldest first, and leaves out what is far away", async () => {
+    show();
+    const due = await screen.findByRole("region", { name: "Due now and next" });
+    const rows = await within(due).findAllByRole("listitem");
+    expect(rows.map((row) => within(row).getByRole("heading").textContent)).toEqual([
+      "Squad V",
+      "Ana Hoxha",
+      "Marco",
+    ]);
+    // A Manager meeting has no template yet, so it is logged with the old form.
+    expect(within(rows[2]).queryByRole("button", { name: /^start/i })).toBeNull();
+    expect(within(rows[2]).getByRole("button", { name: /^log/i })).toBeInTheDocument();
+  });
+
+  it("starts a due meeting and opens it", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /start 1-on-1 with ana hoxha/i }));
+    await waitFor(() => expect(where()).toBe("/tl-scorecard/meetings/77"));
+    expect(meetingsService.start).toHaveBeenCalledWith({
+      meeting_type: "one_on_one",
+      counterparty: 5,
+    });
+  });
+
+  it("skips every overdue slot with one reason", async () => {
+    vi.mocked(tlScorecardService.skipMeetingPlan).mockResolvedValue({ data: {} } as never);
+    show();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /skip squad meeting with squad v/i })
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Outage" } });
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^skip/i }));
+    await waitFor(() =>
+      expect(tlScorecardService.skipMeetingPlan).toHaveBeenCalledWith(8, "Outage", true)
+    );
+  });
+
+  it("enters a past meeting with its time in Tirane", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Enter a past meeting" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Squad" }));
+    fireEvent.change(within(dialog).getByLabelText(/date/i), { target: { value: "2026-12-08" } });
+    fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "14:30" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /open meeting/i }));
+    await waitFor(() =>
+      expect(meetingsService.start).toHaveBeenCalledWith({
+        meeting_type: "team_meeting",
+        team: 3,
+        started_at: "2026-12-08T14:30:00+01:00",
+      })
+    );
+  });
+
+  it("filters by family and opens old and new rows each in their own way", async () => {
+    show();
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "Squad" }));
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByText("Squad V")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "1:1" }));
+    fireEvent.click(within(table).getByText("Old Row"));
+    const dialog = await screen.findByRole("dialog");
+    expect(where()).toBe("/tl-scorecard");
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Close" })[0]);
+    fireEvent.click(within(table).getByText("Ana Hoxha"));
+    await waitFor(() => expect(where()).toBe("/tl-scorecard/meetings/11"));
+  });
+
+  it("a leader who is not a Line Manager sees the list and nothing to start", async () => {
+    show(false);
+    await screen.findByRole("table");
+    expect(screen.queryByRole("button", { name: /start/i })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Due now and next" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Log meeting" })).toBeInTheDocument();
+  });
+});

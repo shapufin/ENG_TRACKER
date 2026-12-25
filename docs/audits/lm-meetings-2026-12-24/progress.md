@@ -1,8 +1,8 @@
 # LM meetings refactor: progress
 
-**State (2026-12-24):** Phases 0 to 2 are committed on `feat/LM-MEETINGS-REFACTOR` (6d52ca70, 37692bd0, 8fca6a82, 1594fe3e), not pushed. Phase 3: steps 3.1-3.16 done, **uncommitted**, not reviewed.
+**State (2026-12-25):** Phases 0 to 3 are committed on `feat/LM-MEETINGS-REFACTOR` (last 5b791a35). Phase 4 group A, the screens 4.4-4.13, and 4.15 and 4.16 are done, **uncommitted**.
 
-**Next: senior review of Phase 3, then the owner decides on commit and PR.** After that 4.1; **stop there** for the mockup approval.
+**Next: senior review of the screens**, then 4.14 (admin wording) and Phase 5.
 
 **Read to resume:** this file, the current row in `plan.md`, then only the `report.md` section it names. Skip `survey.md` and the inventories. Step numbers changed on 2026-12-24; `round-1.md` does not use them.
 
@@ -18,7 +18,7 @@
 
 ## Open, not blocking the start
 
-- **N3 (before 3.9), new:** discarding a meeting also deletes the action items first added in it. Default: yes, and the dialog says so; otherwise they would stay in the next meeting without a source.
+- **N3 (before 3.9), new; changed 2026-12-24: an item that a shared meeting lists is kept:** discarding a meeting also deletes the action items first added in it. Default: yes, and the dialog says so; otherwise they would stay in the next meeting without a source.
 - **N4 (before 3.5), new:** names in the stored header and shared minutes stay after an employee is erased, until the yearly purge, like free-text notes today. Default: keep.
 
 - **N1 (before 3.7; the default blocks nothing):** old free-text `notes` can be read by admins today. Default: unchanged for old rows; the new confidential block is closed to everyone but the LM. Should old notes close too?
@@ -116,3 +116,50 @@ Done, **uncommitted**; no migration. New: `meeting_actions.py`, `hbprAssignment.
 - Squad and Manager alerts are always on, like the existing "shared with me" type.
 
 NOT RUN: PostgreSQL (row locks and two real requests at once), Site Backup restore of an old archive, the rest of the Playwright suite.
+
+## Phase 4, group A (2026-12-24)
+
+Steps 4.0a-4.0d, 4.2, 4.3 done, **uncommitted**. Migration 0018 (additive), dev DB migrated. Evidence in `checks.md`. New: `types/meetings.ts`, `services/meetingsService.ts`, `hooks/useMeetingAutosave.ts`, `hooks/meetingBullets.ts` (all in `FE/`), `frontend/src/lib/sessionDrafts.ts`.
+
+**For the screens**
+
+- `live-meetings/{id}/` has `template`: `sections` (`key`, `heading`, `hint`) and `guide` (null for a squad). The minutes per topic, "(4 min)", are at the end of the hint, because the heading goes into the minutes.
+- `useMeetingAutosave<LiveMeeting, MeetingFields>({ row, fields: meetingFields, save, storageKey })`; for the confidential panel `confidentialFields` and **no** `storageKey`. Field names: `sections.workload` (the text of the box), `details.team_pulse`, `attendance.12`, `pm_note`. Call `leave(field)` on blur, `flush()` before a share (false = do not share), `discard()` after a successful delete.
+- Show `bulletError(text)` at the field; the hook holds such a section back and saves the rest.
+
+**Files the plan did not list**
+
+- `lib/sessionDrafts.ts` and one line in `lib/offline/offlineQueue.ts`: both kinds of sign-out clear there, and core code may not import the plugin.
+- `listAllPages` in `tlScorecardService.ts` is now exported.
+
+**Choices to confirm**
+
+- The session copy is off unless `storageKey` is given (the plan said a flag that turns it off): forgetting it is then safe.
+- A session refused by the server counts as a sign-out, like the offline queue: unsaved text in the session copy goes too.
+- DELETE of an item answers 409 for a closed year too, like discarding a meeting. It is also refused when the first meeting, person or squad is gone, because nobody can check who read it.
+- A meeting shared before the item was added also blocks the delete (plan wording: "no meeting that lists it was shared").
+
+**For the reviewer**
+
+- `edited_since_share` compares headings too: a release that changes a heading makes earlier shared meetings look edited. Readers keep the old text. With 4.14 the wording comes from the meeting's own row, which ends this.
+- `docs/lm-meetings.md` has 140 lines; 5.8 wants at most 120.
+
+NOT RUN: browser (no screen uses this yet), full backend and frontend suites, PostgreSQL (row locks, two real requests at once), `npm run build`.
+
+## Phase 4, screens (2026-12-25)
+
+Steps 4.4-4.13, 4.15, 4.16 done, **uncommitted**. Migration 0019 (additive), dev DB migrated. Not built: 4.14, Phase 5, a Manager template.
+
+**API added:** `live-meetings/{id}/` has `guests` and `read_only`, items have `opened_on`; `discard-preview/`; `meeting-plans/{id}/skip/` takes `all_due`; `share-with/`, `stop-sharing/` and `readers/` accept a squad meeting (PM only); `meetings/` rows have `team_name`.
+
+**Choices to confirm**
+
+- The note for the PM is not autosaved: the PM would read half a sentence. It waits for "Send note".
+- PM and HBPR read a version with the allocation and the escalations, for 1:1s too (`partner_summary`). The HBPR of a squad meeting still reads the squad text.
+- Copy and PDF are not in the menu yet: they are steps 5.1 and 5.2.
+- Schedules are on the Team tab and on the Meetings tab.
+- An action listed in a later shared meeting cannot be deleted, only closed (4.0d); this also holds for a past meeting entered late.
+
+**Corrected (review-p4b.md B1, B2):** an earlier version said that only the Back button leaves without asking and that only an offline private note could be lost. That was wrong: the command palette, header search, profile menu, alerts and log out also went round the question, and an unsent note for the PM or the text of an action was lost, online too. Fixed: every way out saves first and asks when that failed; an action still being created counts as unsaved. See `checks.md`.
+
+**Known limits:** public text that cannot be saved is kept in this tab only, without a question (N3), except at a log out. When a session ends by itself, unsaved words go with it. On a squad action the button says "Escalate to PM"; that the HBPR does not get it is unchanged (N5). Open from the review: N3, N4, N7, N8, N9. Backend row locks and two real requests at once are still untested on PostgreSQL.

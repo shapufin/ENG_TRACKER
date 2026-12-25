@@ -190,7 +190,7 @@ describe("PmRecordDetailDrawer person link", () => {
     expect(screen.getByText("Weekly sync notes.")).toBeInTheDocument();
   });
 
-  it("explains that a squad summary is never shared with PMs", async () => {
+  it("explains that the squad minutes were not shared with this PM", async () => {
     const record = {
       ...personRecord,
       subtype: "team_meeting",
@@ -202,7 +202,7 @@ describe("PmRecordDetailDrawer person link", () => {
 
     expect(await screen.findByText("Squad context.")).toBeInTheDocument();
     expect(
-      screen.getByText("The squad summary is not shared with Project Managers.")
+      screen.getByText("The Line Manager has not shared the squad minutes with you.")
     ).toBeInTheDocument();
     expect(screen.queryByText("Summary restricted or unavailable")).not.toBeInTheDocument();
   });

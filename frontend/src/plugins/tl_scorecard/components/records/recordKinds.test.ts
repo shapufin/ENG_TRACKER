@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { KIND_ICONS, RECORD_CONFIGS, workingDaysOpen, type RecordKind } from "./recordKinds";
+import {
+  KIND_ICONS,
+  RECORD_CONFIGS,
+  workingDaysOpen,
+  type RecordKind,
+  type RecordRow,
+} from "./recordKinds";
 
 const byKey = (key: RecordKind) => RECORD_CONFIGS.find((c) => c.key === key)!;
 
@@ -108,5 +114,32 @@ describe("workingDaysOpen", () => {
 
   it("never goes negative for a future date", () => {
     expect(workingDaysOpen("2026-10-09", at("2026-10-05"))).toBe(0);
+  });
+});
+
+describe("a template meeting on the Records tab", () => {
+  const config = RECORD_CONFIGS.find(({ key }) => key === "meetings")!;
+  const row = (extra: object) =>
+    ({
+      id: 1,
+      meeting_type: "team_meeting",
+      organizer: 1,
+      counterparty_name: null,
+      ...extra,
+    }) as RecordRow;
+  const viewer = { userId: 1, isStaff: true, canReview: true };
+
+  it("has no old edit, share or delete: those doors answer 409", () => {
+    expect(config.actions(row({ template_version: 1 }), viewer)).toEqual([]);
+    expect(config.actions(row({ template_version: 0 }), viewer)).toEqual([
+      "edit",
+      "share",
+      "delete",
+    ]);
+  });
+
+  it("names the squad", () => {
+    expect(config.person(row({ team_name: "Squad V" }))).toBe("Squad V");
+    expect(config.person(row({}))).toBe("Whole team");
   });
 });

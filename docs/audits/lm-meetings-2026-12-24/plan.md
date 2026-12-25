@@ -88,35 +88,78 @@ No new screen: nobody can start a template meeting from the app until Phase 4. U
 
 **Stop after Phase 3:** phase gate, senior review, then the owner decides on commit and PR.
 
-## Phase 4: live screens (look and components: report i)
+## Phase 4: live screens (look: `design-review.md` 5, then report i)
 
-**Owner gate:** 4.1 may be drawn during Phase 3. Then stop: 4.4 to 4.12 wait for the owner's approval written in `progress.md`. 4.2 and 4.3 have no look and may go ahead once 3.10 is done. Frontend tests: `npx vitest run <file>` from `frontend/`, test file beside each component, written first.
+Updated 2026-12-24 after the Word templates and `PM_MOCKUp-UPDATED/`. "Q" = question in `design-review.md` 6. Step numbers kept; new ones are 4.0a-4.0d and 4.14-4.16.
+
+### Owner rulings (2026-12-24), recorded only, not built yet
+
+| # | Ruling | Steps |
+| - | - | - |
+| Q1 | Use the updated mockup's layout with the corrections in `design-review.md` 2 and 5. Do not copy its behaviour | 4.4-4.12 |
+| - | 1:1 minutes reach the PM only when the LM sends them by hand | 4.10 |
+| Q2 | The PM reads squad minutes only when the LM shares them by hand | 4.15 |
+| Q3 | Admin template editing: wording only, admins only, not HR | 4.14 |
+| Q4 | Workload 5 = too much | 4.16 |
+| Q5 | Employees do not see "IDLE risk" in their minutes | 4.16 |
+
+Technical decision, built with the 4.3 fixes: discarding a meeting keeps an action item that a shared meeting lists. This replaces that part of default N3 (`progress.md`).
+
+| Group | Steps | Waits for |
+| - | - | - |
+| **A. Build now** | 4.0a, 4.0b, 4.0c, 4.0d, 4.2, 4.3, in this order | Nothing |
+| **B. Screens** | 4.4-4.13, then Phase 5 | Nothing: Q1 answered |
+| **C. Single answers** | 4.14 (Q3), 4.15 (Q2), 4.16 (Q4, Q5) | Nothing: Q2-Q5 answered. 4.14 after 4.13 |
+
+**4.0a ships before any screen can start a meeting**, or stored minutes need converting. Backend tests: `py -3.14 manage.py test plugins.tl_scorecard.test_meeting_live` (**ML**) unless named. Frontend: `npx vitest run <file>` from `frontend/`, test beside each component, written first.
+
+### Group A: now, nothing visible
+
+| Step | Do | Files | Check (write it first, see it fail) | By |
+| - | - | - | - | - |
+| 4.0a | Shared copy keeps wording and order: in `build_minutes()`, `sections` becomes an ordered list of `{key, heading, bullets}`. `as_text()` reads the headings from it; the text itself does not change. `share()` checks "nothing written" on the bullets | `TS/meeting_minutes.py`, `TS/meeting_live.py` (`share`) | ML: change a heading in the code after sharing, stored copy and its text keep the old one; order is the template's after a save and reload; an empty meeting is still refused; `edited_since_share` false right after sharing; marker tests unchanged | S |
+| 4.0b | `TeamMeetingDetail.topic_title` (255, blank, `db_default` empty), migration 0018 (`-n team_topic_title`), in the detail serializer, minutes and text ("Topic"). `start()` copies the newest earlier template meeting of the same LM and team: `next_topic_type` to `topic_type`, "presenter: topic" to `topic_title` (cut to 255) | `TS/models.py`, `serializers_live.py`, `meeting_minutes.py`, `meeting_live.py` | ML: carried forward; first meeting empty; another LM's or team's meeting ignored; a past-dated start ignores later meetings; a filled title alone is not "something written". `makemigrations --check`, then `migrate` the dev DB | L |
+| 4.0c | Template texts in code: heading and hint per section (its own heading for each topic type), question guide `core`, `odd`, `even` for the 1:1. Wording exactly from the two Word files; only "TL" becomes Manager, "LM" Line Manager, "PM/HR" PM/HBPR. `GET live-meetings/{id}/` gets read-only `template` = headings, hints, guide. The guide and hints never enter the minutes. The heading "Rotating Topic" stays the default for both types | `TS/meeting_template.py`, `serializers_live.py` | ML: `template` for both types; every section key has a heading and a hint; hint and guide markers absent from all three audiences, the text and `my-records/` | L |
+| 4.0d | `DELETE action-items/{id}/` for a typing mistake: only an open or ongoing item, and only while no meeting that lists it was shared. Otherwise 409 with the reason; the user closes it instead. Lock the item, refuse a closed year of `opened_in` | `TS/meeting_actions.py`, `viewsets_live.py`; update the "no DELETE" line in `docs/lm-meetings.md` | ML: deleted when never shared; 409 when its own or a later meeting was shared, and when closed; other LM and staff 404; `test_row_ownership_matrix.py` green | L |
+| 4.2 | Types and client calls for `live-meetings/` (start, get, save, confidential, share, discard) and `action-items/`, with `template` and `topic_title`; a 409 carries the current row | new `FE/types/meetings.ts`, `FE/services/meetingsService.ts` | Request-shape test, `tsc` | H |
+| 4.3 | Autosave hook (report e): 0.8 s debounce, one request at a time, only changed fields, merge on 409. A flag turns the session copy off; the confidential panel always sets it. The copy is cleared on save, discard and sign-out. Pure helpers: text to bullets (one line each, leading "-" or "•" removed, blank lines dropped) and back. A server answer never replaces text being typed. Never put the mutation object in a dependency array | new `FE/hooks/useMeetingAutosave.ts`, `FE/hooks/meetingBullets.ts` | Fake timers: slow, failed, offline, conflict on another field (merges), on the same field (asks), reload; confidential text never in browser storage; a blank line while typing does not move the cursor; line 13 and 501 characters reported, not cut | S |
+
+### Group B: after Q1
 
 | Step | Do | Files | Check | By |
 | - | - | - | - | - |
-| 4.1 | Mockup with the app's own tokens and dummy names: Meetings tab, 1:1 page, squad page; light, dark, desktop, 390 px. Show the states of report i, the confidential panel, the minutes preview, the squad PM note and the "onboarding meeting" tick | `mockup.html` here | Opened in a browser in all four looks. **STOP: the owner approves** or lists changes; write it in `progress.md` | S, then O |
-| 4.2 | Types and client calls for `live-meetings/` (start, get, save, confidential, share, discard) and `action-items/`; a 409 carries the current row | new `FE/types/meetings.ts`, `FE/services/meetingsService.ts` | Request-shape test, `tsc` | H |
-| 4.3 | Autosave hook (report e): 0.8 s debounce, one request at a time, only changed fields, merge on 409. A flag turns the session copy off; the confidential panel always sets it. The copy is cleared on save, discard and sign-out. Never put the mutation object in a dependency array | new `FE/hooks/useMeetingAutosave.ts` | Fake timers: slow, failed, offline, conflict on another field (merges), on the same field (asks), reload; confidential text never in browser storage | S |
-| 4.4 | Header, save status and deadline chip | new files in `C/meetings/` | All states tested | L |
-| 4.5 | Bullet section editor | same | Add, edit, reorder, delete by keyboard | L |
-| 4.6 | Action table; cards on phones | same | Add, close, reopen; carried items marked | L |
-| 4.7 | 1:1 page, public part, with route, so it can be opened. Includes the "onboarding meeting" tick (3.6) | `C/meetings/OneOnOneMeeting.tsx`, `FE/pages/`, `TS/plugin.py`, `frontend/src/plugins/index.ts` | Click: start, type, reload, text still there; second tab shows the conflict | L |
-| 4.8 | Confidential panel and question guide | `C/meetings/ConfidentialPanel.tsx`, `questionGuide.ts` | Odd and even month. Click: leave with unsaved text gives a warning | S |
-| 4.9 | Squad page: attendance, HBPR and PM as optional attendees, rotating topic, squad pulse, next rotation, "Note for your Project Manager" (3.6), marked as not part of the minutes | `C/meetings/TeamMeeting.tsx` | Switching topic keeps text. Click: mark absent with each reason | L |
-| 4.10 | Share, share again, share with PM/HBPR, stop, discard. Discard says that items first added here are deleted | `C/meetings/MeetingActionsBar.tsx` | Share waits for saves, refused if one failed. Click every button, then check as the reader | L |
-| 4.11 | Meetings tab: three views, history, "Start meeting" and "Enter a past meeting". Old "Log meeting" stays. On the Records tab a row with `template_version` 1 or more opens the new page and has no old Edit, Share or Delete | `C/meetings/MeetingsTab.tsx`, `FE/pages/TLScorecardPage.tsx` | Old reminder links still open. Click all three views | L |
-| 4.12 | Due list, schedules and skip-all (F15) inside the tab | `C/team/RecurringMeetings.tsx`, `TS/meeting_plans.py`, `C/meetings/` | Click: change each cadence, skip all with a reason | L |
-| 4.13 | Docs: screens and autosave | `docs/lm-meetings.md` | `check_agent_docs.mjs` | H |
+| 4.1 | Look: the updated mockup's layout with the corrections in `design-review.md` 2 and 5. Our `mockup.html` stays the reference for the states it does not show | `progress.md` | Answered: yes | O |
+| 4.4 | Sticky header: name, date, save status, deadline chip from the server's `minutes_due_at`, one primary button, menu for Copy, PDF, Discard. Phone: primary button in the bottom bar | new files in `C/meetings/` | All states tested. Click at 390 px: header under 120 px, no sideways scroll | L |
+| 4.5 | Section editor: heading and hint from `template`, auto-growing text box, one line = one bullet, count near the limit (replaces add and reorder buttons) | same | Type, paste a list, undo, delete by keyboard; over-limit message tied to the field | L |
+| 4.6 | Action table; cards on phones. A new row is created on its first text. Close and Reopen buttons, not a status choice; delete only as 4.0d allows; "Escalate to PM/HBPR" on both types | same | Add, close, reopen, delete, 409 reason shown; carried items marked with their date | L |
+| 4.7 | 1:1 page, public part, with route. Typed fields start empty, use `SegmentedSwitch`, and clicking the chosen value clears it. Names and date read-only. "Onboarding meeting" tick | `C/meetings/OneOnOneMeeting.tsx`, `FE/pages/`, `TS/plugin.py`, `frontend/src/plugins/index.ts` | Click: start, nothing preselected, type, reload, text still there; second tab shows the conflict | L |
+| 4.8 | Confidential panel; question guide from `template`, beside the page and collapsed on phones. Privacy text is fixed in the code | `C/meetings/ConfidentialPanel.tsx`, `QuestionGuide.tsx` | Odd and even month by meeting date. Click: leave with unsaved text gives a warning; marker not in local or session storage | S |
+| 4.9 | Squad page: names toggle present or absent, reasons as chips; HBPR and PM optional; topic A/B with title; pulse; next rotation; "Note for your Project Manager", marked as not part of the minutes | `C/meetings/TeamMeeting.tsx` | Switching topic keeps both texts. Click: mark absent with each reason; next meeting shows the planned topic | L |
+| 4.10 | Share with the employee or squad first; then share with PM/HBPR, share again, stop, discard. Discard names the items it deletes and those it keeps. "Edited since sharing" is worded mildly: closing an item can cause it | `C/meetings/MeetingActionsBar.tsx`, `ReadersPanel.tsx` | Share waits for saves, refused if one failed. Click every button, then check as the reader | L |
+| 4.11 | Meetings tab: due list, then one table with the filter All, 1:1, Squad, Manager; "Start meeting", "Enter a past meeting". Old "Log meeting" stays. On the Records tab a template row opens the new page and has no old Edit, Share or Delete | `C/meetings/MeetingsTab.tsx`, `FE/pages/TLScorecardPage.tsx` | Old reminder links still open. Click all filters; old and new rows both open | L |
+| 4.12 | Schedules and skip-all (F15) inside the tab | `C/team/RecurringMeetings.tsx`, `TS/meeting_plans.py`, `C/meetings/` | Click: change each cadence, skip all with a reason | L |
+| 4.13 | Docs: screens, autosave, template texts, 4.0a-4.0d | `docs/lm-meetings.md` | `check_agent_docs.mjs` | H |
+
+### Group C: each after its own answer
+
+| Step | Do | Files | Check | By |
+| - | - | - | - | - |
+| 4.14 | **Q3: yes, wording only, admins only (not HR).** Admin edits the wording (`design-review.md` 4). (a) `MeetingTemplateText`, rows only added; `Meeting.template_text` optional, PROTECT, set at start; 4.0c texts are the fallback; headings in `build_minutes()` and `template` come from the meeting's own row. (b) `meeting-templates/`: read the newest, publish; `IsAdminUser`, **never the plugin action `configure`** (public); 409 if a newer row exists. (c) Page `/admin/meeting-templates` with preview and `ConfirmDialog`. Own PR, after 4.13 | `TS/models.py`, next migration (`-n meeting_template_text`), `meeting_template.py`, `meeting_live.py`, `meeting_minutes.py`, new `viewsets_templates.py`, `urls.py`, `plugin.py` (admin route and `admin-sidebar-nav-system` slot), new `FE/pages/MeetingTemplatesPage.tsx`; `test_bulk_delete_budget.py` | Publish: a started and a shared meeting keep the old wording, the next one has the new; unknown key, over-long or empty heading 400; LM, HR, HBPR, PM, employee 403; no edit or delete route; deleting the author keeps the row; dump and load. Click: edit, preview, publish, restore the original | S |
+| 4.15 | **Q2: yes, by hand only.** Squad minutes for the PM, partner version (with the escalation flag), never the live text: extend `MeetingShare` to squad meetings. Nothing reaches the PM on a normal share. Still open: whether the PM note stays | `TS/meeting_access.py`, `viewsets_pm.py`, `viewsets/records.py`, `test_meeting_visibility.py` | Flip only the PM x squad cells and see them fail first; squad text still has no flag; pairing ended closes access | S |
+| 4.16 | **Q4: workload 5 = "too much";** put the word at that end of the scale. **Q5: hidden.** `for_reader()` drops `allocation_status` for `employee` | 4.0c texts; `TS/meeting_minutes.py` | ML: employee text and copy without allocation, partner with it. Do Q5 before the first release: shared text is not rewritten | L |
 
 ## Phase 5: minutes and cutover
 
+Starts after Group B. Every view, copy and PDF uses one server output, `for_reader()` of the **shared** copy; the browser never builds minutes from live text.
+
 | Step | Do | Files | Check | By |
 | - | - | - | - | - |
-| 5.1 | Copy as formatted text, plain-text fallback, from the 3.3 output only | `C/meetings/CopyMinutes.tsx` | Marker test on clipboard. Click: paste into a mail | L |
+| 5.0 | Structured minutes for readers: a `minutes` field = `for_reader()` with the right audience, beside today's text, on My Records (employee, squad), `shared-one-on-ones/` and the PM record detail (partner). Old rows: null. Never `published_minutes` itself. The author reads the same through `live-meetings/{id}/minutes/` | `TS/viewsets_my_records.py`, `viewsets_shared.py`, `viewsets_pm.py`, `viewsets_live.py` | Table test, reader x door: right version, no flag for employee or squad, confidential marker nowhere, gone after "Stop sharing"; update the "exactly five keys" test of 1.6 | S |
+| 5.1 | Copy as formatted text, plain-text fallback, from 5.0 only; disabled with the reason until shared. No `.md` or `.txt` download | `C/meetings/CopyMinutes.tsx` | Marker test on clipboard. Click: paste into a mail | L |
 | 5.2 | PDF export kind, same access rule as reading | `TS/export_kinds.py` | Marker test; reader without access 403, also after "Stop sharing" | S |
-| 5.3 | Print page, registered the way the existing scorecard print bodies are (WI 101) | `FE/export/MeetingMinutesPrint.tsx`, plugin registration | Click: open the PDF, long meeting flows to page 2 | L |
-| 5.4 | Minutes view on My Records | `FE/pages/MyRecordsPage.tsx`, `TS/viewsets_my_records.py` | Old text summaries still shown. Click as employee, squad member, Manager | L |
-| 5.5 | Minutes view for HBPR and PM. Core PM pages never import from the plugin | `C/hbpr/`, `frontend/src/pages/pm/PmRecordDetailDrawer.tsx`, view in `frontend/src/components/` | Click as both, shared and stopped | L |
+| 5.3 | Print page in the same design, registered the way the existing scorecard print bodies are (WI 101) | `FE/export/MeetingMinutesPrint.tsx`, plugin registration | Click: open the PDF, long meeting flows to page 2 | L |
+| 5.4 | Minutes view on My Records | `FE/pages/MyRecordsPage.tsx` | Old text summaries still shown. Click as employee, squad member, Manager | L |
+| 5.5 | Minutes view for HBPR and PM, in the existing drawer. No text about private notes. Core PM pages never import from the plugin | `C/hbpr/`, `frontend/src/pages/pm/PmRecordDetailDrawer.tsx`, view in `frontend/src/components/` | Click as both, shared and stopped | L |
 | 5.6 | Remove old 1:1 and squad forms, **own PR**, only after 4.7-4.12 and 5.4-5.5 pass their clicks. Manager meeting keeps the simple form; old records stay readable, editable and shareable | `C/LogMeetingDialog.tsx`, `C/records/`, `C/team/` | Click: LM logs all three types, one on a past date; opens an old record. No unused export | L |
 | 5.7 | Drop `MeetingAttendee.notes` and role `observer`, one release after 0.5, only if 0.1 shows zero rows; otherwise skip | `TS/models.py`, new migration | Backup taken first; migration up and down on a copy | S |
 | 5.8 | Docs: `docs/lm-meetings.md` (max 120 lines) owns all rules, others link to it. `CLAUDE.md`: one router row and one hot-invariant line of about 25 words, each replacing older text (needs the owner's edit approval) | those files | File does not grow; `check_agent_docs.mjs` | H |

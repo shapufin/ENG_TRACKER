@@ -30,13 +30,18 @@ import {
 interface RecurringMeetingsProps {
   /** The owner's authoring surface only; an HBPR viewing someone else never gets it. */
   canManage?: boolean;
+  /** Beside a list of what is due, which already has its own log and skip. */
+  scheduleOnly?: boolean;
 }
 
 /**
  * The Line Manager's recurring squad and Manager meetings: next slot, log, skip,
  * edit the schedule or remove it. A plan only schedules; nothing is logged for them.
  */
-export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({ canManage = true }) => {
+export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({
+  canManage = true,
+  scheduleOnly = false,
+}) => {
   const queryClient = useQueryClient();
   const [planDialog, setPlanDialog] = useState<{ plan: MeetingPlan | null } | null>(null);
   const [skipFor, setSkipFor] = useState<MeetingPlan | null>(null);
@@ -74,8 +79,10 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({ canManage 
     onError: notifyError,
   });
   const skipMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
-      tlScorecardService.skipMeetingPlan(id, reason),
+    mutationFn: ({ id, reason, allDue }: { id: number; reason: string; allDue: boolean }) =>
+      allDue
+        ? tlScorecardService.skipMeetingPlan(id, reason, true)
+        : tlScorecardService.skipMeetingPlan(id, reason),
     onSuccess: () => {
       toast.success("Meeting skipped");
       refresh();
@@ -182,7 +189,7 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({ canManage 
                 {moved && <p className="text-muted-foreground text-xs">{moved}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                {!inactive && (
+                {!inactive && !scheduleOnly && (
                   <>
                     <Button
                       type="button"
@@ -208,17 +215,19 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({ canManage 
                         Skip
                       </Button>
                     )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="control-xs"
-                      aria-label={`Edit ${meetingPlanKindLabel(plan).toLowerCase()} with ${plan.with_name}`}
-                      onClick={() => setPlanDialog({ plan })}
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      Edit
-                    </Button>
                   </>
+                )}
+                {!inactive && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="control-xs"
+                    aria-label={`Edit ${meetingPlanKindLabel(plan).toLowerCase()} with ${plan.with_name}`}
+                    onClick={() => setPlanDialog({ plan })}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Edit
+                  </Button>
                 )}
                 <Button
                   type="button"
@@ -264,13 +273,14 @@ export const RecurringMeetings: React.FC<RecurringMeetingsProps> = ({ canManage 
           onOpenChange={(open) => !open && setSkipFor(null)}
           employeeName={skipFor.with_name}
           dueOn={skipFor.next_due_on ?? ""}
-          overdue={false}
+          overdue={skipFor.status === "overdue"}
+          allDueLabel="Skip every overdue one"
           title="Skip this meeting"
           description={`${skipFor.with_name}, due ${formatDateDDMMYYYY(skipFor.next_due_on)}. A skipped meeting moves the schedule on but does not count as held.`}
           submitLabel="Skip meeting"
           reasonPlaceholder="Why this meeting will not happen..."
-          onSkip={async (reason) => {
-            await skipMutation.mutateAsync({ id: skipFor.id, reason });
+          onSkip={async (reason, allDue) => {
+            await skipMutation.mutateAsync({ id: skipFor.id, reason, allDue });
           }}
         />
       )}

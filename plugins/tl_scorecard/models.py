@@ -94,6 +94,9 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     header = models.JSONField(null=True, blank=True)
     sections = models.JSONField(null=True, blank=True)
     published_minutes = models.JSONField(null=True, blank=True)
+    # The text for the PM and HBPR of a template meeting: `shared_summary` plus the allocation and
+    # what is escalated. Written by a share only; empty for older rows. Never return it elsewhere.
+    partner_summary = models.TextField(blank=True, default='', db_default='')
 
     class Meta:
         db_table = 'tl_scorecard_meetings'
@@ -204,6 +207,7 @@ class TeamMeetingDetail(models.Model):
 
     meeting = models.OneToOneField(Meeting, on_delete=models.CASCADE, related_name='team_detail')
     topic_type = models.CharField(max_length=20, choices=TOPIC_CHOICES, blank=True)
+    topic_title = models.CharField(max_length=255, blank=True, default='', db_default='')
     next_topic_type = models.CharField(max_length=20, choices=TOPIC_CHOICES, blank=True)
     team_pulse = _pulse_field()
     # Text, not a user link: the presenter may be a guest.
@@ -275,8 +279,8 @@ class MeetingActionItem(models.Model):
 
 
 class MeetingShare(BaseModel):
-    """The Line Manager let one Project Manager or HBPR read the minutes of one 1-on-1
-    (owner ruling Q1, 2026-12-24).
+    """The Line Manager let one Project Manager or HBPR read the minutes of one 1-on-1, or the
+    Project Manager those of one squad meeting (owner rulings, 2026-12-24).
 
     Stopping sets ``stopped_at`` and keeps the row. The row alone opens nothing: who may
     read is decided in ``meeting_access.py``.

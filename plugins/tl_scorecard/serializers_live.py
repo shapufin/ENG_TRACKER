@@ -1,4 +1,6 @@
 """Shapes of the live meeting door. Only its author ever gets these answers."""
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
@@ -6,6 +8,7 @@ from apps.users.models import Team
 
 from .meeting_actions import items_for
 from .meeting_minutes import build_minutes
+from .meeting_template import template_texts
 from .models import (
     FREQUENCY_CHOICES,
     Meeting,
@@ -37,7 +40,7 @@ class OneOnOneDetailSerializer(serializers.ModelSerializer):
 class TeamMeetingDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = TeamMeetingDetail
-        fields = ['topic_type', 'team_pulse', 'next_topic_type', 'next_presenter', 'next_topic']
+        fields = ['topic_type', 'topic_title', 'team_pulse', 'next_topic_type', 'next_presenter', 'next_topic']
 
 
 class LiveAttendeeSerializer(serializers.ModelSerializer):
@@ -53,14 +56,18 @@ class LiveAttendeeSerializer(serializers.ModelSerializer):
 
 class ActionItemSerializer(serializers.ModelSerializer):
     owner_name = serializers.SerializerMethodField()
+    opened_on = serializers.SerializerMethodField()
 
     class Meta:
         model = MeetingActionItem
         fields = [
-            'id', 'revision', 'employee', 'team', 'opened_in', 'closed_in', 'closed_on', 'owner', 'owner_name',
+            'id', 'revision', 'employee', 'team', 'opened_in', 'opened_on', 'closed_in', 'closed_on', 'owner', 'owner_name',
             'text', 'due_date', 'status', 'escalate',
         ]
         read_only_fields = fields
+
+    def get_opened_on(self, obj) -> date | None:
+        return obj.opened_in.occurred_on if obj.opened_in else None
 
     def get_owner_name(self, obj) -> str | None:
         return (obj.owner.get_full_name() or obj.owner.username) if obj.owner else None
@@ -70,17 +77,24 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
     """The live text. Never add the confidential block or a hint that it exists."""
     details = serializers.SerializerMethodField()
     attendees = serializers.SerializerMethodField()
+    guests = serializers.SerializerMethodField()
     action_items = serializers.SerializerMethodField()
     edited_since_share = serializers.SerializerMethodField()
+    template = serializers.SerializerMethodField()
+    read_only = serializers.SerializerMethodField()
 
     class Meta:
         model = Meeting
         fields = [
             'id', 'meeting_type', 'template_version', 'revision', 'counterparty', 'team', 'occurred_on',
             'started_at', 'minutes_due_at', 'first_shared_at', 'shared_at', 'edited_since_share',
-            'frequency', 'header', 'sections', 'details', 'attendees', 'action_items', 'pm_note', 'onboarding_discussed',
+            'frequency', 'header', 'template', 'sections', 'details', 'attendees', 'guests', 'action_items', 'pm_note',
+            'onboarding_discussed', 'read_only',
         ]
         read_only_fields = fields
+
+    def get_template(self, obj) -> dict:
+        return template_texts(obj.meeting_type)
 
     def get_details(self, obj) -> dict:
         if obj.meeting_type == 'one_on_one':
@@ -89,6 +103,18 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
 
     def get_attendees(self, obj) -> list:
         return LiveAttendeeSerializer(obj.attendees.select_related('user').order_by('id'), many=True).data
+
+    def get_read_only(self, obj) -> str | None:
+        """Why nothing here can be changed any more, or None."""
+        from .meeting_live import closed_year_error
+
+        return closed_year_error(obj.occurred_on)
+
+    def get_guests(self, obj) -> list:
+        """The HBPR and Project Manager who may be added to a squad meeting."""
+        from .meeting_live import guests  # that module needs these serializers
+
+        return guests(obj)
 
     def get_action_items(self, obj) -> list:
         return ActionItemSerializer(items_for(obj), many=True).data
@@ -198,6 +224,13 @@ class StaleActionItemSerializer(serializers.Serializer):
 
 class ShareMeetingSerializer(serializers.Serializer):
     revision = serializers.IntegerField(min_value=0)
+
+
+class DiscardPreviewSerializer(serializers.Serializer):
+    reason = serializers.CharField(allow_null=True)
+    deleted = serializers.ListField(child=serializers.CharField())
+    kept = serializers.ListField(child=serializers.CharField())
+    reopened = serializers.ListField(child=serializers.CharField())
 
 
 class ErrorSerializer(serializers.Serializer):

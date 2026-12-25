@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from core.utils.timezone_local import business_today
 
-from .models import MeetingActionItem
+from .models import Meeting, MeetingActionItem
 
 
 def items_for(meeting):
@@ -28,7 +28,16 @@ def items_for(meeting):
         ~Q(status='closed') | Q(closed_in=meeting) | Q(closed_in__occurred_on__gt=day)
         | Q(closed_in__isnull=True, closed_on__gte=day),
         leader_id=meeting.organizer_id, **target,
-    ).select_related('owner')
+    ).select_related('owner', 'opened_in')
+
+
+def meetings_listing(item):
+    """The template meetings that list this open item: the one it was added in and every later one."""
+    if item.opened_in is None:
+        return Meeting.objects.none()
+    return Meeting.objects.filter(
+        organizer_id=item.leader_id, meeting_type=item.opened_in.meeting_type, counterparty_id=item.employee_id,
+        team_id=item.team_id, template_version__gte=1, occurred_on__gte=item.opened_in.occurred_on)
 
 
 def _check_owner(item, owner_id) -> None:
@@ -101,3 +110,16 @@ def reopen(item) -> None:
     _refuse_closed_with_the_year(item)
     item.status, item.closed_in, item.closed_on = 'open', None, None
     _save(item)
+
+
+def delete_error(item) -> str | None:
+    """Why this item can only be closed, not deleted; None while nobody but its author has read it."""
+    from .meeting_live import closed_year_error
+
+    if item.status == 'closed':
+        return 'This item is closed, so it can no longer be deleted.'
+    if item.opened_in is None or (item.employee_id is None and item.team_id is None):
+        return 'The meeting, person or squad of this item no longer exists. Close the item instead.'
+    if meetings_listing(item).filter(shared_at__isnull=False).exists():
+        return 'A meeting that lists this item was shared. Close the item instead.'
+    return closed_year_error(item.opened_in.occurred_on)

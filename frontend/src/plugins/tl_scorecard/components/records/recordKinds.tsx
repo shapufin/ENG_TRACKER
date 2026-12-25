@@ -161,7 +161,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     ownerId: (r) => r.organizer,
     date: (r) => r.occurred_on,
     title: (r) => `${MEETING_LABELS[r.meeting_type]} on ${r.occurred_on}`,
-    person: (r) => r.counterparty_name ?? "Whole team",
+    person: (r) => r.counterparty_name ?? r.team_name ?? "Whole team",
     focus: (r) => r.shared_summary || r.notes || null,
     csvFocus: (r) => r.shared_summary || null,
     typeChip: (r) =>
@@ -174,7 +174,9 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
         : // An unshared summary is pending work, not a neutral fact: it belongs
           // in Needs attention until the TL shares it.
           { label: "Not shared", tone: "warning", icon: Clock },
-    actions: (r, v) => (canManage(v, r.organizer) ? ["edit", "share", "delete"] : []),
+    // A template meeting is written, shared and discarded on its own page.
+    actions: (r, v) =>
+      canManage(v, r.organizer) && !r.template_version ? ["edit", "share", "delete"] : [],
   }),
   define<IdleFlag>({
     key: "idle",

@@ -544,7 +544,7 @@ class HbprMeetingChanged(NotificationType):
 
 
 class _OneOnOneShared(NotificationType):
-    """A Line Manager shared one 1-on-1 with one named reader. The share row is the event,
+    """A Line Manager shared one 1-on-1 (or squad meeting) with one named reader. The share row is the event,
     so sharing again after a stop is a new row and a new alert."""
     notification_type = 'info'
     push_by_default = False
@@ -552,11 +552,16 @@ class _OneOnOneShared(NotificationType):
     def recipients(self, context):
         return User.objects.filter(id=context['instance'].reader_id, is_active=True)
 
+    @staticmethod
+    def _what(context):
+        squad = context['instance'].meeting.meeting_type == 'team_meeting'
+        return 'squad meeting' if squad else '1-on-1'
+
     def title(self, context):
-        return 'A 1-on-1 was shared with you'
+        return f'A {self._what(context)} was shared with you'
 
     def message(self, context):
-        return 'A Line Manager shared the minutes of a 1-on-1 with you.'
+        return f'A Line Manager shared the minutes of a {self._what(context)} with you.'
 
     def dedupe_key(self, context, user):
         return f'one-on-one-shared:{context["instance"].pk}:user:{user.id}'
@@ -564,8 +569,9 @@ class _OneOnOneShared(NotificationType):
 
 class OneOnOneSharedWithPm(_OneOnOneShared):
     event_type = 'scorecard_one_on_one_shared_pm'
-    label = 'A 1-on-1 was shared with me'
-    description = 'Sent to a Project Manager when a paired Line Manager shares the minutes of a 1-on-1 with them.'
+    label = 'Meeting minutes were shared with me'
+    description = (
+        'Sent to a Project Manager when a paired Line Manager shares the minutes of a 1-on-1 or squad meeting with them.')
     category = 'pm'
     link = '/pm/scorecard?tab=records'
 

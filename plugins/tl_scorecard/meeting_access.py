@@ -1,9 +1,10 @@
-"""Who may read a 1-on-1 its Line Manager shared (owner ruling Q1, 2026-12-24).
+"""Who may read the minutes a Line Manager shared by hand (owner rulings, 2026-12-24).
 
 Reading needs all of: an active share for this person in this role, minutes the employee
 already has (``Meeting.shared_at``), the person still being the Project Manager or HBPR of
 the Line Manager who held the meeting, and the employee still being in that Line Manager's
-own team. Staff get no bypass here; they read meetings through ``MeetingViewSet``.
+own team. The Project Manager may be given squad minutes the same way, once the squad has them;
+the HBPR reads those without a share. Staff get no bypass here; they read meetings through ``MeetingViewSet``.
 """
 from django.db.models import Q
 
@@ -22,9 +23,9 @@ def active_share_ids(user_id, role):
     ).values('meeting_id')
 
 
-def _shared_one_on_ones(user, role):
+def _shared_with(user, role, meeting_type='one_on_one'):
     return Meeting.objects.filter(
-        meeting_type='one_on_one', shared_at__isnull=False, pk__in=active_share_ids(user.pk, role))
+        meeting_type=meeting_type, shared_at__isnull=False, pk__in=active_share_ids(user.pk, role))
 
 
 def _hbpr_pairs(user):
@@ -41,20 +42,23 @@ def _hbpr_pairs(user):
 
 def hbpr_shared_one_on_ones(user):
     """The 1-on-1s ``user`` may read as HBPR right now."""
-    return _shared_one_on_ones(user, 'hbpr').filter(_hbpr_pairs(user))
+    return _shared_with(user, 'hbpr').filter(_hbpr_pairs(user))
 
 
-def covers_one_on_one(user, meeting, role) -> bool:
-    """Whether ``user`` is the ``role`` of this meeting's Line Manager and employee, so that
+def covers_meeting(user, meeting, role) -> bool:
+    """Whether ``user`` is the ``role`` of this meeting's Line Manager (and employee), so that
     a share would open it. Says nothing about whether it is shared."""
+    if meeting.meeting_type == 'team_meeting':
+        return role == 'project_manager' and meeting.organizer_id in get_pm_scope(user).line_manager_ids
     if role == 'project_manager':
         return meeting.organizer_id in get_pm_scope(user).member_to_lm_ids.get(meeting.counterparty_id, [])
     return Meeting.objects.filter(_hbpr_pairs(user), pk=meeting.pk).exists()
 
 
-def can_read_shared_one_on_one(user, meeting) -> bool:
+def can_read_shared_meeting(user, meeting) -> bool:
     """Whether ``user`` may read ``meeting`` through a share, as Project Manager or as HBPR."""
-    if (_shared_one_on_ones(user, 'project_manager').filter(pk=meeting.pk).exists()
-            and covers_one_on_one(user, meeting, 'project_manager')):
+    if (meeting.meeting_type in ('one_on_one', 'team_meeting')
+            and _shared_with(user, 'project_manager', meeting.meeting_type).filter(pk=meeting.pk).exists()
+            and covers_meeting(user, meeting, 'project_manager')):
         return True
     return hbpr_shared_one_on_ones(user).filter(pk=meeting.pk).exists()

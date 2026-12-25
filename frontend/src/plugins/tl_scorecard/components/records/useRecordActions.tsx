@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { tlScorecardService } from "../../services/tlScorecardService";
+import { meetingPath } from "../meetings/meetingMeta";
 import { EditRecordDialog } from "./EditRecordDialog";
 import { errorMessage } from "./errorMessage";
 import { LogIdleStatusUpdateDialog } from "./LogIdleStatusUpdateDialog";
@@ -86,6 +88,7 @@ const INVALIDATED = ["records", "scorecard", "escalations"] as const;
 /** Runs a record's state action and renders the dialogs that action needs. */
 export const useRecordActions = (viewer: Viewer) => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [pending, setPending] = useState<Pending | null>(null);
   const [detail, setDetail] = useState<Pick<Pending, "config" | "record"> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -134,7 +137,13 @@ export const useRecordActions = (viewer: Viewer) => {
 
   const close = () => setPending(null);
   const noteAction = pending ? NOTE_ACTIONS[pending.action] : undefined;
-  const view = (config: KindConfig<RecordRow>, record: RecordRow) => setDetail({ config, record });
+  const view = (config: KindConfig<RecordRow>, record: RecordRow) => {
+    const meeting = config.key === "meetings" ? (record as Meeting) : null;
+    // Its page opens for the Line Manager who held it; staff read what was shared, here.
+    if (meeting?.template_version && meeting.organizer === viewer.userId) {
+      void navigate(meetingPath(meeting.id));
+    } else setDetail({ config, record });
+  };
 
   const dialogs = (
     <>

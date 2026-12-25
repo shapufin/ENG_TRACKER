@@ -21,6 +21,7 @@ import { HbprPartnershipSection } from "../components/scorecard/HbprPartnershipS
 import { ScorecardOverview } from "../components/scorecard/ScorecardOverview";
 import { TeamGovernanceSection } from "../components/scorecard/TeamGovernanceSection";
 import { TLScorecardHeader, type TLScorecardTab } from "../components/scorecard/TLScorecardHeader";
+import { MeetingsTab } from "../components/meetings/MeetingsTab";
 import { TeamTab } from "../components/team/TeamTab";
 import { FlagAbsenceDialog } from "../components/FlagAbsenceDialog";
 import { FlagIdleDialog } from "../components/FlagIdleDialog";
@@ -70,7 +71,9 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab: TLScorecardTab =
-    rawTab === "records" || rawTab === "evidence" || rawTab === "team" ? rawTab : "overview";
+    rawTab === "records" || rawTab === "evidence" || rawTab === "team" || rawTab === "meetings"
+      ? rawTab
+      : "overview";
   const currentYear = currentBusinessYear();
   // Match the API's bounds (2000-2100); a hand-edited `?year=` falls back to the business year.
   const yearParam = Number(params.get("year"));
@@ -376,17 +379,25 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     overview:
       scorecard && monthLabel ? `${monthLabel} · ${scorecard.team_size} team member(s)` : undefined,
     team: "Your team's leave, EPR, governance and pay at a glance.",
+    meetings: "What is due, and every 1-on-1, squad and Manager meeting you held.",
     records:
       "Historical activity log, compliance benchmarks, and employee touchpoints recorded by team leaders.",
     evidence:
       "Cadence meetings, EPR participation and the year-end summary for your HBPR partnership.",
   };
 
+  // Only a Line Manager plans and holds these meetings (the API refuses anyone else).
+  const isLineManager = isAlbanianTL || (isTeamLeader && !isItalianTL);
+
   const renderTabBody = () => {
-    if (tab === "team") {
-      // Only a Line Manager plans squad and Manager meetings (the API refuses anyone else).
+    if (tab === "team") return <TeamTab canManageRecurringMeetings={isLineManager} />;
+
+    if (tab === "meetings") {
       return (
-        <TeamTab canManageRecurringMeetings={isAlbanianTL || (isTeamLeader && !isItalianTL)} />
+        <>
+          <MeetingsTab canHold={isLineManager} onLog={() => setMeetingDialogOpen(true)} />
+          {createDialogs}
+        </>
       );
     }
 

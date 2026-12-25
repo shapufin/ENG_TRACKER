@@ -13,7 +13,7 @@ _DETAILS = {
     'one_on_one': ('one_on_one_detail', (
         'allocation_status', 'pulse_workload', 'pulse_autonomy', 'pulse_motivation', 'standby_load', 'call_count')),
     'team_meeting': ('team_detail', (
-        'topic_type', 'team_pulse', 'next_topic_type', 'next_presenter', 'next_topic')),
+        'topic_type', 'topic_title', 'team_pulse', 'next_topic_type', 'next_presenter', 'next_topic')),
 }
 # A whitelist: something added to the stored copy later reaches a reader only by a decision here.
 _READER_KEYS = (
@@ -25,13 +25,15 @@ def _name(user):
     return (user.get_full_name() or user.username) if user else None
 
 
-def _sections(meeting, detail) -> dict:
+def _sections(meeting, detail) -> list:
+    """A list with its headings, so the stored copy keeps the order and the wording it was shared with."""
     stored = meeting.sections or {}
-    keys = list(SECTIONS[meeting.meeting_type])
+    headings = SECTIONS[meeting.meeting_type]
+    keys = list(headings)
     if meeting.meeting_type == 'team_meeting':
         chosen = f"topic_{detail.get('topic_type')}"
         keys = [key for key in keys if not key.startswith('topic_') or key == chosen]
-    return {key: list(stored.get(key) or []) for key in keys}
+    return [{'key': key, 'heading': headings[key], 'bullets': list(stored.get(key) or [])} for key in keys]
 
 
 def build_minutes(meeting) -> dict:
@@ -66,13 +68,17 @@ def build_minutes(meeting) -> dict:
 
 
 def for_reader(minutes, audience) -> dict:
-    """The version ``audience`` may read. Only a partner (PM or HBPR) sees what is escalated."""
+    """The version ``audience`` may read. Only a partner (PM or HBPR) sees what is escalated and
+    the allocation: an employee never reads "IDLE risk" about themselves (owner ruling Q5)."""
     if audience not in AUDIENCES:
         raise ValueError(f'Unknown audience: {audience!r}')
     item_keys = (*_ITEM_KEYS, 'escalate') if audience == 'partner' else _ITEM_KEYS
     version = {key: minutes[key] for key in _READER_KEYS if key in minutes}
     version['action_items'] = [
         {key: item[key] for key in item_keys if key in item} for item in minutes.get('action_items', [])]
+    if audience != 'partner':
+        version['detail'] = {
+            key: value for key, value in minutes.get('detail', {}).items() if key != 'allocation_status'}
     return version
 
 
@@ -87,14 +93,17 @@ def _detail_lines(minutes) -> list:
         pairs = [
             ('Team pulse', _pulse(detail.get('team_pulse'))),
             ('Topic type', topics.get(detail.get('topic_type'))),
+            ('Topic', detail.get('topic_title')),
             ('Next topic type', topics.get(detail.get('next_topic_type'))),
             ('Next presenter', detail.get('next_presenter')),
             ('Next topic', detail.get('next_topic')),
         ]
     else:
+        workload = _pulse(detail.get('pulse_workload'))
         pairs = [
             ('Allocation', dict(OneOnOneDetail.ALLOCATION_CHOICES).get(detail.get('allocation_status'))),
-            ('Workload pulse', _pulse(detail.get('pulse_workload'))),
+            # The one scale where a high number is bad (owner ruling Q4), so the text says it.
+            ('Workload pulse', workload and f'{workload} (5 = too much)'),
             ('Autonomy pulse', _pulse(detail.get('pulse_autonomy'))),
             ('Motivation pulse', _pulse(detail.get('pulse_motivation'))),
             ('Standby and overtime load', dict(OneOnOneDetail.LOAD_CHOICES).get(detail.get('standby_load'))),
@@ -117,19 +126,19 @@ def _attendance_line(row) -> str:
 
 def _item_line(item) -> str:
     parts = [item['text'], item['owner'], f"due {item['due_date']}" if item['due_date'] else None,
-             dict(MeetingActionItem.STATUS_CHOICES).get(item['status'])]
+             dict(MeetingActionItem.STATUS_CHOICES).get(item['status']),
+             'for PM/HBPR' if item.get('escalate') else None]
     return '- ' + ' | '.join(part for part in parts if part)
 
 
 def as_text(minutes) -> str:
-    """Headings and lines. My Records and the year archive keep only this text, so it also
-    holds the pulse, allocation and load. It never says what is escalated."""
+    """Headings and lines. My Records, the PM, the HBPR and the year archive read only this text, so
+    it also holds the pulse and load. Give it a ``for_reader`` version: it prints what it gets."""
     blocks = [
         ('Summary', _detail_lines(minutes)),
         ('Attendance', [_attendance_line(row) for row in minutes['attendance']]),
     ]
-    headings = SECTIONS[minutes['meeting_type']]
     blocks += [
-        (headings[key], [f'- {bullet}' for bullet in bullets]) for key, bullets in minutes['sections'].items()]
+        (section['heading'], [f'- {bullet}' for bullet in section['bullets']]) for section in minutes['sections']]
     blocks.append(('Action items', [_item_line(item) for item in minutes['action_items']]))
     return '\n\n'.join('\n'.join([heading, *lines]) for heading, lines in blocks if lines)

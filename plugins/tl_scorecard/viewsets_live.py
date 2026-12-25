@@ -16,6 +16,7 @@ from .serializers_live import (
     CloseActionItemSerializer,
     ConfidentialSerializer,
     CreateActionItemSerializer,
+    DiscardPreviewSerializer,
     ErrorSerializer,
     LiveMeetingSerializer,
     RevisionSerializer,
@@ -93,12 +94,21 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
     @transaction.atomic
     def destroy(self, request, pk=None):
         # Not `_locked()`: a closed year is one of the three reasons, all answered alike.
+        found = get_object_or_404(self.get_queryset(), pk=pk)
+        # All of them, in the order of an item's DELETE: none can be shared while its items go.
+        list(meeting_live.same_target(found).select_for_update().order_by('pk').values_list('pk'))
         meeting = get_object_or_404(self.get_queryset().select_for_update(), pk=pk)
         error = meeting_live.discard_error(meeting)
         if error:
             return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
         meeting_live.discard(meeting)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(responses=DiscardPreviewSerializer)
+    @action(detail=True, methods=['get'], url_path='discard-preview')
+    def discard_preview(self, request, pk=None):
+        """What the confirmation of a discard must say. Changes nothing."""
+        return Response(meeting_live.discard_preview(self.get_object()))
 
     @extend_schema(request=ShareMeetingSerializer, responses={200: LiveMeetingSerializer, 409: StaleMeetingSerializer})
     @action(detail=True, methods=['post'])
@@ -150,7 +160,7 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
     lookup_value_regex = r'\d+'
 
     def get_queryset(self):
-        return MeetingActionItem.objects.filter(leader=self.request.user).select_related('owner')
+        return MeetingActionItem.objects.filter(leader=self.request.user).select_related('owner', 'opened_in')
 
     def _changes(self, serializer_class) -> dict:
         serializer = serializer_class(data=self.request.data)
@@ -180,6 +190,21 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
     @transaction.atomic
     def partial_update(self, request, pk=None):
         return self._write(self._changes(UpdateActionItemSerializer), meeting_actions.update)
+
+    @extend_schema(responses={204: None, 409: ErrorSerializer})
+    @transaction.atomic
+    def destroy(self, request, pk=None):
+        """Remove a typing mistake. An item somebody else may have read is closed instead."""
+        found = get_object_or_404(self.get_queryset().select_related('opened_in'), pk=pk)
+        # The meetings before the item, as in a share: none can publish it while it is deleted.
+        list(meeting_actions.meetings_listing(found).select_for_update().order_by('pk').values_list('pk'))
+        items = MeetingActionItem.objects.filter(leader=request.user).select_for_update()
+        item = get_object_or_404(items, pk=pk)
+        error = meeting_actions.delete_error(item)
+        if error:
+            return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
+        item.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
         request=CloseActionItemSerializer, responses={200: ActionItemSerializer, 409: StaleActionItemSerializer})

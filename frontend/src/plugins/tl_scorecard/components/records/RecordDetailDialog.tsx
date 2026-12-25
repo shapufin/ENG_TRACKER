@@ -1,10 +1,7 @@
-import React, { useId, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useId } from "react";
 import { Lock, Users } from "lucide-react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   Dialog,
   DialogBody,
@@ -14,11 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
-import { tlScorecardService } from "../../services/tlScorecardService";
-import type { IdleFlag, Meeting, MeetingReaders, MeetingShareRole } from "../../types/tlScorecard";
+import type { IdleFlag, Meeting } from "../../types/tlScorecard";
 import { DETAIL_ITEMS, type DetailItem } from "./recordDetails";
-import { errorMessage } from "./errorMessage";
+import { MeetingSharing } from "./MeetingSharing";
 import { StateBadge } from "./StateBadge";
 import { canManage, type KindConfig, type RecordRow, type Viewer } from "./recordKinds";
 
@@ -91,164 +86,6 @@ const DetailBlock: React.FC<{ item: DetailItem; headingId: string }> = ({ item, 
   </section>
 );
 
-const SHARE_ROLES: { role: MeetingShareRole; label: string }[] = [
-  { role: "project_manager", label: "Project Manager" },
-  { role: "hbpr", label: "HBPR" },
-];
-
-/**
- * The organizer's controls for who besides the employee reads a 1-on-1. A share
- * is one click; stopping is confirmed, because copies already taken stay out.
- */
-const OneOnOneSharing: React.FC<{ meeting: Meeting }> = ({ meeting }) => {
-  const queryClient = useQueryClient();
-  const idPrefix = useId();
-  const [stopping, setStopping] = useState<{ role: MeetingShareRole; name: string } | null>(null);
-  const queryKey = ["tl-scorecard", "meeting-readers", meeting.id];
-  const readers = useQuery({
-    queryKey,
-    queryFn: async () => (await tlScorecardService.getMeetingReaders(meeting.id)).data,
-    // The section shows the failure and a retry itself.
-    meta: { silentError: true },
-    retry: false,
-  });
-  const update = (data: MeetingReaders) => queryClient.setQueryData(queryKey, data);
-  const share = useMutation({
-    mutationFn: async (role: MeetingShareRole) =>
-      (await tlScorecardService.shareMeetingWith(meeting.id, role)).data,
-    onSuccess: (data) => {
-      update(data);
-      toast.success("1-on-1 shared");
-    },
-    // The pairing or the minutes may have changed under us.
-    onError: () => queryClient.invalidateQueries({ queryKey }),
-    // Shown in the section, next to the button that failed.
-    meta: { silentError: true },
-  });
-  const stop = useMutation({
-    mutationFn: async (role: MeetingShareRole) =>
-      (await tlScorecardService.stopSharingMeeting(meeting.id, role)).data,
-    onSuccess: (data) => {
-      update(data);
-      setStopping(null);
-      toast.success("Sharing stopped");
-    },
-    onError: () => queryClient.invalidateQueries({ queryKey }),
-    meta: { silentError: true },
-  });
-
-  return (
-    <section
-      aria-labelledby={`${idPrefix}-title`}
-      className="border-line-subtle overflow-hidden rounded-lg border"
-    >
-      <div className="border-line-subtle bg-muted/40 border-b px-3.5 py-2">
-        <h3 id={`${idPrefix}-title`} className="text-foreground text-xs font-semibold">
-          Who can read this 1-on-1
-        </h3>
-      </div>
-      <div className="space-y-3 px-3.5 py-3">
-        {readers.isPending && (
-          <p className="text-muted-foreground text-sm" aria-busy="true">
-            Checking who can read it…
-          </p>
-        )}
-        {readers.isError && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p role="alert" className="text-tone-danger-text text-sm">
-              Could not check who can read it.
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={() => readers.refetch()}>
-              Try again
-            </Button>
-          </div>
-        )}
-        {readers.data &&
-          SHARE_ROLES.map(({ role, label }) => {
-            const reader = readers.data[role];
-            const statusId = `${idPrefix}-${role}`;
-            const blocked = !meeting.shared_at
-              ? "Give the minutes to the employee first."
-              : !reader
-                ? "Nobody can receive it in this role today."
-                : null;
-            const noteId =
-              role === "project_manager" && !blocked && meeting.pm_note?.trim()
-                ? `${statusId}-note`
-                : undefined;
-            return (
-              <div key={role} className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{label}</p>
-                  <p id={statusId} className="text-muted-foreground text-xs break-words">
-                    {reader?.shared_at
-                      ? `${reader.name} can read it, shared ${formatDateDDMMYYYY(reader.shared_at)}.`
-                      : (blocked ?? `${reader?.name} cannot read it yet.`)}
-                  </p>
-                  {noteId && (
-                    <p id={noteId} className="text-muted-foreground text-xs">
-                      They also read your note for them.
-                    </p>
-                  )}
-                </div>
-                {reader?.shared_at ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 sm:min-h-9"
-                    aria-label={`Stop sharing with ${label}`}
-                    onClick={() => {
-                      stop.reset();
-                      setStopping({ role, name: reader.name });
-                    }}
-                  >
-                    Stop sharing
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="min-h-11 sm:min-h-9"
-                    disabled={Boolean(blocked) || share.isPending}
-                    aria-describedby={noteId ? `${statusId} ${noteId}` : statusId}
-                    onClick={() => share.mutate(role)}
-                  >
-                    Share with {label}
-                  </Button>
-                )}
-              </div>
-            );
-          })}
-        {share.isError && (
-          <p role="alert" className="text-tone-danger-text text-sm">
-            {errorMessage(share.error)}
-          </p>
-        )}
-      </div>
-      {stopping && (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => !open && setStopping(null)}
-          title={`Stop sharing with ${stopping.name}?`}
-          description="This 1-on-1 leaves their lists and exports at once. Files already downloaded and alerts already sent cannot be recalled. The employee keeps the minutes."
-          variant="destructive"
-          confirmLabel="Stop sharing"
-          isConfirming={stop.isPending}
-          onConfirm={() => stop.mutate(stopping.role)}
-          contextSlot={
-            stop.isError ? (
-              <p role="alert" className="text-tone-danger-text text-sm">
-                {errorMessage(stop.error)}
-              </p>
-            ) : undefined
-          }
-        />
-      )}
-    </section>
-  );
-};
-
 /**
  * Full read view of one record: every serialized field, full notes (no
  * truncation) and the privacy label on each free-text block, plus the data the
@@ -297,7 +134,7 @@ export const RecordDetailDialog: React.FC<RecordDetailDialogProps> = ({
           {config.key === "meetings" &&
             (record as Meeting).meeting_type === "one_on_one" &&
             (record as Meeting).organizer === viewer.userId && (
-              <OneOnOneSharing meeting={record as Meeting} />
+              <MeetingSharing meeting={record as Meeting} />
             )}
           {blocks.length > 0 && (
             <div className="space-y-3">

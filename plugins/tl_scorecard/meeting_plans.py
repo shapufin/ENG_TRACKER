@@ -19,7 +19,7 @@ from core.utils.cadence import next_due_slot, schedule_errors
 from core.utils.timezone_local import business_today
 
 from .models import Meeting, MeetingPlan, MeetingPlanSkip
-from .one_on_one import LOOKAHEAD_DAYS, Slot, _expand, cadence_label
+from .one_on_one import LOOKAHEAD_DAYS, MAX_SKIP_ALL, Slot, _expand, cadence_label
 
 
 def _key(row):
@@ -168,6 +168,16 @@ def skip_slot(plan, *, reason, today=None) -> MeetingPlanSkip:
         leader_id=plan.leader_id, meeting_type=plan.meeting_type, team_id=plan.team_id,
         counterparty_id=plan.counterparty_id, slot_date=slot.due_on, reason=reason,
     )
+
+
+@transaction.atomic
+def skip_all_due(plan, *, reason, today=None) -> list:
+    """Skip every slot that is due or overdue with one reason, one record per slot, or none."""
+    today = today or business_today()
+    skips = [skip_slot(plan, reason=reason, today=today)]
+    while len(skips) < MAX_SKIP_ALL and next_slots([plan], today=today)[plan.id].due_on <= today:
+        skips.append(skip_slot(plan, reason=reason, today=today))
+    return skips
 
 
 def _name(user):

@@ -49,7 +49,7 @@ export type RecordResource =
 // every row: stopping at page one would silently hide an HBPR's older records.
 const MAX_PAGES = 40;
 
-const listAllPages = async <T>(
+export const listAllPages = async <T>(
   path: string,
   params: Record<string, string | number> = {}
 ): Promise<T[]> => {
@@ -190,8 +190,12 @@ export const tlScorecardService = {
   removeMeetingPlan: (id: number) => api.delete(`${BASE}/meeting-plans/${id}/`),
 
   /** Skips the slot that is due now; a reason is required and it is not a held meeting. */
-  skipMeetingPlan: (id: number, reason: string) =>
-    api.post<MeetingPlan>(`${BASE}/meeting-plans/${id}/skip/`, { reason }),
+  /** `allDue` skips every slot up to today with the one reason. */
+  skipMeetingPlan: (id: number, reason: string, allDue = false) =>
+    api.post<MeetingPlan>(`${BASE}/meeting-plans/${id}/skip/`, {
+      reason,
+      ...(allDue ? { all_due: true } : {}),
+    }),
 
   getEscalations: (leaderId?: number) =>
     api.get<EscalationCandidate[]>(`${BASE}/escalations/`, { params: leaderParams(leaderId) }),

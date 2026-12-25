@@ -594,14 +594,14 @@ The year pack is downloaded from the Performance page (`GET /api/plugins/ticket_
 | `pm_note` ("Note for your Project Manager") | organizer, staff, the currently paired Project Manager (on a 1-on-1 only while it is shared with them) |
 | `shared_summary`, 1-on-1 | the employee; the paired PM or assigned HBPR **only while the Line Manager shares it with them** |
 | `shared_summary`, Manager meeting (`tl_sync`) | the Manager (My Records), the assigned HBPR, the paired PM |
-| `shared_summary`, squad meeting (`team_meeting`) | members of that team led by that leader (My Records), the assigned HBPR; **never the PM** |
+| `shared_summary`, squad meeting (`team_meeting`) | members of that team led by that leader (My Records), the assigned HBPR; the paired PM **only while the Line Manager shares it with them** |
 
 - `pm_note` on a squad or Manager meeting is shared by saving it; on a 1-on-1 saving shares nothing. It is refused while no PM is paired, blank in `MeetingSerializer` for everyone else (HBPR, attendees, CSV), and only privately searchable. A note-only edit alerts nobody.
 - No downloaded file carries `notes`: the meetings server CSV drops the column (`csv_exclude`) and the browser Records CSV uses `csvFocus`, the shared summary only (2026-12-24).
 - A meeting cannot be dated after the business day. An older future-dated row stays editable while its date is unchanged.
 - **Hand-shared 1-on-1s (2026-12-24).** The organizer shares one meeting with the PM or HBPR (`MeetingShare`, `meetings/{id}/share-with/` and `stop-sharing/`), after the employee has the summary. Access holds while the share is active, that person is still the Line Manager's PM or HBPR, and the employee is still in that Line Manager's team. Stopping removes it from their list, search, detail and export; downloads and sent alerts cannot be recalled. One rule for both roles: `plugins/tl_scorecard/meeting_access.py`, pinned by `test_meeting_visibility.py`.
 - **Release note:** Project Managers stop seeing earlier 1-on-1s, and the notes written for them on those, until the Line Manager shares each one. Nothing is deleted.
-- The PM sees a squad meeting only when it has a `pm_note`, also after its team was deleted.
+- The PM sees a squad meeting when it has a `pm_note` (also after its team was deleted) or while its minutes are hand-shared with them; the note alone never opens the minutes (rulings 2026-12-22 and 2026-12-24).
 - `summary_open_to_participants` is set by the share action only. Squad and Manager summaries shared before 2026-12-22 stay closed until shared again, because nobody on the other side could read them then.
 - A new PM of the same Line Manager reads the earlier notes too; a former PM reads none. Pinned by `test_meeting_pm_note.py`.
 

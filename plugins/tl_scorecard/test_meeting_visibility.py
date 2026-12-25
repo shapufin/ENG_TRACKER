@@ -26,7 +26,7 @@ from apps.users.services.user_deletion import user_delete_blockers
 from core.utils.clock_testing import pin_clock
 from plugins.tl_scorecard.meeting_access import (
     active_share_ids,
-    can_read_shared_one_on_one,
+    can_read_shared_meeting,
     hbpr_shared_one_on_ones,
 )
 from plugins.tl_scorecard.models import Meeting, MeetingShare
@@ -243,6 +243,21 @@ class MeetingReadersPinTests(MeetingReadersBase):
         share.save(update_fields=['stopped_at'])
         self._assert_pm_doors(self.PM)
 
+    def test_the_pm_reads_squad_minutes_only_while_they_are_shared_by_hand(self):
+        # Owner ruling 2026-12-24 (Q2). The note for the PM keeps its own rule.
+        MeetingShare.objects.create(
+            meeting=self.meetings['team_meeting'], reader=self.pm, shared_by=self.lm, role='project_manager')
+        self._assert_pm_doors({**self.PM, 'team_meeting': 'SP'})
+        Meeting.objects.filter(pk=self.meetings['team_meeting'].pk).update(shared_at=None)
+        self._assert_pm_doors(self.PM)
+        Meeting.objects.filter(pk=self.meetings['team_meeting'].pk).update(shared_at=timezone.now(), pm_note='')
+        self._assert_pm_doors({**self.PM, 'team_meeting': 'S'})
+        # Without a note nothing else lists it, so this pins `shared_at` itself.
+        Meeting.objects.filter(pk=self.meetings['team_meeting'].pk).update(shared_at=None)
+        self._assert_pm_doors({key: seen for key, seen in self.PM.items() if key != 'team_meeting'})
+        end_pm_assignment(self.pairing, effective_to=date(2026, 12, 13), actor=self.staff)
+        self._assert_pm_doors({})
+
     def test_a_share_opens_nothing_the_employee_has_not_received(self):
         MeetingShare.objects.create(
             meeting=self.meetings['one_on_one'], reader=self.pm, shared_by=self.lm, role='project_manager')
@@ -314,7 +329,7 @@ class SharedOneOnOneRuleTests(MeetingReadersBase):
     def _can_read(self, user, meeting=None):
         meeting = Meeting.objects.get(pk=(meeting or self.meeting).pk)
         user = User.objects.get(pk=user.pk)  # the HBPR scope is remembered on the user object
-        allowed = can_read_shared_one_on_one(user, meeting)
+        allowed = can_read_shared_meeting(user, meeting)
         if user.pk == self.hbpr.pk:
             self.assertEqual(hbpr_shared_one_on_ones(user).filter(pk=meeting.pk).exists(), allowed)
         return allowed
@@ -380,13 +395,14 @@ class SharedOneOnOneRuleTests(MeetingReadersBase):
         self.employee.profile.save()
         self._assert_readers()
 
-    def test_only_one_on_ones_can_be_opened(self):
+    def test_only_one_on_ones_and_squad_meetings_for_the_pm_can_be_opened(self):
         for kind in ('team_meeting', 'tl_sync'):
             meeting = self._meeting(kind)
             for role in self.ROLES:
                 self._share(role, meeting=meeting)
                 with self.subTest(kind=kind, role=role):
-                    self.assertFalse(self._can_read(self.readers[role], meeting))
+                    self.assertEqual(
+                        self._can_read(self.readers[role], meeting), (kind, role) == ('team_meeting', 'project_manager'))
 
     def test_staff_get_no_bypass(self):
         self._share('project_manager', reader=self.staff)
@@ -430,6 +446,14 @@ class MeetingShareApiTests(MeetingReadersBase):
             self.assertEqual(shared.status_code, 200, shared.data)
             self.assertIsNotNone(shared.data[role]['shared_at'])
 
+    def test_squad_minutes_are_shared_with_the_pm_only(self):
+        squad = self._meeting('team_meeting')
+        data = self._call(self.lm, 'share-with', meeting=squad, role='project_manager').data
+        self.assertIsNotNone(data['project_manager']['shared_at'])
+        self.assertIsNone(data['hbpr'])
+        data = self._call(self.lm, 'stop-sharing', meeting=squad, role='project_manager').data
+        self.assertIsNone(data['project_manager']['shared_at'])
+
     def test_readers_is_null_when_nobody_is_paired(self):
         self.pairing.delete()
         self.assertIsNone(self._call(self.lm, 'readers').data['project_manager'])
@@ -466,10 +490,12 @@ class MeetingShareApiTests(MeetingReadersBase):
 
     def test_refusals(self):
         self.assertEqual(self._call(self.lm, 'share-with', role='employee').status_code, 400)
-        for meeting_type in ('team_meeting', 'tl_sync'):
+        # The HBPR reads shared squad minutes anyway; a Manager meeting is not shared this way at all.
+        for meeting_type, role in (
+                ('team_meeting', 'hbpr'), ('tl_sync', 'hbpr'), ('tl_sync', 'project_manager')):
             meeting = self._meeting(meeting_type)
             self.assertEqual(
-                self._call(self.lm, 'share-with', meeting=meeting, role='hbpr').status_code, 400)
+                self._call(self.lm, 'share-with', meeting=meeting, role=role).status_code, 400)
         unsent = self._meeting(shared_at=None)
         self.assertEqual(
             self._call(self.lm, 'share-with', meeting=unsent, role='hbpr').status_code, 409)

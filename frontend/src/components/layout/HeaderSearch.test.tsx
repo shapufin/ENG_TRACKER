@@ -62,7 +62,8 @@ describe("HeaderSearch", () => {
     renderSearch();
     const input = screen.getByRole("searchbox");
     fireEvent.change(input, { target: { value: "a" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    // Used up here: the same key must not press the button of a dialog that opens on the way.
+    expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
     expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
   });
 });

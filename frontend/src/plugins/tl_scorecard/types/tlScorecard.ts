@@ -180,7 +180,7 @@ export interface PIPRecord {
 
 export type MeetingKind = "one_on_one" | "tl_sync" | "team_meeting";
 
-export type MeetingAttendeeRole = "member" | "hrbp" | "observer";
+export type MeetingAttendeeRole = "member" | "hrbp" | "observer" | "project_manager";
 
 export interface MeetingAttendee {
   id: number;
@@ -198,6 +198,9 @@ export interface Meeting {
   counterparty: number | null;
   counterparty_name: string | null;
   team: number | null;
+  team_name?: string | null;
+  /** 1 and up: held on its own page; 0 or absent: logged with the old form. */
+  template_version?: number;
   occurred_on: string;
   notes: string;
   shared_summary: string;
@@ -213,7 +216,7 @@ export interface Meeting {
   onboarding_discussed?: boolean;
 }
 
-/** Who a Line Manager may hand-share a 1-on-1 with. */
+/** Who a Line Manager may hand-share minutes with; squad minutes only with the Project Manager. */
 export type MeetingShareRole = "project_manager" | "hbpr";
 
 /** `shared_at` is null until that person can read the meeting. */

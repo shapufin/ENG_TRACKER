@@ -66,9 +66,11 @@ class MeetingPlanViewSet(PluginPermissionMixin, viewsets.ViewSet):
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
     @action(detail=True, methods=['post'])
     def skip(self, request, pk=None):
+        """Skip the slot now due; with ``all_due`` every slot up to today, for the same reason."""
         plan = self._own(pk)
+        skip = meeting_plans.skip_all_due if request.data.get('all_due') is True else meeting_plans.skip_slot
         try:
-            meeting_plans.skip_slot(plan, reason=request.data.get('reason'))
+            skip(plan, reason=request.data.get('reason'))
         except DjangoValidationError as exc:
             raise ValidationError(exc.message_dict) from exc
         return Response(self._payload(plan.id))

@@ -185,7 +185,7 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
               ) : isSquadMeeting ? (
                 <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
                   <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>The squad summary is not shared with Project Managers.</span>
+                  <span>The Line Manager has not shared the squad minutes with you.</span>
                 </div>
               ) : (
                 <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">

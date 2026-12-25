@@ -45,19 +45,25 @@ Verdicts: `pass`, `fail` or `unresolved`. Evidence is a fresh command result, a 
 | 3.14 | Late meeting keeps its weekday | - | pass | `HeldOffPlanTests`: red, then OK, including 400 held days x 7 weekdays. No existing test had to change |
 | 3.15 | Preview agrees with the server | yes | pass | `hbprAssignment.test.ts`: red, then OK, same dates as 3.14. Click: both dialogs, preview equals the saved date (held 22 Dec: weekly Monday gives 28 Dec, biweekly Friday gives 8 Jan) |
 | 3.16 | Docs updated | - | pass | `check_agent_docs.mjs` PASS |
-| 4.1 | Owner approved the mockup | - | unresolved | |
-| 4.2 | Client matches the API | - | unresolved | |
-| 4.3 | No typed text lost | - | unresolved | |
-| 4.4 | Header, status, deadline | with 4.7 | unresolved | |
-| 4.5 | Bullet editor by keyboard | with 4.7 | unresolved | |
-| 4.6 | Action table and phone cards | with 4.7 | unresolved | |
-| 4.7 | 1:1 page live | yes | unresolved | |
-| 4.8 | Confidential panel and guide | yes | unresolved | |
-| 4.9 | Squad page | yes | unresolved | |
-| 4.10 | Share, stop and discard buttons | yes | unresolved | |
-| 4.11 | Meetings tab | yes | unresolved | |
-| 4.12 | Due list, schedules, skip all | yes | unresolved | |
-| 4.13 | Docs updated | - | unresolved | |
+| 4.0a | Shared copy keeps wording and order | - | pass | `test_meeting_live`: 2 red (sections were an object; text followed the code's heading), then OK; marker tests unchanged |
+| 4.0b | Planned topic is carried forward | - | pass | `test_meeting_live`: 8 red (no `topic_title`), then OK. Migration 0018, `makemigrations --check` clean, dev DB migrated |
+| 4.0c | Template texts served, never in the minutes | - | pass | `test_meeting_live`: red (import), then OK: every key has heading and hint; hints and questions absent from three audiences, the text, `my-records/`, HBPR and PM doors |
+| 4.0d | Only an unread item can be deleted | - | pass | `DeleteActionItemTests`: 7 red (405), then OK. The "405" line of `test_nobody_else` was replaced by this class. Lock not tested with real concurrency (SQLite) |
+| 4.1 | Owner approved the mockup | - | pass | Q1 ruling in `plan.md`: updated mockup layout with the corrections of `design-review.md` |
+| 4.2 | Client matches the API | - | pass | `meetingsService.test.ts`: red (module missing), then OK; `tsc` clean |
+| 4.3 | No typed text lost | - | pass, after fixes | Was wrongly "pass" until `review-p4a.md` B1, B2, N4, N5, N6 were fixed. Each has a test that was red first: undo after a lost answer with an earlier save; own save ends the session; one refused value; typing after discard; `storageKey` on confidential fields. N1 (backend): `DiscardTests`, 2 red, then OK. Second review not done. First round: `useMeetingAutosave.test.ts` (now 30), `meetingBullets.test.ts`, `sessionDrafts.test.ts`: red (modules missing), then OK. Two defects found on the way, each with a red test: own late save shown as a conflict; undo after a lost answer not saved. Not used by a screen yet, so not clicked |
+| 4.4 | Header, status, deadline | with 4.7 | pass | `meetingMeta.test.ts` (deadline, Tirane time) and `MeetingEditor.test.tsx`: red (modules missing), then OK. Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: phone header under 120 px, conflict state included; no sideways scroll |
+| 4.5 | Bullet editor by keyboard | with 4.7 | pass | One line = one point; pasted list marks go; limit message tied to the box. Growing box needs `field-sizing`; other browsers scroll and drag |
+| 4.6 | Action table and phone cards | with 4.7 | pass, after fixes (N1, N5 below) | Add, edit, owner, ongoing, escalate, close, reopen, delete, refusal shown, words kept when a save fails. Rows wrap into cards on a phone. A new row is created by Enter or by leaving the box |
+| 4.7 | 1:1 page live | yes | pass | Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: nothing chosen at the start, reload restores typed text, second tab merges another field and asks on the same field |
+| 4.8 | Confidential panel and guide | yes | pass, after fixes | Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: marker in neither storage; offline leave asks, online leave saves. That run covered page close and links only; Back and the other exits lost text until review-p4b.md B1 was fixed (below) |
+| 4.9 | Squad page | yes | pass, after fixes (N2 below) | Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: each absence reason, guests, both topics keep their text, note sent only by "Send note". Carry-forward of the topic is covered by ML, not clicked |
+| 4.10 | Share, stop and discard buttons | yes | pass, after fixes | Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: share, share again, PM share and stop, read back as employee and PM; discard names items; refusal reason shown. "Refused if one failed" was not true for an action still being created until review-p4b.md B2 was fixed (below). HBPR share button not clicked here (1.8 did) |
+| 4.11 | Meetings tab | yes | pass | `MeetingsTab.test.tsx`. Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: start, past meeting, 1:1 filter. All filters and old rows by component test only |
+| 4.12 | Due list, schedules, skip all | yes | pass | `test_meeting_plans.py` skip-all; `RecurringMeetings.test.tsx`. Browser: `e2e/live-meetings.spec.ts`, scratch e2e DB, light and dark, 1440 and 390 px: three cadences, skip every overdue slot |
+| 4.13 | Docs updated | - | pass | `docs/lm-meetings.md`, `docs/hbpr-and-scorecard.md`, item 103(i); `check_agent_docs.mjs` PASS |
+| 4.15 | PM reads squad minutes only when shared by hand | yes | pass | Migration 0019 `partner_summary`. PM x squad cells in `test_meeting_visibility.py`, `LiveShareTests`. Tests and code were written together, so no red run first; instead a scratch copy with the rule removed made 25 tests fail. Clicked as LM and PM |
+| 4.16 | Workload 5 = too much; employee never reads the allocation | yes | pass | `test_the_employee_never_reads_the_allocation`, same scratch copy proof. Clicked: employee minutes have no "IDLE", PM minutes do |
 | 5.1 | Copy is mail ready | yes | unresolved | |
 | 5.2 | PDF access and content | - | unresolved | |
 | 5.3 | PDF looks good | yes | unresolved | |
@@ -96,3 +102,34 @@ NOT RUN for these: any Django test or server (a full backend run was already in 
 `test_meeting_pm_note.py::test_editing_only_the_note_does_not_alert_the_hbpr` failed on a clean export when its file ran alone ("Called 0 times"). Cause: receivers are connected by `ready()` only for plugins enabled in the database at startup. It passes after other tests that connect them, so a full serial run hides it. Test defect, not an app defect. Fixed with `signals.connect()` in `setUpClass`: same export, 14 tests OK. Uncommitted.
 
 NOT RUN: full backend suite, PostgreSQL.
+
+## review-p4a.md in the browser (2026-12-25)
+
+"a lost answer and a sign-out" in `live-meetings.spec.ts`, desktop, light: B1 (words taken back after a lost answer reach the server), B2 (an ended session leaves no draft) and N8 (a sign-out in another tab clears this tab's draft) hold with the real page.
+
+## Final runs, Phase 4 screens (2026-12-25)
+
+- Browser: `live-meetings.spec.ts`, 5 flows x light and dark x 1440 and 390 px: 20 of 20 passed on the final code (scratch SQLite, not the dev DB). An earlier run was cut off by a restart and does not count.
+- Whole vitest 795 files, 5491 tests; `plugins.tl_scorecard` 995 OK, 1 skipped; year close, site backup, notifications, plugins, row ownership, delete budget and PM workspace 531 OK.
+- `tsc`, eslint and prettier on changed files, ruff, `makemigrations --check`, control, surface, modal and table-header audits, `check_agent_docs`: clean.
+
+NOT RUN: full backend suite, PostgreSQL, `npm run build`, the rest of the Playwright suite, screen reader, Safari and Firefox, HBPR view of a template meeting by click.
+
+## review-p4b.md fixes (2026-12-25)
+
+| Finding | Red first | Now |
+| - | - | - |
+| B1 every way out | `MeetingEditor.test.tsx` "leaving the page": Back, navigation and replace by code, log out x note, action text, private notes | pass. Clicked: Back, command palette, header search, Settings, alert, log out |
+| B2 action still being created | same file, "an action that is still being created": leave and share | pass. Clicked with a create that fails after 1.5 s: words kept, no share request sent |
+| N1 action closed or deleted in another tab | same file, both cases | pass: the words move to the empty row, links and Share work. Not clicked |
+| N2 note called readable too early | same file, refused note and failed removal | pass. Not clicked |
+| N5 squad label "Escalate to PM" | same file | pass. HBPR behaviour unchanged. Not clicked |
+| N6 "Share again" names current readers | same file | pass |
+| `shared_at` not proven for the squad list | - | test added; red when the rule is removed from `viewsets_pm.py` |
+
+Found only in the browser, each fixed: Chrome runs the router's `popstate` listener before one added later, also with capture (jsdom does not), so Back went through; Enter in the header search also pressed Cancel in the question (`HeaderSearch.test.tsx`, red first).
+
+- Browser: `live-meetings.spec.ts`, 7 flows x light and dark x 1440 and 390 px, scratch SQLite: 24 passed, 4 skipped (schedules: the backlog was used up in that database). Schedules then passed on a fresh database (desktop, light).
+- Whole vitest 795 files, 5515 tests; `plugins.tl_scorecard` 995 OK, 1 skipped; `tsc`, eslint and prettier on changed files, ruff, `makemigrations --check`, `check_agent_docs`: clean.
+
+NOT RUN: full backend suite, PostgreSQL, `npm run build`, the rest of the Playwright suite, Safari and Firefox (Back relies on the order of listeners), screen reader.

@@ -6,6 +6,7 @@ always the Line Manager who holds the meeting (``viewsets_live.py``).
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -18,6 +19,7 @@ from apps.users.services.pm_scope import current_pm_id
 from apps.users.services.team_leaders import albanian_tl_user_ids, managed_member_ids_bulk
 from core.utils.timezone_local import business_tz
 
+from .meeting_actions import meetings_listing
 from .meeting_deadline import minutes_due_at
 from .meeting_minutes import as_text, build_minutes, for_reader
 from .meeting_plans import check_own_team
@@ -44,12 +46,12 @@ def _name(user):
     return (user.get_full_name() or user.username) if user else None
 
 
-def _closed_year_error(day) -> str | None:
+def closed_year_error(day) -> str | None:
     return f'{day.year} is closed, so its meetings are read-only.' if is_year_closed(day.year) else None
 
 
 def refuse_closed_year(day) -> None:
-    error = _closed_year_error(day)
+    error = closed_year_error(day)
     if error:
         raise ValidationError({'detail': error})
 
@@ -71,6 +73,15 @@ def current_partner_ids(leader) -> dict:
         'hrbp': next(iter(hbpr_user_ids_for(leader, leader.id)), None),
         'project_manager': current_pm_id(leader),
     }
+
+
+def guests(meeting) -> list:
+    """The HBPR and Project Manager who may be added to a squad meeting today."""
+    if meeting.meeting_type != 'team_meeting':
+        return []
+    partners = {role: pk for role, pk in current_partner_ids(meeting.organizer).items() if pk}
+    names = {user.pk: _name(user) for user in User.objects.filter(pk__in=partners.values())}
+    return [{'user': pk, 'name': names[pk], 'role': role} for role, pk in partners.items() if pk in names]
 
 
 def _header(leader, employee, team, members) -> dict:
@@ -120,6 +131,19 @@ def _existing(draft):
     ).first()
 
 
+def _planned_topic(meeting) -> dict:
+    """The topic that the last squad meeting before this one planned as the next."""
+    last = TeamMeetingDetail.objects.filter(
+        meeting__organizer=meeting.organizer, meeting__team=meeting.team, meeting__meeting_type='team_meeting',
+        meeting__template_version__gte=1, meeting__occurred_on__lt=meeting.occurred_on,
+    ).order_by('-meeting__occurred_on').first()
+    if last is None:
+        return {}
+    title = ': '.join(part for part in (last.next_presenter, last.next_topic) if part)
+    limit = TeamMeetingDetail._meta.get_field('topic_title').max_length
+    return {'topic_type': last.next_topic_type, 'topic_title': title[:limit]}
+
+
 def _create(draft, members) -> None:
     # Nobody is told that a meeting started: there is nothing to read yet.
     draft._skip_notifications = True
@@ -127,7 +151,7 @@ def _create(draft, members) -> None:
     if draft.meeting_type == 'one_on_one':
         OneOnOneDetail.objects.create(meeting=draft)
         return
-    TeamMeetingDetail.objects.create(meeting=draft)
+    TeamMeetingDetail.objects.create(meeting=draft, **_planned_topic(draft))
     # Only "Leave", never which kind (owner ruling Q3).
     away = set(LeaveRequest.objects.filter(
         user__in=members, status='approved', is_half_day=False,
@@ -254,17 +278,18 @@ def update(meeting, changes) -> None:
 def share(meeting) -> None:
     """Give the readers the minutes as they are now. No text comes from the client."""
     minutes = build_minutes(meeting)
-    if not any(minutes['sections'].values()) and not minutes['action_items']:
+    if not any(section['bullets'] for section in minutes['sections']) and not minutes['action_items']:
         raise ValidationError({'detail': 'There is nothing to share yet. Write a point or add an action item.'})
     now = timezone.now()
     meeting.published_minutes = minutes
     meeting.shared_summary = as_text(
         for_reader(minutes, 'employee' if meeting.meeting_type == 'one_on_one' else 'squad'))
+    meeting.partner_summary = as_text(for_reader(minutes, 'partner'))
     meeting.shared_at = now
     meeting.first_shared_at = meeting.first_shared_at or now  # the deadline counts the first share
     meeting.summary_open_to_participants = True
     meeting.save(update_fields=[
-        'published_minutes', 'shared_summary', 'shared_at', 'first_shared_at', 'summary_open_to_participants',
+        'published_minutes', 'shared_summary', 'partner_summary', 'shared_at', 'first_shared_at', 'summary_open_to_participants',
         'updated_at'])
 
 
@@ -275,18 +300,54 @@ def discard_error(meeting) -> str | None:
     month = meeting.occurred_on.replace(day=1)
     if ScorecardMonthSnapshot.objects.filter(leader=meeting.organizer_id, month=month).exists():
         return f'The scorecard of {month:%B %Y} is final, so its meetings can no longer be deleted.'
-    return _closed_year_error(meeting.occurred_on)
+    return closed_year_error(meeting.occurred_on)
+
+
+def same_target(meeting):
+    """The template meetings of this Line Manager with the same person or squad, this one included."""
+    return Meeting.objects.filter(
+        organizer=meeting.organizer_id, meeting_type=meeting.meeting_type, counterparty=meeting.counterparty_id,
+        team=meeting.team_id, template_version__gte=1)
+
+
+def _keepers(meeting, item):
+    """The other meetings that list ``item`` when one of them was shared, so it must stay; else None."""
+    others = meetings_listing(item).exclude(pk=meeting.pk)
+    return others if others.filter(shared_at__isnull=False).exists() else None
+
+
+def discard_preview(meeting) -> dict:
+    """What ``discard`` would do now, by the text of the items."""
+    preview = {'reason': discard_error(meeting), 'deleted': [], 'kept': [], 'reopened': []}
+    opened = MeetingActionItem.objects.filter(
+        Q(closed_in__isnull=True) | Q(closed_in=meeting), opened_in=meeting).select_related('opened_in')
+    for item in opened:
+        preview['deleted' if _keepers(meeting, item) is None else 'kept'].append(item.text)
+    # An item opened here and closed here is in the lists above.
+    preview['reopened'] = [item.text for item in meeting.items_closed.all() if item.opened_in_id != meeting.pk]
+    return preview
 
 
 def discard(meeting) -> None:
-    """Delete a meeting whose row the caller has locked, and what only it brought (default N3)."""
+    """Delete a meeting and what only it brought, but no item that a shared meeting lists.
+
+    The caller has locked ``same_target(meeting)``, so none of them is shared meanwhile.
+    """
     items = MeetingActionItem.objects.select_for_update()
     for item in items.filter(closed_in=meeting):
         item.status, item.closed_in, item.closed_on = 'open', None, None
         item.revision += 1
         item.save()
     # After the loop above, an item still closed in a meeting was closed in another one.
-    items.filter(opened_in=meeting, closed_in__isnull=True).delete()
+    for item in items.filter(opened_in=meeting, closed_in__isnull=True):
+        others = _keepers(meeting, item)
+        if others is None:
+            item.delete()
+        elif item.employee_id or item.team_id:
+            # Without a first meeting it would also appear in the meetings before this one.
+            item.opened_in = others.order_by('occurred_on').first()
+            item.revision += 1
+            item.save()
     meeting.delete()
 
 

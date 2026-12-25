@@ -73,7 +73,8 @@ export const AppShell = React.memo(() => {
   const isCalendar = location.pathname.startsWith("/calendar");
   // A dialog opened over a page (Visualize) keeps that page as its content path.
   const contentPath = location.state?.backgroundPathname ?? location.pathname;
-  const isFlush = FLUSH_ROUTES.includes(contentPath);
+  const isFlush =
+    FLUSH_ROUTES.includes(contentPath) || contentPath.startsWith("/tl-scorecard/meetings/");
   const collapsedBeforeCalendar = useRef<boolean | null>(null);
   const { activePlugins } = usePlugins();
   const activePluginNames = useMemo(() => activePlugins.map((p) => p.name), [activePlugins]);

@@ -16,7 +16,7 @@ from core.mixins.permissions import PluginPermissionMixin
 
 
 from ..csv_export import CsvExportMixin
-from ..meeting_access import can_read_shared_one_on_one, covers_one_on_one
+from ..meeting_access import can_read_shared_meeting, covers_meeting
 from ..meeting_live import discard_error
 from ..meeting_plans import check_manager, check_own_team
 from ..scope import scoreable_member_ids
@@ -72,7 +72,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
 
     def base_queryset(self):
         return Meeting.objects.select_related(
-            'organizer', 'counterparty', 'recorded_by',
+            'organizer', 'counterparty', 'recorded_by', 'team',
         ).prefetch_related('attendees__user')
 
     def own_q(self, user):
@@ -145,15 +145,15 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
         return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
 
-    # --- Sharing a 1-on-1 with the PM or HBPR (owner ruling Q1) ---------------
+    # --- Sharing minutes by hand: a 1-on-1 with the PM or HBPR, a squad meeting with the PM ---
 
-    def _own_one_on_one(self):
+    def _own_shareable(self):
         meeting = self.get_object()
         # `get_object` lets staff through; only the Line Manager who held it may share.
         if meeting.organizer_id != self.request.user.id:
             raise PermissionDenied('Only the Line Manager who held this meeting can share it.')
-        if meeting.meeting_type != 'one_on_one':
-            raise ValidationError({'role': 'Only a one-on-one is shared this way.'})
+        if meeting.meeting_type not in ('one_on_one', 'team_meeting'):
+            raise ValidationError({'role': 'A Manager meeting is not shared this way.'})
         return meeting
 
     @staticmethod
@@ -181,11 +181,11 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         elif meeting.counterparty_id:
             user_id = next(iter(hbpr_user_ids_for(meeting.counterparty, meeting.organizer_id)), None)
         else:
-            user_id = None
+            user_id = None  # a squad meeting too: its HBPR reads the shared minutes anyway
         reader = User.objects.filter(pk=user_id).first() if user_id else None
         # A pairing outlives a team change. A share they cannot open would only wait
         # there and open by itself later.
-        return reader if reader and covers_one_on_one(reader, meeting, role) else None
+        return reader if reader and covers_meeting(reader, meeting, role) else None
 
     def _readers_response(self, meeting):
         readers = {}
@@ -196,7 +196,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
                 continue
             share = MeetingShare.objects.filter(
                 meeting=meeting, role=role, reader=reader, stopped_at__isnull=True).first()
-            readable = share is not None and can_read_shared_one_on_one(reader, meeting)
+            readable = share is not None and can_read_shared_meeting(reader, meeting)
             readers[role] = {
                 'name': reader.get_full_name() or reader.username,
                 'shared_at': share.shared_at if readable else None,
@@ -205,19 +205,20 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
 
     @action(detail=True, methods=['get'], pagination_class=None)
     def readers(self, request, pk=None):
-        return self._readers_response(self._own_one_on_one())
+        return self._readers_response(self._own_shareable())
 
     @action(detail=True, methods=['post'], url_path='share-with')
     def share_with(self, request, pk=None):
-        meeting = self._own_one_on_one()
+        meeting = self._own_shareable()
         role = self._requested_role()
         with transaction.atomic():
             meeting = self._locked(meeting)
-            if meeting.counterparty_id is None:
+            if meeting.meeting_type == 'one_on_one' and meeting.counterparty_id is None:
                 raise ValidationError({'role': 'This meeting has no employee.'})
             if meeting.shared_at is None:
+                first = 'employee' if meeting.meeting_type == 'one_on_one' else 'squad'
                 return Response(
-                    {'detail': 'Share the summary with the employee first.'}, status=status.HTTP_409_CONFLICT)
+                    {'detail': f'Share the summary with the {first} first.'}, status=status.HTTP_409_CONFLICT)
             reader = self._paired_reader(meeting, role)
             if reader is None:
                 raise ValidationError({'role': 'Nobody can receive this meeting in that role today.'})
@@ -230,7 +231,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
 
     @action(detail=True, methods=['post'], url_path='stop-sharing')
     def stop_sharing(self, request, pk=None):
-        meeting = self._own_one_on_one()
+        meeting = self._own_shareable()
         role = self._requested_role()
         with transaction.atomic():
             meeting = self._locked(meeting)

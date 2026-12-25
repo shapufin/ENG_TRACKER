@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   ListChecks,
   Lock,
+  MessagesSquare,
   Users,
 } from "lucide-react";
 import {
@@ -38,7 +39,7 @@ import { ReportingMonthSelect } from "./ReportingMonthSelect";
 import { ReportingYearSelect } from "./ReportingYearSelect";
 import { ScorecardGuideDialog } from "./ScorecardGuideDialog";
 
-export type TLScorecardTab = "overview" | "team" | "records" | "evidence";
+export type TLScorecardTab = "overview" | "team" | "meetings" | "records" | "evidence";
 
 const MAX_VISIBLE_AVATARS = 4;
 
@@ -49,6 +50,7 @@ const TABS: Array<{
 }> = [
   { value: "overview", label: "Overview", icon: LayoutGrid },
   { value: "team", label: "Team", icon: Users },
+  { value: "meetings", label: "Meetings", icon: MessagesSquare },
   { value: "records", label: "Records", icon: ListChecks },
   { value: "evidence", label: "Partnership log", icon: FolderKanban },
 ];

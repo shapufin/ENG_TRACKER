@@ -69,6 +69,12 @@ class TlScorecardPlugin(BasePlugin):
                     "layout": "app",
                 },
                 {
+                    # A template meeting while it is held. The API opens it for its author only.
+                    "path": "/tl-scorecard/meetings/:id",
+                    "component": "LiveMeetingPage",
+                    "layout": "app",
+                },
+                {
                     "path": "/tl-scorecard/visualize",
                     "component": "TLScorecardVisualizationPage",
                     "layout": "app",

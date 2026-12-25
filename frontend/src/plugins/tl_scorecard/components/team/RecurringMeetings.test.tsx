@@ -202,6 +202,19 @@ describe("RecurringMeetings", () => {
     });
   });
 
+  it("skips every overdue slot with the one reason", async () => {
+    setPlans([plan()]);
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: /^skip squad meeting with/i }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Outage" } });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Skip every overdue one" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /skip meeting/i }));
+    await waitFor(() =>
+      expect(tlScorecardService.skipMeetingPlan).toHaveBeenCalledWith(1, "Outage", true)
+    );
+  });
+
   it("will not skip without a reason, then sends it", async () => {
     setPlans([plan({ status: "due", next_due_on: "2026-12-23" })]);
     renderCard();
