@@ -189,6 +189,8 @@ export interface MeetingAttendee {
   user: number;
   user_name: string | null;
   role: MeetingAttendeeRole;
+  attended?: boolean | null;
+  absence_reason?: "leave" | "shift" | "client_work" | "other" | "";
 }
 
 export interface Meeting {

@@ -73,7 +73,7 @@ export const MyRecordsPage: React.FC = () => {
 
   return (
     <PageShell title="My records" subtitle="What your Line Manager has shared about your growth">
-      <div className="mx-auto w-full max-w-3xl space-y-6">
+      <div className="mx-auto w-full max-w-4xl space-y-6">
         {data ? (
           isEmpty ? (
             <EmptyState

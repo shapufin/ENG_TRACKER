@@ -132,7 +132,7 @@ export const HbprWorkspaceHeader: React.FC<HbprWorkspaceHeaderProps> = ({
       }
     >
       <div className="space-y-6">
-        <ScrollFadeX className="-mx-1 min-w-0 px-1">
+        <ScrollFadeX className="max-w-full min-w-0">
           <Tabs
             value={view}
             layoutId={LAYOUT_ID.hbprWorkspaceTabs}

@@ -29,10 +29,10 @@ export const PmWorkspaceHeader: React.FC<PmWorkspaceHeaderProps> = ({
         <h1 className="text-foreground text-xl font-bold tracking-tight">{title}</h1>
         <p className="text-muted-foreground mt-0.5 text-xs">{subtitle}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+      <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
         <Link
           to="/pm/scorecard"
-          className="border-border bg-card text-primary hover:bg-accent focus-visible:ring-primary/40 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="border-border bg-card text-primary hover:bg-accent focus-visible:ring-primary/40 inline-flex min-h-9 max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none sm:shrink-0 sm:flex-nowrap sm:whitespace-nowrap"
         >
           Open scorecard
           {onTime != null && (
@@ -47,7 +47,7 @@ export const PmWorkspaceHeader: React.FC<PmWorkspaceHeaderProps> = ({
         </Link>
         <nav
           aria-label="Management views"
-          className="border-border bg-card inline-flex shrink-0 self-start rounded-lg border p-1 sm:self-auto"
+          className="border-border bg-card inline-flex max-w-full flex-wrap self-start rounded-lg border p-1 sm:shrink-0 sm:flex-nowrap sm:self-auto"
         >
           <Link
             to="/pm/line-managers"

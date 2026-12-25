@@ -12,7 +12,7 @@ import { meetingShareCopy } from "./meetingShareCopy";
 import { NoteActionDialog } from "./NoteActionDialog";
 import { RecordDetailDialog } from "./RecordDetailDialog";
 import type { IdleFlag, Meeting } from "../../types/tlScorecard";
-import type { KindConfig, RecordActionId, RecordRow, Viewer } from "./recordKinds";
+import type { KindConfig, RecordActionId, RecordKind, RecordRow, Viewer } from "./recordKinds";
 
 interface NoteAction {
   title: string;
@@ -84,6 +84,7 @@ interface Pending {
 }
 
 const INVALIDATED = ["records", "scorecard", "escalations"] as const;
+const MEETING_INVALIDATED = ["meeting-plans", "team-members"] as const;
 
 /** Runs a record's state action and renders the dialogs that action needs. */
 export const useRecordActions = (viewer: Viewer) => {
@@ -113,7 +114,7 @@ export const useRecordActions = (viewer: Viewer) => {
       )
     : null;
 
-  const perform = async (fn: () => Promise<unknown>, success: string) => {
+  const perform = async (fn: () => Promise<unknown>, success: string, kind?: RecordKind) => {
     try {
       await fn();
     } catch (error) {
@@ -121,15 +122,16 @@ export const useRecordActions = (viewer: Viewer) => {
       throw error;
     }
     toast.success(success);
+    const keys = kind === "meetings" ? [...INVALIDATED, ...MEETING_INVALIDATED] : INVALIDATED;
     await Promise.all(
-      INVALIDATED.map((key) => queryClient.invalidateQueries({ queryKey: ["tl-scorecard", key] }))
+      keys.map((key) => queryClient.invalidateQueries({ queryKey: ["tl-scorecard", key] }))
     );
   };
 
   const run = (action: RecordActionId, config: KindConfig<RecordRow>, record: RecordRow) => {
     const oneClick = ONE_CLICK[action];
     if (oneClick) {
-      perform(() => oneClick.call(record.id), oneClick.success).catch(() => undefined);
+      perform(() => oneClick.call(record.id), oneClick.success, config.key).catch(() => undefined);
       return;
     }
     setPending({ action, config, record });
@@ -192,7 +194,8 @@ export const useRecordActions = (viewer: Viewer) => {
             perform(
               () =>
                 tlScorecardService.updateRecord(pending.config.resource, pending.record.id, data),
-              "Changes saved"
+              "Changes saved",
+              pending.config.key
             )
           }
         />
@@ -211,7 +214,8 @@ export const useRecordActions = (viewer: Viewer) => {
             try {
               await perform(
                 () => tlScorecardService.deleteRecord(pending.config.resource, pending.record.id),
-                `${pending.config.noun[0].toUpperCase()}${pending.config.noun.slice(1)} deleted`
+                `${pending.config.noun[0].toUpperCase()}${pending.config.noun.slice(1)} deleted`,
+                pending.config.key
               );
               close();
             } catch {
@@ -234,7 +238,11 @@ export const useRecordActions = (viewer: Viewer) => {
           submitLabel={noteAction.submitLabel}
           required={noteAction.required}
           onSubmit={(note) =>
-            perform(() => noteAction.call(pending.record.id, note), noteAction.success)
+            perform(
+              () => noteAction.call(pending.record.id, note),
+              noteAction.success,
+              pending.config.key
+            )
           }
         />
       )}

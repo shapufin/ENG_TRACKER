@@ -663,9 +663,21 @@ describe("HbprWorkspacePage shared 1-on-1s", () => {
   it("says when a 1-on-1 appears while nothing is shared", async () => {
     svc.listSharedOneOnOnes.mockResolvedValue(page([]));
     renderPage("/hbpr?view=shared");
+    expect(await screen.findByText("No shared 1-on-1s yet")).toBeInTheDocument();
     expect(
-      await screen.findByText("A 1-on-1 appears here when the Line Manager shares it with you.")
+      screen.getByText("A 1-on-1 appears here when the Line Manager shares it with you.")
     ).toBeInTheDocument();
+  });
+
+  it("restores focus to the View button when the shared 1-on-1 dialog closes with Escape", async () => {
+    renderPage("/hbpr?view=shared");
+    const viewButton = await screen.findByRole("button", { name: /view 1-on-1 with Anna Rossi/i });
+    viewButton.focus();
+    fireEvent.click(viewButton);
+    const dialog = await screen.findByRole("dialog", { name: "1-on-1 with Anna Rossi" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(viewButton).toHaveFocus();
   });
 
   it("offers a retry when the list fails", async () => {

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { PageShell } from "@/components/layout/PageShell";
@@ -162,6 +162,7 @@ function DashboardWorkspace({
 
 export const TicketKPIDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const dashboard = useTicketKPIDashboard();
   const {
@@ -206,7 +207,17 @@ export const TicketKPIDashboardPage: React.FC = () => {
     isFilteredView &&
     isProjectManager &&
     !(user?.is_staff || user?.is_superuser || isHR || (isTeamLeader && isOwnTeamMember));
-  const goBack = () => navigate(isPmView ? "/pm/line-managers" : "/ticket-kpi/team");
+  const rawReturnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+  const pmReturnTo =
+    rawReturnTo && rawReturnTo.startsWith("/pm/") && !rawReturnTo.startsWith("//")
+      ? rawReturnTo
+      : "/pm/line-managers";
+  const pmBackLabel = pmReturnTo.startsWith("/pm/line-managers/")
+    ? "Back to Line Manager"
+    : pmReturnTo.startsWith("/pm/scorecard")
+      ? "Back to Scorecard"
+      : "Back to Line Managers";
+  const goBack = () => navigate(isPmView ? pmReturnTo : "/ticket-kpi/team");
 
   const members =
     isFilteredView && isTeamLeader && squadMembers?.some((member) => member.id === viewUserId)
@@ -241,7 +252,7 @@ export const TicketKPIDashboardPage: React.FC = () => {
             onViewModeChange={setViewMode}
             onYearChange={setSelectedYear}
             onBack={goBack}
-            backLabel={isPmView ? "Back to Line Managers" : "Back to Team"}
+            backLabel={isPmView ? pmBackLabel : "Back to Team"}
             memberName={viewUserDisplayName}
             memberId={viewUserId}
             members={members}
@@ -284,8 +295,7 @@ export const TicketKPIDashboardPage: React.FC = () => {
             action={
               isFilteredView ? (
                 <Button variant="outline" onClick={goBack}>
-                  <ArrowLeft className="mr-2 h-4 w-4" />{" "}
-                  {isPmView ? "Back to Line Managers" : "Back to Team"}
+                  <ArrowLeft className="mr-2 h-4 w-4" /> {isPmView ? pmBackLabel : "Back to Team"}
                 </Button>
               ) : (
                 <Button onClick={() => navigate("/ticket-kpi/upload")}>

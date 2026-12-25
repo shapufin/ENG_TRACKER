@@ -29,7 +29,7 @@ export function usePmSidebarBadges(isProjectManager: boolean): {
     let pendingDecisionsCount = 0;
     const awayTodayCount = new Set(
       (todayLeave?.results ?? [])
-        .filter((row) => row.status === "approved")
+        .filter((row) => row.status === "approved" && !row.is_line_manager)
         .map((row) => row.user_id)
     ).size;
     for (const lm of data.results) {

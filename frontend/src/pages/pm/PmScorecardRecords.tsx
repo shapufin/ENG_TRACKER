@@ -78,7 +78,7 @@ interface PmScorecardRecordsProps {
   onRetry: () => void;
   onPageChange: (page: number) => void;
   selectedRecord: PmGovernanceRecord | null;
-  onSelectRecord: (record: PmGovernanceRecord) => void;
+  onSelectRecord: (record: PmGovernanceRecord, trigger?: HTMLElement | null) => void;
 }
 
 const KIND_ICONS: Record<PmGovernanceKind, LucideIcon> = {
@@ -175,7 +175,7 @@ export function PmScorecardRecords({
             placeholder="Search title, person, team, summary..."
             value={search}
             onChange={onSearchChange}
-            className="w-full sm:w-64"
+            className="w-full sm:w-80"
           />
           <Select
             value={managerFilter}
@@ -410,7 +410,11 @@ export function PmScorecardRecords({
                               recordStatusClass(rec.status)
                             )}
                           >
-                            {rec.kind === "meeting" && hasNote ? "Shared" : rec.status_label}
+                            {rec.kind === "meeting"
+                              ? hasNote
+                                ? "Shared"
+                                : "Not shared"
+                              : rec.status_label}
                           </Badge>
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, TABLE_ACTIONS_CELL_CLASS)}>
@@ -419,7 +423,7 @@ export function PmScorecardRecords({
                             size="sm"
                             variant="outline"
                             aria-label={`View ${rec.title}`}
-                            onClick={() => onSelectRecord(rec)}
+                            onClick={(event) => onSelectRecord(rec, event.currentTarget)}
                           >
                             View
                           </Button>
@@ -443,7 +447,11 @@ export function PmScorecardRecords({
                           variant="secondary"
                           className={cn("text-xs", recordStatusClass(rec.status))}
                         >
-                          {rec.kind === "meeting" && hasNote ? "Shared" : rec.status_label}
+                          {rec.kind === "meeting"
+                            ? hasNote
+                              ? "Shared"
+                              : "Not shared"
+                            : rec.status_label}
                         </Badge>
                       </div>
                       <span className="text-muted-foreground font-mono text-xs tabular-nums">
@@ -470,7 +478,7 @@ export function PmScorecardRecords({
                         size="sm"
                         variant="outline"
                         aria-label={`View ${rec.title}`}
-                        onClick={() => onSelectRecord(rec)}
+                        onClick={(event) => onSelectRecord(rec, event.currentTarget)}
                       >
                         View
                       </Button>

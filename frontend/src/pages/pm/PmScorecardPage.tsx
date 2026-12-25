@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
   getMonthRangeIso,
@@ -119,6 +120,7 @@ export function PmScorecardPage() {
   const [page, setPage] = useState(fromUrl.page);
   const [isExporting, setIsExporting] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<PmGovernanceRecord | null>(null);
+  const drawerFocusRef = useDialogFocus(selectedRecord !== null);
   const [overviewSort, setOverviewSort] = useState<SortState>(fromUrl.sort);
 
   useEffect(() => {
@@ -557,13 +559,19 @@ export function PmScorecardPage() {
             onRetry={() => void recordsQuery.refetch()}
             onPageChange={setPage}
             selectedRecord={selectedRecord}
-            onSelectRecord={setSelectedRecord}
+            onSelectRecord={(record, trigger) => {
+              drawerFocusRef.current =
+                trigger ??
+                (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+              setSelectedRecord(record);
+            }}
           />
         </TabsContent>
       </Tabs>
 
       <PmRecordDetailDrawer
         record={selectedRecord}
+        returnFocusRef={drawerFocusRef}
         onOpenChange={(open) => {
           if (!open) setSelectedRecord(null);
         }}

@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { LeaderEprNotes } from "./LeaderEprNotes";
 import type { HbprLeaderRow } from "../../types/tlScorecard";
@@ -37,5 +37,16 @@ describe("LeaderEprNotes", () => {
     render(<LeaderEprNotes leader={{ ...LEADER, epr_stages: [] }} year={2026} />);
     fireEvent.click(screen.getByRole("button", { name: "Alba Leader" }));
     expect(await screen.findByText(/No EPR stage notes recorded for 2026/)).toBeInTheDocument();
+  });
+
+  it("returns focus to the trigger button when closed with Escape", async () => {
+    render(<LeaderEprNotes leader={LEADER} year={2026} />);
+    const trigger = screen.getByRole("button", { name: "Alba Leader" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });

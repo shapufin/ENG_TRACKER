@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type MutableRefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { Lock } from "lucide-react";
@@ -37,9 +37,14 @@ const METADATA_LABELS: Record<string, string> = {
 interface PmRecordDetailDrawerProps {
   record: PmGovernanceRecord | null;
   onOpenChange: (open: boolean) => void;
+  returnFocusRef?: MutableRefObject<HTMLElement | null>;
 }
 
-export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDrawerProps) {
+export function PmRecordDetailDrawer({
+  record,
+  onOpenChange,
+  returnFocusRef,
+}: PmRecordDetailDrawerProps) {
   const origin = { from: "scorecard", search: useLocation().search };
   const open = record !== null;
   const detailQuery = useQuery({
@@ -76,7 +81,17 @@ export function PmRecordDetailDrawer({ record, onOpenChange }: PmRecordDetailDra
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent side="right" size="panel-md">
+      <DialogContent
+        side="right"
+        size="panel-md"
+        onCloseAutoFocus={(event) => {
+          const el = returnFocusRef?.current;
+          if (!el) return;
+          event.preventDefault();
+          returnFocusRef.current = null;
+          el.focus();
+        }}
+      >
         {unavailable ? (
           <div className="space-y-4">
             <div className="space-y-1 pr-6">

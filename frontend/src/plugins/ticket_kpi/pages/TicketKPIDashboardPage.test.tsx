@@ -180,6 +180,51 @@ describe("TicketKPIDashboardPage", () => {
     expect(screen.getByTestId("evidence-section")).toBeInTheDocument();
   });
 
+  it("returns a PM to a validated /pm/ origin and ignores unsafe return targets", () => {
+    permissions.isProjectManager = true;
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...baseHook,
+      isFilteredView: true,
+      viewUserId: 9,
+      viewUserDisplayName: "Employee A",
+    } as never);
+    mockNavigate.mockClear();
+    const { unmount } = render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/ticket-kpi/dashboard",
+            search: "?user_id=9",
+            state: { returnTo: "/pm/line-managers/9?tab=team" },
+          },
+        ]}
+      >
+        <TicketKPIDashboardPage />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Back to Line Manager/i }));
+    expect(mockNavigate).toHaveBeenCalledWith("/pm/line-managers/9?tab=team");
+    unmount();
+
+    mockNavigate.mockClear();
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/ticket-kpi/dashboard",
+            search: "?user_id=9",
+            state: { returnTo: "/admin/users" },
+          },
+        ]}
+      >
+        <TicketKPIDashboardPage />
+      </MemoryRouter>
+    );
+    permissions.isProjectManager = false;
+    fireEvent.click(screen.getByRole("button", { name: /Back to Line Managers/i }));
+    expect(mockNavigate).toHaveBeenCalledWith("/pm/line-managers");
+  });
+
   it("renders dashboard with data", () => {
     vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({ ...baseHook } as any);
     render(

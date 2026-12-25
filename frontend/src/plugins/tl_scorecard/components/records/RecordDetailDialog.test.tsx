@@ -177,6 +177,39 @@ describe("RecordDetailDialog — meetings", () => {
     expect(within(dialog).getByText("No summary shared yet.")).toBeInTheDocument();
     expect(within(dialog).getByText("No attendees recorded.")).toBeInTheDocument();
   });
+
+  it("shows attendance status and general absence reason while omitting status for legacy null rows", () => {
+    renderDialog("meetings", {
+      ...MEETING,
+      attendees: [
+        { id: 1, meeting: 1, user: 20, user_name: "Ana Present", role: "member", attended: true },
+        {
+          id: 2,
+          meeting: 1,
+          user: 21,
+          user_name: "Bora Away",
+          role: "member",
+          attended: false,
+          absence_reason: "leave",
+        },
+        {
+          id: 3,
+          meeting: 1,
+          user: 22,
+          user_name: "Cem Legacy",
+          role: "observer",
+          attended: null,
+        },
+      ],
+    });
+    const dialog = screen.getByRole("dialog");
+    const presentRow = within(dialog).getByText("Ana Present").closest("li")!;
+    const absentRow = within(dialog).getByText("Bora Away").closest("li")!;
+    const legacyRow = within(dialog).getByText("Cem Legacy").closest("li")!;
+    expect(within(presentRow).getByText("Present")).toBeInTheDocument();
+    expect(within(absentRow).getByText("Absent · Leave")).toBeInTheDocument();
+    expect(within(legacyRow).queryByText(/Present|Absent/)).not.toBeInTheDocument();
+  });
 });
 
 describe("RecordDetailDialog — idle flags", () => {

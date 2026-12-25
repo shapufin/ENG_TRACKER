@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { DetailDrawerMetricCard } from "@/components/ui/DetailDrawer";
@@ -136,6 +136,7 @@ export function PmEmployeeTicketsTab({
   memberName: string;
   today: string;
 }) {
+  const location = useLocation();
   const [period, setPeriod] = useState<TicketPeriod>("window");
   const [year, month] = today.split("-").map(Number);
   // Uploads arrive after a month ends, so the last full month is the useful one.
@@ -243,10 +244,14 @@ export function PmEmployeeTicketsTab({
         </div>
       )}
 
-      {row && (
+      {(Boolean(row) || pmTickets.isError) && (
         <Link
-          to={`/ticket-kpi/dashboard?user_id=${memberId}&month=${today.slice(0, 7)}`}
-          state={{ memberName }}
+          to={
+            period === "year"
+              ? `/ticket-kpi/dashboard?user_id=${memberId}&view=year&year=${year}`
+              : `/ticket-kpi/dashboard?user_id=${memberId}&month=${previousMonth.slice(0, 7)}`
+          }
+          state={{ memberName, returnTo: `${location.pathname}${location.search}` }}
           className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
         >
           Open full performance

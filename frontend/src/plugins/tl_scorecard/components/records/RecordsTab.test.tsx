@@ -588,6 +588,24 @@ describe("RecordsTab state actions", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(svc.deleteRecord).toHaveBeenCalledWith("idle-flags", 2));
   });
+
+  it("refreshes meeting plans and team schedules when a meeting is deleted", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidateSpy = vi.spyOn(client, "invalidateQueries");
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/tl-scorecard?tab=records&kind=meetings"]}>
+          <RecordsTab />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await screen.findByText("1-on-1 (Individual meeting)");
+    openAction("1-on-1 (Individual meeting) on 2026-09-02", "Delete");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(svc.deleteRecord).toHaveBeenCalledWith("meetings", 1));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["tl-scorecard", "meeting-plans"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["tl-scorecard", "team-members"] });
+  });
 });
 
 describe("RecordsTab record detail", () => {

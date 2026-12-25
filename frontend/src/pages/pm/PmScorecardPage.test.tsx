@@ -291,6 +291,37 @@ describe("PmScorecardPage", () => {
     expect(screen.queryByText(/A 1-on-1 appears here/)).not.toBeInTheDocument();
   });
 
+  it("shows Not shared for an unshared Manager meeting and restores focus after closing the drawer", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
+      count: 1,
+      page: 1,
+      page_size: 8,
+      results: [
+        {
+          ...restrictedRecord,
+          id: "meeting-12",
+          record_id: 12,
+          is_one_on_one: false,
+          subtype: "tl_sync",
+          title: "Manager meeting",
+          status_label: "Manager meeting",
+          shared_summary: null,
+          pm_note: null,
+        },
+      ],
+    });
+    renderPage("/pm/scorecard?tab=records");
+    const [viewButton] = await screen.findAllByRole("button", { name: "View Manager meeting" });
+    const row = viewButton.closest("tr")!;
+    expect(within(row).getByText("Not shared")).toBeInTheDocument();
+    viewButton.focus();
+    fireEvent.click(viewButton);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(viewButton).toHaveFocus();
+  });
+
   it("does not export while the visible search is waiting to apply", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /PIPs awaiting decision/i }));

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { MessagesSquare } from "lucide-react";
 import { MeetingMinutes } from "@/components/meetings/MeetingMinutes";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +12,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { getErrorStatus } from "@/lib/api";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { tlScorecardService } from "../../services/tlScorecardService";
@@ -44,6 +47,10 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
     if (pastEnd) onPageChange(1);
   }, [pastEnd, onPageChange]);
 
+  // Looked up in the live rows, so a share stopped meanwhile closes on refetch.
+  const open = shared.data?.results.find((row) => row.id === openId);
+  const focusAfterRef = useDialogFocus(Boolean(open));
+
   if (shared.isPending || pastEnd) {
     return <LoadingBlock label="Loading shared 1-on-1s…" />;
   }
@@ -61,15 +68,17 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
   }
 
   const { results: rows, count } = shared.data;
+
   if (rows.length === 0) {
     return (
-      <p className="border-border bg-card text-muted-foreground rounded-xl border px-5 py-10 text-center text-sm">
-        A 1-on-1 appears here when the Line Manager shares it with you.
-      </p>
+      <EmptyState
+        icon={MessagesSquare}
+        size="sm"
+        title="No shared 1-on-1s yet"
+        description="A 1-on-1 appears here when the Line Manager shares it with you."
+      />
     );
   }
-  // Looked up in the live rows, so a share stopped meanwhile closes on refetch.
-  const open = rows.find((row) => row.id === openId);
 
   return (
     <div className="space-y-3">
@@ -91,7 +100,10 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
               size="sm"
               className="min-h-11 sm:min-h-9"
               aria-label={`View 1-on-1 with ${row.employee_name} on ${formatDateDDMMYYYY(row.occurred_on)}`}
-              onClick={() => setOpenId(row.id)}
+              onClick={(event) => {
+                focusAfterRef.current = event.currentTarget;
+                setOpenId(row.id);
+              }}
             >
               View
             </Button>
@@ -107,7 +119,16 @@ export const SharedOneOnOnes: React.FC<SharedOneOnOnesProps> = ({ page, onPageCh
       />
       {open && (
         <Dialog open onOpenChange={(next) => !next && setOpenId(null)}>
-          <DialogContent size="lg">
+          <DialogContent
+            size="lg"
+            onCloseAutoFocus={(event) => {
+              const el = focusAfterRef.current;
+              if (!el) return;
+              event.preventDefault();
+              focusAfterRef.current = null;
+              el.focus();
+            }}
+          >
             <DialogHeader>
               <DialogTitle>1-on-1 with {open.employee_name}</DialogTitle>
               <DialogDescription>

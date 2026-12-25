@@ -2,6 +2,7 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { avatarSeed } from "../avatarSeed";
+import { ABSENCE_REASONS } from "../meetings/meetingMeta";
 import type {
   Absence,
   IdleFlag,
@@ -55,6 +56,10 @@ const ATTENDEE_ROLE_LABELS: Record<MeetingAttendeeRole, string> = {
   project_manager: "Project Manager",
 };
 
+const ABSENCE_LABELS: Record<string, string> = Object.fromEntries(
+  ABSENCE_REASONS.map(({ value, label }) => [value, label])
+);
+
 const attendeeList = (meeting: Meeting): React.ReactNode => {
   const attendees = meeting.attendees ?? [];
   if (attendees.length === 0) {
@@ -64,13 +69,26 @@ const attendeeList = (meeting: Meeting): React.ReactNode => {
     <ul className="space-y-2.5">
       {attendees.map((attendee) => {
         const name = attendee.user_name ?? "Unknown";
+        const absenceLabel = attendee.absence_reason
+          ? ABSENCE_LABELS[attendee.absence_reason]
+          : undefined;
         return (
-          <li key={attendee.id} className="flex items-center gap-2.5">
+          <li key={attendee.id} className="flex flex-wrap items-center gap-2.5">
             <UserAvatar name={name} size="sm" colorSeed={avatarSeed(name)} />
             <span className="text-sm font-medium">{name}</span>
             <Badge variant="neutral" className="whitespace-nowrap">
               {ATTENDEE_ROLE_LABELS[attendee.role]}
             </Badge>
+            {attendee.attended === true && (
+              <Badge variant="success" className="whitespace-nowrap">
+                Present
+              </Badge>
+            )}
+            {attendee.attended === false && (
+              <Badge variant="warning" className="whitespace-nowrap">
+                {absenceLabel ? `Absent · ${absenceLabel}` : "Absent"}
+              </Badge>
+            )}
           </li>
         );
       })}

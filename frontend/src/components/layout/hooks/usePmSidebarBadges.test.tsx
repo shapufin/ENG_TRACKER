@@ -19,9 +19,10 @@ describe("PM sidebar badges", () => {
     } as never);
     vi.mocked(pmWorkspaceService.getLeaveWindow).mockResolvedValue({
       results: [
-        { user_id: 7, status: "approved" },
-        { user_id: 7, status: "approved" },
-        { user_id: 8, status: "pending" },
+        { user_id: 7, status: "approved", is_line_manager: false },
+        { user_id: 7, status: "approved", is_line_manager: false },
+        { user_id: 8, status: "pending", is_line_manager: false },
+        { user_id: 9, status: "approved", is_line_manager: true },
       ],
     } as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -378,7 +378,19 @@ describe("PmEmployeeDrawer", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open full performance/ })).toHaveAttribute(
       "href",
-      "/ticket-kpi/dashboard?user_id=9&month=2026-12"
+      "/ticket-kpi/dashboard?user_id=9&month=2026-11"
+    );
+  });
+
+  it("links to the selected year and keeps the link visible when the 30-day source fails", async () => {
+    vi.mocked(pmMetricsService.getTickets).mockRejectedValue(new Error("boom"));
+    await openTicketsTab();
+    const link = await screen.findByRole("link", { name: /Open full performance/ });
+    expect(link).toHaveAttribute("href", "/ticket-kpi/dashboard?user_id=9&month=2026-11");
+    fireEvent.click(screen.getByRole("button", { name: "Year 2026" }));
+    expect(screen.getByRole("link", { name: /Open full performance/ })).toHaveAttribute(
+      "href",
+      "/ticket-kpi/dashboard?user_id=9&view=year&year=2026"
     );
   });
 

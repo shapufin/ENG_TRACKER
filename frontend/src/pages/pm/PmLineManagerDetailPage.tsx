@@ -226,7 +226,7 @@ export function PmLineManagerDetailPage() {
                   navigate(`/pm/line-managers/${value}`, { state: location.state })
                 }
               >
-                <SelectTrigger aria-label="Line Manager" className="w-auto min-w-[180px] text-xs">
+                <SelectTrigger aria-label="Line Manager" className="w-auto min-w-44 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -403,7 +403,7 @@ export function PmLineManagerDetailPage() {
                           onChange={setTeamSearch}
                           placeholder="Search employee, role, client..."
                           aria-label="Search team members"
-                          className="w-64 max-w-full"
+                          className="w-full sm:w-72"
                         />
                         <Select value={teamStatusFilter} onValueChange={setTeamStatusFilter}>
                           <SelectTrigger aria-label="Filter team status" className="w-36 text-xs">
