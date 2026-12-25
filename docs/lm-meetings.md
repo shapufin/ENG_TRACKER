@@ -40,7 +40,7 @@ a reader that private notes exist.
 | `action-items/` | Items | Only `leader`: list, create, PATCH, `close/`, `reopen/`, DELETE |
 | `meeting-templates/` | Wording | `IsAdminUser`: GET, POST. Not HR. Never the plugin action `configure`: it is public |
 
-Rules live in `meeting_live.py`, `meeting_actions.py` and `meeting_template.py`; the viewsets only parse and answer.
+What a type is: `meeting_types.py`. Rules live in `meeting_live.py`, `meeting_actions.py` and `meeting_template.py`; the viewsets only parse and answer.
 Every write is one transaction with the meeting locked first, then its items.
 
 - **Revision:** a save sends the `revision` it last read; a stale one answers 409 `{detail, current}` and saves nothing.
@@ -57,7 +57,7 @@ Every write is one transaction with the meeting locked first, then its items.
 Section keys, their order, typed fields, scales, the confidential panel and its label are fixed in the code. Admins
 change only headings (80), hints (200) and the question guide (8 per group, 300) at `/admin/meeting-templates`.
 - Publishing adds a row; none is edited or deleted. A newer version published meanwhile: 409. "Restore the
-  original" publishes the built-in texts of `meeting_template.py` (item 52 words).
+  original" publishes the built-in texts of `meeting_types.py` (item 52 words).
 - A meeting keeps the wording it started with (`Meeting.template_text`, PROTECT; empty = built-in), and shared
   minutes carry their headings. Hints and questions never enter the minutes.
 
@@ -127,35 +127,38 @@ the Manager when shared, the HBPR when logged or changed. Start, autosave, share
 
 First pick the smallest class. Only A needs no developer. Get the owner's ruling on fields, readers and KPI before B-D.
 
-**A. Wording** (heading, hint, 1-on-1 questions): an admin publishes at `/admin/meeting-templates`. Do not edit `SECTIONS`,
-`HINTS` or `QUESTION_GUIDE` in `meeting_template.py` for this: meetings without a `template_text` read them live, so
-their headings change, and shared ones say "Changed since you shared it".
+**One definition per type:** `MEETING_TYPES` in `TS/meeting_types.py` (sections, hints, guide, detail table and fields,
+who it is held with, hand share, private notes) and its screen side in `FE/components/meetings/meetingTypes.ts`. Look a
+type up with `definition_of()` or `meetingType()`: both raise on an unknown one. Never write "1-on-1, else squad".
+
+**A. Wording** (heading, hint, 1-on-1 questions): an admin publishes at `/admin/meeting-templates`. Do not edit the
+original words in `meeting_types.py` for this: meetings without a `template_text` read them live, so their headings
+change, and shared ones say "Changed since you shared it".
 
 **B. A field or a section in an existing type**
-1. Section: `SECTIONS` and `HINTS`. The screen, the admin page, autosave and the minutes list it by themselves.
-   **Blocker, fix first with a failing test:** a published wording lacks the new key, so `_sections()` in
-   `meeting_minutes.py` raises `KeyError` when such a meeting is shared or, once shared, opened; the admin page gets
-   400 until "Restore the original". Both the meeting's own wording and `newest()` must cope with old rows.
+1. Section: add the key to `sections` and `hints` of the type. Screen, admin page, autosave and minutes list it by
+   themselves. A meeting keeps the sections it started with (the keys of `Meeting.sections`), so older ones do not change.
+   Published wording that lacks the key uses the original words for it (`texts_in_use()`); the stored row never changes.
 2. Typed field: `OneOnOneDetail` or `TeamMeetingDetail` (nullable or `db_default`) and a migration; its serializer in
-   `serializers_live.py`; `_DETAILS` and `_facts()` in `meeting_minutes.py`; `types/meetings.ts`; `OneOnOneFields.tsx`
-   or `TeamFields.tsx`; `DETAIL_LABELS` and any options in `meetingMeta.ts`. Autosave needs nothing.
-3. Decide who reads it. `for_reader()` removes only `allocation_status` and `escalate`, so **a new detail reaches the
-   employee and the squad by default**. A private field goes in `MeetingConfidential` and nowhere else.
-4. A new key in `build_minutes()` makes `edited_since_share` true on every shared meeting of that type. Handle it.
+   `serializers_live.py`; a `DetailField` in `details` of the type; `types/meetings.ts`; `OneOnOneFields.tsx` or
+   `TeamFields.tsx`; `DETAIL_LABELS` and any options in `meetingMeta.ts`. Autosave needs nothing.
+3. **Who reads it:** without a `DetailField` nobody; with one, only the PM and HBPR; with `public=True` the employee
+   or the squad too. What only the author may read goes in `MeetingConfidential` and nowhere else.
+4. A new `DetailField` makes `edited_since_share` true on every shared meeting of that type. Handle it.
 
 **C. A new template type** (next: Manager meeting, stored as `tl_sync`; the type, its schedule and its KPI exist)
 1. Rulings: sections, fields, private notes or not, who reads (today the Manager, HBPR and PM read a shared one
    without a hand share), and who may start it.
 2. `models.py`: detail table, `MeetingTemplateText.MEETING_TYPE_CHOICES`, a unique limit per day on `Meeting`; migration.
-3. Every `meeting_type` branch in `meeting_template.py`, `meeting_live.py`, `meeting_minutes.py`, `meeting_actions.py`
-   and `serializers_live.py`. **Most say "1-on-1, else squad"**, so a third type runs squad rules without an error:
-   `_check_target`, `_create`, `_save_details`, `get_details`, `_facts`, `own_audience`. Name each type; refuse unknown ones.
-4. Readers: `meeting_access.py` (`minutes_audience`), `viewsets_my_records.py` (`_manager_syncs` has no `minutes`),
-   `viewsets_pm.py`, `MeetingViewSet._own_shareable`, `signals.py`, the subject in `export_kinds.py`. `share()` always
-   fills `partner_summary`, and the PM list prefers it: check what it would show.
-5. Screens: `LiveMeetingType` in `types/meetings.ts`, `types/meetingMinutes.ts` (core), `MeetingEditor.tsx` (`isSquad`),
-   `StartMeetingDialog.tsx`, `DueMeetings.tsx`, `ActionItems.tsx`, `MeetingSharing.tsx`, `MeetingTemplatesPage.tsx`
-   (`TYPES`), a fields component. Not squad means 1-on-1 there, **private panel included**.
+3. A `MeetingType` in `MEETING_TYPES` (no field has a default) and its serializer in `DETAIL_SERIALIZERS`. A new
+   `held_with` also needs an entry in `AUDIENCES`, in `_TARGET_CHECKS` (`meeting_live.py`) and in `covers_meeting()`,
+   and `_planned_frequency()` must read its schedule. `test_meeting_types.py` uses `tl_sync` as its unknown type.
+4. Readers, which name the types because they also serve old rows: `minutes_audience()` in `meeting_access.py`,
+   `viewsets_my_records.py` (`_manager_syncs` has no `minutes`), `viewsets_pm.py`, `signals.py`, the subject in
+   `export_kinds.py`. `share()` always fills `partner_summary`, and the PM list prefers it: check what it would show.
+5. Screens: `LiveMeetingType` in `types/meetings.ts` and `types/meetingMinutes.ts` (core); TypeScript then asks for the
+   entries in `meetingTypes.ts`, `FIELDS` (`MeetingEditor.tsx`) and `StartMeetingDialog.tsx`. By hand: the picker in
+   that dialog, the "Log" button in `DueMeetings.tsx`, the toast in `MeetingSharing.tsx`.
 6. Keep the old form for old rows, and remove it for new ones only after the live page is released.
 
 **D. A new cadence** (say quarterly; choosing weekly, biweekly or monthly needs no code)
@@ -178,5 +181,5 @@ share, reader, PDF and discard. Take a Site Backup before a release with a migra
 
 ## Tests
 
-`TS/test_meeting_{live,templates,minutes_doors,visibility,template_models}.py`; `components/meetings/*.test.*` in core
+`TS/test_meeting_{live,types,templates,minutes_doors,visibility,template_models}.py`; `components/meetings/*.test.*` in core
 and plugin; browser: `frontend/e2e/live-meetings.spec.ts` (all roles, light and dark, desktop and 390 px).

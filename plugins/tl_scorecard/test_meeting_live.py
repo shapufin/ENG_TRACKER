@@ -20,13 +20,13 @@ from plugins.audit_log.models import AuditLog
 from plugins.notifications.models import Notification
 from plugins.tl_scorecard import meeting_live, signals
 from plugins.tl_scorecard.meeting_deadline import minutes_due_at
-from plugins.tl_scorecard.meeting_minutes import _DETAILS, as_text, build_minutes, for_reader
+from plugins.tl_scorecard.meeting_minutes import as_text, build_minutes, for_reader
 from plugins.tl_scorecard.meeting_template import (
-    SECTIONS,
     clean_sections,
     section_keys,
     template_texts,
 )
+from plugins.tl_scorecard.meeting_types import MEETING_TYPES, definition_of
 from plugins.tl_scorecard.models import (
     Meeting,
     MeetingActionItem,
@@ -83,11 +83,11 @@ class CleanSectionsTests(SimpleTestCase):
 
 class TemplateTextsTests(SimpleTestCase):
     def test_every_section_has_a_heading_and_a_hint(self):
-        for meeting_type in SECTIONS:
+        for meeting_type in MEETING_TYPES:
             sections = template_texts(meeting_type)['sections']
             self.assertEqual(tuple(section['key'] for section in sections), section_keys(meeting_type))
             for section in sections:
-                self.assertEqual(section['heading'], SECTIONS[meeting_type][section['key']])
+                self.assertEqual(section['heading'], definition_of(meeting_type).sections[section['key']])
                 self.assertTrue(section['hint'].strip(), section)
         hints = {section['key']: section['hint'] for section in template_texts('team_meeting')['sections']}
         self.assertNotEqual(hints['topic_knowledge'], hints['topic_improvement'])
@@ -99,7 +99,7 @@ class TemplateTextsTests(SimpleTestCase):
 
     def test_the_words_on_screen(self):
         # WI 52: the Word files say TL, LM, HR and HRBP.
-        for meeting_type in SECTIONS:
+        for meeting_type in MEETING_TYPES:
             self.assertNotRegex(str(template_texts(meeting_type)), r'\b(TL|LM|HR|HRBP|Italian|Albanian)\b')
 
 
@@ -173,7 +173,7 @@ class MinutesTests(MeetingReadersBase):
 
     def _squad(self):
         meeting = self._template('team_meeting', sections={
-            'priorities': ['Migration'], 'topic_knowledge': ['Chosen topic'], 'topic_improvement': ['Hidden topic']})
+            'priorities': ['Migration'], 'standby': [], 'topic_knowledge': ['Chosen topic'], 'topic_improvement': ['Hidden topic']})
         TeamMeetingDetail.objects.create(
             meeting=meeting, topic_type='knowledge', topic_title='Ana: Restore drill', team_pulse=3, next_topic_type='improvement',
             next_presenter='Guest speaker', next_topic='Backups')
@@ -221,11 +221,11 @@ class MinutesTests(MeetingReadersBase):
 
     def test_every_typed_field_is_in_the_minutes_or_left_out_by_decision(self):
         # Two lists on purpose: a field added to the page must not enter the minutes by itself.
-        # A new one goes into `_DETAILS` or, with a reason, into `left_out`.
+        # A new one goes into `details` of its type or, with a reason, into `left_out`.
         left_out = {'one_on_one': set(), 'team_meeting': set()}
         for meeting_type, serializer in (
                 ('one_on_one', OneOnOneDetailSerializer), ('team_meeting', TeamMeetingDetailSerializer)):
-            listed = set(_DETAILS[meeting_type][1])
+            listed = {field.name for field in definition_of(meeting_type).details}
             self.assertEqual(listed | left_out[meeting_type], set(serializer.Meta.fields))
             self.assertFalse(listed & left_out[meeting_type])
 
@@ -1455,7 +1455,7 @@ class LiveShareTests(ActionItemBase):
         meeting.refresh_from_db()
         text = as_text(meeting.published_minutes)
         self.assertIn('Workload, Standby & EPR Evidence', text)
-        with patch.dict(SECTIONS['one_on_one'], workload='NEW HEADING'):
+        with patch.dict(definition_of('one_on_one').sections, workload='NEW HEADING'):
             meeting.refresh_from_db()
             self.assertEqual(as_text(meeting.published_minutes), text)
             self.assertNotIn('NEW HEADING', str(meeting.published_minutes))

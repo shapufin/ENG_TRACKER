@@ -12,7 +12,8 @@ import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
-import { TOPICS } from "../components/meetings/meetingMeta";
+import { MEETING_NOUN, TOPICS } from "../components/meetings/meetingMeta";
+import { LIVE_MEETING_TYPES, meetingType } from "../components/meetings/meetingTypes";
 import { useLeaveGuard } from "../components/meetings/useLeaveGuard";
 import { errorMessage } from "../components/records/errorMessage";
 import { SCORECARD_CARD_CLASS } from "../components/scorecard/primitives";
@@ -21,10 +22,7 @@ import { meetingsService, staleRow } from "../services/meetingsService";
 import type { LiveMeetingType, MeetingTemplate, MeetingTemplateVersion } from "../types/meetings";
 
 const QUERY_KEY = ["tl-scorecard", "meeting-templates"];
-const TYPES = [
-  { value: "one_on_one", label: "1-on-1" },
-  { value: "team_meeting", label: "Squad meeting" },
-] as const;
+const TYPES = LIVE_MEETING_TYPES.map((value) => ({ value, label: MEETING_NOUN[value] }));
 const GROUPS = [
   { key: "core", label: "Every month" },
   { key: "odd", label: "Odd months" },
@@ -195,7 +193,7 @@ const TemplatesEditor: React.FC<{ rows: MeetingTemplateVersion[] }> = ({ rows })
   const current = toDraft(row.texts);
   const original = toDraft(row.original);
   const draft = drafts[type] ?? current;
-  const noun = type === "one_on_one" ? "1-on-1" : "squad meeting";
+  const { noun } = meetingType(type);
   const isChanged = (of: MeetingTemplateVersion) => {
     const typed = drafts[of.meeting_type];
     return typed !== undefined && !same(typed, toDraft(of.texts));

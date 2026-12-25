@@ -46,7 +46,7 @@ import {
   type MeetingFields,
 } from "../../hooks/useMeetingAutosave";
 import { meetingsService, staleRow } from "../../services/meetingsService";
-import type { LiveMeeting } from "../../types/meetings";
+import type { LiveMeeting, LiveMeetingType } from "../../types/meetings";
 import { avatarSeed } from "../avatarSeed";
 import { errorMessage } from "../records/errorMessage";
 import { MeetingSharing } from "../records/MeetingSharing";
@@ -65,6 +65,7 @@ import {
   fieldLabel,
   meetingKey,
 } from "./meetingMeta";
+import { meetingType } from "./meetingTypes";
 import { OneOnOneFields } from "./OneOnOneFields";
 import { QuestionGuide } from "./QuestionGuide";
 import { SaveStatus } from "./SaveStatus";
@@ -80,6 +81,12 @@ export interface FieldsProps extends Pick<Autosave, "value" | "change" | "leave"
   /** The year is closed: everything can be read and nothing changed. */
   readOnly: boolean;
 }
+
+/** The typed fields and sections of each type. */
+const FIELDS: Record<LiveMeetingType, React.FC<FieldsProps>> = {
+  one_on_one: OneOnOneFields,
+  team_meeting: TeamFields,
+};
 
 const NOT_SAVED =
   "Something is not saved yet, so nothing was shared. Check the page and try again.";
@@ -128,7 +135,9 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
   const isMobile = useIsMobile();
   const isNarrow = useIsBelowXl();
   const key = meetingKey(meeting.id);
-  const isSquad = meeting.meeting_type === "team_meeting";
+  const type = meetingType(meeting.meeting_type);
+  const Fields = FIELDS[meeting.meeting_type];
+  const name = meeting.header[type.nameKey] ?? "Former member";
   const readOnly = meeting.read_only !== null;
 
   const store = async (row: LiveMeeting) => {
@@ -190,7 +199,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
       await store(row);
       focusAfterRef.current = heading.current; // the share button is disabled now, or gone on a phone
       setDialog(null);
-      toast.success(isSquad ? "Shared with the squad" : `Shared with ${meeting.header.employee}`);
+      toast.success(`Shared with ${type.readers(name)}`);
       refreshScorecard(client, "records", "scorecard");
     },
     onError: async (error) => {
@@ -215,8 +224,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
     }
   };
 
-  const name = (isSquad ? meeting.header.team : meeting.header.employee) ?? "Former member";
-  const shareLabel = `Share with ${isSquad ? "squad" : name.split(" ")[0]}`;
+  const shareLabel = `Share with ${type.shareTarget(name)}`;
   const upToDate = meeting.shared_at !== null && !meeting.edited_since_share;
   const primary = (
     <Button
@@ -248,16 +256,14 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
   const { attendees, counterparty } = meeting;
   // Kept while typing, so the action rows are not drawn again.
   const owners = useMemo(() => {
-    const members = isSquad
-      ? attendees.filter((person) => person.role === "member")
-      : [{ user: counterparty, name }];
+    const members = type.members({ attendees, counterparty }, name);
     return [
       { id: user!.id, name: user!.full_name || user!.username },
       ...members.flatMap((person) =>
         person.user === null ? [] : [{ id: person.user, name: person.name }]
       ),
     ];
-  }, [user, isSquad, attendees, counterparty, name]);
+  }, [user, type, attendees, counterparty, name]);
   const projectManager = [...meeting.guests, ...meeting.attendees].find(
     (person) => person.role === "project_manager"
   );
@@ -279,7 +285,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
-          {isSquad ? (
+          {type.icon === "group" ? (
             <IconWell tone="info" size="md">
               <Users className="h-4 w-4" />
             </IconWell>
@@ -350,7 +356,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               </DropdownMenuItem>
               <p id={copyNoteId} className="text-muted-foreground px-2 pb-1.5 text-xs text-pretty">
                 {meeting.shared_at
-                  ? `Both hold the version you shared with ${isSquad ? "the squad" : name}.`
+                  ? `Both hold the version you shared with ${type.readers(name)}.`
                   : "Share the minutes first: both hold only what was shared."}
               </p>
               <DropdownMenuSeparator />
@@ -401,9 +407,9 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
           >
             <legend className="sr-only">Minutes</legend>
             <Names meeting={meeting} />
-            {isSquad ? <TeamFields {...fields} /> : <OneOnOneFields {...fields} />}
+            <Fields {...fields} />
             <ActionItems meeting={meeting} state={items} owners={owners} />
-            {isSquad && (projectManager || sentNote) && (
+            {type.hasPmNote && (projectManager || sentNote) && (
               <PmNote
                 name={projectManager?.name ?? "Your Project Manager"}
                 stored={meeting.pm_note}
@@ -419,7 +425,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               />
             )}
           </fieldset>
-          {!isSquad && (
+          {type.hasPrivateNotes && (
             <ConfidentialPanel
               ref={confidential}
               meetingId={meeting.id}
@@ -447,7 +453,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
         open={dialog === "share"}
         onOpenChange={(open) => !open && setDialog(null)}
         title={meeting.shared_at ? "Share the new version?" : `${shareLabel}?`}
-        description={`${isSquad ? "Your squad and its HBPR" : name} can read the minutes at once${
+        description={`${type.audience(name)} can read the minutes at once${
           meeting.shared_at ? "; the new text replaces the earlier one." : " and get an alert."
         } ${meeting.shared_at ? "" : "After that this meeting can no longer be deleted, but you can edit it and share again."}`}
         confirmLabel={meeting.shared_at ? "Share again" : shareLabel}
@@ -457,16 +463,11 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
         <div className="space-y-2">
           {meeting.shared_at && (
             <p className="text-muted-foreground text-sm">
-              {isSquad
-                ? "If you already shared it with your Project Manager by hand, they read the new version too."
-                : "If you already shared it with your Project Manager or HBPR by hand, they read the new version too."}
+              If you already shared it with your {type.handReaders} by hand, they read the new
+              version too.
             </p>
           )}
-          <p className="text-muted-foreground text-sm">
-            {isSquad
-              ? "Not included: what is escalated and the note for your Project Manager. Your Project Manager reads the minutes only when you share them by hand."
-              : "Not included: your private notes, the allocation and what is escalated. Your Project Manager and HBPR read it only when you share it with them by hand."}
-          </p>
+          <p className="text-muted-foreground text-sm">{type.notIncluded}</p>
           <ErrorText className="text-sm">{shareError}</ErrorText>
         </div>
       </ConfirmDialog>

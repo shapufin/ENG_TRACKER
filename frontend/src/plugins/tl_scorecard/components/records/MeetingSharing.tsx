@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { Meeting, MeetingReaders, MeetingShareRole } from "../../types/tlScorecard";
+import { meetingType } from "../meetings/meetingTypes";
 import { errorMessage } from "./errorMessage";
 
 const SHARE_ROLES: { role: MeetingShareRole; label: string }[] = [
@@ -23,10 +24,8 @@ export const MeetingSharing: React.FC<{
   meeting: Pick<Meeting, "id" | "meeting_type" | "shared_at" | "pm_note">;
   className?: string;
 }> = ({ meeting, className }) => {
-  const isSquad = meeting.meeting_type === "team_meeting";
-  const noun = isSquad ? "squad meeting" : "1-on-1";
-  // The HBPR reads shared squad minutes anyway.
-  const roles = isSquad ? SHARE_ROLES.filter((row) => row.role !== "hbpr") : SHARE_ROLES;
+  const { noun, heldWith, shareRoles, readersNote, hasPmNote } = meetingType(meeting.meeting_type);
+  const roles = SHARE_ROLES.filter((row) => shareRoles.includes(row.role));
   const queryClient = useQueryClient();
   const idPrefix = useId();
   const [stopping, setStopping] = useState<{ role: MeetingShareRole; name: string } | null>(null);
@@ -45,7 +44,7 @@ export const MeetingSharing: React.FC<{
       (await tlScorecardService.shareMeetingWith(meeting.id, role)).data,
     onSuccess: (data) => {
       update(data);
-      toast.success(isSquad ? "Squad minutes shared" : "1-on-1 shared");
+      toast.success(heldWith === "squad" ? "Squad minutes shared" : "1-on-1 shared");
     },
     // The pairing or the minutes may have changed under us.
     onError: () => queryClient.invalidateQueries({ queryKey }),
@@ -75,11 +74,9 @@ export const MeetingSharing: React.FC<{
         </h3>
       </div>
       <div className="space-y-3 px-3.5 py-3">
-        {isSquad && (
+        {readersNote && (
           <p className="text-muted-foreground text-xs">
-            {meeting.shared_at
-              ? "Your squad and its HBPR can read the minutes."
-              : "Your squad and its HBPR read the minutes once you share them with the squad."}
+            {meeting.shared_at ? readersNote.shared : readersNote.notShared}
           </p>
         )}
         {readers.isPending && (
@@ -102,12 +99,12 @@ export const MeetingSharing: React.FC<{
             const reader = readers.data[role];
             const statusId = `${idPrefix}-${role}`;
             const blocked = !meeting.shared_at
-              ? `Give the minutes to the ${isSquad ? "squad" : "employee"} first.`
+              ? `Give the minutes to the ${heldWith} first.`
               : !reader
                 ? "Nobody can receive it in this role today."
                 : null;
             const noteId =
-              role === "project_manager" && !isSquad && !blocked && meeting.pm_note?.trim()
+              role === "project_manager" && !hasPmNote && !blocked && meeting.pm_note?.trim()
                 ? `${statusId}-note`
                 : undefined;
             return (
@@ -166,7 +163,7 @@ export const MeetingSharing: React.FC<{
           open
           onOpenChange={(open) => !open && setStopping(null)}
           title={`Stop sharing with ${stopping.name}?`}
-          description={`This ${noun} leaves their lists and exports at once. Files already downloaded and alerts already sent cannot be recalled. The ${isSquad ? "squad" : "employee"} keeps the minutes.`}
+          description={`This ${noun} leaves their lists and exports at once. Files already downloaded and alerts already sent cannot be recalled. The ${heldWith} keeps the minutes.`}
           variant="destructive"
           confirmLabel="Stop sharing"
           isConfirming={stop.isPending}

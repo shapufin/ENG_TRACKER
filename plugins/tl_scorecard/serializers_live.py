@@ -9,6 +9,7 @@ from apps.users.models import Team
 from .meeting_actions import items_for
 from .meeting_minutes import build_minutes
 from .meeting_template import texts_of
+from .meeting_types import MEETING_TYPES, definition_of
 from .models import (
     FREQUENCY_CHOICES,
     Meeting,
@@ -24,7 +25,7 @@ User = get_user_model()
 
 
 class StartMeetingSerializer(serializers.Serializer):
-    meeting_type = serializers.ChoiceField(choices=['one_on_one', 'team_meeting'])
+    meeting_type = serializers.ChoiceField(choices=list(MEETING_TYPES))
     counterparty = serializers.PrimaryKeyRelatedField(queryset=User.objects.all(), allow_null=True, default=None)
     team = serializers.PrimaryKeyRelatedField(queryset=Team.objects.all(), allow_null=True, default=None)
     started_at = serializers.DateTimeField(allow_null=True, default=None)
@@ -53,6 +54,10 @@ class TeamMeetingDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = TeamMeetingDetail
         fields = ['topic_type', 'topic_title', 'team_pulse', 'next_topic_type', 'next_presenter', 'next_topic']
+
+
+# What the page may save, by type of meeting.
+DETAIL_SERIALIZERS = {'one_on_one': OneOnOneDetailSerializer, 'team_meeting': TeamMeetingDetailSerializer}
 
 
 class LiveAttendeeSerializer(serializers.ModelSerializer):
@@ -109,9 +114,8 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         return texts_of(obj)
 
     def get_details(self, obj) -> dict:
-        if obj.meeting_type == 'one_on_one':
-            return OneOnOneDetailSerializer(obj.one_on_one_detail).data
-        return TeamMeetingDetailSerializer(obj.team_detail).data
+        relation = definition_of(obj.meeting_type).detail_relation
+        return DETAIL_SERIALIZERS[obj.meeting_type](getattr(obj, relation)).data
 
     def get_attendees(self, obj) -> list:
         return LiveAttendeeSerializer(obj.attendees.select_related('user').order_by('id'), many=True).data

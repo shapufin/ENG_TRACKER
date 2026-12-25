@@ -12,6 +12,7 @@ from apps.users.services.hbpr_scope import hbpr_user_ids_covering, hbpr_user_ids
 from plugins.notifications.types.base import NotificationType
 
 from .meeting_live import squad_members
+from .meeting_types import definition_of
 
 User = get_user_model()
 
@@ -554,8 +555,7 @@ class _OneOnOneShared(NotificationType):
 
     @staticmethod
     def _what(context):
-        squad = context['instance'].meeting.meeting_type == 'team_meeting'
-        return 'squad meeting' if squad else '1-on-1'
+        return definition_of(context['instance'].meeting.meeting_type).noun
 
     def title(self, context):
         return f'A {self._what(context)} was shared with you'

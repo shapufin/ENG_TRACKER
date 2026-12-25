@@ -19,6 +19,7 @@ from ..csv_export import CsvExportMixin
 from ..meeting_access import can_read_shared_meeting, covers_meeting
 from ..meeting_live import discard_error
 from ..meeting_plans import check_manager, check_own_team
+from ..meeting_types import MEETING_TYPES, definition_of
 from ..names import display_name
 from ..scope import scoreable_member_ids
 from ..models import (
@@ -157,7 +158,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         # `get_object` lets staff through; only the Line Manager who held it may share.
         if meeting.organizer_id != self.request.user.id:
             raise PermissionDenied('Only the Line Manager who held this meeting can share it.')
-        if meeting.meeting_type not in ('one_on_one', 'team_meeting'):
+        if meeting.meeting_type not in MEETING_TYPES:
             raise ValidationError({'role': 'A Manager meeting is not shared this way.'})
         return meeting
 
@@ -221,7 +222,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
             if meeting.meeting_type == 'one_on_one' and meeting.counterparty_id is None:
                 raise ValidationError({'role': 'This meeting has no employee.'})
             if meeting.shared_at is None:
-                first = 'employee' if meeting.meeting_type == 'one_on_one' else 'squad'
+                first = definition_of(meeting.meeting_type).held_with
                 return Response(
                     {'detail': f'Share the summary with the {first} first.'}, status=status.HTTP_409_CONFLICT)
             reader = self._paired_reader(meeting, role)
