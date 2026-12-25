@@ -175,7 +175,7 @@ export function PmScorecardRecords({
             placeholder="Search title, person, team, summary..."
             value={search}
             onChange={onSearchChange}
-            className="w-full sm:w-80"
+            className="w-full sm:w-96"
           />
           <Select
             value={managerFilter}
