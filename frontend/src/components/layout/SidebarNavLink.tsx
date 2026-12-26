@@ -105,7 +105,6 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
         <Link
           to={to}
           onClick={onItemClick}
-          role="menuitem"
           aria-current={isActive ? "page" : undefined}
           className={className}
         >
@@ -123,7 +122,6 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
             <Link
               to={to}
               onClick={onItemClick}
-              role="menuitem"
               aria-label={collapsedLabel}
               aria-current={isActive ? "page" : undefined}
               className={className}

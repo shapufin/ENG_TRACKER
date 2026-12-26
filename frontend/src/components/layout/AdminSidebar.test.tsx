@@ -70,8 +70,8 @@ describe("AdminSidebar", () => {
     expect(screen.getByRole("button", { name: "People" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Extensions")).toBeInTheDocument();
 
-    // Items render flat (no flyout hiding). SidebarNavLink uses menuitem role.
-    expect(screen.getByRole("menuitem", { name: "Data Import" })).toBeInTheDocument();
+    // Items render flat (no flyout hiding). Plain links, not a menu.
+    expect(screen.getByRole("link", { name: "Data Import" })).toBeInTheDocument();
   });
 
   it("section header toggles aria-expanded and hides the group's links", () => {

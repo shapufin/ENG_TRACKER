@@ -28,17 +28,17 @@ const makeAxiosError = (
 function Probe({
   queryKey,
   queryFn,
-  silentError = false,
+  meta,
 }: {
   queryKey: string[];
   queryFn: () => Promise<unknown>;
-  silentError?: boolean;
+  meta?: Record<string, unknown>;
 }) {
   useQuery({
     queryKey,
     queryFn,
     retryDelay: 0,
-    meta: silentError ? { silentError: true } : undefined,
+    meta,
   });
   return null;
 }
@@ -105,6 +105,28 @@ describe("QueryContext global query client", () => {
     expect(fn500).toHaveBeenCalledTimes(2);
   });
 
+  it("is silent about a 403 only, for a page that explains the refusal itself", async () => {
+    const qc = createQueryClient();
+    const fn403 = vi.fn().mockRejectedValue(makeAxiosError(403));
+    const fn500 = vi.fn().mockRejectedValue(makeAxiosError(500));
+    const meta = { silentForbidden: true };
+
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <Probe queryKey={["refused"]} queryFn={fn403} meta={meta} />
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(qc.getQueryState(["refused"])?.status).toBe("error"));
+    expect(toast.error).not.toHaveBeenCalled();
+
+    rerender(
+      <QueryClientProvider client={qc}>
+        <Probe queryKey={["broken"]} queryFn={fn500} meta={meta} />
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to load data"));
+  });
+
   it("suppresses global toast for silentError queries and maintenance 503", async () => {
     const qc = createQueryClient();
     const fnSilent = vi.fn().mockRejectedValue(makeAxiosError(429));
@@ -114,7 +136,7 @@ describe("QueryContext global query client", () => {
 
     render(
       <QueryClientProvider client={qc}>
-        <Probe queryKey={["silent"]} queryFn={fnSilent} silentError />
+        <Probe queryKey={["silent"]} queryFn={fnSilent} meta={{ silentError: true }} />
         <Probe queryKey={["maint"]} queryFn={fnMaint} />
       </QueryClientProvider>
     );

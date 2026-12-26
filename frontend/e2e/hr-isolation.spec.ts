@@ -21,9 +21,9 @@ test("pure HR: no personal/team surfaces in the sidebar, no personal dashboard",
   page,
 }) => {
   await loginAsRole(page, "hr");
-  await expect(nav(page).getByRole("menuitem", { name: "HR Reports" })).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "HR Reports" })).toBeVisible();
   for (const name of ["Overtime", "Standby", "Calendar", "My Performance"]) {
-    await expect(nav(page).getByRole("menuitem", { name })).toHaveCount(0);
+    await expect(nav(page).getByRole("link", { name })).toHaveCount(0);
   }
   await expect(page.getByLabel("Switch dashboard")).toHaveCount(0);
   // The Leadership heading must not sit above an empty group.
@@ -55,7 +55,7 @@ test("the overtime and standby APIs refuse pure HR and still serve HR+TL", async
 test("HR who is also a TL keeps overtime, standby, calendar", async ({ page }) => {
   await loginAsRole(page, "teamLeaderHr");
   for (const name of ["Overtime", "Standby", "Calendar"]) {
-    await expect(nav(page).getByRole("menuitem", { name })).toBeVisible();
+    await expect(nav(page).getByRole("link", { name })).toBeVisible();
   }
   await page.goto("/overtime");
   await page.waitForURL((url) => url.pathname === "/overtime", { timeout: 15_000 });

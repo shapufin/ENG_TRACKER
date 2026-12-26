@@ -55,7 +55,7 @@ describe("SidebarNavLink badge", () => {
       </MemoryRouter>
     );
     expect(
-      screen.getByRole("menuitem", { name: "Pending Approvals, 3 pending approvals" })
+      screen.getByRole("link", { name: "Pending Approvals, 3 pending approvals" })
     ).toBeInTheDocument();
   });
 });
@@ -67,7 +67,7 @@ describe("SidebarNavLink density", () => {
         <SidebarNavLink {...base} />
       </MemoryRouter>
     );
-    const link = screen.getByRole("menuitem");
+    const link = screen.getByRole("link");
     expect(link.className.split(/\s+/)).toContain("h-8");
     expect(link.className).toContain("pointer-coarse:h-10");
   });

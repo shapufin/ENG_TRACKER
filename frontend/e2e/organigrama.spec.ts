@@ -224,8 +224,9 @@ test.describe("Organigrama plugin", () => {
     // Phones keep the sidebar in a drawer behind the header's menu button.
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
 
-    // The sidebar item renders as a menuitem (SidebarNavLink pattern).
-    const sidebarItem = page.getByRole("menuitem", { name: "Organigrama" });
+    const sidebarItem = page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Organigrama" });
     await expect(sidebarItem).toBeVisible();
     await sidebarItem.click();
     await expect(page).toHaveURL(/\/organigrama/);

@@ -10,6 +10,9 @@ buttons and surfaces in `docs/ui-control-kit.md`; phones in `docs/mobile-redesig
 - Every page uses `PageShell`; grouped content uses `GlassCard`. Never copy their classes.
 - Role checks come from `usePermissions()`, never from `user.is_staff`.
 - Services only do HTTP and return typed promises. API errors go through `handleApiError` or `lib/apiFormError.ts`.
+- **A refusal is not an outage.** A page that a role may open by URL but the API refuses shows a no-access state for a
+  403, without Retry, and sets `meta: { silentForbidden: true }` on that query so the global "Failed to load data"
+  toast stays away. Every other failure keeps the error card, Retry and the toast.
 - **A query key holds every parameter that changes the answer** (user, workspace scope, page size, month, year). A mutation
   invalidates in `onSuccess`.
 - **Array parameters are joined with commas** (`tech: ids.join(",")`): axios writes `tech[]=1`, which Django never matches,
@@ -112,8 +115,25 @@ Reduced-motion gating rules (unchanged, now enforced via the helper above):
 
 - Body text: use `text-foreground` (≈16:1 on white). Never apply
   `opacity-50` or lower to body text.
-- Secondary text: use `text-muted-foreground` (≈5:1 on white — passes
-  WCAG AA). Avoid `opacity-60` on already-muted text (drops below 3:1).
+- Secondary text: use `text-muted-foreground` (≈7.6:1 on white — passes
+  WCAG AA). `/80` is the lowest step for text, and only on a card; avoid
+  `opacity-60` on already-muted text (drops below 3:1).
+- Both limits, and text on a solid destructive fill, are computed in
+  `theme/tokens.test.ts` for light and dark. `export/print.css` repeats the
+  light values: change both.
+
+### Roles must match the keyboard
+
+- Navigation is a list of plain links (`SidebarNavLink`, `SidebarNavGroup`).
+  `menu`/`menuitem` and `aria-haspopup="menu"` are only for a widget with arrow
+  keys, i.e. a Radix `DropdownMenu`. Tests find sidebar items by role `link`;
+  a leftover `menuitem` query with `toHaveCount(0)` passes without testing.
+- `PopoverTrigger asChild` puts button semantics on its child, so the child is a
+  button. Around a text field use `PopoverAnchor`, name the content, and ignore
+  presses on the field in `onInteractOutside` (`HeaderSearch`).
+- `TabsTrigger` always writes `aria-controls`: wrap what the tabs switch in a
+  `TabsContent` with the selected value, inside the same `Tabs`
+  (`HbprWorkspaceHeader`). Use links or `SegmentedSwitch` when there is no panel.
 
 ### Target size (WCAG 2.2 SC 2.5.8, AA)
 

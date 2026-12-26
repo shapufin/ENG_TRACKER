@@ -27,11 +27,11 @@ describe("ControlRoomSidebarItem", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole("menuitem", { name: "Control Room" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Control Room" })).toHaveAttribute(
       "href",
       "/control-room/dashboard"
     );
-    expect(screen.getByRole("menuitem", { name: "Control Room Access" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Control Room Access" })).toHaveAttribute(
       "href",
       "/control-room/access"
     );
@@ -50,7 +50,7 @@ describe("ControlRoomSidebarItem", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole("menuitem", { name: "Control Room" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Control Room Access" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Control Room" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Control Room Access" })).not.toBeInTheDocument();
   });
 });

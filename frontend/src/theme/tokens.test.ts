@@ -130,7 +130,7 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
   it("keeps light-mode boundaries layered", () => {
     expect(lightBlock).toContain("--background: 210 40% 96.1%");
     expect(lightBlock).toContain("--surface-sunken: 212 36% 94%");
-    expect(lightBlock).toContain("--muted-foreground: 220 10% 36%");
+    expect(lightBlock).toContain("--muted-foreground: 220 10% 34%");
     expect(lightBlock).toContain("--input: 215 16% 58%");
   });
 
@@ -314,6 +314,22 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     }
   });
 
+  it("keeps small muted labels at 80% AA on a card in both themes", () => {
+    // The sidebar section labels: `text-muted-foreground/80` on `--card`.
+    for (const block of [lightBlock, darkBlock]) {
+      const card = rgbOf(block, "--card");
+      const text = rgbOf(block, "--muted-foreground").map((v, i) => 0.8 * v + 0.2 * card[i]);
+      expect(contrast(relative(text), relative(card))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps text on a solid destructive fill AA in both themes", () => {
+    for (const block of [lightBlock, darkBlock]) {
+      const text = relative(rgbOf(block, "--destructive-foreground"));
+      expect(contrast(text, relative(rgbOf(block, "--destructive")))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("keeps dark accent event text AA on its surface over the hovered day cell", () => {
     const cell = rgbOf(darkBlock, "--accent");
     const surface = hslToRgb(262, 83, 58).map((v, i) => 0.15 * v + 0.85 * cell[i]);
@@ -355,6 +371,11 @@ describe("print tokens", () => {
     for (const token of ["card", "lift", "pop"]) {
       expect(print).toContain(`--shadow-${token}: none;`);
     }
+  });
+
+  it("mirrors the light muted text", () => {
+    const muted = lightBlock.match(/--muted-foreground: [^;]+;/)![0];
+    expect(print).toContain(muted);
   });
 
   it("mirrors the light primary text role", () => {

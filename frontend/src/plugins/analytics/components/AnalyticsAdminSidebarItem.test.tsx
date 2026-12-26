@@ -44,7 +44,7 @@ describe("AnalyticsAdminSidebarItem (admin sidebar)", () => {
         <AnalyticsAdminSidebarItem />
       </MemoryRouter>
     );
-    const link = screen.getByRole("menuitem", { name: "Analytics" });
+    const link = screen.getByRole("link", { name: "Analytics" });
     expect(link).toHaveAttribute("href", "/admin/analytics");
   });
 
@@ -63,7 +63,7 @@ describe("AnalyticsAdminSidebarItem (admin sidebar)", () => {
         <AnalyticsAdminSidebarItem />
       </MemoryRouter>
     );
-    const link = screen.getByRole("menuitem", { name: "Analytics" });
+    const link = screen.getByRole("link", { name: "Analytics" });
     expect(link.className).toContain("text-foreground");
     expect(link.className).not.toMatch(/(^|\s)text-primary(\s|$)/);
     expect(link.querySelector("svg")?.getAttribute("class")).toContain("text-primary");

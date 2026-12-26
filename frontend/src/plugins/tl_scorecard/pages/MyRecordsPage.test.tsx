@@ -1,11 +1,14 @@
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { createQueryClient } from "@/context/QueryContext";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sharedMinutes } from "@/components/meetings/testMinutes";
 import { MyRecordsPage } from "./MyRecordsPage";
 import { getMyRecords } from "../services/myRecordsService";
 import type { MyRecords } from "../types/myRecords";
 
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("../services/myRecordsService", () => ({ getMyRecords: vi.fn() }));
 const get = vi.mocked(getMyRecords);
 
@@ -46,11 +49,9 @@ const FULL: MyRecords = {
   ],
 };
 
-const renderPage = () =>
+const renderPage = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <MyRecordsPage />
     </QueryClientProvider>
   );
@@ -59,7 +60,20 @@ const openTab = (name: RegExp | string) =>
   fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
 
 describe("MyRecordsPage", () => {
-  beforeEach(() => get.mockReset());
+  // Braces: a returned mock would be called as the cleanup of the test.
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("explains a 403 as no access: no Retry and no error toast", async () => {
+    get.mockRejectedValue({ response: { status: 403 } });
+    renderPage(createQueryClient());
+    expect(await screen.findByText("You do not have access to this")).toBeInTheDocument();
+    expect(screen.getByText("Your role has no personal records here.")).toBeInTheDocument();
+    expect(screen.queryByText("Could not load your records")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 
   it("shows a growth summary hero from the shared data only", async () => {
     get.mockResolvedValue(FULL);

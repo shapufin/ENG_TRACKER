@@ -39,11 +39,26 @@ describe("SidebarNavGroup", () => {
 
   it("marks the active sub-item aria-current so its section can open", () => {
     renderGroup("/skills/team");
-    expect(screen.getByRole("menuitem", { name: "Team Skills" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Team Skills" })).toHaveAttribute(
       "aria-current",
       "page"
     );
-    expect(screen.getByRole("menuitem", { name: "My Skills" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "My Skills" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("is a disclosure of plain links, not a menu, because it has no menu keyboard", () => {
+    for (const collapsed of [false, true]) {
+      const { unmount } = renderGroup("/skills/team", collapsed);
+      const trigger = screen.getByRole("button", { name: "Skills" });
+      fireEvent.focus(trigger);
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      expect(trigger).not.toHaveAttribute("aria-haspopup");
+      expect(screen.getByRole("list", { name: "Skills submenu" })).toBeInTheDocument();
+      expect(screen.getAllByRole("link")).toHaveLength(items.length);
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+      unmount();
+    }
   });
 
   it("auto-expands when a child route is active", () => {
@@ -94,7 +109,7 @@ describe("SidebarNavGroup", () => {
     const parent = screen.getByRole("button", { name: "Skills" });
     expect(parent.className).toContain("text-foreground");
     expect(parent.className).not.toMatch(/(^|\s)text-primary(\s|$)/);
-    const child = screen.getByRole("menuitem", { name: "Team Skills" });
+    const child = screen.getByRole("link", { name: "Team Skills" });
     expect(child.className).toContain("text-foreground");
     expect(child.className).not.toMatch(/(^|\s)text-primary(\s|$)/);
     expect(child.querySelector("svg")?.getAttribute("class")).toContain("text-primary");

@@ -50,6 +50,9 @@ const getFlyoutPosition = (trigger: HTMLElement) => {
  *   portal with sub-items (same pattern as the admin sidebar's static
  *   sections).
  *
+ * A disclosure of plain links, not an ARIA menu: Tab moves through it and there
+ * are no arrow keys, so it has no `menu`/`menuitem` role and no `aria-haspopup`.
+ *
  * Used by plugin-injected sidebar items (e.g. Skills) to group multiple
  * nav entries under a single parent, reducing sidebar vertical space.
  */
@@ -143,7 +146,7 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
   } ${collapsed ? "md:justify-center" : ""}`;
 
   const renderSubItems = () => (
-    <ul className="space-y-0.5" role="menu" aria-label={`${label} submenu`}>
+    <ul className="space-y-0.5" aria-label={`${label} submenu`}>
       {items.map((item) => {
         // The most specific matching sibling wins, so "/skills" is not also
         // highlighted while "/skills/team" is open.
@@ -156,7 +159,6 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
             <Link
               to={item.to}
               onClick={onItemClick}
-              role="menuitem"
               aria-current={active ? "page" : undefined}
               className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 pl-8 text-sm transition-colors pointer-coarse:py-2.5 ${
                 active
@@ -185,7 +187,6 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
                 type="button"
                 className={parentClass}
                 aria-label={label}
-                aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => (isMobileViewport ? toggle() : openFlyout())}
                 onFocus={openFlyout}
@@ -235,7 +236,6 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
         type="button"
         className={parentClass}
         aria-label={label}
-        aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
       >

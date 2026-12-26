@@ -6,6 +6,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { StatCard } from "@/components/ui/StatCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { isForbidden } from "../components/hbpr/isForbidden";
+import { NoAccess } from "../components/hbpr/NoAccess";
 import { EprReview } from "../components/myRecords/EprReview";
 import { stepsOf } from "../components/myRecords/eprSteps";
 import { ImprovementPlan } from "../components/myRecords/ImprovementPlan";
@@ -58,7 +60,11 @@ const GrowthSummary: React.FC<{ data: MyRecords }> = ({ data }) => {
 };
 
 export const MyRecordsPage: React.FC = () => {
-  const query = useQuery({ queryKey: ["tl-scorecard", "my-records"], queryFn: getMyRecords });
+  const query = useQuery({
+    queryKey: ["tl-scorecard", "my-records"],
+    queryFn: getMyRecords,
+    meta: { silentForbidden: true },
+  });
   const data = query.data;
   const squadMeetings = data?.team_meetings ?? [];
   const managerSyncs = data?.manager_syncs ?? [];
@@ -146,6 +152,8 @@ export const MyRecordsPage: React.FC = () => {
               </Tabs>
             </>
           )
+        ) : isForbidden(query.error) ? (
+          <NoAccess description="Your role has no personal records here." />
         ) : query.isError ? (
           <ErrorCard title="Could not load your records" onRetry={() => void query.refetch()} />
         ) : (

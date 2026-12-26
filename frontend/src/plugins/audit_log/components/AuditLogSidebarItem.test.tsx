@@ -44,7 +44,7 @@ describe("AuditLogSidebarItem", () => {
         <AuditLogSidebarItem />
       </MemoryRouter>
     );
-    expect(screen.getByRole("menuitem", { name: "Audit Logs" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Audit Logs" })).toHaveAttribute(
       "href",
       "/admin/audit-logs"
     );
@@ -65,7 +65,7 @@ describe("AuditLogSidebarItem", () => {
         <AuditLogSidebarItem />
       </MemoryRouter>
     );
-    const link = screen.getByRole("menuitem", { name: "Audit Logs" });
+    const link = screen.getByRole("link", { name: "Audit Logs" });
     expect(link.className).toContain("text-foreground");
     expect(link.className).not.toMatch(/(^|\s)text-primary(\s|$)/);
     expect(link.querySelector("svg")?.getAttribute("class")).toContain("text-primary");
