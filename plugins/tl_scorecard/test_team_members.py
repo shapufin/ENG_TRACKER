@@ -183,7 +183,7 @@ class TeamMemberDetailTests(TeamMembersBase):
             user=self.member, year=self.year,
             goal_setting_completed_at=None, mid_year_completed_at=None,
         )
-        PIPRecord.objects.create(employee=self.member, tl=self.tl, start_date=self.today)
+        PIPRecord.objects.create(employee=self.member, tl=self.tl, start_date=self.today, status="active")
         IdleFlag.objects.create(employee=self.member, flagged_by=self.tl, flagged_on=self.today)
 
         row = self._member_row(self._get(self.tl))

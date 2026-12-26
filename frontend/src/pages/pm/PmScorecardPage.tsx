@@ -202,9 +202,18 @@ export function PmScorecardPage() {
     () => new Map((queueQuery.data?.results ?? []).map((row) => [row.id, row])),
     [queueQuery.data]
   );
-  const sortedManagersForExport = useMemo(
-    () => sortScorecardRows(managers, overviewSort, slaById, ticketsById),
-    [managers, overviewSort, slaById, ticketsById]
+  const [queueOnly, setQueueOnly] = useState(false);
+  const visibleManagers = useMemo(
+    () =>
+      sortScorecardRows(
+        queueOnly
+          ? managers.filter((row) => queueById.get(row.id)?.sla_status === "breached")
+          : managers,
+        overviewSort,
+        slaById,
+        ticketsById
+      ),
+    [managers, overviewSort, queueById, queueOnly, slaById, ticketsById]
   );
   const selectedManager = useMemo(
     () =>
@@ -247,9 +256,15 @@ export function PmScorecardPage() {
     placeholderData: keepPreviousData,
   });
 
-  const records = useMemo(() => recordsQuery.data?.results ?? [], [recordsQuery.data]);
-  const totalCount = recordsQuery.data?.count ?? 0;
+  const records = useMemo(
+    () => (recordsQuery.isPlaceholderData ? [] : (recordsQuery.data?.results ?? [])),
+    [recordsQuery.data, recordsQuery.isPlaceholderData]
+  );
+  const totalCount = recordsQuery.isPlaceholderData ? 0 : (recordsQuery.data?.count ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  if (recordsQuery.isSuccess && !recordsQuery.isPlaceholderData && page > totalPages) {
+    setPage(totalPages);
+  }
   const startRow = totalCount === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endRow = Math.min(totalCount, page * PAGE_SIZE);
 
@@ -361,7 +376,7 @@ export function PmScorecardPage() {
   const handleOverviewExport = () => {
     triggerCsvDownload(
       `pm-scorecard-overview-${todayIso}.csv`,
-      buildScorecardOverviewCsv(sortedManagersForExport, { slaById, ticketsById, queueById })
+      buildScorecardOverviewCsv(visibleManagers, { slaById, ticketsById, queueById })
     );
   };
 
@@ -408,7 +423,7 @@ export function PmScorecardPage() {
 
   const exportDisabled =
     activeTab === "overview"
-      ? managers.length === 0
+      ? visibleManagers.length === 0
       : totalCount === 0 ||
         recordsQuery.isError ||
         recordsQuery.isFetching ||
@@ -449,7 +464,7 @@ export function PmScorecardPage() {
               className="self-start sm:self-auto"
             >
               <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              Export overview CSV ({managers.length})
+              Export {queueOnly ? "filtered" : "all"} Line Managers CSV ({visibleManagers.length})
             </Button>
           ) : (
             <DropdownMenu>
@@ -522,6 +537,9 @@ export function PmScorecardPage() {
             queueQuery={queueQuery}
             slaQuery={slaQuery}
             ticketsQuery={ticketsQuery}
+            sortedManagers={visibleManagers}
+            queueOnly={queueOnly}
+            onToggleQueueOnly={() => setQueueOnly((current) => !current)}
             sort={overviewSort}
             onSortChange={setOverviewSort}
           />
@@ -554,7 +572,7 @@ export function PmScorecardPage() {
             totalPages={totalPages}
             startRow={startRow}
             endRow={endRow}
-            isLoading={recordsQuery.isLoading}
+            isLoading={recordsQuery.isLoading || recordsQuery.isPlaceholderData}
             isError={recordsQuery.isError}
             onRetry={() => void recordsQuery.refetch()}
             onPageChange={setPage}

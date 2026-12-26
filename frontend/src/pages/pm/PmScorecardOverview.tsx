@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { type UseQueryResult } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -52,7 +52,7 @@ import type {
 } from "@/services/pmScorecardService";
 import { CardHeaderBand } from "@/components/ui/CardBands";
 import type { PeriodPreset } from "./pmScorecardFilters";
-import { sortScorecardRows, type SortDir, type SortKey, type SortState } from "./pmScorecardSort";
+import { type SortDir, type SortKey, type SortState } from "./pmScorecardSort";
 
 type MetricPhase = "loading" | "error" | "ready";
 
@@ -81,6 +81,9 @@ interface PmScorecardOverviewProps {
   queueQuery: UseQueryResult<PmLineManagersResponse>;
   slaQuery: SlaQuery;
   ticketsQuery: UseQueryResult<PmTicketsResponse>;
+  sortedManagers: PmScorecardOverviewData["line_managers"];
+  queueOnly: boolean;
+  onToggleQueueOnly: () => void;
   sort: SortState;
   onSortChange: (sort: SortState) => void;
 }
@@ -361,6 +364,9 @@ export function PmScorecardOverview({
   ticketsQuery,
   sort,
   onSortChange,
+  sortedManagers,
+  queueOnly,
+  onToggleQueueOnly,
 }: PmScorecardOverviewProps) {
   const origin = { from: "scorecard", search: useLocation().search };
   const queueManagers: PmLineManagerSummary[] = useMemo(
@@ -392,19 +398,6 @@ export function PmScorecardOverview({
 
   const slaPhase = phaseOf(slaQuery);
   const ticketsPhase = phaseOf(ticketsQuery);
-
-  const [queueOnly, setQueueOnly] = useState(false);
-  const sortedManagers = useMemo(() => {
-    const over = new Set(
-      queueManagers.filter((row) => row.sla_status === "breached").map((row) => row.id)
-    );
-    return sortScorecardRows(
-      queueOnly ? managers.filter((row) => over.has(row.id)) : managers,
-      sort,
-      slaById,
-      ticketsById
-    );
-  }, [managers, queueManagers, queueOnly, sort, slaById, ticketsById]);
 
   const handleSort = (key: SortKey) => {
     onSortChange(
@@ -476,7 +469,7 @@ export function PmScorecardOverview({
             count={queueQuery.data ? overThreshold.length : null}
             tone="danger"
             pressed={queueOnly}
-            onClick={() => setQueueOnly((on) => !on)}
+            onClick={onToggleQueueOnly}
           />
           <AttentionCard
             icon={ShieldAlert}

@@ -109,6 +109,12 @@ function RecordType({ record }: { record: PmGovernanceRecord }) {
   );
 }
 
+function meetingContentLabel(record: { pm_note?: string | null; shared_summary?: string | null }) {
+  if (record.pm_note?.trim())
+    return record.shared_summary?.trim() ? "Note and minutes" : "Note only";
+  return record.shared_summary?.trim() ? "Minutes only" : "No shared content";
+}
+
 export function PmScorecardRecords({
   selectedManager,
   managers,
@@ -410,11 +416,7 @@ export function PmScorecardRecords({
                               recordStatusClass(rec.status)
                             )}
                           >
-                            {rec.kind === "meeting"
-                              ? hasNote
-                                ? "Shared"
-                                : "Not shared"
-                              : rec.status_label}
+                            {rec.kind === "meeting" ? meetingContentLabel(rec) : rec.status_label}
                           </Badge>
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, TABLE_ACTIONS_CELL_CLASS)}>
@@ -447,11 +449,7 @@ export function PmScorecardRecords({
                           variant="secondary"
                           className={cn("text-xs", recordStatusClass(rec.status))}
                         >
-                          {rec.kind === "meeting"
-                            ? hasNote
-                              ? "Shared"
-                              : "Not shared"
-                            : rec.status_label}
+                          {rec.kind === "meeting" ? meetingContentLabel(rec) : rec.status_label}
                         </Badge>
                       </div>
                       <span className="text-muted-foreground font-mono text-xs tabular-nums">

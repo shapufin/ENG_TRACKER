@@ -24,15 +24,16 @@ describe("recordStripStats", () => {
     const config = byKey("pips");
     const rows = [
       { id: 1, status: "draft" }, // warning
-      { id: 2, status: "active" }, // info -> neither
+      { id: 2, status: "active", approved_at: "2026-12-01T12:00:00Z" }, // info -> neither
+      { id: 5, status: "active", approved_at: null }, // legacy pending -> warning
       { id: 3, status: "completed" }, // success
       { id: 4, status: "cancelled" }, // neutral -> neither
     ] as never[];
     expect(recordStripStats(config, rows)).toEqual({
-      total: 4,
-      attention: 1,
+      total: 5,
+      attention: 2,
       done: 1,
-      donePct: 25,
+      donePct: 20,
     });
   });
 

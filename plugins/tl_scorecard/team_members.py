@@ -15,7 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.db.models import Count, DecimalField, Exists, IntegerField, Max, OuterRef, Q, Subquery, Sum
+from django.db.models import Case, Count, DecimalField, Exists, F, IntegerField, Max, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
 
 from apps.leave_management.models import LeaveBalance, LeaveRequest
@@ -115,7 +115,12 @@ def _governance_annotations(leader):
     return {
         'pip_status': Subquery(
             PIPRecord.objects.filter(employee=OuterRef('pk'), tl=leader)
-            .exclude(status__in=CLOSED_PIP_STATUSES).order_by('-id').values('status')[:1]
+            .exclude(status__in=CLOSED_PIP_STATUSES)
+            .annotate(effective_status=Case(
+                When(status='active', approved_at__isnull=True, then=Value('draft')),
+                default=F('status'),
+            ))
+            .order_by('-id').values('effective_status')[:1]
         ),
         'idle_open': _count_for(IdleFlag.objects.filter(
             employee=OuterRef('pk'), flagged_by=leader, status='open')),

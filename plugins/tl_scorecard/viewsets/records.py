@@ -17,7 +17,7 @@ from core.mixins.permissions import PluginPermissionMixin
 
 from ..csv_export import CsvExportMixin
 from ..meeting_access import can_read_shared_meeting, covers_meeting
-from ..meeting_live import discard_error
+from ..meeting_live import closed_year_error, discard_error, refuse_closed_year
 from ..meeting_plans import check_manager, check_own_team
 from ..meeting_types import MEETING_TYPES, definition_of
 from ..names import display_name
@@ -114,10 +114,16 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
             extra['notes_published_at'] = timezone.now()
         serializer.save(organizer=self.request.user, recorded_by=self.request.user, **extra)
 
+    @transaction.atomic
     def perform_update(self, serializer):
         # The create-time checks (counterparty must be a team member, team
         # required, ...) depend on these three fields, so they are fixed after create.
-        instance = serializer.instance
+        instance = self._locked(serializer.instance)
+        refuse_closed_year(instance.occurred_on)
+        proposed_date = serializer.validated_data.get('occurred_on', instance.occurred_on)
+        if proposed_date != instance.occurred_on:
+            refuse_closed_year(proposed_date)
+        serializer.instance = instance
         for field in ('meeting_type', 'counterparty', 'team'):
             if field in serializer.validated_data and                     serializer.validated_data[field] != getattr(instance, field):
                 raise ValidationError({field: 'This cannot change after the meeting is created.'})
@@ -137,11 +143,13 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def share(self, request, pk=None):
         """Publish a summary for the other side: the employee, the Manager or the squad.
 
         `notes` and `pm_note` are never part of it."""
-        meeting = self.get_object()
+        meeting = self._locked(self.get_object())
+        refuse_closed_year(meeting.occurred_on)
         summary = (request.data.get('summary') or '').strip()
         if not summary:
             raise ValidationError({'summary': 'A summary is required.'})
@@ -194,16 +202,23 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         return reader if reader and covers_meeting(reader, meeting, role) else None
 
     def _readers_response(self, meeting):
-        readers = {}
+        grants = {
+            grant.role: grant for grant in MeetingShare.objects.filter(
+                meeting=meeting, stopped_at__isnull=True).order_by('shared_at', 'pk')
+        }
+        readers = {
+            'sharing_blocked_reason': closed_year_error(meeting.occurred_on),
+            'active_grant_roles': list(grants),
+        }
         for role, _label in MeetingShare.ROLE_CHOICES:
             reader = self._paired_reader(meeting, role)
             if reader is None:
                 readers[role] = None
                 continue
-            share = MeetingShare.objects.filter(
-                meeting=meeting, role=role, reader=reader, stopped_at__isnull=True).first()
-            readable = share is not None and can_read_shared_meeting(reader, meeting)
+            share = grants.get(role)
+            readable = share is not None and share.reader_id == reader.pk and can_read_shared_meeting(reader, meeting)
             readers[role] = {
+                'id': reader.pk,
                 'name': display_name(reader),
                 'shared_at': share.shared_at if readable else None,
             }
@@ -219,6 +234,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         role = self._requested_role()
         with transaction.atomic():
             meeting = self._locked(meeting)
+            refuse_closed_year(meeting.occurred_on)
             if meeting.meeting_type == 'one_on_one' and meeting.counterparty_id is None:
                 raise ValidationError({'role': 'This meeting has no employee.'})
             if meeting.shared_at is None:
@@ -228,6 +244,12 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
             reader = self._paired_reader(meeting, role)
             if reader is None:
                 raise ValidationError({'role': 'Nobody can receive this meeting in that role today.'})
+            expected_reader = request.data.get('expected_reader_id')
+            if type(expected_reader) is not int or expected_reader != reader.pk:
+                return Response(
+                    {'detail': 'The recipient must be confirmed again. Check who can receive these minutes.'},
+                    status=status.HTTP_409_CONFLICT,
+                )
             active = MeetingShare.objects.filter(meeting=meeting, role=role, stopped_at__isnull=True)
             active.exclude(reader=reader).update(stopped_at=timezone.now())
             if not active.exists():

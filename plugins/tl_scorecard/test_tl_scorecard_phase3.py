@@ -19,6 +19,7 @@ from .services import (
     epr_metrics,
     epr_stage_due_date,
     escalation_candidates,
+    governance_records,
     pip_metrics,
     promotion_ratio,
 )
@@ -84,6 +85,24 @@ class PIPServiceTests(TestCase):
         pip.approved_at = timezone.now()
         pip.save()
         self.assertEqual(pip_metrics(self.leader)['pending_approval_count'], 0)
+
+    def test_metrics_and_escalations_exclude_returned_and_unapproved_active_plans(self):
+        for status, approved in [('draft', False), ('active', False), ('active', True),
+                                 ('cancelled', False), ('completed', True)]:
+            pip = PIPRecord.objects.create(
+                employee=self.member, tl=self.leader, start_date=date.today(), status=status,
+                approved_at=timezone.now() if approved else None,
+            )
+            PIPRecord.objects.filter(pk=pip.pk).update(created_at=timezone.now() - timedelta(days=30))
+        self.assertEqual(pip_metrics(self.leader), {'active_count': 1, 'pending_approval_count': 2})
+        candidates = escalation_candidates(self.leader, include_leave=False)
+        self.assertEqual(sum(row['kind'] == 'pip_pending_approval' for row in candidates), 2)
+
+    def test_governance_export_labels_legacy_unapproved_active_pip_as_pending(self):
+        PIPRecord.objects.create(employee=self.member, tl=self.leader, start_date=date.today(), status='active')
+        rows = governance_records(self.leader, {self.member.id}, date.today().year)['open_pips']
+        self.assertEqual(rows[0]['status'], 'draft')
+        self.assertFalse(rows[0]['approved'])
 
 
 class PromotionRatioServiceTests(TestCase):

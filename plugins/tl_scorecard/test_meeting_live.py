@@ -588,7 +588,10 @@ class ManagerLiveMeetingTests(LiveBase):
         self.assertEqual([row['with_name'] for row in records], ['mv_manager'])
         # Nothing reaches a Project Manager or HBPR: a Manager has neither.
         readers = self._call(self.manager, 'get', f"{API}meetings/{started.data['id']}/readers/").data
-        self.assertEqual(readers, {'project_manager': None, 'hbpr': None})
+        self.assertEqual(readers, {
+            'project_manager': None, 'hbpr': None,
+            'active_grant_roles': [], 'sharing_blocked_reason': None,
+        })
         self.assertEqual(MeetingShare.objects.count(), 0)
 
     def test_the_minutes_do_not_call_the_manager_a_line_manager(self):
@@ -1367,7 +1370,7 @@ class LiveShareTests(ActionItemBase):
         for part in ('Too many calls', 'Order laptop'):
             self.assertIn(part, text)
         for role in ('project_manager', 'hbpr'):
-            response = self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': role})
+            response = self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': role, 'expected_reader_id': (self.pm if role == 'project_manager' else self.hbpr).pk})
             self.assertEqual(response.status_code, 200, response.data)
         hbpr = self._call(self.hbpr, 'get', f'{API}shared-one-on-ones/{meeting.pk}/')
         pm = self._call(self.pm, 'get', f'{API}pm/records/meeting/{meeting.pk}/')
@@ -1403,7 +1406,7 @@ class LiveShareTests(ActionItemBase):
         text = self._summary(self.employee, 'one_on_ones')
         self.assertIn('Workload pulse: 5/5 (5 = too much)', text)  # owner ruling Q4
         self.assertNotRegex(self._call(self.employee, 'get', f'{API}my-records/').content.decode(), r'(?i)idle|allocation')
-        self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': 'project_manager'})
+        self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': 'project_manager', 'expected_reader_id': self.pm.pk})
         pm = self._call(self.pm, 'get', f'{API}pm/records/meeting/{meeting.pk}/')
         self.assertIn('Allocation: IDLE risk', pm.data['shared_summary'])
 
@@ -1415,7 +1418,7 @@ class LiveShareTests(ActionItemBase):
             self._call(self.pm, 'get', f'{API}pm/records/meeting/{meeting.pk}/'),
             self._call(self.pm, 'get', f'{API}pm/records/?search=migration'))
         share_with = lambda: self._call(  # noqa: E731
-            self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': 'project_manager'})
+            self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': 'project_manager', 'expected_reader_id': self.pm.pk})
         self.assertEqual(share_with().status_code, 409)  # the squad first
         self._share(meeting, 1)
         detail, search = doors()

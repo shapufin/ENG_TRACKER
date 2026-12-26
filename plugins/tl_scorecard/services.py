@@ -433,8 +433,11 @@ def pip_metrics(leader) -> dict:
     """Pending-HR-approval count for a TL's PIPs — "too long" is computed
     from created_at, never typed."""
     pips = PIPRecord.objects.filter(tl=leader)
-    pending = pips.filter(approved_at__isnull=True)
-    return {'active_count': pips.filter(status='active').count(), 'pending_approval_count': pending.count()}
+    pending = pips.filter(approved_at__isnull=True, status__in=('draft', 'active'))
+    return {
+        'active_count': pips.filter(status='active', approved_at__isnull=False).count(),
+        'pending_approval_count': pending.count(),
+    }
 
 
 def promotion_ratio(team_member_ids, year: int, leader) -> dict:
@@ -711,7 +714,8 @@ def escalation_candidates(leader, subject_ids=None, include_leave=True) -> list[
 
     pip_cutoff = today - timedelta(days=ESCALATION_PIP_PENDING_DAYS)
     for pip in _limit(PIPRecord.objects.filter(
-            tl=leader, approved_at__isnull=True, created_at__date__lt=pip_cutoff),
+            tl=leader, approved_at__isnull=True, status__in=('draft', 'active'),
+            created_at__date__lt=pip_cutoff),
             'employee_id').select_related('employee'):
         candidates.append({
             'kind': 'pip_pending_approval', 'subject_id': pip.employee_id, 'subject_name': str(pip.employee),
@@ -752,7 +756,8 @@ def governance_records(
         return qs if subject_ids is None else qs.filter(**{f'{field}__in': subject_ids})
 
     open_pips = [
-        {'employee': str(p.employee), 'status': p.status, 'start_date': p.start_date.isoformat(),
+        {'employee': str(p.employee), 'status': 'draft' if p.awaiting_approval else p.status,
+         'start_date': p.start_date.isoformat(),
          'approved': p.approved_at is not None, 'shared_notes': p.shared_notes}
         for p in _limit(PIPRecord.objects.filter(tl=leader), 'employee_id')
         .exclude(status__in=('completed', 'cancelled')).select_related('employee')

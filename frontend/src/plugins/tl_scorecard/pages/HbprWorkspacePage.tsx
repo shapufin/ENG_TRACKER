@@ -183,13 +183,13 @@ export const HbprWorkspacePage: React.FC = () => {
             setParams(
               (prev) => {
                 const next = new URLSearchParams(prev);
-                ["leader", "status", "period", "page"].forEach((k) => next.delete(k));
+                ["leader", "status", "period", "page", "q"].forEach((k) => next.delete(k));
                 return next;
               },
               { replace: true }
             )
           }
-          isLoading={records.isLoading}
+          isLoading={records.isLoading || records.isPlaceholderData}
           isError={records.isError}
           onRetry={() => void records.refetch()}
         />

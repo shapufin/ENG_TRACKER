@@ -453,7 +453,7 @@ class PIPRecord(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     `approved_at` are the entire approval model per decision — no
     multi-step workflow. "Pending too long" is computed in services.py from
     created_at vs approved_at, not stored."""
-    tracked_fields = ('status',)
+    tracked_fields = ('status', 'approved_at')
     STATUS_CHOICES = [
         ('draft', 'Draft'),
         ('active', 'Active'),

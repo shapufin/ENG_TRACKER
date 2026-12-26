@@ -1,6 +1,9 @@
 """`hbpr/records/`: server-side pages that reuse the resource viewsets' own scope."""
+import csv
+import io
 from datetime import date
 
+from django.utils import timezone
 from rest_framework.test import force_authenticate
 
 from . import hbpr_records
@@ -24,6 +27,24 @@ class HbprRecordsEndpointTests(HbprScorecardBase):
         self.assertEqual({r['id'] for r in response.data['results']}, listed)
         self.assertEqual(response.data['count'], len(listed))
         self.assertNotIn(self.pip_out.id, listed)
+
+    def test_pip_status_filters_treat_unapproved_legacy_active_as_pending(self):
+        legacy = PIPRecord.objects.create(employee=self.member, tl=self.tl, start_date=date(2026, 2, 1), status='active')
+        active = PIPRecord.objects.create(
+            employee=self.member, tl=self.tl, start_date=date(2026, 2, 2), status='active', approved_at=timezone.now(),
+        )
+        pending_ids = {row['id'] for row in self._get(self.hbpr, kind='pips', status='draft').data['results']}
+        active_ids = {row['id'] for row in self._get(self.hbpr, kind='pips', status='active').data['results']}
+        self.assertIn(legacy.id, pending_ids)
+        self.assertNotIn(legacy.id, active_ids)
+        self.assertIn(active.id, active_ids)
+        download = self._get(self.hbpr, kind='pips', status='draft', file_format='csv')
+        self.assertEqual(download.status_code, 200)
+        exported = {int(row['id']): row['status'] for row in csv.DictReader(
+            io.StringIO(download.content.decode('utf-8-sig'))
+        )}
+        self.assertEqual(exported[legacy.id], 'draft')
+        self.assertNotIn(active.id, exported)
 
     def test_never_returns_an_employee_one_on_one(self):
         response = self._get(self.hbpr, kind='meetings')

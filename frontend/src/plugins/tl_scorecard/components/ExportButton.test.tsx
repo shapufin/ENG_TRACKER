@@ -51,6 +51,31 @@ describe("ExportButton", () => {
     );
   });
 
+  it.each(["xlsx", "pdf"])("uses the reporting year for %s annual exports", async (format) => {
+    exportSummary.mockResolvedValue({ data: new Blob() } as never);
+    vi.mocked(exportService.renderPdf).mockResolvedValue({
+      blob: new Blob(),
+      filename: "report.pdf",
+    });
+    render(<ExportButton month="2026-10-01" year={2025} leaderId={7} />);
+    openTrigger(screen.getByRole("button", { name: "Export Summary" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", {
+        name: format === "xlsx" ? "Excel — full year" : "PDF report — full year",
+      })
+    );
+    await waitFor(() => {
+      if (format === "xlsx")
+        expect(exportSummary).toHaveBeenCalledWith("2025-01-01", 7, "xlsx", "year");
+      else
+        expect(exportService.renderPdf).toHaveBeenCalledWith("tl_scorecard.report", {
+          month: "2025-01-01",
+          leader_id: 7,
+          scope: "year",
+        });
+    });
+  });
+
   it.each([
     ["Excel — full year", "xlsx"],
     ["PDF report — full year", "pdf"],

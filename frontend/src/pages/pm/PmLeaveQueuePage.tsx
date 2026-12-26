@@ -75,9 +75,15 @@ export const PmLeaveQueuePage: React.FC = () => {
     placeholderData: keepPreviousData,
   });
 
-  const rows = useMemo(() => queueQuery.data?.results ?? [], [queueQuery.data]);
-  const totalCount = queueQuery.data?.count ?? 0;
+  const rows = useMemo(
+    () => (queueQuery.isPlaceholderData ? [] : (queueQuery.data?.results ?? [])),
+    [queueQuery.data, queueQuery.isPlaceholderData]
+  );
+  const totalCount = queueQuery.isPlaceholderData ? 0 : (queueQuery.data?.count ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  if (queueQuery.isSuccess && !queueQuery.isPlaceholderData && page > totalPages) {
+    setPage(totalPages);
+  }
   const pendingRows = useMemo(() => rows.filter((r) => r.status === "pending"), [rows]);
 
   const overlapWindow = useMemo(() => {
@@ -193,7 +199,7 @@ export const PmLeaveQueuePage: React.FC = () => {
 
       {statusFilter === "pending" ? (
         <PmDecisionTable
-          requests={rows}
+          requests={pendingRows}
           totalCount={totalCount}
           lineManagers={lmQuery.data?.results ?? []}
           windowRows={leaveWindowQuery.data?.results ?? []}
@@ -202,7 +208,7 @@ export const PmLeaveQueuePage: React.FC = () => {
             leaveWindowQuery.isError ? "error" : leaveWindowQuery.isPending ? "loading" : "ready"
           }
           todayIso={lmQuery.data?.business_today ?? todayIso}
-          isLoading={queueQuery.isLoading}
+          isLoading={queueQuery.isLoading || queueQuery.isPlaceholderData}
           isError={queueQuery.isError}
           onRetry={() => void queueQuery.refetch()}
         />
@@ -211,7 +217,7 @@ export const PmLeaveQueuePage: React.FC = () => {
           aria-label="Line Manager leave history"
           className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
         >
-          {queueQuery.isLoading ? (
+          {queueQuery.isLoading || queueQuery.isPlaceholderData ? (
             <div className="space-y-3 p-5" aria-busy="true">
               {[0, 1, 2].map((idx) => (
                 <div key={idx} className="bg-muted h-12 animate-pulse rounded-md" />

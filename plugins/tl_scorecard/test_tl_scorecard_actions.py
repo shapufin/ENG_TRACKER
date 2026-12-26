@@ -139,6 +139,16 @@ class PipTransitionTests(ActionsBase):
         self.assertEqual(
             self.call(PIPRecordViewSet, 'cancel', self.tl, self.pip.id, {'status_note': 'x'}).status_code, 409)
 
+    def test_legacy_unapproved_active_pip_cannot_be_closed(self):
+        self.pip.status = 'active'
+        self.pip.save(update_fields=['status'])
+        for action in ('complete', 'cancel'):
+            with self.subTest(action=action):
+                response = self.call(PIPRecordViewSet, action, self.tl, self.pip.id, {'status_note': 'reason'})
+                self.assertEqual(response.status_code, 409)
+        self.pip.refresh_from_db()
+        self.assertEqual(self.pip.status, 'active')
+
     def test_another_tl_cannot_close_the_pip(self):
         self._active()
         resp = self.call(PIPRecordViewSet, 'complete', self.other_tl, self.pip.id, {})

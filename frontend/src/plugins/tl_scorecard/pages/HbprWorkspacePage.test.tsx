@@ -37,8 +37,11 @@ vi.mock("../services/tlScorecardService", () => ({
 
 // The export button hits the workbook endpoint; assert the leader it is given.
 vi.mock("../components/ExportButton", () => ({
-  ExportButton: ({ leaderId }: { leaderId?: number }) => (
-    <span>Export evidence for {leaderId ?? "none"}</span>
+  ExportButton: ({ leaderId, year }: { leaderId?: number; year?: number }) => (
+    <span>
+      <span>Export evidence for {leaderId ?? "none"}</span>
+      <span>year {year}</span>
+    </span>
   ),
 }));
 
@@ -362,6 +365,36 @@ describe("HbprWorkspacePage", () => {
     expect(screen.getByRole("tab", { name: "Records" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("opens the complete published summary for the selected squad", async () => {
+    const summary = "Review the handover and confirm the next milestone.".repeat(20);
+    svc.getHbprRecordsPage.mockResolvedValue(
+      ok({
+        count: 1,
+        results: [
+          {
+            id: 42,
+            meeting_type: "team_meeting",
+            team_name: "Platform Squad",
+            organizer: 7,
+            organizer_name: "Alb TL",
+            occurred_on: `${YEAR}-03-01`,
+            shared_summary: summary,
+            notes: "Private fixture text",
+          },
+        ],
+      })
+    );
+    renderPage("/hbpr?view=records&kind=meetings");
+    const view = (await screen.findAllByRole("button", { name: /view platform squad/i }))[0];
+    fireEvent.click(view);
+    const dialog = await screen.findByRole("dialog", { name: "Platform Squad" });
+    expect(within(dialog).getByText(summary)).toBeInTheDocument();
+    expect(within(dialog).getByText(/squad meeting.*alb tl/i)).toBeInTheDocument();
+    expect(within(dialog).queryByText("Private fixture text")).not.toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(view).toHaveFocus());
+  });
+
   it("shows the latest focus with a history link that clears the period", async () => {
     renderPage(`/hbpr?view=records&kind=absences&year=${YEAR}`);
     expect(await screen.findByText(/Latest absence \(Anna Rossi\):/)).toBeInTheDocument();
@@ -433,6 +466,34 @@ describe("HbprWorkspacePage", () => {
         leader: 8,
       })
     );
+  });
+
+  it("passes the selected reporting year to the summary export", async () => {
+    renderPage(`/hbpr?view=overview&year=${YEAR - 1}&leader=7`);
+    expect(await screen.findByText(`year ${YEAR - 1}`)).toBeInTheDocument();
+  });
+
+  it("shows an unapproved legacy active PIP as pending", async () => {
+    svc.getHbprRecordsPage.mockImplementation(async () =>
+      ok({
+        count: 1,
+        results: [
+          {
+            id: 31,
+            employee_name: "Legacy Employee",
+            tl: 7,
+            tl_name: "Alb TL",
+            status: "active",
+            approved_at: null,
+            start_date: `${YEAR}-03-01`,
+            status_note: "",
+          },
+        ],
+      })
+    );
+    renderPage("/hbpr?view=records&kind=pips&status=draft");
+    expect((await screen.findAllByText("Pending approval")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Active")).not.toBeInTheDocument();
   });
 
   it("pages records on the server and restores the page from the URL", async () => {
@@ -594,7 +655,7 @@ describe("HbprWorkspacePage", () => {
     renderPage(`/hbpr?view=records&kind=absences&year=${YEAR}`);
     expect((await screen.findAllByText("Unjustified")).length).toBeGreaterThan(0);
     expect(
-      screen.getByRole("button", { name: "Export visible records (CSV)" })
+      screen.getByRole("button", { name: "Export matching records (CSV)" })
     ).toBeInTheDocument();
   });
 

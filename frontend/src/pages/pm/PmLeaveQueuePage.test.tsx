@@ -175,6 +175,24 @@ describe("PmLeaveQueuePage", () => {
     );
   });
 
+  it("hides the previous pending decisions while a new request type loads", async () => {
+    vi.mocked(leaveService.getPmRequests).mockImplementation((params) =>
+      params?.request_type
+        ? new Promise(() => {})
+        : Promise.resolve({ count: 1, next: null, previous: null, results: [makeReq({ id: 1 })] })
+    );
+    renderPage();
+    const queue = await screen.findByRole("region", { name: "Waiting for your decision" });
+    expect(
+      (await within(queue).findAllByRole("button", { name: /Approve leave for/i }))[0]
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Request type"), { target: { value: "sick" } });
+    await waitFor(() =>
+      expect(screen.queryAllByRole("button", { name: /Approve leave for/i })).toHaveLength(0)
+    );
+  });
+
   it("resets to page 1 on status/type/year filter changes and shows read-only history rows", async () => {
     vi.mocked(leaveService.getPmRequests).mockImplementation(async (params) => {
       if (params?.status === "approved") {

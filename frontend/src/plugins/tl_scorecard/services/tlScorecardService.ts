@@ -226,8 +226,11 @@ export const tlScorecardService = {
     api.post(`${BASE}/meetings/${id}/share/`, { summary }),
   /** Organizer's own 1-on-1 only: who could read it, and who can now. */
   getMeetingReaders: (id: number) => api.get<MeetingReaders>(`${BASE}/meetings/${id}/readers/`),
-  shareMeetingWith: (id: number, role: MeetingShareRole) =>
-    api.post<MeetingReaders>(`${BASE}/meetings/${id}/share-with/`, { role }),
+  shareMeetingWith: (id: number, role: MeetingShareRole, expectedReaderId: number) =>
+    api.post<MeetingReaders>(`${BASE}/meetings/${id}/share-with/`, {
+      role,
+      expected_reader_id: expectedReaderId,
+    }),
   stopSharingMeeting: (id: number, role: MeetingShareRole) =>
     api.post<MeetingReaders>(`${BASE}/meetings/${id}/stop-sharing/`, { role }),
   /** HBPR only: the 1:1s Line Managers shared with the caller, one server page. */

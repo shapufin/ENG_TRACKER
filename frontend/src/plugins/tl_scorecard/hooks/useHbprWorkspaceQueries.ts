@@ -66,6 +66,7 @@ export interface HbprRecordRow {
   /** ISO date the record is anchored on. */
   date: string;
   detail: string;
+  publishedSummary?: string;
 }
 
 const person = (name: string | null | undefined, fallback: string) => name?.trim() || fallback;
@@ -82,12 +83,16 @@ const toRows = (
 
 const mapMeetings = (m: Meeting) => ({
   id: m.id,
-  subject: person(m.counterparty_name, "Team meeting"),
+  subject:
+    m.meeting_type === "team_meeting"
+      ? person(m.team_name, "Squad meeting")
+      : person(m.counterparty_name, "Manager meeting"),
   owner_id: m.organizer,
   owner_name: person(m.organizer_name, "—"),
   status: m.meeting_type,
   date: m.occurred_on,
   detail: m.shared_summary || m.notes || "—",
+  publishedSummary: m.shared_summary || undefined,
 });
 
 const mapIdle = (f: IdleFlag) => ({
@@ -127,7 +132,7 @@ const mapPips = (p: PIPRecord) => ({
   subject: person(p.employee_name, "—"),
   owner_id: p.tl,
   owner_name: person(p.tl_name, "—"),
-  status: p.status,
+  status: p.status === "active" && !p.approved_at ? "draft" : p.status,
   date: p.start_date,
   detail: p.status_note || "—",
 });
