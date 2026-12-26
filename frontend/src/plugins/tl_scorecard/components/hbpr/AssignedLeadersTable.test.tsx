@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
+import { currentBusinessMonthKey } from "@/lib/date-format-utils";
 import { AssignedLeadersTable } from "./AssignedLeadersTable";
 import type { HbprLeaderRow } from "../../types/tlScorecard";
 
@@ -78,6 +79,34 @@ describe("AssignedLeadersTable", () => {
     expect(
       screen.getAllByRole("link", { name: /partnership log.*alba leader/i })[0]
     ).toHaveAttribute("href", "/hbpr?view=evidence&year=2025&leader=8");
+  });
+
+  it("does not repeat the column header as the next-meeting slot label", () => {
+    // Far-past due date: not this business month, so the slot reads "Next meeting".
+    renderTable([{ ...LEADER, next_due_on: "2000-01-15" }]);
+
+    // Only the column header says "Next meeting"; the cell's slot label is hidden.
+    expect(within(screen.getByRole("table")).getAllByText("Next meeting")).toHaveLength(1);
+    expect(screen.getByRole("table")).toHaveTextContent("Scheduled");
+  });
+
+  it("does not repeat the card label as the next-meeting slot label on phones", () => {
+    renderCards([{ ...LEADER, next_due_on: "2000-01-15" }]);
+
+    expect(within(screen.getByRole("list")).getAllByText("Next meeting")).toHaveLength(1);
+    expect(screen.getByRole("list")).toHaveTextContent("Scheduled");
+  });
+
+  it("keeps the this-month slot label and its chip on the table and phones", () => {
+    const thisMonthDue = `${currentBusinessMonthKey()}-15`;
+    const table = renderTable([{ ...LEADER, next_due_on: thisMonthDue }]);
+    expect(within(screen.getByRole("table")).getByText("This month's meeting")).toBeInTheDocument();
+    expect(screen.getByRole("table")).toHaveTextContent("Not done yet");
+    table.unmount();
+
+    renderCards([{ ...LEADER, next_due_on: thisMonthDue }]);
+    expect(within(screen.getByRole("list")).getByText("This month's meeting")).toBeInTheDocument();
+    expect(screen.getByRole("list")).toHaveTextContent("Not done yet");
   });
 
   it("shows the empty state and no table when no leaders are assigned", () => {

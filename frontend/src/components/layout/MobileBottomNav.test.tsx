@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Clock, LayoutDashboard } from "lucide-react";
 import { MobileBottomNav } from "./MobileBottomNav";
-import type { NavItem } from "./hooks/useVisibleNavItems";
+import { useVisibleNavItems, type NavItem } from "./hooks/useVisibleNavItems";
 
 const item = (path: string, label: string): NavItem => ({
   path,
@@ -77,6 +77,35 @@ describe("MobileBottomNav", () => {
     ].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(["/dashboard", "/team/approvals", "/overtime", "/standby"]);
     expect(screen.getByRole("link", { name: /Pending Approvals/ })).toHaveTextContent("7");
+  });
+
+  it("pins a Project Manager's Line Managers tab with its pending-decision count", () => {
+    const pm = renderHook(() =>
+      useVisibleNavItems(
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        undefined,
+        false,
+        true
+      )
+    ).result.current;
+    renderNav(pm, { badgeMap: { "/pm/line-managers": 4 } }, "/dashboard");
+
+    const hrefs = [
+      ...screen.getByRole("navigation", { name: "Primary" }).querySelectorAll("a"),
+    ].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/dashboard", "/pm/line-managers", "/overtime", "/standby"]);
+    expect(screen.queryByRole("link", { name: "Leave" })).not.toBeInTheDocument();
+    // A short visible label that fits a 320px tab; the link keeps the full name.
+    expect(screen.getByRole("link", { name: "Line Managers" })).toHaveTextContent("LMs");
+    const badge = screen.getByRole("status", { name: "4 pending approvals" });
+    expect(badge.closest("a")).toHaveAttribute("href", "/pm/line-managers");
   });
 
   it("opens the full menu from More", () => {

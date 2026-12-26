@@ -22,6 +22,7 @@ interface MobileBottomNavProps {
 /** Phone-only shorter labels so a tab never truncates; the link keeps the full label as its name. */
 const PHONE_LABEL: Record<string, string> = {
   "/dashboard": "Home",
+  "/pm/line-managers": "LMs",
   "/team/approvals": "Pending",
   "/hr/leave-requests": "Requests",
   "/hr/payroll/runs": "Payroll",

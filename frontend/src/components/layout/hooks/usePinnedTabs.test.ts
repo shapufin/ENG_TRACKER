@@ -1,7 +1,35 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { usePinnedTabs } from "./usePinnedTabs";
-import type { NavItem } from "./useVisibleNavItems";
+import { useVisibleNavItems, type NavItem } from "./useVisibleNavItems";
+
+type Roles = {
+  admin?: boolean;
+  hr?: boolean;
+  tl?: boolean;
+  emp?: boolean;
+  su?: boolean;
+  hbpr?: boolean;
+  pm?: boolean;
+};
+
+/** The real sidebar visibility for a role set, so defaults are tested on what a user sees. */
+const visibleFor = (r: Roles): NavItem[] =>
+  renderHook(() =>
+    useVisibleNavItems(
+      !!r.admin,
+      !!r.hr,
+      !!r.tl,
+      !!r.emp,
+      !!r.su,
+      false,
+      false,
+      !!r.hbpr,
+      undefined,
+      false,
+      !!r.pm
+    )
+  ).result.current;
 
 const item = (path: string, label: string) => ({ path, label }) as unknown as NavItem;
 const items = [
@@ -65,5 +93,50 @@ describe("usePinnedTabs", () => {
     act(() => result.current.reset());
     expect(result.current.customized).toBe(false);
     expect(localStorage.getItem("pinned_tabs:7")).toBeNull();
+  });
+
+  it("keeps the default bar for every role except a Project Manager unchanged", () => {
+    const defaultsFor = (r: Roles) => {
+      const items = visibleFor(r);
+      return renderHook(() => usePinnedTabs(7, items)).result.current.pinnedPaths;
+    };
+
+    expect(defaultsFor({ emp: true })).toEqual([
+      "/dashboard",
+      "/overtime",
+      "/standby",
+      "/leave-management",
+    ]);
+    expect(defaultsFor({ tl: true, emp: true })).toEqual([
+      "/dashboard",
+      "/team/approvals",
+      "/overtime",
+      "/standby",
+    ]);
+    expect(defaultsFor({ hr: true, emp: true })).toEqual([
+      "/dashboard",
+      "/overtime",
+      "/standby",
+      "/leave-management",
+    ]);
+    expect(defaultsFor({ hbpr: true })).toEqual([]);
+    expect(defaultsFor({ su: true })).toEqual([
+      "/dashboard",
+      "/team/approvals",
+      "/overtime",
+      "/standby",
+    ]);
+  });
+
+  it("pins Dashboard, Line Managers, Overtime and Standby for a Project Manager", () => {
+    const pm = visibleFor({ pm: true, emp: true });
+    const { result } = renderHook(() => usePinnedTabs(7, pm));
+
+    expect(result.current.pinnedPaths).toEqual([
+      "/dashboard",
+      "/pm/line-managers",
+      "/overtime",
+      "/standby",
+    ]);
   });
 });
