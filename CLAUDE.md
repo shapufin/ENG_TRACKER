@@ -224,7 +224,7 @@ cd frontend && npx tsc --noEmit && npx vitest run && npm run build
 
 **E2E rules and standing simulation gates:** `docs/workflow-invariants.md` §Agent overlay detail. A change to leave, holidays, payroll, reports or year rollover must keep the gates green; a bug they find gets a regression test first.
 
-Dev uses `py -3.14`; the production image and CI run Python 3.12 + Django 6.1.4. The default `python` is 3.11 + Django 5.2 and hides Django-6 differences, so use `py -3.14` for Django commands.
+Dev uses `py -3.14`; the production image and CI run Python 3.12 + Django 6.1.4. The default `python` is 3.11 + Django 5.2 and hides Django-6 differences, so use `py -3.14` for Django commands. On Linux, `py -3.14` means `venv/bin/python` (`docs/new-machine-setup.md` §Linux).
 
 ## graphify
 

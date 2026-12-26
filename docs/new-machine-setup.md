@@ -1,7 +1,24 @@
-# New machine setup (Windows)
+# New machine setup (Windows, Linux)
 
 From an empty PC to a running app: this repository plus the private backup zip. The repository is **public**: never
 commit anything from the backup.
+
+## Linux (Arch / Omarchy)
+
+The sections below are written for Windows. On Linux, `py -3.14` means `venv/bin/python` everywhere (also in
+`CLAUDE.md`), because the system Python refuses `pip install`.
+
+```bash
+python3.14 -m venv venv
+venv/bin/pip install -q -r requirements.txt -r requirements-dev.txt
+(cd frontend && npm ci && npx playwright install chromium)
+venv/bin/python manage.py migrate && venv/bin/python manage.py check
+uv tool install graphifyy && graphify update . && graphify hook install
+```
+
+In a restored `.claude/settings.json`, replace the PowerShell router with
+`sh "$CLAUDE_PROJECT_DIR/.claude/hooks/context-router.sh"`, `python` with
+`"$CLAUDE_PROJECT_DIR/venv/bin/python"`, and the path to `graphify.EXE` with the output of `command -v graphify`.
 
 ## 1. Install
 
