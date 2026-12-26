@@ -90,14 +90,14 @@ describe("SidebarNav", () => {
     render(<SidebarNav items={items} collapsed={true} onItemClick={onItemClick} />);
     expect(document.querySelectorAll("span.md\\:inline").length).toBe(0);
     // Collapsed links are centered and the label is not shown inline.
-    const links = screen.getAllByRole("menuitem");
+    const links = screen.getAllByRole("link");
     expect(links.length).toBe(items.length);
     links.forEach((link) => expect(link.className).toContain("md:justify-center"));
   });
 
   it("shows the label tooltip on hover when collapsed", () => {
     render(<SidebarNav items={items} collapsed={true} onItemClick={onItemClick} />);
-    const link = screen.getAllByRole("menuitem")[0];
+    const link = screen.getAllByRole("link")[0];
     // Radix Tooltip opens on pointer/focus interaction; the portal content
     // is not in the DOM until opened.
     expect(screen.queryByRole("tooltip", { name: "Dashboard" })).not.toBeInTheDocument();
@@ -126,7 +126,7 @@ describe("SidebarNav", () => {
   it("renders pinned items last, after section groups", () => {
     mockGetInjected([]);
     render(<SidebarNav items={allSectionItems} collapsed={false} onItemClick={onItemClick} />);
-    const links = screen.getAllByRole("menuitem");
+    const links = screen.getAllByRole("link");
     expect(links[links.length - 1].textContent).toContain("Settings");
     // Pinned item is separated by a divider, not inside a labeled group.
     expect(screen.queryByText("System")).not.toBeInTheDocument();
@@ -244,7 +244,7 @@ describe("SidebarNav", () => {
     mockGetInjected([]);
     render(<SidebarNav items={allSectionItems} collapsed={true} onItemClick={onItemClick} />);
     expect(screen.queryByRole("button", { name: "Leadership" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("menuitem").length).toBe(allSectionItems.length);
+    expect(screen.getAllByRole("link").length).toBe(allSectionItems.length);
   });
 
   it("wraps unsectioned plugin items in a Plugins section only when injected", () => {

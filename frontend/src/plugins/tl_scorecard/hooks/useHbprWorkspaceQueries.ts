@@ -249,6 +249,7 @@ export function useHbprWorkspaceQueries({
   const overview = useQuery({
     queryKey: ["tl-scorecard", "hbpr-overview", year],
     queryFn: async () => (await tlScorecardService.getHbprOverview(year)).data,
+    meta: { silentForbidden: true },
   });
 
   // An out-of-scope `?leader=` id is dropped rather than trusted: the filters

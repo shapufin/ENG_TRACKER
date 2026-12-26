@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { createQueryClient } from "@/context/QueryContext";
 import { sharedMinutes } from "@/components/meetings/testMinutes";
 import type { SharedMinutes } from "@/types/meetingMinutes";
 import { beforeEach, describe, it, expect, vi } from "vitest";
@@ -24,6 +26,8 @@ if (!("ResizeObserver" in globalThis)) {
     disconnect() {}
   };
 }
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock("../services/tlScorecardService", () => ({
   tlScorecardService: {
@@ -209,11 +213,12 @@ const REVIEW: ReviewDelivery = {
 
 const ok = <T,>(data: T) => ({ data }) as never;
 
-const renderPage = (entry = "/hbpr") =>
+const renderPage = (
+  entry = "/hbpr",
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) =>
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <HbprWorkspacePage />
       </MemoryRouter>
@@ -339,10 +344,31 @@ describe("HbprWorkspacePage", () => {
     expect(screen.queryByText("Needs your attention")).not.toBeInTheDocument();
   });
 
+  it("points the selected tab at a panel that exists, in every view", async () => {
+    renderPage();
+    await screen.findByText("Needs your attention");
+    for (const name of [
+      "Overview",
+      "Line Managers",
+      "Records",
+      "Shared 1-on-1s",
+      "Partnership log",
+    ]) {
+      selectView(name);
+      const tab = screen.getByRole("tab", { name });
+      expect(tab).toHaveAttribute("aria-selected", "true");
+      const panel = screen.getByRole("tabpanel", { name });
+      expect(tab).toHaveAttribute("aria-controls", panel.id);
+    }
+  });
+
   it("shows no-access for a 403 instead of an empty workspace", async () => {
     svc.getHbprOverview.mockRejectedValue({ response: { status: 403 } });
-    renderPage();
+    renderPage("/hbpr", createQueryClient());
     expect(await screen.findByText("You do not have access to this")).toBeInTheDocument();
+    // A refusal is not an outage: nothing to retry and no error toast.
+    expect(screen.queryByRole("button", { name: /retry|try again/i })).not.toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("shows a retryable error for any other failure", async () => {

@@ -82,7 +82,7 @@ test.describe("HBPR-only user", () => {
     await settle(page);
 
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    await expect(nav.getByRole("menuitem", { name: "HBPR Workspace" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "HBPR Workspace" })).toBeVisible();
     // Every one of these is a dead link for an HBPR: the API refuses the
     // surface, so the route never registers or the guard bounces it. The
     // Dashboard item is also gone — an HBPR's home IS /hbpr, so the link
@@ -98,7 +98,7 @@ test.describe("HBPR-only user", () => {
       "Overtime",
       "Standby",
     ]) {
-      await expect(nav.getByRole("menuitem", { name: hidden }), hidden).toHaveCount(0);
+      await expect(nav.getByRole("link", { name: hidden }), hidden).toHaveCount(0);
     }
   });
 
@@ -578,7 +578,7 @@ test.describe("Plain employee", () => {
 
     await loginAsUser(page, E2E_CREDENTIALS.employeeC);
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    await expect(nav.getByRole("menuitem", { name: "HBPR Workspace" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "HBPR Workspace" })).toHaveCount(0);
 
     // The route is not registered for an ungranted user (only the self-service
     // `/my-records` is), so `/hbpr` falls through the catch-all to home rather

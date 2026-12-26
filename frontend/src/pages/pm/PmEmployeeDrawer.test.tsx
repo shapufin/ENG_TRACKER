@@ -263,6 +263,12 @@ describe("PmEmployeeDrawer", () => {
       </QueryClientProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: /Employee A/i }));
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Overview",
+      "Tickets",
+      "Leave",
+      "Skills",
+    ]);
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Leave" }), { button: 0 });
     expect((await screen.findAllByText(/20\/12\/2026/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/PRIVATE REASON|OTHER PERSON/)).not.toBeInTheDocument();

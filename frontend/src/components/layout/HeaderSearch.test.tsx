@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { LayoutDashboard, Clock } from "lucide-react";
 import { HeaderSearch } from "./HeaderSearch";
@@ -47,6 +47,29 @@ describe("HeaderSearch", () => {
     renderSearch();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz-no-match" } });
     expect(screen.getByText(/No pages found/)).toBeInTheDocument();
+  });
+
+  it("puts no popup semantics on the wrapper of the field", () => {
+    renderSearch();
+    const wrapper = screen.getByRole("searchbox").parentElement!;
+    for (const name of ["type", "aria-expanded", "aria-haspopup", "aria-controls"]) {
+      expect(wrapper).not.toHaveAttribute(name);
+    }
+  });
+
+  it("keeps the results open when the field is pressed again, and closes on a press elsewhere", async () => {
+    renderSearch();
+    const box = screen.getByRole("searchbox");
+    fireEvent.change(box, { target: { value: "over" } });
+    expect(screen.getByRole("dialog", { name: "Page search results" })).toBeInTheDocument();
+    // Radix starts to listen for outside presses one task after the popover opens.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    fireEvent.pointerDown(box);
+    fireEvent.click(box);
+    expect(screen.getByText("Overtime")).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+    expect(screen.queryByText("Overtime")).not.toBeInTheDocument();
   });
 
   it("clears and closes on Escape", () => {

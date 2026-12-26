@@ -21,7 +21,7 @@ describe("SidebarNavLink text contrast", () => {
         <SidebarNavLink {...base} isActive collapsed={false} />
       </MemoryRouter>
     );
-    const link = screen.getByRole("menuitem", { name: "Pending Approvals" });
+    const link = screen.getByRole("link", { name: "Pending Approvals" });
     expect(link.className).toContain("text-foreground");
     expect(link.className).not.toMatch(/(^|\s)text-primary(\s|$)/);
   });
@@ -32,7 +32,7 @@ describe("SidebarNavLink text contrast", () => {
         <SidebarNavLink {...base} isActive collapsed={false} />
       </MemoryRouter>
     );
-    const link = screen.getByRole("menuitem", { name: "Pending Approvals" });
+    const link = screen.getByRole("link", { name: "Pending Approvals" });
     expect(link.querySelector("svg")?.getAttribute("class")).toContain("text-primary");
   });
 
@@ -42,7 +42,7 @@ describe("SidebarNavLink text contrast", () => {
         <SidebarNavLink {...base} isActive={false} collapsed={false} />
       </MemoryRouter>
     );
-    expect(screen.getByRole("menuitem", { name: "Pending Approvals" }).className).toContain(
+    expect(screen.getByRole("link", { name: "Pending Approvals" }).className).toContain(
       "text-muted-foreground"
     );
   });

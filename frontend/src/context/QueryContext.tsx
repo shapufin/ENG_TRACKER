@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, QueryCache } from "@tanstack/react-qu
 import { toast } from "sonner";
 import {
   formatRateLimitMessage,
+  getErrorStatus,
   isMaintenanceError,
   isRateLimitError,
   RATE_LIMIT_TOAST_ID,
@@ -25,6 +26,9 @@ export const createQueryClient = () =>
         // Allow individual queries to opt out of the global toast via
         // `meta: { silentError: true }` in their useQuery options.
         if (query.meta?.silentError) return;
+        // `meta: { silentForbidden: true }`: the page shows its own no-access
+        // state, so a refusal is not an outage. Every other failure still toasts.
+        if (query.meta?.silentForbidden && getErrorStatus(error) === 403) return;
         // A closed platform is not a data error: the maintenance screen already
         // explains it, and one toast per failed query would bury the page.
         if (isMaintenanceError(error)) return;

@@ -9,6 +9,9 @@ const Popover = PopoverPrimitives.Root;
 
 const PopoverTrigger = PopoverPrimitives.Trigger;
 
+/** Places the content without popup semantics, e.g. around a search field. */
+const PopoverAnchor = PopoverPrimitives.Anchor;
+
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitives.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitives.Content>
@@ -36,4 +39,4 @@ const PopoverContent = React.forwardRef<
 ));
 PopoverContent.displayName = PopoverPrimitives.Content.displayName;
 
-export { Popover, PopoverTrigger, PopoverContent };
+export { Popover, PopoverAnchor, PopoverTrigger, PopoverContent };

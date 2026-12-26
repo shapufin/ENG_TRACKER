@@ -32,10 +32,7 @@ describe("AnalyticsSidebarItem (user sidebar)", () => {
         <AnalyticsSidebarItem />
       </MemoryRouter>
     );
-    expect(screen.getByRole("menuitem", { name: "Analytics" })).toHaveAttribute(
-      "href",
-      "/analytics"
-    );
+    expect(screen.getByRole("link", { name: "Analytics" })).toHaveAttribute("href", "/analytics");
   });
 
   it("shows the label tooltip on hover when collapsed", () => {
@@ -46,7 +43,7 @@ describe("AnalyticsSidebarItem (user sidebar)", () => {
         <AnalyticsSidebarItem />
       </MemoryRouter>
     );
-    const link = screen.getByRole("menuitem");
+    const link = screen.getByRole("link");
     // Collapsed: no inline label, link is centered.
     expect(link.className).toContain("md:justify-center");
     expect(screen.queryByRole("tooltip", { name: "Analytics" })).not.toBeInTheDocument();

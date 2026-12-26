@@ -18,7 +18,7 @@ describe("ControlRoomAdminSidebarItem", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole("menuitem", { name: "Control Room Access" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Control Room Access" })).toHaveAttribute(
       "href",
       "/admin/control-room/access"
     );
@@ -59,7 +59,7 @@ describe("ControlRoomAdminSidebarItem", () => {
       </MemoryRouter>
     );
 
-    const accessLink = screen.getByRole("menuitem", { name: "Control Room Access" });
+    const accessLink = screen.getByRole("link", { name: "Control Room Access" });
     expect(accessLink.className).toContain("text-foreground");
     expect(accessLink.className).not.toContain("bg-primary/10");
   });
@@ -73,7 +73,7 @@ describe("ControlRoomAdminSidebarItem", () => {
       </MemoryRouter>
     );
 
-    const accessLink = screen.getByRole("menuitem", { name: "Control Room Access" });
+    const accessLink = screen.getByRole("link", { name: "Control Room Access" });
     expect(accessLink.className).toContain("text-foreground");
     expect(accessLink.className).not.toMatch(/(^|\s)text-primary(\s|$)/);
     expect(accessLink.querySelector("svg")?.getAttribute("class")).toContain("text-primary");

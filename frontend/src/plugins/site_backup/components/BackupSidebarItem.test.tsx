@@ -23,7 +23,7 @@ describe("BackupSidebarItem", () => {
         <BackupSidebarItem />
       </MemoryRouter>
     );
-    expect(screen.getByRole("menuitem", { name: "Backup & Restore" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Backup & Restore" })).toHaveAttribute(
       "href",
       "/admin/backup-restore"
     );

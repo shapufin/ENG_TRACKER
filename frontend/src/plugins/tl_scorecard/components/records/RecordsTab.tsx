@@ -425,7 +425,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                         totalTrend={
                           dateFrom || dateTo || month || stateFilter !== "all"
                             ? `of ${rangeCount} total`
-                            : "across all records"
+                            : "in this category"
                         }
                       />
                     )}

@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import type { NavItem } from "./hooks/useVisibleNavItems";
 
 interface HeaderSearchProps {
@@ -12,6 +12,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const fieldRef = useRef<HTMLDivElement>(null);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -27,8 +28,8 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
 
   return (
     <Popover open={open && query.trim().length > 0} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <div className="relative w-full max-w-sm">
+      <PopoverAnchor asChild>
+        <div ref={fieldRef} className="relative w-full max-w-sm">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
           <input
             type="search"
@@ -53,11 +54,16 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
             className="border-border bg-muted/50 focus:border-border-focus focus:bg-card h-9 w-full rounded-full border pr-3 pl-9 text-sm outline-hidden transition-colors"
           />
         </div>
-      </PopoverTrigger>
+      </PopoverAnchor>
       <PopoverContent
         className="w-(--radix-popover-trigger-width) p-1"
         align="start"
+        aria-label="Page search results"
         onOpenAutoFocus={(e) => e.preventDefault()}
+        onInteractOutside={(e) => {
+          // The field is only the anchor, so Radix counts a press on it as outside.
+          if (fieldRef.current?.contains(e.target as Node)) e.preventDefault();
+        }}
       >
         {results.length === 0 ? (
           <p className="text-muted-foreground px-2 py-2 text-sm">

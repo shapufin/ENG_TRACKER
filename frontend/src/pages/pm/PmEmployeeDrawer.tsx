@@ -226,8 +226,8 @@ export function PmEmployeeDrawer({
           >
             <TabsList className="w-full">
               <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="leave">Leave</TabsTrigger>
               <TabsTrigger value="tickets">Tickets</TabsTrigger>
+              <TabsTrigger value="leave">Leave</TabsTrigger>
               <TabsTrigger value="skills">Skills</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="space-y-4 pt-3">

@@ -36,7 +36,7 @@ off-direction — including anything copied from the AdminGUI mockup, which is a
 - **Neutrals (light)**: page `210 40% 96.1%`, muted/sunken `212 36% 94%`,
   accent `214 32% 93%`, border `214 32% 81%` (contrast floor 1.6:1, darker than
   the mockup's slate-200), control edge `215 22% 72%` (2:1), line-subtle
-  `214 32% 91%`, muted text `220 10% 36%` (no slate-400 captions). Light tone
+  `214 32% 91%`, muted text `220 10% 34%` (4.5:1 on a card even at `/80`; no slate-400 captions). Light tone
   surfaces/borders are opaque 50/200 pairs.
 - **Shadows**: `--shadow-card` one hairline layer; `--shadow-pop`/`--shadow-lift`
   soft slate. **Tooltip**: `--tooltip*` ink surface; `.bg-tooltip` remaps the

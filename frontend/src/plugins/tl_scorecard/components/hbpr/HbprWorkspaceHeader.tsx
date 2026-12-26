@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toneSurfaceClass, type Tone } from "@/components/ui/tone";
 import { LAYOUT_ID } from "@/lib/motion";
 import type { HbprNeedsAttention } from "../../types/tlScorecard";
@@ -131,29 +131,30 @@ export const HbprWorkspaceHeader: React.FC<HbprWorkspaceHeaderProps> = ({
         </>
       }
     >
-      <div className="space-y-6">
+      <Tabs
+        value={view}
+        layoutId={LAYOUT_ID.hbprWorkspaceTabs}
+        onValueChange={(value) => onViewChange(value as HbprView)}
+        className="space-y-6"
+      >
         <ScrollFadeX className="max-w-full min-w-0">
-          <Tabs
-            value={view}
-            layoutId={LAYOUT_ID.hbprWorkspaceTabs}
-            onValueChange={(value) => onViewChange(value as HbprView)}
-          >
-            <TabsList ref={listRef} aria-label="HBPR workspace sections">
-              {VIEWS.map((v) => (
-                <TabsTrigger
-                  key={v.value}
-                  value={v.value}
-                  density="compact"
-                  className="data-[state=active]:border-primary min-h-11 border-b-2 border-transparent sm:min-h-9"
-                >
-                  {v.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+          <TabsList ref={listRef} aria-label="HBPR workspace sections">
+            {VIEWS.map((v) => (
+              <TabsTrigger
+                key={v.value}
+                value={v.value}
+                density="compact"
+                className="data-[state=active]:border-primary min-h-11 border-b-2 border-transparent sm:min-h-9"
+              >
+                {v.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </ScrollFadeX>
-        {children}
-      </div>
+        <TabsContent value={view} className="mt-0 space-y-6">
+          {children}
+        </TabsContent>
+      </Tabs>
     </PageShell>
   );
 };

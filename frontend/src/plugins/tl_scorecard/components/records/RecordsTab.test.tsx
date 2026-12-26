@@ -239,6 +239,12 @@ describe("RecordsTab URL state", () => {
     expect(await screen.findByRole("tab", { name: /^meetingss*1$/i })).toBeInTheDocument();
   });
 
+  it("says the unfiltered total is of the open category, not of all records", async () => {
+    renderTab();
+    expect(await screen.findByText("in this category")).toBeInTheDocument();
+    expect(screen.queryByText("across all records")).not.toBeInTheDocument();
+  });
+
   it("narrows by month", async () => {
     renderTab("?tab=records&month=2025-01-01");
     expect(await screen.findByText("No match")).toBeInTheDocument();
