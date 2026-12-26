@@ -35,7 +35,10 @@ const NextMeetingCell: React.FC<{ leader: HbprLeaderRow }> = ({ leader }) => {
       <span className="whitespace-nowrap">{formatDate(leader.next_due_on)}</span>
       {slot && (
         <span className="flex flex-wrap items-center gap-1 text-xs font-normal">
-          <span className="text-muted-foreground">{slot.label}</span>
+          {/* "Next meeting" is the column header; repeating it here adds nothing. */}
+          {slot.label !== "Next meeting" && (
+            <span className="text-muted-foreground">{slot.label}</span>
+          )}
           <Badge variant={slot.tone}>{slot.chip}</Badge>
         </span>
       )}

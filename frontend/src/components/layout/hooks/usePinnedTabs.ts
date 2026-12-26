@@ -4,6 +4,7 @@ import type { NavItem } from "./useVisibleNavItems";
 /** First four visible entries win, so a leader gets Approvals and an employee gets Standby. */
 export const DEFAULT_PINNED_ORDER = [
   "/dashboard",
+  "/pm/line-managers",
   "/team/approvals",
   "/overtime",
   "/standby",
