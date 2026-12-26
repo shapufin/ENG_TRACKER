@@ -18,9 +18,17 @@ vi.mock("@/hooks/useLogout", () => ({ useLogout: () => vi.fn() }));
 vi.mock("@/hooks/useSiteBranding", () => ({
   useSiteBranding: () => ({ data: { site_name: "Admin Panel" } }),
 }));
-vi.mock("./AdminSidebar", () => ({
-  AdminSidebar: () => <div data-testid="admin-sidebar" />,
-}));
+// Its link never calls onCloseMobile, like the plugin links injected through PluginSlot.
+vi.mock("./AdminSidebar", async () => {
+  const { Link } = await import("react-router-dom");
+  return {
+    AdminSidebar: () => (
+      <div data-testid="admin-sidebar">
+        <Link to="/admin/audit-logs">Plugin link</Link>
+      </div>
+    ),
+  };
+});
 vi.mock("./MobileOverlay", () => ({
   MobileOverlay: () => <div data-testid="mobile-overlay" />,
 }));
@@ -196,5 +204,22 @@ describe("AdminShell command palette", () => {
     await screen.findByRole("combobox");
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("combobox")).not.toBeInTheDocument());
+  });
+});
+
+describe("AdminShell phone drawer", () => {
+  it("closes after a sidebar link that never asks it to", () => {
+    vi.mocked(usePermissions).mockReturnValue({ ...basePerms, isAdmin: true });
+    renderShell("/admin/dashboard");
+    const menu = screen.getByRole("button", { name: "Open menu" });
+    fireEvent.click(menu);
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(screen.getByRole("link", { name: "Plugin link" }));
+
+    expect(screen.getByRole("button", { name: "Open menu" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
   });
 });

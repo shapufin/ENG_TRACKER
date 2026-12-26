@@ -64,6 +64,13 @@ export const AppShell = React.memo(() => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Any navigation closes the phone drawer: links added by plugins never call onCloseMobile.
+  // `key` also changes when the current page is tapped again.
+  const [navKey, setNavKey] = useState(location.key);
+  if (navKey !== location.key) {
+    setNavKey(location.key);
+    setMobileOpen(false);
+  }
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
