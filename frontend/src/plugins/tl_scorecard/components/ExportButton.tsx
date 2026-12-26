@@ -20,6 +20,8 @@ interface ExportButtonProps {
   leaderId?: number;
   /** ISO date inside the month to export; defaults to the current month. */
   month?: string;
+  /** Reporting year for full-year exports, independent of monthly exports. */
+  year?: number;
   /** Icon-only toolbar rendering (same menu, same errors). */
   iconOnly?: boolean;
   /** Button label; defaults to "Export Summary". */
@@ -37,6 +39,7 @@ const EXPORT_OPTIONS: { format: SummaryFileFormat; scope: SummaryScope; label: s
 export const ExportButton: React.FC<ExportButtonProps> = ({
   leaderId,
   month,
+  year,
   iconOnly,
   label = "Export Summary",
 }) => {
@@ -47,17 +50,23 @@ export const ExportButton: React.FC<ExportButtonProps> = ({
     setIsExporting(true);
     setError(null);
     try {
+      const exportMonth = scope === "year" && year !== undefined ? `${year}-01-01` : month;
       if (fileFormat === "pdf") {
         const { blob, filename } = await exportService.renderPdf("tl_scorecard.report", {
-          month,
+          month: exportMonth,
           leader_id: leaderId,
           scope,
         });
         downloadBlobResponse(blob, filename);
         return;
       }
-      const response = await tlScorecardService.exportSummary(month, leaderId, fileFormat, scope);
-      const period = (month ?? new Date().toISOString()).slice(0, 7);
+      const response = await tlScorecardService.exportSummary(
+        exportMonth,
+        leaderId,
+        fileFormat,
+        scope
+      );
+      const period = (exportMonth ?? new Date().toISOString()).slice(0, 7);
       // A year export names the calendar year, not the month it was opened on.
       const fallback =
         scope === "year"

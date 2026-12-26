@@ -244,7 +244,7 @@ export function PmTeamLeaveTimeline({
                         }
                       }}
                       aria-pressed={selectedId === row.id}
-                      aria-label={`${row.user_name}, ${row.is_line_manager ? "Line Manager" : "employee"}, ${status}, ${formatShortDateRange(row.start_date, row.end_date)}, ${formatLeaveTypeLabel(row.request_type)}${segment.continuesBefore ? ", continues from previous month" : ""}${segment.continuesAfter ? ", continues next month" : ""}`}
+                      aria-label={`${row.user_name}, ${row.is_line_manager ? "Line Manager" : "employee"}, ${status}, ${formatShortDateRange(row.start_date, row.end_date)}, ${formatLeaveTypeLabel(row.request_type)}${row.days_in_window == null ? "" : `, ${row.days_in_window} business ${row.days_in_window === 1 ? "day" : "days"} in this month`}${segment.continuesBefore ? ", continues from previous month" : ""}${segment.continuesAfter ? ", continues next month" : ""}`}
                       title={`${status === "pending" ? "Pending" : "Approved"} · ${formatShortDateRange(row.start_date, row.end_date)}`}
                       className={`focus-visible:ring-primary h-6 border focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none ${segment.continuesBefore ? "rounded-l-none" : "rounded-l-md"} ${segment.continuesAfter ? "rounded-r-none" : "rounded-r-md"} ${selectedId === row.id ? "ring-primary ring-2 ring-offset-1" : ""} ${eventTone(row.is_line_manager, status === "pending")}`}
                       style={{

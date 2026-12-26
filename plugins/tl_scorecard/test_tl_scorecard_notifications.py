@@ -90,6 +90,7 @@ class ScorecardNotificationTests(TestCase):
     def test_approval_tells_the_owning_tl(self):
         pip = self._fire(self._pip)
         pip.status = 'active'
+        pip.approved_at = timezone.now()
         self._fire(pip.save)
         self.assertEqual(self._titles(self.tl), ['Improvement plan approved'])
 
@@ -102,11 +103,34 @@ class ScorecardNotificationTests(TestCase):
     def test_closing_an_active_pip_tells_the_hbpr(self):
         pip = self._fire(self._pip)
         pip.status = 'active'
+        pip.approved_at = timezone.now()
         self._fire(pip.save)
         Notification.objects.all().delete()
         pip.status = 'completed'
         self._fire(pip.save)
         self.assertEqual(self._titles(self.hbpr), ['Improvement plan closed'])
+
+    def test_legacy_active_approval_and_return_use_decision_notifications(self):
+        for outcome in ('approved', 'returned'):
+            with self.subTest(outcome=outcome):
+                pip = self._pip()
+                PIPRecord.objects.filter(pk=pip.pk).update(status='active')
+                pip = PIPRecord.objects.get(pk=pip.pk)
+                Notification.objects.all().delete()
+                if outcome == 'approved':
+                    pip.approved_at = timezone.now()
+                else:
+                    pip.status = 'cancelled'
+                self._fire(pip.save)
+                self.assertEqual(self._titles(self.tl), [f'Improvement plan {outcome}'])
+                self.assertNotIn('Improvement plan closed', self._titles(self.hbpr))
+
+    def test_unapproved_status_change_does_not_send_approval(self):
+        pip = self._fire(self._pip)
+        Notification.objects.all().delete()
+        pip.status = 'active'
+        self._fire(pip.save)
+        self.assertEqual(self._titles(self.tl), [])
 
     def test_unrelated_edit_does_not_renotify(self):
         pip = self._fire(self._pip)
@@ -249,6 +273,7 @@ class ScorecardNotificationTests(TestCase):
     def test_approving_a_pip_also_tells_the_employee(self):
         pip = self._fire(self._pip)
         pip.status = 'active'
+        pip.approved_at = timezone.now()
         self._fire(pip.save)
         self.assertEqual(self._titles(self.emp), ['New item in your records'])
 

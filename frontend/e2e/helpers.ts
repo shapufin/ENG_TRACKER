@@ -90,8 +90,11 @@ export async function loginAsUser(
     (id) => sessionStorage.setItem(`mfa_prompt_dismissed:${id}`, "true"),
     user.id
   );
-  const remind = page.getByRole("button", { name: "Remind me later" });
-  if (await remind.isVisible()) await remind.click();
+  // Close an already-mounted dialog via its Escape handler. The snooze above
+  // can unmount it during a render, so clicking its button can race removal.
+  const prompt = page.getByRole("dialog", { name: "Two-factor authentication is required" });
+  if (await prompt.isVisible()) await page.keyboard.press("Escape");
+  await prompt.waitFor({ state: "hidden" });
   return user;
 }
 

@@ -2,6 +2,7 @@
 
 from django.db import transaction
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -129,8 +130,8 @@ class PIPRecordViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermission
 
     def _close(self, request, outcome, require_note):
         pip = self.get_object()
-        if pip.status != 'active':
-            return Response({'error': 'Only an active PIP can be closed.'}, status=status.HTTP_409_CONFLICT)
+        if pip.status != 'active' or pip.approved_at is None:
+            return Response({'error': 'Only an approved active PIP can be closed.'}, status=status.HTTP_409_CONFLICT)
         note = (request.data.get('status_note') or '').strip()
         if require_note and not note:
             raise ValidationError({'status_note': 'A reason is required.'})
@@ -178,26 +179,35 @@ class PromotionFlagViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermis
                 raise ValidationError({'employee': 'You can only nominate your own team members.'})
         serializer.save(nominated_by=self.request.user)
 
+    @transaction.atomic
     def perform_update(self, serializer):
+        flag = get_object_or_404(PromotionFlag.objects.select_for_update(), pk=serializer.instance.pk)
+        serializer.instance = flag
+        if flag.status != 'nominated':
+            for field in ('employee', 'nominated_on'):
+                if field in serializer.validated_data and serializer.validated_data[field] != getattr(flag, field):
+                    raise ValidationError({field: 'A decided nomination cannot change employee or date.'})
         employee = serializer.validated_data.get('employee')
         if employee and not is_staff_user(self.request.user):
             if employee.id not in scoreable_member_ids(self.request.user):
                 raise ValidationError({'employee': 'You can only nominate your own team members.'})
         serializer.save()
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
+        instance = get_object_or_404(PromotionFlag.objects.select_for_update(), pk=self.get_object().pk)
         if instance.status != 'nominated':
             return Response({'error': 'A decided promotion flag cannot be deleted.'}, status=status.HTTP_409_CONFLICT)
         self.perform_destroy(instance)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def decide(self, request, pk=None):
         # HBPR is read-only: it never decides a promotion nomination.
         if not is_staff_user(request.user):
             raise PermissionDenied('Only staff/HR can approve a promotion.')
-        flag = self.get_object()
+        flag = get_object_or_404(PromotionFlag.objects.select_for_update(), pk=self.get_object().pk)
         if request.user.id in (flag.employee_id, flag.nominated_by_id):
             raise PermissionDenied('You cannot decide a nomination you are part of.')
         if flag.status != 'nominated':

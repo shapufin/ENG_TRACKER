@@ -265,7 +265,11 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
       return { label: "Awaiting decision", tone: "warning", icon: Clock };
     },
     actions: (r, v) => {
-      const own = canManage(v, r.nominated_by) ? (["edit", "delete"] as RecordActionId[]) : [];
+      const own: RecordActionId[] = canManage(v, r.nominated_by)
+        ? r.status === "nominated"
+          ? ["edit", "delete"]
+          : ["edit"]
+        : [];
       const decide =
         v.canReview && !owns(v, r.nominated_by) && r.status === "nominated"
           ? (["promote", "decline"] as RecordActionId[])
@@ -285,15 +289,20 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     person: (r) => name(r.employee_name),
     focus: (r) => r.status_note || r.notes || null,
     typeChip: () => "PIP",
-    state: (r) => PIP_STATES[r.status],
+    state: (r) => PIP_STATES[r.status === "active" && !r.approved_at ? "draft" : r.status],
     actions: (r, v) => {
       const manage = canManage(v, r.tl);
       const review =
-        v.canReview && !owns(v, r.tl) && r.status === "draft"
+        v.canReview &&
+        !owns(v, r.tl) &&
+        !r.approved_at &&
+        (r.status === "draft" || r.status === "active")
           ? (["approve", "reject"] as RecordActionId[])
           : [];
       const close =
-        manage && r.status === "active" ? (["complete", "cancel"] as RecordActionId[]) : [];
+        manage && r.status === "active" && !!r.approved_at
+          ? (["complete", "cancel"] as RecordActionId[])
+          : [];
       return [...review, ...close, ...(manage ? (["edit", "delete"] as RecordActionId[]) : [])];
     },
   }),

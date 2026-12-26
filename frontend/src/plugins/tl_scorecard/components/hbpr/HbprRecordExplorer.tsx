@@ -5,6 +5,14 @@ import { SearchField } from "@/components/ui/SearchField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/DataTable";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { FilterToolbar } from "@/components/ui/FilterToolbar";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -97,6 +105,15 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
       setDraftQ(null);
     }, 300);
   };
+  const resetFilters = () => {
+    clearTimeout(timer.current);
+    setDraftQ(null);
+    onReset();
+  };
+  const [openKey, setOpenKey] = React.useState<string | null>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const open = isLoading || isError ? undefined : rows.find((row) => row.key === openKey);
+  const isMeetings = filters.resource === "meetings";
   const statuses = HBPR_RECORD_STATUSES[filters.resource];
   const hasFilters =
     filters.leader !== null || filters.status !== "" || filters.period !== "" || filters.q !== "";
@@ -192,8 +209,36 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
           <span className="text-muted-foreground text-xs">{row.original.owner_name}</span>
         ),
       },
+      ...(isMeetings
+        ? [
+            {
+              id: "actions",
+              header: "Actions",
+              enableHiding: false,
+              enableSorting: false,
+              cell: ({ row }: { row: { original: HbprRecordRow } }) => {
+                const meeting = row.original;
+                if (!meeting.publishedSummary) return null;
+                return (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 sm:min-h-9"
+                    aria-label={`View ${meeting.subject} summary on ${formatDate(meeting.date)}`}
+                    onClick={(event) => {
+                      triggerRef.current = event.currentTarget;
+                      setOpenKey(meeting.key);
+                    }}
+                  >
+                    View
+                  </Button>
+                );
+              },
+            },
+          ]
+        : []),
     ],
-    []
+    [isMeetings]
   );
 
   return (
@@ -263,9 +308,10 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
               status={filters.status}
               period={filters.period}
               q={filters.q}
+              disabled={draftQ !== null || isLoading || isError}
             />
             {hasFilters && (
-              <Button variant="ghost" size="control-sm" onClick={onReset}>
+              <Button variant="ghost" size="control-sm" onClick={resetFilters}>
                 <FilterX className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 Clear filters
               </Button>
@@ -387,7 +433,7 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
                 }
                 emptyStateAction={
                   hasFilters ? (
-                    <Button variant="outline" size="sm" onClick={onReset}>
+                    <Button variant="outline" size="sm" onClick={resetFilters}>
                       <FilterX className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                       Clear filters
                     </Button>
@@ -429,6 +475,30 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
           )}
         </div>
       </div>
+      {open?.publishedSummary && (
+        <Dialog open onOpenChange={(next) => !next && setOpenKey(null)}>
+          <DialogContent
+            size="lg"
+            onCloseAutoFocus={(event) => {
+              if (!triggerRef.current?.isConnected) return;
+              event.preventDefault();
+              triggerRef.current.focus();
+              triggerRef.current = null;
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{open.subject}</DialogTitle>
+              <DialogDescription>
+                {hbprRecordState(open.resource, open.status).label} · {formatDate(open.date)} ·{" "}
+                {open.owner_name}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              <p className="text-sm break-words whitespace-pre-wrap">{open.publishedSummary}</p>
+            </DialogBody>
+          </DialogContent>
+        </Dialog>
+      )}
     </section>
   );
 };

@@ -41,6 +41,14 @@ def _absence_status(qs, value):
     raise ValidationError({'status': 'status must be "open" or "addressed".'})
 
 
+def _pip_status(qs, value):
+    if value == 'draft':
+        return qs.filter(status__in=('draft', 'active'), approved_at__isnull=True)
+    if value == 'active':
+        return qs.filter(status='active', approved_at__isnull=False)
+    return qs.filter(status=value)
+
+
 @dataclass(frozen=True)
 class RecordSpec:
     viewset: type
@@ -64,7 +72,7 @@ RECORD_SPECS = {
     ),
     'reviews': RecordSpec(ReviewDeliveryViewSet, 'leader', 'delivered_on'),
     'pips': RecordSpec(
-        PIPRecordViewSet, 'tl', 'start_date', _equals('status'),
+        PIPRecordViewSet, 'tl', 'start_date', _pip_status,
         ('draft', 'active', 'completed', 'cancelled'),
     ),
     'promotions': RecordSpec(
@@ -148,7 +156,12 @@ def records_csv(request, *, kind, leader=None, status=None, period=None):
         })
     serializer = view.get_serializer(qs, many=True)
     stamp = timezone.now().strftime('%Y%m%d')
-    return f'hbpr-{kind}-records-{stamp}.csv', build_records_csv(serializer.data)
+    rows = serializer.data
+    if kind == 'pips':
+        for row in rows:
+            if row['status'] == 'active' and row['approved_at'] is None:
+                row['status'] = 'draft'
+    return f'hbpr-{kind}-records-{stamp}.csv', build_records_csv(rows)
 
 
 def records_page(request, *, kind, leader=None, status=None, period=None, limit=25, offset=0):

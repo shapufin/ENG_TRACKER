@@ -233,7 +233,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   vi.mocked(tlScorecardService.getMeetingReaders).mockResolvedValue({
-    data: { project_manager: { name: "Piro", shared_at: null }, hbpr: null },
+    data: { project_manager: { id: 9, name: "Piro", shared_at: null }, hbpr: null },
   } as never);
   vi.mocked(tlScorecardService.listMeetingPlans).mockResolvedValue({ data: [] } as never);
 });

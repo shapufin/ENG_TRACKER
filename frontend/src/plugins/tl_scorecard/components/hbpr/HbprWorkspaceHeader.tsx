@@ -125,7 +125,7 @@ export const HbprWorkspaceHeader: React.FC<HbprWorkspaceHeaderProps> = ({
               <span className="text-muted-foreground block text-xs">
                 Export{exportLeaderName ? ` · ${exportLeaderName}` : ""}
               </span>
-              <ExportButton leaderId={exportLeaderId} />
+              <ExportButton leaderId={exportLeaderId} year={year} />
             </div>
           )}
         </>

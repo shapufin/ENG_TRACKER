@@ -224,12 +224,16 @@ export type MeetingShareRole = "project_manager" | "hbpr";
 
 /** `shared_at` is null until that person can read the meeting. */
 export interface MeetingReader {
+  id: number;
   name: string;
   shared_at: string | null;
 }
 
 /** Null means nobody could read the meeting in that role today. */
-export type MeetingReaders = Record<MeetingShareRole, MeetingReader | null>;
+export type MeetingReaders = Record<MeetingShareRole, MeetingReader | null> & {
+  active_grant_roles?: MeetingShareRole[];
+  sharing_blocked_reason?: string | null;
+};
 
 /** One 1-on-1 a Line Manager shared with the HBPR: the published minutes only. */
 export interface SharedOneOnOne {

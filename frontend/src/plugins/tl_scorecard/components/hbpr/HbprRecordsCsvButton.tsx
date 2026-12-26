@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { downloadBlobResponse } from "@/lib/download";
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import { errorMessage } from "../records/errorMessage";
 
@@ -11,6 +12,7 @@ interface HbprRecordsCsvButtonProps {
   status: string;
   period: string;
   q: string;
+  disabled?: boolean;
 }
 
 /**
@@ -24,6 +26,7 @@ export const HbprRecordsCsvButton: React.FC<HbprRecordsCsvButtonProps> = ({
   status,
   period,
   q,
+  disabled = false,
 }) => {
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -39,7 +42,7 @@ export const HbprRecordsCsvButton: React.FC<HbprRecordsCsvButtonProps> = ({
         ...(period && { period }),
         ...(q && { q }),
       });
-      const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+      const stamp = currentBusinessDateISO().replaceAll("-", "");
       downloadBlobResponse(response.data, `hbpr-${kind}-records-${stamp}.csv`);
     } catch (err) {
       setError(errorMessage(err, "Export failed"));
@@ -54,9 +57,9 @@ export const HbprRecordsCsvButton: React.FC<HbprRecordsCsvButtonProps> = ({
         variant="outline"
         size="control-icon-sm"
         onClick={handleExport}
-        disabled={isExporting}
-        aria-label="Export visible records (CSV)"
-        title="Export visible records (CSV)"
+        disabled={disabled || isExporting}
+        aria-label="Export matching records (CSV)"
+        title="Export matching records (CSV)"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
       </Button>

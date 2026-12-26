@@ -40,8 +40,9 @@ class MinutesDoorsBase(ActionItemBase):
 
     def _share_with(self, meeting, role, stop=False):
         door = 'stop-sharing' if stop else 'share-with'
+        reader = self.pm if role == 'project_manager' else self.hbpr
         self.assertEqual(
-            self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/{door}/', {'role': role}).status_code, 200)
+            self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/{door}/', {'role': role, 'expected_reader_id': reader.pk}).status_code, 200)
 
     # Each door answers {summary, minutes} of one meeting, or None when it does not show it.
     def _mine(self, user, meeting):

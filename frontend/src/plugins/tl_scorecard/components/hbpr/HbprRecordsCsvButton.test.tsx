@@ -19,7 +19,7 @@ describe("HbprRecordsCsvButton", () => {
     render(
       <HbprRecordsCsvButton kind="absences" leader={7} status="open" period="2026-10" q="flu" />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Export visible records (CSV)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export matching records (CSV)" }));
     await waitFor(() =>
       expect(tlScorecardService.downloadHbprRecordsCsv).toHaveBeenCalledWith({
         kind: "absences",
@@ -38,7 +38,7 @@ describe("HbprRecordsCsvButton", () => {
       new Error("Export failed")
     );
     render(<HbprRecordsCsvButton kind="meetings" leader={null} status="" period="" q="" />);
-    fireEvent.click(screen.getByRole("button", { name: "Export visible records (CSV)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export matching records (CSV)" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 });

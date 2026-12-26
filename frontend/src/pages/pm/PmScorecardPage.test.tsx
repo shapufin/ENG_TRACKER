@@ -291,7 +291,7 @@ describe("PmScorecardPage", () => {
     expect(screen.queryByText(/A 1-on-1 appears here/)).not.toBeInTheDocument();
   });
 
-  it("shows Not shared for an unshared Manager meeting and restores focus after closing the drawer", async () => {
+  it("shows No shared content for an unshared Manager meeting and restores focus after closing the drawer", async () => {
     vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
       count: 1,
       page: 1,
@@ -313,13 +313,28 @@ describe("PmScorecardPage", () => {
     renderPage("/pm/scorecard?tab=records");
     const [viewButton] = await screen.findAllByRole("button", { name: "View Manager meeting" });
     const row = viewButton.closest("tr")!;
-    expect(within(row).getByText("Not shared")).toBeInTheDocument();
+    expect(within(row).getByText("No shared content")).toBeInTheDocument();
     viewButton.focus();
     fireEvent.click(viewButton);
     const dialog = await screen.findByRole("dialog");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(viewButton).toHaveFocus();
+  });
+
+  it("hides previous governance actions during a record filter request", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockImplementation((params) =>
+      params?.search
+        ? new Promise(() => {})
+        : Promise.resolve({ count: 1, page: 1, page_size: 8, results: [restrictedRecord] })
+    );
+    renderPage("/pm/scorecard?tab=records");
+    const [view] = await screen.findAllByRole("button", { name: /^View /i });
+    fireEvent.change(screen.getByLabelText("Search governance records"), {
+      target: { value: "different records" },
+    });
+    await waitFor(() => expect(view).not.toBeInTheDocument());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("does not export while the visible search is waiting to apply", async () => {
@@ -461,6 +476,11 @@ describe("PmScorecardPage", () => {
     expect(card).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("button", { name: /records for / })).not.toBeInTheDocument();
     expect(screen.getByText("No Line Manager is over the queue limit.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /export filtered line managers csv \(0\)/i })
+    ).toBeDisabled();
+    fireEvent.click(card);
+    expect(screen.getByRole("button", { name: /export all line managers csv/i })).toBeEnabled();
   });
 
   it("does not present a failed queue lookup as healthy", async () => {
@@ -487,7 +507,7 @@ describe("PmScorecardPage", () => {
     expect(screen.queryByText(/Breached/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/SLA %/i)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Export overview CSV \(1\)/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Export all Line Managers CSV \(1\)/i }));
     expect(triggerCsvDownload).toHaveBeenCalledTimes(1);
     expect(vi.mocked(triggerCsvDownload).mock.calls[0][1]).toContain("Bledi Kola");
   });
@@ -944,7 +964,9 @@ describe("PmScorecardPage", () => {
     });
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /Export overview CSV \(2\)/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Export all Line Managers CSV \(2\)/i })
+    );
     const csv = vi.mocked(triggerCsvDownload).mock.calls[0][1];
     const lines = csv.split("\r\n");
     expect(lines[0]).toContain(

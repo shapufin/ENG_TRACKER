@@ -132,7 +132,7 @@ export const RecordDetailDialog: React.FC<RecordDetailDialogProps> = ({
             </div>
           )}
           {config.key === "meetings" &&
-            (record as Meeting).meeting_type === "one_on_one" &&
+            (record as Meeting).meeting_type !== "tl_sync" &&
             (record as Meeting).organizer === viewer.userId && (
               <MeetingSharing meeting={record as Meeting} />
             )}

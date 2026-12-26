@@ -86,15 +86,17 @@ def _on_pip_saved(sender, instance, created, **kwargs):
     from . import notification_types as types
     if _skip(instance, kwargs):
         return
-    old = _old(instance).get('status')
+    old_fields = _old(instance)
+    old = old_fields.get('status')
+    was_pending = old in ('draft', 'active') and old_fields.get('approved_at') is None
     if created and instance.status == 'draft':
         _notify(types.PipAwaitingApproval, instance=instance)
-    elif old == 'draft' and instance.status in ('active', 'cancelled'):
-        outcome = 'approved' if instance.status == 'active' else 'returned'
+    elif was_pending and (instance.approved_at is not None or instance.status == 'cancelled'):
+        outcome = 'approved' if instance.approved_at is not None else 'returned'
         _notify(types.PipDecided, instance=instance, outcome=outcome)
-        if instance.status == 'active':
+        if outcome == 'approved':
             _notify(types.PipStarted, instance=instance)
-    elif old == 'active' and instance.status in ('completed', 'cancelled'):
+    elif old == 'active' and old_fields.get('approved_at') is not None and instance.status in ('completed', 'cancelled'):
         _notify(types.PipClosed, instance=instance)
 
 

@@ -517,7 +517,9 @@ describe("RecordsTab state actions", () => {
   });
 
   it("completes and cancels an active PIP", async () => {
-    svc.listPIPRecords.mockResolvedValue([{ ...PIP, status: "active" }]);
+    svc.listPIPRecords.mockResolvedValue([
+      { ...PIP, status: "active", approved_at: "2026-09-07T10:00:00Z" },
+    ]);
     renderTab("?tab=records&kind=pips");
     await screen.findByText("Active");
     openAction("PIP for Jane", "Complete");
@@ -529,6 +531,15 @@ describe("RecordsTab state actions", () => {
     fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Resigned" } });
     fireEvent.click(submit);
     await waitFor(() => expect(svc.cancelPIPRecord).toHaveBeenCalledWith(6, "Resigned"));
+  });
+
+  it("shows an unapproved legacy active PIP as pending for review", async () => {
+    perms.value = { isTeamLeader: false, isAdmin: true, isSuperuser: false };
+    svc.listPIPRecords.mockResolvedValue([{ ...PIP, tl: 9, status: "active" }]);
+    renderTab("?tab=records&kind=pips");
+    await screen.findByText("Pending approval");
+    openAction("PIP for Jane", "Approve");
+    await waitFor(() => expect(svc.approvePIPRecord).toHaveBeenCalledWith(6));
   });
 
   it.each([

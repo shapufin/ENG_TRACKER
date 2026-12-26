@@ -1,4 +1,5 @@
 """A colleague on a shared calendar learns that someone is on leave, never why or which kind."""
+from datetime import date
 from uuid import uuid4
 
 from django.contrib.auth.models import User
@@ -8,7 +9,6 @@ from apps.dashboard.models.calendar import CalendarWorkspace
 from apps.leave_management.models import LeaveRequest
 from apps.permissions.services.role_service import assign_role
 from apps.users.models import Team
-from core.utils.timezone_local import business_today
 
 LEAVE = '/api/leave-management/requests/'
 
@@ -31,7 +31,7 @@ class PeerLeavePrivacyTests(APITestCase):
             name='PL WS', code=f'ws-{uuid4().hex[:8]}', team=team, is_public=True,
         )
         cls.query = f'?workspace_ids={ws.id}&calendar=true&ignore_date_filter=true'
-        day = business_today()
+        day = date(2026, 2, 10)
         cls.leave = LeaveRequest.objects.create(
             user=cls.owner, request_type='sick', start_date=day, end_date=day, reason='migraine',
         )

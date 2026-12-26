@@ -117,7 +117,7 @@ What a type is: `meeting_types.py`. Rules live in `meeting_live.py`, `meeting_ac
 Every write is one transaction with the meeting locked first, then its items.
 
 - **Revision:** a save sends the `revision` it last read; a stale one answers 409 `{detail, current}` and saves nothing.
-- **Closed year** (of `occurred_on`): nothing can be saved, shared, added or closed; an open item stays editable.
+- **Closed year** (of `occurred_on`): meeting edits and new sharing are blocked. Organizers can still revoke a hand share, including a suspended grant. An open item stays editable.
 - **One per day** from version 1: one 1-on-1 per LM, employee and day; one squad meeting per LM, team and day.
   A second start opens the first.
 - **`start-options/`** gives the dialogs the squads an LM leads or belongs to (never `user.teams`: memberships only) and
@@ -143,6 +143,7 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
 - **Never return `published_minutes`**: it holds the escalations. Every page, copy and PDF uses
   `shared_view(meeting, audience)`: the shared copy in words, so the browser has no labels and never builds
   minutes from live text. Doors answer it as `minutes` beside the text; null for an old row.
+- A hand share confirms the displayed recipient. If the pairing changes, the organizer must review the updated recipient before sharing again.
 - **Nothing reaches the PM by itself:** the note waits for "Send note", the minutes for "Share with Project Manager".
 
 | Reader | Page | Version |
@@ -155,6 +156,8 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
 - **PDF:** kind `tl_scorecard.meeting`, route `meeting-minutes` (item 101). `minutes_audience()` applies the rules of the
   table again when the data is read; everybody else, staff included, gets 403. No PDF for an old row.
 - **Copy:** formatted text with a plain version, only from the author's menu. No `.md`, `.txt` or `.docx`.
+
+HBPRs can open the full published summary of a squad or Manager meeting for an assigned Line Manager from **HBPR Records → Meetings → View**. Hand-shared 1-on-1s are in their own tab.
 
 ## Action items and discarding
 

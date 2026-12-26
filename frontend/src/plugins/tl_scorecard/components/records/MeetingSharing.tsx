@@ -40,8 +40,8 @@ export const MeetingSharing: React.FC<{
   });
   const update = (data: MeetingReaders) => queryClient.setQueryData(queryKey, data);
   const share = useMutation({
-    mutationFn: async (role: MeetingShareRole) =>
-      (await tlScorecardService.shareMeetingWith(meeting.id, role)).data,
+    mutationFn: async ({ role, id }: { role: MeetingShareRole; id: number }) =>
+      (await tlScorecardService.shareMeetingWith(meeting.id, role, id)).data,
     onSuccess: (data) => {
       update(data);
       toast.success(heldWith === "squad" ? "Squad minutes shared" : "1-on-1 shared");
@@ -98,11 +98,16 @@ export const MeetingSharing: React.FC<{
           roles.map(({ role, label }) => {
             const reader = readers.data[role];
             const statusId = `${idPrefix}-${role}`;
-            const blocked = !meeting.shared_at
-              ? `Give the minutes to the ${heldWith} first.`
-              : !reader
-                ? "Nobody can receive it in this role today."
-                : null;
+            const hasGrant = Boolean(
+              reader?.shared_at || readers.data.active_grant_roles?.includes(role)
+            );
+            const blocked =
+              readers.data.sharing_blocked_reason ??
+              (!meeting.shared_at
+                ? `Give the minutes to the ${heldWith} first.`
+                : !reader
+                  ? "Nobody can receive it in this role today."
+                  : null);
             const noteId =
               role === "project_manager" && !hasPmNote && !blocked && meeting.pm_note?.trim()
                 ? `${statusId}-note`
@@ -114,7 +119,9 @@ export const MeetingSharing: React.FC<{
                   <p id={statusId} className="text-muted-foreground text-xs break-words">
                     {reader?.shared_at
                       ? `${reader.name} can read it, shared ${formatDateDDMMYYYY(reader.shared_at)}.`
-                      : (blocked ?? `${reader?.name} cannot read it yet.`)}
+                      : hasGrant
+                        ? "Sharing is suspended. You can stop this grant."
+                        : (blocked ?? `${reader?.name} cannot read it yet.`)}
                   </p>
                   {noteId && (
                     <p id={noteId} className="text-muted-foreground text-xs">
@@ -122,7 +129,7 @@ export const MeetingSharing: React.FC<{
                     </p>
                   )}
                 </div>
-                {reader?.shared_at ? (
+                {hasGrant ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -132,7 +139,7 @@ export const MeetingSharing: React.FC<{
                     onClick={(event) => {
                       focusAfterRef.current = event.currentTarget;
                       stop.reset();
-                      setStopping({ role, name: reader.name });
+                      setStopping({ role, name: reader?.shared_at ? reader.name : label });
                     }}
                   >
                     Stop sharing
@@ -142,9 +149,9 @@ export const MeetingSharing: React.FC<{
                     type="button"
                     size="sm"
                     className="min-h-11 sm:min-h-9"
-                    disabled={Boolean(blocked) || share.isPending}
+                    disabled={Boolean(blocked) || share.isPending || readers.isFetching}
                     aria-describedby={noteId ? `${statusId} ${noteId}` : statusId}
-                    onClick={() => share.mutate(role)}
+                    onClick={() => reader && share.mutate({ role, id: reader.id })}
                   >
                     Share with {label}
                   </Button>
@@ -163,7 +170,7 @@ export const MeetingSharing: React.FC<{
           open
           onOpenChange={(open) => !open && setStopping(null)}
           title={`Stop sharing with ${stopping.name}?`}
-          description={`This ${noun} leaves their lists and exports at once. Files already downloaded and alerts already sent cannot be recalled. The ${heldWith} keeps the minutes.`}
+          description={`Their access to these minutes ends immediately. A separate Project Manager note may still be available. Files already downloaded and alerts already sent cannot be recalled. The ${heldWith} keeps the minutes.`}
           variant="destructive"
           confirmLabel="Stop sharing"
           isConfirming={stop.isPending}
