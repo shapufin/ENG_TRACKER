@@ -587,6 +587,7 @@ class NoCadenceAssignmentTests(ActionsBase):
             services_hbpr.cadence_banner(self.tl, self.tl)
 
     def test_line_manager_sets_it_later(self):
+        HbprAlbanianTlAssignment.objects.filter(albanian_tl=self.tl).update(effective_from=business_today())
         resp = self.post(self.tl, {'cadence': 'weekly', 'cadence_day_of_week': 2})
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['assignment']['cadence'], 'weekly')

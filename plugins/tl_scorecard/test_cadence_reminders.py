@@ -10,9 +10,12 @@ from django.utils import timezone
 from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
+from apps.users.services.hbpr_assignments import cadence_status
+from apps.users.services.hbpr_scope import get_hbpr_scope
+from core.utils.clock_testing import pin_clock
 from plugins.notifications.models import Notification
 
-from . import signals
+from . import services_hbpr, signals
 from .models import EPRCycle, EPRStageRecord, HbprGovernanceEvidence
 from .reminders import process_cadence_reminders
 from .testing import make_user as _make_user
@@ -57,6 +60,45 @@ class CancelledWordingTests(_Base):
         # Generic copy: the reason never rides in a push or lock-screen preview.
         message = Notification.objects.get(user=self.hbpr).message
         self.assertNotIn('HBPR on leave', message)
+
+
+class NeverHeldTests(_Base):
+    """A partnership whose first meeting never happened (owner ruling 2026-12-26)."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(pin_clock(self.today))
+
+    def _starts(self, days_ago):
+        self.assignment.effective_from = self.today - timedelta(days=days_ago)
+        self.assignment.save(update_fields=['effective_from'])
+
+    def test_screen_and_reminders_agree_before_on_and_after_the_first_slot(self):
+        cases = ((6, 'not_started', 0, []), (7, 'due', 1, ['Partnership meeting due today']),
+                 (8, 'overdue', 1, ['Partnership meeting overdue']))
+        for days_ago, status, reminders, titles in cases:
+            with self.subTest(days_ago=days_ago):
+                Notification.objects.all().delete()
+                self._starts(days_ago)
+                self.assertEqual(cadence_status(self.assignment, last_meeting_on=None), status)
+                leader = services_hbpr.partnership(self.tl, viewer=self.tl)['assignment']
+                self.assertEqual(leader['cadence_status'], status)
+                attention = services_hbpr.overview(get_hbpr_scope(self.hbpr))['needs_attention']
+                self.assertEqual(attention['cadence_overdue'], int(status == 'overdue'))
+                self.assertEqual(attention['cadence_due'], int(status == 'due'))
+                self.assertEqual(process_cadence_reminders(self.today), reminders)
+                self.assertEqual(self._reminders(self.tl), titles)
+
+    def test_a_partnership_that_starts_later_is_not_started(self):
+        self._starts(-10)
+        self.assertEqual(cadence_status(self.assignment, last_meeting_on=None), 'not_started')
+
+    def test_a_cancelled_first_slot_moves_the_schedule_on(self):
+        self._starts(8)
+        self._slot(1, status='cancelled', cancel_reason='HBPR on leave')
+        leader = services_hbpr.partnership(self.tl, viewer=self.tl)['assignment']
+        self.assertEqual(leader['cadence_status'], 'on_track')
+        self.assertEqual(process_cadence_reminders(self.today), 0)
 
 
 class ReminderTests(_Base):

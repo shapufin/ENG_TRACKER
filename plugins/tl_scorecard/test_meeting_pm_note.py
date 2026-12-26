@@ -5,6 +5,7 @@
   so the Project Manager gets the note instead, never the summary.
 """
 from datetime import date
+from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -12,6 +13,7 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
 from apps.permissions.services.role_service import assign_role
@@ -148,6 +150,40 @@ class MeetingNoteTests(TestCase):
         MeetingShare.objects.create(meeting=meeting, reader=self.pm, shared_by=self.lm, role='project_manager')
         rows = self._api(self.pm).get(PM_RECORDS).data['results']
         self.assertEqual([(row['shared_summary'], row['pm_note']) for row in rows], [(SQUAD, NOTE)] * 2)
+
+    def test_one_status_for_a_meeting_in_list_search_detail_and_workbook(self):
+        def share(meeting):
+            MeetingShare.objects.create(meeting=meeting, reader=self.pm, shared_by=self.lm, role='project_manager')
+
+        cases = [
+            # The squad minutes exist but were not shared with this PM: the status must not say so.
+            ('Note only', self._meeting()),
+            ('Note and minutes', self._meeting()),
+            ('Minutes only', self._meeting('one_on_one', counterparty=self.member, pm_note='')),
+            ('Minutes only', self._meeting('tl_sync', counterparty=self.manager, pm_note='')),
+            ('No shared content', self._meeting('tl_sync', counterparty=self.manager, pm_note='', shared_at=None)),
+        ]
+        share(cases[1][1])
+        share(cases[2][1])
+        api = self._api(self.pm)
+        expected = {meeting.id: label for label, meeting in cases}
+
+        def labels(**params):
+            rows = api.get(PM_RECORDS, {'type': 'meeting', **params}).data['results']
+            return {row['record_id']: row['status_label'] for row in rows}
+
+        self.assertEqual(labels(), expected)
+        self.assertEqual(labels(search='mn_lm'), expected)
+        for label in set(expected.values()):
+            with self.subTest(label=label):
+                self.assertEqual(labels(search=label), {pk: text for pk, text in expected.items() if text == label})
+        for pk, label in expected.items():
+            self.assertEqual(api.get(f'{PM_RECORDS}meeting/{pk}/').data['status_label'], label)
+        for params in ({}, {'search': 'mn_lm'}):
+            response = api.get(f'{PM_RECORDS}export/', {'type': 'meeting', **params})
+            header, *rows = load_workbook(BytesIO(response.content))['Records'].values
+            self.assertEqual(
+                sorted(row[header.index('Status')] for row in rows), sorted(expected.values()))
 
     def test_another_pm_and_a_former_pm_read_nothing(self):
         self._meeting()

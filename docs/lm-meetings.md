@@ -44,6 +44,8 @@ Final unless the owner changes them. A change needs a new dated line here and th
   counts for that slot. A late one no longer skips the next month.
 - **An LM who reports to a Manager** stays in that Manager's squad and reads its minutes (2026-12-25).
 - **Wording (2026-12-25):** the question guide keeps "Line Manager".
+- **HBPR cadence never held (2026-12-26):** a first meeting that was never held becomes due and then overdue, like any
+  other. "Not started" is only for the days before the first slot.
 
 ## Cadences and KPIs
 
@@ -56,6 +58,10 @@ Final unless the owner changes them. A change needs a new dated line here and th
 | HBPR cadence | `HbprAlbanianTlAssignment.cadence` | Assigned LM or staff | same, or not set | Held against expected in the year-end pack |
 
 - One schedule maths for all: `core/utils/cadence.py`. A plan only computes the next slot and never creates a meeting.
+- One due and overdue rule for the HBPR cadence: `cadence_status()` in `apps/users/services/hbpr_assignments.py`. The
+  screens, the counts and the reminder job all call it; never compare the due date yourself. With no meeting, the
+  first slot counts from the start date of the assignment, also when the schedule was set later. A cancelled slot moves
+  the schedule on. Test: `NeverHeldTests` in `TS/test_cadence_reminders.py`.
 - Slots move past public holidays; 1-on-1, squad and Manager slots also past approved leave.
 - Reminders are hourly jobs in `TS/plugin.py` (`get_scheduled_jobs`); each re-checks the current leader link.
 - Full KPI rules: `docs/line-manager-kpi-measurement.md` and `docs/workflow-invariants.md` items 84, 86 and 91.

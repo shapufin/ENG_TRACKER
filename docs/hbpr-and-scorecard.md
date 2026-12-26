@@ -96,7 +96,9 @@ recorded by whoever completed the stage), so those rows are not entered by hand 
 The year-end pack's `employee_epr` lists each scoreable employee's stage dates and attendance
 (no review text). Existing stages completed before the flag existed are not backfilled.
 `cadence_status` has exactly one definition
-(`apps/users/services/hbpr_assignments.cadence_status`). Due/overdue is UI-only.
+(`apps/users/services/hbpr_assignments.cadence_status`), used by the screens, the overview counts and the
+reminder job. `not_started` means no meeting yet and the first slot still ahead; after that a partnership
+without a meeting is `due`, then `overdue` (owner ruling 2026-12-26, `docs/lm-meetings.md`).
 
 **TL-editable schedule (2026-10-26).** The assigned Line Manager (and staff) change the
 schedule with `POST /api/plugins/tl_scorecard/partnership/cadence/`

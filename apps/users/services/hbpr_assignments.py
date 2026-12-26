@@ -295,22 +295,20 @@ def active_assignments_for_hbpr(hbpr, *, on_date: date | None = None):
 def cadence_status(assignment, *, last_meeting_on, on_date=None) -> str:
     """Cadence state for one assignment against its latest cadence meeting.
 
-    One definition shared by the admin serializer and the HBPR workspace
-    overview so the two can never disagree about "overdue".
+    One definition shared by every screen and the reminder job, so none can disagree
+    about "overdue". A first meeting that was never held becomes due and overdue too.
     """
     if not assignment.is_current:
         return "ended"
     if not assignment.cadence:
         return "cadence_not_set"
-    if last_meeting_on is None:
-        return "not_started"
     on_date = on_date or today()
     next_due = assignment.next_due_on(last_meeting_on=last_meeting_on)
     if on_date > next_due:
         return "overdue"
     if on_date >= next_due:
         return "due"
-    return "on_track"
+    return "not_started" if last_meeting_on is None else "on_track"
 
 
 def today() -> date:

@@ -260,6 +260,8 @@ export function buildScorecardRecordsCsv(rows: PmGovernanceRecord[]): string {
   ];
   const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
+    // Only a meeting has a summary that can be withheld; other kinds stay empty.
+    const isMeeting = row.kind === "meeting";
     lines.push(
       [
         row.recorded_date,
@@ -271,8 +273,8 @@ export function buildScorecardRecordsCsv(rows: PmGovernanceRecord[]): string {
         row.team_name ?? "",
         row.status_label,
         row.decision_owner ?? "",
-        row.shared_summary ? "Shared" : "Restricted or unavailable",
-        row.shared_summary ?? "Summary restricted or unavailable",
+        row.shared_summary ? "Shared" : isMeeting ? "Restricted or unavailable" : "",
+        row.shared_summary ?? (isMeeting ? "Summary restricted or unavailable" : ""),
         row.pm_note ?? "",
       ]
         .map(csvCell)

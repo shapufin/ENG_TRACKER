@@ -109,10 +109,9 @@ function RecordType({ record }: { record: PmGovernanceRecord }) {
   );
 }
 
-function meetingContentLabel(record: { pm_note?: string | null; shared_summary?: string | null }) {
-  if (record.pm_note?.trim())
-    return record.shared_summary?.trim() ? "Note and minutes" : "Note only";
-  return record.shared_summary?.trim() ? "Minutes only" : "No shared content";
+/** Only a meeting has a summary that the Line Manager can withhold. */
+function isSummaryWithheld(record: PmGovernanceRecord): boolean {
+  return record.kind === "meeting" && !record.pm_note?.trim() && !record.shared_summary?.trim();
 }
 
 export function PmScorecardRecords({
@@ -310,7 +309,7 @@ export function PmScorecardRecords({
       >
         <CardHeaderBand
           title="Governance records & shared notes"
-          description="What your Line Managers shared with you, and their notes for you."
+          description="Read-only records from your paired Line Managers, and their notes for you."
           actions={
             <Button
               type="button"
@@ -373,7 +372,6 @@ export function PmScorecardRecords({
                 <tbody className={TABLE_BODY_DIVIDER_CLASS}>
                   {records.map((rec) => {
                     const isSelected = selectedRecord?.id === rec.id;
-                    const hasNote = Boolean(rec.pm_note?.trim() || rec.shared_summary?.trim());
                     return (
                       <tr
                         key={rec.id}
@@ -399,7 +397,7 @@ export function PmScorecardRecords({
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-1.5">
                             <span className="text-foreground font-medium">{rec.title}</span>
-                            {!hasNote && (
+                            {isSummaryWithheld(rec) && (
                               <Lock
                                 role="img"
                                 className="text-muted-foreground h-3.5 w-3.5 shrink-0"
@@ -416,7 +414,7 @@ export function PmScorecardRecords({
                               recordStatusClass(rec.status)
                             )}
                           >
-                            {rec.kind === "meeting" ? meetingContentLabel(rec) : rec.status_label}
+                            {rec.status_label}
                           </Badge>
                         </td>
                         <td className={cn(TABLE_BODY_CELL_CLASS, TABLE_ACTIONS_CELL_CLASS)}>
@@ -439,7 +437,6 @@ export function PmScorecardRecords({
 
             <div className="divide-border/50 divide-y md:hidden">
               {records.map((rec) => {
-                const hasNote = Boolean(rec.pm_note?.trim() || rec.shared_summary?.trim());
                 return (
                   <div key={rec.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
@@ -449,7 +446,7 @@ export function PmScorecardRecords({
                           variant="secondary"
                           className={cn("text-xs", recordStatusClass(rec.status))}
                         >
-                          {rec.kind === "meeting" ? meetingContentLabel(rec) : rec.status_label}
+                          {rec.status_label}
                         </Badge>
                       </div>
                       <span className="text-muted-foreground font-mono text-xs tabular-nums">
@@ -458,7 +455,7 @@ export function PmScorecardRecords({
                     </div>
                     <p className="text-foreground flex items-center gap-1.5 text-sm font-medium">
                       {rec.title}
-                      {!hasNote && (
+                      {isSummaryWithheld(rec) && (
                         <Lock
                           role="img"
                           className="text-muted-foreground h-3.5 w-3.5 shrink-0"
