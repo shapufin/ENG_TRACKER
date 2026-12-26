@@ -48,7 +48,18 @@ vi.mock("@/hooks/useMaintenanceStatus", () => ({
   }),
 }));
 vi.mock("@/components/plugins/PluginSlot", () => ({ PluginSlot: () => null }));
-vi.mock("./Sidebar", () => ({ Sidebar: () => <div data-testid="sidebar" /> }));
+// Its links never call onCloseMobile, like the plugin links injected through PluginSlot.
+vi.mock("./Sidebar", async () => {
+  const { Link } = await import("react-router-dom");
+  return {
+    Sidebar: () => (
+      <div data-testid="sidebar">
+        <Link to="/calendar">Plugin link</Link>
+        <Link to="/overtime">Current page link</Link>
+      </div>
+    ),
+  };
+});
 vi.mock("./TeamContextPill", () => ({ TeamContextPill: () => null }));
 vi.mock("./MobileOverlay", () => ({ MobileOverlay: () => null }));
 vi.mock("./HeaderProfileMenu", () => ({ HeaderProfileMenu: () => null }));
@@ -76,6 +87,7 @@ const renderShell = () =>
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/overtime" element={<div>page</div>} />
+          <Route path="/calendar" element={<div>calendar</div>} />
         </Route>
       </Routes>
     </MemoryRouter>
@@ -174,5 +186,21 @@ describe("AppShell content padding", () => {
   it("pads other pages such as /overtime", () => {
     renderAt("/overtime");
     expect(wrapperClass()).toMatch(/(^|\s)p-4(\s|$)/);
+  });
+});
+
+describe("AppShell phone drawer", () => {
+  it.each(["Plugin link", "Current page link"])("closes after tapping: %s", (name) => {
+    renderShell();
+    const menu = screen.getByRole("button", { name: "Open menu" });
+    fireEvent.click(menu);
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(screen.getByRole("link", { name }));
+
+    expect(screen.getByRole("button", { name: "Open menu" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
   });
 });
