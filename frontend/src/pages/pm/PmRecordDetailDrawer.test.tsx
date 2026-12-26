@@ -41,7 +41,7 @@ const personRecord: PmGovernanceRecord = {
   title: "1-on-1",
   recorded_date: "2026-12-18",
   status: "restricted",
-  status_label: "1-on-1",
+  status_label: "Minutes only",
   person_id: 21,
   person_name: "Ana Member",
   is_person_employee: true,
@@ -220,5 +220,47 @@ describe("PmRecordDetailDrawer person link", () => {
       screen.getByText("The Line Manager has not shared the squad minutes with you.")
     ).toBeInTheDocument();
     expect(screen.queryByText("Summary restricted or unavailable")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["absence", "Unaddressed", null],
+    ["promotion", "Nominated", null],
+    ["review", "Delivered", "Delivered to Ops for 2026-12."],
+    ["idle", "Open", null],
+    ["pip", "Active", null],
+  ] as const)("shows no summary block for a %s record", async (kind, status_label, summary) => {
+    const record = {
+      ...personRecord,
+      kind,
+      subtype: null,
+      is_one_on_one: false,
+      status_label,
+      shared_summary: summary,
+    };
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(record);
+    renderDrawer(record);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Read-only record from your paired Line Manager.");
+    expect(dialog).not.toHaveTextContent(/summary|restricted|shared|delivered to/i);
+  });
+
+  it.each([
+    ["idle", "Productivity task", "Update the runbook."],
+    ["pip", "Shared notes", "Weekly goals aligned."],
+  ] as const)("names the text of a %s record after its field", async (kind, heading, text) => {
+    const record = {
+      ...personRecord,
+      kind,
+      subtype: null,
+      is_one_on_one: false,
+      shared_summary: text,
+    };
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue(record);
+    renderDrawer(record);
+
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByText("Shared summary")).not.toBeInTheDocument();
   });
 });

@@ -15,6 +15,7 @@ from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import PluginPermission
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
+from core.utils.timezone_local import business_today
 
 from .testing import make_user as _make_user
 from .models import HbprGovernanceEvidence
@@ -76,6 +77,7 @@ class PartnershipReadTests(PartnershipBase):
         self.assertEqual(str(data['next_due_on']), str(cancelled + timedelta(days=7)))
 
     def test_al_tl_sees_their_assignment_and_hbpr(self):
+        HbprAlbanianTlAssignment.objects.filter(pk=self.assignment.pk).update(effective_from=business_today())
         data = self._get(self.tl).data
         self.assertEqual(data['assignment']['hbpr']['name'], 'Elda Partner')
         self.assertEqual(data['assignment']['cadence'], 'weekly')

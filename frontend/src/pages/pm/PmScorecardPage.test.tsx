@@ -126,7 +126,7 @@ const restrictedRecord: PmGovernanceRecord = {
   title: "1-on-1",
   recorded_date: "2026-12-18",
   status: "restricted",
-  status_label: "1-on-1",
+  status_label: "No shared content",
   person_id: 21,
   person_name: "Ana Member",
   is_person_employee: true,
@@ -304,7 +304,7 @@ describe("PmScorecardPage", () => {
           is_one_on_one: false,
           subtype: "tl_sync",
           title: "Manager meeting",
-          status_label: "Manager meeting",
+          status_label: "No shared content",
           shared_summary: null,
           pm_note: null,
         },
@@ -320,6 +320,38 @@ describe("PmScorecardPage", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(viewButton).toHaveFocus();
+  });
+
+  it("shows the server's status and a lock only where a summary can be withheld", async () => {
+    const absence: PmGovernanceRecord = {
+      ...restrictedRecord,
+      id: "absence-3",
+      record_id: 3,
+      kind: "absence",
+      is_one_on_one: false,
+      subtype: null,
+      title: "Unplanned absence",
+      status: "unaddressed",
+      status_label: "Unaddressed",
+    };
+    const promotion = { ...absence, id: "promotion-4", record_id: 4, kind: "promotion" as const };
+    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
+      count: 3,
+      page: 1,
+      page_size: 8,
+      results: [{ ...restrictedRecord, status_label: "Status from server" }, absence, promotion],
+    });
+    renderPage("/pm/scorecard?tab=records");
+    // Table and phone list are both in the DOM: one status and one lock (the meeting's) in each.
+    expect(await screen.findAllByText("Status from server")).toHaveLength(2);
+    expect(screen.getAllByRole("img", { name: "Summary restricted or unavailable" })).toHaveLength(
+      2
+    );
+  });
+
+  it("does not call a summary restricted for a kind that has none", () => {
+    const absence = { ...restrictedRecord, kind: "absence" as const, is_one_on_one: false };
+    expect(buildScorecardRecordsCsv([absence])).not.toMatch(/restricted/i);
   });
 
   it("hides previous governance actions during a record filter request", async () => {

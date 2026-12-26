@@ -18,6 +18,7 @@ import { formatShortDateRange } from "@/lib/pmLeaveUtils";
 import {
   PM_RECORD_TYPE_LABELS,
   pmScorecardService,
+  type PmGovernanceKind,
   type PmGovernanceRecord,
 } from "@/services/pmScorecardService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
@@ -32,6 +33,13 @@ const METADATA_LABELS: Record<string, string> = {
   recipient: "Recipient",
   closed_on: "Closed on",
   decided_on: "Decided on",
+};
+
+/** The heading of `shared_summary` per kind. A kind without an entry has no text of its own. */
+const SUMMARY_HEADINGS: Partial<Record<PmGovernanceKind, string>> = {
+  meeting: "Shared summary",
+  idle: "Productivity task",
+  pip: "Shared notes",
 };
 
 interface PmRecordDetailDrawerProps {
@@ -77,6 +85,11 @@ export function PmRecordDetailDrawer({
         ([key, value]) => Boolean(value) && key in METADATA_LABELS
       )
     : [];
+  // A meeting always says whether its minutes were shared; other kinds show text only when there is some.
+  const summaryHeading =
+    resolved && (resolved.kind === "meeting" || resolved.shared_summary)
+      ? SUMMARY_HEADINGS[resolved.kind]
+      : undefined;
   const isSquadMeeting = resolved?.kind === "meeting" && resolved.subtype === "team_meeting";
 
   return (
@@ -125,7 +138,7 @@ export function PmRecordDetailDrawer({
               </div>
               <DialogTitle className="text-lg font-semibold">{resolved.title}</DialogTitle>
               <DialogDescription className="text-muted-foreground text-xs">
-                Read-only: what the Line Manager shared with you.
+                Read-only record from your paired Line Manager.
               </DialogDescription>
             </div>
 
@@ -192,29 +205,31 @@ export function PmRecordDetailDrawer({
               </section>
             )}
 
-            <section aria-label="Shared summary" className="space-y-1.5">
-              <h3 className="text-sm font-semibold">Shared summary</h3>
-              {resolved.shared_summary ? (
-                <div className="border-border bg-muted/40 text-foreground rounded-lg border p-3">
-                  <MeetingMinutes
-                    meetingId={resolved.record_id}
-                    minutes={resolved.minutes}
-                    text={resolved.shared_summary}
-                    headingLevel={4}
-                  />
-                </div>
-              ) : isSquadMeeting ? (
-                <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
-                  <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>The Line Manager has not shared the squad minutes with you.</span>
-                </div>
-              ) : (
-                <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
-                  <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Summary restricted or unavailable</span>
-                </div>
-              )}
-            </section>
+            {summaryHeading && (
+              <section aria-label={summaryHeading} className="space-y-1.5">
+                <h3 className="text-sm font-semibold">{summaryHeading}</h3>
+                {resolved.shared_summary ? (
+                  <div className="border-border bg-muted/40 text-foreground rounded-lg border p-3">
+                    <MeetingMinutes
+                      meetingId={resolved.record_id}
+                      minutes={resolved.minutes}
+                      text={resolved.shared_summary}
+                      headingLevel={4}
+                    />
+                  </div>
+                ) : isSquadMeeting ? (
+                  <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
+                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>The Line Manager has not shared the squad minutes with you.</span>
+                  </div>
+                ) : (
+                  <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
+                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Summary restricted or unavailable</span>
+                  </div>
+                )}
+              </section>
+            )}
 
             <DialogFooter className="border-border border-t pt-3">
               <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>

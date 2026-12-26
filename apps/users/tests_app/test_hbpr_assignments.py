@@ -1026,7 +1026,9 @@ class OptionalCadenceTests(HbprAssignmentTestBase):
         self.assertEqual(row.cadence, "weekly")
         from apps.users.services.hbpr_assignments import cadence_status
 
-        self.assertEqual(cadence_status(row, last_meeting_on=None), "not_started")
+        self.assertEqual(
+            cadence_status(row, last_meeting_on=None, on_date=date(2026, 10, 7)), "not_started"
+        )
 
     def test_existing_cadence_unchanged(self):
         row = create_assignment(

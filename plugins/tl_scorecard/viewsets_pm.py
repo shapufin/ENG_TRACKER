@@ -120,6 +120,13 @@ def _lm_for_record(owner_user_id: int | None, scope) -> list[int]:
     return scope.member_to_lm_ids.get(owner_user_id, [])
 
 
+def _meeting_content_label(pm_note, minutes) -> str:
+    """The Status of a meeting for this PM: what they may read of it. List, search, detail and workbook use it."""
+    if pm_note:
+        return 'Note and minutes' if minutes else 'Note only'
+    return 'Minutes only' if minutes else 'No shared content'
+
+
 def _search_haystack(title, person, line_manager, team, kind, status_label, shared_summary, pm_note):
     return ' '.join([
         title, person, line_manager, team or '', kind, status_label, shared_summary or '', pm_note or '',
@@ -291,10 +298,7 @@ def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_fil
                     default=_record_search_name('organizer__'), output_field=TextField(),
                 )
                 title = _record_label('meeting_type', Meeting.MEETING_TYPE_CHOICES)
-                label = Case(
-                    When(meeting_type='one_on_one', then=Value('1-on-1')),
-                    default=_record_label('meeting_type', Meeting.MEETING_TYPE_CHOICES), output_field=TextField(),
-                )
+                label = Value('', output_field=TextField())  # set by _search_record_page
                 shared = _meeting_minutes(scope)
                 team = Case(When(meeting_type='team_meeting', then=Coalesce(F('team__name'), Value(''))),
                             default=Value(''), output_field=TextField())
@@ -416,6 +420,8 @@ def _search_record_page(keys, scope, search, start, page_size):
             batches = iter(lambda: cursor.fetchmany(SEARCH_KEY_BATCH_SIZE), [])
             for values in compiler.results_iter(results=batches):
                 row = dict(zip(names, values))
+                if row['_pm_kind'] == 'meeting':
+                    row['_pm_label'] = _meeting_content_label(row['_pm_note_text'], row['_pm_summary'])
                 haystack = _search_haystack(
                     row['_pm_title'], row['_pm_person_name'], row['_pm_lm_name'], row['_pm_team'],
                     row['_pm_kind'], row['_pm_label'], row['_pm_summary'], row['_pm_note_text'],
@@ -492,7 +498,7 @@ def _serialize_records_for_scope(
             'title': row.get_meeting_type_display(),
             'recorded_date': row.occurred_on.isoformat(),
             'status': 'shared' if (shared or pm_note) else 'restricted',
-            'status_label': '1-on-1' if is_one_on_one else row.get_meeting_type_display(),
+            'status_label': _meeting_content_label(pm_note, shared),
             'person_id': person.id if person and person.id in scope.all_visible_user_ids else None,
             'person_name': person_name,
             'is_person_employee': bool(person and person.id in scope.member_ids),

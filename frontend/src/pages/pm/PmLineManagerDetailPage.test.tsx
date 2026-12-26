@@ -245,7 +245,8 @@ describe("PmLineManagerDetailPage", () => {
     mockPairedTeam();
     renderDetail();
     expect(await screen.findByRole("heading", { name: "Manager A" })).toBeInTheDocument();
-    expect(await screen.findByText("Employee A")).toBeInTheDocument();
+    // Table row and phone card.
+    expect(await screen.findAllByText("Employee A")).toHaveLength(2);
     expect(pmWorkspaceService.getLineManagerTeam).toHaveBeenCalledWith(3);
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Leave" }), { button: 0 });
     const exportButton = await screen.findByRole("button", {
@@ -300,6 +301,17 @@ describe("PmLineManagerDetailPage", () => {
       from: "2026-12-01",
       to: "2026-12-31",
     });
+  });
+
+  it("gives phones a team card list with the status and a way to open the person", async () => {
+    mockPairedTeam();
+    renderDetail();
+    const list = await screen.findByRole("list", { name: "Team members" });
+    expect(list).toHaveClass("md:hidden");
+    const card = within(list).getByText("Employee A").closest("li")!;
+    expect(within(card).getByText(/^(Working|On leave)$/)).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: /Employee A|View/ }));
+    expect(await screen.findByRole("dialog", { name: "Employee A" })).toBeInTheDocument();
   });
 
   it("moves between months and keeps the chosen client", async () => {

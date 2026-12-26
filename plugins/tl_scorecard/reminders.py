@@ -5,7 +5,7 @@ each notification carries a key per assignment, due date and stage, so a re-run 
 the next hour) never repeats one. Reads only; the notifications plugin is optional.
 """
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
-from apps.users.services.hbpr_assignments import in_effect_q
+from apps.users.services.hbpr_assignments import cadence_status, in_effect_q
 from core.utils.timezone_local import business_today
 
 from .models import HbprGovernanceEvidence
@@ -34,13 +34,12 @@ def process_cadence_reminders(today=None) -> int:
 
     notified = 0
     for assignment in assignments:
-        if not assignment.cadence:
+        last = last_slot.get(assignment.id)
+        cls = {'due': types.HbprCadenceDue, 'overdue': types.HbprCadenceOverdue}.get(
+            cadence_status(assignment, last_meeting_on=last, on_date=today))
+        if cls is None:
             continue
-        due = assignment.next_due_on(last_meeting_on=last_slot.get(assignment.id))
-        if due > today:
-            continue
-        cls = types.HbprCadenceDue if due == today else types.HbprCadenceOverdue
-        cls().dispatch({'assignment': assignment, 'due_on': due})
+        cls().dispatch({'assignment': assignment, 'due_on': assignment.next_due_on(last_meeting_on=last)})
         notified += 1
     return notified
 

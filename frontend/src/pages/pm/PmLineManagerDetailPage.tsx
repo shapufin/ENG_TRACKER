@@ -44,7 +44,7 @@ import {
   shiftYearMonth,
   triggerCsvDownload,
 } from "@/lib/pmLeaveUtils";
-import { pmWorkspaceService } from "@/services/pmWorkspaceService";
+import { pmWorkspaceService, type PmTeamMember } from "@/services/pmWorkspaceService";
 import { leaveService } from "@/services/leaveService";
 import { CardHeaderBand } from "@/components/ui/CardBands";
 import { PmTeamLeaveTimeline } from "./PmTeamLeaveTimeline";
@@ -57,6 +57,41 @@ import { PmSkillsTab } from "./PmSkillsTab";
 import { PmSlaChartCard } from "./PmSlaChartCard";
 import { loadLatestSharedNote } from "./pmLatestSharedNote";
 import { usePmPendingOverlaps } from "./usePmPendingOverlaps";
+
+const memberRole = (member: PmTeamMember): string =>
+  [member.techs.slice(0, 2).join(", ") || null, member.seniority].filter(Boolean).join(" · ") ||
+  "Team member";
+
+function MemberClients({ clients }: { clients: string[] }) {
+  return clients.length === 0 ? (
+    <span className="text-muted-foreground text-xs">No clients</span>
+  ) : (
+    <div className="flex flex-wrap items-center gap-1">
+      {clients.slice(0, 2).map((client) => (
+        <Badge key={client} variant="outline" className="text-xs font-normal">
+          {client}
+        </Badge>
+      ))}
+      {clients.length > 2 && (
+        <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+          +{clients.length - 2}
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+function MemberStatus({ onLeave }: { onLeave: boolean }) {
+  return onLeave ? (
+    <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+      On leave
+    </span>
+  ) : (
+    <span className="border-tone-success-border bg-tone-success-surface text-tone-success-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+      Working
+    </span>
+  );
+}
 
 export function PmLineManagerDetailPage() {
   const { managerId } = useParams();
@@ -444,100 +479,94 @@ export function PmLineManagerDetailPage() {
                     </div>
 
                     {filteredTeam.length ? (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead>
-                            <tr className={TABLE_HEAD_ROW_CLASS}>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Employee</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Team</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Clients</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>
-                                <span className="sr-only">View</span>
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                            {filteredTeam.map((member) => (
-                              <tr key={member.id} className={TABLE_ROW_HOVER_CLASS}>
-                                <td className={TABLE_BODY_CELL_CLASS}>
-                                  <div className="flex items-center gap-2.5">
-                                    <span
-                                      aria-hidden="true"
-                                      className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                                    >
-                                      {getInitials(member.name)}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <p className="text-foreground truncate font-medium">
-                                        {member.name}
-                                      </p>
-                                      <p className="text-muted-foreground truncate text-xs">
-                                        {[
-                                          member.techs.slice(0, 2).join(", ") || null,
-                                          member.seniority,
-                                        ]
-                                          .filter(Boolean)
-                                          .join(" · ") || "Team member"}
-                                      </p>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className={TABLE_BODY_CELL_CLASS}>
-                                  <span className="text-foreground text-xs whitespace-nowrap">
-                                    {member.team_name ?? manager.team_name ?? "—"}
-                                  </span>
-                                </td>
-                                <td className={TABLE_BODY_CELL_CLASS}>
-                                  {member.clients.length === 0 ? (
-                                    <span className="text-muted-foreground text-xs">
-                                      No clients
-                                    </span>
-                                  ) : (
-                                    <div className="flex flex-wrap items-center gap-1">
-                                      {member.clients.slice(0, 2).map((client) => (
-                                        <Badge
-                                          key={client}
-                                          variant="outline"
-                                          className="text-xs font-normal"
-                                        >
-                                          {client}
-                                        </Badge>
-                                      ))}
-                                      {member.clients.length > 2 && (
-                                        <Badge
-                                          variant="secondary"
-                                          className="font-mono text-xs tabular-nums"
-                                        >
-                                          +{member.clients.length - 2}
-                                        </Badge>
-                                      )}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className={TABLE_BODY_CELL_CLASS}>
-                                  {member.on_leave_today ? (
-                                    <span className="border-tone-warning-border bg-tone-warning-surface text-tone-warning-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-                                      On leave
-                                    </span>
-                                  ) : (
-                                    <span className="border-tone-success-border bg-tone-success-surface text-tone-success-text inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-                                      Working
-                                    </span>
-                                  )}
-                                </td>
-                                <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
-                                  <PmEmployeeDrawer
-                                    member={member}
-                                    today={today}
-                                    triggerLabel="View"
-                                  />
-                                </td>
+                      <>
+                        <div className="hidden overflow-x-auto md:block">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className={TABLE_HEAD_ROW_CLASS}>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Employee</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Team</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Clients</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>
+                                  <span className="sr-only">View</span>
+                                </th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                            </thead>
+                            <tbody className={TABLE_BODY_DIVIDER_CLASS}>
+                              {filteredTeam.map((member) => (
+                                <tr key={member.id} className={TABLE_ROW_HOVER_CLASS}>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <div className="flex items-center gap-2.5">
+                                      <span
+                                        aria-hidden="true"
+                                        className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                                      >
+                                        {getInitials(member.name)}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <p className="text-foreground truncate font-medium">
+                                          {member.name}
+                                        </p>
+                                        <p className="text-muted-foreground truncate text-xs">
+                                          {memberRole(member)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <span className="text-foreground text-xs whitespace-nowrap">
+                                      {member.team_name ?? manager.team_name ?? "—"}
+                                    </span>
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <MemberClients clients={member.clients} />
+                                  </td>
+                                  <td className={TABLE_BODY_CELL_CLASS}>
+                                    <MemberStatus onLeave={member.on_leave_today} />
+                                  </td>
+                                  <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
+                                    <PmEmployeeDrawer
+                                      member={member}
+                                      today={today}
+                                      triggerLabel="View"
+                                    />
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <ul
+                          aria-label="Team members"
+                          className="divide-border/50 divide-y md:hidden"
+                        >
+                          {filteredTeam.map((member) => (
+                            <li key={member.id} className="space-y-2 p-4">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-foreground truncate text-sm font-medium">
+                                    {member.name}
+                                  </p>
+                                  <p className="text-muted-foreground truncate text-xs">
+                                    {memberRole(member)} ·{" "}
+                                    {member.team_name ?? manager.team_name ?? "—"}
+                                  </p>
+                                </div>
+                                <MemberStatus onLeave={member.on_leave_today} />
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <MemberClients clients={member.clients} />
+                                <PmEmployeeDrawer
+                                  member={member}
+                                  today={today}
+                                  triggerLabel="View"
+                                />
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
                     ) : (
                       <p className="text-muted-foreground p-8 text-center text-sm">
                         {teamMembers.length === 0

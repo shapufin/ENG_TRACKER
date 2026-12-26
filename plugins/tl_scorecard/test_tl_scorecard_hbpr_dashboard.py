@@ -13,6 +13,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.permissions.services.role_service import assign_role
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
+from core.utils.timezone_local import business_today
 
 from .models import HbprGovernanceEvidence
 from .test_tl_scorecard_hbpr import HbprScorecardBase, _make_user
@@ -40,13 +41,15 @@ class HbprWorkspaceOverviewTests(HbprScorecardBase):
         )
 
     def test_overview_lists_assigned_leaders_with_cadence_and_epr_state(self):
+        # Assigned today, so the first weekly slot is still ahead.
+        HbprAlbanianTlAssignment.objects.filter(pk=self.assignment.pk).update(effective_from=business_today())
         data = self._get('overview', self.hbpr).data
         self.assertEqual([r['id'] for r in data['leaders']], [self.tl.id])
         row = data['leaders'][0]
         self.assertEqual(row['cadence'], 'weekly')
         self.assertEqual(row['team_size'], 1)
         self.assertIsNone(row['last_meeting_on'])
-        # No cadence meeting recorded yet: the cadence has not started.
+        # No cadence meeting recorded and the first slot not reached: the cadence has not started.
         self.assertEqual(row['cadence_status'], 'not_started')
         self.assertFalse(row['epr_mid_year'])
         self.assertFalse(row['epr_year_end'])
