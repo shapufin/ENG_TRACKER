@@ -152,6 +152,10 @@ export const useTicketKPITickets = ({
     updateDynamicField,
     resetFilters,
     ordering,
+    setOrdering: (next: string | undefined) => {
+      setOrdering(next);
+      setPage(1);
+    },
     /** Cycles one column: ascending, descending, then the server's default order. */
     toggleSort,
     availableFields,

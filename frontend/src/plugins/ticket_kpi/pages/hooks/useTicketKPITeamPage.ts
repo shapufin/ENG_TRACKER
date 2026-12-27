@@ -19,10 +19,15 @@ export interface YearlyMemberRow {
   sla_compliance_pct?: number;
   fields_populated?: string[];
   months_with_data?: number;
+  closed_tickets?: number;
+  sla_breached_count?: number;
 }
 
 export interface YearlySummary {
   year: number;
+  team_size?: number;
+  p50_resolution_hours?: number | null;
+  p90_resolution_hours?: number | null;
   users_with_data: number;
   total_tickets: number;
   avg_resolution_hours?: number;

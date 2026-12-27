@@ -21,6 +21,8 @@ export function TeamPerformanceKpis({
   memberCount,
   breached,
   deltaPct,
+  p50,
+  p90,
   onShowWithData,
   onShowLowSla,
 }: {
@@ -30,6 +32,8 @@ export function TeamPerformanceKpis({
   memberCount?: number;
   breached?: number;
   deltaPct?: number | null;
+  p50?: number | null;
+  p90?: number | null;
   onShowWithData?: () => void;
   onShowLowSla?: () => void;
 }) {
@@ -56,6 +60,7 @@ export function TeamPerformanceKpis({
       title: "Avg Resolution",
       value: stats.avgRes == null ? "N/A" : `${stats.avgRes}h`,
       subtitle: "Per ticket",
+      note: p50 != null && p90 != null ? `P50 ${p50}h · P90 ${p90}h` : null,
       icon: Clock,
     },
     {
@@ -116,13 +121,18 @@ export function TeamSlaStandings<T extends Standing>({
   members: readonly T[];
   onMemberClick?: (member: T) => void;
 }) {
-  const ranked = members
-    .flatMap((member) => {
-      const sla = member.sla_compliance_pct;
-      return typeof sla === "number" && Number.isFinite(sla) ? [{ member, sla }] : [];
-    })
+  const measured = members.flatMap((member) => {
+    const sla = member.sla_compliance_pct;
+    return typeof sla === "number" && Number.isFinite(sla) ? [{ member, sla }] : [];
+  });
+  const ranked = [...measured]
     .sort((a, b) => b.sla - a.sla || a.member.user_id - b.member.user_id)
     .slice(0, 5);
+  const bands: Array<{ tone: ReturnType<typeof slaTone>; label: string }> = [
+    { tone: "success", label: "at 100%" },
+    { tone: "warning", label: `at ${SLA_WATCH_PCT}–99%` },
+    { tone: "danger", label: `below ${SLA_WATCH_PCT}%` },
+  ];
 
   return (
     <Card className="min-w-0">
@@ -130,8 +140,23 @@ export function TeamSlaStandings<T extends Standing>({
         <CardTitle>SLA Standings</CardTitle>
       </CardHeader>
       <CardContent>
+        {measured.length > 0 && (
+          <ul
+            aria-label="Members by SLA band"
+            className="text-muted-foreground border-border mb-1 flex flex-wrap gap-x-3 border-b pb-2 text-xs tabular-nums"
+          >
+            {bands.map(({ tone, label }) => (
+              <li key={tone}>
+                <strong className={cn("font-semibold", toneTextClass[tone])}>
+                  {measured.filter(({ sla }) => slaTone(sla) === tone).length}
+                </strong>{" "}
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
         {ranked.length > 0 ? (
-          <ol className="divide-border divide-y">
+          <ol aria-label="Highest SLA" className="divide-border divide-y">
             {ranked.map(({ member, sla }) => {
               const tone = slaTone(sla);
               const summary = (

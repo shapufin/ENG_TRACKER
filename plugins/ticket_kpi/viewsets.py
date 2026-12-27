@@ -25,7 +25,7 @@ from django.db.models import F, Q
 from apps.dashboard.year_pack import parse_year_pack_params
 from apps.overtime.models.core import Client
 from apps.overtime.services.client_lifecycle import archived_client_error
-from apps.users.models import Team
+from apps.users.models import Team, TeamMembership
 from apps.users.services.team_leaders import italian_tl_user_ids
 from django.utils import timezone
 from rest_framework import viewsets, status, permissions, serializers
@@ -72,6 +72,7 @@ from .upload_validation import (
 )
 from .upload_scope import client_access_error, may_replace_existing, resolve_import_target
 from .analytics import (
+    _resolution_percentiles,
     active_tickets,
     compute_monthly_kpi,
     get_breakdown,
@@ -1337,7 +1338,9 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                 target_user, err = _dashboard_target(request)
                 if err:
                     return err
-                return Response({**get_dashboard_year(target_user, year), 'comparison': None})
+                return Response({
+                    **get_dashboard_year(target_user, year), 'comparison': None, 'subject': _subject_info(target_user),
+                })
             return Response(
                 {'error': 'month parameter required (YYYY-MM-DD)'},
                 status=status.HTTP_400_BAD_REQUEST
@@ -1390,6 +1393,7 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         else:
             data['comparison'] = None
 
+        data['subject'] = _subject_info(target_user)
         return Response(data)
 
     @staticmethod
@@ -1576,6 +1580,7 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                 })
 
         data['members'] = member_kpis
+        data.update(_team_percentiles(team_members, batch__month=month))
         return Response(data)
 
     @action(detail=False, methods=['get'])
@@ -1691,9 +1696,13 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                 'sla_compliance_pct': avg_sla,
                 'fields_populated': sorted(all_fields),
                 'months_with_data': len(member_kpis),
+                'closed_tickets': sum(k.closed_tickets for k in member_kpis),
+                'sla_breached_count': sum(k.sla_breached_count for k in member_kpis),
             })
 
         summary['per_user_summary'] = per_user
+        summary['team_size'] = len(team_user_ids)
+        summary.update(_team_percentiles(team_members, batch__month__year=year))
         return Response(summary)
 
     @action(detail=False, methods=['get'])
@@ -1885,6 +1894,35 @@ def _get_tl_team_members(user):
         return User.objects.none()
     ids = (user.profile.get_team_member_ids() - italian_tl_user_ids()) | {user.id}
     return User.objects.filter(id__in=ids).select_related('profile').order_by('username')
+
+
+def _team_percentiles(members, **period):
+    """Resolution percentiles over every resolved ticket of the team, not an average of averages."""
+    hours = sorted(
+        NormalizedTicket.objects.filter(
+            batch__user__in=members, batch__is_overridden=False,
+            time_to_resolution_hours__isnull=False, **period,
+        ).values_list('time_to_resolution_hours', flat=True)
+    )
+    figures = _resolution_percentiles(hours)
+    return {key: figures[key] for key in ('p50_resolution_hours', 'p90_resolution_hours')}
+
+
+def _subject_info(user):
+    """Team and seniority shown beside a person's name on their performance page."""
+    membership = (
+        TeamMembership.objects.filter(
+            user_profile__user=user, team__is_active=True, team__is_deleted=False, is_deleted=False,
+        )
+        .select_related('team')
+        .order_by('-is_primary_team', 'pk')
+        .first()
+    )
+    profile = getattr(user, 'profile', None)
+    return {
+        'team_name': membership.team.name if membership else None,
+        'seniority': profile.get_seniority_level_display() if profile and profile.seniority_level else None,
+    }
 
 
 def _team_roster(request):

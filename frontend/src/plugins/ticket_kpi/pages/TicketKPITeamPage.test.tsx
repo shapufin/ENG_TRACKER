@@ -279,7 +279,8 @@ describe("TicketKPITeamPage", () => {
       </MemoryRouter>
     );
     const standings = within(screen.getByText("SLA Standings").closest(".shadow-card")!);
-    expect(standings.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    const ranked = within(standings.getByRole("list", { name: "Highest SLA" }));
+    expect(ranked.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Bob6 tickets96%",
       "Alice4 tickets0%",
     ]);

@@ -256,3 +256,5 @@ Performance (My / Team / admin); code, URLs and permissions stay `ticket_kpi`.
 - `dashboard/tickets/` takes `ordering` from `TICKET_SORT_COLUMNS` only; any other value is a 400.
 - `dashboard/tickets_export/` (CSV, formula-safe, `export` throttle) follows the list's period and filters; `team=true` is the leader's roster. It never allows a PM to export another person's rows.
 - The member table's low-SLA filter and SLA tones use `utils/slaTone.ts`.
+- Team percentiles come from every resolved ticket of the roster (`_team_percentiles`), never from averaging members' figures. `monthly_summary` returns `subject` (team, seniority) for the member header.
+- Records sort on the server through `DataTable`'s `server.sort`; phones use the "Sort tickets" select.

@@ -11,17 +11,7 @@ import { SearchField } from "@/components/ui/SearchField";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/badge";
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Download,
-  Eye,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, Eye, SlidersHorizontal } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -228,35 +218,6 @@ const SORTABLE_FIELDS = new Set([
   "time_to_resolution_hours",
   "sla_breached",
 ]);
-
-// DataTable has no server sort channel, so the header carries its own button.
-const SortHeader = ({
-  field,
-  ordering,
-  onSort,
-}: {
-  field: string;
-  ordering: string | undefined;
-  onSort: (field: string) => void;
-}) => {
-  const direction =
-    ordering === field ? "ascending" : ordering === `-${field}` ? "descending" : undefined;
-  const Icon =
-    direction === "ascending" ? ArrowUp : direction === "descending" ? ArrowDown : ArrowUpDown;
-  const name = "Sort by " + labelFor(field) + (direction ? `, ${direction}` : "");
-  return (
-    <button
-      type="button"
-      className="focus-visible:ring-focus -my-1 flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:opacity-80 focus-visible:ring-2 focus-visible:outline-hidden pointer-coarse:my-0 pointer-coarse:min-h-11"
-      onClick={() => onSort(field)}
-      aria-label={name}
-      title={name}
-    >
-      {labelFor(field)}
-      <Icon className={cn("size-3 shrink-0", !direction && "opacity-40")} aria-hidden="true" />
-    </button>
-  );
-};
 
 const renderCell = (field: string, row: TicketRecord): React.ReactNode => {
   switch (field) {
@@ -585,6 +546,7 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
     resetFilters,
     ordering,
     toggleSort,
+    setOrdering,
     availableFields,
     filterOptions,
     totalCount,
@@ -670,9 +632,9 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
         const layout = COLUMN_LAYOUT[field] ?? { size: 144, priority: 3 };
         return {
           id: field,
-          header: SORTABLE_FIELDS.has(field)
-            ? () => <SortHeader field={field} ordering={ordering} onSort={toggleSort} />
-            : labelFor(field),
+          accessorFn: (row) => row[field as keyof TicketRecord],
+          header: labelFor(field),
+          enableSorting: SORTABLE_FIELDS.has(field),
           size: layout.size,
           meta: { priority: layout.priority, truncate: true },
           cell: ({ row }) => renderCell(field, row.original),
@@ -680,12 +642,13 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
       }),
       {
         id: "actions",
+        enableSorting: false,
         header: () => <span className="sr-only">Actions</span>,
         size: 48,
         cell: ({ row }) => <TicketOpenAction row={row.original} onOpen={openTicket} />,
       },
     ],
-    [columns, openTicket, ordering, toggleSort]
+    [columns, openTicket]
   );
   const hasActiveFilters = !!(
     filters.status ||
@@ -766,7 +729,30 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
       <GlassCard className="min-w-0 p-0" aria-busy={isFetching}>
         {isPhone ? (
           <>
-            <div className="border-border border-b px-4 py-3">{filterBar}</div>
+            <div className="border-border space-y-2 border-b px-4 py-3">
+              {filterBar}
+              <Select
+                value={ordering ?? "default"}
+                onValueChange={(value) => setOrdering(value === "default" ? undefined : value)}
+              >
+                <SelectTrigger aria-label="Sort tickets" controlSize="sm" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">Default order</SelectItem>
+                  {columns
+                    .filter((field) => SORTABLE_FIELDS.has(field))
+                    .flatMap((field) => [
+                      <SelectItem key={field} value={field}>
+                        {labelFor(field)}, ascending
+                      </SelectItem>,
+                      <SelectItem key={`-${field}`} value={`-${field}`}>
+                        {labelFor(field)}, descending
+                      </SelectItem>,
+                    ])}
+                </SelectContent>
+              </Select>
+            </div>
             <TicketRecordCards
               columns={columns}
               results={results}
@@ -792,7 +778,6 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
               data={isError ? [] : results}
               getRowId={(row) => String(row.id)}
               embedded
-              enableSorting={false}
               pageSize={pageSize}
               server={{
                 search: filters.search ?? "",
@@ -800,6 +785,7 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
                 page,
                 total: totalCount,
                 onPageChange: setPage,
+                sort: { ordering, onToggle: toggleSort },
               }}
               toolbarActions={
                 <div className="min-w-0 flex-1" data-ticket-records-filters="">

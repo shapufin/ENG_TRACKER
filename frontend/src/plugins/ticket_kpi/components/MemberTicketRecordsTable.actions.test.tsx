@@ -74,18 +74,22 @@ describe("MemberTicketRecordsTable sorting", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(lastRequest().page).toBe(2));
 
-    fireEvent.click(screen.getByRole("button", { name: "Sort by Title" }));
+    const sortTitle = () => fireEvent.click(screen.getByRole("button", { name: "Sort by Title" }));
+    const header = () => screen.getByRole("columnheader", { name: /Title/ });
+    sortTitle();
     await waitFor(() => expect(lastRequest()).toMatchObject({ ordering: "title", page: 1 }));
-    fireEvent.click(screen.getByRole("button", { name: "Sort by Title, ascending" }));
+    expect(header()).toHaveAttribute("aria-sort", "ascending");
+    sortTitle();
     await waitFor(() => expect(lastRequest().ordering).toBe("-title"));
-    fireEvent.click(screen.getByRole("button", { name: "Sort by Title, descending" }));
-    expect(screen.getByRole("button", { name: "Sort by Title" })).toBeInTheDocument();
+    expect(header()).toHaveAttribute("aria-sort", "descending");
+    sortTitle();
+    expect(header()).toHaveAttribute("aria-sort", "none");
   });
 
   it("leaves uploaded columns unsortable", async () => {
     renderTable();
     await screen.findByText("INC-42");
-    expect(screen.queryByRole("button", { name: /Sort by Queue/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sort by queue/i })).not.toBeInTheDocument();
   });
 });
 

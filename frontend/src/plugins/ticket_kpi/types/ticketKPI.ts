@@ -85,6 +85,8 @@ export interface BulkReviewResult {
 
 export interface PeriodKPI {
   has_data?: boolean;
+  /** Whose figures these are, for the member page header. */
+  subject?: { team_name: string | null; seniority: string | null };
   total_tickets: number;
   closed_tickets: number;
   open_tickets: number;

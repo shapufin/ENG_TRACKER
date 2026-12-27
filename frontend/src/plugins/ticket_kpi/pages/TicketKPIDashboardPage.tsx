@@ -239,42 +239,48 @@ export const TicketKPIDashboardPage: React.FC = () => {
   const handleUpload = () =>
     navigate(isFilteredView ? `/ticket-kpi/upload?for=${viewUserId}` : "/ticket-kpi/upload");
 
+  const subject = isFilteredView ? dashboard.periodKPI?.subject : undefined;
+  const controls = (
+    <>
+      <TicketKPIHeader
+        isFilteredView={isFilteredView}
+        selectedMonth={selectedMonth}
+        onMonthChange={setSelectedMonth}
+        viewMode={viewMode}
+        selectedYear={selectedYear}
+        onViewModeChange={setViewMode}
+        onYearChange={setSelectedYear}
+        onBack={goBack}
+        backLabel={isPmView ? pmBackLabel : "Back to Team"}
+        memberName={viewUserDisplayName}
+        memberId={viewUserId}
+        members={members}
+        onMemberChange={openMember}
+      />
+      {!isPmView && (
+        <YearPackDialog
+          memberId={isFilteredView ? viewUserId : undefined}
+          viewerId={user?.id}
+          memberName={isFilteredView ? viewUserDisplayName : undefined}
+        />
+      )}
+      {(!isFilteredView || (isLeaderOrAdmin && !isPmView)) && (
+        <Button variant="outline" size="sm" onClick={handleUpload}>
+          <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+          {isFilteredView ? "Import for member" : "Import Tickets"}
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <PageShell
       title={pageTitle}
-      actions={
-        <>
-          <TicketKPIHeader
-            isFilteredView={isFilteredView}
-            selectedMonth={selectedMonth}
-            onMonthChange={setSelectedMonth}
-            viewMode={viewMode}
-            selectedYear={selectedYear}
-            onViewModeChange={setViewMode}
-            onYearChange={setSelectedYear}
-            onBack={goBack}
-            backLabel={isPmView ? pmBackLabel : "Back to Team"}
-            memberName={viewUserDisplayName}
-            memberId={viewUserId}
-            members={members}
-            onMemberChange={openMember}
-          />
-          {!isPmView && (
-            <YearPackDialog
-              memberId={isFilteredView ? viewUserId : undefined}
-              viewerId={user?.id}
-              memberName={isFilteredView ? viewUserDisplayName : undefined}
-            />
-          )}
-          {(!isFilteredView || (isLeaderOrAdmin && !isPmView)) && (
-            <Button variant="outline" size="sm" onClick={handleUpload}>
-              <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
-              {isFilteredView ? "Import for member" : "Import Tickets"}
-            </Button>
-          )}
-        </>
-      }
+      subtitle={[subject?.team_name, subject?.seniority].filter(Boolean).join(" · ") || undefined}
+      actions={isFilteredView ? undefined : controls}
     >
+      {/* A member's name makes the title long, so their controls take their own row. */}
+      {isFilteredView && <div className="flex flex-wrap items-center gap-2">{controls}</div>}
       {kpiLoading ? (
         <LoadingState />
       ) : kpiError ? (

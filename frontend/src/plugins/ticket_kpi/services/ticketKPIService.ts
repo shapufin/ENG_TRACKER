@@ -277,6 +277,8 @@ export const ticketKPIService = {
       members_with_data: number;
       total_tickets: number;
       avg_tickets_per_member: number;
+      p50_resolution_hours?: number | null;
+      p90_resolution_hours?: number | null;
       avg_resolution_hours?: number;
       sla_compliance_pct?: number;
       members: Array<{

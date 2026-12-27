@@ -103,3 +103,50 @@ describe("DataTable server mode", () => {
     );
   });
 });
+
+describe("DataTable server sorting", () => {
+  const renderSorted = (ordering: string | undefined, onToggle = vi.fn()) => {
+    render(
+      <DataTable<Item>
+        columns={[
+          { accessorKey: "name", header: "Name" },
+          { accessorKey: "id", header: "ID", enableSorting: false },
+        ]}
+        data={rows}
+        server={{
+          search: "",
+          onSearchChange: vi.fn(),
+          page: 1,
+          total: 2,
+          onPageChange: vi.fn(),
+          sort: { ordering, onToggle },
+        }}
+      />
+    );
+    return onToggle;
+  };
+
+  it.each([
+    [undefined, "none"],
+    ["name", "ascending"],
+    ["-name", "descending"],
+  ])("announces ordering %s as %s", (ordering, expected) => {
+    renderSorted(ordering);
+    expect(screen.getByRole("columnheader", { name: /name/i })).toHaveAttribute(
+      "aria-sort",
+      expected
+    );
+  });
+
+  it("asks the server to sort and leaves the rows in the order given", () => {
+    const onToggle = renderSorted("-name");
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Name" }));
+    expect(onToggle).toHaveBeenCalledWith("name");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Alice");
+  });
+
+  it("offers no sort on a column that opts out", () => {
+    renderSorted(undefined);
+    expect(screen.queryByRole("button", { name: "Sort by ID" })).not.toBeInTheDocument();
+  });
+});

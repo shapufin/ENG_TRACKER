@@ -293,3 +293,30 @@ describe("TicketKPIDashboardPage", () => {
     expect(screen.queryByRole("button", { name: /pick May/ })).toBeNull();
   });
 });
+
+describe("TicketKPIDashboardPage member header", () => {
+  const renderMember = (subject: unknown) => {
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...baseHook,
+      isFilteredView: true,
+      viewUserId: 5,
+      viewUserDisplayName: "Ana Member",
+      periodKPI: { subject },
+    } as any);
+    render(
+      <MemoryRouter>
+        <TicketKPIDashboardPage />
+      </MemoryRouter>
+    );
+  };
+
+  it("names the member's team and seniority under the title", () => {
+    renderMember({ team_name: "Networks", seniority: "Junior" });
+    expect(screen.getByText("Networks · Junior")).toBeInTheDocument();
+  });
+
+  it("shows no separator when only the team is known", () => {
+    renderMember({ team_name: "Networks", seniority: null });
+    expect(screen.getByText("Networks")).toBeInTheDocument();
+  });
+});
