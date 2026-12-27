@@ -1,4 +1,6 @@
 import api, { getErrorStatus } from "@/lib/api";
+import type { PaginatedResponse } from "@/types";
+import type { SquadMeetingRow } from "../types/tlScorecard";
 import type {
   ActionItem,
   ConfidentialBlock,
@@ -18,6 +20,7 @@ import type {
 import { listAllPages } from "./tlScorecardService";
 
 const LIVE = "/plugins/tl_scorecard/live-meetings/";
+const SQUADS = "/plugins/tl_scorecard/squad-meetings/";
 const ITEMS = "/plugins/tl_scorecard/action-items/";
 const TEMPLATES = "/plugins/tl_scorecard/meeting-templates/";
 
@@ -33,6 +36,11 @@ export const meetingsService = {
     api.post<LiveMeeting>(`${LIVE}start/`, payload).then((r) => r.data),
   startOptions: () => api.get<StartMeetingOptions>(`${LIVE}start-options/`).then((r) => r.data),
   overview: () => api.get<MeetingOverview>(`${LIVE}overview/`).then((r) => r.data),
+  /** Shared, earlier and skipped squad meetings, newest first. */
+  squadMeetings: (params: { leader: number | null; year: number; page: number }) =>
+    api
+      .get<PaginatedResponse<SquadMeetingRow>>(SQUADS, { params })
+      .then((response) => response.data),
   get: (id: number) => api.get<LiveMeeting>(`${LIVE}${id}/`).then((r) => r.data),
   save: (id: number, payload: SaveMeetingPayload) =>
     api.patch<LiveMeeting>(`${LIVE}${id}/`, payload).then((r) => r.data),

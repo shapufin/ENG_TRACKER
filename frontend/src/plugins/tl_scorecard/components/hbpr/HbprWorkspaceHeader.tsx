@@ -1,14 +1,7 @@
 import React from "react";
 import { reportingYearOptions } from "../scorecard/reportingYearOptions";
 import { ScrollFadeX } from "@/components/ui/ScrollFadeX";
-import {
-  FileText,
-  Handshake,
-  LayoutDashboard,
-  MessagesSquare,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { FileText, Handshake, LayoutDashboard, Users, type LucideIcon } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -23,14 +16,13 @@ import { LAYOUT_ID } from "@/lib/motion";
 import type { HbprNeedsAttention } from "../../types/tlScorecard";
 import { ExportButton } from "../ExportButton";
 
-export type HbprView = "overview" | "leaders" | "records" | "shared" | "evidence";
+export type HbprView = "overview" | "leaders" | "records" | "evidence";
 
 const VIEWS: { value: HbprView; label: string; icon: LucideIcon }[] = [
   { value: "overview", label: "Overview", icon: LayoutDashboard },
   { value: "leaders", label: "Line Managers", icon: Users },
   { value: "records", label: "Records", icon: FileText },
-  { value: "shared", label: "Shared 1-on-1s", icon: MessagesSquare },
-  { value: "evidence", label: "Partnership log", icon: Handshake },
+  { value: "evidence", label: "Squad Meeting", icon: Handshake },
 ];
 
 interface HbprWorkspaceHeaderProps {
@@ -57,8 +49,8 @@ const statusForAttention = (
     };
   if (attention.cadence_due > 0) return { label: `${attention.cadence_due} due`, tone: "warning" };
   if (attention.cadence_missing > 0)
-    return { label: `${attention.cadence_missing} cadence not set`, tone: "warning" };
-  return { label: "Cadence on track", tone: "success" };
+    return { label: `${attention.cadence_missing} Squad Meeting not set`, tone: "warning" };
+  return { label: "Squad Meetings on track", tone: "success" };
 };
 
 /**

@@ -130,6 +130,12 @@ class MeetingArchiveTests(YearCloseFixture):
         return {ws.title: [list(row) for row in ws.iter_rows(values_only=True)]
                 for ws in workbook.worksheets}, counts
 
+    def test_a_skipped_squad_meeting_without_a_team_is_listed(self):
+        MeetingPlanSkip.objects.create(
+            leader=self.tl, meeting_type='team_meeting', slot_date=date(self.year, 6, 4), reason='x')
+        sheets, _ = self._leaders(self.tl.id)
+        self.assertIn('All direct reports', [row[2] for row in sheets['Skipped meetings']])
+
     def test_meeting_rows_carry_the_label_and_the_team(self):
         sheets, _ = self._leaders(self.tl.id)
         header, *rows = sheets['Leader records']

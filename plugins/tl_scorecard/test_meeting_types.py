@@ -51,6 +51,11 @@ class MeetingTypeTests(SimpleTestCase):
             with self.assertRaisesMessage(ValueError, "tl_sync"):
                 call()
 
+    def test_only_the_project_manager_is_ever_a_hand_share_reader(self):
+        # Owner ruling 2026-12-27.
+        for code, definition in MEETING_TYPES.items():
+            self.assertEqual(definition.hand_share_roles, ('project_manager',), code)
+
     def test_a_new_typed_field_is_not_for_the_employee_or_the_squad_by_itself(self):
         for code, definition in MEETING_TYPES.items():
             changed = replace(definition, details=(*definition.details, DetailField('new_field', 'New field')))

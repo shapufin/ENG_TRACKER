@@ -40,9 +40,8 @@ class MinutesDoorsBase(ActionItemBase):
 
     def _share_with(self, meeting, role, stop=False):
         door = 'stop-sharing' if stop else 'share-with'
-        reader = self.pm if role == 'project_manager' else self.hbpr
         self.assertEqual(
-            self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/{door}/', {'role': role, 'expected_reader_id': reader.pk}).status_code, 200)
+            self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/{door}/', {'role': role, 'expected_reader_id': self.pm.pk}).status_code, 200)
 
     # Each door answers {summary, minutes} of one meeting, or None when it does not show it.
     def _mine(self, user, meeting):
@@ -53,10 +52,6 @@ class MinutesDoorsBase(ActionItemBase):
     def _pm_detail(self, meeting):
         response = self._call(self.pm, 'get', f'{API}pm/records/meeting/{meeting.pk}/')
         return (response.data['shared_summary'], response.data['minutes']) if response.status_code == 200 else None
-
-    def _hbpr_detail(self, meeting):
-        response = self._call(self.hbpr, 'get', f'{API}shared-one-on-ones/{meeting.pk}/')
-        return (response.data['summary'], response.data['minutes']) if response.status_code == 200 else None
 
     def _author(self, meeting):
         response = self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/minutes/')
@@ -93,15 +88,14 @@ class StructuredMinutesTests(MinutesDoorsBase):
             self.assertEqual(self._partner(minutes), (False, None))
             self.assertNotIn('escalate', minutes['action_items'][0])
             self.assertNotRegex(str(minutes), '(?i)idle')
-        for role, door in (('project_manager', self._pm_detail), ('hbpr', self._hbpr_detail)):
-            self.assertIsNone(door(meeting))
-            self._share_with(meeting, role)
-            summary, minutes = door(meeting)
-            self.assertEqual(summary, meeting.partner_summary)
-            self.assertEqual(self._partner(minutes), (True, True))
-            self.assertNotRegex(str(minutes), '|'.join(PRIVATE))
-            self._share_with(meeting, role, stop=True)
-            self.assertIsNone(door(meeting))
+        self.assertIsNone(self._pm_detail(meeting))
+        self._share_with(meeting, 'project_manager')
+        summary, minutes = self._pm_detail(meeting)
+        self.assertEqual(summary, meeting.partner_summary)
+        self.assertEqual(self._partner(minutes), (True, True))
+        self.assertNotRegex(str(minutes), '|'.join(PRIVATE))
+        self._share_with(meeting, 'project_manager', stop=True)
+        self.assertIsNone(self._pm_detail(meeting))
 
     def test_the_version_of_each_reader_of_a_squad_meeting(self):
         meeting = self._held('team_meeting')
@@ -120,11 +114,13 @@ class StructuredMinutesTests(MinutesDoorsBase):
     def test_the_words_are_ready_to_show(self):
         minutes = self._mine(self.employee, self._held('team_meeting'))[1]
         self.assertEqual(minutes['attendance'], [
-            {'name': 'mv_employee', 'role': None, 'status': 'Absent (Shift or standby)'}])
+            {'name': 'mv_employee', 'role': None, 'status': 'Absent (Shift or standby)'},
+            {'name': 'mv_hbpr', 'role': 'HBPR', 'status': None},
+            {'name': 'mv_pm', 'role': 'Project Manager', 'status': None}])
         self.assertEqual(minutes['action_items'], [
             {'text': 'Order laptop', 'owner': 'mv_lm', 'due_date': '2026-12-20', 'status': 'Open'}])
         self.assertEqual((minutes['meeting_type'], minutes['date']), ('team_meeting', '2026-12-08'))
-        self.assertEqual(minutes['header']['team'], 'Squad V')
+        self.assertIsNone(minutes['header']['team'])
         one_on_one = self._mine(self.employee, self._held())[1]
         self.assertEqual(one_on_one['summary'], [{'label': 'Workload pulse', 'value': '5/5 (5 = too much)'}])
 
@@ -167,15 +163,13 @@ class MinutesPdfTests(MinutesDoorsBase):
         meeting = self._held()
         self.assertEqual(self._pdf(self.employee, meeting)[1]['minutes'], self._mine(self.employee, meeting)[1])
         self.assertEqual(self._pdf(self.lm, meeting)[1]['minutes'], self._author(meeting)[1])
-        for user, role, door in (
-                (self.pm, 'project_manager', self._pm_detail), (self.hbpr, 'hbpr', self._hbpr_detail)):
-            self.assertEqual(self._pdf(user, meeting)[0], 403)
-            self._share_with(meeting, role)
-            status, payload = self._pdf(user, meeting)
-            self.assertEqual((status, payload['minutes']), (200, door(meeting)[1]))
-            self.assertNotRegex(str(payload), '|'.join(PRIVATE))
-            self._share_with(meeting, role, stop=True)
-            self.assertEqual(self._pdf(user, meeting)[0], 403)
+        self.assertEqual(self._pdf(self.pm, meeting)[0], 403)
+        self._share_with(meeting, 'project_manager')
+        status, payload = self._pdf(self.pm, meeting)
+        self.assertEqual((status, payload['minutes']), (200, self._pm_detail(meeting)[1]))
+        self.assertNotRegex(str(payload), '|'.join(PRIVATE))
+        self._share_with(meeting, 'project_manager', stop=True)
+        self.assertEqual(self._pdf(self.pm, meeting)[0], 403)
 
     def test_a_squad_meeting(self):
         meeting = self._held('team_meeting')
@@ -235,18 +229,20 @@ class MinutesPdfTests(MinutesDoorsBase):
         self.assertEqual(self._pdf(self.employee, squad)[0], 403)
         self.assertEqual(self._pdf(self.employee, meeting)[0], 200)  # their own minutes stay theirs
 
-    def test_the_author_and_the_hbpr_need_their_page(self):
-        # Their pages ask for the plugin right; without it the PDF is closed as well.
+    def test_the_hbpr_prints_no_one_on_one_even_with_a_left_over_share(self):
         meeting = self._held()
-        self._share_with(meeting, 'hbpr')
-        for user in (self.lm, self.hbpr):
-            self.assertEqual(self._pdf(user, meeting)[0], 200)
+        MeetingShare.objects.create(meeting=meeting, reader=self.hbpr, shared_by=self.lm, role='hbpr')
+        self.assertEqual(self._pdf(self.hbpr, meeting)[0], 403)
+
+    def test_the_author_needs_their_page(self):
+        # Their page asks for the plugin right; without it the PDF is closed as well.
+        meeting = self._held()
+        self.assertEqual(self._pdf(self.lm, meeting)[0], 200)
         PluginPermission.objects.filter(plugin_name='tl_scorecard', action='view').delete()
         cache.clear()
-        for user in (self.lm, self.hbpr):
-            fresh = User.objects.get(pk=user.pk)
-            self.assertEqual(self._call(fresh, 'get', f'{self.LIVE}{meeting.pk}/minutes/').status_code, 403)
-            self.assertEqual(self._pdf(fresh, meeting)[0], 403, user)
+        fresh = User.objects.get(pk=self.lm.pk)
+        self.assertEqual(self._call(fresh, 'get', f'{self.LIVE}{meeting.pk}/minutes/').status_code, 403)
+        self.assertEqual(self._pdf(fresh, meeting)[0], 403)
         self.assertEqual(self._pdf(self.employee, meeting)[0], 200)
 
     def test_access_that_ends_between_the_check_and_the_file_name(self):

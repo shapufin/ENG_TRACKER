@@ -17,7 +17,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { EvidenceExportSection } from "../components/scorecard/EvidenceExportSection";
 import { HbprCadenceDialog } from "../components/scorecard/HbprCadenceDialog";
 import { HbprCadenceMissingBanner } from "../components/scorecard/HbprCadenceMissingBanner";
-import { HbprPartnershipSection } from "../components/scorecard/HbprPartnershipSection";
+import { SquadMeetingTab } from "../components/squad/SquadMeetingTab";
 import { ScorecardOverview } from "../components/scorecard/ScorecardOverview";
 import { TeamGovernanceSection } from "../components/scorecard/TeamGovernanceSection";
 import { TLScorecardHeader, type TLScorecardTab } from "../components/scorecard/TLScorecardHeader";
@@ -33,8 +33,8 @@ import { errorMessage } from "../components/records/errorMessage";
 import type { RecordKind } from "../components/records/recordKinds";
 import { RecordsTab } from "../components/records/RecordsTab";
 import { StartEPRCycleDialog } from "../components/StartEPRCycleDialog";
-import { evidenceForYear } from "../hooks/useHbprWorkspaceQueries";
 import { refreshAfterMeeting, refreshScorecard } from "../hooks/refreshScorecard";
+import { useStartOptions } from "../hooks/useStartOptions";
 import { tlScorecardService } from "../services/tlScorecardService";
 import type {
   CompleteEprStagePayload,
@@ -79,12 +79,22 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     queryFn: async () => (await tlScorecardService.getTeamMembers()).data,
     enabled: isPlainManager,
   });
+  // The team list leaves out Line Managers, who are part of a Manager's squad all the same.
+  const squadOptions = useStartOptions(isPlainManager);
+  const holdsSquad = Boolean(squadOptions.data?.has_squad_members);
   // A Manager with direct reports holds 1-on-1s and squad meetings on the same page.
-  const canHold = isLineManager || (isPlainManager && Boolean(reportsQuery.data?.length));
+  const canHold =
+    isLineManager || (isPlainManager && (Boolean(reportsQuery.data?.length) || holdsSquad));
+  // The squad-meetings API refuses a Project Manager and a Manager who leads nobody.
+  const showSquad = isPlainManager ? canHold : !(isProjectManager && !isLineManager);
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab: TLScorecardTab =
-    rawTab === "records" || rawTab === "evidence" || rawTab === "team" || rawTab === "meetings"
+    rawTab === "records" ||
+    rawTab === "team" ||
+    rawTab === "meetings" ||
+    (rawTab === "evidence" &&
+      (showSquad || (isPlainManager && (reportsQuery.isLoading || squadOptions.isLoading))))
       ? rawTab
       : "overview";
   const currentYear = currentBusinessYear();
@@ -159,7 +169,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   const invalidateScorecard = () => refreshScorecard(queryClient, "scorecard", "records");
   const invalidateEprCycles = () => refreshScorecard(queryClient, "epr-cycles");
   const invalidatePartnership = () =>
-    refreshScorecard(queryClient, "partnership", "hbpr-evidence", "hbpr-overview");
+    refreshScorecard(queryClient, "partnership", "hbpr-evidence", "hbpr-overview", "records");
 
   const createMeetingMutation = useMutation({
     mutationFn: tlScorecardService.createMeeting,
@@ -297,14 +307,14 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
   const partnershipQuery = useQuery({
     queryKey: ["tl-scorecard", "partnership", year],
     queryFn: async () => (await tlScorecardService.getPartnership(undefined, year)).data,
-    enabled: onEvidence,
+    enabled: onEvidence && !isPlainManager, // a Manager has no HBPR
   });
-  // Fetched without the API `year` filter: a cadence meeting has no reporting
-  // year, so a server-side year filter would silently drop it.
+  // Fetched without the API `year` filter: an earlier squad meeting entry has no
+  // reporting year, so a server-side year filter would silently drop it.
   const evidenceQuery = useQuery({
     queryKey: ["tl-scorecard", "hbpr-evidence"],
     queryFn: () => tlScorecardService.listHbprEvidence(),
-    enabled: onEvidence && Boolean(partnershipQuery.data?.assignment),
+    enabled: onEvidence && !isPlainManager,
   });
 
   // Who may hold a meeting starts, enters or logs it on the Meetings tab.
@@ -393,11 +403,10 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     overview:
       scorecard && monthLabel ? `${monthLabel} · ${scorecard.team_size} team member(s)` : undefined,
     team: "Your team's leave, EPR, governance and pay at a glance.",
-    meetings: "What is due, and every 1-on-1, squad and Manager meeting you held.",
+    meetings: "What is due, and every 1-on-1 and Manager meeting you held.",
     records:
       "Historical activity log, compliance benchmarks, and employee touchpoints recorded by team leaders.",
-    evidence:
-      "Cadence meetings, EPR participation and the year-end summary for your HBPR partnership.",
+    evidence: "Your squad meetings: start one, see the history and log EPR participation.",
   };
 
   const renderTabBody = () => {
@@ -426,20 +435,19 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     }
 
     if (tab === "evidence") {
-      const assignment = partnershipQuery.data?.assignment ?? null;
-      const partnershipEvidence = evidenceForYear(evidenceQuery.data ?? [], year).filter(
-        (row) => row.assignment === assignment?.id
-      );
       return (
         <div className="space-y-6">
-          <HbprPartnershipSection
-            partnership={partnershipQuery.data}
-            evidence={partnershipEvidence}
+          <SquadMeetingTab
+            leaderId={user?.id ?? 0}
+            canStart={canHold}
+            canPlan={isLineManager}
+            canAuthor={isTeamLeader || isStaff}
             year={year}
+            partnership={partnershipQuery.data}
             isLoading={partnershipQuery.isLoading}
             isError={partnershipQuery.isError}
             onRetry={() => void partnershipQuery.refetch()}
-            canAuthor={isTeamLeader || isStaff}
+            evidence={evidenceQuery.data ?? []}
             onCreate={async (data) => {
               await createEvidenceMutation.mutateAsync(data);
             }}
@@ -453,7 +461,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
               (await tlScorecardService.getEvidencePack(assignmentId, packYear)).data
             }
           />
-          <EvidenceExportSection />
+          {!isPlainManager && <EvidenceExportSection />}
         </div>
       );
     }
@@ -554,7 +562,7 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
       onYearChange={setYear}
       frozen={scorecard?.frozen}
       teamSize={scorecard?.team_size}
-      partnershipCount={partnershipQuery.data?.assignment?.evidence_count}
+      showSquad={showSquad}
       targets={scorecard?.targets}
     >
       <AnimatePresence mode="wait" initial={false}>

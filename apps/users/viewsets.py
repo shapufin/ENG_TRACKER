@@ -1766,6 +1766,7 @@ class UserProfileViewSet(SuperuserPermissionMixin, StaffFilterMixin, viewsets.Mo
         return levels_by_tech, ungraded_by_tech
 
     @action(detail=True, methods=['post'], url_path='set_team_leader')
+    @transaction.atomic
     def set_team_leader(self, request, pk=None):
         """HR/admin: set or clear which TL an existing employee reports to.
 
@@ -2685,21 +2686,14 @@ class HbprAssignmentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         from django.apps import apps as django_apps
-        from django.db.models import Count, Max
+        from django.db.models import Count
 
         qs = super().get_queryset()
-        # The serializer reads ``last_meeting_on``/``evidence_count`` off the
-        # row for the cadence columns; they come from the TL-scorecard plugin's
-        # evidence table, so annotate only while that app is installed (a
+        # The serializer reads ``evidence_count`` off the row; it comes from the
+        # TL-scorecard plugin's evidence table, so annotate only while that app is installed (a
         # removed plugin leaves no reverse accessor at all).
         if django_apps.is_installed("plugins.tl_scorecard"):
-            qs = qs.annotate(
-                last_meeting_on=Max(
-                    "governance_evidence__occurred_on",
-                    filter=Q(governance_evidence__kind="cadence_meeting"),
-                ),
-                evidence_count=Count("governance_evidence", distinct=True),
-            )
+            qs = qs.annotate(evidence_count=Count("governance_evidence", distinct=True))
         current = self.request.query_params.get("current")
         if current is not None:
             if current not in ("true", "false"):
@@ -2807,11 +2801,9 @@ class HbprAssignmentViewSet(viewsets.ModelViewSet):
                 {"effective_from": "A valid ISO date is required."}
             )
         new_hbpr_id = request.data.get("new_hbpr")
-        cadence = request.data.get("cadence")
+        cadence = request.data.get("cadence") or None
         if not new_hbpr_id:
             raise DRFValidationError({"new_hbpr": "new_hbpr is required."})
-        if not cadence:
-            raise DRFValidationError({"cadence": "cadence is required."})
         current = self.get_object()
         try:
             new_hbpr_user = User.objects.get(pk=int(new_hbpr_id))

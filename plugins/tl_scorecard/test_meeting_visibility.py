@@ -5,9 +5,11 @@ changes the matching cells here first, sees them fail, and only then changes the
 """
 import csv
 import io
-from datetime import date
+from importlib import import_module
+from datetime import date, timedelta
 from unittest.mock import patch
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
@@ -27,7 +29,6 @@ from core.utils.clock_testing import pin_clock
 from plugins.tl_scorecard.meeting_access import (
     active_share_ids,
     can_read_shared_meeting,
-    hbpr_shared_one_on_ones,
 )
 from plugins.tl_scorecard.models import Meeting, MeetingShare
 
@@ -329,10 +330,7 @@ class SharedOneOnOneRuleTests(MeetingReadersBase):
     def _can_read(self, user, meeting=None):
         meeting = Meeting.objects.get(pk=(meeting or self.meeting).pk)
         user = User.objects.get(pk=user.pk)  # the HBPR scope is remembered on the user object
-        allowed = can_read_shared_meeting(user, meeting)
-        if user.pk == self.hbpr.pk:
-            self.assertEqual(hbpr_shared_one_on_ones(user).filter(pk=meeting.pk).exists(), allowed)
-        return allowed
+        return can_read_shared_meeting(user, meeting)
 
     def _assert_readers(self, *roles):
         for role in self.ROLES:
@@ -344,18 +342,17 @@ class SharedOneOnOneRuleTests(MeetingReadersBase):
 
     def test_shared(self):
         self._share_both()
-        self._assert_readers(*self.ROLES)
+        self._assert_readers('project_manager')
 
-    def test_a_share_for_one_role_does_not_open_it_for_the_other(self):
-        for role in self.ROLES:
-            share = self._share(role)
-            self._assert_readers(role)
-            share.delete()
+    def test_a_share_row_for_the_hbpr_opens_nothing(self):
+        # Owner ruling 2026-12-27: a 1-on-1 is never for the HBPR, whatever the data says.
+        self._share('hbpr')
+        self._assert_readers()
 
     def test_a_person_with_both_roles_reads_only_through_the_shared_one(self):
         assign_role(self.pm, 'hbpr')
         self._share('hbpr', reader=self.pm)
-        self.assertFalse(self._can_read(self.pm))  # paired as PM, but assigned to nobody as HBPR
+        self.assertFalse(self._can_read(self.pm))  # paired as PM, but the share is not for the PM
 
     def test_stopped(self):
         for share in self._share_both():
@@ -390,7 +387,7 @@ class SharedOneOnOneRuleTests(MeetingReadersBase):
                   actor=self.staff)
         HbprAlbanianTlAssignment.objects.create(
             hbpr=self.hbpr, albanian_tl=self.other_lm, effective_from=date(2026, 12, 1))
-        self._assert_readers(*self.ROLES)
+        self._assert_readers('project_manager')
         self.employee.profile.albanian_tl = self.other_lm
         self.employee.profile.save()
         self._assert_readers()
@@ -408,7 +405,6 @@ class SharedOneOnOneRuleTests(MeetingReadersBase):
         self._share('project_manager', reader=self.staff)
         self._share('hbpr', reader=self.staff)
         self.assertFalse(self._can_read(self.staff))
-        self.assertFalse(hbpr_shared_one_on_ones(self.staff).exists())
 
     def test_active_share_ids(self):
         self._share('project_manager')
@@ -444,12 +440,26 @@ class MeetingShareApiTests(MeetingReadersBase):
     def test_readers_names_who_is_paired_and_when_they_can_read(self):
         data = self._call(self.lm, 'readers').data
         self.assertEqual(data['active_grant_roles'], [])
-        for role, user in (('project_manager', self.pm), ('hbpr', self.hbpr)):
-            self.assertEqual(data[role]['name'], user.get_full_name() or user.username)
-            self.assertIsNone(data[role]['shared_at'])
-            shared = self._call(self.lm, 'share-with', role=role)
-            self.assertEqual(shared.status_code, 200, shared.data)
-            self.assertIsNotNone(shared.data[role]['shared_at'])
+        self.assertNotIn('hbpr', data)
+        self.assertEqual(data['project_manager']['name'], self.pm.get_full_name() or self.pm.username)
+        self.assertIsNone(data['project_manager']['shared_at'])
+        shared = self._call(self.lm, 'share-with', role='project_manager')
+        self.assertEqual(shared.status_code, 200, shared.data)
+        self.assertIsNotNone(shared.data['project_manager']['shared_at'])
+
+    def test_a_one_on_one_is_never_shared_with_the_hbpr(self):
+        response = self._call(self.lm, 'share-with', role='hbpr')
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertFalse(MeetingShare.objects.exists())
+
+    def test_an_old_hbpr_grant_is_not_reported_and_can_still_be_stopped(self):
+        MeetingShare.objects.create(meeting=self.meeting, reader=self.hbpr, shared_by=self.lm, role='hbpr')
+        data = self._call(self.lm, 'readers').data
+        self.assertEqual(data['active_grant_roles'], [])
+        self.assertNotIn('hbpr', data)
+        response = self._call(self.lm, 'stop-sharing', role='hbpr')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(MeetingShare.objects.filter(stopped_at__isnull=True).exists())
 
     def test_share_rejects_a_different_recipient(self):
         response = self._call(
@@ -462,7 +472,7 @@ class MeetingShareApiTests(MeetingReadersBase):
         self.assertEqual(self._call(self.lm, 'share-with', role='project_manager').status_code, 200)
         with patch('plugins.tl_scorecard.meeting_live.is_year_closed', return_value=True):
             self.assertTrue(self._call(self.lm, 'readers').data['sharing_blocked_reason'])
-            self.assertEqual(self._call(self.lm, 'share-with', role='hbpr').status_code, 400)
+            self.assertEqual(self._call(self.lm, 'share-with', role='project_manager').status_code, 400)
             self.assertEqual(self._call(self.lm, 'stop-sharing', role='project_manager').status_code, 200)
         self.assertFalse(MeetingShare.objects.filter(stopped_at__isnull=True).exists())
 
@@ -500,7 +510,7 @@ class MeetingShareApiTests(MeetingReadersBase):
         squad = self._meeting('team_meeting')
         data = self._call(self.lm, 'share-with', meeting=squad, role='project_manager').data
         self.assertIsNotNone(data['project_manager']['shared_at'])
-        self.assertIsNone(data['hbpr'])
+        self.assertNotIn('hbpr', data)
         data = self._call(self.lm, 'stop-sharing', meeting=squad, role='project_manager').data
         self.assertIsNone(data['project_manager']['shared_at'])
 
@@ -512,12 +522,12 @@ class MeetingShareApiTests(MeetingReadersBase):
 
     def test_sharing_twice_keeps_one_row_and_stopping_twice_is_fine(self):
         for _ in range(2):
-            self.assertEqual(self._call(self.lm, 'share-with', role='hbpr').status_code, 200)
+            self.assertEqual(self._call(self.lm, 'share-with', role='project_manager').status_code, 200)
         self.assertEqual(MeetingShare.objects.filter(stopped_at__isnull=True).count(), 1)
         for _ in range(2):
-            response = self._call(self.lm, 'stop-sharing', role='hbpr')
+            response = self._call(self.lm, 'stop-sharing', role='project_manager')
             self.assertEqual(response.status_code, 200)
-            self.assertIsNone(response.data['hbpr']['shared_at'])
+            self.assertIsNone(response.data['project_manager']['shared_at'])
         self.assertFalse(MeetingShare.objects.filter(stopped_at__isnull=True).exists())
 
     def test_a_successor_takes_over_the_one_active_share(self):
@@ -540,7 +550,7 @@ class MeetingShareApiTests(MeetingReadersBase):
 
     def test_refusals(self):
         self.assertEqual(self._call(self.lm, 'share-with', role='employee').status_code, 400)
-        # The HBPR reads shared squad minutes anyway; a Manager meeting is not shared this way at all.
+        # The HBPR is never a hand-share reader; a Manager meeting is not shared this way at all.
         for meeting_type, role in (
                 ('team_meeting', 'hbpr'), ('tl_sync', 'hbpr'), ('tl_sync', 'project_manager')):
             meeting = self._meeting(meeting_type)
@@ -548,7 +558,7 @@ class MeetingShareApiTests(MeetingReadersBase):
                 self._call(self.lm, 'share-with', meeting=meeting, role=role).status_code, 400)
         unsent = self._meeting(shared_at=None)
         self.assertEqual(
-            self._call(self.lm, 'share-with', meeting=unsent, role='hbpr').status_code, 409)
+            self._call(self.lm, 'share-with', meeting=unsent, role='project_manager').status_code, 409)
         self.assertFalse(MeetingShare.objects.exists())
 
     def test_nobody_is_offered_a_share_they_could_not_open(self):
@@ -565,7 +575,7 @@ class MeetingShareApiTests(MeetingReadersBase):
                 change()
                 self.assertEqual(
                     self._call(self.lm, 'readers').data, {
-                        'project_manager': None, 'hbpr': None,
+                        'project_manager': None,
                         'active_grant_roles': [], 'sharing_blocked_reason': None,
                     })
                 for role in ('project_manager', 'hbpr'):
@@ -601,68 +611,47 @@ class MeetingShareApiTests(MeetingReadersBase):
                 'plugins.tl_scorecard.viewsets.records.MeetingViewSet.get_object', return_value=stale,
             ):
                 self.assertEqual(
-                    self._call(self.lm, 'share-with', role='hbpr').status_code, expected)
+                    self._call(self.lm, 'share-with', role='project_manager').status_code, expected)
             self.assertFalse(MeetingShare.objects.exists())
             self.meeting = self._meeting()
 
 
-class HbprSharedOneOnOnesApiTests(MeetingReadersBase):
-    """The HBPR's one door to a 1-on-1: read-only, minutes only (plan step 1.6)."""
+class HbprHasNoOneOnOneDoorTests(MeetingReadersBase):
+    """Owner ruling 2026-12-27: a share row left for the HBPR opens no door."""
 
-    URL = f'{API}shared-one-on-ones/'
+    def test_a_left_over_share_opens_nothing(self):
+        meeting = self._meeting()
+        MeetingShare.objects.create(meeting=meeting, reader=self.hbpr, shared_by=self.lm, role='hbpr')
+        self.assertFalse(can_read_shared_meeting(self.hbpr, meeting))
+        for path in (f'{API}shared-one-on-ones/', f'{API}shared-one-on-ones/{meeting.pk}/',
+                     f'{MEETINGS}{meeting.pk}/'):
+            with self.subTest(path=path):
+                self.assertEqual(self._get(self.hbpr, path).status_code, 404)
 
-    def setUp(self):
-        super().setUp()
-        self.meeting = self._meeting(onboarding_discussed=True, reference_url='https://example.com/evidence')
-        self.share = MeetingShare.objects.create(
-            meeting=self.meeting, reader=self.hbpr, shared_by=self.lm, role='hbpr')
 
-    def test_a_shared_row_has_exactly_the_minutes(self):
-        self._meeting()  # held, given to the employee, not shared with the HBPR
-        expected = {
-            'id': self.meeting.pk, 'occurred_on': DATES['one_on_one'], 'line_manager_name': 'mv_lm',
-            'employee_name': 'mv_employee', 'summary': marker('one_on_one', 'S'), 'minutes': None,
-        }
-        listing = self._get(self.hbpr, self.URL)
-        self.assertEqual(listing.status_code, 200)
-        self.assertEqual([dict(row) for row in listing.data['results']], [expected])
-        self.assertEqual(dict(self._get(self.hbpr, f'{self.URL}{self.meeting.pk}/').data), expected)
+class RevokeHbprSharesMigrationTests(MeetingReadersBase):
+    def test_only_active_hbpr_shares_of_one_on_ones_are_stopped(self):
+        migration = import_module('plugins.tl_scorecard.migrations.0022_revoke_hbpr_one_on_one_shares')
+        earlier = timezone.now() - timedelta(days=3)
 
-    def test_gone_from_list_and_detail_once_stopped(self):
-        self.share.stopped_at = timezone.now()
-        self.share.save(update_fields=['stopped_at'])
-        self.assertEqual(self._get(self.hbpr, self.URL).data['results'], [])
-        self.assertEqual(self._get(self.hbpr, f'{self.URL}{self.meeting.pk}/').status_code, 404)
+        def share(meeting, role, **extra):
+            reader = self.hbpr if role == 'hbpr' else self.pm
+            return MeetingShare.objects.create(
+                meeting=meeting, reader=reader, shared_by=self.lm, role=role, **extra)
 
-    def test_only_an_hbpr_may_open_it(self):
-        superuser = User.objects.create_superuser(username='mv_super', password='pw')
-        for user in (self.staff, superuser, self.lm, self.pm, self.manager, self.employee):
-            for url in (self.URL, f'{self.URL}{self.meeting.pk}/'):
-                with self.subTest(user=user.username, url=url):
-                    self.assertEqual(self._get(user, url).status_code, 403)
-
-    def test_it_is_read_only(self):
-        api = APIClient()
-        api.force_authenticate(self.hbpr)
-        self.assertEqual(api.post(self.URL, {}, format='json').status_code, 405)
-        for method in (api.put, api.patch, api.delete):
-            self.assertEqual(method(f'{self.URL}{self.meeting.pk}/', {}, format='json').status_code, 405)
-
-    def test_newest_first_and_no_query_per_row(self):
-        def queries():
-            with CaptureQueriesContext(connection) as captured:
-                response = self._get(User.objects.get(pk=self.hbpr.pk), self.URL)
-            return len(captured), [row['id'] for row in response.data['results']]
-
-        queries()  # warm the role and permission caches
-        before, _ids = queries()
-        later = self._meeting()
-        newest = self._meeting(occurred_on='2026-12-14')
-        for meeting in (later, newest):
-            MeetingShare.objects.create(meeting=meeting, reader=self.hbpr, shared_by=self.lm, role='hbpr')
-        after, ids = queries()
-        self.assertEqual(ids, [newest.pk, later.pk, self.meeting.pk])
-        self.assertEqual(after, before)
+        one_on_one = self._meeting()
+        old = share(one_on_one, 'hbpr', stopped_at=earlier)
+        active = share(one_on_one, 'hbpr')
+        pm = share(one_on_one, 'project_manager')
+        squad = share(self._meeting('team_meeting'), 'hbpr')
+        migration.revoke(django_apps, None)
+        for row in (old, active, pm, squad):
+            row.refresh_from_db()
+        self.assertEqual(old.stopped_at, earlier)
+        self.assertIsNotNone(active.stopped_at)
+        self.assertIsNone(pm.stopped_at)
+        self.assertIsNone(squad.stopped_at)
+        self.assertEqual(MeetingShare.objects.count(), 4)
 
 
 class MeetingListPayloadTests(MeetingReadersBase):

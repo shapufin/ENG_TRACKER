@@ -2,7 +2,7 @@ import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { HbprPartnershipSection } from "./HbprPartnershipSection";
-import type { HbprEvidence, HbprPartnership, YearEndEvidencePack } from "../../types/tlScorecard";
+import type { HbprPartnership, YearEndEvidencePack } from "../../types/tlScorecard";
 
 // Radix Select is unreliable to drive via fireEvent in JSDOM: render it flat.
 vi.mock("@/components/ui/select", () => {
@@ -54,32 +54,6 @@ const PARTNERSHIP: HbprPartnership = {
   },
 };
 
-const EVIDENCE: HbprEvidence = {
-  id: 3,
-  assignment: 11,
-  albanian_tl: 7,
-  albanian_tl_name: "Aldair Xhexhili",
-  hbpr: 5,
-  cadence: "weekly",
-  kind: "cadence_meeting",
-  kind_display: "Cadence meeting",
-  status: "held",
-  cancel_reason: "",
-  occurred_on: "2026-03-01",
-  reporting_year: null,
-  shared_summary: "Weekly governance sync.",
-  action_items: "Follow up on attrition.",
-  reference_url: "",
-  recorded_by: 7,
-  recorded_by_name: "Enri Leader",
-  updated_by: null,
-  updated_by_name: null,
-  next_due_on: null,
-  cadence_status: "on_track",
-  created_at: "2026-03-01T10:00:00Z",
-  updated_at: "2026-03-01T10:00:00Z",
-};
-
 const PACK: YearEndEvidencePack = {
   assignment: {
     id: 11,
@@ -102,28 +76,22 @@ const PACK: YearEndEvidencePack = {
 const renderSection = (
   overrides: Partial<React.ComponentProps<typeof HbprPartnershipSection>> = {}
 ) => {
-  const onCreate = vi.fn().mockResolvedValue(undefined);
-  const onUpdate = vi.fn().mockResolvedValue(undefined);
   const onUpdateCadence = vi.fn().mockResolvedValue(undefined);
   const onRetry = vi.fn();
   const loadEvidencePack = vi.fn().mockResolvedValue(PACK);
-  render(
+  const view = render(
     <HbprPartnershipSection
       partnership={PARTNERSHIP}
-      evidence={[]}
       year={2026}
       isLoading={false}
       isError={false}
       onRetry={onRetry}
-      canAuthor
-      onCreate={onCreate}
-      onUpdate={onUpdate}
       onUpdateCadence={onUpdateCadence}
       loadEvidencePack={loadEvidencePack}
       {...overrides}
     />
   );
-  return { onCreate, onUpdate, onUpdateCadence, onRetry, loadEvidencePack };
+  return { ...view, onUpdateCadence, onRetry, loadEvidencePack };
 };
 
 describe("HbprPartnershipSection", () => {
@@ -142,7 +110,7 @@ describe("HbprPartnershipSection", () => {
     renderSection();
     const hero = screen.getByTestId("hbpr-hero-header");
     expect(within(hero).getByRole("button", { name: /year-end summary/i })).toBeInTheDocument();
-    expect(within(hero).getByRole("button", { name: /log cadence meeting/i })).toBeInTheDocument();
+    expect(within(hero).getByRole("button", { name: /change schedule/i })).toBeInTheDocument();
   });
 
   it("labels the past meeting as held, and says None yet before any meeting", () => {
@@ -174,8 +142,8 @@ describe("HbprPartnershipSection", () => {
 
   it("asks the Line Manager to set a missing cadence and requires a choice", async () => {
     const { onUpdateCadence } = renderSection({ partnership: MISSING });
-    expect(screen.getByText("Set your HBPR meeting cadence")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Set cadence" }));
+    expect(screen.getByText("Set your Squad Meeting schedule")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Choose schedule" }));
     const save = await screen.findByRole("button", { name: /save schedule/i });
     expect(save).toBeDisabled();
     fireEvent.click(screen.getByRole("option", { name: "Weekly" }));
@@ -192,7 +160,7 @@ describe("HbprPartnershipSection", () => {
 
   it("hides the banner once the cadence is set", () => {
     renderSection();
-    expect(screen.queryByText("Set your HBPR meeting cadence")).toBeNull();
+    expect(screen.queryByText("Set your Squad Meeting schedule")).toBeNull();
   });
 
   it("hides the banner from a viewer who cannot edit the cadence", () => {
@@ -202,13 +170,17 @@ describe("HbprPartnershipSection", () => {
         assignment: { ...MISSING.assignment!, can_edit_cadence: false },
       },
     });
-    expect(screen.queryByText("Set your HBPR meeting cadence")).toBeNull();
+    expect(screen.queryByText("Set your Squad Meeting schedule")).toBeNull();
     expect(screen.getByText(/Cadence not set/)).toBeInTheDocument();
   });
 
   it("changes the meeting schedule", async () => {
     const { onUpdateCadence } = renderSection();
     fireEvent.click(screen.getByRole("button", { name: /change schedule/i }));
+    // It is the squad meeting's schedule, not a separate meeting with the HBPR.
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "How often you hold your squad meeting."
+    );
     fireEvent.click(await screen.findByRole("option", { name: "Monthly" }));
     fireEvent.click(screen.getByRole("button", { name: /save schedule/i }));
     await waitFor(() =>
@@ -265,66 +237,30 @@ describe("HbprPartnershipSection", () => {
     expect(screen.queryByRole("button", { name: /change schedule/i })).not.toBeInTheDocument();
   });
 
-  it("tells an unpaired team leader there is no HBPR yet", () => {
-    renderSection({ partnership: { reporting_year: 2026, assignment: null } });
-    expect(screen.getByText("No HR business partner assigned yet")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /log cadence meeting/i })).not.toBeInTheDocument();
+  it("shows nothing without an HBPR", () => {
+    const { container } = renderSection({
+      partnership: { reporting_year: 2026, assignment: null },
+    });
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it("is read-only for a viewer who cannot author", () => {
-    renderSection({ canAuthor: false, evidence: [EVIDENCE] });
-    expect(screen.queryByRole("button", { name: /log cadence meeting/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument();
-    expect(screen.getByText("Weekly governance sync.")).toBeInTheDocument();
+  it("says why a paused schedule has no next date", () => {
+    const base = PARTNERSHIP.assignment!;
+    renderSection({
+      partnership: {
+        ...PARTNERSHIP,
+        assignment: { ...base, cadence_status: "paused", next_due_on: null },
+      },
+    });
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(screen.getByText("Paused: you have no direct report.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /mark held|cancel meeting|log /i })).toBeNull();
   });
 
   it("shows a retryable error", () => {
     const { onRetry } = renderSection({ isError: true });
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(onRetry).toHaveBeenCalled();
-  });
-
-  it("records a cadence meeting for the assignment", async () => {
-    const { onCreate } = renderSection();
-    fireEvent.click(screen.getByRole("button", { name: /log cadence meeting/i }));
-
-    fireEvent.change(screen.getByLabelText("Summary"), { target: { value: "Discussed Q2 goals" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
-
-    await waitFor(() =>
-      expect(onCreate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          assignment: 11,
-          kind: "cadence_meeting",
-          reporting_year: null,
-          shared_summary: "Discussed Q2 goals",
-        })
-      )
-    );
-  });
-
-  it("offers no manual EPR entry: those rows come from the employee EPR stage", () => {
-    renderSection();
-    fireEvent.click(screen.getByRole("button", { name: /log cadence meeting/i }));
-    expect(screen.queryByLabelText(/entry type/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Reporting year/)).not.toBeInTheDocument();
-  });
-
-  it("edits an existing evidence row through the dialog", async () => {
-    const { onUpdate } = renderSection({ evidence: [EVIDENCE] });
-    fireEvent.click(screen.getByRole("button", { name: /edit cadence meeting/i }));
-
-    const summary = await screen.findByLabelText("Summary");
-    expect(summary).toHaveValue("Weekly governance sync.");
-    fireEvent.change(summary, { target: { value: "Revised summary" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-
-    await waitFor(() =>
-      expect(onUpdate).toHaveBeenCalledWith(
-        3,
-        expect.objectContaining({ assignment: 11, shared_summary: "Revised summary" })
-      )
-    );
   });
 
   it("opens the year-end evidence pack for the assignment", async () => {
@@ -334,44 +270,6 @@ describe("HbprPartnershipSection", () => {
     await waitFor(() => expect(loadEvidencePack).toHaveBeenCalledWith(11, 2026));
     expect(await screen.findByText("2026 year-end summary")).toBeInTheDocument();
     expect(screen.getByText("31/40")).toBeInTheDocument();
-  });
-
-  it("logs the due meeting as held with its date prefilled", async () => {
-    const { onCreate } = renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Mark held" }));
-    expect(await screen.findByLabelText(/Meeting date/)).toHaveValue("2026-03-08");
-    fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
-    await waitFor(() =>
-      expect(onCreate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          kind: "cadence_meeting",
-          status: "held",
-          occurred_on: "2026-03-08",
-        })
-      )
-    );
-  });
-
-  it("cancels the due meeting only with a reason", async () => {
-    const { onCreate } = renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel meeting" }));
-    const submit = await screen.findByRole("button", { name: "Cancel meeting", hidden: false });
-    const buttons = screen.getAllByRole("button", { name: "Cancel meeting" });
-    const confirm = buttons[buttons.length - 1];
-    expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "HBPR on leave" } });
-    expect(confirm).toBeEnabled();
-    fireEvent.click(confirm);
-    await waitFor(() =>
-      expect(onCreate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          status: "cancelled",
-          cancel_reason: "HBPR on leave",
-          occurred_on: "2026-03-08",
-        })
-      )
-    );
-    expect(submit).toBeTruthy();
   });
 
   it("says when the next date moved because of a public holiday", () => {
@@ -386,34 +284,5 @@ describe("HbprPartnershipSection", () => {
       },
     });
     expect(screen.getByText(/Moved from .*public holiday/)).toBeInTheDocument();
-  });
-
-  it("marks a cancelled slot with its reason", () => {
-    renderSection({
-      evidence: [{ ...EVIDENCE, status: "cancelled", cancel_reason: "HBPR on leave" }],
-    });
-    expect(screen.getByText("Cancelled")).toBeInTheDocument();
-    expect(screen.getByText("HBPR on leave")).toBeInTheDocument();
-  });
-
-  it("uses 52 as annual target for weekly cadence", () => {
-    renderSection({ evidence: [EVIDENCE] });
-    expect(screen.getByRole("img", { name: "Cadence sessions 1 of 52" })).toBeInTheDocument();
-  });
-
-  it("hides the cadence ring when cadence is null", () => {
-    renderSection({
-      evidence: [EVIDENCE],
-      partnership: {
-        ...PARTNERSHIP,
-        assignment: {
-          ...PARTNERSHIP.assignment!,
-          cadence: null,
-          cadence_display: undefined,
-          cadence_status: "cadence_not_set",
-        },
-      },
-    });
-    expect(screen.queryByRole("img", { name: /Cadence sessions/ })).not.toBeInTheDocument();
   });
 });

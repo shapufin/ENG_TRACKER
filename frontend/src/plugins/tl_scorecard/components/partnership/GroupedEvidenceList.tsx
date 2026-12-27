@@ -24,6 +24,8 @@ interface GroupedEvidenceListProps<T extends EvidenceLike> {
   listClassName?: string;
   /** Rendered as the first row of each non-empty group's list (e.g. column labels). */
   header?: React.ReactNode;
+  /** The groups shown, in order. */
+  kinds?: readonly HbprEvidenceKind[];
 }
 
 const Group = <T extends EvidenceLike>({
@@ -87,9 +89,10 @@ export const GroupedEvidenceList = <T extends EvidenceLike>({
   renderRow,
   listClassName,
   header,
+  kinds = EVIDENCE_KIND_ORDER,
 }: GroupedEvidenceListProps<T>) => (
   <div className="space-y-6">
-    {EVIDENCE_KIND_ORDER.map((kind) => (
+    {kinds.map((kind) => (
       <Group
         key={kind}
         kind={kind}

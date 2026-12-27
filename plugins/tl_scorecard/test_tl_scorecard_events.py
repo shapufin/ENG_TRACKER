@@ -7,7 +7,6 @@ from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.permissions.models import Role, UserRole
-from apps.users.models import Team
 from core.utils.clock_testing import pin_clock
 
 from .testing import make_user as _make_user
@@ -53,10 +52,10 @@ class MeetingAPITests(TestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn('counterparty', resp.data)
 
-    def test_create_team_meeting_requires_team(self):
+    def test_a_squad_meeting_is_not_made_here(self):
         resp = self._create(self.leader, {'meeting_type': 'team_meeting', 'occurred_on': '2026-09-10'})
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('team', resp.data)
+        self.assertIn('meeting_type', resp.data)
 
     def test_create_one_on_one_sets_organizer_to_caller(self):
         resp = self._create(self.leader, {
@@ -82,22 +81,6 @@ class MeetingAPITests(TestCase):
             self.assertEqual(resp.status_code, 400, counterparty)
             self.assertIn('counterparty', resp.data)
         self.assertEqual(self._sync(self.member, _make_user('admin_m', is_staff=True)).status_code, 201)
-
-    def test_team_meeting_needs_an_own_active_team(self):
-        own = Team.objects.create(name='Own', code='EVO', team_leader=self.leader)
-        other = Team.objects.create(name='Other', code='EVX', team_leader=self.other_leader)
-        archived = Team.objects.create(name='Old', code='EVA', team_leader=self.leader, is_active=False)
-
-        def create(team, user=self.leader):
-            return self._create(user, {
-                'meeting_type': 'team_meeting', 'occurred_on': '2026-09-10', 'team': team.id})
-
-        self.assertEqual(create(own).status_code, 201)
-        for team in (other, archived):
-            resp = create(team)
-            self.assertEqual(resp.status_code, 400)
-            self.assertIn('team', resp.data)
-        self.assertEqual(create(other, _make_user('admin_t', is_staff=True)).status_code, 201)
 
     def test_an_old_sync_with_an_outsider_is_still_editable(self):
         outsider = _make_user('outsider_old')

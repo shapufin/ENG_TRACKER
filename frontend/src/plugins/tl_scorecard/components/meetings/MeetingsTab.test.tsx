@@ -118,7 +118,7 @@ beforeEach(() => {
       plan({
         id: 8,
         meeting_type: "team_meeting",
-        team: 3,
+        team: null,
         counterparty: null,
         with_name: "Squad V",
         next_due_on: "2026-12-14",
@@ -159,7 +159,7 @@ beforeEach(() => {
   });
   vi.spyOn(meetingsService, "start").mockResolvedValue(oneOnOne({ id: 77 }));
   vi.spyOn(meetingsService, "startOptions").mockResolvedValue({
-    teams: [{ id: 3, name: "Squad V" }],
+    has_squad_members: true,
     final_months: ["2026-11-01"],
   });
 });
@@ -170,13 +170,12 @@ describe("MeetingsTab", () => {
     const due = await screen.findByRole("region", { name: "Due now and next" });
     const rows = await within(due).findAllByRole("listitem");
     expect(rows.map((row) => within(row).getByRole("heading").textContent)).toEqual([
-      "Squad V",
       "Ana Hoxha",
       "Marco",
     ]);
     // A Manager meeting has no template yet, so it is logged with the old form.
-    expect(within(rows[2]).queryByRole("button", { name: /^start/i })).toBeNull();
-    expect(within(rows[2]).getByRole("button", { name: /^log/i })).toBeInTheDocument();
+    expect(within(rows[1]).queryByRole("button", { name: /^start/i })).toBeNull();
+    expect(within(rows[1]).getByRole("button", { name: /^log/i })).toBeInTheDocument();
   });
 
   it("starts a due meeting and opens it", async () => {
@@ -190,35 +189,42 @@ describe("MeetingsTab", () => {
   });
 
   it("skips every overdue slot with one reason", async () => {
-    vi.mocked(tlScorecardService.skipMeetingPlan).mockResolvedValue({ data: {} } as never);
+    vi.mocked(tlScorecardService.skipOneOnOne).mockResolvedValue({ data: {} } as never);
     show();
-    fireEvent.click(
-      await screen.findByRole("button", { name: /skip squad meeting with squad v/i })
-    );
+    fireEvent.click(await screen.findByRole("button", { name: /skip 1-on-1 with ana hoxha/i }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Outage" } });
     fireEvent.click(within(dialog).getByRole("checkbox"));
     fireEvent.click(within(dialog).getByRole("button", { name: /^skip/i }));
     await waitFor(() =>
-      expect(tlScorecardService.skipMeetingPlan).toHaveBeenCalledWith(8, "Outage", true)
+      expect(tlScorecardService.skipOneOnOne).toHaveBeenCalledWith({
+        employee: 5,
+        reason: "Outage",
+        all_due: true,
+      })
     );
   });
 
-  it("enters a past meeting with its time in Tirane", async () => {
-    show();
+  const enterPast = async () => {
     fireEvent.click(await screen.findByRole("button", { name: "Enter a past meeting" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Squad" }));
-    expect(await within(dialog).findByRole("combobox", { name: /squad/i })).toHaveTextContent(
-      "Squad V"
-    );
-    fireEvent.change(within(dialog).getByLabelText(/date/i), { target: { value: "2026-12-08" } });
+    // Start meeting is for a 1-on-1 only: squad meetings have their own tab.
+    expect(within(dialog).queryByRole("group", { name: "Meeting type" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("combobox"));
+    fireEvent.click(await screen.findByRole("option", { name: /ana hoxha/i }));
+    return dialog;
+  };
+
+  it("enters a past 1-on-1 with its time in Tirane", async () => {
+    show();
+    const dialog = await enterPast();
+    fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: "2026-12-08" } });
     fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "14:30" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /open meeting/i }));
     await waitFor(() =>
       expect(meetingsService.start).toHaveBeenCalledWith({
-        meeting_type: "team_meeting",
-        team: 3,
+        meeting_type: "one_on_one",
+        counterparty: 5,
         started_at: "2026-12-08T14:30:00+01:00",
       })
     );
@@ -226,42 +232,37 @@ describe("MeetingsTab", () => {
 
   it("says before it opens that a meeting of a final month cannot be deleted later", async () => {
     show();
-    fireEvent.click(await screen.findByRole("button", { name: "Enter a past meeting" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Squad" }));
-    await within(dialog).findByRole("combobox", { name: /squad/i });
-    const date = within(dialog).getByLabelText(/date/i);
+    const dialog = await enterPast();
+    const date = within(dialog).getByLabelText(/^date/i);
     fireEvent.change(date, { target: { value: "2026-12-08" } });
     expect(within(dialog).queryByText(/is final/i)).toBeNull();
     fireEvent.change(date, { target: { value: "2026-11-30" } });
-    expect(within(dialog).getByRole("status")).toHaveTextContent(
-      "The scorecard of November 2026 is final, so this meeting cannot be deleted later."
+    await waitFor(() =>
+      expect(within(dialog).getByRole("status")).toHaveTextContent(
+        "The scorecard of November 2026 is final, so this meeting cannot be deleted later."
+      )
     );
-    fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "10:00" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: /open meeting/i }));
-    await waitFor(() => expect(meetingsService.start).toHaveBeenCalled());
   });
 
   it("does not open a past meeting while it cannot tell whether the month is final", async () => {
     vi.mocked(meetingsService.startOptions).mockRejectedValue(new Error("offline"));
     show();
-    fireEvent.click(await screen.findByRole("button", { name: "Enter a past meeting" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await enterPast();
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/could not load/i);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Squad" }));
-    fireEvent.change(within(dialog).getByLabelText(/date/i), { target: { value: "2026-12-08" } });
+    fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: "2026-12-08" } });
     fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "10:00" } });
     expect(within(dialog).getByRole("button", { name: /open meeting/i })).toBeDisabled();
-    expect(within(dialog).queryByText(/no squad/i)).toBeNull();
   });
 
   it("filters by family and opens old and new rows each in their own way", async () => {
     show();
     const table = await screen.findByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(5);
-    fireEvent.click(screen.getByRole("button", { name: "Squad" }));
+    // The squad meeting is not listed here: it lives on the Squad Meeting tab.
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(within(table).queryByText("Squad V")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Squad" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manager" }));
     expect(within(table).getAllByRole("row")).toHaveLength(2);
-    expect(within(table).getByText("Squad V")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "1-on-1" }));
     fireEvent.click(within(table).getByText("Old Row"));
     const dialog = await screen.findByRole("dialog");
@@ -298,35 +299,19 @@ describe("MeetingsTab", () => {
   it("shows the figures, and per meeting its signals and open actions", async () => {
     show();
     const strip = await screen.findByRole("region", { name: "Meeting figures" });
-    expect(strip).toHaveTextContent(/Meetings held9Open actions7Minutes shared3Escalations2/);
+    expect(strip).toHaveTextContent(/Meetings held8Open actions7Minutes shared3Escalations2/);
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     const ana = rows.find((row) => row.textContent?.includes("Ana Hoxha"))!;
     expect(ana).toHaveTextContent("W4");
     expect(ana).toHaveTextContent("1 escalated");
-    const squad = rows.find((row) => row.textContent?.includes("Squad V"))!;
-    expect(squad).toHaveTextContent("Due 05/01/2099");
     const unknown = rows.find((row) => row.textContent?.includes("Old Row"))!;
     expect(within(unknown).getAllByText("—")).toHaveLength(2);
-  });
-
-  it.each([
-    [{ first_shared_at: "2026-12-02T09:00:00Z" }, "On time"],
-    [{ first_shared_at: "2026-12-04T09:00:00Z" }, "Late"],
-    [{ minutes_due_at: "2020-01-01T09:00:00Z" }, "Overdue"],
-  ])("says how a squad meeting stands against its deadline: %o", async (extra, label) => {
-    vi.mocked(meetingsService.overview).mockResolvedValue({
-      totals: { meetings: 1, shared: 0, open_actions: 0, escalations: 0 },
-      meetings: { "13": overviewRow(extra) },
-    });
-    show();
-    const table = await screen.findByRole("table");
-    expect(await within(table).findByText(label)).toBeInTheDocument();
   });
 
   it("still lists the meetings when the figures cannot be read", async () => {
     vi.mocked(meetingsService.overview).mockRejectedValue(new Error("offline"));
     show();
-    expect(within(await screen.findByRole("table")).getAllByRole("row")).toHaveLength(5);
+    expect(within(await screen.findByRole("table")).getAllByRole("row")).toHaveLength(4);
     expect(screen.queryByRole("region", { name: "Meeting figures" })).toBeNull();
   });
 

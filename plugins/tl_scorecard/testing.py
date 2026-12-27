@@ -1,7 +1,10 @@
 """Shared test helpers for the tl_scorecard plugin (imported only by tests)."""
+from django.apps import apps
 from django.contrib.auth.models import User
 
 from apps.users.models.core import UserProfile
+
+from .squad_sync import add_missing_squad_plans
 
 
 def make_user(username, **kwargs):
@@ -9,6 +12,11 @@ def make_user(username, **kwargs):
     user = User.objects.create_user(username=username, password='testpass123', **kwargs)
     UserProfile.objects.get_or_create(user=user)
     return user
+
+
+def squad_plans() -> None:
+    """The squad plans of the cadences typed on the test assignments, as migration 0026 makes them."""
+    add_missing_squad_plans(apps)
 
 
 def report_payload(user, **params):

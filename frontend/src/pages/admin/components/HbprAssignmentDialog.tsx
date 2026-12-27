@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { calculateNextCadenceOccurrence } from "@/types/hbprAssignment";
+import { CADENCE_LABELS, calculateNextCadenceOccurrence } from "@/types/hbprAssignment";
 import type { HbprAssignment, HbprCadence, HbprPersonRef } from "@/types/hbprAssignment";
 import { CadenceScheduleFields } from "@/components/hbpr/CadenceScheduleFields";
 
@@ -103,26 +103,17 @@ export const HbprAssignmentDialog: React.FC<HbprAssignmentDialogProps> = ({
     (editingAssignment?.last_meeting_on || (editingAssignment?.evidence_count ?? 0) > 0)
   );
 
-  // Auto-calculated upcoming meeting date based on current schedule
+  // The first meeting of a new pairing; an existing schedule is shown as the server has it.
   const calculatedDate = useMemo(() => {
-    const lastMeeting = mode === "edit" ? editingAssignment?.last_meeting_on : null;
-    const anchor = lastMeeting || form.effective_from;
-    if (!anchor || !form.cadence) return "";
+    if (mode === "edit" || !form.effective_from || !form.cadence) return "";
     return calculateNextCadenceOccurrence({
       cadence: form.cadence,
       cadenceDayOfWeek: form.cadence_day_of_week,
       cadenceNthWeek: form.cadence_nth_week,
-      anchorDate: anchor,
-      anchorIsHeldMeeting: Boolean(lastMeeting),
+      anchorDate: form.effective_from,
+      anchorIsHeldMeeting: false,
     });
-  }, [
-    mode,
-    editingAssignment?.last_meeting_on,
-    form.cadence,
-    form.cadence_day_of_week,
-    form.cadence_nth_week,
-    form.effective_from,
-  ]);
+  }, [mode, form.cadence, form.cadence_day_of_week, form.cadence_nth_week, form.effective_from]);
 
   const selectedHbpr =
     hbprOptions.find((p) => p.id === form.hbpr)?.name ||
@@ -147,7 +138,7 @@ export const HbprAssignmentDialog: React.FC<HbprAssignmentDialogProps> = ({
       title={mode === "edit" ? "Edit HBPR assignment" : "New HBPR assignment"}
       description={
         mode === "edit"
-          ? "Update the meeting cadence schedule or start date."
+          ? "Change the start date. The Squad Meeting schedule belongs to the Line Manager."
           : "Pairs one HR Business Partner with one Line Manager."
       }
       onSubmit={onSubmit}
@@ -187,19 +178,36 @@ export const HbprAssignmentDialog: React.FC<HbprAssignmentDialogProps> = ({
           </>
         )}
 
-        <CadenceScheduleFields
-          idPrefix="hbpr-assignment"
-          allowUnset
-          value={form}
-          onFieldChange={(key, value) =>
-            onFieldChange(key, value as HbprAssignmentForm[typeof key])
-          }
-        />
-        {form.cadence === null && (
-          <p className="text-muted-foreground text-xs">
-            The Line Manager is asked to set their meeting schedule; until then the cadence shows as
-            not set.
-          </p>
+        {mode === "edit" ? (
+          <div className="space-y-1 text-sm">
+            <p className="text-muted-foreground text-xs font-medium">Squad Meeting schedule</p>
+            <p className="font-medium">
+              {editingAssignment?.cadence
+                ? editingAssignment.cadence_display || CADENCE_LABELS[editingAssignment.cadence]
+                : "Not set"}
+              {editingAssignment?.next_due_on &&
+                ` · next ${formatDisplayDate(editingAssignment.next_due_on)}`}
+            </p>
+            <p className="text-muted-foreground text-xs">
+              The Line Manager changes it on their Squad Meeting tab.
+            </p>
+          </div>
+        ) : (
+          <>
+            <CadenceScheduleFields
+              idPrefix="hbpr-assignment"
+              allowUnset
+              value={form}
+              onFieldChange={(key, value) =>
+                onFieldChange(key, value as HbprAssignmentForm[typeof key])
+              }
+            />
+            <p className="text-muted-foreground text-xs">
+              {form.cadence === null
+                ? "The Line Manager is asked to set their Squad Meeting schedule; until then it shows as not set."
+                : "Sets the first schedule only. A Line Manager who already has a Squad Meeting schedule keeps it."}
+            </p>
+          </>
         )}
 
         {/* Live Calculated Date Callout */}
@@ -212,14 +220,9 @@ export const HbprAssignmentDialog: React.FC<HbprAssignmentDialogProps> = ({
                 <span className="text-foreground font-semibold">
                   {formatDisplayDate(calculatedDate)}
                 </span>
-                {hasExistingMeetings && editingAssignment?.last_meeting_on && (
-                  <span className="text-muted-foreground ml-1.5 text-xs">
-                    (projected from last meeting on {editingAssignment.last_meeting_on})
-                  </span>
-                )}
               </div>
             </div>
-            {!hasExistingMeetings && calculatedDate !== form.effective_from && (
+            {calculatedDate !== form.effective_from && (
               <Button
                 type="button"
                 variant="ghost"

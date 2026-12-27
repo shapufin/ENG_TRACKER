@@ -8,25 +8,40 @@ from rest_framework.exceptions import ValidationError
 
 from core.utils.timezone_local import business_today
 
-from .meeting_types import definition_of
+from .meeting_types import SQUAD, definition_of
 from .models import Meeting, MeetingActionItem
 
 
+def _is_squad(meeting_type) -> bool:
+    return definition_of(meeting_type).held_with == SQUAD
+
+
+def covers(meeting, employee_id, for_squad, team_id) -> bool:
+    """Whether an item belongs to the person or squad of ``meeting``. A squad meeting (no team)
+    takes every squad item of its leader; an old per-team meeting only its team's. Squad items are
+    found by ``for_squad``: an empty employee may be a person who was erased."""
+    if _is_squad(meeting.meeting_type):
+        return for_squad and meeting.team_id in (None, team_id)
+    return meeting.counterparty_id is not None and employee_id == meeting.counterparty_id
+
+
 def items_for(meeting):
-    """What was open for the same employee or team on this date, plus what this meeting closed.
+    """What was open for the same employee or squad on this date, plus what this meeting closed.
 
     An item closed after this date stays listed: sharing these minutes again must not drop it.
     """
-    definition = definition_of(meeting.meeting_type)
-    target_id = getattr(meeting, f'{definition.target_field}_id')
-    if target_id is None:
+    if _is_squad(meeting.meeting_type):
+        target = {'for_squad': True, **({'team_id': meeting.team_id} if meeting.team_id else {})}
+    elif meeting.counterparty_id is None:
         return MeetingActionItem.objects.none()
+    else:
+        target = {'employee_id': meeting.counterparty_id}
     day = meeting.occurred_on
     return MeetingActionItem.objects.filter(
         Q(opened_in__isnull=True) | Q(opened_in__occurred_on__lte=day),
         ~Q(status='closed') | Q(closed_in=meeting) | Q(closed_in__occurred_on__gt=day)
         | Q(closed_in__isnull=True, closed_on__gte=day),
-        leader_id=meeting.organizer_id, **{f'{definition.item_field}_id': target_id},
+        leader_id=meeting.organizer_id, **target,
     ).select_related('owner', 'opened_in')
 
 
@@ -34,9 +49,11 @@ def meetings_listing(item):
     """The template meetings that list this open item: the one it was added in and every later one."""
     if item.opened_in is None:
         return Meeting.objects.none()
+    target = (Q(team__isnull=True) | Q(team_id=item.team_id) if item.for_squad
+              else Q(counterparty_id=item.employee_id, team__isnull=True))
     return Meeting.objects.filter(
-        organizer_id=item.leader_id, meeting_type=item.opened_in.meeting_type, counterparty_id=item.employee_id,
-        team_id=item.team_id, template_version__gte=1, occurred_on__gte=item.opened_in.occurred_on)
+        target, organizer_id=item.leader_id, meeting_type=item.opened_in.meeting_type,
+        template_version__gte=1, occurred_on__gte=item.opened_in.occurred_on)
 
 
 def _check_owner(item, owner_id) -> None:
@@ -44,7 +61,7 @@ def _check_owner(item, owner_id) -> None:
 
     if owner_id in (None, item.leader_id, item.employee_id):
         return
-    if item.team_id and squad_members(item.leader, item.team).filter(pk=owner_id).exists():
+    if item.for_squad and squad_members(item.leader).filter(pk=owner_id).exists():
         return
     raise ValidationError({'owner': 'Choose yourself, the employee or a current squad member.'})
 
@@ -68,13 +85,14 @@ def _apply(item, changes) -> None:
 
 
 def create(meeting, changes) -> MeetingActionItem:
-    """A new item for the employee or team of ``meeting``, first listed there."""
-    definition = definition_of(meeting.meeting_type)
-    item = MeetingActionItem(
-        leader=meeting.organizer, opened_in=meeting,
-        **{definition.item_field: getattr(meeting, definition.target_field)})
-    if item.employee_id is None and item.team_id is None:
-        raise ValidationError({'meeting': 'The employee or squad of this meeting is gone.'})
+    """A new item for the employee or squad of ``meeting``, first listed there."""
+    item = MeetingActionItem(leader=meeting.organizer, opened_in=meeting)
+    if _is_squad(meeting.meeting_type):
+        item.for_squad, item.team = True, meeting.team
+    elif meeting.counterparty_id is None:
+        raise ValidationError({'meeting': 'The employee of this meeting is gone.'})
+    else:
+        item.employee = meeting.counterparty
     _apply(item, changes)
     item.save()
     return item
@@ -122,7 +140,7 @@ def delete_error(item) -> str | None:
 
     if item.status == 'closed':
         return 'This item is closed, so it can no longer be deleted.'
-    if item.opened_in is None or (item.employee_id is None and item.team_id is None):
+    if item.opened_in is None or (item.employee_id is None and not item.for_squad):
         return 'The meeting, person or squad of this item no longer exists. Close the item instead.'
     if meetings_listing(item).filter(shared_at__isnull=False).exists():
         return 'A meeting that lists this item was shared. Close the item instead.'

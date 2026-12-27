@@ -160,3 +160,88 @@ it("includes held and expected counts and employee attendance in the evidence pa
   expect(within(table).getByText(/HBPR present/)).toBeVisible();
   expect(within(table).getByText("Not held")).toBeVisible();
 });
+
+const packRow = {
+  action_items: "",
+  reference_url: "",
+  recorded_by_name: "Sample Line Manager",
+  cancel_reason: "",
+};
+
+it("names the squad meeting and its sources in the evidence pack", () => {
+  render(
+    <EvidencePackPrint
+      payload={{
+        ...metadata,
+        pack: {
+          assignment: { hbpr_name: "Sample Partner", cadence: "weekly" },
+          cadence_held: 2,
+          cadence_expected: 4,
+          coverage_pct: 50,
+          meetings: [
+            {
+              ...packRow,
+              id: 1,
+              source: "earlier",
+              occurred_on: "2026-05-04",
+              shared_summary: "a",
+            },
+            {
+              ...packRow,
+              id: 1,
+              source: "meeting",
+              occurred_on: "2026-06-01",
+              shared_summary: "b",
+            },
+          ],
+          cancelled_meetings: [
+            {
+              ...packRow,
+              id: 1,
+              source: "skipped",
+              occurred_on: "2026-06-08",
+              shared_summary: "",
+            },
+          ],
+          employee_epr: [],
+        },
+      }}
+    />
+  );
+  const table = screen.getByRole("table", { name: "Squad Meetings and EPR participation" });
+  expect(within(table).getByText("Squad Meeting (earlier entry)")).toBeVisible();
+  expect(within(table).getByText("Squad Meeting")).toBeVisible();
+  expect(within(table).getByText("Skipped Squad Meeting")).toBeVisible();
+  expect(screen.getByText("Squad Meetings held")).toBeVisible();
+});
+
+it("titles the report's partnership section as squad meetings and shows skipped slots", () => {
+  render(
+    <TLScorecardReportPrint
+      payload={{
+        ...data,
+        kpis: [],
+        governance: {
+          epr_cycles: [],
+          epr_stage_evidence: [],
+          open_pips: [],
+          open_absences: [],
+          pending_promotions: [],
+        },
+        hbpr_evidence: [
+          {
+            kind_display: "Squad Meeting",
+            occurred_on: "2026-06-08",
+            status: "skipped",
+            cancel_reason: "",
+            recorded_by: "Sample Line Manager",
+            shared_summary: "",
+            action_items: "",
+          },
+        ],
+      }}
+    />
+  );
+  const table = screen.getByRole("table", { name: "Squad Meetings and EPR participation" });
+  expect(within(table).getByText("Skipped")).toBeVisible();
+});

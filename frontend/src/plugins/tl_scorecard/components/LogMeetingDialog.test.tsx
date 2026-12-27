@@ -153,35 +153,11 @@ describe("LogMeetingDialog", () => {
     );
   });
 
-  it("uses the only team for a team meeting with no counterparty", async () => {
-    const onCreate = vi.fn().mockResolvedValue(undefined);
-    render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
+  it("offers no squad meeting: that one has its own page", () => {
+    render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
 
-    pick("Squad meeting");
-    expect(screen.queryByRole("combobox", { name: /team member/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
-
-    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(onCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ meeting_type: "team_meeting", counterparty: null, team: 5 })
-    );
-  });
-
-  it("asks which team when the leader has several instead of assuming the first", async () => {
-    auth.teams = [
-      { id: 5, name: "Team A" },
-      { id: 6, name: "Team B" },
-    ];
-    const onCreate = vi.fn().mockResolvedValue(undefined);
-    render(<LogMeetingDialog open onOpenChange={() => {}} onCreate={onCreate} />);
-
-    pick("Squad meeting");
-    pick("Team B");
-    fireEvent.click(screen.getByRole("button", { name: /log meeting/i }));
-
-    await waitFor(() =>
-      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ team: 6 }))
-    );
+    expect(screen.queryByRole("option", { name: "Squad meeting" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Manager meeting" })).toBeInTheDocument();
   });
 
   it("shows a message when the people list fails to load", async () => {
@@ -366,11 +342,9 @@ describe("LogMeetingDialog", () => {
 
     expect(await screen.findByText(oneOnOne)).toBeInTheDocument();
     expect(screen.queryByText(onSave)).not.toBeInTheDocument();
-    for (const type of ["Manager meeting", "Squad meeting"]) {
-      pick(type);
-      expect(screen.getByText(onSave)).toBeInTheDocument();
-      expect(screen.queryByText(oneOnOne)).not.toBeInTheDocument();
-    }
+    pick("Manager meeting");
+    expect(screen.getByText(onSave)).toBeInTheDocument();
+    expect(screen.queryByText(oneOnOne)).not.toBeInTheDocument();
   });
 
   it("shows the PM note with its helper for every meeting type and sends it", async () => {

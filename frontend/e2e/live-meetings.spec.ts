@@ -1,6 +1,6 @@
 /**
- * Template meetings, clicked as the Line Manager who holds them, then read as the employee, the
- * HBPR and the Project Manager; their copy and PDF; the wording an admin publishes. Each run enters meetings on free past days, so it can be repeated on one database.
+ * Template meetings, clicked as the Line Manager who holds them, then read as the employee and the
+ * Project Manager (the HBPR is refused a 1-on-1); their copy and PDF; the wording an admin publishes. Each run enters meetings on free past days, so it can be repeated on one database.
  *
  * SHOTS=<folder> also saves a picture of every screen.
  */
@@ -101,10 +101,10 @@ for (const scheme of ["light", "dark"] as const) {
       do day.setDate(day.getDate() - 1);
       while (days.has(day.toISOString().slice(0, 10)));
       const date = day.toISOString().slice(0, 10);
-      await page.goto("/tl-scorecard?tab=meetings");
+      // Squad meetings are entered on their own tab.
+      await page.goto(`/tl-scorecard?tab=${family === "Squad" ? "evidence" : "meetings"}`);
       await page.getByRole("button", { name: "Enter a past meeting" }).click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByRole("button", { name: family, exact: true }).click();
       if (family === "1-on-1") {
         await dialog.getByRole("combobox").click();
         await page.getByRole("option").first().click();
@@ -184,7 +184,7 @@ for (const scheme of ["light", "dark"] as const) {
       const row = page.locator("li").filter({
         has: page.getByRole("button", { name: await closeName(last), exact: true }),
       });
-      await row.getByRole("button", { name: "Escalate to PM/HBPR" }).click();
+      await row.getByRole("button", { name: "Escalate to PM" }).click();
       await expect(row.getByRole("button", { pressed: true, name: /Escalate/ })).toBeVisible();
       await row.getByRole("combobox").click();
       await page.getByRole("option").nth(1).click();
@@ -222,7 +222,7 @@ for (const scheme of ["light", "dark"] as const) {
         .locator("li:has(time)")
         .filter({ hasText: `${mark} first point` });
       await expect(minutes).toContainText(/Workload pulse\s*4\/5 \(5 = too much\)/);
-      await expect(minutes).not.toContainText(/idle|allocation|PM\/HBPR|SECRET/i);
+      await expect(minutes).not.toContainText(/idle|allocation|For PM|SECRET/i);
       await minutes.scrollIntoViewIfNeeded();
       await employee.look("employee-minutes");
 
@@ -245,7 +245,7 @@ for (const scheme of ["light", "dark"] as const) {
       // The PM reads what the employee does not: the allocation and what is escalated.
       const read = pm.page.getByRole("dialog");
       await expect(read).toContainText(/Allocation\s*IDLE risk/);
-      await expect(read).toContainText("For PM/HBPR");
+      await expect(read).toContainText("For PM");
       await expect(read).not.toContainText("SECRET");
       await pm.look("pm-records");
       // The same meeting on the PM's own Meetings page.
@@ -255,7 +255,7 @@ for (const scheme of ["light", "dark"] as const) {
       const inspect = pm.page.getByText("Inspect", { exact: true }).locator("visible=true");
       await expect(inspect).toHaveCount(1);
       await inspect.click();
-      await expect(pm.page.getByRole("dialog")).toContainText("For PM/HBPR");
+      await expect(pm.page.getByRole("dialog")).toContainText("For PM");
       await pm.page.keyboard.press("Escape");
       await expect(pm.page.getByRole("dialog")).toHaveCount(0);
       await pm.look("pm-meetings");
@@ -314,10 +314,11 @@ for (const scheme of ["light", "dark"] as const) {
           `${(await first.innerText()).trim()}: absent, ${reason}`
         );
       }
-      await people.getByRole("button", { name: /^Add Project Manager/ }).click();
-      await expect(
-        people.getByRole("button", { name: /\(Project Manager\): present/ })
-      ).toBeVisible();
+      // The Project Manager and the HBPR are listed from the start, attendance not recorded.
+      const hrbp = people.getByRole("button", { name: /\(HBPR\): / });
+      await expect(hrbp).toHaveAccessibleName(/: not recorded$/);
+      await hrbp.click();
+      await expect(people.getByRole("button", { name: /\(HBPR\): present/ })).toBeVisible();
 
       await page.getByRole("textbox", { name: /^Priorities/ }).fill(`${mark} migration`);
       const topics = page.getByRole("group", { name: "Topic", exact: true });
@@ -383,7 +384,7 @@ for (const scheme of ["light", "dark"] as const) {
         .locator("li:has(time)")
         .filter({ hasText: `${mark} migration` });
       await expect(minutes).toContainText("Lesson A");
-      await expect(minutes).not.toContainText(/Runbook B|PM\/HBPR|note/);
+      await expect(minutes).not.toContainText(/Runbook B|For PM|note/);
       await employee.look("employee-squad");
       for (const { errors } of [lm, employee, pm]) expect(errors).toEqual([]);
       for (const { context } of [lm, employee, pm]) await context.close();
@@ -631,7 +632,7 @@ for (const scheme of ["light", "dark"] as const) {
       }
       await exits.back();
       await question.getByRole("button", { name: "Leave and lose it" }).click();
-      await page.waitForURL(/tab=meetings/);
+      await page.waitForURL(/tab=evidence/);
 
       // Words in the box of a new action: each exit saves them and then goes.
       const texts = async () => {
@@ -643,13 +644,9 @@ for (const scheme of ["light", "dark"] as const) {
       for (const [name, exit] of Object.entries(exits)) {
         await test.step(`action, ${name}`, async () => {
           if (!here.test(page.url())) {
-            await page.goto("/tl-scorecard?tab=meetings");
-            await page
-              .getByRole("region", { name: "All meetings" })
-              .getByText(date.split("-").reverse().join("/"))
-              .locator("visible=true")
-              .first()
-              .click();
+            await page.goto("/tl-scorecard?tab=evidence");
+            const day = date.split("-").reverse().join("/");
+            await page.getByRole("button", { name: `Open squad meeting of ${day}` }).click();
           }
           await expect(add).toBeVisible();
           await add.fill(`${mark} by ${name}`);
@@ -718,7 +715,7 @@ for (const scheme of ["light", "dark"] as const) {
       const lm = await signIn(browser, info, LM);
       const { page, look, context } = lm;
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-      const { id, date } = await enterPast(page, "1-on-1");
+      const { id } = await enterPast(page, "1-on-1");
       const menu = async (item: string) => {
         await page.getByRole("button", { name: "More actions" }).click();
         return page.getByRole("menuitem", { name: item });
@@ -800,52 +797,50 @@ for (const scheme of ["light", "dark"] as const) {
         "employee"
       );
 
-      for (const role of ["Project Manager", "HBPR"]) {
-        await page.getByRole("button", { name: `Share with ${role}` }).click();
-        await expect(page.getByRole("button", { name: `Stop sharing with ${role}` })).toBeVisible();
-      }
-      const partners = [
-        { who: PM, name: "pm", path: `/pm/scorecard?tab=records&q=${mark}`, row: /^View/ },
-        {
-          who: HBPR,
-          name: "hbpr",
-          path: "/hbpr?view=shared",
-          row: new RegExp(`^View.*${date.split("-").reverse().join("/")}$`),
-        },
-      ];
-      const opened = [];
-      for (const { who, name, path, row } of partners) {
-        const reader = await signIn(browser, info, who, /403|404/);
-        await reader.page.goto(path);
-        await reader.page
-          .getByRole("button", { name: row })
-          .locator("visible=true")
-          .first()
-          .click();
-        const read = reader.page.getByRole("dialog");
-        await expect(read).toContainText(/Allocation\s*IDLE risk/);
-        await expect(read).toContainText(`${mark} point 1`);
-        await expect(read).not.toContainText(/SECRET|NOT SHARED|private/i);
-        await reader.look(`${name}-minutes`);
-        const button = read.getByRole("button", { name: "Download PDF" });
-        await pdf(reader.page, () => button.click(), name);
-        opened.push({ ...reader, button });
-      }
+      // A 1-on-1 is for the Project Manager only; the HBPR is offered nothing and refused.
+      await expect(page.getByRole("button", { name: "Share with HBPR" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Share with Project Manager" }).click();
+      const stop = page.getByRole("button", { name: "Stop sharing with Project Manager" });
+      await expect(stop).toBeVisible();
+
+      const hbpr = await signIn(browser, info, HBPR, /403|404/);
+      await hbpr.page.goto("/hbpr?view=shared");
+      await expect(hbpr.page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+      await expect(hbpr.page.getByRole("tab", { name: "Shared 1-on-1s" })).toHaveCount(0);
+      const hbprHeaders = { Authorization: `Bearer ${await fetchApiToken(HBPR)}` };
+      const printed = await hbpr.page.request.post(new URL("/api/exports/pdf/", API).href, {
+        headers: hbprHeaders,
+        data: { kind: "tl_scorecard.meeting", params: { meeting: id } },
+      });
+      expect(printed.status()).toBe(403);
+      const direct = await hbpr.page.request.get(`${API}/meetings/${id}/`, {
+        headers: hbprHeaders,
+      });
+      expect(direct.status()).toBe(404);
+
+      const pm = await signIn(browser, info, PM, /403|404/);
+      await pm.page.goto(`/pm/scorecard?tab=records&q=${mark}`);
+      await pm.page.getByRole("button", { name: /^View/ }).locator("visible=true").first().click();
+      const read = pm.page.getByRole("dialog");
+      await expect(read).toContainText(/Allocation\s*IDLE risk/);
+      await expect(read).toContainText(`${mark} point 1`);
+      await expect(read).not.toContainText(/SECRET|NOT SHARED|private/i);
+      await pm.look("pm-minutes");
+      const button = read.getByRole("button", { name: "Download PDF" });
+      await pdf(pm.page, () => button.click(), "pm");
       // Stopped while the window is still open: no more PDF, and gone after a reload.
-      for (const role of ["Project Manager", "HBPR"]) {
-        await page.getByRole("button", { name: `Stop sharing with ${role}` }).click();
-        await page.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();
-        await expect(page.getByRole("button", { name: `Share with ${role}` })).toBeVisible();
-      }
-      for (const { page: reader, button } of opened) {
-        await button.click();
-        await expect(reader.getByText("PDF export failed")).toBeVisible();
-        await reader.reload();
-        await expect(reader.getByText(`${mark} point 1 `)).toHaveCount(0);
-      }
-      expect(id).toBeGreaterThan(0);
-      for (const { errors } of [lm, employee, ...opened]) expect(errors).toEqual([]);
-      for (const { context: open } of [lm, employee, ...opened]) await open.close();
+      await stop.click();
+      await page.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();
+      await expect(page.getByRole("button", { name: "Share with Project Manager" })).toBeVisible();
+      await button.click();
+      await expect(pm.page.getByText("PDF export failed")).toBeVisible();
+      await pm.page.reload();
+      await expect(pm.page.getByText(`${mark} point 1 `)).toHaveCount(0);
+      for (const { errors } of [lm, employee, hbpr, pm]) expect(errors).toEqual([]);
+      for (const { context: open } of [lm, employee, hbpr, pm]) await open.close();
     });
 
     test("an admin publishes new wording: only later meetings have it", async ({
@@ -1022,18 +1017,15 @@ for (const scheme of ["light", "dark"] as const) {
       await page.keyboard.press("Escape");
 
       const { id } = await enterPast(page, "Squad");
-      // The keyboard stays in the attendance when "Mark the rest present" and "Add" go away.
+      // The keyboard stays in the attendance when "Mark the rest present" goes away.
       const people = page.getByRole("group", { name: "Attendance", exact: true });
       const rest = page.getByRole("button", { name: "Mark the rest present" });
       await rest.focus();
       await page.keyboard.press("Enter");
       await expect(rest).toHaveCount(0);
       await expect(people.getByRole("button", { name: /: present$/ }).first()).toBeFocused();
-      await people.getByRole("button", { name: /^Add Project Manager/ }).focus();
-      await page.keyboard.press("Enter");
-      await expect(
-        people.getByRole("button", { name: /\(Project Manager\): present/ })
-      ).toBeFocused();
+      // The HBPR is listed already, so it was marked with the rest.
+      await expect(people.getByRole("button", { name: /\(HBPR\): present/ })).toBeVisible();
       await look("attendance-focus");
 
       // Close and Reopen are one place; a refused delete gives the keyboard back.
@@ -1261,10 +1253,7 @@ for (const scheme of ["light", "dark"] as const) {
       ] as const) {
         await page.setViewportSize({ width, height: 900 });
         const pulse = page.getByRole("group", { name: /^Allocation/ });
-        await near(
-          [page.getByRole("group", { name: /^Standby and/ }), page.getByLabel(/^Calls this month/)],
-          pulse
-        );
+        await near([page.getByRole("group", { name: /^Standby and/ })], pulse);
         if (oneRow) await near(row, text);
         else expect(await top(row[0])).toBeGreaterThan((await top(text)) + 20);
         // Room for a sentence, not a column of single words.

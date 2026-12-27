@@ -11,7 +11,7 @@ computed `dict`s passed in) are used — no cross-plugin imports, see the
 Sheets: Summary (KPI table with targets and status, from report_kpis),
 Trend (optional: month table + chart, same masking as the Summary),
 Governance (open PIPs/absences/pending promotions/EPR cycle progress),
-HBPR partnership log (cadence meetings + EPR participation).
+Squad Meetings and EPR participation.
 """
 import io
 from datetime import date
@@ -378,13 +378,11 @@ def _build_governance_sheet(wb, fmt, governance, include_restricted=True):
 
 
 def _build_hbpr_evidence_sheet(wb, fmt, evidence):
-    """HBPR ↔ Line Manager governance evidence.
-
-    Cadence meetings and the mid-year / year-end EPR participation records the
-    Line Manager authored for the HBPR relationship. Employee 1-on-1 meetings are
-    never part of this data set.
+    """Squad meetings, skipped slots, entries logged before squad meetings and the
+    mid-year / year-end EPR participation. Employee 1-on-1 meetings are never part
+    of this data set.
     """
-    ws = wb.add_worksheet("HBPR partnership log")
+    ws = wb.add_worksheet("Squad Meetings and EPR")
     ws.hide_gridlines(2)
     _print_setup(ws, (1, 1))
     ws.set_column("A:A", 22)
@@ -400,7 +398,7 @@ def _build_hbpr_evidence_sheet(wb, fmt, evidence):
         "Shared summary", "Action items", "Reference",
     ]
     ws.freeze_panes(4, 0)
-    ws.merge_range(0, 0, 0, len(headers) - 1, "HBPR ↔ Line Manager partnership log", fmt.title)
+    ws.merge_range(0, 0, 0, len(headers) - 1, "Squad Meetings and EPR participation", fmt.title)
     ws.set_row(0, 30)
     ws.merge_range(
         1, 0, 1, len(headers) - 1,
@@ -419,7 +417,7 @@ def _build_hbpr_evidence_sheet(wb, fmt, evidence):
         ws.write(row, 0, item["kind_display"], fmt.cell_center)
         ws.write(row, 1, item["occurred_on"], fmt.cell_center)
         ws.write(row, 2, item["reporting_year"] or "—", fmt.cell_center)
-        ws.write(row, 3, "Cancelled" if item.get("status") == "cancelled" else "Held", fmt.cell_center)
+        ws.write(row, 3, (item.get("status") or "held").capitalize(), fmt.cell_center)
         ws.write(row, 4, xlsx_safe(item.get("cancel_reason", "")) or "—", fmt.cell)
         ws.write(row, 5, xlsx_safe(item.get("recorded_by", "")) or "—", fmt.cell)
         ws.write(row, 6, xlsx_safe(item["shared_summary"]) or "—", fmt.cell)

@@ -64,9 +64,6 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
   const [counterpartyId, setCounterpartyId] = useState<number | null>(
     initial?.counterparty ?? prefill?.counterparty ?? null
   );
-  const [teamId, setTeamId] = useState<number | null>(
-    initial?.team ?? user?.teams?.[0]?.id ?? null
-  );
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [occurredOn, setOccurredOn] = useState(
@@ -83,8 +80,6 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const needsCounterparty = meetingType === "one_on_one" || meetingType === "tl_sync";
-  const needsTeam = meetingType === "team_meeting";
-  const teams = user?.teams ?? [];
 
   // A staff member editing someone else's meeting never sees or sends pm_note.
   const isOtherOrganizer =
@@ -141,10 +136,7 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
     };
   }, [open, isEdit, needsCounterparty, meetingType]);
 
-  const canSubmit =
-    occurredOn &&
-    (!needsCounterparty || counterpartyId !== null) &&
-    (!needsTeam || teamId !== null);
+  const canSubmit = occurredOn && (!needsCounterparty || counterpartyId !== null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,7 +146,7 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
       await onCreate({
         meeting_type: meetingType,
         counterparty: needsCounterparty ? counterpartyId : null,
-        team: needsTeam ? teamId : null,
+        team: initial?.team ?? null, // only an old squad meeting has one
         occurred_on: occurredOn,
         notes,
         reference_url: referenceUrl.trim(),
@@ -184,7 +176,7 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
       description={
         managerOnly
           ? "Private notes stay visible only to you and staff."
-          : "Logs a 1-on-1 (individual meeting), Manager meeting or squad meeting — private notes stay visible only to you and staff."
+          : "Logs a 1-on-1 (individual meeting) or Manager meeting — private notes stay visible only to you and staff."
       }
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
@@ -230,7 +222,6 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
                   <SelectContent>
                     <SelectItem value="one_on_one">1-on-1 (Individual meeting)</SelectItem>
                     <SelectItem value="tl_sync">Manager meeting</SelectItem>
-                    <SelectItem value="team_meeting">Squad meeting</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -256,26 +247,6 @@ export const LogMeetingDialog: React.FC<LogMeetingDialogProps> = ({
                   </p>
                 )}
               </div>
-            )}
-
-            {needsTeam && teams.length > 1 && (
-              <div className="space-y-2">
-                <FieldLabel htmlFor="meeting-team" required>
-                  Team
-                </FieldLabel>
-                <OptionSelect
-                  id="meeting-team"
-                  value={teamId}
-                  options={teams.map((t) => ({ id: t.id, label: t.name }))}
-                  placeholder="Select a team..."
-                  onChange={setTeamId}
-                />
-              </div>
-            )}
-            {needsTeam && teams.length === 0 && (
-              <p role="alert" className="text-tone-danger-text text-xs">
-                You are not assigned to a team, so a squad meeting cannot be logged.
-              </p>
             )}
           </>
         )}

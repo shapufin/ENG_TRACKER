@@ -23,7 +23,7 @@ from .viewsets import TLScorecardViewSet
 from .viewsets import scorecard as scorecard_views
 
 XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-SHEETS = ['Summary', 'Trend', 'Governance', 'HBPR partnership log']
+SHEETS = ['Summary', 'Trend', 'Governance', 'Squad Meetings and EPR']
 
 
 def _assign_tl_role(user, code='italian_tl'):
@@ -368,7 +368,7 @@ class WorkbookFormulaSafetyTests(TestCase):
 
     def test_tab_leading_text_is_neutralised(self):
         wb = load_workbook(io.BytesIO(self._build(shared_summary='	=cmd')))
-        values = [c for row in wb['HBPR partnership log'].iter_rows(values_only=True) for c in row]
+        values = [c for row in wb['Squad Meetings and EPR'].iter_rows(values_only=True) for c in row]
         self.assertIn("'	=cmd", values)
 
     def test_governance_free_text_is_neutralised(self):
@@ -611,7 +611,7 @@ class PipSharedNotesAndPdfEvidenceTests(HbprScorecardBase):
 
     def test_xlsx_export_includes_epr_summary_and_two_trend_charts(self):
         wb = load_workbook(io.BytesIO(self._export(self.tl, 'xlsx').content))
-        self.assertEqual(wb.sheetnames, ['Summary', 'Trend', 'Governance', 'HBPR partnership log'])
+        self.assertEqual(wb.sheetnames, ['Summary', 'Trend', 'Governance', 'Squad Meetings and EPR'])
         summary_text = ' '.join(
             str(c) for row in wb['Summary'].iter_rows(values_only=True) for c in row if c
         )

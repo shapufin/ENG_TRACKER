@@ -21,8 +21,9 @@ from .viewsets_live import ActionItemViewSet, LiveMeetingViewSet
 from .viewsets_meeting_plans import MeetingPlanViewSet
 from .viewsets_my_records import MyRecordsViewSet
 from .viewsets_pm import PmScorecardViewSet
-from .viewsets_shared import SharedOneOnOneViewSet
+from .viewsets_squad import SquadMeetingViewSet
 from .viewsets_templates import MeetingTemplateViewSet
+from .viewsets_word import MeetingWordViewSet
 
 router = DefaultRouter()
 router.register(r'hbpr', HbprViewSet, basename='tl-scorecard-hbpr')
@@ -31,9 +32,10 @@ router.register(r'my-records', MyRecordsViewSet, basename='tl-scorecard-my-recor
 router.register(r'', TLScorecardViewSet, basename='tl-scorecard')
 router.register(r'meetings', MeetingViewSet, basename='tl-scorecard-meeting')
 router.register(r'live-meetings', LiveMeetingViewSet, basename='tl-scorecard-live-meeting')
+router.register(r'squad-meetings', SquadMeetingViewSet, basename='tl-scorecard-squad-meeting')
+router.register(r'meeting-word', MeetingWordViewSet, basename='tl-scorecard-meeting-word')
 router.register(r'action-items', ActionItemViewSet, basename='tl-scorecard-action-item')
 router.register(r'meeting-templates', MeetingTemplateViewSet, basename='tl-scorecard-meeting-template')
-router.register(r'shared-one-on-ones', SharedOneOnOneViewSet, basename='tl-scorecard-shared-one-on-one')
 router.register(r'meeting-plans', MeetingPlanViewSet, basename='tl-scorecard-meeting-plan')
 router.register(r'idle-flags', IdleFlagViewSet, basename='tl-scorecard-idle-flag')
 router.register(r'idle-status-updates', IdleStatusUpdateViewSet, basename='tl-scorecard-idle-status-update')

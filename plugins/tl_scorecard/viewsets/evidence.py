@@ -35,19 +35,8 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         """Role-scoped evidence rows, before any `?kind/year/leader` row
         filters — the year-end pack consumes this directly so its own
         `?year=` can't collide with the list's `reporting_year` filter."""
-        from django.db.models import OuterRef, Subquery
-
         qs = HbprGovernanceEvidence.objects.select_related(
             'assignment__hbpr', 'assignment__albanian_tl', 'recorded_by', 'updated_by',
-        )
-        # One subquery for the owning assignment's latest cadence meeting, so a
-        # list response does not run two queries per row for the cadence fields.
-        qs = qs.annotate(
-            last_cadence_on=Subquery(
-                HbprGovernanceEvidence.objects.filter(
-                    assignment=OuterRef('assignment_id'), kind='cadence_meeting',
-                ).order_by('-occurred_on').values('occurred_on')[:1]
-            )
         )
         user = self.request.user
         if not is_staff_user(user):
@@ -77,7 +66,7 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         params = self.request.query_params
         kind = params.get('kind')
         if kind:
-            qs = qs.filter(kind=kind)
+            qs = qs.filter(kind__in=kind.split(','))  # one kind, or several
         year = params.get('year')
         if year:
             try:
@@ -176,4 +165,4 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         return assignment
 
     def _pack_data(self, assignment, year):
-        return build_year_end_pack(assignment, year, self._scoped_queryset())
+        return build_year_end_pack(assignment, year, self._scoped_queryset(), self.request.user)

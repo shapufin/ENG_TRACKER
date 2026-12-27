@@ -21,7 +21,6 @@ vi.mock("@/services/userService", () => ({
   userService: { getItalianTeamLeaders: vi.fn(), getMyTeamMembers: vi.fn() },
 }));
 vi.mock("@/hooks/useAuth", () => ({
-  // A member of no squad: the API says which ones this Line Manager may plan.
   useAuth: () => ({ user: { id: 1, teams: [] } }),
 }));
 // Today is pinned; every other date helper stays real.
@@ -34,10 +33,10 @@ const mocked = <T,>(fn: T) => fn as ReturnType<typeof vi.fn>;
 
 const plan = (overrides: Partial<MeetingPlan> = {}): MeetingPlan => ({
   id: 1,
-  meeting_type: "team_meeting",
-  team: 5,
-  counterparty: null,
-  with_name: "Alpha Squad",
+  meeting_type: "tl_sync",
+  team: null,
+  counterparty: 9,
+  with_name: "Mira Manager",
   cadence: "weekly",
   cadence_day_of_week: 2,
   cadence_nth_week: null,
@@ -77,7 +76,7 @@ describe("RecurringMeetings", () => {
     );
     setPlans([]);
     vi.spyOn(meetingsService, "startOptions").mockResolvedValue({
-      teams: [{ id: 5, name: "Alpha Squad" }],
+      has_squad_members: true,
       final_months: [],
     });
     mocked(tlScorecardService.saveMeetingPlan).mockResolvedValue({});
@@ -107,9 +106,7 @@ describe("RecurringMeetings", () => {
     expect(screen.getByText("Upcoming")).toBeInTheDocument();
     expect(screen.getByText("Moved from 16/12/2026 (public holiday)")).toBeInTheDocument();
     expect(screen.getByText("Moved from 17/12/2026 (your leave)")).toBeInTheDocument();
-    expect(
-      screen.getByText("Paused: the team is archived or the Manager is no longer active")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Paused: the Manager is no longer active")).toBeInTheDocument();
 
     // The paused plan offers only Remove.
     const pausedRow = screen.getByTestId("meeting-plan-4");
@@ -119,35 +116,18 @@ describe("RecurringMeetings", () => {
     expect(within(pausedRow).queryByRole("button", { name: /edit/i })).not.toBeInTheDocument();
   });
 
-  it("adds a squad plan with the exact payload", async () => {
+  it("leaves the squad plan to the Squad Meeting tab", async () => {
+    setPlans([plan({ id: 5, meeting_type: "team_meeting", counterparty: null })]);
     renderCard();
-    fireEvent.click(await screen.findByRole("button", { name: /add meeting/i }));
-
-    // The only squad is chosen already.
-    await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Squad" })).toHaveTextContent("Alpha Squad")
-    );
-    fireEvent.click(await screen.findByRole("combobox", { name: /meeting cadence/i }));
-    fireEvent.click(await screen.findByRole("option", { name: /^weekly$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /save recurring meeting/i }));
-
-    await waitFor(() => expect(tlScorecardService.saveMeetingPlan).toHaveBeenCalled());
-    expect(mocked(tlScorecardService.saveMeetingPlan).mock.calls[0][0]).toEqual({
-      meeting_type: "team_meeting",
-      team: 5,
-      counterparty: null,
-      cadence: "weekly",
-      cadence_day_of_week: null,
-      cadence_nth_week: null,
-    });
+    expect(await screen.findByText("No recurring meetings yet")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /add meeting/i }));
+    expect(screen.queryByRole("combobox", { name: "Meeting" })).not.toBeInTheDocument();
   });
 
   it("adds a Manager plan with the exact payload", async () => {
     renderCard();
     fireEvent.click(await screen.findByRole("button", { name: /add meeting/i }));
 
-    fireEvent.click(screen.getByRole("combobox", { name: "Meeting" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Manager meeting" }));
     fireEvent.click(await screen.findByRole("combobox", { name: "Manager" }));
     fireEvent.click(await screen.findByRole("option", { name: "Mira Manager" }));
     fireEvent.click(await screen.findByRole("combobox", { name: /meeting cadence/i }));
@@ -165,35 +145,42 @@ describe("RecurringMeetings", () => {
     });
   });
 
+  const pickMira = async () => {
+    fireEvent.click(await screen.findByRole("combobox", { name: "Manager" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Mira Manager" }));
+  };
+
   it("shows a server field error beside the field and keeps the dialog open", async () => {
     mocked(tlScorecardService.saveMeetingPlan).mockRejectedValue({
-      response: { data: { team: ["Choose one of your own active teams."] } },
+      response: { data: { counterparty: ["Not an active Manager."] } },
     });
     renderCard();
     fireEvent.click(await screen.findByRole("button", { name: /add meeting/i }));
+    await pickMira();
     fireEvent.click(await screen.findByRole("combobox", { name: /meeting cadence/i }));
     fireEvent.click(await screen.findByRole("option", { name: /^weekly$/i }));
     fireEvent.click(screen.getByRole("button", { name: /save recurring meeting/i }));
 
-    expect(await screen.findByText("Choose one of your own active teams.")).toBeInTheDocument();
+    expect(await screen.findByText("Not an active Manager.")).toBeInTheDocument();
     expect(screen.getByText("Add recurring meeting")).toBeInTheDocument();
   });
 
   it("says the schedule will be replaced when the target already has a plan", async () => {
-    setPlans([plan({ id: 2, team: 5 })]);
+    setPlans([plan({ id: 2 })]);
     renderCard();
     fireEvent.click(await screen.findByRole("button", { name: /add meeting/i }));
+    await pickMira();
 
     expect(await screen.findByText("This replaces the current schedule.")).toBeInTheDocument();
   });
 
-  it("edits only the schedule: the squad or Manager of a plan is fixed", async () => {
+  it("edits only the schedule: the Manager of a plan is fixed", async () => {
     setPlans([plan()]);
     mocked(tlScorecardService.saveMeetingPlan).mockResolvedValue({ data: plan() });
     renderCard();
-    fireEvent.click(await screen.findByRole("button", { name: /^edit squad meeting with/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^edit manager meeting with/i }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Alpha Squad")).toBeInTheDocument();
+    expect(within(dialog).getByText("Mira Manager")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/^Squad/)).not.toBeInTheDocument();
     expect(
       within(dialog).queryByText("This replaces the current schedule.")
@@ -201,9 +188,9 @@ describe("RecurringMeetings", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save recurring meeting" }));
     await waitFor(() => expect(tlScorecardService.saveMeetingPlan).toHaveBeenCalled());
     expect(mocked(tlScorecardService.saveMeetingPlan).mock.calls[0][0]).toMatchObject({
-      meeting_type: "team_meeting",
-      team: plan().team,
-      counterparty: null,
+      meeting_type: "tl_sync",
+      team: null,
+      counterparty: 9,
     });
   });
 

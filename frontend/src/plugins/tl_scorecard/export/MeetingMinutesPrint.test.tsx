@@ -26,7 +26,7 @@ it("prints every part, with the marker the server looks for", () => {
   expect(screen.queryByText("Attendance")).not.toBeInTheDocument();
 });
 
-it("prints who came and, for the PM or HBPR, what is escalated", () => {
+it("prints who came and, for the PM, what is escalated", () => {
   const minutes = sharedMinutes({
     meeting_type: "team_meeting",
     attendance: [{ name: "Ana Hoxha", role: null, status: "Present" }],

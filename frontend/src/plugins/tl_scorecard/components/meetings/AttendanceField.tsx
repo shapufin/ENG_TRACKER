@@ -30,6 +30,8 @@ export const AttendanceField: React.FC<
   const present = people.filter((person) => person.attended).length;
   const absent = people.filter((person) => person.attended === false);
   const unknown = people.filter((person) => person.attended === null);
+  // Only members are marked in bulk; an HBPR or PM stays "not recorded" until somebody decides.
+  const unknownMembers = unknown.filter((person) => person.role === "member");
 
   // "Mark the rest present" and "Add" go away when they are clicked, a guest only once saved.
   const names = useRef<HTMLDivElement>(null);
@@ -53,15 +55,15 @@ export const AttendanceField: React.FC<
             {present} present, {absent.length} absent
           </span>
         </div>
-        {!readOnly && unknown.length > 0 && (
+        {!readOnly && unknownMembers.length > 0 && (
           <Button
             type="button"
             variant="ghost"
             size="control-xs"
             className={touchTarget}
             onClick={() => {
-              focusNext.current = unknown[0].user;
-              unknown.forEach((person) =>
+              focusNext.current = unknownMembers[0].user;
+              unknownMembers.forEach((person) =>
                 set(`attendance.${person.user}`, { attended: true, absence_reason: "" })
               );
             }}
@@ -108,7 +110,7 @@ export const AttendanceField: React.FC<
             }}
           >
             <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            Add {ROLE_LABELS[guest.role]}: {guest.name}
+            Add {ROLE_LABELS[guest.role] ?? "member"}: {guest.name}
           </button>
         ))}
       </div>

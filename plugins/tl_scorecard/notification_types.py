@@ -8,10 +8,11 @@ preview must not disclose an HR matter, and the link leads to the record itself.
 """
 from django.contrib.auth import get_user_model
 
+from apps.users.services.hbpr_assignments import active_assignment_for_tl
 from apps.users.services.hbpr_scope import hbpr_user_ids_covering, hbpr_user_ids_for
 from plugins.notifications.types.base import NotificationType
 
-from .meeting_live import squad_members
+from .meeting_live import squad_readers
 from .meeting_types import definition_of
 
 User = get_user_model()
@@ -32,6 +33,14 @@ class _HbprAudience:
         return User.objects.filter(
             id__in=hbpr_user_ids_for(record.employee, getattr(record, self.owner_field))
         )
+
+
+def _current_hbpr(assignment):
+    """The HBPR of ``assignment``, only while it is in effect: nobody is told after it ended."""
+    current = active_assignment_for_tl(assignment.albanian_tl_id)
+    if current is None or current.pk != assignment.pk:
+        return User.objects.none()
+    return User.objects.filter(id=assignment.hbpr_id, is_active=True)
 
 
 def _evidence_dedupe(prefix, context, user):
@@ -108,8 +117,7 @@ class SquadMeetingShared(_RecordsItem):
     description = 'Sent to the squad members when their team leader shares the minutes of a squad meeting.'
 
     def recipients(self, context):
-        meeting = context['instance']
-        return squad_members(meeting.organizer, meeting.team)
+        return squad_readers(context['instance'])
 
     def title(self, context):
         return 'Squad meeting minutes shared'
@@ -256,10 +264,10 @@ class PromotionNominated(_HbprAudience, NotificationType):
 
 
 class HbprCadenceEvidenceRecorded(NotificationType):
-    """The assigned Line Manager recorded a cadence meeting with the HBPR."""
+    """An earlier squad meeting entry was recorded or changed (read-only in the API now)."""
     event_type = 'scorecard_hbpr_cadence_evidence'
     label = 'Meeting with your team leader was recorded'
-    description = 'Sent to the assigned HBPR when the Line Manager records a cadence meeting for their partnership.'
+    description = 'Sent to the assigned HBPR when the Line Manager records a Squad Meeting entry.'
     category = 'oversight'
     notification_type = 'info'
     push_by_default = False
@@ -269,57 +277,57 @@ class HbprCadenceEvidenceRecorded(NotificationType):
 
     def recipients(self, context):
         row = context['instance']
-        return User.objects.filter(id=row.assignment.hbpr_id, is_active=True)
+        return _current_hbpr(row.assignment)
 
     def title(self, context):
         if context['instance'].status == 'cancelled':
-            return 'A partnership meeting was cancelled'
+            return 'A Squad Meeting was cancelled'
         if context.get('edited'):
-            return 'A partnership meeting was updated'
-        return 'A partnership meeting was recorded'
+            return 'A Squad Meeting was updated'
+        return 'A Squad Meeting was recorded'
 
     def message(self, context):
         # No reason in the copy: a push or lock-screen preview must not disclose it.
         if context['instance'].status == 'cancelled':
-            return 'Your team leader recorded a cancelled meeting for your partnership. Open the log for the reason.'
+            return 'Your team leader recorded a cancelled Squad Meeting. Open the Squad Meeting history for the reason.'
         if context.get('edited'):
-            return 'Your team leader updated a cadence meeting for your partnership.'
-        return 'Your team leader logged a cadence meeting for your partnership.'
+            return 'Your team leader updated a Squad Meeting entry.'
+        return 'Your team leader logged a Squad Meeting.'
 
     def dedupe_key(self, context, user):
         return _evidence_dedupe('hbpr-cadence', context, user)
 
 
 class HbprCadenceDue(NotificationType):
-    """The partnership meeting with the HBPR is due today."""
+    """The squad meeting is due today."""
     event_type = 'scorecard_hbpr_cadence_due'
-    label = 'Partnership meeting due today'
-    description = 'Sent to the assigned Line Manager on the day the next meeting with their HBPR is due.'
+    label = 'Squad Meeting due today'
+    description = 'Sent to a Line Manager on the day their next Squad Meeting is due.'
     category = 'team'
     notification_type = 'info'
     push_by_default = False
     link = '/tl-scorecard?tab=evidence'
 
     def recipients(self, context):
-        return User.objects.filter(id=context['assignment'].albanian_tl_id, is_active=True)
+        return User.objects.filter(id=context['leader_id'], is_active=True)
 
     def title(self, context):
-        return 'Partnership meeting due today'
+        return 'Squad Meeting due today'
 
     def message(self, context):
-        return 'Your meeting with your HR business partner is due today. Log it, or cancel it with a reason.'
+        return 'Your Squad Meeting is due today. Start the squad meeting, or skip it with a reason.'
 
     def dedupe_key(self, context, user):
-        return f'hbpr-cadence-due:{context["assignment"].pk}:{context["due_on"]}:user:{user.id}'
+        return f'squad-due:{context["leader_id"]}:{context["due_on"]}:user:{user.id}'
 
 
 class HbprCadenceOverdue(NotificationType):
-    """The partnership meeting was due and nothing was logged."""
+    """The squad meeting was due and was not held."""
     event_type = 'scorecard_hbpr_cadence_overdue'
-    label = 'Partnership meeting overdue'
+    label = 'Squad Meeting overdue'
     description = (
-        'Sent to the assigned Line Manager and their HBPR once the due date of the next '
-        'meeting has passed with nothing logged.'
+        'Sent to a Line Manager and their HBPR once the due date of the next '
+        'Squad Meeting has passed with none shared.'
     )
     category = 'oversight'
     notification_type = 'warning'
@@ -329,24 +337,20 @@ class HbprCadenceOverdue(NotificationType):
     link = '/tl-scorecard?tab=evidence'
 
     def recipients(self, context):
-        assignment = context['assignment']
         return User.objects.filter(
-            id__in=[assignment.albanian_tl_id, assignment.hbpr_id], is_active=True)
+            id__in=[i for i in (context['leader_id'], context['hbpr_id']) if i], is_active=True)
 
     def link_for(self, context, user):
-        return '/hbpr?view=evidence' if user.id == context['assignment'].hbpr_id else self.link
+        return '/hbpr?view=evidence' if user.id == context['hbpr_id'] else self.link
 
     def title(self, context):
-        return 'Partnership meeting overdue'
+        return 'Squad Meeting overdue'
 
     def message(self, context):
-        return (
-            'The meeting between a team leader and their HR business partner passed its '
-            'due date with nothing logged.'
-        )
+        return 'A Squad Meeting passed its due date with no minutes shared.'
 
     def dedupe_key(self, context, user):
-        return f'hbpr-cadence-overdue:{context["assignment"].pk}:{context["due_on"]}:user:{user.id}'
+        return f'squad-overdue:{context["leader_id"]}:{context["due_on"]}:user:{user.id}'
 
 
 class HbprEprEvidenceRecorded(NotificationType):
@@ -363,7 +367,7 @@ class HbprEprEvidenceRecorded(NotificationType):
 
     def recipients(self, context):
         row = context['instance']
-        return User.objects.filter(id=row.assignment.hbpr_id, is_active=True)
+        return _current_hbpr(row.assignment)
 
     def title(self, context):
         if context.get('edited'):
@@ -533,10 +537,19 @@ class HbprMeetingChanged(NotificationType):
             id__in=hbpr_user_ids_for(meeting.organizer, meeting.organizer_id)
         )
 
+    @staticmethod
+    def _squad_shared(context):
+        meeting = context['instance']
+        return meeting.meeting_type == 'team_meeting' and meeting.shared_at is not None
+
     def title(self, context):
+        if self._squad_shared(context):
+            return 'Squad Meeting minutes shared'
         return 'A governance meeting was updated'
 
     def message(self, context):
+        if self._squad_shared(context):
+            return 'A team leader you partner with shared the minutes of a Squad Meeting.'
         return 'A team leader you partner with recorded or changed a meeting.'
 
     def dedupe_key(self, context, user):
@@ -576,16 +589,6 @@ class OneOnOneSharedWithPm(_OneOnOneShared):
     link = '/pm/scorecard?tab=records'
 
 
-class OneOnOneSharedWithHbpr(_OneOnOneShared):
-    event_type = 'scorecard_one_on_one_shared_hbpr'
-    label = 'A 1-on-1 was shared with me'
-    description = 'Sent to the HR business partner when a Line Manager shares the minutes of a 1-on-1 with them.'
-    category = 'oversight'
-    preference_group = HBPR_MEETINGS
-    preference_group_label = 'Meetings & cadence'
-    link = '/hbpr?view=shared'
-
-
 class OneOnOneDue(NotificationType):
     """One or more of a Line Manager's recurring 1-on-1s are due or overdue."""
     event_type = 'scorecard_one_on_one_due'
@@ -615,11 +618,11 @@ class OneOnOneDue(NotificationType):
 
 
 class PlannedMeetingDue(NotificationType):
-    """A Line Manager's recurring squad or Manager meetings are due or overdue."""
+    """A Line Manager's recurring Manager meetings are due or overdue."""
     event_type = 'scorecard_planned_meeting_due'
-    label = 'Squad and Manager meetings due'
+    label = 'Manager meetings due'
     description = (
-        'Sent to a Line Manager when a recurring squad meeting or Manager meeting is due or overdue, '
+        'Sent to a Line Manager when a recurring Manager meeting is due or overdue, '
         'at most once a week.'
     )
     category = 'team'
@@ -651,5 +654,5 @@ ALL_TYPES = (
     HbprEprEvidenceRecorded, HbprReviewDelivered, PromotionDecided,
     HbprCadenceDue, HbprCadenceOverdue,
     HbprAssignmentChanged, FlagResolved, EprStageCompleted, HbprMeetingChanged,
-    OneOnOneSharedWithPm, OneOnOneSharedWithHbpr, OneOnOneDue, PlannedMeetingDue,
+    OneOnOneSharedWithPm, OneOnOneDue, PlannedMeetingDue,
 )

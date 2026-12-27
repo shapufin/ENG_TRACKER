@@ -29,7 +29,6 @@ import type {
   PromotionFlag,
   ReviewDelivery,
   Scorecard,
-  SharedOneOnOne,
   OneOnOneSchedulePayload,
   TeamMemberSummary,
   YearEndEvidencePack,
@@ -233,11 +232,6 @@ export const tlScorecardService = {
     }),
   stopSharingMeeting: (id: number, role: MeetingShareRole) =>
     api.post<MeetingReaders>(`${BASE}/meetings/${id}/stop-sharing/`, { role }),
-  /** HBPR only: the 1:1s Line Managers shared with the caller, one server page. */
-  listSharedOneOnOnes: (page: number) =>
-    api.get<PaginatedResponse<SharedOneOnOne>>(`${BASE}/shared-one-on-ones/`, {
-      params: { page },
-    }),
   resolveIdleFlag: (id: number) => api.post(`${BASE}/idle-flags/${id}/resolve/`),
   addressAbsence: (id: number) => api.post(`${BASE}/absences/${id}/address/`),
   rejectPIPRecord: (id: number, status_note: string) =>

@@ -16,9 +16,9 @@ from core.mixins.permissions import PluginPermissionMixin
 
 
 from ..csv_export import CsvExportMixin
-from ..meeting_access import can_read_shared_meeting, covers_meeting
+from ..meeting_access import can_read_shared_meeting, covers_meeting, pairing_starts_at
 from ..meeting_live import closed_year_error, discard_error, refuse_closed_year
-from ..meeting_plans import check_manager, check_own_team
+from ..meeting_plans import check_manager
 from ..meeting_types import MEETING_TYPES, definition_of
 from ..names import display_name
 from ..scope import scoreable_member_ids
@@ -95,25 +95,20 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         refuse_closed_year(serializer.validated_data["occurred_on"])
         meeting_type = serializer.validated_data.get('meeting_type')
         counterparty = serializer.validated_data.get('counterparty')
-        team = serializer.validated_data.get('team')
+        if meeting_type == 'team_meeting':
+            # One squad per leader, with minutes; the old form only knew a meeting per team.
+            raise ValidationError({'meeting_type': 'Start a squad meeting from its own page.'})
         if meeting_type in ('one_on_one', 'tl_sync') and counterparty is None:
             raise ValidationError({'counterparty': 'Required for 1-on-1 and TL-sync meetings.'})
-        if meeting_type == 'team_meeting' and team is None:
-            raise ValidationError({'team': 'Required for team meetings.'})
         if not is_staff_user(self.request.user):
             if meeting_type == 'one_on_one' and counterparty.id not in scoreable_member_ids(self.request.user):
                 raise ValidationError({'counterparty': 'You can only hold 1-on-1s with your own team members.'})
-            try:
-                if meeting_type == 'tl_sync':
+            if meeting_type == 'tl_sync':
+                try:
                     check_manager(self.request.user, counterparty)
-                elif meeting_type == 'team_meeting':
-                    check_own_team(self.request.user, team)
-            except DjangoValidationError as exc:
-                raise ValidationError(exc.message_dict) from exc
-        extra = {}
-        if meeting_type == 'team_meeting' and (serializer.validated_data.get('notes') or '').strip():
-            extra['notes_published_at'] = timezone.now()
-        serializer.save(organizer=self.request.user, recorded_by=self.request.user, **extra)
+                except DjangoValidationError as exc:
+                    raise ValidationError(exc.message_dict) from exc
+        serializer.save(organizer=self.request.user, recorded_by=self.request.user)
 
     @transaction.atomic
     def perform_update(self, serializer):
@@ -160,7 +155,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
         return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
 
-    # --- Sharing minutes by hand: a 1-on-1 with the PM or HBPR, a squad meeting with the PM ---
+    # --- Sharing minutes by hand: a 1-on-1 or a squad meeting, with the Project Manager only ---
 
     def _own_shareable(self):
         meeting = self.get_object()
@@ -188,30 +183,24 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
     @staticmethod
     def _paired_reader(meeting, role):
         """Who could read this meeting as ``role`` if it were shared today, or None."""
-        from apps.users.services.hbpr_scope import hbpr_user_ids_for
         from apps.users.services.pm_scope import current_pm_id
 
-        if role == 'project_manager':
-            user_id = current_pm_id(meeting.organizer)
-        elif meeting.counterparty_id:
-            user_id = next(iter(hbpr_user_ids_for(meeting.counterparty, meeting.organizer_id)), None)
-        else:
-            user_id = None  # a squad meeting too: its HBPR reads the shared minutes anyway
-        reader = User.objects.filter(pk=user_id).first() if user_id else None
+        reader = User.objects.filter(pk=current_pm_id(meeting.organizer)).first()
         # A pairing outlives a team change. A share they cannot open would only wait
         # there and open by itself later.
         return reader if reader and covers_meeting(reader, meeting, role) else None
 
     def _readers_response(self, meeting):
+        roles = definition_of(meeting.meeting_type).hand_share_roles
         grants = {
             grant.role: grant for grant in MeetingShare.objects.filter(
-                meeting=meeting, stopped_at__isnull=True).order_by('shared_at', 'pk')
+                meeting=meeting, role__in=roles, stopped_at__isnull=True).order_by('shared_at', 'pk')
         }
         readers = {
             'sharing_blocked_reason': closed_year_error(meeting.occurred_on),
             'active_grant_roles': list(grants),
         }
-        for role, _label in MeetingShare.ROLE_CHOICES:
+        for role in roles:
             reader = self._paired_reader(meeting, role)
             if reader is None:
                 readers[role] = None
@@ -233,6 +222,9 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
     def share_with(self, request, pk=None):
         meeting = self._own_shareable()
         role = self._requested_role()
+        if role not in definition_of(meeting.meeting_type).hand_share_roles:
+            # 'hbpr' stays a valid role only so that an old share can be stopped.
+            raise ValidationError({'role': 'These minutes are shared with the Project Manager only.'})
         with transaction.atomic():
             meeting = self._locked(meeting)
             refuse_closed_year(meeting.occurred_on)
@@ -252,7 +244,11 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
                     status=status.HTTP_409_CONFLICT,
                 )
             active = MeetingShare.objects.filter(meeting=meeting, role=role, stopped_at__isnull=True)
-            active.exclude(reader=reader).update(stopped_at=timezone.now())
+            # Another reader's share, or one of an earlier pairing that reopens nothing, is replaced.
+            from apps.users.services.pm_scope import get_pm_scope
+
+            since = get_pm_scope(reader).since[meeting.organizer_id]
+            active.exclude(reader=reader, shared_at__gte=pairing_starts_at(since)).update(stopped_at=timezone.now())
             if not active.exists():
                 MeetingShare.objects.create(
                     meeting=meeting, reader=reader, shared_by=request.user, role=role)

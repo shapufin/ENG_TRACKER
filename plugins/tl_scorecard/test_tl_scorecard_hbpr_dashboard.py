@@ -15,7 +15,7 @@ from apps.permissions.services.role_service import assign_role
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from core.utils.timezone_local import business_today
 
-from .models import HbprGovernanceEvidence
+from .models import MeetingPlan, HbprGovernanceEvidence
 from .test_tl_scorecard_hbpr import HbprScorecardBase, _make_user
 from .viewsets_hbpr import HbprViewSet
 
@@ -43,6 +43,7 @@ class HbprWorkspaceOverviewTests(HbprScorecardBase):
     def test_overview_lists_assigned_leaders_with_cadence_and_epr_state(self):
         # Assigned today, so the first weekly slot is still ahead.
         HbprAlbanianTlAssignment.objects.filter(pk=self.assignment.pk).update(effective_from=business_today())
+        MeetingPlan.objects.update(effective_from=business_today())
         data = self._get('overview', self.hbpr).data
         self.assertEqual([r['id'] for r in data['leaders']], [self.tl.id])
         row = data['leaders'][0]

@@ -99,7 +99,6 @@ const DETAIL_LABELS: Record<string, string> = {
   pulse_autonomy: "Autonomy",
   pulse_motivation: "Motivation",
   standby_load: "Standby and overtime load",
-  call_count: "Calls this month",
   topic_type: "Topic",
   topic_title: "Topic and presenter",
   team_pulse: "Team pulse",

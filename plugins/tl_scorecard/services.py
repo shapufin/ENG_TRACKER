@@ -28,8 +28,10 @@ from apps.permissions.services.role_service import has_role
 from apps.users.services.leader_ownership import owned_by_leader_q
 
 from .names import display_name
+from .one_on_one import cadence_label
 from .scope import scoreable_member_ids
 from .models import (
+    MeetingPlan,
     Absence,
     EPRCycle,
     EPRStageRecord,
@@ -544,20 +546,26 @@ def employee_epr_presence(leader, year: int) -> list[dict]:
     ]
 
 
-def build_year_end_pack(assignment, year: int, evidence_qs) -> dict:
-    """Held-vs-expected cadence + EPR participations for one assignment+year
+def build_year_end_pack(assignment, year: int, evidence_qs, viewer) -> dict:
+    """Held-vs-expected squad meetings + EPR participations for one assignment+year
     — the packaged summary the Line Manager hands to their manager at year-end.
+
+    Held is a shared squad meeting or an old held entry within the assignment's dates;
+    a skipped or cancelled slot is listed and is not held.
 
     Expected-meeting window: ``max(effective_from, Jan 1)`` →
     ``min(effective_to, Dec 31, today)`` (a current assignment can't owe a
     future meeting). Weekly → ceil(days/7); biweekly → ceil(days/14);
-    monthly → calendar months touched.
+    monthly → calendar months touched. A current assignment is measured against
+    the squad plan, an ended one against the cadence stored on it.
 
     ``evidence_qs`` is the caller's already-scoped evidence queryset — the
     viewset passes ``self._scoped_queryset()`` (the pack's own ``?year=``
     must not hit the list's ``reporting_year`` row filter, which would drop
-    every NULL-year cadence meeting).
+    every NULL-year cadence meeting). ``viewer`` decides which text is filled in.
     """
+    from .squad_records import pack_entries  # it imports the viewsets, which import this module
+
     rows = list(
         evidence_qs.filter(assignment=assignment)
         .select_related('recorded_by')
@@ -573,31 +581,36 @@ def build_year_end_pack(assignment, year: int, evidence_qs) -> dict:
         (r for r in rows if r.kind == 'epr_year_end' and r.reporting_year == year), None)
 
     window_start = max(assignment.effective_from, date(year, 1, 1))
+    last_day = min(assignment.effective_to or date.max, date(year, 12, 31))
+    shared, skipped = pack_entries(assignment.albanian_tl_id, viewer, [(window_start, last_day)])
     # The app clock (business_today(), same as hbpr_assignments.today()),
     # not the host's local date — the two can differ across midnight.
-    window_end = min(
-        assignment.effective_to or date.max,
-        date(year, 12, 31),
-        business_today(),
-    )
-    if not assignment.cadence or window_end < window_start:
+    window_end = min(last_day, business_today())
+    if assignment.is_current:
+        plan = MeetingPlan.objects.filter(
+            leader_id=assignment.albanian_tl_id, meeting_type='team_meeting').first()
+        cadence = plan.cadence if plan else None
+        cadence_display = cadence_label(plan) if plan else 'Not set'
+    else:
+        cadence, cadence_display = assignment.cadence, assignment.cadence_display
+    if not cadence or window_end < window_start:
         expected = 0
     else:
         days = (window_end - window_start).days + 1
-        if assignment.cadence == 'weekly':
+        if cadence == 'weekly':
             expected = math.ceil(days / 7)
-        elif assignment.cadence == 'biweekly':
+        elif cadence == 'biweekly':
             expected = math.ceil(days / 14)
         else:  # monthly
             expected = (window_end.year * 12 + window_end.month) \
                 - (window_start.year * 12 + window_start.month) + 1
-    held = len(meetings)
 
     def _row(r):
         if r is None:
             return None
         return {
             'id': r.id,
+            'source': 'earlier',
             'occurred_on': r.occurred_on.isoformat(),
             'shared_summary': r.shared_summary,
             'action_items': r.action_items,
@@ -606,14 +619,21 @@ def build_year_end_pack(assignment, year: int, evidence_qs) -> dict:
             'cancel_reason': r.cancel_reason,
         }
 
+    def _merged(old, new):
+        return sorted([_row(r) for r in old] + new, key=lambda entry: entry['occurred_on'])
+
+    held_rows = _merged(meetings, shared)
+    cancelled_rows = _merged(cancelled, skipped)
+    # One squad meeting a day: an old entry and a meeting of the same date are one, both listed.
+    held = len({entry['occurred_on'] for entry in held_rows})
     return {
         'assignment': {
             'id': assignment.id,
             'albanian_tl_name': display_name(assignment.albanian_tl),
             'hbpr_name': display_name(assignment.hbpr),
-            'cadence': assignment.cadence,
-            'cadence_display': assignment.cadence_display,
-            'cadence_missing': not assignment.cadence,
+            'cadence': cadence,
+            'cadence_display': cadence_display,
+            'cadence_missing': not cadence,
             'effective_from': assignment.effective_from.isoformat(),
             'effective_to': assignment.effective_to.isoformat()
             if assignment.effective_to else None,
@@ -622,9 +642,9 @@ def build_year_end_pack(assignment, year: int, evidence_qs) -> dict:
         'cadence_expected': expected,
         'cadence_held': held,
         'coverage_pct': round((held / expected) * 100, 1) if expected else None,
-        'cadence_cancelled': len(cancelled),
-        'meetings': [_row(r) for r in meetings],
-        'cancelled_meetings': [_row(r) for r in cancelled],
+        'cadence_cancelled': len(cancelled_rows),
+        'meetings': held_rows,
+        'cancelled_meetings': cancelled_rows,
         'epr_mid_year': _row(epr_mid),
         'epr_year_end': _row(epr_end),
         'employee_epr': employee_epr_presence(assignment.albanian_tl, year),

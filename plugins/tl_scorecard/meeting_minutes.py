@@ -61,8 +61,14 @@ def build_minutes(meeting) -> dict:
     }
 
 
+def without_retired(minutes) -> dict:
+    """A stored copy without the typed fields that have left ``meeting_types.py`` since it was shared."""
+    names = {field.name for field in definition_of(minutes['meeting_type']).details}
+    return {**minutes, 'detail': {key: value for key, value in minutes.get('detail', {}).items() if key in names}}
+
+
 def for_reader(minutes, audience) -> dict:
-    """The version ``audience`` may read. Only a partner (PM or HBPR) sees what is escalated and
+    """The version ``audience`` may read. Only a partner (the PM) sees what is escalated and
     the typed fields that are not ``public`` in ``meeting_types.py``, such as the allocation."""
     if audience not in AUDIENCES:
         raise ValueError(f'Unknown audience: {audience!r}')
@@ -116,7 +122,7 @@ def _item_line(item) -> str:
     due = item['due_date'] and f"due {date.fromisoformat(item['due_date']):%d/%m/%Y}"
     parts = [item['text'], item['owner'], due,
              _item_status(item),
-             'for PM/HBPR' if item.get('escalate') else None]
+             'for PM' if item.get('escalate') else None]
     return '- ' + ' | '.join(part for part in parts if part)
 
 

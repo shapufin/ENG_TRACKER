@@ -41,7 +41,7 @@ def _team_meetings(user):
     return [
         {
             'id': m.id, 'occurred_on': m.occurred_on, 'with_name': _name(m.organizer),
-            'team_name': m.team.name, 'summary': m.shared_summary, 'minutes': shared_view(m, 'squad'),
+            'team_name': m.team.name if m.team else '', 'summary': m.shared_summary, 'minutes': shared_view(m, 'squad'),
         }
         for m in meetings
     ]

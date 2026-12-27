@@ -48,7 +48,7 @@ def _on_meeting_saved(sender, instance, created, **kwargs):
     from . import notification_types as types
     if _skip(instance, kwargs):
         return
-    # Governance meetings only: a one-on-one reaches the HBPR through `_on_meeting_share_saved`.
+    # Governance meetings only: a one-on-one never reaches the HBPR.
     old = _old(instance)
     if instance.template_version:
         # Starting and autosaving say nothing: there is something to read at the first share.
@@ -68,16 +68,15 @@ def _on_meeting_saved(sender, instance, created, **kwargs):
 
 def _on_meeting_share_saved(sender, instance, created, **kwargs):
     from . import notification_types as types
-    if not created or _skip(instance, kwargs):
+    if not created or instance.role != 'project_manager' or _skip(instance, kwargs):
         return
-    cls = types.OneOnOneSharedWithPm if instance.role == 'project_manager' else types.OneOnOneSharedWithHbpr
     pk = instance.pk
 
     def _dispatch():
         # Read the final state: a share stopped inside the same transaction tells nobody.
         share = MeetingShare.objects.filter(pk=pk, stopped_at__isnull=True).first()
         if share is not None:
-            cls().dispatch({'instance': share})
+            types.OneOnOneSharedWithPm().dispatch({'instance': share})
 
     transaction.on_commit(_dispatch)
 

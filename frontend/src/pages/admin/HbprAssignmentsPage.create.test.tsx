@@ -149,6 +149,6 @@ describe("HbprAssignmentsPage optional cadence", () => {
     vi.mocked(hbprAssignmentService.list).mockResolvedValue({ data: [unsetAssignment] } as never);
     renderPage();
     expect(await screen.findAllByText("Not set")).toHaveLength(2); // cadence + status badge
-    expect(screen.getByText(/1 cadence not set yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 Squad Meeting schedule not set yet/i)).toBeInTheDocument();
   });
 });

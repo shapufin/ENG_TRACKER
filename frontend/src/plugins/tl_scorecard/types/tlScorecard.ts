@@ -1,4 +1,3 @@
-import type { SharedMinutes } from "@/types/meetingMinutes";
 import type { HbprCadence, HbprCadenceStatus } from "@/types/hbprAssignment";
 
 export interface LeaveSla {
@@ -219,8 +218,8 @@ export interface Meeting {
   onboarding_discussed?: boolean;
 }
 
-/** Who a Line Manager may hand-share minutes with; squad minutes only with the Project Manager. */
-export type MeetingShareRole = "project_manager" | "hbpr";
+/** Who a Line Manager may hand-share minutes with. */
+export type MeetingShareRole = "project_manager";
 
 /** `shared_at` is null until that person can read the meeting. */
 export interface MeetingReader {
@@ -234,18 +233,6 @@ export type MeetingReaders = Record<MeetingShareRole, MeetingReader | null> & {
   active_grant_roles?: MeetingShareRole[];
   sharing_blocked_reason?: string | null;
 };
-
-/** One 1-on-1 a Line Manager shared with the HBPR: the published minutes only. */
-export interface SharedOneOnOne {
-  id: number;
-  occurred_on: string;
-  line_manager_name: string;
-  employee_name: string;
-  /** The minutes as text. */
-  summary: string;
-  /** The same in parts; null for a meeting logged with the old form. */
-  minutes: SharedMinutes | null;
-}
 
 /** Weekly check-in logged against an idle flag (`status_updates` on the serializer). */
 export interface IdleStatusUpdate {
@@ -389,6 +376,8 @@ export interface YearEndPackEvidenceRow {
   action_items: string;
   reference_url: string;
   recorded_by_name: string | null;
+  cancel_reason?: string;
+  source?: "meeting" | "earlier" | "skipped";
 }
 
 /** GET hbpr-evidence/year-end-pack/?assignment=&year= */
@@ -427,6 +416,29 @@ export interface YearEndEmployeeEpr {
   user_name: string | null;
   mid_year: YearEndEmployeeStage | null;
   final_review: YearEndEmployeeStage | null;
+}
+
+/** One row of GET squad-meetings/. `id` is unique only together with `source`. */
+export interface SquadMeetingRow {
+  source: "meeting" | "earlier" | "skipped";
+  id: number;
+  date: string;
+  leader: number;
+  leader_name: string;
+  status: "held" | "cancelled" | "skipped";
+  /** Only for `meeting` rows. */
+  attendance:
+    | {
+        user: number;
+        user_name: string | null;
+        role: string;
+        attended: boolean | null;
+        absence_reason: string;
+      }[]
+    | null;
+  shared_summary: string;
+  action_items: string;
+  cancel_reason: string;
 }
 
 /** HBPR workspace (GET hbpr/overview/ and hbpr-evidence/). */

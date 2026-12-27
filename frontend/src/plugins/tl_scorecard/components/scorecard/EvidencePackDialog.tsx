@@ -79,7 +79,12 @@ const EvidenceRow: React.FC<{ row: NonNullable<YearEndEvidencePack["epr_mid_year
   row,
 }) => (
   <li className="border-line-subtle rounded-lg border p-3">
-    <p className="text-sm font-medium tabular-nums">{formatDate(row.occurred_on)}</p>
+    <p className="text-sm font-medium tabular-nums">
+      {formatDate(row.occurred_on)}
+      {row.source === "earlier" && (
+        <span className="text-muted-foreground font-normal"> · earlier entry</span>
+      )}
+    </p>
     {row.shared_summary && (
       <p className="mt-1 text-sm break-words whitespace-pre-line">{row.shared_summary}</p>
     )}
@@ -123,19 +128,19 @@ const PackBody: React.FC<{ pack: YearEndEvidencePack }> = ({ pack }) => (
         {pack.assignment.effective_to && ` · ended ${formatDate(pack.assignment.effective_to)}`}
       </p>
       <p className="text-muted-foreground mt-0.5 text-xs">
-        Expected meetings use the current cadence.
+        Expected meetings use the current schedule.
       </p>
     </div>
 
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <div className="border-line-subtle rounded-lg border p-3">
-        <p className="text-muted-foreground text-xs">Cadence meetings</p>
+        <p className="text-muted-foreground text-xs">Squad Meetings</p>
         <p className="mt-0.5 text-lg font-semibold tabular-nums">
           {pack.cadence_held}/{pack.cadence_expected}
         </p>
         {(pack.cadence_cancelled ?? 0) > 0 && (
           <p className="text-muted-foreground mt-0.5 text-xs">
-            {pack.cadence_cancelled} cancelled with a reason
+            {pack.cadence_cancelled} skipped or cancelled
           </p>
         )}
       </div>
@@ -161,11 +166,11 @@ const PackBody: React.FC<{ pack: YearEndEvidencePack }> = ({ pack }) => (
     {pack.meetings.length > 0 && (
       <div>
         <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
-          Cadence meetings ({pack.meetings.length})
+          Squad Meetings ({pack.meetings.length})
         </h3>
         <ul className="mt-2 space-y-2">
           {pack.meetings.map((row) => (
-            <EvidenceRow key={row.id} row={row} />
+            <EvidenceRow key={`${row.source}-${row.id}`} row={row} />
           ))}
         </ul>
       </div>
@@ -230,7 +235,7 @@ const EmployeeEprTable: React.FC<{ rows: YearEndEmployeeEpr[] }> = ({ rows }) =>
 
 /**
  * The packaged per-assignment+year summary the Line Manager hands to their
- * manager at year-end review: cadence meetings held vs expected and both EPR
+ * manager at year-end review: Squad Meetings held vs expected and both EPR
  * participations. Read-only — corrections go through the evidence list.
  */
 export const EvidencePackDialog: React.FC<EvidencePackDialogProps> = ({
@@ -267,8 +272,8 @@ export const EvidencePackDialog: React.FC<EvidencePackDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Year-end summary</DialogTitle>
           <DialogDescription>
-            Held-vs-expected cadence and EPR participation for this assignment — the summary to hand
-            over at year-end review.
+            Squad Meetings held against expected, and EPR participation, for this assignment — the
+            summary to hand over at year-end review.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

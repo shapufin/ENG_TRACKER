@@ -102,6 +102,15 @@ describe("EvidencePackDialog", () => {
     expect(screen.getByText(/HBPR absent · 2026-06-21/)).toBeInTheDocument();
   });
 
+  it("keeps the line breaks of a meeting's shared summary", async () => {
+    const summary = "Summary\nTopic type: Knowledge\nTopic: Deploy runbook";
+    const pack = { ...PACK, meetings: [{ ...PACK.meetings[0], shared_summary: summary }] };
+    renderDialog(vi.fn().mockResolvedValue(pack));
+    expect(
+      await screen.findByText((_, el) => el?.textContent === summary, { selector: "p" })
+    ).toHaveClass("whitespace-pre-line");
+  });
+
   it("lists the meetings and the EPR participation state", async () => {
     renderDialog();
     expect(await screen.findByText("Weekly governance sync.")).toBeInTheDocument();
@@ -113,7 +122,7 @@ describe("EvidencePackDialog", () => {
   it("marks the meeting and EPR captions up as level-3 headings", async () => {
     renderDialog();
     expect(
-      await screen.findByRole("heading", { level: 3, name: /cadence meetings \(1\)/i })
+      await screen.findByRole("heading", { level: 3, name: /squad meetings \(1\)/i })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 3, name: "EPR participation" })

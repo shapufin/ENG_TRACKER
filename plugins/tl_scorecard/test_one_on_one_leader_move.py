@@ -36,7 +36,10 @@ class LeaderMoveEndsThePlanTests(OneOnOneBase):
         self.other_plan_id = one_on_one_other.pk
 
     def _move(self, field='albanian_tl', old=None, new=None):
-        record_leader_link_change(None, self.emp.profile, field, old if old is not None else self.lm.pk, new)
+        with self.captureOnCommitCallbacks(execute=True):
+            record_leader_link_change(None, self.emp.profile, field, old if old is not None else self.lm.pk, new)
+            setattr(self.emp.profile, f'{field}_id', new)
+            self.emp.profile.save()
 
     def test_moving_to_another_line_manager_removes_that_employees_plan_only(self):
         self._move(new=None)
@@ -57,5 +60,7 @@ class LeaderMoveEndsThePlanTests(OneOnOneBase):
         self.assertTrue(OneOnOnePlan.objects.filter(employee=self.emp).exists())
 
     def test_promotion_to_line_manager_ends_the_plan_the_old_leader_had_for_them(self):
-        clear_lm_link_on_promotion(self.emp.profile)
+        with self.captureOnCommitCallbacks(execute=True):
+            clear_lm_link_on_promotion(self.emp.profile)
+            self.emp.profile.save()
         self.assertFalse(OneOnOnePlan.objects.filter(employee=self.emp).exists())

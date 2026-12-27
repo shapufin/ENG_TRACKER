@@ -6,19 +6,16 @@ import { FieldLabel } from "@/components/ui/FieldLabel";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { InfoCallout } from "@/components/ui/InfoCallout";
 import { Input } from "@/components/ui/input";
-import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { TimeInput } from "@/components/ui/TimeInput";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import { useStartOptions } from "../../hooks/useStartOptions";
 import type { LiveMeetingType } from "../../types/meetings";
-import { MemberSelectField, OptionSelect } from "../MemberSelectField";
+import { MemberSelectField } from "../MemberSelectField";
 import { useTeamMemberOptions } from "../useTeamMemberOptions";
 import { ErrorText } from "./fields";
-import { MEETING_SHORT, tiraneISO } from "./meetingMeta";
-import { LIVE_MEETING_TYPES, meetingType } from "./meetingTypes";
+import { tiraneISO } from "./meetingMeta";
+import { meetingType } from "./meetingTypes";
 import { useStartMeeting } from "./useStartMeeting";
-
-const TYPES = LIVE_MEETING_TYPES.map((value) => ({ value, label: MEETING_SHORT[value] }));
 
 const monthName = (month: string) =>
   new Date(`${month}T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
@@ -26,24 +23,24 @@ const monthName = (month: string) =>
 /** Who the meeting is with and, for one already held, when. Mount it only while open. */
 export const StartMeetingDialog: React.FC<{
   past?: boolean;
+  /** A squad meeting with all direct reports; otherwise a 1-on-1. */
+  squad?: boolean;
   /** The person already chosen where the dialog was opened. */
   person?: number;
   onOpenChange: (open: boolean) => void;
-}> = ({ past = false, person = null, onOpenChange }) => {
+}> = ({ past = false, squad = false, person = null, onOpenChange }) => {
   const startOptions = useStartOptions();
-  const teams = startOptions.data?.teams ?? [];
+  const hasSquad = startOptions.data?.has_squad_members ?? false;
   const start = useStartMeeting();
-  const [type, setType] = useState<LiveMeetingType>("one_on_one");
+  const type: LiveMeetingType = squad ? "team_meeting" : "one_on_one";
   const [employee, setEmployee] = useState<number | null>(person);
-  const [chosenTeam, setTeam] = useState<number | null>(null);
-  const team = chosenTeam ?? teams[0]?.id ?? null;
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const { options, loadError } = useTeamMemberOptions(true);
 
   const targets: Record<LiveMeetingType, number | null> = {
     one_on_one: employee,
-    team_meeting: team,
+    team_meeting: hasSquad ? 0 : null, // nothing to choose
   };
   const target = targets[type];
   // A past meeting waits for the final months: the warning must come before the meeting exists.
@@ -57,7 +54,15 @@ export const StartMeetingDialog: React.FC<{
       open
       onOpenChange={onOpenChange}
       size="md"
-      title={past ? "Enter a past meeting" : "Start a meeting"}
+      title={
+        squad
+          ? past
+            ? "Enter a past squad meeting"
+            : "Start a squad meeting"
+          : past
+            ? "Enter a past meeting"
+            : "Start a meeting"
+      }
       description={
         past
           ? "The minutes are due within 24 working-day hours of the time it started."
@@ -74,8 +79,7 @@ export const StartMeetingDialog: React.FC<{
       }}
     >
       <div className="space-y-4">
-        <SegmentedSwitch ariaLabel="Meeting type" options={TYPES} value={type} onChange={setType} />
-        {type === "one_on_one" ? (
+        {!squad ? (
           <MemberSelectField
             id="start-employee"
             value={employee}
@@ -85,28 +89,19 @@ export const StartMeetingDialog: React.FC<{
           />
         ) : startOptions.isPending ? (
           <p aria-busy="true" className="text-muted-foreground text-sm">
-            Loading your squads…
+            Loading your squad…
           </p>
-        ) : startOptions.isError ? null : teams.length === 0 ? (
-          <ErrorText className="text-sm">You have no squad to hold a meeting with.</ErrorText>
+        ) : startOptions.isError ? null : hasSquad ? (
+          <p className="text-muted-foreground text-sm">With all your direct reports.</p>
         ) : (
-          <div className="space-y-2">
-            <FieldLabel htmlFor="start-team" required>
-              Squad
-            </FieldLabel>
-            <OptionSelect
-              id="start-team"
-              value={team}
-              options={teams.map(({ id, name }) => ({ id, label: name }))}
-              placeholder="Select a squad..."
-              onChange={setTeam}
-            />
-          </div>
+          <ErrorText className="text-sm">
+            You have no direct report to hold a squad meeting with.
+          </ErrorText>
         )}
-        {startOptions.isError && (past || type === "team_meeting") && (
+        {startOptions.isError && (past || squad) && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <ErrorText className="text-sm">
-              Could not load your squads and the months that are final.
+              Could not load your squad and the months that are final.
             </ErrorText>
             <Button
               type="button"

@@ -6,6 +6,7 @@ export interface HbprPersonRef {
 export type HbprCadence = "weekly" | "biweekly" | "monthly";
 
 export type HbprCadenceStatus =
+  | "paused"
   | "not_started"
   | "on_track"
   | "due"
@@ -48,10 +49,8 @@ export interface HbprAssignmentPayload {
   effective_from: string;
 }
 
+/** The meeting schedule is the Line Manager's squad plan and is not changed here. */
 export interface HbprUpdateAssignmentPayload {
-  cadence?: HbprCadence | null;
-  cadence_day_of_week?: number | null;
-  cadence_nth_week?: number | null;
   effective_from?: string;
 }
 
@@ -88,6 +87,7 @@ export const NTH_WEEK_OPTIONS: readonly { value: number; label: string }[] = [
 ];
 
 export const CADENCE_STATUS_LABELS: Record<HbprCadenceStatus, string> = {
+  paused: "Paused",
   not_started: "Not started",
   on_track: "On track",
   due: "Due",

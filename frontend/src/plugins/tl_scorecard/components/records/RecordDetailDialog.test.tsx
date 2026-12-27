@@ -324,11 +324,9 @@ describe("RecordDetailDialog: sharing a 1-on-1", () => {
   };
   const NOT_SHARED: MeetingReaders = {
     project_manager: { id: 9, name: "Pia Manager", shared_at: null },
-    hbpr: null,
   };
   const SHARED: MeetingReaders = {
     project_manager: { id: 9, name: "Pia Manager", shared_at: "2026-09-04T10:00:00Z" },
-    hbpr: null,
   };
   const sharingRegion = () => screen.getByRole("region", { name: "Who can read this 1-on-1" });
   const button = (name: string) => within(sharingRegion()).getByRole("button", { name });
@@ -339,13 +337,20 @@ describe("RecordDetailDialog: sharing a 1-on-1", () => {
     svc.getMeetingReaders.mockResolvedValue(answer(NOT_SHARED));
   });
 
-  it("shows who can read it and disables a role nobody holds, with the reason", async () => {
+  it("shows who can read it and offers a 1-on-1 to the Project Manager only", async () => {
     renderDialog("meetings", ONE_ON_ONE);
     expect(await screen.findByText("Pia Manager cannot read it yet.")).toBeInTheDocument();
     expect(svc.getMeetingReaders).toHaveBeenCalledWith(1);
     expect(button("Share with Project Manager")).toBeEnabled();
-    expect(button("Share with HBPR")).toBeDisabled();
-    expect(button("Share with HBPR")).toHaveAccessibleDescription(
+    expect(screen.queryByRole("button", { name: "Share with HBPR" })).not.toBeInTheDocument();
+  });
+
+  it("disables a role nobody holds, with the reason", async () => {
+    svc.getMeetingReaders.mockResolvedValue(answer({ project_manager: null }));
+    renderDialog("meetings", ONE_ON_ONE);
+    await screen.findByText("Nobody can receive it in this role today.");
+    expect(button("Share with Project Manager")).toBeDisabled();
+    expect(button("Share with Project Manager")).toHaveAccessibleDescription(
       "Nobody can receive it in this role today."
     );
   });
@@ -370,7 +375,6 @@ describe("RecordDetailDialog: sharing a 1-on-1", () => {
     );
     renderDialog("meetings", ONE_ON_ONE);
     expect(await screen.findByText(/Sharing is suspended/)).toBeInTheDocument();
-    expect(button("Share with HBPR")).toBeDisabled();
     expect(button("Stop sharing with Project Manager")).toBeEnabled();
   });
 
@@ -412,7 +416,7 @@ describe("RecordDetailDialog: sharing a 1-on-1", () => {
     svc.shareMeetingWith.mockRejectedValue({ response: { status: 409 } });
     renderDialog("meetings", ONE_ON_ONE);
     const share = await screen.findByRole("button", { name: "Share with Project Manager" });
-    svc.getMeetingReaders.mockResolvedValue(answer({ project_manager: null, hbpr: null }));
+    svc.getMeetingReaders.mockResolvedValue(answer({ project_manager: null }));
     fireEvent.click(share);
     await waitFor(() => expect(button("Share with Project Manager")).toBeDisabled());
     expect(screen.getByRole("alert")).toBeInTheDocument();

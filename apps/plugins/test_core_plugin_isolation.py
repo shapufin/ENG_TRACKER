@@ -46,7 +46,9 @@ ALLOWED_IMPORTS = {
     # Phone approval push (item 90): lazy, inside ``try/except ImportError``; no plugin, QR only.
     "apps/users/services/phone_approval.py": {"notifications"},
     "apps/users/services/phone_pairing.py": {"notifications"},
-    "apps/users/serializers.py": {"control_room"},
+    # The squad schedule is the plugin's: both ask ``is_installed`` first and fall back to the stored row.
+    "apps/users/services/hbpr_assignments.py": {"tl_scorecard"},
+    "apps/users/serializers.py": {"control_room", "tl_scorecard"},
     "apps/users/viewsets.py": {"audit_log", "control_room"},
     "core/mixins/permissions.py": {"control_room"},
 }

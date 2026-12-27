@@ -60,7 +60,6 @@ export const oneOnOne = (extra: Partial<LiveMeeting> = {}) =>
       pulse_autonomy: null,
       pulse_motivation: null,
       standby_load: "",
-      call_count: null,
     },
     attendees: [],
     ...extra,

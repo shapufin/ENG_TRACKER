@@ -16,6 +16,7 @@ const STATUS_TONE: Record<HbprCadenceStatus, "success" | "warning" | "destructiv
   on_track: "success",
   due: "warning",
   overdue: "destructive",
+  paused: "neutral",
   not_started: "neutral",
   ended: "neutral",
   cadence_not_set: "warning",

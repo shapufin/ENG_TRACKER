@@ -19,10 +19,10 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
-from apps.users.services.hbpr_assignments import cadence_status
 from apps.users.services.hbpr_assignments import today as app_today
 from core.mixins.permissions import is_staff_user
 
+from . import squad_cadence
 from .models import EPRStageRecord, HbprGovernanceEvidence, PIPRecord
 from .names import display_name
 
@@ -161,28 +161,19 @@ def _epr_stage_rows(leader_members, year):
 
 def _evidence_rollup(assignment_ids, year):
     """Per-assignment evidence facts in one pass over the rows."""
-    last_cadence, last_evidence, counts, epr, last_held = {}, {}, {}, {}, {}
+    last_evidence, counts, epr = {}, {}, {}
     rows = HbprGovernanceEvidence.objects.filter(
         assignment_id__in=assignment_ids,
-    ).values('assignment_id', 'kind', 'reporting_year', 'occurred_on', 'status')
+    ).values('assignment_id', 'kind', 'reporting_year', 'occurred_on')
     for row in rows:
         aid = row['assignment_id']
         counts[aid] = counts.get(aid, 0) + 1
         occurred_on = row['occurred_on']
         if last_evidence.get(aid) is None or occurred_on > last_evidence[aid]:
             last_evidence[aid] = occurred_on
-        if row['kind'] == 'cadence_meeting':
-            if last_cadence.get(aid) is None or occurred_on > last_cadence[aid]:
-                last_cadence[aid] = occurred_on
-            if row['status'] == 'held' and (
-                last_held.get(aid) is None or occurred_on > last_held[aid]
-            ):
-                last_held[aid] = occurred_on
-        elif row['kind'] in EPR_KINDS and row['reporting_year'] == year:
+        if row['kind'] in EPR_KINDS and row['reporting_year'] == year:
             epr.setdefault(aid, set()).add(row['kind'])
-    # `last_cadence` is the latest slot handled (held or cancelled) and drives the next
-    # due date; `last_held` is the latest meeting that really took place.
-    return last_cadence, last_evidence, counts, epr, last_held
+    return last_evidence, counts, epr
 
 
 def overview(scope, *, reporting_year=None):
@@ -197,26 +188,25 @@ def overview(scope, *, reporting_year=None):
     assignment_ids = [a.id for a in assignments]
     leader_members = _leader_members(assignments, scope)
     epr_stages = _epr_stage_rows(leader_members, year)
-    last_cadence, last_evidence, counts, epr, last_held = _evidence_rollup(assignment_ids, year)
+    last_evidence, counts, epr = _evidence_rollup(assignment_ids, year)
+    schedules = squad_cadence.states({a.albanian_tl_id for a in assignments}, today=today)
+    last_held = squad_cadence.held_by_assignment(assignments)
 
     leaders = []
     for assignment in assignments:
-        last_meeting_on = last_cadence.get(assignment.id)
+        state = schedules[assignment.albanian_tl_id]
         leaders.append({
             **_person(assignment.albanian_tl),
             'assignment_id': assignment.id,
-            'cadence': assignment.cadence,
-            'cadence_display': assignment.cadence_display,
-            'cadence_missing': not assignment.cadence,
-            'cadence_day_of_week': assignment.cadence_day_of_week,
-            'cadence_nth_week': assignment.cadence_nth_week,
+            'cadence': state.cadence,
+            'cadence_display': state.cadence_display,
+            'cadence_missing': state.cadence_missing,
+            'cadence_day_of_week': state.cadence_day_of_week,
+            'cadence_nth_week': state.cadence_nth_week,
             'team_size': len(leader_members.get(assignment.albanian_tl_id, ())),
             'last_meeting_on': last_held.get(assignment.id),
-            'next_due_on': (
-                assignment.next_due_on(last_meeting_on=last_meeting_on)
-                if assignment.is_current and assignment.cadence else None
-            ),
-            'cadence_status': cadence_status(assignment, last_meeting_on=last_meeting_on, on_date=today),
+            'next_due_on': state.next_due_on if assignment.is_current else None,
+            'cadence_status': state.status if assignment.is_current else 'ended',
             'epr_mid_year': 'epr_mid_year' in epr.get(assignment.id, ()),
             'epr_year_end': 'epr_year_end' in epr.get(assignment.id, ()),
             'epr_stages': epr_stages.get(assignment.albanian_tl_id, []),
@@ -257,7 +247,7 @@ def cadence_banner(leader, viewer):
         return None
     return {
         'assignment_id': assignment.id,
-        'cadence_missing': not assignment.cadence,
+        'cadence_missing': not squad_cadence.has_schedule(leader.id),
         'can_edit_cadence': is_staff_user(viewer) or viewer.id == assignment.albanian_tl_id,
     }
 
@@ -267,7 +257,7 @@ def partnership(leader, *, reporting_year=None, viewer=None):
 
     The Line Manager authors the evidence but cannot read the staff-only assignment API,
     so this is where they learn who their HBPR is and what the cadence/EPR state
-    is. ``viewer`` only decides ``can_edit_cadence``. It shares ``_evidence_rollup``/``cadence_status`` with the HBPR overview,
+    is. ``viewer`` only decides ``can_edit_cadence``. It shares ``squad_cadence`` with the HBPR overview,
     so the Line Manager's view and the HBPR's view can never disagree.
     """
     from apps.users.services.hbpr_assignments import active_assignment_for_tl
@@ -278,32 +268,27 @@ def partnership(leader, *, reporting_year=None, viewer=None):
     if assignment is None:
         return {'reporting_year': year, 'assignment': None}
 
-    last_cadence, last_evidence, counts, epr, last_held = _evidence_rollup([assignment.id], year)
-    last_meeting_on = last_cadence.get(assignment.id)
-    next_slot = (
-        assignment.next_due_slot(last_meeting_on=last_meeting_on)
-        if assignment.is_current and assignment.cadence else (None, None)
-    )
+    last_evidence, counts, epr = _evidence_rollup([assignment.id], year)
+    state = squad_cadence.states([leader.id], today=today)[leader.id]
+    last_held = squad_cadence.held_by_assignment([assignment])
     return {
         'reporting_year': year,
         'assignment': {
             'id': assignment.id,
             'hbpr': _person(assignment.hbpr),
-            'cadence': assignment.cadence,
-            'cadence_display': assignment.cadence_display,
-            'cadence_missing': not assignment.cadence,
-            'cadence_day_of_week': assignment.cadence_day_of_week,
-            'cadence_nth_week': assignment.cadence_nth_week,
+            'cadence': state.cadence,
+            'cadence_display': state.cadence_display,
+            'cadence_missing': state.cadence_missing,
+            'cadence_day_of_week': state.cadence_day_of_week,
+            'cadence_nth_week': state.cadence_nth_week,
             'can_edit_cadence': viewer is not None and (
                 is_staff_user(viewer) or viewer.id == assignment.albanian_tl_id
             ),
             'effective_from': assignment.effective_from.isoformat(),
             'last_meeting_on': last_held.get(assignment.id),
-            'next_due_on': next_slot[0],
-            'next_due_moved_from': next_slot[1],
-            'cadence_status': cadence_status(
-                assignment, last_meeting_on=last_meeting_on, on_date=today
-            ),
+            'next_due_on': state.next_due_on,
+            'next_due_moved_from': state.moved_from,
+            'cadence_status': state.status,
             'epr_mid_year': 'epr_mid_year' in epr.get(assignment.id, ()),
             'epr_year_end': 'epr_year_end' in epr.get(assignment.id, ()),
             'evidence_count': counts.get(assignment.id, 0),

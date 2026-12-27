@@ -1,15 +1,20 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { downloadBlobResponse } from "@/lib/download";
+import api from "@/lib/api";
 import { exportService } from "@/services/exportService";
 import type { SharedMinutes } from "@/types/meetingMinutes";
 import { MeetingMinutes } from "./MeetingMinutes";
 import { sharedMinutes } from "./testMinutes";
 
+vi.mock("@/lib/api", () => ({ default: { get: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/download", () => ({ downloadBlobResponse: vi.fn() }));
+vi.mock("@/lib/download", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/download")>()),
+  downloadBlobResponse: vi.fn(),
+}));
 vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: vi.fn() } }));
 
 const show = (minutes: SharedMinutes | null) =>
@@ -40,7 +45,7 @@ describe("MeetingMinutes", () => {
     expect(within(people).getByText(/Hana/)).toHaveTextContent("HBPR");
     const action = within(screen.getByRole("list", { name: "Action items" })).getByRole("listitem");
     expect(action).toHaveTextContent(/Order laptop.*Ana Hoxha.*20\/12\/2026.*Open/);
-    expect(action).not.toHaveTextContent("PM/HBPR");
+    expect(action).not.toHaveTextContent("For PM");
     expect(screen.queryByText(/Old summary/)).not.toBeInTheDocument();
   });
 
@@ -57,7 +62,7 @@ describe("MeetingMinutes", () => {
     const errors = vi.spyOn(console, "error");
     const [item] = sharedMinutes().action_items;
     show(sharedMinutes({ action_items: [{ ...item, escalate: true }] }));
-    expect(screen.getByText("For PM/HBPR")).toBeInTheDocument();
+    expect(screen.getByText("For PM")).toBeInTheDocument();
     expect(errors).not.toHaveBeenCalled(); // a block inside a paragraph is invalid HTML
   });
 
@@ -71,6 +76,33 @@ describe("MeetingMinutes", () => {
     show(null);
     expect(screen.getByText(/Old summary/)).toHaveTextContent("line two");
     expect(screen.queryByRole("button", { name: /PDF/ })).not.toBeInTheDocument();
+  });
+
+  it("downloads the Word file of this meeting, without private notes", async () => {
+    const data = new Blob(["x"]);
+    vi.mocked(api.get).mockResolvedValue({
+      data,
+      headers: { "content-disposition": 'attachment; filename="minutes.docx"' },
+    });
+    show(sharedMinutes());
+    fireEvent.click(screen.getByRole("button", { name: "Download Word" }));
+    await waitFor(() => expect(downloadBlobResponse).toHaveBeenCalledWith(data, "minutes.docx"));
+    expect(api.get).toHaveBeenCalledWith("/plugins/tl_scorecard/meeting-word/7/", {
+      params: {},
+      responseType: "blob",
+    });
+  });
+
+  it("says when the Word file failed, and an old meeting has none", async () => {
+    vi.mocked(api.get).mockRejectedValue(new Error("offline"));
+    show(sharedMinutes());
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /word/i })));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Word export failed", expect.anything())
+    );
+    cleanup();
+    show(null);
+    expect(screen.queryByRole("button", { name: /word/i })).not.toBeInTheDocument();
   });
 
   it("downloads the PDF of this meeting", async () => {

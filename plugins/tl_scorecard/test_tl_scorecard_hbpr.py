@@ -11,7 +11,7 @@ from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import PluginPermission
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 
-from .testing import make_user as _make_user
+from .testing import make_user as _make_user, squad_plans
 from .models import (
     Absence,
     EPRCycle,
@@ -56,6 +56,7 @@ class HbprScorecardBase(TestCase):
             hbpr=self.hbpr, albanian_tl=self.tl,
             cadence='weekly', effective_from=date(2020, 1, 1),
         )
+        squad_plans()
 
         # Out of scope: an unassigned Line Manager + their report.
         self.other_tl = _make_user('unassigned_tl_sc')

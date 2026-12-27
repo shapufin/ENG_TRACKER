@@ -85,7 +85,7 @@ class HbprGovernanceCoverageNotificationTests(TestCase):
             row.save()
 
         self._fire(edit)
-        self.assertEqual(self._titles(self.hbpr), ['A partnership meeting was updated'])
+        self.assertEqual(self._titles(self.hbpr), ['A Squad Meeting was updated'])
 
     def test_non_meaningful_evidence_save_does_not_renotify(self):
         row = self._fire(self._evidence)

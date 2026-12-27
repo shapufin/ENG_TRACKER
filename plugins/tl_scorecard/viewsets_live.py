@@ -12,7 +12,6 @@ from core.mixins.permissions import PluginPermissionMixin
 
 from . import meeting_actions, meeting_live
 from .meeting_minutes import live_facts, own_audience, shared_view
-from .meeting_types import definition_of
 from .models import Meeting, MeetingActionItem
 from .serializers_live import (
     ActionItemSerializer,
@@ -49,21 +48,18 @@ def _own_meetings(user):
 def _overview(user) -> dict:
     """The author's meetings in figures. An action counts while it is still open."""
     items = list(MeetingActionItem.objects.filter(leader=user).exclude(status='closed').values_list(
-        'employee_id', 'team_id', 'opened_in__occurred_on', 'escalate'))
+        'employee_id', 'for_squad', 'team_id', 'opened_in__occurred_on', 'escalate'))
     meetings = list(_own_meetings(user).select_related('one_on_one_detail', 'team_detail'))
     rows = {}
     for meeting in meetings:
-        field = definition_of(meeting.meeting_type).item_field
-        column = 0 if field == 'employee' else 1
-        target = getattr(meeting, f'{definition_of(meeting.meeting_type).target_field}_id')
         listed = [
             item for item in items
-            if target is not None and item[column] == target
-            and (item[2] is None or item[2] <= meeting.occurred_on)]
+            if meeting_actions.covers(meeting, *item[:3])
+            and (item[3] is None or item[3] <= meeting.occurred_on)]
         rows[str(meeting.pk)] = {
             'signals': live_facts(meeting),
             'open_actions': len(listed),
-            'escalations': sum(1 for item in listed if item[3]),
+            'escalations': sum(1 for item in listed if item[4]),
             'minutes_due_at': meeting.minutes_due_at,
             'first_shared_at': meeting.first_shared_at,
         }
@@ -72,7 +68,7 @@ def _overview(user) -> dict:
             'meetings': len(meetings),
             'shared': sum(1 for meeting in meetings if meeting.shared_at),
             'open_actions': len(items),
-            'escalations': sum(1 for item in items if item[3]),
+            'escalations': sum(1 for item in items if item[4]),
         },
         'meetings': rows,
     }
