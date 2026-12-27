@@ -1,6 +1,6 @@
 # Squad meeting, 1-on-1 sharing, Word export, LM/PM screens (2026-12-27)
 
-Status: reviewed, building. Order of steps: 3, 2, 4, 1, 5, then 6-9. Branch `feat/squad-meeting-docx-ui` (meetings). UI phases 5-7 get
+Status (2026-12-28): steps 1-5 committed; UI steps built on `feat/ui-mockup-parity` (see `ui-audit.md`), not committed. Open: delete `plugins/tl_scorecard/viewsets_shared.py` and `components/hbpr/SharedOneOnOnes.tsx`; try migrations 0022-0026 on PostgreSQL after a Site Backup. Branch `feat/squad-meeting-docx-ui` (meetings). UI phases 5-7 get
 their own branch so each pull request stays reviewable. No commit or push without the owner's word.
 
 ## Owner rulings (2026-12-27)

@@ -464,7 +464,6 @@ const CustomChartMobileList: React.FC<{
         placeholder="Search by name, title, or department..."
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className="text-sm"
         aria-label="Search chart"
       />
       {roots.length === 0 ? (

@@ -1,3 +1,4 @@
+import { TABLE_HEAD_TEXT_CLASS } from "@/components/ui/tableStyles";
 import React, { useMemo, useRef, useState } from "react";
 import { levelColor, levelDot } from "../utils/proficiencyLevels";
 import { useSkillLevelLabels, resolveLevelLabel } from "../hooks/useSkillsQueries";
@@ -169,7 +170,7 @@ export const SkillsDenseMatrix: React.FC<SkillsDenseMatrixProps> = ({
                       key={c.skill_id}
                       role="columnheader"
                       aria-colindex={colIndex + 2}
-                      className={`border-border bg-muted absolute top-0 flex h-10 flex-col justify-center truncate border-b px-1 py-1 text-center text-xs font-medium ${
+                      className={`border-border bg-muted absolute top-0 flex h-10 flex-col justify-center truncate border-b px-1 py-1 text-center ${TABLE_HEAD_TEXT_CLASS} ${
                         hoveredCol === colIndex ? "bg-foreground/10" : ""
                       }`}
                       style={{ left: colIndex * skillColWidth, width: skillColWidth }}

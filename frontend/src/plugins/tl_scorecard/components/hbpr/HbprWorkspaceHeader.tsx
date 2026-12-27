@@ -89,7 +89,9 @@ export const HbprWorkspaceHeader: React.FC<HbprWorkspaceHeaderProps> = ({
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-foreground text-xl font-bold tracking-tight">HBPR Workspace</h1>
+            <h1 className="text-foreground text-page-title font-bold tracking-tight">
+              HBPR Workspace
+            </h1>
             {status && (
               <span
                 role="status"

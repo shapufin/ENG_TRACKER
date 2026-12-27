@@ -123,7 +123,7 @@ export const PmLeaveQueuePage: React.FC = () => {
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-foreground text-xl font-bold tracking-tight">
+            <h1 className="text-foreground text-page-title font-bold tracking-tight">
               Line Manager Leave Queue
             </h1>
             <p className="text-muted-foreground mt-0.5 text-xs">

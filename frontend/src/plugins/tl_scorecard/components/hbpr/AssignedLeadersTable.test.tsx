@@ -142,7 +142,7 @@ describe("AssignedLeadersTable", () => {
       // The header comes from TABLE_HEAD_CELL_CLASS (DataTable composes it), so
       // assert the contract's typography rather than exact string equality.
       expect(th.className).toContain("text-muted-foreground");
-      expect(th.className).toContain("font-semibold");
+      expect(th.className).toContain("font-bold");
       expect(th.className).not.toContain("uppercase");
       expect(th.className).not.toContain("tracking-wider");
     }

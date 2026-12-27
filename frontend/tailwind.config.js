@@ -153,6 +153,8 @@ export default {
         micro: ["0.625rem", { lineHeight: "0.875rem" }],
         "micro-lg": ["0.6875rem", { lineHeight: "1rem" }],
         dense: ["0.8125rem", { lineHeight: "1.25rem" }],
+        // The one page title size (PageShell, PM, HBPR and TL headers).
+        "page-title": ["1.375rem", { lineHeight: "1.75rem" }],
       },
       boxShadow: {
         glass: "var(--glass-shadow)",

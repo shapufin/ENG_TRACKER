@@ -746,7 +746,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
         today = business_today()
         scope = get_pm_scope(request.user, on=today)
         if not scope.all_visible_user_ids:
-            return Response({'results': [], 'from': date_from.isoformat(), 'to': date_to.isoformat(), 'business_today': today.isoformat()})
+            return Response({'results': [], 'holidays': [], 'from': date_from.isoformat(), 'to': date_to.isoformat(), 'business_today': today.isoformat()})
 
         people = {user.id: user for user in _load_users(scope.all_visible_user_ids)}
         if include_history:
@@ -762,9 +762,11 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
             .order_by('start_date', 'id')
         )
         # An employee's count must not differ by leave type, or the PM could infer it: every member
-        # row is counted as weekdays minus global holidays. The span covers whole requests.
+        # row is counted as weekdays minus global holidays. The span covers whole requests and the
+        # window, whose holidays the client shades and skips.
         holidays = global_holiday_dates(
-            min(row.start_date for row in rows), max(row.end_date for row in rows)) if rows else set()
+            min([date_from, *(row.start_date for row in rows)]),
+            max([date_to, *(row.end_date for row in rows)]))
 
         results = []
         for row in rows:
@@ -815,6 +817,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
 
         return Response({
             'results': results,
+            'holidays': [day.isoformat() for day in sorted(holidays) if date_from <= day <= date_to],
             'from': date_from.isoformat(),
             'to': date_to.isoformat(),
             'business_today': today.isoformat(),

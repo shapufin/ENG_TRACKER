@@ -202,6 +202,13 @@ class PmWorkspaceApiTests(TestCase):
         employee_pending = [row for row in response.data['results'] if row['user_id'] == self.emp_a.id and row['status'] == 'pending']
         self.assertEqual([row['days_in_window'] for row in employee_pending], [1, 1, 1, 1])
 
+    def test_leave_window_returns_its_global_holiday_dates(self):
+        PublicHoliday.objects.create(name='Global holiday', date=date(2026, 12, 8))
+        PublicHoliday.objects.create(name='Outside window', date=date(2027, 1, 1))
+        self.api.force_authenticate(self.pm)
+        response = self.api.get('/api/users/pm-workspace/leave/', {'from': '2026-12-01', 'to': '2026-12-31'})
+        self.assertEqual(response.data['holidays'], ['2026-12-08'])
+
     def test_employee_leave_is_counted_alike_for_every_type(self):
         PublicHoliday.objects.create(name='Global holiday', date=date(2026, 12, 8))
         rows = [

@@ -107,7 +107,7 @@ export const NotificationPreferencesSection: React.FC = () => {
   };
 
   const renderChannelHeader = (channel: string) => (
-    <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-center sm:px-4")}>
+    <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-center sm:px-3")}>
       {channel}
     </th>
   );
@@ -117,7 +117,7 @@ export const NotificationPreferencesSection: React.FC = () => {
     // Narrower side padding below sm so the matrix fits 375px viewports
     // without horizontal scrolling; the shared constants still own the
     // padding at sm and up (prefixed/unprefixed are separate merge groups).
-    const bodyCell = cn(TABLE_BODY_CELL_CLASS, "px-2 sm:px-4");
+    const bodyCell = cn(TABLE_BODY_CELL_CLASS, "px-2 sm:px-3");
     const channelCell = (channel: Channel, label: string) => (
       <td className={cn(bodyCell, "text-center")}>
         <div className="flex justify-center">
@@ -204,7 +204,7 @@ export const NotificationPreferencesSection: React.FC = () => {
             <table className="w-full text-sm">
               <thead className={TABLE_HEAD_ROW_CLASS}>
                 <tr>
-                  <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 sm:px-4")}>
+                  <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 sm:px-3")}>
                     Category
                   </th>
                   {renderChannelHeader("In-app")}

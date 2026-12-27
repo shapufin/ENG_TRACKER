@@ -1,3 +1,4 @@
+import { TABLE_BODY_CELL_CLASS } from "@/components/ui/tableStyles";
 import React from "react";
 import { format, parseISO } from "date-fns";
 import { Calendar, Clock3 } from "lucide-react";
@@ -26,7 +27,7 @@ export const ListViewRow: React.FC<ListViewRowProps> = ({
   return (
     <tr className="border-border/50 hover:bg-table-hover border-b transition-colors">
       {/* DATE */}
-      <td className="px-5 py-4">
+      <td className={TABLE_BODY_CELL_CLASS}>
         <div className="flex items-start gap-3">
           <div className="border-border/50 bg-muted/40 rounded-lg border p-2">
             <Calendar className="text-muted-foreground h-4 w-4" />
@@ -47,7 +48,7 @@ export const ListViewRow: React.FC<ListViewRowProps> = ({
       </td>
 
       {/* USER */}
-      <td className="px-5 py-4">
+      <td className={TABLE_BODY_CELL_CLASS}>
         <button
           type="button"
           onClick={() => event.userId && onUserClick?.(event.userId)}
@@ -62,7 +63,7 @@ export const ListViewRow: React.FC<ListViewRowProps> = ({
       </td>
 
       {/* TYPE */}
-      <td className="px-5 py-4">
+      <td className={TABLE_BODY_CELL_CLASS}>
         <div
           className={cn(
             "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium capitalize",
@@ -75,7 +76,7 @@ export const ListViewRow: React.FC<ListViewRowProps> = ({
       </td>
 
       {/* DETAILS */}
-      <td className="px-5 py-4">
+      <td className={TABLE_BODY_CELL_CLASS}>
         <div className="space-y-1">
           <p className="text-foreground text-sm">{event.description || event.compactLabel}</p>
           {(event.hours || event.days) && (
@@ -88,7 +89,7 @@ export const ListViewRow: React.FC<ListViewRowProps> = ({
       </td>
 
       {/* STATUS */}
-      <td className="px-5 py-4">
+      <td className={TABLE_BODY_CELL_CLASS}>
         <div
           className={cn(
             "inline-flex rounded-full border px-3 py-1 text-xs font-medium capitalize",

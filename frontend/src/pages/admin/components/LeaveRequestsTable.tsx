@@ -250,7 +250,7 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
           const start = formatDateDDMMYYYY(row.original.start_date);
           const end = formatDateDDMMYYYY(row.original.end_date);
           return (
-            <span className="text-sm whitespace-nowrap max-md:whitespace-normal">
+            <span className="whitespace-nowrap max-md:whitespace-normal">
               {start} → {end}
             </span>
           );

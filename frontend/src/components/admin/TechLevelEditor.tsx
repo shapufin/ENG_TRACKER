@@ -134,7 +134,7 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
                 <>
                   <Input
                     aria-label={`Name for ${level.code}`}
-                    className="h-7 flex-1 text-sm"
+                    className="h-7 flex-1"
                     value={renameForm.name}
                     autoFocus
                     onChange={(event) => setRenameForm({ ...renameForm, name: event.target.value })}
@@ -145,7 +145,7 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
                   />
                   <Input
                     aria-label={`Code for ${level.code}`}
-                    className="h-7 w-20 shrink-0 text-sm"
+                    className="h-7 w-20 shrink-0"
                     value={renameForm.code}
                     onChange={(event) => setRenameForm({ ...renameForm, code: event.target.value })}
                     onKeyDown={(event) => {
@@ -255,7 +255,6 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
           <Input
             controlSize="sm"
             id={`level-name-${tech.id}`}
-            className="text-sm"
             value={form.name}
             onChange={(event) => setForm({ ...form, name: event.target.value })}
           />
@@ -267,7 +266,6 @@ export const TechLevelEditor: React.FC<TechLevelEditorProps> = ({ tech }) => {
           <Input
             controlSize="sm"
             id={`level-code-${tech.id}`}
-            className="text-sm"
             value={form.code}
             onChange={(event) => setForm({ ...form, code: event.target.value })}
           />

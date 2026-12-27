@@ -148,25 +148,32 @@ export const DateRangePickerPopoverContent: React.FC<DateRangePickerPopoverConte
         onTouchMove={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
-          <div className="sm:w-32 sm:shrink-0">
-            <p className="text-muted-foreground mb-2 text-xs font-medium">Quick ranges</p>
-            <div className="flex flex-wrap gap-1.5 sm:flex-col sm:flex-nowrap">
-              {presets.map((preset) => (
-                <Button
-                  key={preset.label}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="justify-start"
-                  onClick={() => onCommit(preset.getRange())}
-                >
-                  {preset.label}
-                </Button>
-              ))}
+          {presets.length > 0 && (
+            <div className="sm:w-32 sm:shrink-0">
+              <p className="text-muted-foreground mb-2 text-xs font-medium">Quick ranges</p>
+              <div className="flex flex-wrap gap-1.5 sm:flex-col sm:flex-nowrap">
+                {presets.map((preset) => (
+                  <Button
+                    key={preset.label}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="justify-start"
+                    onClick={() => onCommit(preset.getRange())}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="sm:border-border min-w-0 flex-1 space-y-3 sm:border-l sm:pl-4">
+          <div
+            className={cn(
+              "min-w-0 flex-1 space-y-3",
+              presets.length > 0 && "sm:border-border sm:border-l sm:pl-4"
+            )}
+          >
             <div className="grid grid-cols-2 gap-3">
               {edgeField("from", "Start", "range-start", "Start date")}
               {edgeField("to", "End", "range-end", "End date")}
@@ -198,6 +205,8 @@ export const DateRangePickerPopoverContent: React.FC<DateRangePickerPopoverConte
           <Button
             type="button"
             size="sm"
+            // Keep the focus in the typed field: its blur redraws the calendar and moves this button.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={handleApply}
             disabled={!draft.from && !parseTyped(texts.from)}
           >

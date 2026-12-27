@@ -18,18 +18,18 @@ Single source of truth: `frontend/src/components/ui/tableStyles.ts`.
 | Constant | Use |
 |---|---|
 | `TABLE_HEAD_ROW_CLASS` | header row: `bg-muted/40` tint and bottom border |
-| `TABLE_HEAD_CELL_CLASS` | header cell: `text-muted-foreground px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap` (~36px) |
-| `TABLE_HEAD_CELL_CHECKBOX_CLASS` | the selection cell: `w-10 px-4 py-2.5 text-left font-medium` plus `TABLE_CHECKBOX_HIT_CLASS` |
+| `TABLE_HEAD_CELL_CLASS` | header cell: `text-muted-foreground px-3 py-2 text-left text-micro-lg font-bold whitespace-nowrap` (~33px); type alone is `TABLE_HEAD_TEXT_CLASS`, for sticky and div grids |
+| `TABLE_HEAD_CELL_CHECKBOX_CLASS` | the selection cell: `w-10 px-3 py-2 text-left font-medium` plus `TABLE_CHECKBOX_HIT_CLASS` |
 | `TABLE_CHECKBOX_HIT_CLASS` | 44px checkbox hit area on coarse pointers; put it on a body checkbox cell |
 | `TABLE_HEAD_GRID_CLASS` | header row of a div-grid table (compose with the grid template) |
-| `TABLE_BODY_CELL_CLASS` | body cell: `px-4 py-2 align-middle text-xs` |
+| `TABLE_BODY_CELL_CLASS` | body cell: `px-3 py-2.5 align-middle text-xs` |
 | `TABLE_ROW_HOVER_CLASS` | body row hover: `hover:bg-table-hover transition-colors` |
 | `TABLE_BODY_DIVIDER_CLASS` | hand-rolled `<tbody>` row separators (`divide-border/50 divide-y`, same as `DataTable`). Put it on the `<tbody>` and drop tr-level `border-b` / `last:border-0`, or the lines double. |
 | `TABLE_ACTIONS_HEAD_CLASS` / `TABLE_ACTIONS_CELL_CLASS` | actions column, icon-width (`px-2 text-right`). Compose with `cn`. |
 
-### Look (2026-12-24): follows `PM_MOCKUP`
+### Look (2026-12-27): follows `PM_MOCKUP` density
 
-12px (the project text minimum) semibold muted header on a light tint, sentence case, 12px body. Replaces the
+11px (owner decision; the one exception to the 12px minimum, ALLOW-listed for `tableStyles.ts`) bold muted header on a light tint, sentence case, 12px body. Replaces the
 2026-10-05 shadcn override. The text is `muted-foreground`, not the mockup's
 slate-500, to keep AA. `DataTable`'s sort button is 24px tall on a mouse and 44px
 on a coarse pointer.
@@ -253,8 +253,8 @@ mockup captures live in `design-screenshots/tables-plan/mocks/`.
   explicit toggle in that menu pins a column against auto-fit (versioned v2
   override storage: `readStoredColumnOverride`/`writeStoredColumnOverride` in
   `columnVisibilityStorage.ts`); a default `true` never pins. Reset restores auto.
-- Cell padding for fitted tables is `TABLE_CELL_FIT_PX_CLASS` inside `DataTable`;
-  hand-rolled tables keep the shared constants.
+- Fitted and hand-rolled tables use the same 12px side padding from the shared cell
+  constants.
 - **Team Overview exception (2026-11-29):** the Columns control is ONE
   page-level button in the Team toolbar (`TeamFilterBar`'s `columnsMenu` slot),
   shared by every month section — `TeamManagementPage` owns the v2 override

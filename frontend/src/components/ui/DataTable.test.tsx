@@ -242,8 +242,8 @@ describe("DataTable", () => {
     );
 
     const th = container.querySelector("thead th");
-    expect(th?.className).toContain("text-xs");
-    expect(th?.className).toContain("font-semibold");
+    expect(th?.className).toContain("text-micro-lg");
+    expect(th?.className).toContain("font-bold");
     expect(th?.className).toContain("text-muted-foreground");
     // Compact on a mouse, 44px only for touch.
     const sort = th?.querySelector("button");

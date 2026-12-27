@@ -1,3 +1,4 @@
+import { TABLE_HEAD_TEXT_CLASS } from "@/components/ui/tableStyles";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { levelColor } from "../utils/proficiencyLevels";
 import { groupSkillsByCategory } from "../utils/skillMatrixSelectors";
@@ -73,7 +74,7 @@ export const SkillsMatrixTable: React.FC<SkillsMatrixTableProps> = ({
           <tr ref={headerRowRef}>
             <th
               scope="col"
-              className="bg-muted sticky top-0 left-0 z-30 px-3 py-2 text-left font-medium"
+              className={`bg-muted sticky top-0 left-0 z-30 px-3 py-2 text-left ${TABLE_HEAD_TEXT_CLASS}`}
             >
               Member
             </th>
@@ -84,7 +85,7 @@ export const SkillsMatrixTable: React.FC<SkillsMatrixTableProps> = ({
                   key={group.name}
                   scope="colgroup"
                   colSpan={group.skills.length}
-                  className={`bg-muted sticky top-0 z-20 border-l px-3 py-1 text-center text-xs font-semibold ${accent.text} ${accent.border}`}
+                  className={`bg-muted sticky top-0 z-20 border-l px-3 py-1 text-center ${TABLE_HEAD_TEXT_CLASS} ${accent.text} ${accent.border}`}
                 >
                   {group.name}
                 </th>
@@ -104,7 +105,7 @@ export const SkillsMatrixTable: React.FC<SkillsMatrixTableProps> = ({
               <th
                 key={c.skill_id}
                 scope="col"
-                className={`bg-muted sticky top-[var(--matrix-header-h,33px)] z-20 max-w-[90px] truncate px-2 py-1 text-center text-xs font-medium whitespace-nowrap ${
+                className={`bg-muted sticky top-[var(--matrix-header-h,33px)] z-20 max-w-[90px] truncate px-2 py-1 text-center ${TABLE_HEAD_TEXT_CLASS} whitespace-nowrap ${
                   hovered?.col === colIndex ? "bg-foreground/10" : ""
                 }`}
                 title={c.skill_name}

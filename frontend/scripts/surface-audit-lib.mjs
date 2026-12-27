@@ -48,6 +48,8 @@ const RAW_PALETTE = {
  * token genuinely cannot express, and the reason is written down in the tracked docs/ui-control-kit.md.
  */
 export const ALLOW = {
+  // The one 11px table-head type (owner decision, PM mockup density); every table consumes it.
+  "components/ui/tableStyles.ts": ["MICRO-TEXT"],
   // Identity colour systems (not status) - section 15 "deliberately NOT migrated".
   "components/calendar/calendarStyles.ts": ["DARK-OVERRIDE"],
   "components/calendar/UserAvatar.tsx": ["DARK-OVERRIDE"],

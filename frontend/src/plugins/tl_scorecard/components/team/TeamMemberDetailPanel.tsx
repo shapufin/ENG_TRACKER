@@ -49,6 +49,7 @@ import {
   eprStageDone,
   formatWage,
   leaveTypeLabel,
+  recordsHref,
   wageUnavailableReason,
 } from "./teamMeta";
 
@@ -406,7 +407,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
 
         <DialogFooter className="justify-end">
           <Button asChild variant="outline" className="min-h-11">
-            <Link to="/tl-scorecard?tab=records">
+            <Link to={recordsHref(member)}>
               Open records
               <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
             </Link>

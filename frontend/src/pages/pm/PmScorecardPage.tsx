@@ -444,7 +444,9 @@ export function PmScorecardPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-foreground text-xl font-bold tracking-tight">PM Scorecard</h1>
+              <h1 className="text-foreground text-page-title font-bold tracking-tight">
+                PM Scorecard
+              </h1>
               <Badge variant="outline" className="gap-1 text-xs font-normal">
                 <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
                 Read-only

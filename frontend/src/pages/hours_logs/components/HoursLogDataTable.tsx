@@ -125,7 +125,7 @@ export const HoursLogDataTable = <
             <td
               colSpan={colSpan}
               className={cn(
-                "px-4 py-2",
+                "px-3 py-2.5",
                 !checkboxCell && isExpanded && "border-l-primary/60 border-l-2"
               )}
             >
@@ -202,7 +202,7 @@ export const HoursLogDataTable = <
         }
         tableFooter={
           <tr>
-            <td colSpan={totalCols} className="px-4 py-2.5">
+            <td colSpan={totalCols} className="px-3 py-2.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground font-medium">
                   Filtered total ({data.length} {data.length === 1 ? "block" : "blocks"})

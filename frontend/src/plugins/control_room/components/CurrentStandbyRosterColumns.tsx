@@ -57,7 +57,7 @@ export const rosterColumns: AppColumnDef<AggregatedUserRow>[] = [
     id: "date_range",
     header: "Date Range",
     cell: ({ row }) => (
-      <span className="text-muted-foreground text-sm">
+      <span className="text-muted-foreground">
         {formatDate(row.original.first_date)} – {formatDate(row.original.last_date)}
       </span>
     ),

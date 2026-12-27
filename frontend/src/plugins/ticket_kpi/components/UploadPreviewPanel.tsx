@@ -1,8 +1,11 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TABLE_HEAD_CELL_CLASS, TABLE_HEAD_ROW_CLASS } from "@/components/ui/tableStyles";
-import { cn } from "@/lib/utils";
+import {
+  TABLE_HEAD_CELL_CLASS,
+  TABLE_HEAD_ROW_CLASS,
+  TABLE_BODY_CELL_CLASS,
+} from "@/components/ui/tableStyles";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -86,8 +89,8 @@ export const UploadPreviewPanel: React.FC<UploadPreviewPanelProps> = ({
               Multi-month export detected ({preview.months?.length} months)
             </div>
             <p className="text-muted-foreground text-xs">
-              Rows are grouped by their opening date month. Months that already have an import
-              will be skipped automatically.
+              Rows are grouped by their opening date month. Months that already have an import will
+              be skipped automatically.
             </p>
             <ul className="space-y-1 text-xs">
               {preview.months?.map((m) => (
@@ -119,8 +122,8 @@ export const UploadPreviewPanel: React.FC<UploadPreviewPanelProps> = ({
             {(preview.unassigned_row_count ?? 0) > 0 && (
               <p className="text-tone-warning-text text-xs">
                 {preview.unassigned_row_count} row
-                {preview.unassigned_row_count === 1 ? "" : "s"} have no usable opening date and
-                will be skipped.
+                {preview.unassigned_row_count === 1 ? "" : "s"} have no usable opening date and will
+                be skipped.
               </p>
             )}
           </div>
@@ -260,7 +263,7 @@ export const UploadPreviewPanel: React.FC<UploadPreviewPanelProps> = ({
               <thead>
                 <tr className={TABLE_HEAD_ROW_CLASS}>
                   {previewColumns(preview.preview_rows[0]).map((k) => (
-                    <th key={k} className={cn(TABLE_HEAD_CELL_CLASS, "px-3 py-2")}>
+                    <th key={k} className={TABLE_HEAD_CELL_CLASS}>
                       {k}
                     </th>
                   ))}
@@ -270,7 +273,7 @@ export const UploadPreviewPanel: React.FC<UploadPreviewPanelProps> = ({
                 {preview.preview_rows.map((row, i) => (
                   <tr key={i}>
                     {previewColumns(preview.preview_rows[0]).map((k, j) => (
-                      <td key={j} className="px-3 py-2">
+                      <td key={j} className={TABLE_BODY_CELL_CLASS}>
                         {previewCellForColumn(k, (row as Record<string, unknown>)[k])}
                       </td>
                     ))}

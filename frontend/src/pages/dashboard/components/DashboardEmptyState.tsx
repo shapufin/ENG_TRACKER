@@ -24,8 +24,8 @@ export const DashboardEmptyState: React.FC<DashboardEmptyStateProps> = ({
 }) => (
   <PageShell title="Dashboard">
     <div className="p-8 text-center">
-      <h1 className="text-2xl font-bold text-foreground">Select Dashboard</h1>
-      <p className="mt-4 text-muted-foreground">
+      <h1 className="text-page-title text-foreground font-bold">Select Dashboard</h1>
+      <p className="text-muted-foreground mt-4">
         Please select a dashboard role from the switcher in the header.
       </p>
       <div className="mt-6 flex justify-center">

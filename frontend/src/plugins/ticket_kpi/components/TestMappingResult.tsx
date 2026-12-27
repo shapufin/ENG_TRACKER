@@ -1,6 +1,9 @@
 import React from "react";
-import { TABLE_HEAD_CELL_CLASS, TABLE_HEAD_ROW_CLASS } from "@/components/ui/tableStyles";
-import { cn } from "@/lib/utils";
+import {
+  TABLE_HEAD_CELL_CLASS,
+  TABLE_HEAD_ROW_CLASS,
+  TABLE_BODY_CELL_CLASS,
+} from "@/components/ui/tableStyles";
 import { previewCellForColumn, previewColumns } from "./previewTable";
 import type { UploadPreview } from "../types/ticketKPI";
 
@@ -35,7 +38,7 @@ export const TestMappingResult: React.FC<TestMappingResultProps> = ({ result }) 
           <thead>
             <tr className={TABLE_HEAD_ROW_CLASS}>
               {previewColumns(result.preview_rows[0]).map((k) => (
-                <th key={k} className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-1")}>
+                <th key={k} className={TABLE_HEAD_CELL_CLASS}>
                   {k}
                 </th>
               ))}
@@ -45,7 +48,7 @@ export const TestMappingResult: React.FC<TestMappingResultProps> = ({ result }) 
             {result.preview_rows.map((row, i) => (
               <tr key={i}>
                 {previewColumns(result.preview_rows[0]).map((k, j) => (
-                  <td key={j} className="px-2 py-1">
+                  <td key={j} className={TABLE_BODY_CELL_CLASS}>
                     {previewCellForColumn(k, (row as Record<string, unknown>)[k])}
                   </td>
                 ))}

@@ -378,7 +378,7 @@ const RestoreTab: React.FC = () => {
             >
               <SelectTrigger
                 id="restore-backup"
-                className="w-64 text-sm sm:w-96"
+                className="w-64 sm:w-96"
                 title={selectedRecord?.filename}
               >
                 <SelectValue />

@@ -160,7 +160,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
           <div className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-foreground text-xl font-bold tracking-tight sm:text-[22px]">
+                <h1 className="text-foreground text-page-title font-bold tracking-tight">
                   TL Scorecard
                 </h1>
                 {month && (

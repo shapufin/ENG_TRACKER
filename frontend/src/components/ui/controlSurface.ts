@@ -14,13 +14,13 @@ import { cva, type VariantProps } from "class-variance-authority";
  * attribute. Button keeps its existing `size` prop and gains `control-*` sizes.
  */
 export const controlSurface = cva(
-  "w-full rounded-[var(--control-radius)] border border-control-edge bg-field-bg px-3 transition-[border-color,box-shadow] duration-150 hover:border-control-edge-hover placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive touch-manipulation motion-reduce:transition-none",
+  "w-full rounded-[var(--control-radius)] border border-control-edge bg-field-bg px-3 text-xs transition-[border-color,box-shadow] duration-150 hover:border-control-edge-hover placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive touch-manipulation motion-reduce:transition-none",
   {
     variants: {
       controlSize: {
-        sm: "text-xs",
-        md: "text-sm",
-        lg: "text-sm",
+        sm: "",
+        md: "",
+        lg: "",
       },
       kind: {
         field: "",

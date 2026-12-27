@@ -163,7 +163,7 @@ export function PmMeetingsPage() {
     <div className="space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-foreground text-xl font-bold tracking-tight">Meetings</h1>
+          <h1 className="text-foreground text-page-title font-bold tracking-tight">Meetings</h1>
           <p className="text-muted-foreground mt-0.5 text-xs">
             Minutes and notes your paired Line Managers shared with you.
           </p>

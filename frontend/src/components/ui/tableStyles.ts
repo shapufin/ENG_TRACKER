@@ -6,13 +6,16 @@
  * codebase accumulated 4 tracking values, 3 font sizes and 5 band variants across
  * 21 files before `scripts/table-header-audit.mjs` existed.
  *
- * Header look and density follow `PM_MOCKUP` (12px, semibold, muted, slate-50
- * tint, ~36px tall, sentence case); the text stays `muted-foreground`, not the
+ * Header look and density follow `PM_MOCKUP` (11px, bold, muted, slate-50
+ * tint, ~33px tall, 12px gutter, sentence case); the text stays `muted-foreground`, not the
  * mockup's slate-500, for AA contrast. See DESIGN.md ("Table header contract").
  */
 
 /** Header row, non-sticky: light tint plus its bottom border. */
 export const TABLE_HEAD_ROW_CLASS = "border-border/70 bg-muted/40 border-b";
+
+/** Header type, also for div and sticky grids that cannot use the cell constant. */
+export const TABLE_HEAD_TEXT_CLASS = "text-micro-lg font-bold";
 
 /**
  * Header cell. Left-aligned by default; an action column composes it with
@@ -20,8 +23,7 @@ export const TABLE_HEAD_ROW_CLASS = "border-border/70 bg-muted/40 border-b";
  * text-align group. Never append the alignment in a template string — both
  * utilities would survive and CSS source order, not the class attribute, decides.
  */
-export const TABLE_HEAD_CELL_CLASS =
-  "text-muted-foreground px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap";
+export const TABLE_HEAD_CELL_CLASS = `text-muted-foreground px-3 py-2 text-left ${TABLE_HEAD_TEXT_CLASS} whitespace-nowrap`;
 
 /**
  * Touch target for a 16px table checkbox: an invisible 44px hit area on coarse
@@ -32,19 +34,10 @@ export const TABLE_CHECKBOX_HIT_CLASS =
   "pointer-coarse:[&_[role=checkbox]]:relative pointer-coarse:[&_[role=checkbox]]:after:absolute pointer-coarse:[&_[role=checkbox]]:after:-inset-[15px]";
 
 /** Header cell for the selection checkbox. */
-export const TABLE_HEAD_CELL_CHECKBOX_CLASS = `w-10 px-4 py-2.5 text-left font-medium ${TABLE_CHECKBOX_HIT_CLASS}`;
+export const TABLE_HEAD_CELL_CHECKBOX_CLASS = `w-10 px-3 py-2 text-left font-medium ${TABLE_CHECKBOX_HIT_CLASS}`;
 
 /** Body cell. */
-export const TABLE_BODY_CELL_CLASS = "px-4 py-2 align-middle text-xs";
-
-/**
- * Horizontal cell gutter `DataTable` composes onto its head and body cells (never
- * the actions or checkbox cells): tighter below 1280px so more columns fit a
- * laptop. Kept out of `TABLE_HEAD_CELL_CLASS`/`TABLE_BODY_CELL_CLASS` on purpose:
- * hand-rolled tables compose their own `px-*`, and tailwind-merge cannot let a
- * base `px-2` cancel an `xl:px-4`, so the wide gutter would leak into them.
- */
-export const TABLE_CELL_FIT_PX_CLASS = "px-3 xl:px-4";
+export const TABLE_BODY_CELL_CLASS = "px-3 py-2.5 align-middle text-xs";
 
 /** Body row hover. */
 export const TABLE_ROW_HOVER_CLASS = "hover:bg-table-hover transition-colors";
@@ -61,8 +54,7 @@ export const TABLE_BODY_DIVIDER_CLASS = "divide-border/50 divide-y";
  * and bottom border as `TABLE_HEAD_CELL_CLASS`. Compose it with the grid template:
  * `cn("grid grid-cols-[...]", TABLE_HEAD_GRID_CLASS)`.
  */
-export const TABLE_HEAD_GRID_CLASS =
-  "border-border/70 bg-muted/40 text-muted-foreground gap-4 border-b px-6 py-2.5 text-xs font-semibold";
+export const TABLE_HEAD_GRID_CLASS = `border-border/70 bg-muted/40 text-muted-foreground gap-4 border-b px-3 py-2 ${TABLE_HEAD_TEXT_CLASS}`;
 
 /**
  * Actions column (DataTable column `id === "actions"`): right-aligned and sized

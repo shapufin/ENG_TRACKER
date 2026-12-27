@@ -308,7 +308,9 @@ export function PmLineManagerDetailPage() {
             </span>
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h1 className="text-foreground text-xl font-bold tracking-tight">{manager.name}</h1>
+                <h1 className="text-foreground text-page-title font-bold tracking-tight">
+                  {manager.name}
+                </h1>
                 <span className="text-muted-foreground text-xs">
                   {[
                     manager.team_name ?? "No team assigned",
@@ -821,11 +823,12 @@ export function PmLineManagerDetailPage() {
                       <PmTeamLeaveTimeline
                         key={`${id}-${range.from}`}
                         rows={filteredRows}
-                        year={month.year}
-                        month={month.month}
+                        from={range.from}
+                        to={range.to}
                         today={today}
                         members={team.data?.results ?? []}
                         manager={manager}
+                        holidays={new Set(leave.data?.holidays ?? [])}
                         showEveryone={
                           !leaveSearch.trim() && leaveStatus === "all" && leaveClient === "all"
                         }
