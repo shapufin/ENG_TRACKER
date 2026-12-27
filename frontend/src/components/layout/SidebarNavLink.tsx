@@ -44,13 +44,14 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
   onItemClick,
   collapsed: collapsedProp,
   badge,
-  badgeLabel = "pending approvals",
+  badgeLabel,
   badgeTone = "warning",
 }) => {
   const contextCollapsed = useSidebarCollapsed();
   const collapsed = collapsedProp ?? contextCollapsed;
+  const countLabel = badgeLabel ?? (badge === 1 ? "pending approval" : "pending approvals");
   const collapsedLabel =
-    badge !== undefined && badge > 0 ? `${label}, ${badge} ${badgeLabel}` : label;
+    badge !== undefined && badge > 0 ? `${label}, ${badge} ${countLabel}` : label;
   const activePillTransition = useMotionTransition({ type: "spring", stiffness: 460, damping: 34 });
 
   const badgeToneClass =
@@ -84,7 +85,7 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
       {!collapsed && badge !== undefined && badge > 0 && (
         <span
           role="status"
-          aria-label={`${badge} ${badgeLabel}`}
+          aria-label={`${badge} ${countLabel}`}
           className={`relative z-10 ml-auto rounded-md px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums ${badgeToneClass}`}
         >
           {badge}

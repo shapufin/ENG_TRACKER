@@ -108,6 +108,23 @@ describe("MobileBottomNav", () => {
     expect(badge.closest("a")).toHaveAttribute("href", "/pm/line-managers");
   });
 
+  it.each([
+    [1, "1 pending approval"],
+    [2, "2 pending approvals"],
+  ])("announces a badge count of %i as '%s'", (count, label) => {
+    renderNav(
+      [
+        item("/dashboard", "Dashboard"),
+        item("/pm/line-managers", "Line Managers"),
+        item("/overtime", "Overtime"),
+        item("/standby", "Standby"),
+      ],
+      { badgeMap: { "/pm/line-managers": count } },
+      "/dashboard"
+    );
+    expect(screen.getByRole("status", { name: label })).toHaveTextContent(String(count));
+  });
+
   it("opens the full menu from More", () => {
     const onOpenMore = vi.fn();
     renderNav(employee, { onOpenMore });

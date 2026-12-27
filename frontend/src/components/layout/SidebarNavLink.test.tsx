@@ -33,6 +33,25 @@ describe("SidebarNavLink badge", () => {
     expect(badge.className).toContain("bg-tone-warning-surface");
   });
 
+  it.each([
+    [1, "1 pending approval"],
+    [2, "2 pending approvals"],
+  ])("announces a count of %i as '%s'", (count, label) => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <SidebarNavLink {...base} badge={count} />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("status", { name: label })).toHaveTextContent(String(count));
+    unmount();
+    render(
+      <MemoryRouter>
+        <SidebarNavLink {...base} badge={count} collapsed />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("link", { name: `Pending Approvals, ${label}` })).toBeInTheDocument();
+  });
+
   it("renders no badge when the count is 0 or absent", () => {
     const { rerender } = render(
       <MemoryRouter>
