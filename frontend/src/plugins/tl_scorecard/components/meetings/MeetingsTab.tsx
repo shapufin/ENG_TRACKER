@@ -4,20 +4,27 @@ import { History, NotebookPen, Play } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
+import { MeetingSignals, OpenActionsCell } from "@/components/meetings/meetingCells";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
 import { touchTarget } from "@/components/ui/controlSurface";
 import { DataTable } from "@/components/ui/DataTable";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { KpiStrip, type KpiStripItem } from "@/components/ui/KpiStrip";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
+import { toneSurfaceClass } from "@/components/ui/tone";
 import { usePermissions } from "@/context/PermissionContext";
 import { useAuth } from "@/hooks/useAuth";
-import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { currentBusinessDateISO, formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import { refreshAfterMeeting } from "../../hooks/refreshScorecard";
 import { useMeetingPlans } from "../../hooks/useMeetingPlans";
+import { meetingsService } from "../../services/meetingsService";
 import { tlScorecardService } from "../../services/tlScorecardService";
+import type { MeetingOverview } from "../../types/meetings";
 import type { Meeting, MeetingKind } from "../../types/tlScorecard";
 import { avatarSeed } from "../avatarSeed";
 import { LoadingBlock } from "../LoadingBlock";
@@ -30,7 +37,7 @@ import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { meetingPlanLogDate } from "../team/meetingPlanMeta";
 import { RecurringMeetings } from "../team/RecurringMeetings";
 import { DueMeetings } from "./DueMeetings";
-import { MEETING_SHORT } from "./meetingMeta";
+import { deadlineOf, MEETING_SHORT } from "./meetingMeta";
 import { OneOnOneSchedules } from "./OneOnOneSchedules";
 import { StartMeetingDialog } from "./StartMeetingDialog";
 
@@ -95,6 +102,84 @@ const CARD: DataTableCardSpec = {
   status: "state",
   meta: ["occurred_on", "meeting_type"],
 };
+const FIGURE_CARD: DataTableCardSpec = {
+  ...CARD,
+  meta: ["occurred_on", "meeting_type", "signals", "open_actions"],
+};
+const DASH = <span className="text-muted-foreground text-xs">—</span>;
+
+type OverviewRow = MeetingOverview["meetings"][string];
+
+function MinutesDeadline({ row }: { row: OverviewRow }) {
+  if (!row.minutes_due_at) return null;
+  const { tone } = deadlineOf(
+    { minutes_due_at: row.minutes_due_at, first_shared_at: row.first_shared_at },
+    new Date()
+  );
+  const due = currentBusinessDateISO(new Date(row.minutes_due_at));
+  const label = row.first_shared_at
+    ? tone === "success"
+      ? "On time"
+      : "Late"
+    : tone === "danger"
+      ? "Overdue"
+      : `Due ${formatDateDDMMYYYY(due)}`;
+  return (
+    <Badge variant="outline" className={cn("whitespace-nowrap", toneSurfaceClass[tone])}>
+      {label}
+    </Badge>
+  );
+}
+
+const figureColumns = (rows: MeetingOverview["meetings"]): AppColumnDef<Meeting>[] => [
+  {
+    id: "signals",
+    header: "Signals",
+    size: 170,
+    enableSorting: false,
+    meta: { priority: 3 },
+    cell: ({ row }) => {
+      const figures = rows[String(row.original.id)];
+      if (!figures) return DASH;
+      if (row.original.meeting_type !== "team_meeting") {
+        return <MeetingSignals signals={figures.signals} />;
+      }
+      return (
+        <div className="space-y-1">
+          {figures.signals.length > 0 && <MeetingSignals signals={figures.signals} />}
+          <MinutesDeadline row={figures} />
+        </div>
+      );
+    },
+  },
+  {
+    id: "open_actions",
+    accessorFn: (row) => rows[String(row.id)]?.open_actions ?? -1,
+    header: "Open actions",
+    size: 140,
+    meta: { priority: 2 },
+    cell: ({ row }) => {
+      const figures = rows[String(row.original.id)];
+      return figures ? (
+        <OpenActionsCell count={figures.open_actions} escalations={figures.escalations} />
+      ) : (
+        DASH
+      );
+    },
+  },
+];
+
+const kpiItems = (totals: MeetingOverview["totals"]): KpiStripItem[] => [
+  { id: "meetings", label: "Meetings held", value: String(totals.meetings) },
+  { id: "actions", label: "Open actions", value: String(totals.open_actions) },
+  { id: "shared", label: "Minutes shared", value: String(totals.shared) },
+  {
+    id: "escalations",
+    label: "Escalations",
+    value: String(totals.escalations),
+    tone: totals.escalations > 0 ? "warning" : "default",
+  },
+];
 
 interface MeetingsTabProps {
   /** A Line Manager, or a Manager with direct reports. The API refuses everybody else. */
@@ -135,6 +220,21 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
     enabled: canHold,
   });
   const plans = useMeetingPlans(canPlan);
+  // Under "records", so whatever refreshes the list after a meeting refreshes these too.
+  const overview = useQuery({
+    queryKey: ["tl-scorecard", "records", "meeting-overview"],
+    queryFn: meetingsService.overview,
+    enabled: canHold,
+    // Action items are edited on the meeting page: read again on the way back.
+    staleTime: 0,
+    meta: { silentError: true },
+  });
+  const columns = useMemo(() => {
+    if (!canHold) return COLUMNS;
+    const [minutes] = COLUMNS.slice(-1);
+    return [...COLUMNS.slice(0, -1), ...figureColumns(overview.data?.meetings ?? {}), minutes];
+  }, [canHold, overview.data]);
+  const openerRef = useDialogFocus(starting !== null || logFor !== null);
   const logManager = useMutation({
     mutationFn: tlScorecardService.createMeeting,
     onSuccess: () => {
@@ -165,7 +265,10 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
               type="button"
               size="control"
               className="max-sm:w-full"
-              onClick={() => setStarting("now")}
+              onClick={(event) => {
+                openerRef.current = event.currentTarget;
+                setStarting("now");
+              }}
             >
               <Play className="mr-1.5 h-4 w-4" aria-hidden="true" />
               Start meeting
@@ -175,7 +278,10 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
               variant="outline"
               size="control"
               className="max-sm:flex-1"
-              onClick={() => setStarting("past")}
+              onClick={(event) => {
+                openerRef.current = event.currentTarget;
+                setStarting("past");
+              }}
             >
               <History className="mr-1.5 h-4 w-4" aria-hidden="true" />
               Enter a past meeting
@@ -207,11 +313,18 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
           <DueMeetings
             members={members.data}
             plans={plans.data ?? []}
-            onLogManagerMeeting={(manager, dueOn) => setLogFor({ manager, dueOn })}
+            onLogManagerMeeting={(manager, dueOn) => {
+              openerRef.current = document.activeElement as HTMLElement | null;
+              setLogFor({ manager, dueOn });
+            }}
           />
         ) : (
           <LoadingBlock label="Loading what is due…" className="h-32" />
         ))}
+
+      {overview.data && (
+        <KpiStrip ariaLabel="Meeting figures" items={kpiItems(overview.data.totals)} />
+      )}
 
       <section aria-labelledby="all-meetings" className="space-y-3">
         <h2 id="all-meetings" className="text-base font-semibold tracking-tight">
@@ -223,7 +336,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
           <div className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0 md:p-4")}>
             <DataTable
               embedded
-              columns={COLUMNS}
+              columns={columns}
               data={rows}
               getRowId={(row) => String(row.id)}
               searchColumn="with"
@@ -250,7 +363,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
                 </div>
               }
               onRowClick={(row) => view(CONFIG, row)}
-              mobileCard={CARD}
+              mobileCard={canHold ? FIGURE_CARD : CARD}
               emptyMessage="No meetings here yet."
             />
           </div>

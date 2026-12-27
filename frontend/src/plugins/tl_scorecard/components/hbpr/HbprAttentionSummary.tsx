@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   CalendarClock,
@@ -9,11 +8,9 @@ import {
   History,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { GlassCard } from "@/components/ui/GlassCard";
+import { AttentionCard } from "@/components/ui/AttentionCard";
 import { InfoCallout } from "@/components/ui/InfoCallout";
-import { toneSurfaceClass, toneTextClass, type Tone } from "@/components/ui/tone";
-import { cn } from "@/lib/utils";
+import type { Tone } from "@/components/ui/tone";
 import type { HbprNeedsAttention } from "../../types/tlScorecard";
 import { plural } from "@/lib/plural";
 
@@ -22,6 +19,7 @@ interface Card {
   icon: LucideIcon;
   tone: Tone;
   count: number;
+  category: string;
   title: string;
   action: string;
   to: string;
@@ -36,9 +34,10 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
   const cards: Card[] = [
     {
       key: "cadence_overdue",
-      icon: CalendarClock,
+      icon: AlertTriangle,
       tone: "danger",
       count: n.cadence_overdue,
+      category: "Overdue",
       title: "Cadence meetings overdue",
       action: `Review ${plural(n.cadence_overdue, "Line Manager", "Line Managers")}`,
       to: `/hbpr?view=leaders&year=${year}`,
@@ -48,6 +47,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       icon: CalendarClock,
       tone: "warning",
       count: n.cadence_due,
+      category: "Meetings",
       title: "Cadence meetings due now",
       action: `Review ${plural(n.cadence_due, "Line Manager", "Line Managers")}`,
       to: `/hbpr?view=leaders&year=${year}`,
@@ -57,6 +57,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       icon: CalendarClock,
       tone: "warning",
       count: n.cadence_missing,
+      category: "Meetings",
       title: "Cadence not set",
       action: `Review ${plural(n.cadence_missing, "Line Manager", "Line Managers")}`,
       to: `/hbpr?view=leaders&year=${year}`,
@@ -66,6 +67,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       icon: FileClock,
       tone: "info",
       count: n.missing_mid_year_evidence,
+      category: "EPR",
       title: "Mid-year EPR not logged",
       action: "Open log",
       to: `/hbpr?view=evidence&year=${year}`,
@@ -75,6 +77,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       icon: FilePlus2,
       tone: "info",
       count: n.missing_year_end_evidence,
+      category: "EPR",
       title: "Year-end EPR not logged",
       action: "Open log",
       to: `/hbpr?view=evidence&year=${year}`,
@@ -84,6 +87,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       icon: History,
       tone: "accent",
       count: n.recent_evidence,
+      category: "Partnership log",
       title: "New governance updates",
       action: "Review timeline",
       to: `/hbpr?view=evidence&year=${year}`,
@@ -105,8 +109,11 @@ export const HbprAttentionSummary: React.FC<HbprAttentionSummaryProps> = ({
 }) => {
   const cards = buildCards(attention, year);
   return (
-    <section aria-labelledby="hbpr-attention" className="space-y-3">
-      <h2 id="hbpr-attention" className="text-foreground text-base font-bold tracking-tight">
+    <section
+      aria-labelledby="hbpr-attention"
+      className="border-border bg-card space-y-3 rounded-xl border p-4 shadow-xs"
+    >
+      <h2 id="hbpr-attention" className="text-foreground text-sm font-semibold">
         Needs your attention
       </h2>
       {cards.length === 0 ? (
@@ -117,55 +124,13 @@ export const HbprAttentionSummary: React.FC<HbprAttentionSummaryProps> = ({
           value="Cadence meetings and EPR logs are up to date for your assigned Line Managers."
         />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {cards.map(({ key, icon: Icon, tone, count, title, action, to }) => (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {cards.map(({ key, action, ...card }) => (
             <li key={key}>
-              <GlassCard animateOnMount={false} className="flex h-full flex-col gap-3 p-4">
-                <div className="flex items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border",
-                      toneSurfaceClass[tone],
-                      // motion-safe: the pulse never runs under prefers-reduced-motion.
-                      key === "cadence_overdue" && "motion-safe:animate-pulse"
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={cn(
-                        "font-mono text-2xl font-bold tabular-nums",
-                        toneTextClass[tone]
-                      )}
-                    >
-                      {count}
-                    </p>
-                    <p className="text-sm font-medium">{title}</p>
-                    {key === "recent_evidence" && (
-                      <p className="text-muted-foreground text-xs">
-                        Recorded in the last {recentDays} days
-                      </p>
-                    )}
-                    {key === "cadence_overdue" && (
-                      // Icon + word: the overdue status is never carried by colour alone.
-                      <span
-                        className={cn(
-                          "mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-                          toneSurfaceClass.danger
-                        )}
-                      >
-                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        Overdue
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <Button asChild variant="outline" className="mt-auto min-h-11 sm:min-h-10">
-                  <Link to={to}>{action}</Link>
-                </Button>
-              </GlassCard>
+              <AttentionCard
+                {...card}
+                hint={key === "recent_evidence" ? `Last ${recentDays} days · ${action}` : action}
+              />
             </li>
           ))}
         </ul>

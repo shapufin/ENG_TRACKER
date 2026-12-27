@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { Label } from "@/components/ui/label";
+import { CardHeaderBand } from "@/components/ui/CardBands";
 import {
   Select,
   SelectContent,
@@ -75,34 +75,29 @@ export const HbprEvidenceTimeline: React.FC<HbprEvidenceTimelineProps> = ({
 
   return (
     <section aria-label={`Governance evidence · ${year}`} className="space-y-4">
-      <h2 className="text-foreground text-base font-bold tracking-tight">
-        Partnership log · {year}
-      </h2>
-      <GlassCard animateOnMount={false} className="p-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-          <div className="w-full sm:max-w-xs">
-            <Label htmlFor="hbpr-evidence-leader">Line Manager</Label>
-            <Select
-              value={leaderFilter === null ? ALL : String(leaderFilter)}
-              onValueChange={(v) => onLeaderFilterChange(v === ALL ? null : Number(v))}
-            >
-              <SelectTrigger id="hbpr-evidence-leader" className="mt-1.5">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All Line Managers</SelectItem>
-                {leaders.map((leader) => (
-                  <SelectItem key={leader.id} value={String(leader.id)}>
-                    {leader.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {leaderFilter !== null && <ExportButton leaderId={leaderFilter} />}
-        </div>
-        <div className="mt-4">
+      <GlassCard animateOnMount={false} className="overflow-hidden p-0">
+        <CardHeaderBand
+          title={`Partnership log · ${year}`}
+          actions={leaderFilter !== null && <ExportButton leaderId={leaderFilter} />}
+        />
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <EvidenceKindFilter value={kindFilter} onChange={onKindFilterChange} />
+          <Select
+            value={leaderFilter === null ? ALL : String(leaderFilter)}
+            onValueChange={(v) => onLeaderFilterChange(v === ALL ? null : Number(v))}
+          >
+            <SelectTrigger controlSize="sm" aria-label="Line Manager" className="w-full sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All Line Managers</SelectItem>
+              {leaders.map((leader) => (
+                <SelectItem key={leader.id} value={String(leader.id)}>
+                  {leader.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </GlassCard>
 

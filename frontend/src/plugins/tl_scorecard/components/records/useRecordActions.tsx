@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import { meetingPath } from "../meetings/meetingMeta";
 import { EditRecordDialog } from "./EditRecordDialog";
@@ -93,6 +94,12 @@ export const useRecordActions = (viewer: Viewer) => {
   const [pending, setPending] = useState<Pending | null>(null);
   const [detail, setDetail] = useState<Pick<Pending, "config" | "record"> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const isOpen = pending !== null || detail !== null;
+  const openerRef = useDialogFocus(isOpen);
+  // A dialog that opens from another one keeps the first opener.
+  const rememberOpener = () => {
+    if (!isOpen) openerRef.current = document.activeElement as HTMLElement | null;
+  };
 
   // Sharing a meeting summary needs the paired PM's name for the helper text. The endpoint
   // answers for the caller, so staff sharing someone else's meeting get the "if any" wording.
@@ -134,6 +141,7 @@ export const useRecordActions = (viewer: Viewer) => {
       perform(() => oneClick.call(record.id), oneClick.success, config.key).catch(() => undefined);
       return;
     }
+    rememberOpener();
     setPending({ action, config, record });
   };
 
@@ -144,7 +152,10 @@ export const useRecordActions = (viewer: Viewer) => {
     // Its page opens for the Line Manager who held it; staff read what was shared, here.
     if (meeting?.template_version && meeting.organizer === viewer.userId) {
       void navigate(meetingPath(meeting.id));
-    } else setDetail({ config, record });
+    } else {
+      rememberOpener();
+      setDetail({ config, record });
+    }
   };
 
   const dialogs = (

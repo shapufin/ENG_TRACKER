@@ -92,6 +92,7 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         return meeting
 
     def perform_create(self, serializer):
+        refuse_closed_year(serializer.validated_data["occurred_on"])
         meeting_type = serializer.validated_data.get('meeting_type')
         counterparty = serializer.validated_data.get('counterparty')
         team = serializer.validated_data.get('team')

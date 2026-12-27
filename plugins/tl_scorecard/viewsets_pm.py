@@ -47,7 +47,7 @@ from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
 from .meeting_access import active_share_ids
-from .meeting_minutes import shared_view
+from .meeting_minutes import for_reader, shared_view
 from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
 from .names import display_name
 
@@ -177,6 +177,60 @@ def _meeting_minutes(scope):
     )
 
 
+def _open_items(minutes) -> list:
+    """Items of a reader's version that were not closed when the minutes were shared."""
+    return [item for item in minutes['action_items'] if item.get('status') != 'closed']
+
+
+def _attach_meeting_facts(rows: list[dict]) -> None:
+    """Signals and action counts for the PM Meetings list, from the shared copy only.
+
+    A row without ``shared_summary`` is one whose minutes this PM may not read, so it has none."""
+    meeting_rows = [row for row in rows if row['kind'] == 'meeting']
+    readable = [row['record_id'] for row in meeting_rows if row['shared_summary']]
+    meetings = Meeting.objects.only('id', 'template_version', 'published_minutes').in_bulk(readable)
+    for row in meeting_rows:
+        meeting = meetings.get(row['record_id'])
+        view = shared_view(meeting, 'partner') if meeting else None
+        if view is None:
+            row['facts'] = None
+            continue
+        open_items = _open_items(for_reader(meeting.published_minutes, 'partner'))
+        row['facts'] = {
+            'template_version': meeting.template_version,
+            'signals': view['summary'],
+            'open_actions': len(open_items),
+            'escalations': sum(1 for item in open_items if item.get('escalate')),
+        }
+
+
+def _meeting_totals(scope, *, lm_filter: int | None = None) -> dict:
+    """Whole-list figures. Open items are carried from one meeting to the next, so they are
+    counted in the latest readable minutes of each person or squad only."""
+    rows = (
+        _scoped_record_querysets(scope, lm_filter=lm_filter)['meeting']
+        .annotate(_pm_minutes=_meeting_minutes(scope))
+        .order_by('-occurred_on', '-pk')
+        .values_list(
+            'organizer_id', 'meeting_type', 'counterparty_id', 'team_id', 'pm_note',
+            '_pm_minutes', 'published_minutes')
+    )
+    totals = {'shared': 0, 'notes': 0, 'open_actions': 0, 'escalations': 0}
+    seen = set()
+    for leader, kind, counterparty, team, pm_note, text, published in rows:
+        totals['notes'] += bool(pm_note)
+        if not text:
+            continue
+        totals['shared'] += 1
+        thread = (leader, kind, team if kind == 'team_meeting' else counterparty)
+        if published and thread not in seen:
+            seen.add(thread)
+            open_items = _open_items(for_reader(published, 'partner'))
+            totals['open_actions'] += len(open_items)
+            totals['escalations'] += sum(1 for item in open_items if item.get('escalate'))
+    return totals
+
+
 def _scoped_record_querysets(scope, *, lm_filter: int | None = None):
     """Apply the same current-owner boundary to list, detail, and counts."""
     leaders = {lm_filter} if lm_filter is not None else set(scope.line_manager_ids)
@@ -238,7 +292,9 @@ def _record_lm_value(owner_field, lm_users, getter):
     )
 
 
-def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_filter, date_from, date_to, search):
+def _record_key_querysets(
+    scope, lm_users, *, lm_filter, kind_filter, status_filter, date_from, date_to, search, subtype_filter=None,
+):
     """Filter and project only the sortable keys needed for a records page."""
     scoped = _scoped_record_querysets(scope, lm_filter=lm_filter)
     owners = {'meeting': 'organizer_id', 'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
@@ -275,6 +331,8 @@ def _record_key_querysets(scope, lm_users, *, lm_filter, kind_filter, status_fil
         else:
             effective_status = F('status')
         queryset = queryset.annotate(_pm_status=effective_status)
+        if kind == 'meeting' and subtype_filter:
+            queryset = queryset.filter(meeting_type=subtype_filter)
         if status_filter and status_filter != 'all':
             if kind_filter == 'meeting':
                 if status_filter == 'one_on_one':
@@ -806,6 +864,9 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             status_filter = 'active'
         if kind == 'meeting' and status_filter not in (None, 'all', 'one_on_one', 'team_meeting', 'team_ops'):
             raise ValidationError({'status': 'Invalid meeting status.'})
+        subtype = (request.query_params.get('subtype') or '').strip().lower() or None
+        if subtype is not None and (kind != 'meeting' or subtype not in dict(Meeting.MEETING_TYPE_CHOICES)):
+            raise ValidationError({'subtype': 'Invalid meeting subtype.'})
         lm_id = _parse_positive_int(request.query_params.get('line_manager_id'), 'line_manager_id')
         date_from = _parse_optional_date(request.query_params.get('from'), 'from')
         date_to = _parse_optional_date(request.query_params.get('to'), 'to')
@@ -820,7 +881,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         lm_users = _load_lm_users(scope.line_manager_ids)
         key_queries = _record_key_querysets(
             scope, lm_users, lm_filter=lm_id, kind_filter=kind, status_filter=status_filter,
-            date_from=date_from, date_to=date_to, search=search,
+            date_from=date_from, date_to=date_to, search=search, subtype_filter=subtype,
         )
         return scope, lm_users, lm_id, search, key_queries
 
@@ -832,6 +893,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             OpenApiParameter('from', OpenApiTypes.DATE, required=False),
             OpenApiParameter('to', OpenApiTypes.DATE, required=False),
             OpenApiParameter('search', OpenApiTypes.STR, required=False),
+            OpenApiParameter('subtype', OpenApiTypes.STR, required=False),
             OpenApiParameter('page', OpenApiTypes.INT, required=False),
             OpenApiParameter('page_size', OpenApiTypes.INT, required=False),
         ],
@@ -861,12 +923,25 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             results = _serialize_records_for_scope(scope, lm_users, lm_filter=lm_id, record_ids=selected)
         else:
             total, results = 0, []
+        _attach_meeting_facts(results)
         return Response({
             'count': total,
             'page': page,
             'page_size': page_size,
             'results': results,
         })
+
+    @extend_schema(
+        parameters=[OpenApiParameter('line_manager_id', OpenApiTypes.INT, required=False)],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    @action(detail=False, methods=['get'], url_path='meeting-totals')
+    def meeting_totals(self, request):
+        scope = get_pm_scope(request.user, on=business_today())
+        lm_id = _parse_positive_int(request.query_params.get('line_manager_id'), 'line_manager_id')
+        if lm_id is not None and lm_id not in scope.line_manager_ids:
+            raise NotFound('Line Manager not found in your paired scope.')
+        return Response(_meeting_totals(scope, lm_filter=lm_id))
 
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     @action(detail=False, methods=['get'], url_path='records/export', throttle_scope='export')

@@ -2,6 +2,7 @@
 to the XLSX evidence workbook)."""
 import csv
 import io
+from datetime import date
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -133,6 +134,17 @@ class HbprRecordsCsvTests(HbprScorecardBase):
         with mock.patch.object(csv_export, 'CSV_MAX_ROWS', 0):
             response = self._get(self.hbpr, kind='absences', file_format='csv')
         self.assertEqual(response.status_code, 400)
+
+    def test_meetings_csv_drops_private_notes_for_the_organizer_hbpr(self):
+        Meeting.objects.create(
+            meeting_type='tl_sync', organizer=self.hbpr, counterparty=self.tl,
+            occurred_on=date.today(), notes='PRIVATE-NOTE-MARKER')
+        response = self._get(self.hbpr, kind='meetings', file_format='csv')
+        self.assertEqual(response.status_code, 200)
+        header = _parse(response.content)[0]
+        self.assertNotIn('notes', header)
+        self.assertNotIn('template_version', header)
+        self.assertNotIn(b'PRIVATE-NOTE-MARKER', response.content)
 
 
 class TestConstants(TestCase):

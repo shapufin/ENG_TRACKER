@@ -248,6 +248,17 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(read).toContainText("For PM/HBPR");
       await expect(read).not.toContainText("SECRET");
       await pm.look("pm-records");
+      // The same meeting on the PM's own Meetings page.
+      await pm.page.goto("/pm/meetings");
+      await pm.page.getByPlaceholder("Search meetings or people...").fill(mark);
+      // A row on a desktop, a card on a phone: either one opens the drawer.
+      const inspect = pm.page.getByText("Inspect", { exact: true }).locator("visible=true");
+      await expect(inspect).toHaveCount(1);
+      await inspect.click();
+      await expect(pm.page.getByRole("dialog")).toContainText("For PM/HBPR");
+      await pm.page.keyboard.press("Escape");
+      await expect(pm.page.getByRole("dialog")).toHaveCount(0);
+      await pm.look("pm-meetings");
 
       await page.getByRole("button", { name: "Stop sharing with Project Manager" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();

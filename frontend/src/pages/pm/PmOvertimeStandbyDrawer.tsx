@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { DetailDrawerHero, DetailDrawerMetricCard } from "@/components/ui/DetailDrawer";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -122,7 +124,7 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
     >
       <DialogContent side="right" size="panel-lg" onCloseAutoFocus={onCloseAutoFocus}>
         {member && (
-          <div className="flex h-full flex-col gap-5">
+          <>
             <DialogHeader className="border-border border-b pb-4 text-left">
               <DetailDrawerHero
                 name={member.user_name}
@@ -137,7 +139,7 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
               </DialogDescription>
             </DialogHeader>
 
-            <div className="flex-1 space-y-5">
+            <DialogBody className="space-y-5">
               <div className="grid grid-cols-3 gap-2.5">
                 <DetailDrawerMetricCard
                   label="Approved overtime"
@@ -264,8 +266,8 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
                   ))}
                 </ul>
               )}
-            </div>
-            <div className="border-border mt-auto flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+            </DialogBody>
+            <DialogFooter className="flex-wrap items-center">
               <Button
                 type="button"
                 variant="outline"
@@ -295,8 +297,8 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
                   triggerLabel="Open full profile"
                 />
               )}
-            </div>
-          </div>
+            </DialogFooter>
+          </>
         )}
       </DialogContent>
     </Dialog>

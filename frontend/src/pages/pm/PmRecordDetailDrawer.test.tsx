@@ -205,6 +205,17 @@ describe("PmRecordDetailDrawer person link", () => {
     expect(screen.getByRole("dialog")).not.toHaveTextContent(/private/i);
   });
 
+  it("keeps the last section scrollable and the title and Close button outside the scroll body", async () => {
+    renderDrawer();
+    const title = await screen.findByRole("heading", { name: "1-on-1" });
+    const lastSection = screen.getByRole("region", { name: "Shared summary" });
+    const closeButtons = screen.getAllByRole("button", { name: "Close" });
+
+    expect(lastSection.closest(".overflow-y-auto")).not.toBeNull();
+    expect(title.closest(".overflow-y-auto")).toBeNull();
+    closeButtons.forEach((close) => expect(close.closest(".overflow-y-auto")).toBeNull());
+  });
+
   it("explains that the squad minutes were not shared with this PM", async () => {
     const record = {
       ...personRecord,

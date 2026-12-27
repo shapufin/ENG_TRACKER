@@ -161,7 +161,7 @@ def records_csv(request, *, kind, leader=None, status=None, period=None):
         for row in rows:
             if row['status'] == 'active' and row['approved_at'] is None:
                 row['status'] = 'draft'
-    return f'hbpr-{kind}-records-{stamp}.csv', build_records_csv(rows)
+    return f'hbpr-{kind}-records-{stamp}.csv', build_records_csv(rows, getattr(view, 'csv_exclude', ()))
 
 
 def records_page(request, *, kind, leader=None, status=None, period=None, limit=25, offset=0):

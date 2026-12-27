@@ -133,6 +133,17 @@ def as_text(minutes) -> str:
     return '\n\n'.join('\n'.join([heading, *lines]) for heading, lines in blocks if lines)
 
 
+def live_facts(meeting) -> list:
+    """The typed fields as they are now, in words. For the author's own screens only."""
+    definition = definition_of(meeting.meeting_type)
+    row = getattr(meeting, definition.detail_relation, None)
+    if row is None:
+        return []
+    detail = {field.name: getattr(row, field.name) for field in definition.details}
+    return [{'label': label, 'value': value}
+            for label, value in _facts({'meeting_type': meeting.meeting_type, 'detail': detail})]
+
+
 def shared_view(meeting, audience):
     """The shared minutes in words, for a page, a copy or a PDF; None for an old or unshared meeting.
 

@@ -63,6 +63,9 @@ const PmTeamAvailabilityPage = React.lazy(() =>
 const PmLeaveQueuePage = React.lazy(() =>
   import("@/pages/pm/PmLeaveQueuePage").then((m) => ({ default: m.PmLeaveQueuePage }))
 );
+const PmMeetingsPage = React.lazy(() =>
+  import("@/pages/pm/PmMeetingsPage").then((m) => ({ default: m.PmMeetingsPage }))
+);
 const PmScorecardPage = React.lazy(() =>
   import("@/pages/pm/PmScorecardPage").then((m) => ({ default: m.PmScorecardPage }))
 );
@@ -228,6 +231,10 @@ export const AppRoutes: React.FC = () => {
                     {
                       path: "/pm/line-managers/:managerId",
                       element: withSuspense(<PmLineManagerDetailPage />),
+                    },
+                    {
+                      path: "/pm/meetings",
+                      element: withSuspense(<PmMeetingsPage />),
                     },
                     {
                       path: "/pm/team-availability",

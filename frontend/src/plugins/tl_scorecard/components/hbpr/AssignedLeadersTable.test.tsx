@@ -116,6 +116,22 @@ describe("AssignedLeadersTable", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
+  it("heads the headcount column Members and counts in words", () => {
+    renderTable([{ ...LEADER, team_size: 1 }]);
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: /members/i })).toBeInTheDocument();
+    expect(within(table).getByText("1 member")).toBeInTheDocument();
+  });
+
+  it("writes dates as dd/mm/yyyy and says Overdue only once per row", () => {
+    renderTable([
+      { ...LEADER, next_due_on: "2000-01-15", cadence_status: "overdue" } as HbprLeaderRow,
+    ]);
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("15/01/2000")).toBeInTheDocument();
+    expect(within(table).getAllByText("Overdue")).toHaveLength(1);
+  });
+
   it("sources its header from the shared table contract", () => {
     renderTable([LEADER]);
 

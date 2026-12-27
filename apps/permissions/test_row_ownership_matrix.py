@@ -222,6 +222,12 @@ AGGREGATE_ROUTES = {
     '/api/plugins/tl_scorecard/pm/records/export/': (
         'an xlsx of the PM records list, built from the same scoped query; rows, privacy and refusals '
         'are pinned in test_pm_records_export.py'),
+    '/api/plugins/tl_scorecard/pm/meeting-totals/': (
+        'four counts over the same scoped query as the PM records list; paired scope and refusals '
+        'are pinned in test_pm_meeting_facts.py'),
+    '/api/plugins/tl_scorecard/live-meetings/overview/': (
+        "figures on the caller's own meetings, keyed by meeting id, without people; other leaders "
+        'and staff see none of them, pinned in test_live_overview.py'),
 }
 for _url in (
     '/api/dashboard/preferences/', '/api/plugins/management/user_permissions/',

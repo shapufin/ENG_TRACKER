@@ -1,3 +1,4 @@
+import { AttentionCard } from "@/components/ui/AttentionCard";
 import { useMemo } from "react";
 import { type UseQueryResult } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
@@ -10,7 +11,6 @@ import {
   ChevronRight,
   Clock,
   ShieldAlert,
-  type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -140,62 +140,6 @@ function TicketNotes({ row }: { row: PmTicketsLineManager }) {
         </span>
       )}
     </>
-  );
-}
-
-function AttentionCard({
-  icon: Icon,
-  category,
-  title,
-  hint,
-  count,
-  tone,
-  pressed,
-  onClick,
-}: {
-  icon: LucideIcon;
-  category: string;
-  title: string;
-  hint: string;
-  /** Null when the source could not be read: never shown as zero. */
-  count: number | null;
-  tone: Tone;
-  pressed?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={count === null}
-      aria-pressed={pressed}
-      className={cn(
-        "focus-visible:ring-primary/40 hover:bg-accent/50 flex items-start justify-between gap-2 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
-        pressed ? "border-primary bg-primary/5" : "border-border"
-      )}
-    >
-      <span className="min-w-0">
-        <span
-          className={cn(
-            "flex items-center gap-1.5 text-xs font-medium",
-            count ? toneTextClass[tone] : "text-muted-foreground"
-          )}
-        >
-          <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {category}
-        </span>
-        <span className="text-foreground mt-1 block text-xs font-semibold">{title}</span>
-        <span className="text-muted-foreground mt-0.5 block text-xs">{hint}</span>
-      </span>
-      <span
-        className={cn(
-          "font-mono text-lg font-semibold tabular-nums",
-          count ? toneTextClass[tone] : "text-foreground"
-        )}
-      >
-        {count ?? "—"}
-      </span>
-    </button>
   );
 }
 

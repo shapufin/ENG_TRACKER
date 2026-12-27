@@ -35,6 +35,21 @@ export interface PmScorecardOverview {
   line_managers: PmScorecardLineManagerRow[];
 }
 
+/** From the shared copy only; null when this PM may not read the minutes. */
+export interface PmMeetingFacts {
+  template_version: number;
+  signals: { label: string; value: string }[];
+  open_actions: number;
+  escalations: number;
+}
+
+export interface PmMeetingTotals {
+  shared: number;
+  notes: number;
+  open_actions: number;
+  escalations: number;
+}
+
 export interface PmGovernanceRecord {
   id: string;
   record_id: number;
@@ -59,6 +74,8 @@ export interface PmGovernanceRecord {
   /** The Line Manager's note for their paired Project Manager. */
   pm_note?: string | null;
   metadata: Record<string, string | null | undefined>;
+  /** Meeting rows of the list only. */
+  facts?: PmMeetingFacts | null;
 }
 
 export interface PmGovernanceRecordsResponse {
@@ -71,6 +88,7 @@ export interface PmGovernanceRecordsResponse {
 export interface PmGovernanceRecordsParams {
   line_manager_id?: number;
   type?: PmGovernanceKind;
+  subtype?: "one_on_one" | "team_meeting" | "tl_sync";
   status?: string;
   from?: string;
   to?: string;
@@ -115,6 +133,13 @@ export const pmScorecardService = {
       if (rows.length >= data.count || data.results.length === 0) break;
     }
     return { rows, totalCount, truncated: rows.length < totalCount };
+  },
+
+  async getMeetingTotals(lineManagerId?: number): Promise<PmMeetingTotals> {
+    const { data } = await api.get<PmMeetingTotals>(`${BASE}/meeting-totals/`, {
+      params: lineManagerId ? { line_manager_id: lineManagerId } : {},
+    });
+    return data;
   },
 
   async getRecordDetail(kind: PmGovernanceKind, recordId: number): Promise<PmGovernanceRecord> {

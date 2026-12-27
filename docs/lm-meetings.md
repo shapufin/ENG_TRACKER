@@ -78,7 +78,7 @@ Final unless the owner changes them. A change needs a new dated line here and th
 | Old rows, HBPR evidence | `TS/viewsets/records.py`, `TS/viewsets/evidence.py` |
 | Alerts, PDF, KPIs | `TS/signals.py`, `TS/notification_types.py`, `TS/export_kinds.py`, `TS/services.py` |
 | Who is whose | `apps/users/services/`: `team_leaders.py`, `leader_ownership.py`, `pm_scope.py`, `hbpr_scope.py`; `TS/scope.py` |
-| Pages | `FE/pages/LiveMeetingPage.tsx`, `FE/pages/MyRecordsPage.tsx`, `FE/pages/HbprWorkspacePage.tsx`, `FE/pages/MeetingTemplatesPage.tsx`, `frontend/src/pages/pm/` |
+| Pages | `frontend/src/components/meetings/meetingCells.tsx` (cells of both lists), `FE/pages/LiveMeetingPage.tsx`, `FE/pages/MyRecordsPage.tsx`, `FE/pages/HbprWorkspacePage.tsx`, `FE/pages/MeetingTemplatesPage.tsx`, `frontend/src/pages/pm/` |
 | Shared minutes view | `frontend/src/components/meetings/` (core: PM pages may not import the plugin) |
 
 ## Details that bite
@@ -117,6 +117,8 @@ a reader that private notes exist.
 | `meetings/` | Old rows | On a template row PATCH, PUT, `share/` and DELETE answer 409; reading, `readers/`, `share-with/`, `stop-sharing/` work |
 | `live-meetings/` | Template rows | `start/`: an LM, or a Manager with direct reports. The rest: **only the organizer**, no staff bypass: `start-options/`, `start/`, GET, PATCH, `confidential/`, `share/`, `minutes/`, `discard-preview/`, DELETE |
 | `action-items/` | Items | Only `leader`: list, create, PATCH, `close/`, `reopen/`, DELETE |
+| `live-meetings/overview/` | Figures of the Meetings tab | The author's own meetings only; never private notes |
+| `pm/records/`, `pm/meeting-totals/` | PM Meetings page | `facts` and totals come from the shared copy only, and only where this PM may read the minutes. `subtype` filters by meeting type. Carried items count once, in the latest minutes of each person or squad |
 | `meeting-templates/` | Wording | `IsAdminUser`: GET, POST. Not HR. Never the plugin action `configure`: it is public |
 
 What a type is: `meeting_types.py`. Rules live in `meeting_live.py`, `meeting_actions.py` and `meeting_template.py`; the viewsets only parse and answer.
@@ -157,6 +159,7 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
 | Employee, current squad member | My Records | Own |
 | Author | `live-meetings/{id}/minutes/` (copy), PDF | Own, never the partner version |
 | PM, while hand-shared and paired | PM record detail | Partner |
+| PM, the same rows | PM Meetings page (`/pm/meetings`): list signals, open and escalated actions, totals | Partner |
 | HBPR, while a 1-on-1 is hand-shared and they are assigned | `shared-one-on-ones/` | Partner |
 
 - **PDF:** kind `tl_scorecard.meeting`, route `meeting-minutes` (item 101). `minutes_audience()` applies the rules of the
@@ -192,6 +195,8 @@ HBPRs can open the full published summary of a squad or Manager meeting for an a
 - After a meeting is held, logged or discarded call `refreshAfterMeeting()`: the due dates come from held meetings.
 - What is due and the squad and Manager schedules are on the Meetings tab only; a 1-on-1 schedule also opens from
   the Team tab. Core PM pages use `components/meetings/`, never the plugin.
+
+- Old meeting form (`meetings/` POST): a closed year is refused, as for a live meeting.
 
 ## Alerts (no name, no text)
 

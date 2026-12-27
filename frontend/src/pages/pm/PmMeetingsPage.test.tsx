@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { PmMeetingsPage } from "./PmMeetingsPage";
+import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
+import { pmScorecardService, type PmGovernanceRecord } from "@/services/pmScorecardService";
+import { pmWorkspaceService } from "@/services/pmWorkspaceService";
+
+vi.mock("@/services/pmScorecardService", () => ({
+  PM_RECORD_TYPE_LABELS: { meeting: "Meeting" },
+  pmScorecardService: { getRecords: vi.fn(), getMeetingTotals: vi.fn(), getRecordDetail: vi.fn() },
+}));
+vi.mock("@/services/pmWorkspaceService", () => ({
+  pmWorkspaceService: { getLineManagers: vi.fn() },
+}));
+
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+);
+
+const row = {
+  id: "meeting-1",
+  record_id: 1,
+  kind: "meeting",
+  subtype: "one_on_one",
+  title: "1-on-1",
+  recorded_date: "2026-12-11",
+  status_label: "Minutes only",
+  person_name: "Arben Krasniqi",
+  line_manager_name: "Elira Hoxha",
+  team_name: null,
+  facts: {
+    template_version: 1,
+    signals: [{ label: "Workload pulse", value: "4/5 (5 = too much)" }],
+    open_actions: 2,
+    escalations: 1,
+  },
+} as unknown as PmGovernanceRecord;
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <PmMeetingsPage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe("PmMeetingsPage", () => {
+  beforeEach(() => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({ results: [] } as never);
+    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
+      count: 1,
+      page: 1,
+      page_size: 10,
+      results: [row],
+    });
+    vi.mocked(pmScorecardService.getMeetingTotals).mockResolvedValue({
+      shared: 5,
+      notes: 2,
+      open_actions: 8,
+      escalations: 3,
+    });
+  });
+
+  it("shows the totals and each meeting's signals and open actions", async () => {
+    renderPage();
+    const strip = await screen.findByRole("region", { name: "Shared meeting figures" });
+    await waitFor(() => expect(within(strip).getByText("8")).toBeInTheDocument());
+    expect(await screen.findByText("Arben Krasniqi")).toBeInTheDocument();
+    expect(screen.getByText("W4")).toBeInTheDocument();
+    expect(screen.getByText("1 escalated")).toBeInTheDocument();
+    expect(pmScorecardService.getRecords).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "meeting" })
+    );
+  });
+
+  it("opens a meeting from the Inspect label of a phone card", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === MOBILE_CARD_QUERY,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as never;
+    try {
+      renderPage();
+      fireEvent.click(await screen.findByText("Inspect"));
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it("asks the server for one kind of meeting", async () => {
+    renderPage();
+    await screen.findByText("Arben Krasniqi");
+    fireEvent.click(screen.getByRole("button", { name: "Squad" }));
+    await waitFor(() =>
+      expect(pmScorecardService.getRecords).toHaveBeenLastCalledWith(
+        expect.objectContaining({ subtype: "team_meeting", page: 1 })
+      )
+    );
+  });
+
+  it("searches on the server", async () => {
+    renderPage();
+    await screen.findByText("Arben Krasniqi");
+    fireEvent.change(screen.getByPlaceholderText("Search meetings or people..."), {
+      target: { value: "arben" },
+    });
+    await waitFor(() =>
+      expect(pmScorecardService.getRecords).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "arben" })
+      )
+    );
+  });
+
+  it("says so when the list cannot be loaded", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockRejectedValue(new Error("boom"));
+    renderPage();
+    expect(await screen.findByText(/could not be loaded/i)).toBeInTheDocument();
+  });
+});

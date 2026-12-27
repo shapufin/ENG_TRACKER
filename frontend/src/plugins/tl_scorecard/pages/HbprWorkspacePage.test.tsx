@@ -315,9 +315,19 @@ describe("HbprWorkspacePage", () => {
     await screen.findByText("Assigned Line Managers");
     // Avatar title + truncated name carry the same title.
     expect(screen.getAllByTitle("Alb TL").length).toBeGreaterThan(1);
-    for (const cell of screen.getAllByText(/Mar 1, \d{4}|Jan 31, \d{4}/)) {
+    for (const cell of screen.getAllByText(/01\/03\/\d{4}|31\/01\/\d{4}/)) {
       expect(cell).toHaveClass("whitespace-nowrap");
     }
+  });
+
+  it("makes each attention tile itself the action", async () => {
+    renderPage();
+    expect(
+      await screen.findByRole("link", { name: /cadence meetings overdue.*review 1 line manager/i })
+    ).toHaveAttribute("href", expect.stringContaining("view=leaders"));
+    expect(
+      screen.getByRole("link", { name: /mid-year epr not logged.*open log/i })
+    ).toHaveAttribute("href", expect.stringContaining("view=evidence"));
   });
 
   it("does not surface 1-on-1 or approval-decision alerts", async () => {
@@ -722,7 +732,10 @@ describe("HbprWorkspacePage shared 1-on-1s", () => {
       "aria-selected",
       "true"
     );
-    expect(screen.getByText(/Line Manager: Alb TL/)).toBeInTheDocument();
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: /line manager/i })).toBeInTheDocument();
+    expect(within(table).getByText("Alb TL")).toBeInTheDocument();
+    expect(within(table).getByText(`02/04/${YEAR}`)).toBeInTheDocument();
     expect(svc.listSharedOneOnOnes).toHaveBeenCalledWith(1);
   });
 

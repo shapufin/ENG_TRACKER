@@ -182,6 +182,16 @@ export const ROUTES = [
     note: "Project Manager workspace behind PMRoute; mockup is PM_MOCKUP (untracked)",
   },
   {
+    path: "/pm/meetings",
+    label: "pm-meetings",
+    layout: "app",
+    roles: ["pm"],
+    expectedHeading: "Meetings",
+    mockup: "NONE",
+    extraction: "NONE",
+    note: "Project Manager workspace behind PMRoute; mockup is PM_MOCKUP (untracked)",
+  },
+  {
     path: "/pm/scorecard",
     label: "pm-scorecard",
     layout: "app",

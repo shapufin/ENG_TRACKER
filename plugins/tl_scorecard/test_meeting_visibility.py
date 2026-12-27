@@ -466,6 +466,19 @@ class MeetingShareApiTests(MeetingReadersBase):
             self.assertEqual(self._call(self.lm, 'stop-sharing', role='project_manager').status_code, 200)
         self.assertFalse(MeetingShare.objects.filter(stopped_at__isnull=True).exists())
 
+    def test_closed_year_refuses_a_new_meeting_for_everyone(self):
+        body = {'meeting_type': 'one_on_one', 'counterparty': self.employee.pk, 'occurred_on': DATES['one_on_one']}
+        for user in (self.lm, self.staff):
+            with self.subTest(user=user.username), patch(
+                'plugins.tl_scorecard.meeting_live.is_year_closed', return_value=True,
+            ):
+                api = APIClient()
+                api.force_authenticate(user)
+                before = Meeting.objects.count()
+                response = api.post(MEETINGS, body, format='json')
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertEqual(Meeting.objects.count(), before)
+
     def test_legacy_date_edits_respect_both_reporting_years(self):
         api = APIClient()
         api.force_authenticate(self.lm)
