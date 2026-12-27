@@ -87,6 +87,18 @@ const state = {
 };
 
 describe("MemberTicketRecordsTable on phones", () => {
+  it("offers a sort control, since cards have no column headers", () => {
+    vi.mocked(useTicketKPITickets).mockReturnValue(state as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemberTicketRecordsTable month="2026-11-01" userId={1} />
+      </QueryClientProvider>
+    );
+    expect(screen.getByRole("combobox", { name: "Sort tickets" })).toHaveTextContent(
+      "Default order"
+    );
+  });
+
   it("renders each ticket as a card instead of a wide table", async () => {
     vi.mocked(useTicketKPITickets).mockReturnValue(state as never);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

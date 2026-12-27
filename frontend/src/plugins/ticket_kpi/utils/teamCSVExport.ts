@@ -14,6 +14,8 @@ export interface TeamMemberRow {
 }
 
 export interface TeamSummary {
+  p50_resolution_hours?: number | null;
+  p90_resolution_hours?: number | null;
   total_tickets: number;
   avg_resolution_hours?: number;
   sla_compliance_pct?: number;

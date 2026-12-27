@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 
 from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import PluginPermission
+from apps.users.models import Team, TeamMembership
 from apps.users.services.pm_assignments import assign_pm
 from core.utils.clock_testing import pin_clock
 from plugins.ticket_kpi.analytics import compute_monthly_kpi
@@ -132,3 +133,28 @@ class TeamWorkspaceTests(TestCase):
         self.assertEqual(self._export(self.pm, team='true').status_code, 403)
         self.assertEqual(self._export(self.other_lm, user_id=self.emp.id).status_code, 403)
         self.assertEqual(self._export(self.emp, team='true').status_code, 403)
+
+    # --- figures behind the tiles ---
+    def test_team_summary_gives_percentiles_over_every_resolved_ticket(self):
+        data = self._client(self.lm).get(BASE + 'team_summary/', {'month': '2026-12-01'}).data
+        self.assertEqual(data['p50_resolution_hours'], 9.0)
+        self.assertEqual(data['p90_resolution_hours'], 9.0)
+
+    def test_team_summary_percentiles_are_empty_without_tickets(self):
+        data = self._client(self.lm).get(BASE + 'team_summary/', {'month': '2026-11-01'}).data
+        self.assertIsNone(data['p50_resolution_hours'])
+
+    def test_team_yearly_rows_carry_closed_and_breached_counts_and_team_size(self):
+        data = self._client(self.lm).get(BASE + 'team_yearly_summary/', {'year': 2026}).data
+        self.assertEqual(data['team_size'], 2)
+        row = data['per_user_summary'][0]
+        self.assertEqual((row['closed_tickets'], row['sla_breached_count']), (2, 0))
+
+    def test_member_summary_names_their_team_and_seniority(self):
+        self.emp.profile.seniority_level = 'junior'
+        self.emp.profile.save(update_fields=['seniority_level'])
+        team = Team.objects.create(name='Networks', code='TW_NET')
+        TeamMembership.objects.create(user_profile=self.emp.profile, team=team, is_primary_team=True)
+        for params in ({'month': '2026-12-01'}, {'year': 2026}):
+            data = self._client(self.lm).get(BASE + 'monthly_summary/', {**params, 'user_id': self.emp.id}).data
+            self.assertEqual(data['subject'], {'team_name': 'Networks', 'seniority': 'Junior'}, params)

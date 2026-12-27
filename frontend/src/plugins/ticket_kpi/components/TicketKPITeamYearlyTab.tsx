@@ -23,6 +23,9 @@ interface TicketKPITeamYearlyTabProps {
   onMemberClick?: (member: YearlyMemberRow) => void;
 }
 
+const sum = (rows: YearlyMemberRow[], key: "closed_tickets" | "sla_breached_count") =>
+  rows.reduce((total, row) => total + (row[key] ?? 0), 0);
+
 export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
   yearlySummary,
   yearlyStats,
@@ -109,7 +112,15 @@ export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
 
   return (
     <div className="space-y-5">
-      <TeamPerformanceKpis stats={yearlyStats} period="year" />
+      <TeamPerformanceKpis
+        stats={yearlyStats}
+        period="year"
+        memberCount={yearlySummary?.team_size}
+        closed={members.length ? sum(members, "closed_tickets") : undefined}
+        breached={members.length ? sum(members, "sla_breached_count") : undefined}
+        p50={yearlySummary?.p50_resolution_hours}
+        p90={yearlySummary?.p90_resolution_hours}
+      />
       <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <KPITrendChart
           title="Monthly Trend"

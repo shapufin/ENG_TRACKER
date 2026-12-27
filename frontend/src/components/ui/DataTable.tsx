@@ -78,6 +78,9 @@ export interface DataTableServerMode {
   /** Total matching rows across every page. */
   total: number;
   onPageChange: (page: number) => void;
+  /** Opt-in server ordering: a column id, "-" prefixed for descending. Sortable
+   * columns report clicks to `onToggle` and rows stay in the order given. */
+  sort?: { ordering: string | undefined; onToggle: (columnId: string) => void };
 }
 
 interface DataTableProps<TData extends RowData> {
@@ -145,6 +148,15 @@ interface DataTableProps<TData extends RowData> {
     }) => React.ReactNode;
   };
 }
+
+/** Server-sorted columns are read out by their header text; the rest keep the column id. */
+const sortButtonName = (
+  column: { id: string; columnDef: { header?: unknown } },
+  serverSorted: boolean
+) => {
+  const { header } = column.columnDef;
+  return `Sort by ${serverSorted && typeof header === "string" ? header : column.id}`;
+};
 
 // fallow-ignore-next-line complexity
 export const DataTable = function DataTable<TData extends RowData>({
@@ -333,11 +345,24 @@ export const DataTable = function DataTable<TData extends RowData>({
     [searchPaths]
   );
 
+  const serverOrdering = server?.sort?.ordering;
+  const activeSorting = React.useMemo<SortingState>(() => {
+    if (!server) return sorting;
+    if (!serverOrdering) return [];
+    const desc = serverOrdering.startsWith("-");
+    return [{ id: desc ? serverOrdering.slice(1) : serverOrdering, desc }];
+  }, [server, serverOrdering, sorting]);
+
   const table = useTable({
     features: appFeatures,
     data,
     columns,
-    state: { sorting, globalFilter: server ? "" : globalFilter, rowSelection, columnVisibility },
+    state: {
+      sorting: activeSorting,
+      globalFilter: server ? "" : globalFilter,
+      rowSelection,
+      columnVisibility,
+    },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
     onRowSelectionChange,
@@ -345,9 +370,10 @@ export const DataTable = function DataTable<TData extends RowData>({
     globalFilterFn,
     enableRowSelection,
     enableHiding: true,
-    // Server mode has no sort channel: sorting would reorder only the page on
-    // screen while the header arrow implies the whole result set is sorted.
-    enableSorting: enableSorting && !server,
+    // Server mode never sorts the page on screen, which would imply the whole
+    // result set is sorted; it offers sorting only through `server.sort`.
+    enableSorting: enableSorting && (!server || Boolean(server.sort)),
+    manualSorting: Boolean(server),
     getRowId,
     initialState: { pagination: { pageIndex: 0, pageSize } },
   });
@@ -805,9 +831,13 @@ export const DataTable = function DataTable<TData extends RowData>({
                               <button
                                 type="button"
                                 className="focus-visible:ring-focus -my-1 flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:opacity-80 focus-visible:ring-2 focus-visible:outline-hidden pointer-coarse:my-0 pointer-coarse:min-h-11"
-                                onClick={header.column.getToggleSortingHandler()}
-                                aria-label={`Sort by ${header.column.id}`}
-                                title={`Sort by ${header.column.id}`}
+                                onClick={
+                                  server?.sort
+                                    ? () => server.sort?.onToggle(header.column.id)
+                                    : header.column.getToggleSortingHandler()
+                                }
+                                aria-label={sortButtonName(header.column, Boolean(server))}
+                                title={sortButtonName(header.column, Boolean(server))}
                               >
                                 {flexRender(header.column.columnDef.header, header.getContext())}
                                 <span className="ml-0.5 shrink-0">

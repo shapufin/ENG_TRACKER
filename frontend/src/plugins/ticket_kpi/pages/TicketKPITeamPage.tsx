@@ -231,6 +231,8 @@ export const TicketKPITeamPage: React.FC = () => {
                 memberCount={members.length}
                 breached={sumOf("sla_breached_count")}
                 deltaPct={deltaPct}
+                p50={teamSummary?.p50_resolution_hours}
+                p90={teamSummary?.p90_resolution_hours}
                 onShowWithData={() => showScope("with-data")}
                 onShowLowSla={() => showScope("low-sla")}
               />
