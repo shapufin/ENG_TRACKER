@@ -83,7 +83,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 {badge ? (
                   <span
                     role="status"
-                    aria-label={`${badge} ${path === "/pm/team-availability" ? "away today" : "pending approvals"}`}
+                    aria-label={`${badge} ${path === "/pm/team-availability" ? "away today" : badge === 1 ? "pending approval" : "pending approvals"}`}
                     className="bg-tone-warning-surface text-tone-warning-text ring-card absolute -top-2 -right-4 min-w-5 rounded-full px-1 text-center text-xs leading-5 font-semibold ring-2"
                   >
                     {badge}
