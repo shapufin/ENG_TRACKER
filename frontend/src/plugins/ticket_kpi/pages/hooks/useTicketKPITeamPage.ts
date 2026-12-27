@@ -1,5 +1,6 @@
 ﻿import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { ticketKPIService } from "../../services/ticketKPIService";
@@ -38,6 +39,11 @@ export interface YearlySummary {
 export const useTicketKPITeamPage = () => {
   const { user } = useAuth();
   const { isTeamLeader } = usePermissions();
+  // A Project Manager reads one paired Line Manager's team; the server checks the pairing.
+  const [searchParams] = useSearchParams();
+  const lmParam = Number(searchParams.get("line_manager_id"));
+  const lineManagerId = Number.isInteger(lmParam) && lmParam > 0 ? lmParam : undefined;
+  const canRead = isTeamLeader || lineManagerId !== undefined;
   const [activeTab, setActiveTab] = useState<TeamTab>("monthly");
   const [selectedMonth, setSelectedMonth] = useState(() => `${currentBusinessMonthKey()}-01`);
   const [selectedYear, setSelectedYear] = useState<number>(() => currentBusinessYear());
@@ -48,24 +54,36 @@ export const useTicketKPITeamPage = () => {
     return Array.from({ length: 5 }, (_, i) => currentYear - i);
   }, []);
 
-  const { data: teamSummary, isLoading: summaryLoading } = useQuery({
-    queryKey: ["ticket_kpi", "team_summary", selectedMonth],
+  const {
+    data: teamSummary,
+    isLoading: summaryLoading,
+    isError: monthlyError,
+  } = useQuery({
+    queryKey: ["ticket_kpi", "team_summary", selectedMonth, lineManagerId ?? null],
     queryFn: () =>
-      ticketKPIService.getTeamSummary(selectedMonth).then((r) => r.data as TeamSummary),
-    enabled: isTeamLeader && activeTab === "monthly",
+      ticketKPIService
+        .getTeamSummary(selectedMonth, lineManagerId)
+        .then((r) => r.data as TeamSummary),
+    enabled: canRead && activeTab === "monthly",
   });
 
   const { data: teamTrend } = useQuery({
-    queryKey: ["ticket_kpi", "team_trend", 6, selectedMonth],
-    queryFn: () => ticketKPIService.getTeamTrend(6, selectedMonth),
-    enabled: isTeamLeader && activeTab === "monthly",
+    queryKey: ["ticket_kpi", "team_trend", 6, selectedMonth, lineManagerId ?? null],
+    queryFn: () => ticketKPIService.getTeamTrend(6, selectedMonth, lineManagerId),
+    enabled: canRead && activeTab === "monthly",
   });
 
-  const { data: yearlySummary, isLoading: yearlyLoading } = useQuery({
-    queryKey: ["ticket_kpi", "team_yearly_summary", selectedYear],
+  const {
+    data: yearlySummary,
+    isLoading: yearlyLoading,
+    isError: yearlyError,
+  } = useQuery({
+    queryKey: ["ticket_kpi", "team_yearly_summary", selectedYear, lineManagerId ?? null],
     queryFn: () =>
-      ticketKPIService.getTeamYearlySummary(selectedYear).then((r) => r.data as YearlySummary),
-    enabled: isTeamLeader && activeTab === "yearly",
+      ticketKPIService
+        .getTeamYearlySummary(selectedYear, lineManagerId)
+        .then((r) => r.data as YearlySummary),
+    enabled: canRead && activeTab === "yearly",
   });
 
   const stats = {
@@ -108,6 +126,8 @@ export const useTicketKPITeamPage = () => {
   return {
     user,
     isTeamLeader,
+    lineManagerId,
+    summaryError: activeTab === "yearly" ? yearlyError : monthlyError,
     activeTab,
     setActiveTab,
     selectedMonth,

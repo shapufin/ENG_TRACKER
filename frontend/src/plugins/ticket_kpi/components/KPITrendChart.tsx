@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Bar,
@@ -9,7 +10,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
 } from "recharts";
 
 interface TrendDataPoint {
@@ -19,6 +19,7 @@ interface TrendDataPoint {
   /** Median and 90th-percentile resolution hours; absent on team charts. */
   p50?: number | null;
   p90?: number | null;
+  slaPct?: number | null;
 }
 
 interface KPITrendChartProps {
@@ -27,6 +28,8 @@ interface KPITrendChartProps {
   /** Kept for existing callers; the bars need no gradient. */
   gradientId?: string;
   showValues?: boolean;
+  /** Given, a click on a month reports its "YYYY-MM" key. */
+  onSelectMonth?: (month: string) => void;
 }
 
 const MONTH_LABELS: Record<string, string> = {
@@ -68,7 +71,15 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({
   title,
   data,
   showValues = false,
+  onSelectMonth,
 }) => {
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (key: string) =>
+    setHidden((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   const showPercentiles = hasValue(data, "p50") || hasValue(data, "p90");
   const hours = (label: string, value: number | null | undefined) =>
     value === null || value === undefined ? "" : `, ${label} ${Math.round(value * 10) / 10} hours`;
@@ -78,18 +89,52 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({
         `${formatMonthTick(d.month)}: ${d.tickets} ticket${d.tickets === 1 ? "" : "s"}` +
         (showPercentiles
           ? hours("median", d.p50) + hours("slowest 10%", d.p90)
-          : hours("average", d.avgHours))
+          : hours("average", d.avgHours)) +
+        (d.slaPct === null || d.slaPct === undefined ? "" : `, SLA ${d.slaPct}%`)
     )
     .join(". ");
+  const series = [
+    { key: "tickets", name: "Tickets", swatch: "bg-chart-1 h-2 w-2" },
+    ...(showPercentiles
+      ? [
+          { key: "p50", name: "Median hours", swatch: "bg-chart-2 h-0.5 w-3" },
+          { key: "p90", name: "Slowest 10% hours", swatch: "bg-chart-3 h-0.5 w-3" },
+        ]
+      : [{ key: "avgHours", name: "Average hours", swatch: "bg-chart-2 h-0.5 w-3" }]),
+  ];
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
+        <div role="group" aria-label="Chart series" className="mb-3 flex flex-wrap gap-1">
+          {series.map(({ key, name, swatch }) => (
+            <Button
+              key={key}
+              variant="outline"
+              size="control"
+              className={hidden.has(key) ? "text-muted-foreground" : "bg-muted"}
+              aria-pressed={!hidden.has(key)}
+              onClick={() => toggle(key)}
+            >
+              <span
+                aria-hidden="true"
+                className={`mr-2 ${swatch} ${hidden.has(key) ? "opacity-30" : ""}`}
+              />
+              {name}
+            </Button>
+          ))}
+        </div>
         <div className="h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={data}>
+            <ComposedChart
+              data={data}
+              className={onSelectMonth ? "cursor-pointer" : undefined}
+              onClick={(state) => {
+                if (state?.activeLabel) onSelectMonth?.(String(state.activeLabel));
+              }}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
               <XAxis
                 dataKey="month"
@@ -124,18 +169,10 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({
                 itemStyle={showValues ? { color: "hsl(var(--popover-foreground))" } : undefined}
                 labelFormatter={(label) => formatMonthTick(String(label))}
               />
-              <Legend
-                wrapperStyle={{ fontSize: 12, color: "hsl(var(--foreground))" }}
-                iconType="plainline"
-                formatter={
-                  showValues
-                    ? (value) => <span className="text-foreground">{value}</span>
-                    : undefined
-                }
-              />
               <Bar
                 yAxisId="left"
                 dataKey="tickets"
+                hide={hidden.has("tickets")}
                 name="Tickets"
                 fill="hsl(var(--chart-1))"
                 fillOpacity={0.35}
@@ -148,6 +185,7 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({
                     yAxisId="right"
                     type="monotone"
                     dataKey="p50"
+                    hide={hidden.has("p50")}
                     name="Median hours"
                     stroke="hsl(var(--chart-2))"
                     strokeWidth={2}
@@ -158,6 +196,7 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({
                     yAxisId="right"
                     type="monotone"
                     dataKey="p90"
+                    hide={hidden.has("p90")}
                     name="Slowest 10% hours"
                     stroke="hsl(var(--chart-3))"
                     strokeWidth={2}
@@ -171,6 +210,7 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({
                   yAxisId="right"
                   type="monotone"
                   dataKey="avgHours"
+                  hide={hidden.has("avgHours")}
                   name="Average hours"
                   stroke="hsl(var(--chart-2))"
                   strokeWidth={2}
@@ -181,6 +221,9 @@ export const KPITrendChart: React.FC<KPITrendChartProps> = ({
             </ComposedChart>
           </ResponsiveContainer>
         </div>
+        {onSelectMonth && (
+          <p className="text-muted-foreground mt-2 text-xs">Click any month to inspect it.</p>
+        )}
         <p className="sr-only">{summary}</p>
         {showValues && summary && (
           <details className="text-foreground mt-3 text-sm">

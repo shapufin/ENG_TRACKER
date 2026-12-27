@@ -27,7 +27,19 @@ vi.mock("../components/TicketKPIStats", () => ({
   TicketKPIStats: () => <div data-testid="kpi-stats" />,
 }));
 vi.mock("../components/KPITrendChart", () => ({
-  KPITrendChart: () => <div data-testid="trend-chart" />,
+  KPITrendChart: ({
+    data,
+    onSelectMonth,
+  }: {
+    data: { slaPct?: number | null }[];
+    onSelectMonth?: (month: string) => void;
+  }) => (
+    <div data-testid="trend-chart">
+      {onSelectMonth && (
+        <button onClick={() => onSelectMonth("2024-05")}>pick May, SLA {data[0]?.slaPct}</button>
+      )}
+    </div>
+  ),
 }));
 vi.mock("../components/BreakdownSection", () => ({
   BreakdownSection: () => <div data-testid="breakdown" />,
@@ -260,5 +272,24 @@ describe("TicketKPIDashboardPage", () => {
       </MemoryRouter>
     );
     expect(screen.getByRole("button", { name: /import tickets/i })).toBeInTheDocument();
+  });
+
+  it("passes SLA to the trend and offers month selection in the monthly view only", () => {
+    const view = {
+      ...baseHook,
+      trendData: [{ month: "2024-05", sla_compliance_pct: 90 }],
+      trendChartData: [{ month: "2024-05", tickets: 3, avgHours: 1 }],
+    };
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue(view as never);
+    const { unmount } = render(<TicketKPIDashboardPage />, { wrapper: MemoryRouter });
+    fireEvent.click(screen.getByRole("button", { name: "pick May, SLA 90" }));
+    expect(baseHook.setSelectedMonth).toHaveBeenCalledWith("2024-05-01");
+    unmount();
+    vi.mocked(useTicketKPIDashboard.useTicketKPIDashboard).mockReturnValue({
+      ...view,
+      viewMode: "year",
+    } as never);
+    render(<TicketKPIDashboardPage />, { wrapper: MemoryRouter });
+    expect(screen.queryByRole("button", { name: /pick May/ })).toBeNull();
   });
 });

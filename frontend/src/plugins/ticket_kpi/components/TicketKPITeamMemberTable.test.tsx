@@ -111,9 +111,11 @@ describe("TicketKPITeamMemberTable", () => {
     expect(await screen.findByText(/Page 1 of 2/)).toBeInTheDocument();
     expect(screen.queryByText("Casey")).toBeNull();
     fireEvent.click(scope);
-    fireEvent.click(screen.getByRole("option", { name: "SLA available" }));
+    fireEvent.click(screen.getByRole("option", { name: "SLA below 80%" }));
     expect(screen.getByText("0%")).toBeVisible();
     expect(screen.queryByText("Casey")).toBeNull();
+    expect(screen.queryByText("Bob")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
     const search = screen.getByRole("searchbox", { name: "Search member" });
     fireEvent.change(search, { target: { value: "Bob" } });
     expect(await screen.findByText("Bob")).toBeVisible();
@@ -125,5 +127,36 @@ describe("TicketKPITeamMemberTable", () => {
     fireEvent.change(search, { target: { value: "" } });
     fireEvent.click(await screen.findByRole("button", { name: "View profile for Alice Doe" }));
     expect(onMemberClick).toHaveBeenCalledExactlyOnceWith(rows[0]);
+  });
+
+  it("shows closed and breached counts and offers import only for a member without data", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    const onImportMember = vi.fn();
+    const onMemberClick = vi.fn();
+    const rows: TeamMemberRow[] = [
+      { ...members[0], closed_tickets: 9, sla_breached_count: 3 },
+      { user_id: 9, username: "casey", name: "Casey", total_tickets: 0 },
+    ];
+    render(
+      <TicketKPITeamMemberTable
+        members={rows}
+        membersWithData={1}
+        onMemberClick={onMemberClick}
+        onImportMember={onImportMember}
+      />
+    );
+    expect(screen.getByText("9 closed")).toBeInTheDocument();
+    expect(screen.getByText("3 breached")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Import for Alice Doe" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Import for Casey" }));
+    expect(onImportMember).toHaveBeenCalledExactlyOnceWith(rows[1]);
+    expect(onMemberClick).not.toHaveBeenCalled();
   });
 });

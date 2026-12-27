@@ -58,4 +58,22 @@ describe("TicketKPIHeader", () => {
       expect(screen.queryByRole("combobox", { name: "Team member" })).toBeNull();
     }
   );
+
+  it("shows the member's initials and their position among the team", () => {
+    render(
+      <TicketKPIHeader
+        {...baseProps}
+        isFilteredView
+        memberName="Bob Stone"
+        memberId={8}
+        members={[
+          { id: 7, name: "Ana" },
+          { id: 8, name: "Bob Stone" },
+        ]}
+        onMemberChange={vi.fn()}
+      />
+    );
+    expect(screen.getByText("BS")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("2 / 2")).toBeInTheDocument();
+  });
 });

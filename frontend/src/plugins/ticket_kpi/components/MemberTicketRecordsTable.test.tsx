@@ -5,6 +5,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MemberTicketRecordsTable } from "./MemberTicketRecordsTable";
 import { useTicketKPITickets } from "../pages/hooks/useTicketKPITickets";
 
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: 1 } }) }));
+vi.mock("@/context/PermissionContext", () => ({ usePermissions: () => ({}) }));
+vi.mock("../pages/hooks/useMemberIdentity", () => ({ useMemberIdentity: () => ({}) }));
 vi.mock("../pages/hooks/useTicketKPITickets", () => ({
   useTicketKPITickets: vi.fn(),
 }));

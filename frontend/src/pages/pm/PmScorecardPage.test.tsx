@@ -264,6 +264,12 @@ describe("PmScorecardPage", () => {
     });
   });
 
+  it("links each Line Manager's ticket total to their team's performance", async () => {
+    renderPage();
+    const links = await screen.findAllByRole("link", { name: "Team performance" });
+    expect(links[0]).toHaveAttribute("href", "/ticket-kpi/team?line_manager_id=9");
+  });
+
   it("says when a 1-on-1 appears if the 1-on-1 filter is empty", async () => {
     vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
       count: 0,
@@ -846,8 +852,12 @@ describe("PmScorecardPage", () => {
     const table = await screen.findByRole("table");
     // Default sort is most breaches first, so Zed Manager (1 breach) precedes Amy Manager.
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(within(rows[0]).getByRole("link")).toHaveTextContent("Zed Manager");
-    expect(within(rows[1]).getByRole("link")).toHaveTextContent("Amy Manager");
+    expect(within(rows[0]).getByRole("link", { name: /Manager$/ })).toHaveTextContent(
+      "Zed Manager"
+    );
+    expect(within(rows[1]).getByRole("link", { name: /Manager$/ })).toHaveTextContent(
+      "Amy Manager"
+    );
     expect(within(table).getByText("Watch")).toBeInTheDocument();
     expect(within(table).getByText("Leave 80% · Overtime 100% · Standby —")).toBeInTheDocument();
     expect(within(table).getByText("oldest 2d")).toBeInTheDocument();
@@ -911,7 +921,7 @@ describe("PmScorecardPage", () => {
       within(table)
         .getAllByRole("row")
         .slice(1)
-        .map((row) => within(row).getByRole("link").textContent);
+        .map((row) => within(row).getByRole("link", { name: /Manager$/ }).textContent);
 
     expect(within(table).getByText("· SLA unknown")).toBeInTheDocument();
     const healthHeader = within(table).getByRole("columnheader", {

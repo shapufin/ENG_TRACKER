@@ -84,7 +84,7 @@ export const ReportsSection: React.FC<ReportsSectionProps> = ({ year, onYearChan
       <GlassCard>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <BarChart3 className="text-primary h-5 w-5" /> Yearly KPI Report
+            <BarChart3 className="text-primary h-5 w-5" /> Yearly performance report
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">

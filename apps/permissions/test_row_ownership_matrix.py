@@ -315,6 +315,7 @@ for _url in (
     '/api/plugins/ticket_kpi/standby-links/search_tickets/',
     '/api/plugins/ticket_kpi/upload/my_batches/', '/api/plugins/ticket_kpi/upload/team_batches/',
     '/api/plugins/ticket_kpi/dashboard/categories/', '/api/plugins/ticket_kpi/dashboard/tickets/',
+        '/api/plugins/ticket_kpi/dashboard/tickets_export/',
     '/api/plugins/ticket_kpi/dashboard/trend/', '/api/plugins/ticket_kpi/dashboard/team_trend/',
     '/api/plugins/engagement/metrics/status/', '/api/plugins/engagement/metrics/summary/',
     '/api/plugins/engagement/metrics/trend/',

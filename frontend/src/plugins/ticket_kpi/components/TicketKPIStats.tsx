@@ -11,6 +11,10 @@ interface TicketKPIStatsProps {
   sla: number | string;
   p50?: number | string;
   p90?: number | string;
+  open?: number;
+  breached?: number;
+  /** The month or year the figures cover. */
+  periodLabel: string;
   comparison?: MonthlyKPIComparison | null;
 }
 
@@ -26,6 +30,9 @@ export const TicketKPIStats: React.FC<TicketKPIStatsProps> = ({
   sla,
   p50,
   p90,
+  open,
+  breached,
+  periodLabel,
   comparison,
 }) => (
   <GlassCard className="@container" animateOnMount={false}>
@@ -35,7 +42,7 @@ export const TicketKPIStats: React.FC<TicketKPIStatsProps> = ({
           embedded
           title="Total Tickets"
           value={total}
-          subtitle="This month"
+          subtitle={periodLabel}
           icon={Ticket}
           delta={comparison?.total_tickets_delta}
           deltaLabel={`vs ${comparison?.month ?? "last month"}`}
@@ -44,7 +51,7 @@ export const TicketKPIStats: React.FC<TicketKPIStatsProps> = ({
           embedded
           title="Tickets Closed"
           value={closed}
-          subtitle="This month"
+          subtitle={open === undefined ? periodLabel : `${open} open · ${periodLabel}`}
           icon={TrendingUp}
           delta={comparison?.closed_tickets_delta}
           deltaLabel={`vs ${comparison?.month ?? "last month"}`}
@@ -89,7 +96,15 @@ export const TicketKPIStats: React.FC<TicketKPIStatsProps> = ({
           embedded
           title="SLA Compliance"
           value={fmtPct(sla)}
-          subtitle="On target"
+          subtitle={
+            typeof sla !== "number"
+              ? "No SLA data"
+              : breached === undefined
+                ? "On target"
+                : breached === 0
+                  ? "No breaches"
+                  : `${breached} breached`
+          }
           icon={CheckCircle}
           delta={comparison?.sla_compliance_delta}
           deltaLabel={`vs ${comparison?.month ?? "last month"}`}

@@ -16,6 +16,13 @@ vi.mock("./hooks/useTicketKPITeamPage", () => ({
   useTicketKPITeamPage: vi.fn(),
 }));
 
+const exportTicketsMock = vi.hoisted(() => vi.fn());
+vi.mock("../services/ticketKPIService", () => ({
+  ticketKPIService: { exportTickets: exportTicketsMock },
+}));
+const downloadMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/download", () => ({ downloadBlobResponse: downloadMock }));
+
 const usePermissionMock = vi.hoisted(() => vi.fn());
 vi.mock("@/context/PermissionContext", () => ({
   usePermissions: () => usePermissionMock(),
@@ -25,7 +32,13 @@ vi.mock("../components/KPITrendChart", () => ({
   KPITrendChart: () => <div data-testid="trend-chart" />,
 }));
 vi.mock("../components/TicketKPITeamMemberTable", () => ({
-  TicketKPITeamMemberTable: () => <div data-testid="member-table" />,
+  TicketKPITeamMemberTable: (props: { scope?: string; onImportMember?: unknown }) => (
+    <div
+      data-testid="member-table"
+      data-scope={props.scope}
+      data-import={String(Boolean(props.onImportMember))}
+    />
+  ),
 }));
 vi.mock("../components/TicketKPITeamYearlyTab", () => ({
   TicketKPITeamYearlyTab: () => <div data-testid="yearly-tab" />,
@@ -62,6 +75,8 @@ const baseHook: TeamPageData = {
   yearlyTrendChartData: [],
   members: [],
   yearlyMembers: [],
+  lineManagerId: undefined,
+  summaryError: false,
 };
 
 beforeEach(() => {
@@ -265,13 +280,107 @@ describe("TicketKPITeamPage", () => {
     );
     const standings = within(screen.getByText("SLA Standings").closest(".shadow-card")!);
     expect(standings.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Bob96%",
-      "Alice0%",
+      "Bob6 tickets96%",
+      "Alice4 tickets0%",
     ]);
     expect(standings.queryByText("Casey")).toBeNull();
     expect(screen.getAllByText("N/A")).toHaveLength(2);
-    expect(screen.queryByText(/p50|p90|2\s*\/\s*4/i)).toBeNull();
+    expect(screen.queryByText(/p50|p90/i)).toBeNull();
+    expect(screen.getByText("2 / 4")).toBeInTheDocument();
     fireEvent.click(standings.getByRole("button", { name: /View profile for Bob/ }));
-    expect(mockNavigate).toHaveBeenCalledWith("/ticket-kpi/dashboard?user_id=8&month=2024-06-01");
+    expect(mockNavigate).toHaveBeenCalledWith(
+      "/ticket-kpi/dashboard?user_id=8&month=2024-06-01",
+      undefined
+    );
+  });
+
+  const renderWith = (overrides: Partial<TeamPageData>) => {
+    vi.mocked(useTicketKPITeamPage.useTicketKPITeamPage).mockReturnValue({
+      ...baseHook,
+      ...overrides,
+    });
+    render(
+      <MemoryRouter>
+        <TicketKPITeamPage />
+      </MemoryRouter>
+    );
+  };
+  const team = [
+    {
+      user_id: 7,
+      username: "alice",
+      name: "Alice",
+      total_tickets: 10,
+      closed_tickets: 8,
+      sla_breached_count: 2,
+    },
+    { user_id: 9, username: "casey", name: "Casey", total_tickets: 0 },
+  ];
+
+  it("shows closed, breached, coverage and month-on-month change, and filters from the strip", () => {
+    renderWith({
+      members: team,
+      trendChartData: [
+        { month: "2024-05", tickets: 8, avgHours: 1 },
+        { month: "2024-06", tickets: 10, avgHours: 1 },
+      ],
+    });
+    expect(screen.getByText(/8 closed/)).toBeInTheDocument();
+    expect(screen.getByText(/2 breached/)).toBeInTheDocument();
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+    expect(screen.getByText("+25% vs last month")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show members with data" }));
+    expect(screen.getByTestId("member-table")).toHaveAttribute("data-scope", "with-data");
+    fireEvent.click(screen.getByRole("button", { name: "Show members with SLA below 80%" }));
+    expect(screen.getByTestId("member-table")).toHaveAttribute("data-scope", "low-sla");
+  });
+
+  it("omits the month-on-month change when the previous month is unknown", () => {
+    renderWith({ members: team, trendChartData: [{ month: "2024-06", tickets: 10, avgHours: 1 }] });
+    expect(screen.queryByText(/vs last month/)).toBeNull();
+  });
+
+  it("imports and exports all team tickets for the selected month", async () => {
+    exportTicketsMock.mockResolvedValue(new Blob(["x"]));
+    renderWith({ members: team });
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(mockNavigate).toHaveBeenCalledWith("/ticket-kpi/upload");
+    fireEvent.click(screen.getByRole("button", { name: "Export tickets" }));
+    expect(exportTicketsMock).toHaveBeenCalledWith({ month: "2024-06-01", team: true });
+    await vi.waitFor(() =>
+      expect(downloadMock).toHaveBeenCalledWith(expect.any(Blob), "team_tickets_2024-06.csv")
+    );
+  });
+
+  it("gives a Project Manager a read-only view of a Line Manager's team", () => {
+    renderWith({
+      isTeamLeader: false,
+      lineManagerId: 7,
+      members: [{ ...team[0], sla_compliance_pct: 90 }, team[1]],
+    });
+    expect(screen.getByText(/Read-only view of Alice's team/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Line Manager" })).toHaveAttribute(
+      "href",
+      "/pm/line-managers/7"
+    );
+    expect(screen.queryByRole("tab", { name: "Documents" })).toBeNull();
+    for (const name of ["Import", "Export tickets", "Export CSV"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.getByTestId("member-table")).toHaveAttribute("data-import", "false");
+    fireEvent.click(screen.getByRole("button", { name: /View profile for Alice/ }));
+    expect(mockNavigate).toHaveBeenCalledWith("/ticket-kpi/dashboard?user_id=7&month=2024-06-01", {
+      state: { returnTo: "/pm/line-managers/7" },
+    });
+  });
+
+  it("reports a refused team instead of showing zeros", () => {
+    renderWith({
+      isTeamLeader: false,
+      lineManagerId: 99,
+      summaryError: true,
+      teamSummary: undefined,
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Failed to load team performance.");
   });
 });

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
+import { formatMonthLabel } from "@/lib/monthOptions";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -289,7 +290,7 @@ export const TicketKPIDashboardPage: React.FC = () => {
             }
             description={
               isFilteredView
-                ? "This member has no ticket KPI data for the selected period. Choose another month or year."
+                ? "This member has no ticket data for the selected period. Choose another month or year."
                 : "Choose another month or year, or import tickets for this period."
             }
             action={
@@ -315,10 +316,24 @@ export const TicketKPIDashboardPage: React.FC = () => {
         </>
       ) : (
         <>
-          <TicketKPIStats {...stats} />
+          <TicketKPIStats
+            {...stats}
+            open={dashboard.periodKPI?.open_tickets}
+            breached={dashboard.periodKPI?.sla_breached_count}
+            periodLabel={
+              viewMode === "year" ? String(selectedYear) : formatMonthLabel(selectedMonth)
+            }
+          />
           <KPITrendChart
             title={viewMode === "year" ? `${selectedYear} Ticket Trend` : "12-Month Trend"}
-            data={trendChartData}
+            data={trendChartData.map((point) => ({
+              ...point,
+              slaPct: dashboard.trendData?.find((row) => row.month === point.month)
+                ?.sla_compliance_pct,
+            }))}
+            onSelectMonth={
+              viewMode === "month" ? (month) => setSelectedMonth(`${month}-01`) : undefined
+            }
             gradientId="ticketsGrad"
             showValues
           />

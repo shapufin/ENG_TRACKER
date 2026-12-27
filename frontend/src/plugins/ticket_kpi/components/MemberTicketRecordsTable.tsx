@@ -11,7 +11,22 @@ import { SearchField } from "@/components/ui/SearchField";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, Eye, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Eye,
+  SlidersHorizontal,
+} from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
+import { usePermissions } from "@/context/PermissionContext";
+import { downloadBlobResponse } from "@/lib/download";
 import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/ui/DataTable";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
@@ -24,6 +39,8 @@ import { formatBusinessDuration } from "../utils/formatBusinessDuration";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { MOBILE_CARD_QUERY } from "@/components/ui/DataTableCards";
 import { useTicketKPITickets } from "../pages/hooks/useTicketKPITickets";
+import { useMemberIdentity } from "../pages/hooks/useMemberIdentity";
+import { ticketKPIService } from "../services/ticketKPIService";
 import type { TicketQueryFilters, TicketRecord } from "../types/ticketKPI";
 
 export interface TicketRecordsFilterRequest {
@@ -170,6 +187,77 @@ const renderDefaultCell = (field: string, row: TicketRecord): React.ReactNode =>
   return typeof raw === "object" ? JSON.stringify(raw) : String(raw);
 };
 
+const copyTicketId = async (ticketId: string) => {
+  try {
+    await navigator.clipboard.writeText(ticketId);
+    toast.success(`Copied ${ticketId}`);
+  } catch {
+    toast.error("Could not copy the ticket ID");
+  }
+};
+
+const renderTicketId = (row: TicketRecord) => (
+  <span className="inline-flex max-w-full items-center gap-1">
+    <span className="truncate">{mono(renderDefaultCell("ticket_id", row))}</span>
+    {row.ticket_id && (
+      <Button
+        variant="ghost"
+        size="control-sm"
+        className="shrink-0"
+        aria-label={"Copy ticket ID " + row.ticket_id}
+        title="Copy ticket ID"
+        onClick={() => copyTicketId(row.ticket_id)}
+      >
+        <Copy className="size-3" aria-hidden="true" />
+      </Button>
+    )}
+  </span>
+);
+
+/** Columns the tickets endpoint can order by. */
+const SORTABLE_FIELDS = new Set([
+  "ticket_id",
+  "title",
+  "status",
+  "priority",
+  "category",
+  "assignee",
+  "requester",
+  "created_at",
+  "resolved_at",
+  "time_to_resolution_hours",
+  "sla_breached",
+]);
+
+// DataTable has no server sort channel, so the header carries its own button.
+const SortHeader = ({
+  field,
+  ordering,
+  onSort,
+}: {
+  field: string;
+  ordering: string | undefined;
+  onSort: (field: string) => void;
+}) => {
+  const direction =
+    ordering === field ? "ascending" : ordering === `-${field}` ? "descending" : undefined;
+  const Icon =
+    direction === "ascending" ? ArrowUp : direction === "descending" ? ArrowDown : ArrowUpDown;
+  const name = "Sort by " + labelFor(field) + (direction ? `, ${direction}` : "");
+  return (
+    <button
+      type="button"
+      className="focus-visible:ring-focus -my-1 flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:opacity-80 focus-visible:ring-2 focus-visible:outline-hidden pointer-coarse:my-0 pointer-coarse:min-h-11"
+      onClick={() => onSort(field)}
+      aria-label={name}
+      title={name}
+    >
+      {labelFor(field)}
+      <Icon className={cn("size-3 shrink-0", !direction && "opacity-40")} aria-hidden="true" />
+    </button>
+  );
+};
+
 const renderCell = (field: string, row: TicketRecord): React.ReactNode => {
   switch (field) {
     case "status":
@@ -181,7 +269,7 @@ const renderCell = (field: string, row: TicketRecord): React.ReactNode => {
     case "resolved_at":
       return mono(formatDateTime(row[field]));
     case "ticket_id":
-      return mono(renderDefaultCell(field, row));
+      return renderTicketId(row);
     case "business_duration_seconds":
       return mono(formatBusinessDuration(row.business_duration_seconds));
     case "standby_tagged":
@@ -462,7 +550,7 @@ const TicketRecordsPagination: React.FC<PaginationProps> = ({
 );
 
 const COLUMN_LAYOUT: Record<string, { size: number; priority: 1 | 2 | 3 }> = {
-  ticket_id: { size: 116, priority: 1 },
+  ticket_id: { size: 152, priority: 1 },
   title: { size: 240, priority: 1 },
   status: { size: 116, priority: 2 },
   priority: { size: 96, priority: 3 },
@@ -495,11 +583,35 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
     updateFilter,
     updateDynamicField,
     resetFilters,
+    ordering,
+    toggleSort,
     availableFields,
     filterOptions,
     totalCount,
     totalPages,
   } = useTicketKPITickets({ month, year, userId, enabled });
+
+  // Same rule as TicketKPIDashboardPage: the server refuses a Project Manager
+  // an export of someone else's rows, unless they also lead or administer them.
+  const { user } = useAuth();
+  const { isTeamLeader, isHR, isProjectManager } = usePermissions();
+  const { squadMembers } = useMemberIdentity(userId);
+  const canExport = !(
+    userId !== user?.id &&
+    isProjectManager &&
+    !(
+      user?.is_staff ||
+      user?.is_superuser ||
+      isHR ||
+      (isTeamLeader && squadMembers?.some((member) => member.id === userId))
+    )
+  );
+  const exportRows = useMutation({
+    mutationFn: () =>
+      ticketKPIService.exportTickets({ month, year, user_id: userId, filters, ordering }),
+    onSuccess: (blob) => downloadBlobResponse(blob, `tickets-${month?.slice(0, 7) ?? year}.csv`),
+    onError: () => toast.error("Could not export tickets"),
+  });
 
   const lastConsumed = useRef<TicketRecordsFilterRequest>(undefined);
   useEffect(() => {
@@ -558,7 +670,9 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
         const layout = COLUMN_LAYOUT[field] ?? { size: 144, priority: 3 };
         return {
           id: field,
-          header: labelFor(field),
+          header: SORTABLE_FIELDS.has(field)
+            ? () => <SortHeader field={field} ordering={ordering} onSort={toggleSort} />
+            : labelFor(field),
           size: layout.size,
           meta: { priority: layout.priority, truncate: true },
           cell: ({ row }) => renderCell(field, row.original),
@@ -571,7 +685,7 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
         cell: ({ row }) => <TicketOpenAction row={row.original} onOpen={openTicket} />,
       },
     ],
-    [columns, openTicket]
+    [columns, openTicket, ordering, toggleSort]
   );
   const hasActiveFilters = !!(
     filters.status ||
@@ -632,7 +746,23 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
   );
   return (
     <section aria-label="Ticket Records" className="min-w-0 space-y-3">
-      {showHeading && <h3 className="text-lg font-semibold">Ticket Records</h3>}
+      {(showHeading || canExport) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {showHeading && <h3 className="text-lg font-semibold">Ticket Records</h3>}
+          {canExport && (
+            <Button
+              variant="outline"
+              size="control-sm"
+              className="ml-auto gap-2"
+              disabled={!enabled || !userId || totalCount === 0 || exportRows.isPending}
+              onClick={() => exportRows.mutate()}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Export rows
+            </Button>
+          )}
+        </div>
+      )}
       <GlassCard className="min-w-0 p-0" aria-busy={isFetching}>
         {isPhone ? (
           <>
