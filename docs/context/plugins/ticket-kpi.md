@@ -249,3 +249,10 @@ See docs/workflow-invariants.md item 69 (m). Profile fields `keep_columns` and `
 Tracked source: `docs/workflow-invariants.md` item 96. `reports/year-pack/` on `TicketKPIReportViewSet`;
 content in `plugins/ticket_kpi/year_pack.py`, formats in `apps/dashboard/year_pack.py`. UI names are
 Performance (My / Team / admin); code, URLs and permissions stay `ticket_kpi`.
+
+## Team workspace: PM view, sorting and row export
+
+- The three team endpoints resolve their roster in `_team_roster`: a leader gets their own team; a PM must pass a paired `line_manager_id`. Pinned by `test_team_workspace.py`.
+- `dashboard/tickets/` takes `ordering` from `TICKET_SORT_COLUMNS` only; any other value is a 400.
+- `dashboard/tickets_export/` (CSV, formula-safe, `export` throttle) follows the list's period and filters; `team=true` is the leader's roster. It never allows a PM to export another person's rows.
+- The member table's low-SLA filter and SLA tones use `utils/slaTone.ts`.

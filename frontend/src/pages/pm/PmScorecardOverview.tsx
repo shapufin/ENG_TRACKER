@@ -139,6 +139,12 @@ function TicketNotes({ row }: { row: PmTicketsLineManager }) {
           {row.employees_with_data} of {row.team_size} people uploaded
         </span>
       )}
+      <Link
+        to={`/ticket-kpi/team?line_manager_id=${row.id}`}
+        className="text-primary block text-xs underline"
+      >
+        Team performance
+      </Link>
     </>
   );
 }

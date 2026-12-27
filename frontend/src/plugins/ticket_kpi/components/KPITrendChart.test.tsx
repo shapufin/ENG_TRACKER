@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { KPITrendChart } from "./KPITrendChart";
 
 vi.mock("recharts", async (importOriginal) => {
@@ -8,6 +8,10 @@ vi.mock("recharts", async (importOriginal) => {
     ...actual,
     ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
       <div style={{ width: 300, height: 300 }}>{children}</div>
+    ),
+    // jsdom has no layout, so a click on the plot reports April.
+    ComposedChart: (props: { onClick?: (state: { activeLabel: string }) => void }) => (
+      <div data-testid="plot" onClick={() => props.onClick?.({ activeLabel: "2026-04" })} />
     ),
   };
 });
@@ -57,5 +61,39 @@ describe("KPITrendChart", () => {
     const summary = "Apr '26: 4 tickets, average 2 hours";
     expect(toggle.closest("details")).toHaveTextContent(summary);
     expect(container.querySelector("p.sr-only")).toHaveTextContent(summary);
+  });
+
+  it("toggles each series with a pressed state", () => {
+    render(<KPITrendChart title="Trend" data={data} />);
+    const tickets = screen.getByRole("button", { name: "Tickets" });
+    expect(tickets).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(tickets);
+    expect(tickets).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Average hours" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+  });
+
+  it("reads out SLA for months that have it", () => {
+    const { container } = render(
+      <KPITrendChart
+        title="T"
+        data={[
+          { month: "2026-04", tickets: 4, avgHours: 2, slaPct: 92.5 },
+          { month: "2026-05", tickets: 0, avgHours: null, slaPct: null },
+        ]}
+      />
+    );
+    expect(container.querySelector(".sr-only")?.textContent).toBe(
+      "Apr '26: 4 tickets, average 2 hours, SLA 92.5%. May '26: 0 tickets"
+    );
+  });
+
+  it("selects the clicked month", () => {
+    const onSelectMonth = vi.fn();
+    render(<KPITrendChart title="T" data={data} onSelectMonth={onSelectMonth} />);
+    fireEvent.click(screen.getByTestId("plot"));
+    expect(onSelectMonth).toHaveBeenCalledExactlyOnceWith("2026-04");
   });
 });

@@ -44,6 +44,8 @@ type TicketQueryParams = {
   user_id?: number;
   page?: number;
   page_size?: number;
+  /** A ticket column, prefixed with "-" for descending. */
+  ordering?: string;
   filters?: TicketQueryFilters;
 };
 
@@ -65,6 +67,10 @@ const addTicketPeriodParams = (
   addDefinedParam(query, "page", page);
   addDefinedParam(query, "page_size", page_size);
 };
+
+/** A Project Manager names the paired Line Manager whose team to read. */
+const lineManagerParam = (lineManagerId?: number) =>
+  lineManagerId ? { line_manager_id: lineManagerId } : {};
 
 const addTicketFilterParams = (
   query: Record<string, string>,
@@ -95,6 +101,7 @@ const addTicketFilterParams = (
 const buildTicketQueryParams = (params: TicketQueryParams): Record<string, string> => {
   const query: Record<string, string> = {};
   addTicketPeriodParams(query, params);
+  addDefinedParam(query, "ordering", params.ordering);
   addTicketFilterParams(query, params.filters);
   return query;
 };
@@ -264,7 +271,7 @@ export const ticketKPIService = {
     }),
 
   // Team (TL)
-  getTeamSummary: (month: string) =>
+  getTeamSummary: (month: string, lineManagerId?: number) =>
     api.get<{
       month: string;
       members_with_data: number;
@@ -285,10 +292,13 @@ export const ticketKPIService = {
         fields_populated?: string[];
         field_breakdowns?: Record<string, Record<string, number>>;
       }>;
-    }>("/plugins/ticket_kpi/dashboard/team_summary/", { params: { month } }),
+    }>("/plugins/ticket_kpi/dashboard/team_summary/", {
+      params: { month, ...lineManagerParam(lineManagerId) },
+    }),
   async getTeamTrend(
     months: number = 6,
-    month?: string
+    month?: string,
+    lineManagerId?: number
   ): Promise<
     Array<{
       month: string;
@@ -311,11 +321,11 @@ export const ticketKPIService = {
           sla_compliance_pct?: number;
         }>
     >("/plugins/ticket_kpi/dashboard/team_trend/", {
-      params: { months, ...(month ? { month } : {}) },
+      params: { months, ...(month ? { month } : {}), ...lineManagerParam(lineManagerId) },
     });
     return normalizeList(data);
   },
-  getTeamYearlySummary: (year: number) =>
+  getTeamYearlySummary: (year: number, lineManagerId?: number) =>
     api.get<{
       year: number;
       users_with_data: number;
@@ -337,7 +347,9 @@ export const ticketKPIService = {
         fields_populated?: string[];
         months_with_data?: number;
       }>;
-    }>("/plugins/ticket_kpi/dashboard/team_yearly_summary/", { params: { year } }),
+    }>("/plugins/ticket_kpi/dashboard/team_yearly_summary/", {
+      params: { year, ...lineManagerParam(lineManagerId) },
+    }),
 
   // Reports
   getYearlySummary: (year: number, userIds?: number[], teamId?: number) =>
@@ -379,6 +391,15 @@ export const ticketKPIService = {
             params: { year, ...(userIds ? { user_ids: userIds.join(",") } : {}) },
             responseType: "blob",
           });
+    return response.data as Blob;
+  },
+
+  /** Ticket rows as CSV: one person's, or the leader's whole team. */
+  async exportTickets(params: TicketQueryParams & { team?: boolean }): Promise<Blob> {
+    const response = await api.get("/plugins/ticket_kpi/dashboard/tickets_export/", {
+      params: { ...buildTicketQueryParams(params), ...(params.team ? { team: "true" } : {}) },
+      responseType: "blob",
+    });
     return response.data as Blob;
   },
 

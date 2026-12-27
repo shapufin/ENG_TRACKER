@@ -34,6 +34,7 @@ export const useTicketKPITickets = ({
   const [pagination, setPagination] = useState({ scopeKey, page: 1 });
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [filters, setFilters] = useState<TicketQueryFilters>({});
+  const [ordering, setOrdering] = useState<string>();
   if (pagination.scopeKey !== scopeKey) {
     setPagination({ scopeKey, page: 1 });
     setFilters({});
@@ -63,8 +64,9 @@ export const useTicketKPITickets = ({
       filters.sla_breached === undefined ? "" : String(filters.sla_breached),
       filters.is_standby === undefined ? "" : String(filters.is_standby),
       JSON.stringify(filters.dynamicFields ?? {}),
+      ordering ?? "",
     ],
-    [timeKey, userId, page, pageSize, filters]
+    [timeKey, userId, page, pageSize, filters, ordering]
   );
 
   const { data, isLoading, isError, isFetching } = useQuery({
@@ -77,6 +79,7 @@ export const useTicketKPITickets = ({
         page,
         page_size: pageSize,
         filters,
+        ordering,
       }),
     enabled: enabled && (!!month || !!year) && !!userId,
     placeholderData: (previous, query) =>
@@ -109,6 +112,17 @@ export const useTicketKPITickets = ({
     setPage(1);
   }, [setPage]);
 
+  /** Cycles one column: ascending, descending, then the server's default order. */
+  const toggleSort = useCallback(
+    (field: string) => {
+      setOrdering((prev) =>
+        prev === field ? `-${field}` : prev === `-${field}` ? undefined : field
+      );
+      setPage(1);
+    },
+    [setPage]
+  );
+
   const availableFields = data?.available_fields ?? [];
   const filterOptions = data?.filter_options ?? {
     status: [],
@@ -137,6 +151,9 @@ export const useTicketKPITickets = ({
     updateFilter,
     updateDynamicField,
     resetFilters,
+    ordering,
+    /** Cycles one column: ascending, descending, then the server's default order. */
+    toggleSort,
     availableFields,
     filterOptions,
     totalCount,

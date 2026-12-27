@@ -8,6 +8,7 @@ Endpoints:
 - Reports: /api/ticket_kpi/reports/ (yearly export)
 """
 
+import csv
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -19,7 +20,7 @@ from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction, IntegrityError
-from django.db.models import Q
+from django.db.models import F, Q
 
 from apps.dashboard.year_pack import parse_year_pack_params
 from apps.overtime.models.core import Client
@@ -32,9 +33,12 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from core.mixins.permissions import HrOnlyBlockedMixin, PluginPermissionMixin, has_team_leader_role
+from core.utils.csv_safe import csv_safe
 from core.utils.timezone_local import business_today, business_tz
 from .import_months import prepare_upload_import
 
@@ -1306,8 +1310,10 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
     serializer_class = MonthlyKPISerializer
     permission_classes = [permissions.IsAuthenticated]
     plugin_name = 'ticket_kpi'
+    throttle_scope = None  # set per action (tickets_export)
     permission_action_map = {
         'team_summary': 'view',
+        'tickets_export': 'view',
         'team_trend': 'view',
         'team_yearly_summary': 'view',
     }
@@ -1520,13 +1526,9 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         if err:
             return err
 
-        # Get team members for this TL
-        team_members = _get_tl_team_members(request.user)
-        if not team_members:
-            return Response(
-                {'error': 'You are not assigned as a team leader'},
-                status=status.HTTP_403_FORBIDDEN
-            )
+        team_members, err = _team_roster(request)
+        if err:
+            return err
 
         data = get_team_monthly_summary(team_members, month)
 
@@ -1584,12 +1586,9 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
             return err
         month_str = request.query_params.get('month')
 
-        team_members = _get_tl_team_members(request.user)
-        if not team_members:
-            return Response(
-                {'error': 'You are not assigned as a team leader'},
-                status=status.HTTP_403_FORBIDDEN
-            )
+        team_members, err = _team_roster(request)
+        if err:
+            return err
 
         # Anchor trend window to provided month or current month (first-of-month)
         if month_str:
@@ -1661,12 +1660,9 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        team_members = _get_tl_team_members(request.user)
-        if not team_members:
-            return Response(
-                {'error': 'You are not assigned as a team leader'},
-                status=status.HTTP_403_FORBIDDEN
-            )
+        team_members, err = _team_roster(request)
+        if err:
+            return err
 
         team_user_ids = list(team_members.values_list('id', flat=True))
         summary = compute_yearly_summary(year, user_ids=team_user_ids)
@@ -1717,33 +1713,17 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
             search (optional, icontains across ticket_id/title/assignee/requester)
             sla_breached (optional, 'true'/'false')
             field_<name> (optional, dynamic raw_data field exact filter)
+            ordering (optional, a ticket column, "-" for descending)
             page, page_size (optional, default 25, max 100)
         """
-        month_str = request.query_params.get('month')
-        year_str = request.query_params.get('year')
-
-        if not month_str and not year_str:
-            return Response(
-                {'error': 'month (YYYY-MM-DD) or year (YYYY) parameter required'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Build the base queryset filter for the time range
-        if month_str:
-            month, err = _parse_month_param(month_str)
-            if err:
-                return err
-            time_filter = {'batch__month': month}
-        else:
-            year, err = _parse_dashboard_year(year_str)
-            if err:
-                return err
-            time_filter = {'batch__month__year': year}
+        time_filter, err = _ticket_time_filter(request)
+        if err:
+            return err
 
         target_user, err = _dashboard_target(request)
         if err:
             return err
-        base_qs = active_tickets(target_user, **time_filter).order_by('-created_at', '-id')
+        base_qs = active_tickets(target_user, **time_filter)
 
         # ---- Dynamic field discovery + filter options ----
         # Read from the pre-computed MonthlyKPI.field_breakdowns instead of
@@ -1789,50 +1769,9 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         for fname in ('status', 'priority', 'category', 'assignee', 'requester'):
             filter_options.setdefault(fname, [])
 
-        # ---- Apply filters ----
-        qs = base_qs
-        status_filter = request.query_params.get('status')
-        if status_filter:
-            qs = qs.filter(status=status_filter)
-        priority_filter = request.query_params.get('priority')
-        if priority_filter:
-            qs = qs.filter(priority=priority_filter)
-        category_filter = request.query_params.get('category')
-        if category_filter:
-            qs = qs.filter(category=category_filter)
-        assignee_filter = request.query_params.get('assignee')
-        if assignee_filter:
-            qs = qs.filter(assignee=assignee_filter)
-        requester_filter = request.query_params.get('requester')
-        if requester_filter:
-            qs = qs.filter(requester=requester_filter)
-        sla_filter = request.query_params.get('sla_breached')
-        if sla_filter is not None and sla_filter != '':
-            qs = qs.filter(sla_breached=(sla_filter.lower() == 'true'))
-        standby_filter = request.query_params.get('is_standby')
-        if standby_filter is not None and standby_filter != '':
-            if standby_filter.lower() not in ('true', 'false'):
-                return _error_response(
-                    'is_standby must be true or false', status.HTTP_400_BAD_REQUEST
-                )
-            qs = qs.filter(is_standby=(standby_filter.lower() == 'true'))
-        search = request.query_params.get('search')
-        if search:
-            qs = qs.filter(
-                Q(ticket_id__icontains=search)
-                | Q(title__icontains=search)
-                | Q(assignee__icontains=search)
-                | Q(requester__icontains=search)
-            )
-
-        # Dynamic field filters: any query param starting with "field_" is
-        # treated as a raw_data JSON key filter (e.g. field_operatore=John).
-        for key in request.query_params:
-            if key.startswith('field_'):
-                field_name = key[len('field_'):]
-                field_val = request.query_params.get(key)
-                if field_val and field_name:
-                    qs = qs.filter(**{f'raw_data__{field_name}': field_val})
+        qs, err = _filter_tickets(request, base_qs)
+        if err:
+            return err
 
         total_count = qs.count()
 
@@ -1861,6 +1800,48 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
             'available_fields': available_fields,
             'filter_options': filter_options,
         })
+
+    @extend_schema(responses={(200, 'text/csv'): OpenApiTypes.STR})
+    @action(detail=False, methods=['get'], throttle_scope='export')
+    def tickets_export(self, request):
+        """Ticket rows as CSV for one person, or the leader's team with ``team=true``.
+
+        Takes the list's period, filter and ordering parameters. A Project
+        Manager reads rows on screen only and cannot export another person's.
+        """
+        time_filter, err = _ticket_time_filter(request)
+        if err:
+            return err
+        if request.query_params.get('team') == 'true':
+            members = _get_tl_team_members(request.user)
+            if not members:
+                return _error_response('You are not assigned as a team leader', status.HTTP_403_FORBIDDEN)
+            owners = list(members)
+        else:
+            user_id = request.query_params.get('user_id')
+            target = request.user
+            if user_id:
+                user_id, err = _safe_int(user_id, 'user_id')
+                if err:
+                    return err
+                target, err = _check_cross_user_access(request, user_id)
+                if err:
+                    return err
+            owners = [target]
+
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="tickets.csv"'
+        response.write('\ufeff')
+        writer = csv.writer(response)
+        writer.writerow(('name', *TICKET_EXPORT_COLUMNS))
+        for owner in owners:
+            qs, err = _filter_tickets(request, active_tickets(owner, **time_filter))
+            if err:
+                return err
+            name = csv_safe(owner.get_full_name() or owner.username)
+            for row in qs.values_list(*TICKET_EXPORT_COLUMNS).iterator():
+                writer.writerow((name, *(csv_safe(value) for value in row)))
+        return response
 
 
 def _fields_populated(kpi):
@@ -1904,6 +1885,98 @@ def _get_tl_team_members(user):
         return User.objects.none()
     ids = (user.profile.get_team_member_ids() - italian_tl_user_ids()) | {user.id}
     return User.objects.filter(id__in=ids).select_related('profile').order_by('username')
+
+
+def _team_roster(request):
+    """The team the team endpoints describe, as ``(users, error)``.
+
+    A leader gets their own team. A Project Manager names one paired Line
+    Manager with ``line_manager_id`` and reads that team; the parameter is
+    refused for everyone else.
+    """
+    lm_param = request.query_params.get('line_manager_id')
+    if lm_param is None:
+        members = _get_tl_team_members(request.user)
+        if not members:
+            return None, _error_response('You are not assigned as a team leader', status.HTTP_403_FORBIDDEN)
+        return members, None
+
+    from apps.users.services.pm_scope import get_pm_scope, is_pm
+
+    lm_id, err = _safe_int(lm_param, 'line_manager_id')
+    if err:
+        return None, err
+    scope = get_pm_scope(request.user) if is_pm(request.user) else None
+    if scope is None or lm_id not in scope.line_manager_ids:
+        return None, _error_response('Permission denied', status.HTTP_403_FORBIDDEN)
+    ids = {lm_id} | scope.members_by_lm.get(lm_id, set())
+    ids -= italian_tl_user_ids(among=ids)
+    return User.objects.filter(id__in=ids).select_related('profile').order_by('username'), None
+
+
+TICKET_SORT_COLUMNS = frozenset({
+    'ticket_id', 'title', 'status', 'priority', 'category', 'assignee', 'requester',
+    'created_at', 'resolved_at', 'time_to_resolution_hours', 'sla_breached',
+})
+
+TICKET_EXPORT_COLUMNS = (
+    'ticket_id', 'title', 'status', 'priority', 'category', 'assignee', 'requester',
+    'created_at', 'resolved_at', 'time_to_resolution_hours', 'sla_breached',
+)
+
+
+def _ticket_time_filter(request):
+    """``month`` or ``year`` as a ticket queryset filter: ``(filter, error)``."""
+    month_str = request.query_params.get('month')
+    year_str = request.query_params.get('year')
+    if not month_str and not year_str:
+        return None, _error_response(
+            'month (YYYY-MM-DD) or year (YYYY) parameter required', status.HTTP_400_BAD_REQUEST)
+    if month_str:
+        month, err = _parse_month_param(month_str)
+        return (None, err) if err else ({'batch__month': month}, None)
+    year, err = _parse_dashboard_year(year_str)
+    return (None, err) if err else ({'batch__month__year': year}, None)
+
+
+def _filter_tickets(request, qs):
+    """Apply the ticket list's query filters and ordering: ``(queryset, error)``."""
+    params = request.query_params
+    for field in ('status', 'priority', 'category', 'assignee', 'requester'):
+        value = params.get(field)
+        if value:
+            qs = qs.filter(**{field: value})
+    sla = params.get('sla_breached')
+    if sla:
+        qs = qs.filter(sla_breached=(sla.lower() == 'true'))
+    standby = params.get('is_standby')
+    if standby:
+        if standby.lower() not in ('true', 'false'):
+            return None, _error_response('is_standby must be true or false', status.HTTP_400_BAD_REQUEST)
+        qs = qs.filter(is_standby=(standby.lower() == 'true'))
+    search = params.get('search')
+    if search:
+        qs = qs.filter(
+            Q(ticket_id__icontains=search)
+            | Q(title__icontains=search)
+            | Q(assignee__icontains=search)
+            | Q(requester__icontains=search)
+        )
+    # Any "field_<name>" parameter filters that raw_data key.
+    for key in params:
+        if key.startswith('field_'):
+            name, value = key[len('field_'):], params.get(key)
+            if name and value:
+                qs = qs.filter(**{f'raw_data__{name}': value})
+
+    ordering = params.get('ordering')
+    if not ordering:
+        return qs.order_by('-created_at', '-id'), None
+    column = ordering.removeprefix('-')
+    if column not in TICKET_SORT_COLUMNS:
+        return None, _error_response('Invalid ordering column', status.HTTP_400_BAD_REQUEST)
+    expression = F(column).desc(nulls_last=True) if ordering.startswith('-') else F(column).asc(nulls_last=True)
+    return qs.order_by(expression, 'id'), None
 
 
 def _is_tl_for_user(tl_user, target_user):
@@ -2300,9 +2373,7 @@ class TicketKPIReportViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets
     @action(detail=False, methods=['get'])
     def export_csv(self, request):
         """Generate and download yearly CSV report."""
-        import csv
         from django.http import HttpResponse
-        from core.utils.csv_safe import csv_safe
 
         year, team_id, error = self._parse_report_params(request)
         if error:

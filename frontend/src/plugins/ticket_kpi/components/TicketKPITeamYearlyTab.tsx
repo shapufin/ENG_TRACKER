@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import { TeamPerformanceKpis, TeamSlaStandings } from "./TeamPerformanceSummary";
 import { KPITrendChart } from "./KPITrendChart";
@@ -19,6 +20,7 @@ interface TicketKPITeamYearlyTabProps {
   };
   yearlyTrendChartData: Array<{ month: string; tickets: number; avgHours: number | null }>;
   loading: boolean;
+  onMemberClick?: (member: YearlyMemberRow) => void;
 }
 
 export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
@@ -26,6 +28,7 @@ export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
   yearlyStats,
   yearlyTrendChartData,
   loading,
+  onMemberClick,
 }) => {
   const columns = useMemo<AppColumnDef<YearlyMemberRow>[]>(
     () => [
@@ -61,8 +64,31 @@ export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
         header: "Fields",
         cell: ({ row }) => <FieldsPopulatedBadges fields={row.original.fields_populated} max={5} />,
       },
+      ...(onMemberClick
+        ? [
+            {
+              id: "profile",
+              header: "Profile",
+              enableSorting: false,
+              enableHiding: false,
+              cell: ({ row }) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`View profile for ${row.original.name}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onMemberClick(row.original);
+                  }}
+                >
+                  View profile
+                </Button>
+              ),
+            } satisfies AppColumnDef<YearlyMemberRow>,
+          ]
+        : []),
     ],
-    []
+    [onMemberClick]
   );
 
   const members = yearlySummary?.per_user_summary ?? [];
@@ -91,7 +117,7 @@ export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
           gradientId="yearlyTeamGrad"
           showValues
         />
-        <TeamSlaStandings members={members} />
+        <TeamSlaStandings members={members} onMemberClick={onMemberClick} />
       </div>
 
       <Card>
@@ -109,6 +135,7 @@ export const TicketKPITeamYearlyTab: React.FC<TicketKPITeamYearlyTabProps> = ({
               searchPlaceholder="Search member..."
               pageSize={10}
               embedded
+              onRowClick={onMemberClick}
               mobileCard={{
                 title: "name",
                 hero: "total_tickets",
