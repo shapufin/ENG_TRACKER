@@ -432,6 +432,7 @@ describe("useVisibleNavItems project_manager gating", () => {
       "Line Managers",
       "Team availability",
       "Leave Requests",
+      "Meetings",
       "PM Scorecard",
     ]);
   });

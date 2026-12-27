@@ -511,6 +511,10 @@ describe("PmEmployeeDrawer", () => {
     const history = screen.getByRole("region", { name: "Leave history · 2026" });
     expect(history).toHaveTextContent("02/03/2026");
     expect(history).toHaveTextContent("Leave");
+    expect(history.closest(".overflow-y-auto")).not.toBeNull();
+    const dialog = screen.getByRole("dialog");
+    const title = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
+    expect(title?.closest(".overflow-y-auto")).toBeNull();
     expect(pmWorkspaceService.getLeaveWindow).toHaveBeenCalledWith({
       from: "2026-01-01",
       to: "2027-02-04",

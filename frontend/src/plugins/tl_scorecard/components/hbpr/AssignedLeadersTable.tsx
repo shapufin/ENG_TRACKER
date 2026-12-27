@@ -32,14 +32,15 @@ const NextMeetingCell: React.FC<{ leader: HbprLeaderRow }> = ({ leader }) => {
   const slot = nextMeetingSlot(leader.next_due_on, leader.cadence_status);
   return (
     <div className="flex flex-col items-start gap-1">
-      <span className="whitespace-nowrap">{formatDate(leader.next_due_on)}</span>
+      <span className="whitespace-nowrap tabular-nums">{formatDate(leader.next_due_on)}</span>
       {slot && (
         <span className="flex flex-wrap items-center gap-1 text-xs font-normal">
           {/* "Next meeting" is the column header; repeating it here adds nothing. */}
           {slot.label !== "Next meeting" && (
             <span className="text-muted-foreground">{slot.label}</span>
           )}
-          <Badge variant={slot.tone}>{slot.chip}</Badge>
+          {/* The State column already says Overdue. */}
+          {slot.tone !== "destructive" && <Badge variant={slot.tone}>{slot.chip}</Badge>}
         </span>
       )}
     </div>
@@ -79,9 +80,13 @@ export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ lead
       {
         id: "team",
         accessorKey: "team_size",
-        header: "Team",
-        size: 80,
-        cell: ({ row }) => <span className="tabular-nums">{row.original.team_size}</span>,
+        header: "Members",
+        size: 110,
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap tabular-nums">
+            {plural(row.original.team_size, "member", "members")}
+          </span>
+        ),
       },
       {
         id: "cadence",
@@ -174,12 +179,7 @@ export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ lead
     <section aria-label="Assigned Line Managers" className="space-y-3">
       <GlassCard animateOnMount={false} className="overflow-hidden p-0">
         <CardHeaderBand
-          title={
-            <>
-              Assigned Line Managers
-              <span className="bg-tone-success-text h-1.5 w-1.5 rounded-full" aria-hidden="true" />
-            </>
-          }
+          title="Assigned Line Managers"
           actions={
             <span className="text-muted-foreground text-xs">
               {plural(leaders.length, "Line Manager", "Line Managers")}

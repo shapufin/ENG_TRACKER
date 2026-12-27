@@ -96,6 +96,8 @@ including traps (1) to (5): `docs/archive/CLAUDE-invariants-full.md`,
 | Ctrl/Cmd+K palette                             | `AdminCommandPalette` (AdminShell, `userSearch`); `CommandPalette` (AppShell, nav only)        | already shipped                                                                                                                                                                                                                                                                    |
 | Mockup `slate/blue/emerald` classes            | tokens: `bg-muted`, `primary`, `toneSurfaceClass.*`, `.admin-canvas`                           | never raw classes                                                                                                                                                                                                                                                                  |
 
+**Signal tiles (PM Scorecard, HBPR overview):** `components/ui/AttentionCard` — category, title, hint and count in one clickable tile (`to` for a link, `onClick`/`pressed` for a filter). A `null` count shows "—", never 0.
+
 **Still open:** (1) **Page Gate debt** — the sweep merged with G1–G5 skipped;
 run `node scripts/admin-shots.mjs --tag=after --only=<slug>` (light+dark) +
 click-through before calling a page done, else commit `wip(visual):` naming

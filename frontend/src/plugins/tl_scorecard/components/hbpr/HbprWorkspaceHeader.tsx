@@ -1,7 +1,14 @@
 import React from "react";
 import { reportingYearOptions } from "../scorecard/reportingYearOptions";
 import { ScrollFadeX } from "@/components/ui/ScrollFadeX";
-import { PageShell } from "@/components/layout/PageShell";
+import {
+  FileText,
+  Handshake,
+  LayoutDashboard,
+  MessagesSquare,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -18,12 +25,12 @@ import { ExportButton } from "../ExportButton";
 
 export type HbprView = "overview" | "leaders" | "records" | "shared" | "evidence";
 
-const VIEWS: { value: HbprView; label: string }[] = [
-  { value: "overview", label: "Overview" },
-  { value: "leaders", label: "Line Managers" },
-  { value: "records", label: "Records" },
-  { value: "shared", label: "Shared 1-on-1s" },
-  { value: "evidence", label: "Partnership log" },
+const VIEWS: { value: HbprView; label: string; icon: LucideIcon }[] = [
+  { value: "overview", label: "Overview", icon: LayoutDashboard },
+  { value: "leaders", label: "Line Managers", icon: Users },
+  { value: "records", label: "Records", icon: FileText },
+  { value: "shared", label: "Shared 1-on-1s", icon: MessagesSquare },
+  { value: "evidence", label: "Partnership log", icon: Handshake },
 ];
 
 interface HbprWorkspaceHeaderProps {
@@ -86,75 +93,73 @@ export const HbprWorkspaceHeader: React.FC<HbprWorkspaceHeaderProps> = ({
   const status = statusForAttention(attention);
   const listRef = useActiveTabVisible(view);
   return (
-    <PageShell
-      title="HBPR Workspace"
-      subtitle="Governance partnership with the Line Managers assigned to you"
-      titleBadge={
-        status && (
-          <span
-            role="status"
-            aria-label={status.label}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${toneSurfaceClass[status.tone]}`}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-            {status.label}
-          </span>
-        )
-      }
-      actions={
-        <>
-          <div>
-            <Label htmlFor="hbpr-reporting-year" className="text-xs">
-              Reporting period
-            </Label>
-            <Select value={String(year)} onValueChange={(v) => onYearChange(Number(v))}>
-              <SelectTrigger id="hbpr-reporting-year" className="mt-1 w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {reportingYearOptions(year).map((option) => (
-                  <SelectItem key={option} value={String(option)}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {exportLeaderId !== undefined && (
-            <div>
-              <span className="text-muted-foreground block text-xs">
-                Export{exportLeaderName ? ` · ${exportLeaderName}` : ""}
+    <div className="space-y-5">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-foreground text-xl font-bold tracking-tight">HBPR Workspace</h1>
+            {status && (
+              <span
+                role="status"
+                aria-label={status.label}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${toneSurfaceClass[status.tone]}`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                {status.label}
               </span>
+            )}
+          </div>
+          <p className="text-muted-foreground mt-0.5 text-xs">
+            Governance partnership with the Line Managers assigned to you
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="hbpr-reporting-year" className="sr-only">
+            Reporting period
+          </Label>
+          <Select value={String(year)} onValueChange={(v) => onYearChange(Number(v))}>
+            <SelectTrigger id="hbpr-reporting-year" controlSize="sm" className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {reportingYearOptions(year).map((option) => (
+                <SelectItem key={option} value={String(option)}>
+                  {option}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {exportLeaderId !== undefined && (
+            <>
+              {exportLeaderName && (
+                <span className="text-muted-foreground text-xs">Export · {exportLeaderName}</span>
+              )}
               <ExportButton leaderId={exportLeaderId} year={year} />
-            </div>
+            </>
           )}
-        </>
-      }
-    >
+        </div>
+      </header>
       <Tabs
         value={view}
+        variant="underline"
         layoutId={LAYOUT_ID.hbprWorkspaceTabs}
         onValueChange={(value) => onViewChange(value as HbprView)}
-        className="space-y-6"
+        className="space-y-5"
       >
         <ScrollFadeX className="max-w-full min-w-0">
-          <TabsList ref={listRef} aria-label="HBPR workspace sections">
-            {VIEWS.map((v) => (
-              <TabsTrigger
-                key={v.value}
-                value={v.value}
-                density="compact"
-                className="data-[state=active]:border-primary min-h-11 border-b-2 border-transparent sm:min-h-9"
-              >
-                {v.label}
+          <TabsList ref={listRef} aria-label="HBPR workspace sections" className="w-full">
+            {VIEWS.map(({ value, label, icon: Icon }) => (
+              <TabsTrigger key={value} value={value} className="min-h-11 gap-1.5 sm:min-h-9">
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {label}
               </TabsTrigger>
             ))}
           </TabsList>
         </ScrollFadeX>
-        <TabsContent value={view} className="mt-0 space-y-6">
+        <TabsContent value={view} className="mt-0 space-y-5">
           {children}
         </TabsContent>
       </Tabs>
-    </PageShell>
+    </div>
   );
 };

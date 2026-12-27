@@ -7,9 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -106,24 +108,24 @@ export function PmRecordDetailDrawer({
         }}
       >
         {unavailable ? (
-          <div className="space-y-4">
-            <div className="space-y-1 pr-6">
+          <>
+            <DialogHeader bordered={false} className="space-y-1 pr-6">
               <DialogTitle className="text-lg font-semibold">
                 This record is no longer available to you
               </DialogTitle>
               <DialogDescription className="text-muted-foreground text-xs">
                 Close this panel to go back to the list.
               </DialogDescription>
-            </div>
-            <DialogFooter className="border-border border-t pt-3">
+            </DialogHeader>
+            <DialogFooter>
               <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 Close
               </Button>
             </DialogFooter>
-          </div>
+          </>
         ) : resolved ? (
-          <div className="space-y-4">
-            <div className="space-y-1 pr-6">
+          <>
+            <DialogHeader bordered={false} className="space-y-1 pr-6">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="text-xs">
                   {PM_RECORD_TYPE_LABELS[resolved.kind]}
@@ -140,103 +142,107 @@ export function PmRecordDetailDrawer({
               <DialogDescription className="text-muted-foreground text-xs">
                 Read-only record from your paired Line Manager.
               </DialogDescription>
-            </div>
+            </DialogHeader>
 
-            {detailQuery.isError && (
-              <ErrorCard
-                title="Could not refresh record details"
-                message="Showing the latest loaded summary. Retry to fetch fresh details."
-                onRetry={() => void detailQuery.refetch()}
-              />
-            )}
-
-            <dl className="border-border grid gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground text-xs">Line Manager</dt>
-                <dd className="mt-0.5 font-medium">
-                  <Link
-                    to={`/pm/line-managers/${resolved.line_manager_id}`}
-                    state={origin}
-                    className="text-primary hover:underline"
-                  >
-                    {resolved.line_manager_name}
-                  </Link>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-xs">Relevant person</dt>
-                <dd className="text-foreground mt-0.5 font-medium">
-                  {canOpenPerson && personMember && personTeamQuery.data ? (
-                    <PmEmployeeDrawer
-                      member={personMember}
-                      today={personTeamQuery.data.business_today}
-                    />
-                  ) : (
-                    resolved.person_name
-                  )}
-                </dd>
-              </div>
-              {resolved.team_name && (
-                <div>
-                  <dt className="text-muted-foreground text-xs">Team</dt>
-                  <dd className="text-foreground mt-0.5">{resolved.team_name}</dd>
-                </div>
+            <DialogBody className="space-y-4">
+              {detailQuery.isError && (
+                <ErrorCard
+                  title="Could not refresh record details"
+                  message="Showing the latest loaded summary. Retry to fetch fresh details."
+                  onRetry={() => void detailQuery.refetch()}
+                />
               )}
-              {resolved.decision_owner && (
+
+              <dl className="border-border grid gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
                 <div>
-                  <dt className="text-muted-foreground text-xs">Decision owner</dt>
-                  <dd className="text-foreground mt-0.5">{resolved.decision_owner}</dd>
+                  <dt className="text-muted-foreground text-xs">Line Manager</dt>
+                  <dd className="mt-0.5 font-medium">
+                    <Link
+                      to={`/pm/line-managers/${resolved.line_manager_id}`}
+                      state={origin}
+                      className="text-primary hover:underline"
+                    >
+                      {resolved.line_manager_name}
+                    </Link>
+                  </dd>
                 </div>
-              )}
-              {metadataEntries.map(([key, value]) => (
-                <div key={key}>
-                  <dt className="text-muted-foreground text-xs">{METADATA_LABELS[key]}</dt>
-                  <dd className="text-foreground mt-0.5 font-mono text-xs tabular-nums">{value}</dd>
+                <div>
+                  <dt className="text-muted-foreground text-xs">Relevant person</dt>
+                  <dd className="text-foreground mt-0.5 font-medium">
+                    {canOpenPerson && personMember && personTeamQuery.data ? (
+                      <PmEmployeeDrawer
+                        member={personMember}
+                        today={personTeamQuery.data.business_today}
+                      />
+                    ) : (
+                      resolved.person_name
+                    )}
+                  </dd>
                 </div>
-              ))}
-            </dl>
-
-            {resolved.pm_note?.trim() && (
-              <section aria-label="Note for you" className="space-y-1.5">
-                <h3 className="text-sm font-semibold">Note for you</h3>
-                <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
-                  {resolved.pm_note}
-                </p>
-              </section>
-            )}
-
-            {summaryHeading && (
-              <section aria-label={summaryHeading} className="space-y-1.5">
-                <h3 className="text-sm font-semibold">{summaryHeading}</h3>
-                {resolved.shared_summary ? (
-                  <div className="border-border bg-muted/40 text-foreground rounded-lg border p-3">
-                    <MeetingMinutes
-                      meetingId={resolved.record_id}
-                      minutes={resolved.minutes}
-                      text={resolved.shared_summary}
-                      headingLevel={4}
-                    />
-                  </div>
-                ) : isSquadMeeting ? (
-                  <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
-                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>The Line Manager has not shared the squad minutes with you.</span>
-                  </div>
-                ) : (
-                  <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
-                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Summary restricted or unavailable</span>
+                {resolved.team_name && (
+                  <div>
+                    <dt className="text-muted-foreground text-xs">Team</dt>
+                    <dd className="text-foreground mt-0.5">{resolved.team_name}</dd>
                   </div>
                 )}
-              </section>
-            )}
+                {resolved.decision_owner && (
+                  <div>
+                    <dt className="text-muted-foreground text-xs">Decision owner</dt>
+                    <dd className="text-foreground mt-0.5">{resolved.decision_owner}</dd>
+                  </div>
+                )}
+                {metadataEntries.map(([key, value]) => (
+                  <div key={key}>
+                    <dt className="text-muted-foreground text-xs">{METADATA_LABELS[key]}</dt>
+                    <dd className="text-foreground mt-0.5 font-mono text-xs tabular-nums">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
 
-            <DialogFooter className="border-border border-t pt-3">
+              {resolved.pm_note?.trim() && (
+                <section aria-label="Note for you" className="space-y-1.5">
+                  <h3 className="text-sm font-semibold">Note for you</h3>
+                  <p className="border-border bg-muted/40 text-foreground rounded-lg border p-3 text-sm whitespace-pre-wrap">
+                    {resolved.pm_note}
+                  </p>
+                </section>
+              )}
+
+              {summaryHeading && (
+                <section aria-label={summaryHeading} className="space-y-1.5">
+                  <h3 className="text-sm font-semibold">{summaryHeading}</h3>
+                  {resolved.shared_summary ? (
+                    <div className="border-border bg-muted/40 text-foreground rounded-lg border p-3">
+                      <MeetingMinutes
+                        meetingId={resolved.record_id}
+                        minutes={resolved.minutes}
+                        text={resolved.shared_summary}
+                        headingLevel={4}
+                      />
+                    </div>
+                  ) : isSquadMeeting ? (
+                    <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
+                      <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>The Line Manager has not shared the squad minutes with you.</span>
+                    </div>
+                  ) : (
+                    <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
+                      <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Summary restricted or unavailable</span>
+                    </div>
+                  )}
+                </section>
+              )}
+            </DialogBody>
+
+            <DialogFooter>
               <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 Close
               </Button>
             </DialogFooter>
-          </div>
+          </>
         ) : null}
       </DialogContent>
     </Dialog>

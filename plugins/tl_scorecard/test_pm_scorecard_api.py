@@ -454,7 +454,10 @@ class PmScorecardApiTests(TestCase):
         self.api.force_authenticate(self.pm)
         response = self.api.get('/api/plugins/tl_scorecard/pm/records/', {'search': 'pms', 'page_size': 100})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['results'], expected)
+        # `facts` is added to meeting rows of a page only (test_pm_meeting_facts).
+        self.assertEqual(
+            [{key: value for key, value in row.items() if key != 'facts'} for row in response.data['results']],
+            expected)
 
     def test_search_projects_each_shared_summary_only_once(self):
         self.api.force_authenticate(self.pm)

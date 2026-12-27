@@ -11,7 +11,7 @@ import { CADENCE_LABELS, CADENCE_STATUS_LABELS } from "@/types/hbprAssignment";
 import type { HbprCadence, HbprCadenceStatus, HbprEvidenceKind } from "../../types/tlScorecard";
 import type { HbprRecordResource } from "../../hooks/useHbprWorkspaceQueries";
 import type { Tone } from "@/components/ui/tone";
-import { currentBusinessMonthKey } from "@/lib/date-format-utils";
+import { currentBusinessMonthKey, formatDateDDMMYYYY } from "@/lib/date-format-utils";
 
 export { CADENCE_STATUS_LABELS };
 
@@ -94,15 +94,10 @@ export const EVIDENCE_KIND_GROUP_LABELS: Record<HbprEvidenceKind, string> = {
   epr_year_end: "Year-end EPR",
 };
 
-/** `Intl` date, so a locale never gets a hand-rolled dd/mm/yyyy. */
-export const formatDate = (iso: string | null): string =>
-  iso
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-        new Date(`${iso}T00:00:00`)
-      )
-    : "—";
+/** The workspace's one date format. */
+export const formatDate = (iso: string | null): string => formatDateDDMMYYYY(iso) || "—";
 
-/** Sidebar icon + tone per record category (mirrors the TL reference mockup). */
+/** Icon + tone per record category (mirrors the TL reference mockup). */
 export const HBPR_RESOURCE_ICONS: Record<HbprRecordResource, { icon: LucideIcon; tone: Tone }> = {
   meetings: { icon: Users, tone: "success" },
   "idle-flags": { icon: Clock, tone: "warning" },

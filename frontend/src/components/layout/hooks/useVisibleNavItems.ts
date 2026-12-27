@@ -7,6 +7,7 @@ import {
   CalendarDays,
   UserCheck,
   FolderKanban,
+  NotebookPen,
   Puzzle,
   Shield,
   Settings,
@@ -102,6 +103,15 @@ const allNavItems: NavItem[] = [
     section: "management",
     roles: ["project_manager"],
     pmOnly: true,
+  },
+  {
+    path: "/pm/meetings",
+    label: "Meetings",
+    icon: NotebookPen,
+    section: "management",
+    roles: ["project_manager"],
+    pmOnly: true,
+    pluginName: "tl_scorecard",
   },
   {
     path: "/pm/scorecard",

@@ -202,6 +202,22 @@ class PmWorkspaceApiTests(TestCase):
         employee_pending = [row for row in response.data['results'] if row['user_id'] == self.emp_a.id and row['status'] == 'pending']
         self.assertEqual([row['days_in_window'] for row in employee_pending], [1, 1, 1, 1])
 
+    def test_employee_leave_is_counted_alike_for_every_type(self):
+        PublicHoliday.objects.create(name='Global holiday', date=date(2026, 12, 8))
+        rows = [
+            LeaveRequest.objects.create(
+                user=self.emp_a, request_type=kind, status='approved',
+                start_date=date(2026, 12, 7), end_date=date(2026, 12, 9))
+            for kind in ('vacation', 'sick')
+        ] + [LeaveRequest.objects.create(
+            user=self.emp_a, request_type='vacation', status='approved',
+            start_date=date(2026, 12, 4), end_date=date(2026, 12, 4),
+            is_half_day=True, half_day_period='morning')]
+        self.api.force_authenticate(self.pm)
+        response = self.api.get('/api/users/pm-workspace/leave/', {'from': '2026-12-01', 'to': '2026-12-31'})
+        counts = {item['id']: (item['days_counted'], item['days_in_window']) for item in response.data['results']}
+        self.assertEqual([counts[row.pk] for row in rows], [(2, 2), (2, 2), (1, 1)])
+
     def test_leave_window_hides_employee_half_day_details(self):
         half = LeaveRequest.objects.create(
             user=self.emp_a, request_type='vacation', status='approved',

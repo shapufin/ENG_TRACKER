@@ -1,6 +1,7 @@
 """The doors to template meetings and their action items: their author's, nobody else's."""
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -10,7 +11,8 @@ from rest_framework.response import Response
 from core.mixins.permissions import PluginPermissionMixin
 
 from . import meeting_actions, meeting_live
-from .meeting_minutes import own_audience, shared_view
+from .meeting_minutes import live_facts, own_audience, shared_view
+from .meeting_types import definition_of
 from .models import Meeting, MeetingActionItem
 from .serializers_live import (
     ActionItemSerializer,
@@ -42,6 +44,38 @@ def _stale(current):
 
 def _own_meetings(user):
     return Meeting.objects.filter(template_version__gte=1, organizer=user)
+
+
+def _overview(user) -> dict:
+    """The author's meetings in figures. An action counts while it is still open."""
+    items = list(MeetingActionItem.objects.filter(leader=user).exclude(status='closed').values_list(
+        'employee_id', 'team_id', 'opened_in__occurred_on', 'escalate'))
+    meetings = list(_own_meetings(user).select_related('one_on_one_detail', 'team_detail'))
+    rows = {}
+    for meeting in meetings:
+        field = definition_of(meeting.meeting_type).item_field
+        column = 0 if field == 'employee' else 1
+        target = getattr(meeting, f'{definition_of(meeting.meeting_type).target_field}_id')
+        listed = [
+            item for item in items
+            if target is not None and item[column] == target
+            and (item[2] is None or item[2] <= meeting.occurred_on)]
+        rows[str(meeting.pk)] = {
+            'signals': live_facts(meeting),
+            'open_actions': len(listed),
+            'escalations': sum(1 for item in listed if item[3]),
+            'minutes_due_at': meeting.minutes_due_at,
+            'first_shared_at': meeting.first_shared_at,
+        }
+    return {
+        'totals': {
+            'meetings': len(meetings),
+            'shared': sum(1 for meeting in meetings if meeting.shared_at),
+            'open_actions': len(items),
+            'escalations': sum(1 for item in items if item[3]),
+        },
+        'meetings': rows,
+    }
 
 
 def _locked_meeting(user, pk):
@@ -78,6 +112,11 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
             started_at=data['started_at'], frequency=data['frequency'])
         return Response(
             LiveMeetingSerializer(meeting).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=['get'])
+    def overview(self, request):
+        return Response(_overview(request.user))
 
     @extend_schema(responses=StartOptionsSerializer)
     @action(detail=False, methods=['get'], url_path='start-options')

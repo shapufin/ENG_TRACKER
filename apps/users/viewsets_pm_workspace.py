@@ -25,7 +25,9 @@ from rest_framework.response import Response
 
 from apps.leave_management.models import LeaveBalance, LeaveRequest
 from apps.leave_management.services.pm_privacy import redact_pm_leave_notes
-from apps.leave_management.models.core import global_holiday_dates, leave_days_in_window, plain_days
+from apps.leave_management.models.core import (
+    count_leave_days, global_holiday_dates, leave_days_in_window, plain_days,
+)
 from apps.leave_management.services.carry_over import ensure_year_end_rollover
 from apps.overtime.models import Client, OvertimeLog
 from apps.standby.models import StandbyLog
@@ -759,12 +761,10 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
             .select_related('user', 'approved_by')
             .order_by('start_date', 'id')
         )
-        needs_holidays = any(
-            row.request_type == 'vacation' and (
-                row.days_counted is None or row.start_date < date_from or row.end_date > date_to
-            ) for row in rows
-        )
-        holidays = global_holiday_dates(date_from, date_to) if needs_holidays else None
+        # An employee's count must not differ by leave type, or the PM could infer it: every member
+        # row is counted as weekdays minus global holidays. The span covers whole requests.
+        holidays = global_holiday_dates(
+            min(row.start_date for row in rows), max(row.end_date for row in rows)) if rows else set()
 
         results = []
         for row in rows:
@@ -780,6 +780,11 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 'days_counted': row.days_counted,
                 'is_half_day': row.is_half_day,
             }
+            if not is_lm:
+                row_dict.update(request_type='vacation', days_counted=None, is_half_day=False)
+                counted = count_leave_days(row.start_date, row.end_date, holidays)
+            else:
+                counted = row.days_counted
             item = {
                 'id': row.id,
                 'user_id': row.user_id,
@@ -795,7 +800,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
                 'start_date': row.start_date.isoformat(),
                 'end_date': row.end_date.isoformat(),
                 'days_in_window': plain_days(leave_days_in_window(row_dict, start=date_from, end=date_to, holidays=holidays)),
-                'days_counted': plain_days(row.days_counted) if row.days_counted is not None else None,
+                'days_counted': plain_days(counted) if counted is not None else None,
                 'is_half_day': is_lm and bool(row.is_half_day),
                 'half_day_period': row.half_day_period if is_lm else None,
                 'decided_by': _display_name(row.approved_by) if row.approved_by_id else None,

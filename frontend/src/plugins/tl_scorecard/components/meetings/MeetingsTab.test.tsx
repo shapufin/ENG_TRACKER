@@ -18,7 +18,11 @@ vi.mock("@/context/PermissionContext", () => ({
 }));
 vi.mock("@/lib/date-format-utils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/date-format-utils")>();
-  return { ...actual, currentBusinessDateISO: () => "2026-12-23" };
+  return {
+    ...actual,
+    currentBusinessDateISO: (now?: Date) =>
+      now ? actual.currentBusinessDateISO(now) : "2026-12-23",
+  };
 });
 vi.mock("../../services/tlScorecardService", () => ({
   listAllPages: vi.fn(),
@@ -59,6 +63,15 @@ const meeting = (extra: object) => ({
   shared_summary: "",
   shared_at: null,
   template_version: 0,
+  ...extra,
+});
+
+const overviewRow = (extra: object) => ({
+  signals: [],
+  open_actions: 0,
+  escalations: 0,
+  minutes_due_at: "2026-12-03T09:00:00Z",
+  first_shared_at: null,
   ...extra,
 });
 
@@ -133,6 +146,17 @@ beforeEach(() => {
     }),
     meeting({ id: 14, meeting_type: "tl_sync", counterparty_name: "Marco" }),
   ] as never);
+  vi.spyOn(meetingsService, "overview").mockResolvedValue({
+    totals: { meetings: 9, shared: 3, open_actions: 7, escalations: 2 },
+    meetings: {
+      "11": overviewRow({
+        signals: [{ label: "Workload pulse", value: "4/5" }],
+        open_actions: 6,
+        escalations: 1,
+      }),
+      "13": overviewRow({ minutes_due_at: "2099-01-05T09:00:00Z" }),
+    },
+  });
   vi.spyOn(meetingsService, "start").mockResolvedValue(oneOnOne({ id: 77 }));
   vi.spyOn(meetingsService, "startOptions").mockResolvedValue({
     teams: [{ id: 3, name: "Squad V" }],
@@ -270,4 +294,52 @@ describe("MeetingsTab", () => {
     expect(screen.queryByRole("region", { name: "Due now and next" })).toBeNull();
     expect(screen.getByRole("button", { name: "Log meeting" })).toBeInTheDocument();
   });
+
+  it("shows the figures, and per meeting its signals and open actions", async () => {
+    show();
+    const strip = await screen.findByRole("region", { name: "Meeting figures" });
+    expect(strip).toHaveTextContent(/Meetings held9Open actions7Minutes shared3Escalations2/);
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    const ana = rows.find((row) => row.textContent?.includes("Ana Hoxha"))!;
+    expect(ana).toHaveTextContent("W4");
+    expect(ana).toHaveTextContent("1 escalated");
+    const squad = rows.find((row) => row.textContent?.includes("Squad V"))!;
+    expect(squad).toHaveTextContent("Due 05/01/2099");
+    const unknown = rows.find((row) => row.textContent?.includes("Old Row"))!;
+    expect(within(unknown).getAllByText("—")).toHaveLength(2);
+  });
+
+  it.each([
+    [{ first_shared_at: "2026-12-02T09:00:00Z" }, "On time"],
+    [{ first_shared_at: "2026-12-04T09:00:00Z" }, "Late"],
+    [{ minutes_due_at: "2020-01-01T09:00:00Z" }, "Overdue"],
+  ])("says how a squad meeting stands against its deadline: %o", async (extra, label) => {
+    vi.mocked(meetingsService.overview).mockResolvedValue({
+      totals: { meetings: 1, shared: 0, open_actions: 0, escalations: 0 },
+      meetings: { "13": overviewRow(extra) },
+    });
+    show();
+    const table = await screen.findByRole("table");
+    expect(await within(table).findByText(label)).toBeInTheDocument();
+  });
+
+  it("still lists the meetings when the figures cannot be read", async () => {
+    vi.mocked(meetingsService.overview).mockRejectedValue(new Error("offline"));
+    show();
+    expect(within(await screen.findByRole("table")).getAllByRole("row")).toHaveLength(5);
+    expect(screen.queryByRole("region", { name: "Meeting figures" })).toBeNull();
+  });
+
+  it.each(["Start meeting", "Enter a past meeting"])(
+    "gives the keyboard back to '%s' when its dialog closes",
+    async (name) => {
+      show();
+      const opener = await screen.findByRole("button", { name });
+      opener.focus();
+      fireEvent.click(opener);
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(opener).toHaveFocus());
+    }
+  );
 });

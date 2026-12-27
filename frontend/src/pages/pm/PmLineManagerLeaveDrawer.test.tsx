@@ -122,6 +122,10 @@ describe("PmLineManagerLeaveDrawer", () => {
         status: "pending",
       })
     );
+    expect(screen.getByRole("button", { name: "Next" }).closest(".overflow-y-auto")).not.toBeNull();
+    const dialog = screen.getByRole("dialog");
+    const title = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
+    expect(title?.closest(".overflow-y-auto")).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(await screen.findByRole("button", { name: /Leave history & balance/i })).toHaveFocus();
   });

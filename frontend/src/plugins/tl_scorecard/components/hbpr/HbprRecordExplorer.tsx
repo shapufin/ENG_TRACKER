@@ -37,7 +37,8 @@ import {
 import type { HbprLeaderRow } from "../../types/tlScorecard";
 import { avatarSeed } from "../avatarSeed";
 import { formatDate, HBPR_RESOURCE_ICONS, HBPR_RESOURCE_NOUNS } from "./hbprMeta";
-import { toneTextClass } from "@/components/ui/tone";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { CardHeaderBand } from "@/components/ui/CardBands";
 import { hbprRecordState } from "./hbprRecordState";
 import { HbprRecordsCsvButton } from "./HbprRecordsCsvButton";
@@ -111,8 +112,8 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
     onReset();
   };
   const [openKey, setOpenKey] = React.useState<string | null>(null);
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const open = isLoading || isError ? undefined : rows.find((row) => row.key === openKey);
+  const focusAfterRef = useDialogFocus(Boolean(open?.publishedSummary));
   const isMeetings = filters.resource === "meetings";
   const statuses = HBPR_RECORD_STATUSES[filters.resource];
   const hasFilters =
@@ -153,6 +154,7 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
       },
       {
         id: "type",
+        meta: { priority: 3 },
         accessorKey: "resource",
         header: "Type",
         size: 140,
@@ -184,7 +186,7 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
         id: "detail",
         accessorKey: "detail",
         header: "Focus / Notes preview",
-        size: 320,
+        size: 240,
         meta: { truncate: true },
         cell: ({ row }) => <span className="text-muted-foreground">{row.original.detail}</span>,
       },
@@ -204,7 +206,7 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
         accessorKey: "owner_name",
         header: "Owner",
         size: 130,
-        meta: { truncate: true },
+        meta: { priority: 2, truncate: true },
         cell: ({ row }) => (
           <span className="text-muted-foreground text-xs">{row.original.owner_name}</span>
         ),
@@ -214,6 +216,8 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
             {
               id: "actions",
               header: "Actions",
+              size: 90,
+              meta: { actionsDisplay: "column" as const },
               enableHiding: false,
               enableSorting: false,
               cell: ({ row }: { row: { original: HbprRecordRow } }) => {
@@ -226,7 +230,7 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
                     className="min-h-11 sm:min-h-9"
                     aria-label={`View ${meeting.subject} summary on ${formatDate(meeting.date)}`}
                     onClick={(event) => {
-                      triggerRef.current = event.currentTarget;
+                      focusAfterRef.current = event.currentTarget;
                       setOpenKey(meeting.key);
                     }}
                   >
@@ -238,11 +242,56 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
           ]
         : []),
     ],
-    [isMeetings]
+    [isMeetings, focusAfterRef]
   );
 
   return (
     <section aria-label="Governance records" className="space-y-4">
+      <nav aria-label="Record types" className="min-w-0">
+        <div className="lg:hidden">
+          <Label htmlFor="hbpr-kind">Record type</Label>
+          <Select
+            value={filters.resource}
+            onValueChange={(v) => onFilterChange("resource", v as HbprRecordResource)}
+          >
+            <SelectTrigger id="hbpr-kind" controlSize="sm" className="mt-1.5">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {HBPR_RECORD_RESOURCES.map((r) => (
+                <SelectItem key={r.value} value={r.value}>
+                  {r.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {/* Until the per-kind summary loads, only the active kind has a total (its page's). */}
+        <SegmentedSwitch<HbprRecordResource>
+          ariaLabel="Record type"
+          className="hidden max-w-full flex-wrap lg:inline-flex"
+          value={filters.resource}
+          onChange={(v) => onFilterChange("resource", v)}
+          options={HBPR_RECORD_RESOURCES.map((r) => {
+            // The summary is keyed by the shared kind vocabulary and takes no
+            // ?status= (per-kind vocabularies).
+            const count =
+              counts?.[HBPR_RECORD_KINDS[r.value]] ?? (r.value === filters.resource ? total : null);
+            const Icon = HBPR_RESOURCE_ICONS[r.value].icon;
+            return {
+              value: r.value,
+              label: (
+                <span className="flex items-center gap-1.5">
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{r.label}</span>{" "}
+                  {count !== null && <span className="font-mono tabular-nums">{count}</span>}
+                </span>
+              ),
+            };
+          })}
+        />
+      </nav>
+
       <GlassCard animateOnMount={false} className="p-4">
         <FilterToolbar>
           <FilterToolbar.Search>
@@ -320,170 +369,93 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
         </FilterToolbar>
       </GlassCard>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[14rem_1fr]">
-        <nav aria-label="Record types" className="min-w-0">
-          <div className="lg:hidden">
-            <Label htmlFor="hbpr-kind">Record type</Label>
-            <Select
-              value={filters.resource}
-              onValueChange={(v) => onFilterChange("resource", v as HbprRecordResource)}
-            >
-              <SelectTrigger id="hbpr-kind" controlSize="sm" className="mt-1.5">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {HBPR_RECORD_RESOURCES.map((r) => (
-                  <SelectItem key={r.value} value={r.value}>
-                    {r.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+      <div className="min-w-0">
+        {isError ? (
+          <ErrorCard title="Could not load governance records" onRetry={onRetry} />
+        ) : isLoading ? (
+          <div aria-busy="true" className="space-y-2">
+            <span className="sr-only">Loading governance records…</span>
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="bg-muted/40 h-14 animate-pulse rounded-xl border" />
+            ))}
           </div>
-          {/* Per-kind totals would cost one request per kind; the API pages a
-              single kind at a time, so only the active kind shows its server total. */}
-          <GlassCard animateOnMount={false} className="hidden p-3 lg:block">
-            <p className="text-muted-foreground px-3 py-2 text-xs font-bold">Record types</p>
-            <ul className="space-y-1.5">
-              {HBPR_RECORD_RESOURCES.map((r) => {
-                const active = r.value === filters.resource;
-                // The summary is keyed by the shared kind vocabulary and takes
-                // no ?status= (per-kind vocabularies); until it loads, the
-                // active kind falls back to its own page total.
-                const count = counts?.[HBPR_RECORD_KINDS[r.value]] ?? (active ? total : null);
-                const Icon = HBPR_RESOURCE_ICONS[r.value].icon;
-                const tone = HBPR_RESOURCE_ICONS[r.value].tone;
-                return (
-                  <li key={r.value}>
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onFilterChange("resource", r.value)}
-                      className={`group flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
-                        active
-                          ? "bg-foreground text-background font-semibold shadow-sm"
-                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                      }`}
+        ) : (
+          <GlassCard animateOnMount={false} className="overflow-hidden p-0">
+            <CardHeaderBand
+              title={cardTitle}
+              actions={<span className="text-muted-foreground text-xs">{rangeLabel}</span>}
+            />
+            <DataTable
+              embedded
+              columns={columns}
+              data={rows}
+              getRowId={(row) => row.key}
+              pageSize={pageSize}
+              server={{
+                search: filters.q,
+                onSearchChange: (value) => onFilterChange("q", value),
+                page,
+                total,
+                onPageChange,
+              }}
+              enableColumnVisibility
+              storageKey="hbpr-records-cols"
+              emptyMessage={
+                hasFilters ? "No records match these filters" : "No governance records yet"
+              }
+              emptyStateAction={
+                hasFilters ? (
+                  <Button variant="outline" size="sm" onClick={resetFilters}>
+                    <FilterX className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
+              mobileCard={{
+                title: "subject",
+                status: "state",
+                meta: ["date", "type", "detail", "owner"],
+              }}
+            />
+            {latest && rows.length > 0 && (
+              <div className="border-line-subtle bg-muted/40 flex flex-col gap-3 border-t px-5 py-4 text-xs md:flex-row md:items-center md:justify-between">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="border-border bg-card text-muted-foreground rounded-md border p-1">
+                    <ScrollText className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-foreground font-bold">
+                      Latest {noun} ({latest.subject}):
+                    </p>
+                    <p
+                      className="text-muted-foreground mt-0.5 line-clamp-2 italic"
+                      title={latest.detail}
                     >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${toneTextClass[tone]}`}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{r.label}</span>{" "}
-                      {count !== null && (
-                        <span
-                          className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                            active
-                              ? "bg-background/20 text-background"
-                              : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {count}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </GlassCard>
-        </nav>
-
-        <div className="min-w-0">
-          {isError ? (
-            <ErrorCard title="Could not load governance records" onRetry={onRetry} />
-          ) : isLoading ? (
-            <div aria-busy="true" className="space-y-2">
-              <span className="sr-only">Loading governance records…</span>
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="bg-muted/40 h-14 animate-pulse rounded-xl border" />
-              ))}
-            </div>
-          ) : (
-            <GlassCard animateOnMount={false} className="overflow-hidden p-0">
-              <CardHeaderBand
-                title={
-                  <>
-                    {cardTitle}
-                    <span
-                      className="bg-tone-success-text h-1.5 w-1.5 rounded-full"
-                      aria-hidden="true"
-                    />
-                  </>
-                }
-                actions={<span className="text-muted-foreground text-xs">{rangeLabel}</span>}
-              />
-              <DataTable
-                embedded
-                columns={columns}
-                data={rows}
-                getRowId={(row) => row.key}
-                pageSize={pageSize}
-                server={{
-                  search: filters.q,
-                  onSearchChange: (value) => onFilterChange("q", value),
-                  page,
-                  total,
-                  onPageChange,
-                }}
-                enableColumnVisibility
-                storageKey="hbpr-records-cols"
-                emptyMessage={
-                  hasFilters ? "No records match these filters" : "No governance records yet"
-                }
-                emptyStateAction={
-                  hasFilters ? (
-                    <Button variant="outline" size="sm" onClick={resetFilters}>
-                      <FilterX className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                      Clear filters
-                    </Button>
-                  ) : undefined
-                }
-                mobileCard={{
-                  title: "subject",
-                  status: "state",
-                  meta: ["date", "type", "detail", "owner"],
-                }}
-              />
-              {latest && rows.length > 0 && (
-                <div className="border-line-subtle bg-muted/40 flex flex-col gap-3 border-t px-5 py-4 text-xs md:flex-row md:items-center md:justify-between">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <span className="border-border bg-card text-muted-foreground rounded-md border p-1">
-                      <ScrollText className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-foreground font-bold">
-                        Latest {noun} ({latest.subject}):
-                      </p>
-                      <p
-                        className="text-muted-foreground mt-0.5 line-clamp-2 italic"
-                        title={latest.detail}
-                      >
-                        &ldquo;{latest.detail}&rdquo;
-                      </p>
-                    </div>
+                      &ldquo;{latest.detail}&rdquo;
+                    </p>
                   </div>
-                  <Link
-                    to={historyHref}
-                    className="text-primary inline-flex min-h-6 shrink-0 items-center font-semibold"
-                  >
-                    View full {noun} history →
-                  </Link>
                 </div>
-              )}
-            </GlassCard>
-          )}
-        </div>
+                <Link
+                  to={historyHref}
+                  className="text-primary inline-flex min-h-6 shrink-0 items-center font-semibold"
+                >
+                  View full {noun} history →
+                </Link>
+              </div>
+            )}
+          </GlassCard>
+        )}
       </div>
       {open?.publishedSummary && (
         <Dialog open onOpenChange={(next) => !next && setOpenKey(null)}>
           <DialogContent
             size="lg"
             onCloseAutoFocus={(event) => {
-              if (!triggerRef.current?.isConnected) return;
+              const el = focusAfterRef.current;
+              if (!el?.isConnected) return;
               event.preventDefault();
-              triggerRef.current.focus();
-              triggerRef.current = null;
+              focusAfterRef.current = null;
+              el.focus();
             }}
           >
             <DialogHeader>

@@ -5,6 +5,7 @@ import type {
   CreateActionItemPayload,
   DiscardPreview,
   LiveMeeting,
+  MeetingOverview,
   MeetingTemplateVersion,
   PublishTemplatePayload,
   SaveConfidentialPayload,
@@ -31,6 +32,7 @@ export const meetingsService = {
   start: (payload: StartMeetingPayload) =>
     api.post<LiveMeeting>(`${LIVE}start/`, payload).then((r) => r.data),
   startOptions: () => api.get<StartMeetingOptions>(`${LIVE}start-options/`).then((r) => r.data),
+  overview: () => api.get<MeetingOverview>(`${LIVE}overview/`).then((r) => r.data),
   get: (id: number) => api.get<LiveMeeting>(`${LIVE}${id}/`).then((r) => r.data),
   save: (id: number, payload: SaveMeetingPayload) =>
     api.patch<LiveMeeting>(`${LIVE}${id}/`, payload).then((r) => r.data),

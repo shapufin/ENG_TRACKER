@@ -186,3 +186,18 @@ interface ActionItemFields {
 
 export type CreateActionItemPayload = ActionItemFields & { meeting: number };
 export type UpdateActionItemPayload = Partial<ActionItemFields> & { revision: number };
+
+/** The author's meetings in figures; `meetings` is keyed by meeting id. */
+export interface MeetingOverview {
+  totals: { meetings: number; shared: number; open_actions: number; escalations: number };
+  meetings: Record<
+    string,
+    {
+      signals: { label: string; value: string }[];
+      open_actions: number;
+      escalations: number;
+      minutes_due_at: string | null;
+      first_shared_at: string | null;
+    }
+  >;
+}
