@@ -232,6 +232,8 @@ export interface MeetingReader {
 export type MeetingReaders = Record<MeetingShareRole, MeetingReader | null> & {
   active_grant_roles?: MeetingShareRole[];
   sharing_blocked_reason?: string | null;
+  /** Squad meetings: why the Project Manager of today cannot read its note, minutes apart. */
+  pm_note_error?: string | null;
 };
 
 /** Weekly check-in logged against an idle flag (`status_updates` on the serializer). */

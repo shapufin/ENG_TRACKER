@@ -995,6 +995,30 @@ class ActionItemTests(ActionItemBase):
         squad = self._add(self._on(8, 'team_meeting'), owner=self.lm.id).data
         self.assertEqual((squad['employee'], squad['team'], squad['status']), (None, None, 'open'))
 
+    def _unfinished(self, on=None, user=None):
+        response = self._call(user or self.lm, 'get', f"{self.ITEMS}unfinished/{f'?on={on}' if on else ''}")
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.json()
+
+    def test_unfinished_counts_are_those_the_meeting_page_would_list(self):
+        single, squad = self._on(8), self._on(8, 'team_meeting')
+        done = self._add(single, text='Done later').data
+        self._add(single, status='ongoing')
+        self._add(squad)
+        self._item_call(done['id'], {'revision': 0, 'meeting': self._on(10).pk}, 'close/')
+        self._add(self._on(11), text='Later')
+        person = str(self.employee.pk)
+        self.assertEqual(self._unfinished(), {'people': {person: 2}, 'squad': 1})
+        self.assertEqual(self._unfinished('2026-12-10'), {'people': {person: 1}, 'squad': 1})
+        self.assertEqual(self._unfinished('2026-12-07'), {'people': {}, 'squad': 0})
+        page = self._call(self.lm, 'get', f'{self.LIVE}{self._on(12).pk}/').data['action_items']
+        self.assertEqual(len([item for item in page if item['status'] != 'closed']), 2)
+
+    def test_unfinished_counts_are_the_callers_own(self):
+        self._add(self._on(8))
+        self.assertEqual(self._unfinished(user=self.other_lm), {'people': {}, 'squad': 0})
+        self.assertEqual(self._call(self.lm, 'get', f'{self.ITEMS}unfinished/?on=soon').status_code, 400)
+
     def test_bad_input_saves_nothing(self):
         meeting = self._on(8)
         for body in (
@@ -1316,7 +1340,8 @@ class DiscardTests(ActionItemBase):
 class LiveShareTests(ActionItemBase):
     def _share(self, meeting, revision, user=None):
         return self._call(
-            user or self.lm, 'post', f'{self.LIVE}{meeting.pk}/share/', {'revision': revision, 'summary': 'TYPED'})
+            user or self.lm, 'post', f'{self.LIVE}{meeting.pk}/share/',
+            {'revision': revision, 'summary': 'TYPED', 'expected_reader_id': self.pm.pk})
 
     def _write(self, meeting, revision, **sections):
         return self._patch({'revision': revision, 'sections': sections}, url=f'{self.LIVE}{meeting.pk}/').data
@@ -1406,7 +1431,7 @@ class LiveShareTests(ActionItemBase):
         pm = self._call(self.pm, 'get', f'{API}pm/records/meeting/{meeting.pk}/')
         self.assertIn('Allocation: IDLE risk', pm.data['shared_summary'])
 
-    def test_the_pm_reads_squad_minutes_only_when_shared_by_hand(self):
+    def test_the_pm_reads_squad_minutes_with_the_squad_until_stopped(self):
         meeting = self._on(8, 'team_meeting')
         self._write(meeting, 0, priorities=['Migration'])
         self._add(meeting, escalate=True)
@@ -1417,9 +1442,6 @@ class LiveShareTests(ActionItemBase):
             self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': 'project_manager', 'expected_reader_id': self.pm.pk})
         self.assertEqual(share_with().status_code, 409)  # the squad first
         self._share(meeting, 1)
-        detail, search = doors()
-        self.assertEqual((detail.status_code, search.data['count']), (404, 0))
-        self.assertEqual(share_with().status_code, 200)
         detail, search = doors()
         self.assertEqual(search.data['results'][0]['shared_summary'], detail.data['shared_summary'])
         self.assertIn('Order laptop', detail.data['shared_summary'])
@@ -1497,12 +1519,12 @@ class LiveShareTests(ActionItemBase):
         one_on_one = self._on(8)
         self._write(one_on_one, 0, workload=['Text'])
         self.assertEqual(Notification.objects.count(), 0)
-        self._share(meeting, 1)
+        self._share(meeting, 1)  # the squad, its HBPR and the paired Project Manager
         told = lambda: sorted(Notification.objects.values_list('user__username', flat=True))  # noqa: E731
-        self.assertEqual(told(), ['mv_employee', 'mv_hbpr'])
+        self.assertEqual(told(), ['mv_employee', 'mv_hbpr', 'mv_pm'])
         self._write(meeting, 1, priorities=['Other'])
         self._share(meeting, 2)
-        self.assertEqual(told(), ['mv_employee', 'mv_hbpr'])
+        self.assertEqual(told(), ['mv_employee', 'mv_hbpr', 'mv_pm'])
         self._share(one_on_one, 1)
-        self.assertEqual(told(), ['mv_employee', 'mv_employee', 'mv_hbpr'])
+        self.assertEqual(told(), ['mv_employee', 'mv_employee', 'mv_hbpr', 'mv_pm'])
         self.assertNotIn('Migration', str(list(Notification.objects.values())))

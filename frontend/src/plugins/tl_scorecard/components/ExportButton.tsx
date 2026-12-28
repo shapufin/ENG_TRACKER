@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
+import { MonthYearExportMenu } from "@/components/reports/MonthYearExportMenu";
 import { Button } from "@/components/ui/button";
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { downloadBlobResponse, parseFilenameFromDisposition } from "@/lib/download";
+  downloadBlobResponse,
+  exportErrorMessage,
+  parseFilenameFromDisposition,
+} from "@/lib/download";
 import { exportService } from "@/services/exportService";
 import {
   tlScorecardService,
@@ -27,14 +27,6 @@ interface ExportButtonProps {
   /** Button label; defaults to "Export Summary". */
   label?: string;
 }
-
-// Same wording as the Engagement "Export Report" menu.
-const EXPORT_OPTIONS: { format: SummaryFileFormat; scope: SummaryScope; label: string }[] = [
-  { format: "xlsx", scope: "month", label: "Excel — this month" },
-  { format: "xlsx", scope: "year", label: "Excel — full year" },
-  { format: "pdf", scope: "month", label: "PDF report — this month" },
-  { format: "pdf", scope: "year", label: "PDF report — full year" },
-];
 
 export const ExportButton: React.FC<ExportButtonProps> = ({
   leaderId,
@@ -66,7 +58,7 @@ export const ExportButton: React.FC<ExportButtonProps> = ({
         fileFormat,
         scope
       );
-      const period = (exportMonth ?? new Date().toISOString()).slice(0, 7);
+      const period = (exportMonth ?? currentBusinessDateISO()).slice(0, 7);
       // A year export names the calendar year, not the month it was opened on.
       const fallback =
         scope === "year"
@@ -77,13 +69,7 @@ export const ExportButton: React.FC<ExportButtonProps> = ({
         parseFilenameFromDisposition(response.headers?.["content-disposition"], fallback)
       );
     } catch (e) {
-      const forbidden = (e as { response?: { status?: number } } | null)?.response?.status === 403;
-      const message =
-        fileFormat === "pdf" && e instanceof Error
-          ? e.message
-          : forbidden
-            ? "You do not have permission to export this report."
-            : "The report could not be exported. Try again.";
+      const message = exportErrorMessage(e, "The report could not be exported. Try again.");
       setError(message);
       toast.error(message);
     } finally {
@@ -110,19 +96,7 @@ export const ExportButton: React.FC<ExportButtonProps> = ({
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          {EXPORT_OPTIONS.map((option) => (
-            <DropdownMenuItem
-              key={`${option.format}-${option.scope}`}
-              onSelect={() => handleExport(option.format, option.scope)}
-            >
-              {option.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <MonthYearExportMenu trigger={trigger} onExport={handleExport} />
       {error && (
         <p role="alert" className="text-tone-danger-text text-xs">
           {error}

@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { exportData } from "./exportUtils";
 
-type MockLink = { href: string; download: string; click: ReturnType<typeof vi.fn> };
-
-const createMockLink = (): MockLink => ({ href: "", download: "", click: vi.fn() });
-const asAnchor = (link: MockLink) => link as unknown as HTMLAnchorElement;
+/** A real anchor that does not navigate: jsdom cannot follow a blob URL. */
+const createMockLink = () => Object.assign(document.createElement("a"), { click: vi.fn() });
 
 describe("exportData utility", () => {
   beforeEach(() => {
@@ -20,7 +18,7 @@ describe("exportData utility", () => {
 
   it("should export data as JSON", () => {
     const mockLink = createMockLink();
-    vi.mocked(document.createElement).mockReturnValue(asAnchor(mockLink));
+    vi.mocked(document.createElement).mockReturnValue(mockLink);
     vi.mocked(URL.createObjectURL).mockReturnValue("blob:url");
 
     const data = [{ id: 1, name: "Test" }];
@@ -34,7 +32,7 @@ describe("exportData utility", () => {
 
   it("should export data as CSV with custom config", () => {
     const mockLink = createMockLink();
-    vi.mocked(document.createElement).mockReturnValue(asAnchor(mockLink));
+    vi.mocked(document.createElement).mockReturnValue(mockLink);
     vi.mocked(URL.createObjectURL).mockReturnValue("blob:url");
 
     const data = [
@@ -54,7 +52,7 @@ describe("exportData utility", () => {
 
   it("should handle empty data array", () => {
     const mockLink = createMockLink();
-    vi.mocked(document.createElement).mockReturnValue(asAnchor(mockLink));
+    vi.mocked(document.createElement).mockReturnValue(mockLink);
     vi.mocked(URL.createObjectURL).mockReturnValue("blob:url");
 
     exportData([], "test-file", "json");
@@ -65,7 +63,7 @@ describe("exportData utility", () => {
 
   it("should not export CSV without config", () => {
     const mockLink = createMockLink();
-    vi.mocked(document.createElement).mockReturnValue(asAnchor(mockLink));
+    vi.mocked(document.createElement).mockReturnValue(mockLink);
 
     exportData([{ id: 1 }], "test-file", "csv");
 
@@ -74,7 +72,7 @@ describe("exportData utility", () => {
 
   it("should escape quotes in CSV data", () => {
     const mockLink = createMockLink();
-    vi.mocked(document.createElement).mockReturnValue(asAnchor(mockLink));
+    vi.mocked(document.createElement).mockReturnValue(mockLink);
     vi.mocked(URL.createObjectURL).mockReturnValue("blob:url");
 
     const data = [{ id: 1, name: 'Test "quoted"' }];
@@ -89,7 +87,7 @@ describe("exportData utility", () => {
 
   it("neutralises spreadsheet formulas and keeps quoting valid", async () => {
     const mockLink = createMockLink();
-    vi.mocked(document.createElement).mockReturnValue(asAnchor(mockLink));
+    vi.mocked(document.createElement).mockReturnValue(mockLink);
     vi.mocked(URL.createObjectURL).mockReturnValue("blob:url");
 
     exportData([{ a: "=HYPERLINK(1)", b: '@cmd "x"', c: "plain, text", d: "-5" }], "f", "csv", {

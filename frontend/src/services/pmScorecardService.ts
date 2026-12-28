@@ -147,45 +147,21 @@ export const pmScorecardService = {
     return data;
   },
 
-  /**
-   * Every matching record as one workbook. The server refuses above its row
-   * ceiling with a 400 whose body is a Blob, so the message is read as text.
-   */
+  /** Every matching record as one workbook. The server refuses above its row ceiling with a 400. */
   async exportRecords(
     params: Omit<PmGovernanceRecordsParams, "page" | "page_size"> = {}
   ): Promise<{ blob: Blob; filename: string }> {
-    try {
-      const { data, headers } = await api.get<Blob>(`${BASE}/records/export/`, {
-        params,
-        responseType: "blob",
-      });
-      return {
-        blob: data,
-        filename: parseFilenameFromDisposition(
-          headers["content-disposition"],
-          "pm-scorecard-records.xlsx"
-        ),
-      };
-    } catch (error) {
-      const body = (error as { response?: { data?: unknown } } | null)?.response?.data;
-      if (body instanceof Blob) {
-        const payload: unknown = await body
-          .text()
-          .then(JSON.parse)
-          .catch(() => null);
-        const detail =
-          payload && typeof payload === "object" && "detail" in payload
-            ? (payload as { detail?: unknown }).detail
-            : null;
-        const message = Array.isArray(detail)
-          ? detail.filter((part): part is string => typeof part === "string").join(" ")
-          : typeof detail === "string"
-            ? detail
-            : "";
-        if (message.trim()) throw new Error(message, { cause: error });
-      }
-      throw error;
-    }
+    const { data, headers } = await api.get<Blob>(`${BASE}/records/export/`, {
+      params,
+      responseType: "blob",
+    });
+    return {
+      blob: data,
+      filename: parseFilenameFromDisposition(
+        headers["content-disposition"],
+        "pm-scorecard-records.xlsx"
+      ),
+    };
   },
 };
 

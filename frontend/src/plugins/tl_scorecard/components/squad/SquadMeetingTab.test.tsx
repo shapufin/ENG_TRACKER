@@ -157,6 +157,7 @@ beforeEach(() => {
     has_squad_members: true,
     final_months: [],
   });
+  vi.spyOn(meetingsService, "unfinishedTasks").mockResolvedValue({ people: {}, squad: 3 });
   vi.spyOn(meetingsService, "overview").mockResolvedValue({
     totals: { meetings: 0, shared: 0, open_actions: 0, escalations: 0 },
     meetings: {},
@@ -271,6 +272,7 @@ describe("SquadMeetingTab", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByRole("group", { name: "Meeting type" })).not.toBeInTheDocument();
     await within(dialog).findByText("With all your direct reports.");
+    expect(await within(dialog).findByText("3 unfinished tasks carry over.")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Start meeting" }));
     await waitFor(() =>
       expect(meetingsService.start).toHaveBeenCalledWith({ meeting_type: "team_meeting" })

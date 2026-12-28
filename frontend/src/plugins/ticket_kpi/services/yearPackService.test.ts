@@ -56,14 +56,17 @@ describe("downloadYearPack", () => {
 });
 
 describe("yearPackErrorMessage", () => {
-  it.each([502, 503, 504])("tells the user to retry when the PDF service answers %i", async (status) => {
-    await expect(yearPackErrorMessage({ response: { status } })).resolves.toBe(
-      "PDF service is busy or unavailable, try again in a minute"
-    );
-  });
+  it.each([502, 503, 504])(
+    "tells the user to retry when the PDF service answers %i",
+    async (status) => {
+      expect(yearPackErrorMessage({ response: { status } })).toBe(
+        "PDF service is busy or unavailable, try again in a minute"
+      );
+    }
+  );
 
   it("keeps the generic message for other failures", async () => {
-    await expect(yearPackErrorMessage({ response: { status: 500 } })).resolves.toMatch(
+    expect(yearPackErrorMessage({ response: { status: 500 } })).toMatch(
       /couldn't prepare your download/
     );
   });

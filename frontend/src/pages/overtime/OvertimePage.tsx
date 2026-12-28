@@ -26,6 +26,7 @@ import { HoursLogKpiStrip } from "@/pages/hours_logs/components/HoursLogKpiStrip
 import { useHoursLogWorkspace } from "@/pages/hours_logs/components/useHoursLogWorkspace";
 import { buildHoursLogDayGroups } from "@/pages/hours_logs/components/hoursLogDayGroups";
 import { toast } from "sonner";
+import { exportErrorMessage } from "@/lib/download";
 import { useOvertimeHoursPreview, previewNote } from "./hooks/useOvertimeHoursPreview";
 
 const OVERTIME_CARD = {
@@ -249,8 +250,10 @@ export const OvertimePage: React.FC = () => {
     setIsExporting(true);
     void overtimeService
       .exportSelectedCsv(selectedIds)
-      .catch(() => {
-        toast.error("Could not export selected overtime entries. Please retry.");
+      .catch((error: unknown) => {
+        toast.error(
+          exportErrorMessage(error, "Could not export selected overtime entries. Please retry.")
+        );
       })
       .finally(() => {
         setIsExporting(false);

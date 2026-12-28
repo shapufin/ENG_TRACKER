@@ -128,4 +128,39 @@ describe("ReportsPanel", () => {
     });
     expect(screen.getByText(/Database error/)).toBeInTheDocument();
   });
+
+  it("names a file after its own job, not after the format picked for the next one", async () => {
+    const data = new Blob(["a,b"]);
+    mockApi.get.mockImplementation(async (url: string) =>
+      url.endsWith("/download/")
+        ? { data }
+        : {
+            data: {
+              results: [
+                {
+                  job_id: 3,
+                  status: "completed",
+                  format: "csv",
+                  file_size_bytes: 3,
+                  error_message: null,
+                  created_at: "2026-08-07T10:00:00Z",
+                  completed_at: "2026-08-07T10:01:00Z",
+                },
+              ],
+            },
+          }
+    );
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      names.push(this.download);
+    });
+    renderWithProviders(<ReportsPanel {...defaultProps} />);
+    fireEvent.click(await screen.findByText("Download"));
+    await waitFor(() => expect(names).toEqual(["analytics_export_3.csv"]));
+    vi.restoreAllMocks();
+  });
 });

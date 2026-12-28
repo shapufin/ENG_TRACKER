@@ -40,6 +40,7 @@ class TicketKpiExportFormulaInjectionTests(TestCase):
         response = self._call('export_csv')
         self.assertEqual(response.status_code, 200)
         assert_csv_neutralised(self, response.content)
+        self.assertTrue(response.content.startswith(b'\xef\xbb\xbf'), 'Excel needs the UTF-8 mark to read ë and ç')
 
     def test_export_excel(self):
         response = self._call('export_excel')

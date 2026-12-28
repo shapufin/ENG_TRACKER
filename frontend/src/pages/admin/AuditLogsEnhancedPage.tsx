@@ -50,24 +50,6 @@ export const AuditLogsEnhancedPage: React.FC = () => {
     queryFn: () => auditService.getArchiveStatus(),
   });
 
-  const handleBlobError = async (error: unknown) => {
-    // With responseType: "blob", error.response.data is a Blob (not JSON).
-    // handleApiError expects JSON — convert blob errors before delegating.
-    const axiosErr = error as { response?: { data?: Blob; status?: number } };
-    if (axiosErr.response?.data instanceof Blob) {
-      try {
-        const errorText = await axiosErr.response.data.text();
-        handleApiError({
-          response: { data: JSON.parse(errorText), status: axiosErr.response.status },
-        });
-      } catch {
-        handleApiError(error);
-      }
-    } else {
-      handleApiError(error);
-    }
-  };
-
   const handleExport = async () => {
     try {
       setIsExporting(true);
@@ -81,7 +63,7 @@ export const AuditLogsEnhancedPage: React.FC = () => {
       });
       downloadBlobResponse(response.data, "audit_logs.csv");
     } catch (error) {
-      await handleBlobError(error);
+      handleApiError(error);
     } finally {
       setIsExporting(false);
     }
@@ -124,7 +106,7 @@ export const AuditLogsEnhancedPage: React.FC = () => {
       downloadBlobResponse(blob, filename);
       toast.success(`Downloaded ${filename}`);
     } catch (err) {
-      await handleBlobError(err);
+      handleApiError(err);
     }
   };
 

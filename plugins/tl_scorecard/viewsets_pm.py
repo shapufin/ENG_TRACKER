@@ -13,8 +13,8 @@ Privacy guardrails:
 - A 1-on-1 appears only while its Line Manager shares it with this PM and the
   employee already has the minutes (owner ruling Q1, 2026-12-24). Until then no
   door shows it, not even that it took place.
-- A squad meeting appears when the Line Manager wrote a ``pm_note`` or shares its minutes
-  with this PM by hand; only the second one opens the minutes (rulings 2026-12-22 and -24).
+- A squad meeting appears when the Line Manager wrote a ``pm_note`` or shared its minutes
+  while paired with this PM; only the second one opens the minutes (rulings 2026-12-22 and -28).
 - Minutes of a template meeting are the partner text (``partner_summary``).
 - ``EPR`` is intentionally excluded (separate scorecard domain per DESIGN.md §4).
 """

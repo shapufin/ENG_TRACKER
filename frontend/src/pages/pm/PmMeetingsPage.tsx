@@ -187,13 +187,13 @@ export function PmMeetingsPage() {
           { id: "shared", label: "Shared minutes", value: figure(totals.data?.shared) },
           {
             id: "open",
-            label: "Open actions",
+            label: "Unfinished tasks",
             value: figure(totals.data?.open_actions),
             subtext: "At the last share",
           },
           {
             id: "escalations",
-            label: "Escalations",
+            label: "Flagged for you",
             value: figure(totals.data?.escalations),
             tone: totals.data?.escalations ? "danger" : "default",
           },

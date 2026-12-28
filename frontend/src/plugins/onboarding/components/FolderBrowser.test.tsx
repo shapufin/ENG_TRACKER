@@ -353,7 +353,7 @@ describe("FolderBrowser", () => {
     (onboardingService.downloadDocument as ReturnType<typeof vi.fn>).mockResolvedValue(blob);
     const createObjectURL = vi.fn(() => "blob:mock-url");
     vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
-    const fakeTab = { location: { href: "" }, close: vi.fn() };
+    const fakeTab = { location: { href: "" }, opener: window, close: vi.fn() };
     const windowOpen = vi.spyOn(window, "open").mockReturnValue(fakeTab as unknown as Window);
 
     renderBrowser();
@@ -362,7 +362,8 @@ describe("FolderBrowser", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
 
     // Opened blank, synchronously, before the blob fetch resolves.
-    expect(windowOpen).toHaveBeenCalledWith("", "_blank", "noopener");
+    expect(windowOpen).toHaveBeenCalledWith("", "_blank");
+    expect(fakeTab.opener).toBeNull();
     await waitFor(() => expect(fakeTab.location.href).toBe("blob:mock-url"));
     windowOpen.mockRestore();
     vi.unstubAllGlobals();
@@ -376,7 +377,7 @@ describe("FolderBrowser", () => {
     (onboardingService.downloadDocument as ReturnType<typeof vi.fn>).mockRejectedValue(
       new Error("boom")
     );
-    const fakeTab = { location: { href: "" }, close: vi.fn() };
+    const fakeTab = { location: { href: "" }, opener: window, close: vi.fn() };
     const windowOpen = vi.spyOn(window, "open").mockReturnValue(fakeTab as unknown as Window);
 
     renderBrowser();
@@ -397,14 +398,15 @@ describe("FolderBrowser", () => {
     (onboardingService.downloadDocument as ReturnType<typeof vi.fn>).mockResolvedValue(blob);
     const createObjectURL = vi.fn(() => "blob:mock-url");
     vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
-    const fakeTab = { location: { href: "" }, close: vi.fn() };
+    const fakeTab = { location: { href: "" }, opener: window, close: vi.fn() };
     const windowOpen = vi.spyOn(window, "open").mockReturnValue(fakeTab as unknown as Window);
 
     renderBrowser();
     await waitFor(() => expect(screen.getByText("contract.pdf")).toBeInTheDocument());
     fireEvent.click(screen.getByText("contract.pdf"));
 
-    expect(windowOpen).toHaveBeenCalledWith("", "_blank", "noopener");
+    expect(windowOpen).toHaveBeenCalledWith("", "_blank");
+    expect(fakeTab.opener).toBeNull();
     await waitFor(() => expect(fakeTab.location.href).toBe("blob:mock-url"));
     windowOpen.mockRestore();
     vi.unstubAllGlobals();

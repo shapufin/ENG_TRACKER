@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import api from "@/lib/api";
 import { exportService } from "./exportService";
 
@@ -64,12 +65,11 @@ describe("exportService", () => {
     await expect(exportService.renderPdf("hr.report", {})).rejects.toBe(error);
   });
 
-  it.each([400, 403])("reads the server detail from a %i Blob", async (status) => {
-    const data = new Blob(['{"detail":"This report is outside your scope."}']);
-    Object.defineProperty(data, "text", {
-      value: async () => '{"detail":"This report is outside your scope."}',
-    });
-    const error = { response: { status, data } };
+  it.each([400, 403])("passes on the server detail of a %i", async (status) => {
+    const config = {} as InternalAxiosRequestConfig;
+    const data = { detail: "This report is outside your scope." };
+    const response = { status, data, statusText: "", headers: {}, config };
+    const error = new AxiosError("Request failed", "ERR_BAD_REQUEST", config, null, response);
     vi.mocked(api.post).mockRejectedValue(error);
     await expect(exportService.renderPdf("hr.report", {})).rejects.toMatchObject({
       message: "This report is outside your scope.",

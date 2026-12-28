@@ -148,6 +148,13 @@ export interface StartMeetingOptions {
   final_months: string[];
 }
 
+/** How many unfinished tasks a new meeting would list. */
+export interface UnfinishedTasks {
+  /** Per employee id; who has none is left out. */
+  people: Record<string, number>;
+  squad: number;
+}
+
 /** `revision` is the one last read; send only what changed. */
 export interface SaveMeetingPayload {
   revision: number;

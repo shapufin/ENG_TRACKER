@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 
 from django.contrib.auth import get_user_model
 
@@ -29,6 +29,8 @@ class PmScope:
     members_by_lm: dict[int, set[int]]
     # The first day of the pairing in effect, per Line Manager. Text written before it is not theirs to read.
     since: dict[int, date] = field(default_factory=dict)
+    # When that pairing was entered, which can be later than its first day.
+    entered_at: dict[int, datetime] = field(default_factory=dict)
 
     @property
     def all_visible_user_ids(self) -> set[int]:
@@ -61,8 +63,9 @@ def pm_line_manager_ids(pm_user, on: date | None = None) -> set[int]:
 
 def get_pm_scope(pm_user, on: date | None = None) -> PmScope:
     """Paired Line Managers and their active linked team members for ``pm_user``."""
-    since = dict(_pairs_in_effect(on).filter(project_manager=pm_user).values_list(
-        'line_manager_id', 'effective_from'))
+    pairs = list(_pairs_in_effect(on).filter(project_manager=pm_user).values_list(
+        'line_manager_id', 'effective_from', 'created_at'))
+    since = {lm_id: first_day for lm_id, first_day, _entered in pairs}
     lm_ids = set(since)
     if not lm_ids:
         return PmScope(
@@ -86,6 +89,7 @@ def get_pm_scope(pm_user, on: date | None = None) -> PmScope:
         member_to_lm_ids=member_to_lm_ids,
         members_by_lm=members_by_lm,
         since=since,
+        entered_at={lm_id: entered for lm_id, _first_day, entered in pairs},
     )
 
 

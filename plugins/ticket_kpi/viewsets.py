@@ -8,7 +8,6 @@ Endpoints:
 - Reports: /api/ticket_kpi/reports/ (yearly export)
 """
 
-import csv
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -38,7 +37,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 
 from core.mixins.permissions import HrOnlyBlockedMixin, PluginPermissionMixin, has_team_leader_role
-from core.utils.csv_safe import csv_safe
+from core.utils.csv_safe import csv_response
 from core.utils.timezone_local import business_today, business_tz
 from .import_months import prepare_upload_import
 
@@ -1838,19 +1837,14 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                     return err
             owners = [target]
 
-        response = HttpResponse(content_type='text/csv; charset=utf-8')
-        response['Content-Disposition'] = 'attachment; filename="tickets.csv"'
-        response.write('\ufeff')
-        writer = csv.writer(response)
-        writer.writerow(('name', *TICKET_EXPORT_COLUMNS))
+        rows = []
         for owner in owners:
             qs, err = _filter_tickets(request, active_tickets(owner, **time_filter))
             if err:
                 return err
-            name = csv_safe(owner.get_full_name() or owner.username)
-            for row in qs.values_list(*TICKET_EXPORT_COLUMNS).iterator():
-                writer.writerow((name, *(csv_safe(value) for value in row)))
-        return response
+            name = owner.get_full_name() or owner.username
+            rows.extend((name, *row) for row in qs.values_list(*TICKET_EXPORT_COLUMNS).iterator())
+        return csv_response('tickets.csv', ('name', *TICKET_EXPORT_COLUMNS), rows, stream=False)
 
 
 def _fields_populated(kpi):
@@ -2353,7 +2347,6 @@ class TicketKPIReportViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets
     @action(detail=False, methods=['get'])
     def export_excel(self, request):
         """Generate and download yearly Excel report."""
-        from django.http import HttpResponse
         from openpyxl import Workbook
         from core.utils.csv_safe import xlsx_safe_row
 
@@ -2411,7 +2404,6 @@ class TicketKPIReportViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets
     @action(detail=False, methods=['get'])
     def export_csv(self, request):
         """Generate and download yearly CSV report."""
-        from django.http import HttpResponse
 
         year, team_id, error = self._parse_report_params(request)
         if error:
@@ -2422,23 +2414,19 @@ class TicketKPIReportViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets
 
         data = compute_yearly_summary(year, user_ids=user_ids)
 
-        response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = f'attachment; filename="ticket_kpi_report_{year}.csv"'
-
-        writer = csv.writer(response)
-        writer.writerow(['Year', 'User', 'Name', 'Total Tickets', 'Avg Resolution (h)', 'SLA Compliance (%)'])
-
-        for u in data['per_user_summary']:
-            writer.writerow([csv_safe(v) for v in (
+        header = ['Year', 'User', 'Name', 'Total Tickets', 'Avg Resolution (h)', 'SLA Compliance (%)']
+        rows = (
+            (
                 year,
                 u['username'],
                 u['name'],
                 u['total_tickets'],
                 u.get('avg_resolution_hours', ''),
                 u.get('sla_compliance_pct', ''),
-            )])
-
-        return response
+            )
+            for u in data['per_user_summary']
+        )
+        return csv_response(f'ticket_kpi_report_{year}.csv', header, rows, stream=False)
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAdminUser])
     def purge_media(self, request):

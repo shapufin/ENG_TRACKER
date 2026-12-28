@@ -4,7 +4,7 @@ import type { PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
 import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
 import type { AbsentPerson } from "./pmAvailability";
 
-const LM_LINK = "text-foreground hover:text-primary font-medium hover:underline";
+const LM_LINK = "text-sm text-foreground hover:text-primary font-medium hover:underline";
 
 /** The way into a person with leave: a Line Manager's page, or an employee's drawer. */
 export function PmLeaveRowPerson({

@@ -1,6 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { exportErrorMessage } from "@/lib/download";
 import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -258,8 +259,10 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
         `pm-ot-standby-${name}-${member.user_id}-${monthKey}${fileSuffix}.xlsx`,
         workbook
       );
-    } catch {
-      toast.error("Could not export the employee workbook. Please retry.");
+    } catch (error) {
+      toast.error(
+        exportErrorMessage(error, "Could not export the employee workbook. Please retry.")
+      );
     }
   };
   const exportWorkbook = async () => {
@@ -274,8 +277,10 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
         `pm-ot-standby-manager-${managerId}-${monthKey}${fileSuffix}.xlsx`,
         workbook
       );
-    } catch {
-      toast.error("Could not export the team hours workbook. Please retry.");
+    } catch (error) {
+      toast.error(
+        exportErrorMessage(error, "Could not export the team hours workbook. Please retry.")
+      );
     } finally {
       setIsWorkbookExporting(false);
     }

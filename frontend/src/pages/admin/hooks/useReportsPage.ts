@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useReportManagement } from "@/hooks/useReportManagement";
 import { reportService } from "@/services/reportService";
+import { downloadBlobResponse } from "@/lib/download";
 import { handleApiError } from "@/lib/error-handler";
 import { useValidWorkspaceIds } from "@/hooks/useValidWorkspaceIds";
 
@@ -63,12 +64,10 @@ export const useReportsPage = () => {
         workspace_ids: workspaceParam,
         team_ids: selectedTeam === "all" ? undefined : selectedTeam,
       });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `report_${typeOverride || activeTab}_${start || "all"}_${end || "all"}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlobResponse(
+        blob,
+        `report_${typeOverride || activeTab}_${start || "all"}_${end || "all"}.xlsx`
+      );
     } catch (err) {
       handleApiError(err);
     }

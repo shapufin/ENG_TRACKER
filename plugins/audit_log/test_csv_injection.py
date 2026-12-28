@@ -17,3 +17,4 @@ class AuditLogExportFormulaInjectionTests(TestCase):
         response = AuditLogViewSet.as_view({'get': 'export'})(request)
         self.assertEqual(response.status_code, 200)
         assert_csv_neutralised(self, response.content)
+        self.assertTrue(response.content.startswith(b'\xef\xbb\xbf'), 'Excel needs the UTF-8 mark to read ë and ç')

@@ -77,7 +77,7 @@ const YearPackForm: React.FC<YearPackDialogProps> = ({ memberId }) => {
       );
     } catch (downloadError) {
       setError(true);
-      setMessage(await yearPackErrorMessage(downloadError));
+      setMessage(yearPackErrorMessage(downloadError));
       requestAnimationFrame(() => announcement.current?.focus());
     } finally {
       setIsDownloading(false);

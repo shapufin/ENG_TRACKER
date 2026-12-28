@@ -77,7 +77,7 @@ describe("PmMeetingsPage", () => {
     await waitFor(() => expect(within(strip).getByText("8")).toBeInTheDocument());
     expect(await screen.findByText("Arben Krasniqi")).toBeInTheDocument();
     expect(screen.getByText("W4")).toBeInTheDocument();
-    expect(screen.getByText("1 escalated")).toBeInTheDocument();
+    expect(screen.getByText("1 flagged")).toBeInTheDocument();
     expect(pmScorecardService.getRecords).toHaveBeenCalledWith(
       expect.objectContaining({ type: "meeting" })
     );

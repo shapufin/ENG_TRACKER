@@ -36,7 +36,7 @@ class MeetingType:
     detail_model: type
     detail_relation: str
     details: tuple[DetailField, ...]
-    # Who may be given the minutes by hand.
+    # Who else may be given the minutes: a 1-on-1 by hand, a squad meeting by its Share.
     hand_share_roles: tuple[str, ...]
     has_attendance: bool
     has_private_notes: bool

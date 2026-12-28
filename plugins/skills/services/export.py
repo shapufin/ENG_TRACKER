@@ -7,25 +7,17 @@ Two shapes, both reachable:
   skill, grouped under a category band row, levels written as their display
   names. Matches the spreadsheet the business already keeps by hand.
 """
-import csv
 import io
 
 from django.contrib.auth.models import User
 from django.db.models import Q
-from django.http import HttpResponse, StreamingHttpResponse
+from django.http import HttpResponse
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from core.utils.csv_safe import csv_safe, xlsx_safe_row
+from core.utils.csv_safe import csv_response, xlsx_safe_row
 from plugins.skills.models import SkillLevelLabels, UserSkill, Skill
-
-
-class Echo:
-    """An object that implements just the write method of the file-like
-    interface. Used to stream CSV rows without buffering the whole file."""
-    def write(self, value):
-        return value
 
 
 def export_matrix_csv(visible_ids, category_code=None, search=None, *, notes_visible_user_ids=None):
@@ -64,7 +56,7 @@ def export_matrix_csv(visible_ids, category_code=None, search=None, *, notes_vis
         'user__username', 'skill__category__name', 'skill__name'
     )
 
-    rows = [['Username', 'Skill', 'Category', 'Level', 'Notes']]
+    rows = []
     for r in ratings:
         rows.append([
             r.user.username,
@@ -74,14 +66,7 @@ def export_matrix_csv(visible_ids, category_code=None, search=None, *, notes_vis
             r.notes if notes_visible_user_ids is None or r.user_id in notes_visible_user_ids else '',
         ])
 
-    pseudo_buffer = Echo()
-    writer = csv.writer(pseudo_buffer)
-    response = StreamingHttpResponse(
-        (writer.writerow([csv_safe(v) for v in row]) for row in rows),
-        content_type="text/csv",
-    )
-    response['Content-Disposition'] = 'attachment; filename="skills_matrix.csv"'
-    return response
+    return csv_response('skills_matrix.csv', ['Username', 'Skill', 'Category', 'Level', 'Notes'], rows)
 
 
 XLSX_CONTENT_TYPE = (
@@ -219,7 +204,7 @@ def export_matrix_xlsx(visible_ids, category_code=None, search=None):
     lists.append(['Proficiency'])
     lists['A1'].font = Font(bold=True)
     for level in range(1, 6):
-        lists.append([level_names[level]])
+        lists.append(xlsx_safe_row([level_names[level]]))
     lists.column_dimensions['A'].width = 18
 
     buffer = io.BytesIO()

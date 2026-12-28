@@ -1,11 +1,12 @@
 import React, { useId, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { meetingReadersKey, useMeetingReaders } from "../../hooks/useMeetingReaders";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { Meeting, MeetingReaders, MeetingShareRole } from "../../types/tlScorecard";
 import { meetingType } from "../meetings/meetingTypes";
@@ -15,9 +16,17 @@ const SHARE_ROLES: { role: MeetingShareRole; label: string }[] = [
   { role: "project_manager", label: "Project Manager" },
 ];
 
+const squadStatus = ({ project_manager: reader }: MeetingReaders) => {
+  if (!reader) return "No Project Manager paired.";
+  return reader.shared_at
+    ? `Shared with ${reader.name}.`
+    : `${reader.name} cannot read these minutes.`;
+};
+
 /**
- * The organizer's controls for who besides the employee or the squad reads the minutes. A
- * share is one click; stopping is confirmed, because copies already taken stay out.
+ * Who besides the employee or the squad reads the minutes. A 1-on-1 is given to the Project
+ * Manager here: a share is one click; stopping is confirmed, because copies already taken stay
+ * out. Squad minutes reach them with the one Share, so here it says whether they did and can only stop it.
  */
 export const MeetingSharing: React.FC<{
   meeting: Pick<Meeting, "id" | "meeting_type" | "shared_at" | "pm_note">;
@@ -29,21 +38,15 @@ export const MeetingSharing: React.FC<{
   const idPrefix = useId();
   const [stopping, setStopping] = useState<{ role: MeetingShareRole; name: string } | null>(null);
   const focusAfterRef = useDialogFocus(stopping !== null);
-  const queryKey = ["tl-scorecard", "meeting-readers", meeting.id];
-  const readers = useQuery({
-    queryKey,
-    queryFn: async () => (await tlScorecardService.getMeetingReaders(meeting.id)).data,
-    // The section shows the failure and a retry itself.
-    meta: { silentError: true },
-    retry: false,
-  });
+  const queryKey = meetingReadersKey(meeting.id);
+  const readers = useMeetingReaders(meeting.id);
   const update = (data: MeetingReaders) => queryClient.setQueryData(queryKey, data);
   const share = useMutation({
     mutationFn: async ({ role, id }: { role: MeetingShareRole; id: number }) =>
       (await tlScorecardService.shareMeetingWith(meeting.id, role, id)).data,
     onSuccess: (data) => {
       update(data);
-      toast.success(heldWith === "squad" ? "Squad minutes shared" : "1-on-1 shared");
+      toast.success("1-on-1 shared");
     },
     // The pairing or the minutes may have changed under us.
     onError: () => queryClient.invalidateQueries({ queryKey }),
@@ -61,6 +64,17 @@ export const MeetingSharing: React.FC<{
     onError: () => queryClient.invalidateQueries({ queryKey }),
     meta: { silentError: true },
   });
+
+  const askToStop = (
+    event: React.MouseEvent<HTMLButtonElement>,
+    role: MeetingShareRole,
+    name: string
+  ) => {
+    focusAfterRef.current = event.currentTarget;
+    stop.reset();
+    setStopping({ role, name });
+  };
+  const pm = readers.data?.project_manager;
 
   return (
     <section
@@ -91,6 +105,22 @@ export const MeetingSharing: React.FC<{
             <Button type="button" variant="outline" size="sm" onClick={() => readers.refetch()}>
               Try again
             </Button>
+          </div>
+        )}
+        {readers.data && heldWith === "squad" && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm break-words">{squadStatus(readers.data)}</p>
+            {pm?.shared_at && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="-ml-3 min-h-11 sm:min-h-9"
+                onClick={(event) => askToStop(event, "project_manager", pm.name)}
+              >
+                Stop sharing with {pm.name}
+              </Button>
+            )}
           </div>
         )}
         {readers.data &&
@@ -135,11 +165,9 @@ export const MeetingSharing: React.FC<{
                     size="sm"
                     className="min-h-11 sm:min-h-9"
                     aria-label={`Stop sharing with ${label}`}
-                    onClick={(event) => {
-                      focusAfterRef.current = event.currentTarget;
-                      stop.reset();
-                      setStopping({ role, name: reader?.shared_at ? reader.name : label });
-                    }}
+                    onClick={(event) =>
+                      askToStop(event, role, reader?.shared_at ? reader.name : label)
+                    }
                   >
                     Stop sharing
                   </Button>

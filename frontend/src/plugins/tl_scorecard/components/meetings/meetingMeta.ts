@@ -53,8 +53,8 @@ const FREQUENCIES: Options<MeetingFrequency> = [
   { value: "monthly", label: "Monthly" },
 ];
 export const TOPICS: Options<TopicType> = [
-  { value: "knowledge", label: "A · Knowledge sharing" },
-  { value: "improvement", label: "B · Improvement" },
+  { value: "knowledge", label: "Knowledge sharing" },
+  { value: "improvement", label: "Improvement" },
 ];
 /** General on purpose: the squad reads them, so never which kind of leave. */
 export const ABSENCE_REASONS: Options<AbsenceReason> = [
@@ -99,12 +99,12 @@ const DETAIL_LABELS: Record<string, string> = {
   pulse_autonomy: "Autonomy",
   pulse_motivation: "Motivation",
   standby_load: "Standby and overtime load",
-  topic_type: "Topic",
+  topic_type: "Format",
   topic_title: "Topic and presenter",
-  team_pulse: "Team pulse",
-  next_topic_type: "Next topic type",
-  next_presenter: "Next presenter",
-  next_topic: "Next topic",
+  team_pulse: "How is the team feeling today?",
+  next_topic_type: "Next squad meeting: format",
+  next_presenter: "Next squad meeting: presenter",
+  next_topic: "Next squad meeting: topic",
 };
 
 /** The name of an autosave field ("sections.workload") as the page shows it. */

@@ -1,4 +1,5 @@
-import { formatDateDDMMYYYY } from "./date-format-utils";
+import { currentBusinessDateISO } from "./date-format-utils";
+import { downloadCsv } from "./download";
 import type { LeaveRequest } from "@/types";
 import { csvCell } from "./csvSafe";
 
@@ -48,17 +49,5 @@ export const buildLeaveRequestsCsv = (requests: LeaveRequest[]): string => {
 export const exportLeaveRequestsToCSV = (requests: LeaveRequest[]) => {
   if (!requests.length) return;
 
-  const csvContent = buildLeaveRequestsCsv(requests);
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute(
-    "download",
-    `leave_requests_${formatDateDDMMYYYY(new Date().toISOString())}.csv`
-  );
-  link.style.visibility = "hidden";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  downloadCsv(`leave_requests_${currentBusinessDateISO()}.csv`, buildLeaveRequestsCsv(requests));
 };

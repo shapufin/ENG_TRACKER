@@ -34,6 +34,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { SearchField } from "@/components/ui/SearchField";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { extractApiErrorMessage } from "@/lib/apiFormError";
+import { downloadBlobResponse, exportErrorMessage } from "@/lib/download";
 import { staggerContainer, staggerItem } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { onboardingService } from "../services/onboardingService";
@@ -435,14 +436,9 @@ export const FolderBrowser: React.FC<FolderBrowserProps> = ({
   const handleDownload = async (doc: { id: number; name: string }) => {
     try {
       const blob = await onboardingService.downloadDocument(doc.id);
-      const url = URL.createObjectURL(blob);
-      const link = window.document.createElement("a");
-      link.href = url;
-      link.download = doc.name;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      toast.error("Could not download file.");
+      downloadBlobResponse(blob, doc.name);
+    } catch (error) {
+      toast.error(exportErrorMessage(error, "Could not download file."));
     }
   };
 
@@ -461,7 +457,9 @@ export const FolderBrowser: React.FC<FolderBrowserProps> = ({
   // opened, no console error). Opening a blank tab first and redirecting it
   // once the blob resolves keeps it inside the gesture.
   const handlePreview = async (doc: { id: number; name: string }) => {
-    const previewTab = window.open("", "_blank", "noopener");
+    // Not "noopener": with it the browser returns no window to redirect.
+    const previewTab = window.open("", "_blank");
+    if (previewTab) previewTab.opener = null;
     try {
       const blob = await onboardingService.downloadDocument(doc.id);
       const pdfBlob =

@@ -41,12 +41,14 @@ describe("meetingShareCopy", () => {
     ).toBe("Read by Marco and your HR partner.");
   });
 
-  it("never names the PM for a squad meeting", () => {
-    expect(meetingShareCopy(meeting({ meeting_type: "team_meeting" }), "Pia Manager")).toEqual({
-      fieldLabel: "Summary for the squad",
-      helper:
-        "Read by your members of this squad and your HR partner, not by your Project Manager.",
-    });
+  it("names the PM for a squad meeting, which reaches them with the squad", () => {
+    const helper = (pmName: string | null | undefined) =>
+      meetingShareCopy(meeting({ meeting_type: "team_meeting" }), pmName).helper;
+    expect(helper("Pia Manager")).toBe(
+      "Read by your members of this squad, your HR partner and your Project Manager, Pia Manager."
+    );
+    expect(helper(null)).toBe("Read by your members of this squad and your HR partner.");
+    expect(helper(undefined)).toContain("your Project Manager, if you have one");
   });
 
   it("still names a possible Project Manager while the pairing is unknown", () => {

@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { exportData } from "@/utils/exportUtils";
-import { downloadBlobResponse } from "@/lib/download";
+import { downloadBlobResponse, exportErrorMessage } from "@/lib/download";
 import { exportService } from "@/services/exportService";
 
 /** The `hours_log.report` params: the page's current range and filters, scoped again by the server. */
@@ -51,9 +51,12 @@ export const HoursLogExportButtons = <T extends object>({
     try {
       setIsExporting(true);
       await onExportCsv();
-    } catch {
+    } catch (error) {
       toast.error("Export failed", {
-        description: "Could not fetch all records for export. Please try again.",
+        description: exportErrorMessage(
+          error,
+          "Could not fetch all records for export. Please try again."
+        ),
       });
     } finally {
       setIsExporting(false);
@@ -85,9 +88,12 @@ export const HoursLogExportButtons = <T extends object>({
       setIsExporting(true);
       const rows = onFetchAll ? await onFetchAll() : logs;
       exportData(rows, filename, "json");
-    } catch {
+    } catch (error) {
       toast.error("Export failed", {
-        description: "Could not fetch all records for export. Please try again.",
+        description: exportErrorMessage(
+          error,
+          "Could not fetch all records for export. Please try again."
+        ),
       });
     } finally {
       setIsExporting(false);

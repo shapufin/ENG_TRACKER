@@ -119,23 +119,16 @@ class AuditLogViewSet(PluginPermissionMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['get'])
     def export(self, request):
         """Export audit logs as CSV."""
-        import csv
-        from django.http import HttpResponse
-        from core.utils.csv_safe import csv_safe
+        from core.utils.csv_safe import csv_response
 
         queryset = self.get_queryset()
         
-        response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="audit_logs.csv"'
-        
-        writer = csv.writer(response)
-        writer.writerow([
+        header = [
             'User', 'Action', 'Description', 'Object Type', 'Object ID',
             'IP Address', 'Status', 'Timestamp'
-        ])
-        
-        for log in queryset:
-            writer.writerow([csv_safe(v) for v in (
+        ]
+        rows = (
+            (
                 log.user.username if log.user else 'Unknown',
                 log.get_action_display(),
                 log.description,
@@ -144,9 +137,10 @@ class AuditLogViewSet(PluginPermissionMixin, viewsets.ReadOnlyModelViewSet):
                 log.ip_address or '',
                 log.get_status_display(),
                 log.timestamp.isoformat(),
-            )])
-        
-        return response
+            )
+            for log in queryset
+        )
+        return csv_response('audit_logs.csv', header, rows, stream=False)
 
 
 class AuditLogFilterViewSet(PluginPermissionMixin, viewsets.ModelViewSet):

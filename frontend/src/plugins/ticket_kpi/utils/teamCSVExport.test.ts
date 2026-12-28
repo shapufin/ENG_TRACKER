@@ -17,7 +17,8 @@ describe("downloadTeamCSV", () => {
     const removeChild = vi.fn();
     vi.spyOn(document, "createElement").mockReturnValue({
       click,
-      download: "",
+      setAttribute: vi.fn(),
+      remove: vi.fn(),
     } as unknown as HTMLAnchorElement);
     vi.spyOn(document.body, "appendChild").mockImplementation(appendChild as any);
     vi.spyOn(document.body, "removeChild").mockImplementation(removeChild as any);
@@ -48,7 +49,8 @@ describe("downloadTeamCSV", () => {
     vi.spyOn(window.URL, "revokeObjectURL").mockImplementation(() => {});
     vi.spyOn(document, "createElement").mockReturnValue({
       click: vi.fn(),
-      download: "",
+      setAttribute: vi.fn(),
+      remove: vi.fn(),
     } as unknown as HTMLAnchorElement);
     vi.spyOn(document.body, "appendChild").mockImplementation(vi.fn() as any);
 
@@ -72,7 +74,8 @@ describe("downloadTeamCSV", () => {
     const click = vi.fn();
     vi.spyOn(document, "createElement").mockReturnValue({
       click,
-      download: "",
+      setAttribute: vi.fn(),
+      remove: vi.fn(),
     } as unknown as HTMLAnchorElement);
     vi.spyOn(document.body, "appendChild").mockReturnValue(undefined as any);
     vi.spyOn(document.body, "removeChild").mockReturnValue(undefined as any);

@@ -38,6 +38,15 @@ class StartOptionsSerializer(serializers.Serializer):
         child=serializers.DateField(), help_text='First days; a meeting entered there can never be deleted.')
 
 
+class UnfinishedQuerySerializer(serializers.Serializer):
+    on = serializers.DateField(required=False, help_text='Date of the meeting; today when left out.')
+
+
+class UnfinishedCountsSerializer(serializers.Serializer):
+    people = serializers.DictField(child=serializers.IntegerField(), help_text='Per employee id; nobody with none.')
+    squad = serializers.IntegerField()
+
+
 class OneOnOneDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = OneOnOneDetail
@@ -239,6 +248,10 @@ class StaleActionItemSerializer(serializers.Serializer):
 
 class ShareMeetingSerializer(serializers.Serializer):
     revision = serializers.IntegerField(min_value=0)
+    expected_reader_id = serializers.IntegerField(
+        required=False, allow_null=True,
+        help_text='Squad minutes: the Project Manager named in the confirmation, null when none was. '
+                  'Required while one is paired.')
 
 
 class SharedMinutesSerializer(serializers.Serializer):

@@ -233,7 +233,8 @@ class MeetingNoteTests(TestCase):
         self._meeting('tl_sync', counterparty=self.manager, summary_open_to_participants=False)
         self.assertEqual(self._api(self.member).get(MY_RECORDS).data['team_meetings'], [])
         self.assertEqual(self._api(self.manager).get(MY_RECORDS).data['manager_syncs'], [])
-        self._api(self.lm).post(f'{MEETINGS}{squad.id}/share/', {'summary': 'Shared again'}, format='json')
+        self._api(self.lm).post(f'{MEETINGS}{squad.id}/share/', {
+            'summary': 'Shared again', 'expected_reader_id': self.pm.pk}, format='json')
         shared = self._api(self.member).get(MY_RECORDS).data['team_meetings']
         self.assertEqual([m['summary'] for m in shared], ['Shared again'])
 

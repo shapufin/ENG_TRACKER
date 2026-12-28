@@ -122,9 +122,9 @@ for (const scheme of ["light", "dark"] as const) {
         for (let el = document.querySelector("h1")!.parentElement; el; el = el.parentElement)
           el.scrollTop = 0;
       });
-    /** "Close action 3" for the box "Action 3": the number survives a new row after it. */
+    /** "Mark done: task 3" for the box "Task 3": the number survives a new row after it. */
     const closeName = async (box: Locator) =>
-      `Close ${((await box.getAttribute("aria-label")) ?? "").toLowerCase()}`;
+      `Mark done: ${((await box.getAttribute("aria-label")) ?? "").toLowerCase()}`;
     /** It stays on the screen, so on a phone it may not take the page away. */
     const shortHeader = async (page: Page) => {
       const box = await page
@@ -176,19 +176,19 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(workload).toHaveValue(`${mark} first point\nsecond point`);
       await saved(page);
 
-      const add = page.getByRole("textbox", { name: "New action" });
+      const add = page.getByRole("textbox", { name: "New task" });
       await add.fill(`${mark} call the client`);
       await add.press("Enter");
-      const last = page.getByRole("textbox", { name: /^Action \d+$/ }).last();
+      const last = page.getByRole("textbox", { name: /^Task \d+$/ }).last();
       await expect(last).toHaveValue(`${mark} call the client`);
       const row = page.locator("li").filter({
         has: page.getByRole("button", { name: await closeName(last), exact: true }),
       });
-      await row.getByRole("button", { name: "Escalate to PM" }).click();
-      await expect(row.getByRole("button", { pressed: true, name: /Escalate/ })).toBeVisible();
+      await row.getByRole("button", { name: "Flag for PM" }).click();
+      await expect(row.getByRole("button", { pressed: true, name: "Flag for PM" })).toBeVisible();
       await row.getByRole("combobox").click();
       await page.getByRole("option").nth(1).click();
-      await row.getByRole("button", { name: "Ongoing" }).click();
+      await row.getByRole("button", { name: "In progress" }).click();
 
       const secret = page.getByRole("textbox", { name: "Key signals" });
       await secret.fill(`${mark} SECRET`);
@@ -222,7 +222,7 @@ for (const scheme of ["light", "dark"] as const) {
         .locator("li:has(time)")
         .filter({ hasText: `${mark} first point` });
       await expect(minutes).toContainText(/Workload pulse\s*4\/5 \(5 = too much\)/);
-      await expect(minutes).not.toContainText(/idle|allocation|For PM|SECRET/i);
+      await expect(minutes).not.toContainText(/idle|allocation|Flagged for|SECRET/i);
       await minutes.scrollIntoViewIfNeeded();
       await employee.look("employee-minutes");
 
@@ -245,7 +245,7 @@ for (const scheme of ["light", "dark"] as const) {
       // The PM reads what the employee does not: the allocation and what is escalated.
       const read = pm.page.getByRole("dialog");
       await expect(read).toContainText(/Allocation\s*IDLE risk/);
-      await expect(read).toContainText("For PM");
+      await expect(read).toContainText("Flagged for you");
       await expect(read).not.toContainText("SECRET");
       await pm.look("pm-records");
       // The same meeting on the PM's own Meetings page.
@@ -255,7 +255,7 @@ for (const scheme of ["light", "dark"] as const) {
       const inspect = pm.page.getByText("Inspect", { exact: true }).locator("visible=true");
       await expect(inspect).toHaveCount(1);
       await inspect.click();
-      await expect(pm.page.getByRole("dialog")).toContainText("For PM");
+      await expect(pm.page.getByRole("dialog")).toContainText("Flagged for you");
       await pm.page.keyboard.press("Escape");
       await expect(pm.page.getByRole("dialog")).toHaveCount(0);
       await pm.look("pm-meetings");
@@ -292,7 +292,7 @@ for (const scheme of ["light", "dark"] as const) {
       for (const { context } of [lm, employee, pm]) await context.close();
     });
 
-    test("squad: attendance, topics, note, minutes for the PM by hand", async ({
+    test("squad: attendance, topics, note, one Share for the squad, the HBPR and the PM", async ({
       browser,
     }, info) => {
       const mark = `S${Date.now()}`;
@@ -321,23 +321,32 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(people.getByRole("button", { name: /\(HBPR\): present/ })).toBeVisible();
 
       await page.getByRole("textbox", { name: /^Priorities/ }).fill(`${mark} migration`);
-      const topics = page.getByRole("group", { name: "Topic", exact: true });
+      const topics = page.getByRole("group", { name: "Format" }).first();
       const summary = page.getByRole("textbox", { name: "Rotating Topic" });
       if (await topics.locator("[aria-pressed=true]").count())
         await topics.locator("[aria-pressed=true]").click();
-      await topics.getByRole("button", { name: /^A/ }).click();
+      await topics.getByRole("button", { name: "Knowledge sharing" }).click();
       await summary.fill("Lesson A");
-      await topics.getByRole("button", { name: /^B/ }).click();
+      await topics.getByRole("button", { name: "Improvement" }).click();
       await expect(summary).toHaveValue("");
       await summary.fill("Runbook B");
-      await topics.getByRole("button", { name: /^A/ }).click();
+      await topics.getByRole("button", { name: "Knowledge sharing" }).click();
       await expect(summary).toHaveValue("Lesson A");
       await page
-        .getByRole("group", { name: "Next topic type" })
-        .getByRole("button", { name: /^B/ })
+        .getByRole("region", { name: "Next squad meeting (optional)" })
+        .getByRole("group", { name: "Format" })
+        .getByRole("button", { name: "Improvement" })
         .click();
-      await page.getByRole("textbox", { name: "Next presenter" }).fill("Ana");
-      await page.getByRole("textbox", { name: "Next topic", exact: true }).fill("Backups");
+      await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Backups");
+      // On a meeting that carried a presenter the box is already open.
+      const presenter = page.getByRole("textbox", { name: "Presenter (optional)" });
+      if (!(await presenter.isVisible())) {
+        await page.getByRole("button", { name: "Add presenter" }).click();
+        await expect(presenter).toBeFocused();
+      }
+      await presenter.fill("Ana");
+      const mood = page.getByRole("group", { name: /^How is the team feeling today/ });
+      await mood.getByRole("button", { name: "4" }).click();
       const note = page.getByRole("textbox", { name: "Note for your Project Manager" });
       await note.fill(`${mark} note`);
       await saved(page);
@@ -360,15 +369,13 @@ for (const scheme of ["light", "dark"] as const) {
       await expect.poll(async () => (await pmRows())[0]?.pm_note).toBe(`${mark} note`);
       expect((await pmRows())[0].shared_summary).toBeNull();
 
-      await expect(page.getByRole("button", { name: "Share with Project Manager" })).toBeDisabled();
-      await page.getByRole("button", { name: "Share with squad" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Share with squad" }).click();
+      // One Share for all three readers (ruling 2026-12-28).
+      await expect(page.getByRole("button", { name: /Project Manager$/ })).toHaveCount(0);
+      await page.getByRole("button", { name: "Share minutes" }).click();
+      await look("squad-share");
+      await page.getByRole("dialog").getByRole("button", { name: "Share minutes" }).click();
       await isShared(lm);
-      expect((await pmRows())[0].shared_summary).toBeNull();
-      await page.getByRole("button", { name: "Share with Project Manager" }).click();
-      await expect(
-        page.getByRole("button", { name: "Stop sharing with Project Manager" })
-      ).toBeVisible();
+      await expect(page.getByText("Shared with E2E ProjectManager.")).toBeVisible();
       expect((await pmRows())[0].shared_summary).toContain(`${mark} migration`);
 
       const pm = await signIn(browser, info, PM);
@@ -377,6 +384,12 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(pm.page.getByRole("dialog")).toContainText(`${mark} migration`);
       await pm.look("pm-squad-minutes");
 
+      const hbpr = await page.request.get(`${API}/meetings/?page_size=100`, {
+        headers: { Authorization: `Bearer ${await fetchApiToken(HBPR)}` },
+      });
+      const forHbpr = (await hbpr.json()).results as { shared_summary: string }[];
+      expect(forHbpr.map((row) => row.shared_summary).join()).toContain(`${mark} migration`);
+
       const employee = await signIn(browser, info, EMPLOYEE);
       await employee.page.goto("/my-records");
       await employee.page.getByRole("tab", { name: "Squad meetings" }).click();
@@ -384,8 +397,25 @@ for (const scheme of ["light", "dark"] as const) {
         .locator("li:has(time)")
         .filter({ hasText: `${mark} migration` });
       await expect(minutes).toContainText("Lesson A");
-      await expect(minutes).not.toContainText(/Runbook B|For PM|note/);
+      await expect(minutes).not.toContainText(/Runbook B|Flagged for|note/);
       await employee.look("employee-squad");
+
+      // The Project Manager's part can be stopped alone, and only an explicit share gives it back.
+      await look("squad-shared-status");
+      await page.getByRole("button", { name: "Stop sharing with E2E ProjectManager" }).click();
+      const stop = page.getByRole("dialog", { name: "Stop sharing with E2E ProjectManager?" });
+      await look("squad-stop-sharing");
+      await stop.getByRole("button", { name: "Stop sharing" }).click();
+      await expect(page.getByText("E2E ProjectManager cannot read these minutes.")).toBeVisible();
+      expect((await pmRows())[0].shared_summary).toBeNull();
+      await employee.page.reload();
+      await employee.page.getByRole("tab", { name: "Squad meetings" }).click();
+      await expect(minutes).toContainText("Lesson A");
+      await look("squad-stopped");
+      await page.getByRole("button", { name: "Share again" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Share again" }).click();
+      await expect(page.getByText("Shared with E2E ProjectManager.")).toBeVisible();
+      expect((await pmRows())[0].shared_summary).toContain(`${mark} migration`);
       for (const { errors } of [lm, employee, pm]) expect(errors).toEqual([]);
       for (const { context } of [lm, employee, pm]) await context.close();
     });
@@ -452,28 +482,28 @@ for (const scheme of ["light", "dark"] as const) {
       await page.goto(`/tl-scorecard/meetings/${id}`);
       await expect(secret).toHaveValue(`${mark} OFFLINE SECRET`);
 
-      const add = page.getByRole("textbox", { name: "New action" });
+      const add = page.getByRole("textbox", { name: "New task" });
       await add.fill("Goes with the meeting");
       await add.press("Enter");
-      const item = page.getByRole("textbox", { name: /^Action \d+$/ }).last();
+      const item = page.getByRole("textbox", { name: /^Task \d+$/ }).last();
       await expect(item).toHaveValue("Goes with the meeting");
       const close = await closeName(item);
       await page.getByRole("button", { name: close, exact: true }).click();
       await page
-        .getByRole("button", { name: close.replace("Close", "Reopen"), exact: true })
+        .getByRole("button", { name: close.replace("Mark done:", "Reopen"), exact: true })
         .click();
       await expect(item).toHaveValue("Goes with the meeting");
       await add.fill("A typing mistake");
       await add.press("Enter");
       await expect(item).toHaveValue("A typing mistake");
       await page
-        .getByRole("button", { name: /^Delete action/ })
+        .getByRole("button", { name: /^Delete task/ })
         .last()
         .click();
-      const sure = page.getByRole("dialog", { name: "Delete this action?" });
+      const sure = page.getByRole("dialog", { name: "Delete this task?" });
       await expect(sure).toContainText("A typing mistake");
       await look("delete-action");
-      await sure.getByRole("button", { name: "Delete action" }).click();
+      await sure.getByRole("button", { name: "Delete task" }).click();
       await expect(sure).toHaveCount(0);
       await expect(add).toBeFocused();
       await expect(item).toHaveValue("Goes with the meeting");
@@ -612,7 +642,7 @@ for (const scheme of ["light", "dark"] as const) {
         logout: () => account("Log out"),
       };
       const note = page.getByRole("textbox", { name: "Note for your Project Manager" });
-      const add = page.getByRole("textbox", { name: "New action" });
+      const add = page.getByRole("textbox", { name: "New task" });
       const question = page.getByRole("dialog", { name: "Leave without saving?" });
 
       // An unsent note: each exit asks, and Cancel leaves the page as it was.
@@ -669,7 +699,7 @@ for (const scheme of ["light", "dark"] as const) {
       const { id } = await enterPast(page, "1-on-1");
       const here = new RegExp(`/tl-scorecard/meetings/${id}$`);
       await page.getByRole("textbox", { name: /^Workload, Standby/ }).fill(mark);
-      const add = page.getByRole("textbox", { name: "New action" });
+      const add = page.getByRole("textbox", { name: "New task" });
       const shared: string[] = [];
       page.on("request", (request) => {
         if (request.method() === "POST" && request.url().endsWith("/share/"))
@@ -701,7 +731,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: /^Share with (?!Project|HBPR)/ }).click();
       await dialog.getByRole("button", { name: /^Share with/ }).click();
       await isShared(lm);
-      await expect(page.getByRole("textbox", { name: /^Action \d+$/ }).last()).toHaveValue(
+      await expect(page.getByRole("textbox", { name: /^Task \d+$/ }).last()).toHaveValue(
         `${mark} action`
       );
       expect(shared).toHaveLength(1);
@@ -741,7 +771,7 @@ for (const scheme of ["light", "dark"] as const) {
       const secret = page.getByRole("textbox", { name: "Key signals" });
       await secret.fill(`${mark} SECRET`);
       await secret.press("Tab");
-      const add = page.getByRole("textbox", { name: "New action" });
+      const add = page.getByRole("textbox", { name: "New task" });
       await add.fill(`${mark} call the client`);
       await add.press("Enter");
       await saved(page);
@@ -1034,39 +1064,39 @@ for (const scheme of ["light", "dark"] as const) {
           ? route.fulfill({ status: 409, json: { detail: "Close the item instead." } })
           : route.fallback()
       );
-      const add = page.getByRole("textbox", { name: "New action" });
+      const add = page.getByRole("textbox", { name: "New task" });
       await add.fill("For the keyboard");
       await add.press("Enter");
-      const item = page.getByRole("textbox", { name: /^Action \d+$/ }).last();
+      const item = page.getByRole("textbox", { name: /^Task \d+$/ }).last();
       await expect(item).toHaveValue("For the keyboard");
       const close = await closeName(item);
       await page.getByRole("button", { name: close, exact: true }).focus();
       await page.keyboard.press("Enter");
       const reopen = page.getByRole("button", {
-        name: close.replace("Close", "Reopen"),
+        name: close.replace("Mark done:", "Reopen"),
         exact: true,
       });
       await expect(reopen).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("button", { name: close, exact: true })).toBeFocused();
       const remove = page.getByRole("button", {
-        name: close.replace("Close", "Delete"),
+        name: close.replace("Mark done:", "Delete"),
         exact: true,
       });
       await remove.focus();
       await page.keyboard.press("Enter");
-      const sure = page.getByRole("dialog", { name: "Delete this action?" });
+      const sure = page.getByRole("dialog", { name: "Delete this task?" });
       await page.keyboard.press("Escape");
       await expect(sure).toHaveCount(0);
       await expect(remove).toBeFocused();
       await page.keyboard.press("Enter");
-      await sure.getByRole("button", { name: "Delete action" }).focus();
+      await sure.getByRole("button", { name: "Delete task" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("li").getByRole("alert")).toHaveText("Close the item instead.");
       await expect(remove).toBeFocused();
 
       // The other two dialogs give the keyboard back as well.
-      const shareIt = page.getByRole("button", { name: "Share with squad" });
+      const shareIt = page.getByRole("button", { name: "Share minutes" });
       await shareIt.focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("dialog")).toBeVisible();
@@ -1108,7 +1138,7 @@ for (const scheme of ["light", "dark"] as const) {
       // The two topic buttons at 400% zoom.
       const size = page.viewportSize()!;
       await page.setViewportSize({ width: 320, height: 700 });
-      const topics = page.getByRole("group", { name: "Topic", exact: true });
+      const topics = page.getByRole("group", { name: "Format" }).first();
       await topics.scrollIntoViewIfNeeded();
       expect(await topics.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       await look("topics-320");
@@ -1216,18 +1246,18 @@ for (const scheme of ["light", "dark"] as const) {
       for (const { context } of [lm, employee]) await context.close();
     });
 
-    test("an action is one row where it fits, and the pulse controls share a line", async ({
+    test("a task has its own line, its controls below, and the pulse controls share a line", async ({
       browser,
     }, info) => {
       test.skip(info.project.name.startsWith("mobile"), "a desktop layout");
       const lm = await signIn(browser, info, LM);
       const { page } = lm;
       await enterPast(page, "1-on-1");
-      await page.getByRole("textbox", { name: "New action" }).fill("Book the exam");
-      await page.getByRole("textbox", { name: "New action" }).press("Enter");
+      await page.getByRole("textbox", { name: "New task" }).fill("Book the exam");
+      await page.getByRole("textbox", { name: "New task" }).press("Enter");
       // The new one is the last; earlier meetings may have left others open.
-      const item = page.getByRole("region", { name: "Action items" }).getByRole("listitem").last();
-      const text = item.getByRole("textbox", { name: /^Action \d+$/ });
+      const item = page.getByRole("region", { name: "Tasks" }).getByRole("listitem").last();
+      const text = item.getByRole("textbox", { name: /^Task \d+$/ });
       await expect(text).toHaveValue("Book the exam");
       const date = item.getByRole("textbox", { name: "Due date" });
       await date.fill("30122026");
@@ -1240,22 +1270,17 @@ for (const scheme of ["light", "dark"] as const) {
           for (const part of parts) expect(Math.abs((await top(part)) - line)).toBeLessThan(3);
         }).toPass({ timeout: 5_000 });
       const row = [
-        item.getByRole("combobox", { name: "Owner" }),
+        item.getByRole("combobox", { name: "Who will do it?" }),
         date,
-        item.getByRole("group", { name: /^Status of action/ }),
-        item.getByRole("button", { name: /^Escalate to PM/ }),
-        item.getByRole("button", { name: /^Close action/ }),
+        item.getByRole("group", { name: /^Status of task/ }),
+        item.getByRole("button", { name: "Flag for PM" }),
+        item.getByRole("button", { name: /^Mark done/ }),
       ];
-      for (const [width, oneRow] of [
-        [1280, false], // beside the open sidebar the text would have no room
-        [1440, false],
-        [1920, true],
-      ] as const) {
+      for (const width of [1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         const pulse = page.getByRole("group", { name: /^Allocation/ });
         await near([page.getByRole("group", { name: /^Standby and/ })], pulse);
-        if (oneRow) await near(row, text);
-        else expect(await top(row[0])).toBeGreaterThan((await top(text)) + 20);
+        expect(await top(row[0])).toBeGreaterThan((await top(text)) + 20);
         // Room for a sentence, not a column of single words.
         expect((await text.boundingBox())!.width).toBeGreaterThan(300);
         // The keyboard goes the way the eye does.

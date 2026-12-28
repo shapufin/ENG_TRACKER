@@ -20,7 +20,7 @@ import { TeamPerformanceKpis, TeamSlaStandings } from "../components/TeamPerform
 import { KPITrendChart } from "../components/KPITrendChart";
 import { TicketKPITeamMemberTable, type MemberScope } from "../components/TicketKPITeamMemberTable";
 import { ticketKPIService } from "../services/ticketKPIService";
-import { downloadBlobResponse } from "@/lib/download";
+import { downloadBlobResponse, exportErrorMessage } from "@/lib/download";
 import { TicketKPITeamYearlyTab } from "../components/TicketKPITeamYearlyTab";
 import { formatMonthLabel } from "@/lib/monthOptions";
 import { downloadTeamCSV, type TeamMemberRow } from "../utils/teamCSVExport";
@@ -100,8 +100,8 @@ export const TicketKPITeamPage: React.FC = () => {
       );
       const period = isYearly ? selectedYear : selectedMonth.slice(0, 7);
       downloadBlobResponse(blob, `team_tickets_${period}.csv`);
-    } catch {
-      toast.error("Failed to export tickets.");
+    } catch (error) {
+      toast.error(exportErrorMessage(error, "Failed to export tickets."));
     } finally {
       setExporting(false);
     }

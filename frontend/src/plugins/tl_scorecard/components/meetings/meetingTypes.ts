@@ -18,7 +18,7 @@ interface MeetingTypeDefinition {
   hasPmNote: boolean;
   /** Who may be given the minutes by hand. */
   shareRoles: MeetingShareRole[];
-  /** Said above those roles: who reads the minutes without a share by hand. */
+  /** Said above who reads: who gets the minutes with the share itself. */
   readersNote: { shared: string; notShared: string } | null;
   /** `target` is the employee of a 1-on-1; a squad meeting is with all direct reports. */
   startPayload: (target: number) => StartMeetingPayload;
@@ -27,15 +27,13 @@ interface MeetingTypeDefinition {
     meeting: Pick<LiveMeeting, "attendees" | "counterparty">,
     name: string
   ) => { user: number | null; name: string }[];
-  /** On the share button, and in a sentence. */
-  shareTarget: (name: string) => string;
+  /** On the share button. */
+  shareLabel: (name: string) => string;
+  /** In a sentence. */
   readers: (name: string) => string;
-  /** Who can read the minutes at once, at the start of a sentence. */
-  audience: (name: string) => string;
-  handReaders: string;
   notIncluded: string;
-  escalateLabel: string;
-  escalationReaders: string;
+  /** Who sees the flag of a task, while a Project Manager is paired. */
+  flagHint: string;
 }
 
 const MEETING_TYPES: Record<LiveMeetingType, MeetingTypeDefinition> = {
@@ -51,14 +49,11 @@ const MEETING_TYPES: Record<LiveMeetingType, MeetingTypeDefinition> = {
     readersNote: null,
     startPayload: (counterparty) => ({ meeting_type: "one_on_one", counterparty }),
     members: ({ counterparty }, name) => [{ user: counterparty, name }],
-    shareTarget: (name) => name.split(" ")[0],
+    shareLabel: (name) => `Share with ${name.split(" ")[0]}`,
     readers: (name) => name,
-    audience: (name) => name,
-    handReaders: "Project Manager",
     notIncluded:
-      "Not included: your private notes, the allocation and what is escalated. Your Project Manager reads it only when you share it by hand.",
-    escalateLabel: "Escalate to PM",
-    escalationReaders: "Project Manager.",
+      "Not included: your private notes, the allocation and which tasks are flagged. Your Project Manager reads it only when you share it by hand.",
+    flagHint: "Your Project Manager sees the flag only if you share the minutes with them.",
   },
   team_meeting: {
     noun: "squad meeting",
@@ -68,22 +63,20 @@ const MEETING_TYPES: Record<LiveMeetingType, MeetingTypeDefinition> = {
     listPath: "/tl-scorecard?tab=evidence",
     hasPrivateNotes: false,
     hasPmNote: true,
-    shareRoles: ["project_manager"], // the HBPR reads shared squad minutes anyway
+    shareRoles: [], // the share itself reaches the HBPR and the paired Project Manager
     readersNote: {
       shared: "Your squad and its HBPR can read the minutes.",
-      notShared: "Your squad and its HBPR read the minutes once you share them with the squad.",
+      notShared:
+        "Your squad, its HBPR and your Project Manager read the minutes once you share them.",
     },
     startPayload: () => ({ meeting_type: "team_meeting" }),
     members: ({ attendees }) => attendees.filter((person) => person.role === "member"),
-    shareTarget: () => "squad",
+    shareLabel: () => "Share minutes",
     readers: () => "the squad",
-    audience: () => "Your squad and its HBPR",
-    handReaders: "Project Manager",
-    notIncluded:
-      "Not included: what is escalated and the note for your Project Manager. Your Project Manager reads the minutes only when you share them by hand.",
-    // The HBPR reads the squad's version, which never says what is escalated.
-    escalateLabel: "Escalate to PM",
-    escalationReaders: "Project Manager.",
+    notIncluded: "Only your Project Manager sees which tasks are flagged.",
+    // The HBPR reads the squad's version, which never has the flag.
+    flagHint:
+      "Only your Project Manager sees the flag in shared minutes. Everyone who reads the minutes sees the task.",
   },
 };
 

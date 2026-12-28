@@ -30,7 +30,9 @@ class ExportMatrixCsvTest(TestCase):
         chunks = list(response.streaming_content)
         raw = b"".join(
             c.encode('utf-8') if isinstance(c, str) else c for c in chunks
-        ).decode('utf-8')
+        )
+        self.assertTrue(raw.startswith(b'\xef\xbb\xbf'), 'Excel needs the UTF-8 mark to read ë and ç')
+        raw = raw.decode('utf-8-sig')
         reader = csv.reader(io.StringIO(raw))
         return list(reader)
 
@@ -257,6 +259,15 @@ class ExportMatrixXlsxTest(TestCase):
         self.assertEqual(
             values, ['Foundational', 'Developing', 'Proficient', 'Advanced', 'Mastery']
         )
+
+    def test_a_customised_label_is_safe_text_on_both_sheets(self):
+        labels = SkillLevelLabels.get_singleton()
+        labels.level_4_label = '=1+1\x0b'
+        labels.save()
+        wb = load_workbook(io.BytesIO(export_matrix_xlsx({self.alice.id}).content))
+        for sheet in ('Skill matrix', 'Lists'):
+            cells = [c for row in wb[sheet].iter_rows() for c in row if '1+1' in str(c.value)]
+            self.assertEqual([(c.data_type, c.value) for c in cells], [('s', "'=1+1")], sheet)
 
     def test_grade_column_carries_tech_and_level(self):
         tech = Tech.objects.create(name="Infrastructure", code="INFRA")

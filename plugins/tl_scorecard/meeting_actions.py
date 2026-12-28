@@ -3,7 +3,7 @@
 An item is one row however many meetings list it, and belongs to the Line Manager who
 wrote it. The caller locks the rows and checks the revision (``viewsets_live.py``).
 """
-from django.db.models import Q
+from django.db.models import Count, Q
 from rest_framework.exceptions import ValidationError
 
 from core.utils.timezone_local import business_today
@@ -25,6 +25,21 @@ def covers(meeting, employee_id, for_squad, team_id) -> bool:
     return meeting.counterparty_id is not None and employee_id == meeting.counterparty_id
 
 
+def _opened_by(day):
+    return Q(opened_in__isnull=True) | Q(opened_in__occurred_on__lte=day)
+
+
+def unfinished_counts(leader, day) -> dict:
+    """How many unfinished items a new meeting of this leader on ``day`` would list: per employee,
+    and for the squad. The same items as ``items_for``."""
+    rows = MeetingActionItem.objects.filter(_opened_by(day), leader=leader).exclude(status='closed')
+    people = rows.filter(employee__isnull=False).values('employee_id').annotate(count=Count('pk')).order_by()
+    return {
+        'people': {str(row['employee_id']): row['count'] for row in people},
+        'squad': rows.filter(for_squad=True).count(),
+    }
+
+
 def items_for(meeting):
     """What was open for the same employee or squad on this date, plus what this meeting closed.
 
@@ -38,7 +53,7 @@ def items_for(meeting):
         target = {'employee_id': meeting.counterparty_id}
     day = meeting.occurred_on
     return MeetingActionItem.objects.filter(
-        Q(opened_in__isnull=True) | Q(opened_in__occurred_on__lte=day),
+        _opened_by(day),
         ~Q(status='closed') | Q(closed_in=meeting) | Q(closed_in__occurred_on__gt=day)
         | Q(closed_in__isnull=True, closed_on__gte=day),
         leader_id=meeting.organizer_id, **target,

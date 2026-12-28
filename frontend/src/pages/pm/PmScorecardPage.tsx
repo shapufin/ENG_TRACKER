@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { exportErrorMessage } from "@/lib/download";
 import { ArrowLeft, Download, FileText, Lock, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -410,12 +411,7 @@ export function PmScorecardPage() {
       const { blob, filename } = await pmScorecardService.exportRecords(recordFilterParams);
       triggerBlobDownload(filename, blob);
     } catch (error) {
-      toast.error(
-        // Only the server's own explanation carries a cause; a bare network error is not for users.
-        error instanceof Error && error.cause
-          ? error.message
-          : "Could not export governance records. Please retry."
-      );
+      toast.error(exportErrorMessage(error, "Could not export governance records. Please retry."));
     } finally {
       setIsExporting(false);
     }

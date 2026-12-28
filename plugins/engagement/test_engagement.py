@@ -461,6 +461,12 @@ class EngagementAPITests(TestCase):
         )
         self.assertIn('attachment', resp['Content-Disposition'])
 
+    def test_workbook_name_survives_a_username_outside_latin_1(self):
+        self.leader.username = 'жана'
+        self.leader.save()
+        resp = self._call('export', self.leader, month=self.month.isoformat(), scope='month')
+        self.assertIn("filename*=utf-8''engagement_month_%D0%B6", resp['Content-Disposition'])
+
     def test_export_year_scope_returns_workbook(self):
         resp = self._call('export', self.leader, month=self.month.isoformat(), scope='year')
         self.assertEqual(resp.status_code, 200)

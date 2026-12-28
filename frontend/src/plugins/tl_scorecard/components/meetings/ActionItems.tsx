@@ -21,18 +21,20 @@ import { NEW_ITEM, type ActionItemsState } from "../../hooks/useActionItems";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import type { ActionItem, LiveMeeting } from "../../types/meetings";
 import { ErrorText, OptionalDate } from "./fields";
-import { meetingType } from "./meetingTypes";
 
 interface ActionItemsProps {
   meeting: LiveMeeting;
   state: ActionItemsState;
+  /** Who can do it: the author first. */
   owners: { id: number; name: string }[];
+  /** Who sees the flag, said once above the list. */
+  flagHint: string;
 }
 
 const NOBODY = "none";
 const STATUSES = [
-  { value: "open", label: "Open" },
-  { value: "ongoing", label: "Ongoing" },
+  { value: "open", label: "To do" },
+  { value: "ongoing", label: "In progress" },
 ] as const;
 
 interface ItemRowProps extends Pick<ActionItemsProps, "owners"> {
@@ -43,7 +45,6 @@ interface ItemRowProps extends Pick<ActionItemsProps, "owners"> {
   error?: string;
   actions: ActionItemsState["rowActions"];
   meetingId: number;
-  escalateLabel: string;
   readOnly: boolean;
   onDelete: (button: HTMLElement, id: number, text: string) => void;
 }
@@ -57,7 +58,6 @@ const ItemRow = memo(function ItemRow({
   owners,
   actions,
   meetingId,
-  escalateLabel,
   readOnly,
   onDelete,
 }: ItemRowProps) {
@@ -72,19 +72,18 @@ const ItemRow = memo(function ItemRow({
       : [...owners, { id: item.owner, name: item.owner_name ?? "Former member" }];
 
   return (
-    // One line per action when the list is wide enough for it (`@4xl`), whatever the sidebar takes.
-    <li className="flex gap-3 py-4 first:pt-0 @4xl:py-3">
+    <li className="flex gap-3 py-4 first:pt-0">
       <span
         aria-hidden="true"
         className="text-muted-foreground w-5 shrink-0 pt-2 text-right font-mono text-xs tabular-nums"
       >
         {number}
       </span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-2 gap-y-2.5">
+      <div className="min-w-0 flex-1 space-y-2.5">
         {fixed ? (
           <p
             className={cn(
-              "min-w-0 flex-1 basis-full pt-1.5 text-sm break-words whitespace-pre-wrap @4xl:basis-0",
+              "pt-1.5 text-sm break-words whitespace-pre-wrap",
               closed && "text-muted-foreground"
             )}
           >
@@ -92,32 +91,26 @@ const ItemRow = memo(function ItemRow({
           </p>
         ) : (
           <Textarea
-            aria-label={`Action ${number}`}
+            aria-label={`Task ${number}`}
             rows={1}
             value={text}
             onChange={(event) => actions.setText(item.id, event.target.value)}
             onBlur={() => void actions.saveText(item.id)}
-            className={cn(
-              "field-sizing-content min-h-9 flex-1 basis-full resize-none py-1.5 @4xl:w-auto @4xl:basis-0",
-              touchTarget
-            )}
+            className={cn("field-sizing-content min-h-9 resize-none py-1.5", touchTarget)}
           />
         )}
         {carried && (
-          <p className="text-muted-foreground flex basis-full items-center gap-1.5 text-xs @4xl:order-1">
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
             <CornerDownRight className="h-3.5 w-3.5" aria-hidden="true" />
             Carried over from {formatDateDDMMYYYY(item.opened_on)}
           </p>
         )}
-        <div className="flex min-w-0 basis-full flex-wrap items-end gap-x-3 gap-y-2.5 sm:flex-1 sm:basis-0 @4xl:flex-none @4xl:basis-auto @4xl:flex-nowrap @4xl:items-center @4xl:gap-x-2">
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-2.5">
           {!fixed && (
             <>
-              <div className="w-full min-w-0 space-y-1.5 sm:w-44 @4xl:w-28">
-                <Label
-                  htmlFor={`${id}-owner`}
-                  className="text-muted-foreground text-xs @4xl:sr-only"
-                >
-                  Owner
+              <div className="w-full min-w-0 space-y-1.5 sm:w-52">
+                <Label htmlFor={`${id}-owner`} className="text-muted-foreground text-xs">
+                  Who will do it?
                 </Label>
                 <Select
                   value={item.owner === null ? NOBODY : String(item.owner)}
@@ -129,45 +122,40 @@ const ItemRow = memo(function ItemRow({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NOBODY}>No owner</SelectItem>
+                    <SelectItem value={NOBODY}>Unassigned</SelectItem>
                     {listed.map((owner) => (
                       <SelectItem key={owner.id} value={String(owner.id)}>
-                        {owner.name}
+                        {owner.id === owners[0].id ? `You (${owner.name})` : owner.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="w-full min-w-0 sm:w-44 @4xl:w-36 @4xl:[&_input]:pr-7 @4xl:[&_input]:pl-2 @4xl:[&_input]:text-xs">
+              <div className="w-full min-w-0 sm:w-44">
                 <OptionalDate
                   id={`${id}-due`}
                   label="Due date"
-                  labelClassName="text-muted-foreground text-xs @4xl:sr-only"
+                  labelClassName="text-muted-foreground text-xs"
                   value={item.due_date}
                   onChange={(due_date) => void actions.update(item.id, { due_date })}
                 />
               </div>
               <SegmentedSwitch
-                ariaLabel={`Status of action ${number}`}
-                className="@4xl:[&>button]:px-1.5"
+                ariaLabel={`Status of task ${number}`}
                 options={STATUSES}
                 value={item.status as "open" | "ongoing"}
                 onChange={(status) => void actions.update(item.id, { status })}
               />
               <Chip
                 pressed={item.escalate}
-                title={escalateLabel}
-                className={cn(
-                  "h-[var(--control-h)] justify-center pointer-coarse:min-w-11",
-                  touchTarget
-                )}
+                className={cn("h-[var(--control-h)]", touchTarget)}
                 onClick={() => void actions.update(item.id, { escalate: !item.escalate })}
               >
                 <Flag
                   className={cn("h-3.5 w-3.5", item.escalate && "fill-current")}
                   aria-hidden="true"
                 />
-                <span className="@4xl:sr-only">{escalateLabel}</span>
+                <span>Flag for PM</span>
               </Chip>
             </>
           )}
@@ -178,65 +166,64 @@ const ItemRow = memo(function ItemRow({
                 due_date: item.due_date,
                 status: STATUSES.find(({ value }) => value === item.status)!.label,
               }).join(" · ")}
-              {item.escalate && " · Escalated"}
+              {item.escalate && " · Flagged for PM"}
             </p>
           )}
           {closed && (
             <span className="text-tone-success-text inline-flex items-center gap-1.5 text-xs font-medium">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Closed{item.closed_on ? ` ${formatDateDDMMYYYY(item.closed_on)}` : ""}
+              Done{item.closed_on ? ` ${formatDateDDMMYYYY(item.closed_on)}` : ""}
               {item.owner_name ? ` · ${item.owner_name}` : ""}
             </span>
           )}
-        </div>
-        <ErrorText className="basis-full sm:order-1">{error}</ErrorText>
-        {!readOnly && (
-          <div className="ml-auto flex items-center gap-1 self-end @4xl:self-start">
-            {/* One button with two meanings, so the keyboard stays on it. */}
-            <Button
-              type="button"
-              variant={closed ? "ghost" : "outline"}
-              size="control-sm"
-              className={touchTarget}
-              aria-label={`${closed ? "Reopen" : "Close"} action ${number}`}
-              onClick={async () => {
-                if (closed) await actions.reopen(item.id);
-                else if (await actions.saveText(item.id)) await actions.close(item.id);
-              }}
-            >
-              {closed ? (
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5 @4xl:hidden" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 @4xl:hidden" aria-hidden="true" />
-              )}
-              {closed ? "Reopen" : "Close"}
-            </Button>
-            {!closed && (
+          {!readOnly && (
+            <div className="ml-auto flex items-center gap-1">
+              {/* One button with two meanings, so the keyboard stays on it. */}
               <Button
                 type="button"
-                variant="ghost"
-                size="control-icon-sm"
-                className={touchTargetIcon}
-                aria-label={`Delete action ${number}`}
-                onClick={(event) => onDelete(event.currentTarget, item.id, text)}
+                variant={closed ? "ghost" : "outline"}
+                size="control-sm"
+                className={touchTarget}
+                aria-label={closed ? `Reopen task ${number}` : `Mark done: task ${number}`}
+                onClick={async () => {
+                  if (closed) await actions.reopen(item.id);
+                  else if (await actions.saveText(item.id)) await actions.close(item.id);
+                }}
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {closed ? (
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {closed ? "Reopen" : "Mark done"}
               </Button>
-            )}
-          </div>
-        )}
+              {!closed && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="control-icon-sm"
+                  className={touchTargetIcon}
+                  aria-label={`Delete task ${number}`}
+                  onClick={(event) => onDelete(event.currentTarget, item.id, text)}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+        <ErrorText>{error}</ErrorText>
       </div>
     </li>
   );
 });
 
-/** What somebody agreed to do. An open item comes back in the next meeting until it is closed. */
+/** What somebody agreed to do. It comes back in the next meeting until it is done. */
 export const ActionItems: React.FC<ActionItemsProps> = (props) => {
-  const { meeting, state, owners } = props;
+  const { meeting, state, owners, flagHint } = props;
   const id = useId();
   const readOnly = meeting.read_only !== null;
-  const { escalateLabel, escalationReaders } = meetingType(meeting.meeting_type);
-  const newAction = useRef<HTMLTextAreaElement>(null);
+  const newTask = useRef<HTMLTextAreaElement>(null);
   const [removing, setRemoving] = useState<{ id: number; text: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const focusAfterRef = useDialogFocus(removing !== null);
@@ -249,8 +236,8 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
   );
   const remove = async (item: number) => {
     setIsDeleting(true);
-    // The button that opened the dialog goes with the action.
-    if (await state.remove(item)) focusAfterRef.current = newAction.current;
+    // The button that opened the dialog goes with the task.
+    if (await state.remove(item)) focusAfterRef.current = newTask.current;
     setIsDeleting(false);
     setRemoving(null);
   };
@@ -260,19 +247,21 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
       <div>
         <div className="flex items-baseline justify-between gap-3">
           <h2 id={`${id}-title`} className="text-base font-semibold">
-            Action items
+            Tasks
           </h2>
           {meeting.action_items.length > 0 && (
-            <span className="text-muted-foreground text-xs tabular-nums">{open} open</span>
+            <span className="text-muted-foreground text-xs tabular-nums">{open} unfinished</span>
           )}
         </div>
         <p className="text-muted-foreground mt-0.5 text-xs">
-          Open actions come back in the next meeting. The escalation is only in the version for your{" "}
-          {escalationReaders}
+          Add what someone agreed to do. Unfinished tasks come back at the next meeting.
         </p>
+        {meeting.action_items.length > 0 && (
+          <p className="text-muted-foreground mt-0.5 text-xs">{flagHint}</p>
+        )}
       </div>
       {meeting.action_items.length > 0 && (
-        <ul className="divide-line-subtle @container divide-y">
+        <ul className="divide-line-subtle divide-y">
           {meeting.action_items.map((item, index) => (
             <ItemRow
               key={item.id}
@@ -283,7 +272,6 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
               owners={owners}
               actions={state.rowActions}
               meetingId={meeting.id}
-              escalateLabel={escalateLabel}
               readOnly={readOnly}
               onDelete={askDelete}
             />
@@ -295,11 +283,11 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
           <div className="flex items-start gap-3">
             <Plus className="text-muted-foreground mt-2.5 h-4 w-5 shrink-0" aria-hidden="true" />
             <Textarea
-              ref={newAction}
-              aria-label="New action"
+              ref={newTask}
+              aria-label="New task"
               rows={1}
               value={state.newText}
-              placeholder="Add an action and press Enter"
+              placeholder="Add a task and press Enter"
               onChange={(event) => state.setNewText(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
@@ -317,9 +305,9 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(next) => !next && !isDeleting && setRemoving(null)}
-        title="Delete this action?"
-        description="It is removed for good. To keep it on record as done, close it instead."
-        confirmLabel="Delete action"
+        title="Delete this task?"
+        description="It is removed for good. To keep it on record, mark it done instead."
+        confirmLabel="Delete task"
         variant="destructive"
         isConfirming={isDeleting}
         onConfirm={() => removing && void remove(removing.id)}

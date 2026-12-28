@@ -312,7 +312,7 @@ class MeetingActionItem(models.Model):
 
 class MeetingShare(BaseModel):
     """The Line Manager let one Project Manager or HBPR read the minutes of one 1-on-1, or the
-    Project Manager those of one squad meeting (owner rulings, 2026-12-24).
+    Project Manager those of one squad meeting (owner rulings, 2026-12-24 and 2026-12-28).
 
     Stopping sets ``stopped_at`` and keeps the row. The row alone opens nothing: who may
     read is decided in ``meeting_access.py``.

@@ -171,7 +171,7 @@ class SquadReaderTests(SquadItemBase):
         meeting = self._squad_meeting()
         url = f'{self.LIVE}{meeting.pk}/'
         self._call(self.lm, 'patch', url, {'revision': 0, 'sections': {'priorities': ['Migration']}})
-        shared = self._call(self.lm, 'post', f'{url}share/', {'revision': 1})
+        shared = self._call(self.lm, 'post', f'{url}share/', {'revision': 1, 'expected_reader_id': self.pm.pk})
         self.assertEqual(shared.status_code, 200, shared.data)
         meeting.refresh_from_db()
         return meeting
@@ -195,7 +195,9 @@ class SquadReaderTests(SquadItemBase):
         self.assertEqual({user.pk for user in squad_readers(meeting)}, self._told())
         for user in (joined, later, self.pm):
             self.assertEqual(self._records(user), [])
+        for user in (joined, later):
             self.assertIsNone(minutes_audience(user, meeting))
+        self.assertEqual(minutes_audience(self.pm, meeting), 'partner')
 
     def test_who_left_the_leader_reads_no_more(self):
         meeting = self._shared()

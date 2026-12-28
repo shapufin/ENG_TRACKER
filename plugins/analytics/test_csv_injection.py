@@ -31,5 +31,6 @@ class AnalyticsReportFormulaInjectionTests(TestCase):
         assert_xlsx_neutralised(self, content)
 
     def test_csv_report(self):
-        text = AnalyticsReportGenerator.generate_csv_report(**self.kwargs)
-        assert_csv_neutralised(self, text)
+        content = AnalyticsReportGenerator.generate_csv_report(**self.kwargs)
+        assert_csv_neutralised(self, content)
+        self.assertTrue(content.startswith(b'\xef\xbb\xbf'), 'Excel needs the UTF-8 mark to read ë and ç')

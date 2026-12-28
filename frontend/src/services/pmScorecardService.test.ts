@@ -27,35 +27,6 @@ describe("pmScorecardService.exportRecords", () => {
     });
     expect(result).toEqual({ blob, filename: "records-2026-12-21.xlsx" });
   });
-
-  it("reads a 400 blob body and surfaces the server message", async () => {
-    const body = new Blob([
-      JSON.stringify({
-        detail: "More than 20,000 records match. Narrow the filters and export again.",
-      }),
-    ]);
-    vi.mocked(api.get).mockRejectedValue({ response: { status: 400, data: body } });
-
-    await expect(pmScorecardService.exportRecords({})).rejects.toThrow(
-      "More than 20,000 records match. Narrow the filters and export again."
-    );
-  });
-
-  it("joins a list detail into one message", async () => {
-    const body = new Blob([JSON.stringify({ detail: ["First problem.", "Second problem."] })]);
-    vi.mocked(api.get).mockRejectedValue({ response: { status: 400, data: body } });
-
-    await expect(pmScorecardService.exportRecords({})).rejects.toThrow(
-      "First problem. Second problem."
-    );
-  });
-
-  it("rethrows an error whose body is not a readable blob", async () => {
-    const error = { response: { status: 500, data: { detail: "server" } } };
-    vi.mocked(api.get).mockRejectedValue(error);
-
-    await expect(pmScorecardService.exportRecords({})).rejects.toBe(error);
-  });
 });
 
 describe("buildScorecardOverviewCsv", () => {

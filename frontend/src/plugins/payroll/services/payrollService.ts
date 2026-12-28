@@ -385,7 +385,13 @@ export const payrollService = {
     const response = await api.get(`${BASE}/runs/${id}/export_excel/`, {
       responseType: "blob",
     });
-    downloadBlobResponse(response.data, `payroll_run_${id}.xlsx`);
+    downloadBlobResponse(
+      response.data,
+      parseFilenameFromDisposition(
+        response.headers["content-disposition"],
+        `payroll_run_${id}.xlsx`
+      )
+    );
   },
 
   // A run of more than 50 payslips renders in parts that only the server can merge, so the whole-run
@@ -396,7 +402,13 @@ export const payrollService = {
         responseType: "blob",
         timeout: 120_000,
       });
-      downloadBlobResponse(response.data, `payroll_run_${id}.pdf`);
+      downloadBlobResponse(
+        response.data,
+        parseFilenameFromDisposition(
+          response.headers["content-disposition"],
+          `payroll_run_${id}.pdf`
+        )
+      );
     } catch (error) {
       throw mapPdfServiceError(error);
     }

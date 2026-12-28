@@ -12,7 +12,10 @@ vi.mock("sonner", () => ({
 
 const h = vi.hoisted(() => ({ renderPdf: vi.fn(), download: vi.fn() }));
 vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: h.renderPdf } }));
-vi.mock("@/lib/download", () => ({ downloadBlobResponse: h.download }));
+vi.mock("@/lib/download", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/download")>()),
+  downloadBlobResponse: h.download,
+}));
 
 import { exportData } from "@/utils/exportUtils";
 

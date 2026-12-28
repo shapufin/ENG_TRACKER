@@ -479,12 +479,21 @@ describe("RecordDetailDialog: sharing a 1-on-1", () => {
     expect(await screen.findByText("Pia Manager cannot read it yet.")).toBeInTheDocument();
   });
 
-  it("offers PM sharing for an organizer’s legacy squad meeting", async () => {
+  it("offers no share of its own for a squad meeting, only to stop the one there is", async () => {
+    svc.getMeetingReaders.mockResolvedValue(answer(SHARED));
     renderDialog("meetings", MEETING);
-    expect(
-      await screen.findByRole("button", { name: "Share with Project Manager" })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Share with HBPR" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Shared with Pia Manager.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^share with/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop sharing with Pia Manager" })).toBeEnabled();
+  });
+
+  it("has nothing to stop on a squad meeting that Project Manager cannot read", async () => {
+    svc.getMeetingReaders.mockResolvedValue(
+      answer({ ...NOT_SHARED, active_grant_roles: ["project_manager"] })
+    );
+    renderDialog("meetings", MEETING);
+    expect(await screen.findByText("Pia Manager cannot read these minutes.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /stop sharing/i })).not.toBeInTheDocument();
   });
 
   it("is absent for other meeting types and for staff viewing someone else's", () => {

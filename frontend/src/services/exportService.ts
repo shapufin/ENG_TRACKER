@@ -1,5 +1,6 @@
+import { AxiosError } from "axios";
 import api, { getErrorStatus } from "@/lib/api";
-import { parseFilenameFromDisposition } from "@/lib/download";
+import { exportErrorMessage, parseFilenameFromDisposition } from "@/lib/download";
 
 type ExportOptions = { signal?: AbortSignal };
 
@@ -19,17 +20,10 @@ async function render(
         ...options,
       }
     );
-    const disposition = headers["content-disposition"];
-    const encoded = /(?:^|;)\s*filename\*=UTF-8''([^;]+)/i.exec(disposition ?? "")?.[1];
-    let filename = parseFilenameFromDisposition(disposition, `report.${format}`);
-    if (encoded) {
-      try {
-        filename = decodeURIComponent(encoded.trim());
-      } catch {
-        // An invalid extended filename still allows the ordinary filename.
-      }
-    }
-    return { blob: data, filename };
+    return {
+      blob: data,
+      filename: parseFilenameFromDisposition(headers["content-disposition"], `report.${format}`),
+    };
   } catch (error) {
     const status = getErrorStatus(error);
     if (status === 502 || status === 503 || status === 504) {
@@ -37,21 +31,10 @@ async function render(
         cause: error,
       });
     }
-    const data = (error as { response?: { data?: unknown } } | null)?.response?.data;
-    if (data instanceof Blob) {
-      const payload: unknown = await data
-        .text()
-        .then(JSON.parse)
-        .catch(() => null);
-      if (
-        payload &&
-        typeof payload === "object" &&
-        "detail" in payload &&
-        typeof payload.detail === "string" &&
-        payload.detail.trim()
-      ) {
-        throw new Error(payload.detail, { cause: error });
-      }
+    if (error instanceof AxiosError) {
+      throw new Error(exportErrorMessage(error, "Could not create the file. Please try again."), {
+        cause: error,
+      });
     }
     throw error;
   }

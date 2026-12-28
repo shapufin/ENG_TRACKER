@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { TimeInput } from "@/components/ui/TimeInput";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import { useStartOptions } from "../../hooks/useStartOptions";
+import { useUnfinishedTasks } from "../../hooks/useUnfinishedTasks";
 import type { LiveMeetingType } from "../../types/meetings";
 import { MemberSelectField } from "../MemberSelectField";
 import { useTeamMemberOptions } from "../useTeamMemberOptions";
@@ -19,6 +20,8 @@ import { useStartMeeting } from "./useStartMeeting";
 
 const monthName = (month: string) =>
   new Date(`${month}T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+const unfinished = (count: number) => `${count} unfinished ${count === 1 ? "task" : "tasks"}`;
 
 /** Who the meeting is with and, for one already held, when. Mount it only while open. */
 export const StartMeetingDialog: React.FC<{
@@ -37,6 +40,12 @@ export const StartMeetingDialog: React.FC<{
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const { options, loadError } = useTeamMemberOptions(true);
+
+  const tasks = useUnfinishedTasks(past ? date : undefined, !past || date !== "");
+  const people = options.map(({ id, label }) => {
+    const count = tasks?.people[id];
+    return { id, label: count ? `${label} · ${unfinished(count)}` : label };
+  });
 
   const targets: Record<LiveMeetingType, number | null> = {
     one_on_one: employee,
@@ -83,7 +92,7 @@ export const StartMeetingDialog: React.FC<{
           <MemberSelectField
             id="start-employee"
             value={employee}
-            options={options}
+            options={people}
             onChange={setEmployee}
             loadError={loadError}
           />
@@ -92,7 +101,14 @@ export const StartMeetingDialog: React.FC<{
             Loading your squad…
           </p>
         ) : startOptions.isError ? null : hasSquad ? (
-          <p className="text-muted-foreground text-sm">With all your direct reports.</p>
+          <div className="text-muted-foreground space-y-1 text-sm">
+            <p>With all your direct reports.</p>
+            {!!tasks?.squad && (
+              <p>
+                {unfinished(tasks.squad)} {tasks.squad === 1 ? "carries" : "carry"} over.
+              </p>
+            )}
+          </div>
         ) : (
           <ErrorText className="text-sm">
             You have no direct report to hold a squad meeting with.

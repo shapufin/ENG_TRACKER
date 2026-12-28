@@ -12,11 +12,9 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from core.utils.csv_safe import csv_safe
+
 CSV_MAX_ROWS = 2000
-
-
-# A cell that starts with one of these is run as a formula by Excel/Sheets.
-_FORMULA_TRIGGERS = ('=', '+', '-', '@', '\t', '\r')
 
 
 def _cell(value):
@@ -26,12 +24,7 @@ def _cell(value):
         return 'TRUE' if value else 'FALSE'
     if isinstance(value, (list, dict)):
         return json.dumps(value, ensure_ascii=False, default=str)
-    text = str(value)
-    # Only free text can carry a payload; numbers/dates come through
-    # `str()` of non-str values and are never prefixed (a legit "-5" stays).
-    if isinstance(value, str) and text.lstrip(' ').startswith(_FORMULA_TRIGGERS):
-        return f"'{text}"
-    return text
+    return csv_safe(value)
 
 
 def build_records_csv(rows, exclude=()):

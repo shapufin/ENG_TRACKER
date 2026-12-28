@@ -484,9 +484,22 @@ test.describe("Squad meeting as the partnership meeting", () => {
     expect(written.status()).toBe(200);
     expect(await history(), "a draft stays with its author").not.toContain(mark);
 
+    // The share must name the Project Manager who will read it, null when nobody is paired.
+    const readers = await request.get(
+      `${live.replace("live-meetings", "meetings")}${id}/readers/`,
+      {
+        headers: auth,
+      }
+    );
+    const { project_manager } = (await readers.json()) as {
+      project_manager: { id: number } | null;
+    };
     const shared = await request.post(`${live}${id}/share/`, {
       headers: auth,
-      data: { revision: ((await written.json()) as { revision: number }).revision },
+      data: {
+        revision: ((await written.json()) as { revision: number }).revision,
+        expected_reader_id: project_manager?.id ?? null,
+      },
     });
     expect(shared.status()).toBe(200);
     expect(await history()).toContain(mark);

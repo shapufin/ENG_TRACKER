@@ -16,11 +16,8 @@ it("only a 1-on-1 has private notes, and only a squad meeting a note for the PM"
   expect(having((type) => type.hasPmNote)).toEqual(["team_meeting"]);
 });
 
-it("hands minutes to the Project Manager only, and never promises the HBPR a 1-on-1", () => {
-  for (const type of LIVE_MEETING_TYPES)
-    expect(meetingType(type).shareRoles).toEqual(["project_manager"]);
-  const { handReaders, notIncluded, escalateLabel, escalationReaders } = meetingType("one_on_one");
-  expect([handReaders, notIncluded, escalateLabel, escalationReaders].join(" ")).not.toContain(
-    "HBPR"
-  );
+it("only a 1-on-1 is given to the Project Manager by hand, and it never names the HBPR", () => {
+  expect(meetingType("one_on_one").shareRoles).toEqual(["project_manager"]);
+  expect(meetingType("team_meeting").shareRoles).toEqual([]);
+  expect(meetingType("one_on_one").notIncluded).not.toContain("HBPR");
 });
