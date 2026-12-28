@@ -95,10 +95,10 @@ test("the Line Manager sees the prompt, sets a cadence, and the prompt disappear
   await page.goto("/tl-scorecard?tab=evidence");
   await page.waitForLoadState("networkidle").catch(() => undefined);
 
-  const prompt = page.getByText("Set your HBPR meeting cadence");
+  const prompt = page.getByText("Set your Squad Meeting schedule");
   await expect(prompt).toBeVisible();
 
-  await page.getByRole("button", { name: "Set cadence" }).first().click();
+  await page.getByRole("button", { name: "Choose schedule" }).first().click();
   const dialog = page.getByRole("dialog", { name: /meeting schedule/i });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("combobox", { name: "Meeting cadence" }).click();
@@ -110,20 +110,31 @@ test("the Line Manager sees the prompt, sets a cadence, and the prompt disappear
   // The server now reports a schedule, so a reload keeps the prompt away.
   await page.reload();
   await page.waitForLoadState("networkidle").catch(() => undefined);
-  await expect(page.getByText("Set your HBPR meeting cadence")).toHaveCount(0);
+  await expect(page.getByText("Set your Squad Meeting schedule")).toHaveCount(0);
 });
 
-test("an admin can clear the cadence and the prompt returns", async ({ page }) => {
-  const cleared = await ctx.patch(`/api/users/hbpr-assignments/${assignmentId}/`, {
+test("an admin cannot clear the schedule; removing the Line Manager's plan brings the prompt back", async ({
+  page,
+}) => {
+  // The schedule is the Line Manager's squad plan: the admin edit is accepted and ignores it.
+  const ignored = await ctx.patch(`/api/users/hbpr-assignments/${assignmentId}/`, {
     data: { cadence: null },
   });
-  expect(cleared.ok(), "an admin clearing the cadence must be accepted").toBeTruthy();
-  const body = (await cleared.json()) as { cadence: string | null; cadence_status: string };
-  expect(body.cadence).toBeNull();
-  expect(body.cadence_status).toBe("cadence_not_set");
+  expect(ignored.ok()).toBeTruthy();
+  expect(((await ignored.json()) as { cadence: string | null }).cadence).toBe("weekly");
+
+  const lm = {
+    Authorization: `Bearer ${await fetchApiToken({ username, password: PROBE_PASSWORD })}`,
+  };
+  const listed = await ctx.get("/api/plugins/tl_scorecard/meeting-plans/", { headers: lm });
+  const [plan] = asList(await listed.json());
+  const removed = await ctx.delete(`/api/plugins/tl_scorecard/meeting-plans/${plan.id}/`, {
+    headers: lm,
+  });
+  expect(removed.status()).toBe(204);
 
   await loginAsUser(page, { username, password: PROBE_PASSWORD });
   await page.goto("/tl-scorecard?tab=evidence");
   await page.waitForLoadState("networkidle").catch(() => undefined);
-  await expect(page.getByText("Set your HBPR meeting cadence")).toBeVisible();
+  await expect(page.getByText("Set your Squad Meeting schedule")).toBeVisible();
 });

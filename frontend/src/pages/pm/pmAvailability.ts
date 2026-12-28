@@ -35,7 +35,7 @@ export const clientsOf = (clients: string[]) => (clients.length > 0 ? clients : 
 export const countPeople = (rows: PmWorkspaceLeaveRow[]) =>
   new Set(rows.map((row) => row.user_id)).size;
 
-export const matchesStatus = (row: PmWorkspaceLeaveRow, filter: StatusFilter) =>
+const matchesStatus = (row: PmWorkspaceLeaveRow, filter: StatusFilter) =>
   filter === "all" || (row.status === "pending") === (filter === "waiting");
 
 /** Managers first, then one person after another, so the export reads like the timeline. */

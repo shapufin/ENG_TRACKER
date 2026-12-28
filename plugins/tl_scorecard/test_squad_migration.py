@@ -2,6 +2,7 @@
 from datetime import date
 
 from django.core.management import call_command
+from django.core.management.color import no_style
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
@@ -30,6 +31,16 @@ class MergeSquadsMigrationTests(TransactionTestCase):
         latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
         self.addCleanup(self._migrate, latest)
         self.old = self._migrate(BEFORE)
+        self._reset_sequences()
+
+    def _reset_sequences(self):
+        # The serialized data is loaded with its own ids, which PostgreSQL sequences do not follow.
+        tables = set(connection.introspection.table_names())
+        models = [model for model in self.old.get_models() if model._meta.db_table in tables]
+        statements = connection.ops.sequence_reset_sql(no_style(), models)
+        with connection.cursor() as cursor:
+            for statement in statements:
+                cursor.execute(statement)
 
     def test_items_are_marked_and_one_squad_plan_per_leader_survives(self):
         def model(app, name):

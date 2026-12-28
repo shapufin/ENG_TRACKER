@@ -157,10 +157,12 @@ class LayoutTests(WordBase):
         self._call(self.lm, 'post', f'{url}share/', {'revision': 1})
         meeting.refresh_from_db()
         minutes = meeting.published_minutes
-        minutes['sections'][2]['bullets'].append('bell\x07 null\x00 end￿')
+        minutes['sections'][2]['bullets'].append('bell\x07 end￿')
         Meeting.objects.filter(pk=meeting.pk).update(published_minutes=minutes)
         _, tables, _ = self._document(self.lm, meeting)
-        self.assertEqual(tables[1][3][1], f'• {nasty}\n• two\n• bell null end')
+        self.assertEqual(tables[1][3][1], f'• {nasty}\n• two\n• bell end')
+        # PostgreSQL cannot store a NUL in JSON, so it is checked on the writer itself.
+        self.assertIn('>null end<', meeting_docx._run('null\x00 end'))
 
     def test_wording_is_the_one_the_meeting_started_with(self):
         from plugins.tl_scorecard.meeting_template import publish, template_texts

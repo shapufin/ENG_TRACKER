@@ -1024,8 +1024,8 @@ for (const scheme of ["light", "dark"] as const) {
       await page.keyboard.press("Enter");
       await expect(rest).toHaveCount(0);
       await expect(people.getByRole("button", { name: /: present$/ }).first()).toBeFocused();
-      // The HBPR is listed already, so it was marked with the rest.
-      await expect(people.getByRole("button", { name: /\(HBPR\): present/ })).toBeVisible();
+      // The HBPR is listed already, but only members are marked in bulk.
+      await expect(people.getByRole("button", { name: /\(HBPR\): not recorded/ })).toBeVisible();
       await look("attendance-focus");
 
       // Close and Reopen are one place; a refused delete gives the keyboard back.
