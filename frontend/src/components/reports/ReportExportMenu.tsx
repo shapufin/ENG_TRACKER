@@ -80,7 +80,7 @@ const CHOICES: Record<
 };
 const EXCEL_CHOICES: ExportChoice[] = ["work-date", "payroll", "pending", "leave"];
 
-export interface ReportExportFilters {
+interface ReportExportFilters {
   italian_tl_ids?: string;
   albanian_tl_ids?: string;
   workspace_ids?: string;
