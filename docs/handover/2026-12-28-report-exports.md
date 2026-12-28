@@ -1,6 +1,6 @@
 # Report exports, 28 December 2026
 
-Follows `2026-12-25-state.md`. PRs #451 to #453 are merged; #454 is open.
+Follows `2026-12-25-state.md`. PRs #451 to #454 are merged.
 
 ## What changed
 

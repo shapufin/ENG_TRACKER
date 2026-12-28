@@ -427,13 +427,16 @@ class HbprExportFormatTests(HbprScorecardBase):
 
     def test_pdf_never_contains_the_leaders_one_to_one_percentage(self):
         payload = self._payload()
+        # A clock reading that happens to contain the percentage's digits.
+        payload['generated_at'] = '2026-12-28T13:47:50.091961+00:00'
         rows = {row['metric']: row for row in payload['kpis']}
         self.assertIn('1-on-1 compliance', rows)
         self.assertIsNone(payload['scorecard']['meetings']['one_on_one_compliance_pct'])
         self.assertIsNone(rows['1-on-1 compliance']['value'])
         for point in payload['trend']:
             self.assertIsNone(point['meetings']['one_on_one_compliance_pct'])
-        self.assertNotIn(f'{self.expected_pct}', payload_text(payload).replace('"one_on_one_compliance_pct": null', ''))
+        figures = {key: value for key, value in payload.items() if key != 'generated_at'}
+        self.assertNotIn(f'{self.expected_pct}', payload_text(figures))
 
     def test_governance_is_limited_to_hbpr_scoped_subjects(self):
         ex_member = _make_user('ex_member_formats', first_name='Former', last_name='Colleague')
