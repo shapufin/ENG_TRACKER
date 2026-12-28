@@ -83,6 +83,21 @@ class TeamOnlyExportScopeTests(TestCase):
                     self._names(self.staff, endpoint, team_only='true'), EVERYONE,
                 )
 
+    def test_excel_report_honours_team_only(self):
+        def names(**params):
+            api = APIClient()
+            api.force_authenticate(user=User.objects.get(pk=self.leader_hr.pk))
+            response = api.get('/api/reports/export-excel/', {**WINDOW, **params})
+            self.assertEqual(response.status_code, 200, response.content[:300])
+            wb = openpyxl.load_workbook(io.BytesIO(response.content))
+            return {
+                value for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for value in row
+                if value in EVERYONE
+            }
+
+        self.assertEqual(names(team_only='true'), {'Mate T', 'Leaderhr T'})
+        self.assertEqual(names(), EVERYONE)
+
     def test_line_manager_filter_includes_their_own_records(self):
         for endpoint in ('export-ot-standby', 'export-leave'):
             with self.subTest(endpoint=endpoint):

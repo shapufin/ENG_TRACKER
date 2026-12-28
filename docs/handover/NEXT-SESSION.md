@@ -98,10 +98,8 @@ verified** (see "Final-review fixes" below).
   toggle unit-tested (`StandbyDayCells.test.tsx`) — no multi-segment standby
   rows in e2e data to exercise live. Gotcha: an MFA-enrollment dialog opens
   post-login and `aria-hidden`s the page — press Escape before role queries.
-- **Export menu live check:** `frontend/scripts/verify-export-menu.mjs` — 7/7 PASS
-  (mouse + keyboard open "All records" dialog only after menu closes; CSV
-  download fires with month-span filename). Auth state `.agent/uig/auth.json`
-  expires fast — re-login as `e2e_tl`/`e2e_pass_2026` if redirected.
+- **Export menu live check:** now `frontend/e2e/report-export.spec.ts` (the old
+  `verify-export-menu.mjs` script tested a deleted menu and was removed).
 
 ## NOT RUN / open
 

@@ -138,38 +138,29 @@ class UnifiedReportFilter(filters.FilterSet):
         standby_qs = self._apply_temporal_filters(standby_qs, 'date')
         leave_qs = self._apply_leave_temporal_filters(leave_qs)
 
+        return {
+            'overtime': self.scope_people(overtime_qs),
+            'standby': self.scope_people(standby_qs),
+            'leave': self.scope_people(leave_qs),
+        }
+
+    def scope_people(self, queryset):
+        """Apply the picked leaders, teams and workspaces and the viewer's visibility to a user-owned queryset.
+
+        Rows and balances both go through here, so a figure cannot cover people the rows leave out.
+        """
         italian_tl_id = self.data.get('italian_tl_id')
         if italian_tl_id:
-            overtime_qs = overtime_qs.filter(user__profile__italian_tl_id=italian_tl_id)
-            standby_qs = standby_qs.filter(user__profile__italian_tl_id=italian_tl_id)
-            leave_qs = leave_qs.filter(user__profile__italian_tl_id=italian_tl_id)
-
+            queryset = queryset.filter(user__profile__italian_tl_id=italian_tl_id)
         albanian_tl_id = self.data.get('albanian_tl_id')
         if albanian_tl_id:
-            overtime_qs = apply_line_manager_filter(overtime_qs, [albanian_tl_id])
-            standby_qs = apply_line_manager_filter(standby_qs, [albanian_tl_id])
-            leave_qs = apply_line_manager_filter(leave_qs, [albanian_tl_id])
-
-        team_raw = self.data.get('team_ids')
-        overtime_qs = apply_team_filter(overtime_qs, team_raw)
-        standby_qs = apply_team_filter(standby_qs, team_raw)
-        leave_qs = apply_team_filter(leave_qs, team_raw)
-
-        overtime_qs = self._apply_visibility_constraints(overtime_qs)
-        standby_qs = self._apply_visibility_constraints(standby_qs)
-        leave_qs = self._apply_visibility_constraints(leave_qs)
-
+            queryset = apply_line_manager_filter(queryset, [albanian_tl_id])
+        queryset = apply_team_filter(queryset, self.data.get('team_ids'))
+        queryset = self._apply_visibility_constraints(queryset)
         workspace_user_ids = self._get_workspace_user_ids()
         if workspace_user_ids is not None:
-            overtime_qs = self._apply_workspace_scope(overtime_qs, workspace_user_ids)
-            standby_qs = self._apply_workspace_scope(standby_qs, workspace_user_ids)
-            leave_qs = self._apply_workspace_scope(leave_qs, workspace_user_ids)
-
-        return {
-            'overtime': overtime_qs,
-            'standby': standby_qs,
-            'leave': leave_qs,
-        }
+            queryset = self._apply_workspace_scope(queryset, workspace_user_ids)
+        return queryset
 
     def get_report_type(self):
         return self.data.get('report_type') or 'combined'
