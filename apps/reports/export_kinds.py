@@ -241,7 +241,8 @@ def _build_hours(user, params):
     if params.get('user') and queryset.filter(user_id=params['user']).exists():
         person = User.objects.get(pk=params['user'])
         filters.append({'label': 'Person', 'value': person.get_full_name() or person.username})
-    if params.get('workspace_ids'):
+    # The leave list takes no workspace filter, so it must not claim one.
+    if params.get('workspace_ids') and source != 'leave':
         filters.append({'label': 'Workspaces', 'value': ', '.join(str(i) for i in params['workspace_ids'])})
     total = sum(by_status.values(), Decimal(0))
     return {
@@ -386,8 +387,8 @@ def _build_hr(user, params):
 
 def _hr_filter_labels(user, params, querysets):
     """Names for the picked filters. A scoped viewer gets a name only when rows they can see match it."""
-    from apps.reports.filters import apply_line_manager_filter, apply_team_filter
-    from apps.users.models import Team
+    from apps.reports.filters import apply_line_manager_filter
+    from apps.users.models import Team, UserProfile
 
     org_wide = user.is_staff or user.is_superuser or (not params.get('team_only') and has_hr_role(user))
 
@@ -406,7 +407,14 @@ def _hr_filter_labels(user, params, querysets):
     line_managers = visible('albanian_tl_ids', lambda qs, i: apply_line_manager_filter(qs, [i]))
     if line_managers:
         filters.append({'label': 'Line Manager', 'value': names(line_managers)})
-    team_ids = visible('team_ids', lambda qs, i: apply_team_filter(qs, str(i)))
+    team_ids = params.get('team_ids', [])
+    if team_ids and not org_wide:
+        # One query per source, however many ids were sent.
+        seen = set()
+        for qs in querysets:
+            seen.update(UserProfile.objects.filter(user_id__in=qs.values('user_id'), teams__id__in=team_ids)
+                        .values_list('teams__id', flat=True))
+        team_ids = [i for i in team_ids if i in seen]
     if team_ids:
         teams = Team.objects.filter(pk__in=team_ids).order_by('name').values_list('name', flat=True)
         filters.append({'label': 'Team', 'value': ', '.join(teams)})

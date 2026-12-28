@@ -142,11 +142,15 @@ export const ReportExportMenu: React.FC<ReportExportMenuProps> = ({
   // The dialog waits for the menu to finish closing: two focus traps at once leave the page
   // unclickable until a reload (workflow-invariants item 94d).
   const pending = useRef<ExportChoice | null>(null);
+  // A cancelled export keeps running: only the dialog that started it may react to its end.
+  const attempt = useRef(0);
 
   const { from, to } = editableDates ? range : { from: start, to: end };
   const pdfNeedsDates = choice === "pdf" && (!from || !to);
 
   const openDialog = (next: ExportChoice) => {
+    attempt.current += 1;
+    setLoading(false);
     setChoice(next);
     setRange({ from: start, to: end });
     setOpen(true);
@@ -154,6 +158,7 @@ export const ReportExportMenu: React.FC<ReportExportMenuProps> = ({
 
   const handleExport = async () => {
     if (!choice) return;
+    const mine = ++attempt.current;
     setLoading(true);
     try {
       await download(choice, {
@@ -161,11 +166,11 @@ export const ReportExportMenu: React.FC<ReportExportMenuProps> = ({
         end_date: to || undefined,
         ...filters,
       });
-      setOpen(false);
+      if (attempt.current === mine) setOpen(false);
     } catch (error) {
       handleApiError(error);
     } finally {
-      setLoading(false);
+      if (attempt.current === mine) setLoading(false);
     }
   };
 

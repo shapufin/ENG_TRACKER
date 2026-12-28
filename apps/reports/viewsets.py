@@ -293,7 +293,7 @@ class DetailedReportView(HbprBlockedMixin, APIView):
         querysets = self._get_querysets(params, request.user)
         
         if params['group_by'] == 'user':
-            data = self._build_user_report(querysets, params)
+            data = self._build_user_report(querysets, params, request.user)
         elif params['group_by'] in ['month', 'year']:
             data = self._build_time_report(querysets, params)
         else:
@@ -320,10 +320,11 @@ class DetailedReportView(HbprBlockedMixin, APIView):
         filterset = UnifiedReportFilter(params, user=user)
         return filterset.get_filtered_querysets()
 
-    def _build_user_report(self, querysets, params):
+    def _build_user_report(self, querysets, params, viewer):
         from django.contrib.auth.models import User
         from django.db.models import Q, Sum, Count
         from apps.leave_management.models import LeaveBalance
+        from apps.users.models import UserProfile
 
         ot_qs = querysets['overtime']
         sb_qs = querysets['standby']
@@ -361,6 +362,9 @@ class DetailedReportView(HbprBlockedMixin, APIView):
         ensure_year_end_rollover()
         current_year = params['start_date'].year if params['start_date'] else business_today().year
         balances = {b.user_id: b.get_effective_available_days() for b in LeaveBalance.objects.filter(year=current_year, leave_type='vacation', is_carry_over=False)}
+        # A row can stay visible after its owner moved away (owner rule); their balance does not.
+        in_scope = set(UnifiedReportFilter(params, user=viewer).scope_people(UserProfile.objects.all())
+                       .values_list('user_id', flat=True))
 
         users_qs = User.objects.filter(Q(id__in=ot_qs.values('user')) | Q(id__in=sb_qs.values('user')) | Q(id__in=leave_qs.values('user'))).distinct()
 
@@ -371,7 +375,7 @@ class DetailedReportView(HbprBlockedMixin, APIView):
                 'username': u.username,
                 'full_name': f"{u.first_name} {u.last_name}".strip() or u.username,
                 'team': u.profile.get_primary_team().name if hasattr(u, 'profile') and u.profile.get_primary_team() else None,
-                'leave_balance': float(balances.get(u.id, 0)),
+                'leave_balance': float(balances.get(u.id, 0)) if u.id in in_scope else None,
             }
             if params['report_type'] in ('overtime', 'combined'):
                 ot = ot_total.get(u.id, {'total_hours': 0, 'entries': 0})
@@ -1064,25 +1068,27 @@ class InsightsView(HbprBlockedMixin, APIView):
         if start_date and end_date:
             period_days = (end_date - start_date).days + 1
             current_hours = overtime_qs.aggregate(total=Sum('hours'))['total'] or 0
-            prev_hours = overtime_qs.filter(
-                date__gte=start_date - timedelta(days=period_days),
-                date__lte=start_date - timedelta(days=1),
-            ).aggregate(total=Sum('hours'))['total'] or 0
+            # The current rows are already cut to the window, so the earlier period needs its own query.
+            previous = request.query_params.copy()
+            previous['start_date'] = (start_date - timedelta(days=period_days)).isoformat()
+            previous['end_date'] = (start_date - timedelta(days=1)).isoformat()
+            previous_qs = UnifiedReportFilter(previous, user=request.user).get_filtered_querysets()['overtime']
+            prev_hours = previous_qs.aggregate(total=Sum('hours'))['total'] or 0
             # A first period has no baseline; an increase from zero is undefined.
             if prev_hours > 0:
                 overtime_increase = round(((current_hours - prev_hours) / prev_hours) * 100, 1)
 
         # Leave utilization is the authoritative year-to-date balance figure, not a
         # 20-day-per-requester guess (that assumption is gone). Balances carry the same
-        # workforce rule and the same row-level scope as every other report figure —
+        # workforce rule, picked filters and row-level scope as every other report figure —
         # a team leader must not read the company-wide allocation here.
         from apps.leave_management.models import LeaveBalance
         year = end_date.year if end_date else business_today().year
         balances_qs = LeaveBalance.objects.filter(
             year=year, leave_type='vacation', is_deleted=False, **workforce_filter('user__')
         )
-        team_only = request.query_params.get('team_only') == 'true'
-        balances = apply_visibility_constraints(balances_qs, request.user, team_only).aggregate(
+        # Aggregate over ids: the team filter's join must not add a balance twice.
+        balances = LeaveBalance.objects.filter(pk__in=filterset.scope_people(balances_qs).values('pk')).aggregate(
             total=Sum('total_days'), used=Sum('used_days')
         )
         allocated = float(balances['total'] or 0)

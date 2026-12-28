@@ -6,7 +6,9 @@ from datetime import date, time
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient, APITestCase
 
 from apps.dashboard.models.calendar import CalendarWorkspace
@@ -279,7 +281,7 @@ class FilterLabelScopeTests(HoursHrExportBase):
     def labels(self, viewer, kind, **extra):
         base = HR_JUNE if kind == 'hr.report' else {**JUNE, 'source': 'overtime'}
         response, payload = self.render(viewer, kind, {**base, **extra})
-        self.assertEqual(response.status_code, 200, payload)
+        self.assertEqual(response.status_code, 200, getattr(response, 'data', payload))
         return {row['label']: row['value'] for row in payload['filters']}
 
     def test_person_label_only_for_a_visible_person(self):
@@ -296,6 +298,24 @@ class FilterLabelScopeTests(HoursHrExportBase):
                     self.assertEqual(self.labels(viewer, 'hr.report', **{key: value}), {}, key)
         self.assertEqual(self.labels(self.ana, 'hr.report', italian_tl_ids=[self.tl.id]), {'Manager': 'Mara Lead'})
         self.assertEqual(self.labels(self.admin, 'hr.report', italian_tl_ids=[other.id]), {'Manager': 'Hidden Name'})
+
+
+    def test_label_lookup_does_not_grow_with_the_number_of_ids(self):
+        def queries(count):
+            ids = list(range(900000, 900000 + count))
+            with CaptureQueriesContext(connection) as captured:
+                self.labels(self.ana, 'hr.report', team_ids=ids)
+            return len(captured)
+
+        queries(1)  # warm the per-process caches
+        self.assertEqual(queries(1), queries(40))
+
+    def test_workspace_label_only_where_the_filter_applies(self):
+        workspace = CalendarWorkspace.objects.create(name='Ops', code='ops-ws')
+        for source, named in (('leave', False), ('overtime', True)):
+            with self.subTest(source=source):
+                payload = self.hours(self.admin, source, workspace_ids=[workspace.id])
+                self.assertEqual('Workspaces' in {row['label'] for row in payload['filters']}, named)
 
 
 class HrReportTeamOnlyTests(HoursHrExportBase):

@@ -163,4 +163,20 @@ describe("ReportExportMenu", () => {
     expect(screen.getByRole("button", { name: "Export date range" })).toBeInTheDocument();
     expect(screen.getByText(/Your team, plus records you approved\./)).toBeInTheDocument();
   });
+
+  it("leaves a newly opened dialog alone when a cancelled export finishes", async () => {
+    let finishFirst: (blob: Blob) => void = () => {};
+    svc.exportLeave.mockReturnValueOnce(new Promise<Blob>((resolve) => (finishFirst = resolve)));
+    render(<ReportExportMenu {...team} />);
+    await choose(/Export Leave/);
+    confirm();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await closed();
+
+    await choose(/Export Pending/);
+    expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
+    finishFirst(new Blob());
+    await waitFor(() => expect(downloadBlobResponse).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
 });
