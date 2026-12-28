@@ -40,7 +40,7 @@ export const TeamsTableRow: React.FC<TeamsTableRowProps> = ({
 }) => (
   <div
     data-state={isSelected ? "selected" : undefined}
-    className="group/row hover:bg-table-hover grid items-center gap-4 px-6 py-5 transition-colors motion-reduce:transition-none"
+    className="group/row hover:bg-table-hover grid items-center gap-4 px-3 py-2.5 transition-colors motion-reduce:transition-none"
     style={{ gridTemplateColumns: teamsGridTemplate(columnVisibility) }}
   >
     <div>

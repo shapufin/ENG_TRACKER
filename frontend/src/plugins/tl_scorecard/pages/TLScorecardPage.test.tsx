@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi } from "vitest";
 import { TLScorecardPage } from "./TLScorecardPage";
 import { currentBusinessYear } from "@/lib/date-format-utils";
+import { meetingsService } from "../services/meetingsService";
 import { tlScorecardService } from "../services/tlScorecardService";
 import { downloadBlobResponse } from "@/lib/download";
 import type { Scorecard } from "../types/tlScorecard";
@@ -194,7 +195,7 @@ describe("TLScorecardPage", () => {
         data: { ...SCORECARD, hbpr_cadence },
       });
     };
-    const BANNER = /set your hbpr meeting cadence/i;
+    const BANNER = /set your squad meeting schedule/i;
 
     it("shows one banner when the cadence is missing and editable, without fetching the partnership", async () => {
       withBanner({ assignment_id: 11, cadence_missing: true, can_edit_cadence: true });
@@ -209,7 +210,7 @@ describe("TLScorecardPage", () => {
       withBanner({ assignment_id: 11, cadence_missing: true, can_edit_cadence: true });
 
       renderPage();
-      fireEvent.click(await screen.findByRole("button", { name: /set cadence/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /choose schedule/i }));
 
       expect(await screen.findByText("Set meeting schedule")).toBeInTheDocument();
     });
@@ -381,14 +382,14 @@ describe("TLScorecardPage", () => {
     expect(downloadBlobResponse).not.toHaveBeenCalled();
   });
 
-  it("offers Overview, Records and Partnership log tabs and keeps Overview as the default", async () => {
+  it("offers Overview, Records and Squad Meeting tabs and keeps Overview as the default", async () => {
     mockDefaults();
     renderPage();
 
     await waitFor(() => expect(screen.getByText("66.7%")).toBeInTheDocument());
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: "Records" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Partnership log" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Squad Meeting" })).toBeInTheDocument();
   });
 
   it("opens the Records tab from the URL even when the scorecard cannot load", async () => {
@@ -440,20 +441,34 @@ describe("TLScorecardPage", () => {
 
     renderPage("/tl-scorecard?tab=evidence");
 
-    expect(await screen.findByText("HBPR partnership")).toBeInTheDocument();
+    expect(await screen.findByText("HBPR and schedule")).toBeInTheDocument();
     expect(await screen.findByText("Elda Partner")).toBeInTheDocument();
-    expect(screen.getByText("Mid-year EPR")).toBeInTheDocument();
-    // The Line Manager authors the evidence.
-    expect(screen.getByRole("button", { name: /log cadence meeting/i })).toBeInTheDocument();
+    expect(screen.getAllByText("Mid-year EPR").length).toBeGreaterThan(0);
+    // The Line Manager authors the EPR participation.
+    expect(screen.getByRole("button", { name: "Log EPR participation" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /change schedule/i })).toBeInTheDocument();
     perms.value = { isAdmin: false };
   });
 
-  it("tells an unpaired Line Manager there is no HBPR yet", async () => {
+  it("gives a Line Manager without an HBPR the squad meetings and no HBPR card", async () => {
     mockDefaults();
+    perms.value = { isAdmin: false, isTeamLeader: true };
     renderPage("/tl-scorecard?tab=evidence");
-    expect(await screen.findByText("No HR business partner assigned yet")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /log cadence meeting/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start squad meeting" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("HBPR and schedule")).not.toBeInTheDocument());
+    perms.value = { isAdmin: false };
+  });
+
+  it("offers a Project Manager who holds no squad no Squad Meeting tab", async () => {
+    mockDefaults();
+    perms.value = { isAdmin: false, isProjectManager: true };
+    renderPage("/tl-scorecard?tab=evidence");
+    expect(await screen.findByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.queryByRole("tab", { name: "Squad Meeting" })).not.toBeInTheDocument();
+    perms.value = { isAdmin: false };
   });
 
   it("does not fetch the HBPR partnership on the overview tab", async () => {
@@ -531,6 +546,23 @@ describe("TLScorecardPage", () => {
       (await screen.findAllByRole("button", { name: "Start 1-on-1 with Ana Hoxha" })).length
     ).toBeGreaterThan(0);
     vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({ data: [] } as never);
+    perms.value = { isAdmin: false };
+  });
+
+  it("lets a Manager whose only direct reports are Line Managers start a meeting", async () => {
+    mockDefaults();
+    perms.value = { isAdmin: false, isTeamLeader: true, isItalianTL: true };
+    vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({ data: [] } as never);
+    const options = vi
+      .spyOn(meetingsService, "startOptions")
+      .mockResolvedValue({ has_squad_members: true, final_months: [] });
+    renderPage("/tl-scorecard?tab=meetings");
+    expect(await screen.findByRole("button", { name: "Start meeting" })).toBeInTheDocument();
+    // Squad meetings have their own tab.
+    expect(
+      screen.getByText("What is due, and every 1-on-1 and Manager meeting you held.")
+    ).toBeInTheDocument();
+    options.mockRestore();
     perms.value = { isAdmin: false };
   });
 

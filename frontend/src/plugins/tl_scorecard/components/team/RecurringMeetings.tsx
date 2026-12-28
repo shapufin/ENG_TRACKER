@@ -27,8 +27,8 @@ import {
 } from "./meetingPlanMeta";
 
 /**
- * The Line Manager's recurring squad and Manager meetings: change or remove the schedule. Holding,
- * logging and skipping are in the list of what is due (`DueMeetings`).
+ * The Line Manager's recurring Manager meetings: change or remove the schedule. Logging and
+ * skipping are in the list of what is due (`DueMeetings`). The squad's is on the Squad Meeting tab.
  */
 export const RecurringMeetings: React.FC = () => {
   const queryClient = useQueryClient();
@@ -57,7 +57,7 @@ export const RecurringMeetings: React.FC = () => {
     },
     onError: notifyError,
   });
-  const plans = plansQuery.data ?? [];
+  const plans = (plansQuery.data ?? []).filter((plan) => plan.meeting_type === "tl_sync");
 
   const addButton = (
     <Button
@@ -98,7 +98,7 @@ export const RecurringMeetings: React.FC = () => {
           <EmptyState
             icon={CalendarClock}
             title="No recurring meetings yet"
-            description="Add a squad or Manager meeting and how often it should happen."
+            description="Add a Manager meeting and how often it should happen."
             action={addButton}
             className="py-8"
           />
@@ -124,7 +124,7 @@ export const RecurringMeetings: React.FC = () => {
                 <p className="text-muted-foreground text-xs">{plan.cadence_display}</p>
                 {plan.status === "inactive" ? (
                   <p className="text-muted-foreground text-xs">
-                    Paused: the team is archived or the Manager is no longer active
+                    Paused: the Manager is no longer active
                   </p>
                 ) : (
                   plan.next_due_on && (
@@ -182,7 +182,7 @@ export const RecurringMeetings: React.FC = () => {
   return (
     <SectionBand
       title="Recurring meetings"
-      description="Squad and Manager meetings you hold on a schedule."
+      description="Manager meetings you hold on a schedule."
       actions={plans.length > 0 ? addButton : undefined}
     >
       {renderBody()}

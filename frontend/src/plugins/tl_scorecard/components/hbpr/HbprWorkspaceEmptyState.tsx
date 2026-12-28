@@ -10,7 +10,7 @@ export const HbprWorkspaceEmptyState: React.FC = () => (
     <EmptyState
       icon={Handshake}
       title="No Line Managers assigned yet"
-      description="An administrator pairs each Line Manager with an HR business partner. Once you are assigned, their governance records and partnership log appear here."
+      description="An administrator pairs each Line Manager with an HR business partner. Once you are assigned, their governance records and Squad Meeting entries appear here."
       className="py-16"
     />
   </GlassCard>

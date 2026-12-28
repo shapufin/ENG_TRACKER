@@ -1,3 +1,4 @@
+import { TABLE_HEAD_CELL_CLASS } from "@/components/ui/tableStyles";
 import React, { useMemo, useState } from "react";
 import { parseISO, compareAsc } from "date-fns";
 import type { CalendarEvent } from "./types";
@@ -80,10 +81,7 @@ export const ListView: React.FC<ListViewProps> = ({ events, users, onUserClick }
             <thead className="bg-card/95 sticky top-0 z-20 backdrop-blur-xl">
               <tr className="border-border/70 border-b">
                 {HEADERS.map((header) => (
-                  <th
-                    key={header}
-                    className="text-muted-foreground px-5 py-4 text-left text-xs font-semibold"
-                  >
+                  <th key={header} className={TABLE_HEAD_CELL_CLASS}>
                     {header}
                   </th>
                 ))}

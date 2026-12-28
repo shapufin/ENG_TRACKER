@@ -15,8 +15,9 @@ describe("EvidenceKindFilter", () => {
   it("reports the picked kind", () => {
     const onChange = vi.fn();
     render(<EvidenceKindFilter value="all" onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cadence meetings" }));
-    expect(onChange).toHaveBeenCalledWith("cadence_meeting");
+    expect(screen.queryByRole("button", { name: "Squad Meetings" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Year-end EPR" }));
+    expect(onChange).toHaveBeenCalledWith("epr_year_end");
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect(onChange).toHaveBeenCalledWith("all");
   });

@@ -8,13 +8,12 @@ import { isForbidden } from "../components/hbpr/isForbidden";
 import { AssignedLeadersTable } from "../components/hbpr/AssignedLeadersTable";
 import { HbprAttentionSummary } from "../components/hbpr/HbprAttentionSummary";
 import type { EvidenceKindValue } from "../components/hbpr/EvidenceKindFilter";
-import { EVIDENCE_KIND_ORDER } from "../components/hbpr/hbprMeta";
-import type { HbprEvidenceKind } from "../types/tlScorecard";
+import { EPR_KINDS } from "../components/hbpr/hbprMeta";
 import { HbprEvidenceTimeline } from "../components/hbpr/HbprEvidenceTimeline";
 import { HbprRecordExplorer, type HbprRecordFilters } from "../components/hbpr/HbprRecordExplorer";
 import { HbprWorkspaceEmptyState } from "../components/hbpr/HbprWorkspaceEmptyState";
 import { HbprWorkspaceHeader, type HbprView } from "../components/hbpr/HbprWorkspaceHeader";
-import { SharedOneOnOnes } from "../components/hbpr/SharedOneOnOnes";
+import { SquadHistory } from "../components/squad/SquadHistory";
 import {
   DEFAULT_RECORD_RESOURCE,
   HBPR_EVIDENCE_PAGE_SIZE,
@@ -24,7 +23,7 @@ import {
   useHbprWorkspaceQueries,
 } from "../hooks/useHbprWorkspaceQueries";
 
-const VIEWS: HbprView[] = ["overview", "leaders", "records", "shared", "evidence"];
+const VIEWS: HbprView[] = ["overview", "leaders", "records", "evidence"];
 
 const Skeleton: React.FC = () => (
   <div aria-busy="true" className="space-y-3">
@@ -54,11 +53,7 @@ export const HbprWorkspacePage: React.FC = () => {
       : currentBusinessYear();
   const leaderParam = Number(params.get("leader")) || null;
   const kindParam = params.get("evidence_kind");
-  const evidenceKind: EvidenceKindValue = EVIDENCE_KIND_ORDER.includes(
-    kindParam as HbprEvidenceKind
-  )
-    ? (kindParam as HbprEvidenceKind)
-    : "all";
+  const evidenceKind: EvidenceKindValue = EPR_KINDS.find((kind) => kind === kindParam) ?? "all";
   const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
 
   // Changing anything but the page itself returns to page one.
@@ -83,13 +78,13 @@ export const HbprWorkspacePage: React.FC = () => {
     q: params.get("q") ?? "",
   };
 
-  const { overview, evidence, records, recordsSummary, leader } = useHbprWorkspaceQueries({
+  const { overview, evidence, earlier, records, recordsSummary, leader } = useHbprWorkspaceQueries({
     year,
     view,
     leaderParam,
     record: { ...filters, page },
     evidencePage: page,
-    evidenceKind: evidenceKind === "all" ? undefined : evidenceKind,
+    evidenceKind: evidenceKind === "all" ? EPR_KINDS.join(",") : evidenceKind,
   });
 
   const leaders = overview.data?.leaders ?? [];
@@ -195,13 +190,6 @@ export const HbprWorkspacePage: React.FC = () => {
         />
       )}
 
-      {view === "shared" && (
-        <SharedOneOnOnes
-          page={page}
-          onPageChange={(next) => setParam("page", next > 1 ? String(next) : null)}
-        />
-      )}
-
       {view === "evidence" && (
         <HbprEvidenceTimeline
           evidence={evidence.data?.rows ?? []}
@@ -218,6 +206,14 @@ export const HbprWorkspacePage: React.FC = () => {
           isLoading={evidence.isLoading}
           isError={evidence.isError}
           onRetry={() => void evidence.refetch()}
+          history={
+            <SquadHistory
+              key={`${leader}-${year}`}
+              leaderId={leader}
+              year={year}
+              evidence={earlier.data ?? []}
+            />
+          }
         />
       )}
     </HbprWorkspaceHeader>

@@ -1,6 +1,6 @@
 """HBPR <-> Line Manager governance evidence."""
 
-from rest_framework import viewsets
+from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -20,6 +20,18 @@ from ..serializers import (
 from ..services import build_year_end_pack
 
 
+MAX_ID = 2 ** 63 - 1  # a longer number overflows in the database
+
+
+class YearParam(serializers.Serializer):
+    year = serializers.IntegerField(required=False, min_value=2000, max_value=2100)
+
+
+class _PackParams(YearParam):
+    year = serializers.IntegerField(min_value=2000, max_value=2100)
+    assignment = serializers.IntegerField(min_value=1, max_value=MAX_ID)
+
+
 class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
     """Evidence of the HBPR ↔ Line Manager governance relationship.
 
@@ -35,19 +47,8 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         """Role-scoped evidence rows, before any `?kind/year/leader` row
         filters — the year-end pack consumes this directly so its own
         `?year=` can't collide with the list's `reporting_year` filter."""
-        from django.db.models import OuterRef, Subquery
-
         qs = HbprGovernanceEvidence.objects.select_related(
             'assignment__hbpr', 'assignment__albanian_tl', 'recorded_by', 'updated_by',
-        )
-        # One subquery for the owning assignment's latest cadence meeting, so a
-        # list response does not run two queries per row for the cadence fields.
-        qs = qs.annotate(
-            last_cadence_on=Subquery(
-                HbprGovernanceEvidence.objects.filter(
-                    assignment=OuterRef('assignment_id'), kind='cadence_meeting',
-                ).order_by('-occurred_on').values('occurred_on')[:1]
-            )
         )
         user = self.request.user
         if not is_staff_user(user):
@@ -77,7 +78,7 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         params = self.request.query_params
         kind = params.get('kind')
         if kind:
-            qs = qs.filter(kind=kind)
+            qs = qs.filter(kind__in=kind.split(','))  # one kind, or several
         year = params.get('year')
         if year:
             try:
@@ -148,13 +149,9 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         """Packaged per-assignment+year summary the Line Manager hands to their
         manager: cadence meetings held vs expected, both EPR participations.
         Readable by the assigned TL, the owning HBPR and staff."""
-        try:
-            assignment_id = int(request.query_params.get('assignment', ''))
-            year = int(request.query_params.get('year', ''))
-        except ValueError:
-            raise ValidationError({
-                'detail': 'Query params assignment and year are required integers.',
-            })
+        params = _PackParams(data=request.query_params.dict())
+        params.is_valid(raise_exception=True)
+        assignment_id, year = params.validated_data['assignment'], params.validated_data['year']
         assignment = self._pack_assignment(request.user, assignment_id)
         return Response(self._pack_data(assignment, year))
 
@@ -176,4 +173,4 @@ class HbprGovernanceEvidenceViewSet(PluginPermissionMixin, viewsets.ModelViewSet
         return assignment
 
     def _pack_data(self, assignment, year):
-        return build_year_end_pack(assignment, year, self._scoped_queryset())
+        return build_year_end_pack(assignment, year, self._scoped_queryset(), self.request.user)

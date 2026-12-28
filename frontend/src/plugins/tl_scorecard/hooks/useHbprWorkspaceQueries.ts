@@ -3,7 +3,6 @@ import { tlScorecardService } from "../services/tlScorecardService";
 import type {
   Absence,
   HbprEvidence,
-  HbprEvidenceKind,
   HbprOverview,
   IdleFlag,
   Meeting,
@@ -222,6 +221,8 @@ export interface HbprEvidencePage {
 export interface HbprWorkspaceQueries {
   overview: ReturnType<typeof useQuery<HbprOverview>>;
   evidence: ReturnType<typeof useQuery<HbprEvidencePage>>;
+  /** Every earlier squad meeting entry, for the links and attendees of the history. */
+  earlier: ReturnType<typeof useQuery<HbprEvidence[]>>;
   records: ReturnType<typeof useQuery<HbprRecordsPage>>;
   /** Per-kind counts for the sidebar (leader + period scope, no status). */
   recordsSummary: ReturnType<typeof useQuery<Record<string, number>>>;
@@ -243,8 +244,8 @@ export function useHbprWorkspaceQueries({
   leaderParam: number | null;
   record: Omit<HbprRecordQuery, "leader">;
   evidencePage: number;
-  /** One meeting type, or undefined for all (the API filters `?kind=`). */
-  evidenceKind?: HbprEvidenceKind;
+  /** The EPR kinds to list, comma separated (the API filters `?kind=`). */
+  evidenceKind: string;
 }): HbprWorkspaceQueries {
   const overview = useQuery({
     queryKey: ["tl-scorecard", "hbpr-overview", year],
@@ -269,12 +270,18 @@ export function useHbprWorkspaceQueries({
         period_year: year,
         page: evidencePage,
         ...(leader !== null && { leader }),
-        ...(evidenceKind && { kind: evidenceKind }),
+        kind: evidenceKind,
       });
       return { count: data.count, rows: data.results };
     },
     enabled: view === "evidence" && overview.isSuccess,
     placeholderData: keepPreviousData,
+  });
+
+  const earlier = useQuery({
+    queryKey: ["tl-scorecard", "hbpr-evidence", "earlier"],
+    queryFn: () => tlScorecardService.listHbprEvidence({ kind: "cadence_meeting" }),
+    enabled: view === "evidence" && overview.isSuccess,
   });
 
   const records = useQuery({
@@ -302,5 +309,5 @@ export function useHbprWorkspaceQueries({
     placeholderData: keepPreviousData,
   });
 
-  return { overview, evidence, records, recordsSummary, leader };
+  return { overview, evidence, earlier, records, recordsSummary, leader };
 }

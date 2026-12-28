@@ -46,8 +46,8 @@ from core.mixins.permissions import PluginEnabledMixin
 from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
-from .meeting_access import active_share_ids
-from .meeting_minutes import for_reader, shared_view
+from .meeting_access import pm_share_ids
+from .meeting_minutes import for_reader, shared_text, shared_view
 from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
 from .names import display_name
 
@@ -162,7 +162,16 @@ def _matches_filters(item: dict, *, lm_id: int | None, kind: str | None, status_
 
 
 def _shared_squad_minutes(scope):
-    return Q(shared_at__isnull=False, pk__in=active_share_ids(scope.pm_user_id, 'project_manager'))
+    return Q(shared_at__isnull=False, pk__in=pm_share_ids(scope))
+
+
+def _note_in_reach(scope):
+    """A note written for this PM: the meeting is not older than the pairing in effect.
+    A note has no sending time of its own, so the meeting's date stands for it."""
+    reach = Q(pk__in=[])
+    for leader_id, first_day in scope.since.items():
+        reach |= Q(organizer_id=leader_id, occurred_on__gte=first_day)
+    return ~Q(pm_note='') & reach
 
 
 def _meeting_minutes(scope):
@@ -206,28 +215,39 @@ def _attach_meeting_facts(rows: list[dict]) -> None:
 
 def _meeting_totals(scope, *, lm_filter: int | None = None) -> dict:
     """Whole-list figures. Open items are carried from one meeting to the next, so they are
-    counted in the latest readable minutes of each person or squad only."""
+    counted in the latest readable minutes of each person or squad only. A meeting without a team
+    is the whole squad's, so it stands for the older per-team minutes of that leader too."""
     rows = (
         _scoped_record_querysets(scope, lm_filter=lm_filter)['meeting']
         .annotate(_pm_minutes=_meeting_minutes(scope))
+        .annotate(
+            _pm_readable=Case(When(_pm_minutes='', then=Value(False)), default=Value(True)),
+            _pm_published=Case(
+                When(Q(published_minutes__isnull=False) & ~Q(published_minutes={}), then=Value(True)),
+                default=Value(False)),
+        )
         .order_by('-occurred_on', '-pk')
         .values_list(
-            'organizer_id', 'meeting_type', 'counterparty_id', 'team_id', 'pm_note',
-            '_pm_minutes', 'published_minutes')
+            'pk', 'organizer_id', 'meeting_type', 'counterparty_id', 'team_id', '_pm_note',
+            '_pm_readable', '_pm_published')
     )
     totals = {'shared': 0, 'notes': 0, 'open_actions': 0, 'escalations': 0}
     seen = set()
-    for leader, kind, counterparty, team, pm_note, text, published in rows:
+    latest = []
+    for pk, leader, kind, counterparty, team, pm_note, readable, published in rows:
         totals['notes'] += bool(pm_note)
-        if not text:
+        if not readable:
             continue
         totals['shared'] += 1
         thread = (leader, kind, team if kind == 'team_meeting' else counterparty)
-        if published and thread not in seen:
+        # (Rows come newest first, so the teamless meeting is seen before the ones it replaced.)
+        if published and thread not in seen and (leader, kind, None) not in seen:
             seen.add(thread)
-            open_items = _open_items(for_reader(published, 'partner'))
-            totals['open_actions'] += len(open_items)
-            totals['escalations'] += sum(1 for item in open_items if item.get('escalate'))
+            latest.append(pk)
+    for snapshot in Meeting.objects.filter(pk__in=latest).values_list('published_minutes', flat=True):
+        open_items = _open_items(for_reader(snapshot, 'partner'))
+        totals['open_actions'] += len(open_items)
+        totals['escalations'] += sum(1 for item in open_items if item.get('escalate'))
     return totals
 
 
@@ -246,7 +266,7 @@ def _scoped_record_querysets(scope, *, lm_filter: int | None = None):
     meetings = (
         (
             Q(meeting_type='one_on_one', shared_at__isnull=False,
-              pk__in=active_share_ids(scope.pm_user_id, 'project_manager'))
+              pk__in=pm_share_ids(scope))
             & pairs('organizer_id', 'counterparty_id')
         )
         | Q(
@@ -254,10 +274,12 @@ def _scoped_record_querysets(scope, *, lm_filter: int | None = None):
             counterparty_id__in=italian_tl_user_ids(), counterparty__is_active=True,
         )
         | (Q(meeting_type='team_meeting', organizer_id__in=leaders)
-           & (~Q(pm_note='') | _shared_squad_minutes(scope)))
+           & (_note_in_reach(scope) | _shared_squad_minutes(scope)))
     )
     return {
-        'meeting': Meeting.objects.filter(meetings),
+        'meeting': Meeting.objects.filter(meetings).annotate(_pm_note=Case(
+            When(_note_in_reach(scope), then=F('pm_note')), default=Value(''), output_field=TextField(),
+        )),
         'idle': IdleFlag.objects.filter(pairs('flagged_by_id', 'employee_id')),
         'absence': Absence.objects.filter(pairs('flagged_by_id', 'employee_id')),
         'review': ReviewDelivery.objects.filter(leader_id__in=leaders),
@@ -312,7 +334,7 @@ def _record_key_querysets(
 
         if kind == 'meeting':
             effective_status = Case(
-                When(~Q(pm_note=''), then=Value('shared')),
+                When(~Q(_pm_note=''), then=Value('shared')),
                 When(Q(shared_at__isnull=False) & ~Q(shared_summary=''), then=Value('shared')),
                 default=Value('restricted'), output_field=CharField(),
             )
@@ -413,7 +435,7 @@ def _record_key_querysets(
                 _pm_response_status=Cast(F('_pm_status'), output_field=TextField()),
                 _pm_label=Cast(label, output_field=TextField()),
                 _pm_summary=NullIf(shared, Value(''), output_field=TextField()),
-                _pm_note_text=(NullIf(F('pm_note'), Value(''), output_field=TextField()) if kind == 'meeting'
+                _pm_note_text=(NullIf(F('_pm_note'), Value(''), output_field=TextField()) if kind == 'meeting'
                                else Value(None, output_field=TextField())),
                 _pm_subtype=Cast(subtype, output_field=TextField()),
                 _pm_decision=Value(decision, output_field=TextField()),
@@ -463,6 +485,15 @@ def _record_from_projection(row, scope):
     }
 
 
+def _with_current_text(rows):
+    """Replace the stored minutes of template meetings in projected rows (see ``shared_text``)."""
+    readable = [row for row in rows if row['_pm_kind'] == 'meeting' and row['_pm_summary']]
+    meetings = Meeting.objects.only('id', 'published_minutes').in_bulk([row['_pm_id'] for row in readable])
+    for row in readable:
+        row['_pm_summary'] = shared_text(meetings[row['_pm_id']], row['_pm_summary'], 'partner')
+    return rows
+
+
 def _search_record_page(keys, scope, search, start, page_size):
     """Count and retain one page from a single statement snapshot in bounded batches."""
     total, results = 0, []
@@ -476,8 +507,12 @@ def _search_record_page(keys, scope, search, start, page_size):
             return total, results
         try:
             batches = iter(lambda: cursor.fetchmany(SEARCH_KEY_BATCH_SIZE), [])
-            for values in compiler.results_iter(results=batches):
-                row = dict(zip(names, values))
+            rows = (
+                row for batch in batches
+                for row in _with_current_text(
+                    [dict(zip(names, values)) for values in compiler.results_iter(results=[batch])])
+            )
+            for row in rows:
                 if row['_pm_kind'] == 'meeting':
                     row['_pm_label'] = _meeting_content_label(row['_pm_note_text'], row['_pm_summary'])
                 haystack = _search_haystack(
@@ -527,7 +562,8 @@ def _serialize_records_for_scope(
         querysets['meeting']
         .select_related('organizer', 'counterparty', 'team')
         .only('id', 'meeting_type', 'organizer_id', 'counterparty_id', 'team_id', 'team__name', 'occurred_on',
-              'pm_note', *_name_fields('organizer'), *_name_fields('counterparty'))
+              'published_minutes',
+              *_name_fields('organizer'), *_name_fields('counterparty'))
         .annotate(_pm_minutes=_meeting_minutes(scope))
         .distinct()
     ), 'meeting')
@@ -545,8 +581,8 @@ def _serialize_records_for_scope(
             person_name = person.get_full_name() or 'Manager'
         else:
             person_name = _display_name(person)
-        shared = row._pm_minutes or None
-        pm_note = row.pm_note or None
+        shared = shared_text(row, row._pm_minutes, 'partner') or None
+        pm_note = row._pm_note or None
         records.append({
             'id': f'meeting-{row.id}',
             'record_id': row.id,

@@ -882,38 +882,52 @@ class HbprAlbanianTlAssignmentSerializer(serializers.ModelSerializer):
         from django.core.exceptions import ValidationError as DjangoValidationError
         from rest_framework.exceptions import ValidationError as DRFValidationError
 
-        kwargs = {"assignment": instance}
-        if "cadence" in validated_data:
-            kwargs["cadence"] = validated_data["cadence"]
-
-        if "cadence_day_of_week" in validated_data:
-            kwargs["cadence_day_of_week"] = validated_data["cadence_day_of_week"]
-        elif (
-            "cadence_day_of_week" in self.initial_data
-            and self.initial_data["cadence_day_of_week"] in (None, "")
-        ):
-            kwargs["cadence_day_of_week"] = None
-
-        if "cadence_nth_week" in validated_data:
-            kwargs["cadence_nth_week"] = validated_data["cadence_nth_week"]
-        elif (
-            "cadence_nth_week" in self.initial_data
-            and self.initial_data["cadence_nth_week"] in (None, "")
-        ):
-            kwargs["cadence_nth_week"] = None
-
-        if "effective_from" in validated_data:
-            kwargs["effective_from"] = validated_data["effective_from"]
-
+        # The schedule is read-only here: it is the Line Manager's squad plan.
         req = self.context.get("request")
         actor = req.user if req and getattr(req, "user", None) else None
 
         try:
-            return update_assignment(**kwargs, actor=actor)
+            return update_assignment(
+                assignment=instance,
+                effective_from=validated_data.get("effective_from"),
+                actor=actor,
+            )
         except AssignmentError as e:
             raise DRFValidationError({"detail": str(e)})
         except DjangoValidationError as e:
             raise DRFValidationError(e.message_dict)
+
+    def _squad(self):
+        """``(states, held_by_assignment)`` of the rows being shown, loaded once."""
+        cache = self.context.get("squad_rows")
+        if cache is None:
+            from django.apps import apps as django_apps
+
+            if not django_apps.is_installed("plugins.tl_scorecard"):
+                cache = ({}, {})
+            else:
+                from plugins.tl_scorecard import squad_cadence
+
+                rows = self.parent.instance if self.parent else [self.instance]
+                rows = list(rows)
+                cache = (
+                    squad_cadence.states({r.albanian_tl_id for r in rows}),
+                    squad_cadence.held_by_assignment(rows),
+                )
+            self.context["squad_rows"] = cache
+        return cache
+
+    def _state(self, obj):
+        """The schedule of an assignment not over yet; None shows the stored original."""
+        return self._squad()[0].get(obj.albanian_tl_id) if obj.is_current else None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        state = self._state(instance)
+        if state:
+            for field in ("cadence", "cadence_display", "cadence_day_of_week", "cadence_nth_week"):
+                data[field] = getattr(state, field)
+        return data
 
     def get_hbpr_detail(self, obj) -> dict:
         user = obj.hbpr
@@ -924,21 +938,17 @@ class HbprAlbanianTlAssignmentSerializer(serializers.ModelSerializer):
         return {"id": user.id, "name": user.get_full_name() or user.username}
 
     def get_last_meeting_on(self, obj) -> date | None:
-        return getattr(obj, "last_meeting_on", None)
+        return self._squad()[1].get(obj.id)
 
     def get_next_due_on(self, obj) -> date | None:
-        last = getattr(obj, "last_meeting_on", None)
-        if last is None and not obj.is_current:
-            return None
-        if not obj.cadence:
-            return None
-        return obj.next_due_on(last_meeting_on=last)
+        state = self._state(obj)
+        return state.next_due_on if state else None
 
     def get_evidence_count(self, obj) -> int:
         return getattr(obj, "evidence_count", 0)
 
     def get_cadence_status(self, obj) -> str:
-        from apps.users.services.hbpr_assignments import cadence_status
-
-        return cadence_status(obj, last_meeting_on=getattr(obj, "last_meeting_on", None))
-
+        if not obj.is_current:
+            return "ended"
+        state = self._state(obj)
+        return state.status if state else "cadence_not_set"

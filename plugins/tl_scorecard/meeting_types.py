@@ -28,9 +28,6 @@ class MeetingType:
     noun: str
     # Who it is held with. They read the minutes in this version (``meeting_minutes.AUDIENCES``).
     held_with: str
-    # The link to them on ``Meeting``, and on ``MeetingActionItem``.
-    target_field: str
-    item_field: str
     # The headings, in order; a squad meeting shows one ``topic_*``, but both keep their own text.
     sections: Mapping[str, str]
     hints: Mapping[str, str]
@@ -69,8 +66,6 @@ MEETING_TYPES = {definition.code: definition for definition in (
         code='one_on_one',
         noun='1-on-1',
         held_with=EMPLOYEE,
-        target_field='counterparty',
-        item_field='employee',
         sections={
             'workload': 'Workload, Standby & EPR Evidence',
             'blockers': 'Blockers, Friction & Support',
@@ -111,9 +106,8 @@ MEETING_TYPES = {definition.code: definition for definition in (
             DetailField('pulse_motivation', 'Motivation pulse', _pulse, public=True),
             DetailField(
                 'standby_load', 'Standby and overtime load', _choice(OneOnOneDetail.LOAD_CHOICES), public=True),
-            DetailField('call_count', 'Approximate number of calls', public=True),
         ),
-        hand_share_roles=('project_manager', 'hbpr'),
+        hand_share_roles=('project_manager',),  # never the HBPR (owner ruling 2026-12-27)
         has_attendance=False,
         has_private_notes=True,
         has_pm_note=False,
@@ -123,8 +117,6 @@ MEETING_TYPES = {definition.code: definition for definition in (
         code='team_meeting',
         noun='squad meeting',
         held_with=SQUAD,
-        target_field='team',
-        item_field='team',
         sections={
             'priorities': 'Priorities & Allocations',
             'standby': 'Standby, Blockers & Backup',

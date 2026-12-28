@@ -10,11 +10,6 @@ import type { PmSlaLineManager } from "@/services/pmMetricsService";
 import type { LeaveRequest } from "@/types";
 
 export type AvailabilityPreset = "today" | "next_14d" | "this_month";
-export type AvailabilityBucket =
-  | "away_now"
-  | "approved_upcoming"
-  | "pending_lm"
-  | "historical_approved";
 
 export const AVAILABILITY_MAX_WINDOW_DAYS = 400;
 
@@ -53,8 +48,8 @@ export function getMonthRangeIso(year: number, month: number): { from: string; t
   };
 }
 
-export function buildMonthDays(year: number, month: number): string[] {
-  const { from, to } = getMonthRangeIso(year, month);
+/** Every calendar date from `from` to `to`, both included. */
+export function buildDays(from: string, to: string): string[] {
   return Array.from({ length: diffIsoDays(from, to) + 1 }, (_, index) => shiftIsoDate(from, index));
 }
 
@@ -98,22 +93,24 @@ export function rangesOverlap(aStart: string, aEnd: string, bStart: string, bEnd
   return aStart <= bEnd && aEnd >= bStart;
 }
 
-/** Clip an inclusive leave interval to its visible calendar month. */
-export function getMonthLeaveSegment(
-  start: string,
-  end: string,
-  monthStart: string,
-  monthEnd: string
-) {
-  if (!rangesOverlap(start, end, monthStart, monthEnd)) return null;
-  const clippedStart = start < monthStart ? monthStart : start;
-  const clippedEnd = end > monthEnd ? monthEnd : end;
+/** Clip an inclusive leave interval to the visible dates. */
+export function getLeaveSegment(start: string, end: string, from: string, to: string) {
+  if (!rangesOverlap(start, end, from, to)) return null;
+  const clippedStart = start < from ? from : start;
+  const clippedEnd = end > to ? to : end;
   return {
-    startDay: diffIsoDays(monthStart, clippedStart) + 1,
+    startDay: diffIsoDays(from, clippedStart) + 1,
     dayCount: diffIsoDays(clippedStart, clippedEnd) + 1,
-    continuesBefore: start < monthStart,
-    continuesAfter: end > monthEnd,
+    continuesBefore: start < from,
+    continuesAfter: end > to,
   };
+}
+
+/** The month (0-based) of a leave's first visible day, where its drawer opens. */
+export function monthOfLeave(row: Pick<PmWorkspaceLeaveRow, "start_date">, from: string) {
+  const visibleStart = row.start_date > from ? row.start_date : from;
+  const [year, month] = visibleStart.split("-").map(Number);
+  return { year, month: month - 1 };
 }
 
 /** Days between a timestamp's Europe/Tirane calendar date and todayIso. */
@@ -161,33 +158,12 @@ export function computeRequestOverlaps(
   };
 }
 
-export function classifyAvailabilityBucket(
-  row: PmWorkspaceLeaveRow,
-  todayIso: string
-): AvailabilityBucket {
-  if (row.status === "pending") return "pending_lm";
-  if (row.status === "approved") {
-    if (row.start_date <= todayIso && row.end_date >= todayIso) return "away_now";
-    if (row.start_date > todayIso) return "approved_upcoming";
-  }
-  return "historical_approved";
-}
-
-const AVAILABILITY_BUCKET_LABELS: Record<AvailabilityBucket, string> = {
-  away_now: "Away now",
-  approved_upcoming: "Approved upcoming",
-  pending_lm: "Pending LM · not confirmed",
-  historical_approved: "Approved (past)",
-};
-
 /** A Line Manager's own pending leave waits for the PM, not for a Line Manager. */
-export function availabilityBucketLabel(
-  row: Pick<PmWorkspaceLeaveRow, "is_line_manager">,
-  bucket: AvailabilityBucket
+export function pmLeaveStatusLabel(
+  row: Pick<PmWorkspaceLeaveRow, "status" | "is_line_manager">
 ): string {
-  return bucket === "pending_lm" && row.is_line_manager
-    ? "Pending your decision"
-    : AVAILABILITY_BUCKET_LABELS[bucket];
+  if (row.status !== "pending") return "Approved";
+  return row.is_line_manager ? "Pending your decision" : "Pending Line Manager decision";
 }
 
 export type PmSlaState = "breached" | "near_sla" | "healthy" | "unavailable";
@@ -443,7 +419,7 @@ export function buildPendingDecisionsCsv(
 }
 
 export function buildTeamAvailabilityCsv(
-  rows: Array<{ groupLabel: string; row: PmWorkspaceLeaveRow; bucketLabel: string }>,
+  rows: Array<{ groupLabel: string; row: PmWorkspaceLeaveRow }>,
   options: {
     lineManagerNamesById?: ReadonlyMap<number, string>;
     from?: string;
@@ -459,7 +435,7 @@ export function buildTeamAvailabilityCsv(
     "Leave Type",
     "Start Date",
     "End Date",
-    "Days in Window",
+    "Working days in range",
     "Status",
     "Line Manager",
     "Date range",
@@ -472,7 +448,7 @@ export function buildTeamAvailabilityCsv(
       : "";
   const lines = [header.map(csvCell).join(",")];
   for (const entry of rows) {
-    const { groupLabel, row, bucketLabel } = entry;
+    const { groupLabel, row } = entry;
     const lineManagerNames = row.line_manager_ids
       .map((id) => options.lineManagerNamesById?.get(id))
       .filter((name): name is string => Boolean(name))
@@ -488,7 +464,7 @@ export function buildTeamAvailabilityCsv(
         row.start_date,
         row.end_date,
         row.days_in_window,
-        bucketLabel,
+        pmLeaveStatusLabel(row),
         lineManagerNames,
         dateRange,
       ]
@@ -540,11 +516,7 @@ export function buildTeamVacationsCsv(
         row.days_in_window,
         row.days_counted ?? "Unavailable",
         formatLeaveTypeLabel(row.request_type),
-        row.status === "approved"
-          ? "Approved"
-          : row.is_line_manager
-            ? "Pending your decision"
-            : "Pending Line Manager decision",
+        pmLeaveStatusLabel(row),
         balance?.remaining ?? "Unavailable",
         balance ? balance.allowance + balance.carry_over : "Unavailable",
       ]

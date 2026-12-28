@@ -29,7 +29,6 @@ import type {
   PromotionFlag,
   ReviewDelivery,
   Scorecard,
-  SharedOneOnOne,
   OneOnOneSchedulePayload,
   TeamMemberSummary,
   YearEndEvidencePack,
@@ -175,8 +174,9 @@ export const tlScorecardService = {
   clearOneOnOnePlans: (employeeIds: number[]) =>
     api.post(`${BASE}/one-on-one-plans/clear/`, { employee_ids: employeeIds }),
 
-  /** Skip the 1-on-1 that is due now; a reason is required and it is not a held meeting. */
-  skipOneOnOne: (data: { employee: number; reason: string; all_due?: boolean }) =>
+  /** Skip the 1-on-1 that is due now; a reason is required and it is not a held meeting.
+   *  `due_on` is the date shown: the server answers 409 when another slot is due by now. */
+  skipOneOnOne: (data: { employee: number; reason: string; due_on: string; all_due?: boolean }) =>
     api.post(`${BASE}/one-on-one-plans/skip/`, data),
 
   /** The caller's own recurring squad and Manager meetings, with the next slot. */
@@ -190,10 +190,12 @@ export const tlScorecardService = {
   removeMeetingPlan: (id: number) => api.delete(`${BASE}/meeting-plans/${id}/`),
 
   /** Skips the slot that is due now; a reason is required and it is not a held meeting. */
-  /** `allDue` skips every slot up to today with the one reason. */
-  skipMeetingPlan: (id: number, reason: string, allDue = false) =>
+  /** `allDue` skips every slot up to today with the one reason. `dueOn` is the date shown:
+   *  the server answers 409 when another slot is due by now. */
+  skipMeetingPlan: (id: number, reason: string, allDue: boolean, dueOn: string) =>
     api.post<MeetingPlan>(`${BASE}/meeting-plans/${id}/skip/`, {
       reason,
+      due_on: dueOn,
       ...(allDue ? { all_due: true } : {}),
     }),
 
@@ -233,11 +235,6 @@ export const tlScorecardService = {
     }),
   stopSharingMeeting: (id: number, role: MeetingShareRole) =>
     api.post<MeetingReaders>(`${BASE}/meetings/${id}/stop-sharing/`, { role }),
-  /** HBPR only: the 1:1s Line Managers shared with the caller, one server page. */
-  listSharedOneOnOnes: (page: number) =>
-    api.get<PaginatedResponse<SharedOneOnOne>>(`${BASE}/shared-one-on-ones/`, {
-      params: { page },
-    }),
   resolveIdleFlag: (id: number) => api.post(`${BASE}/idle-flags/${id}/resolve/`),
   addressAbsence: (id: number) => api.post(`${BASE}/absences/${id}/address/`),
   rejectPIPRecord: (id: number, status_note: string) =>

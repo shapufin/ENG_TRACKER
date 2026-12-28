@@ -56,7 +56,7 @@ Then check by hand, for the employee, the old leader and the new leader:
 - [ ] Notifications reach only leaders who can act; deactivated leaders are skipped.
 - [ ] Calendar, org chart, skills, Ticket KPI, control room follow live links; no archived-team leaks.
 - [ ] A leader-performed action on a member's data (Ticket KPI import on a member's behalf) re-checks the leader's current roster on every request and records the actor in its own column; the owner never changes.
-- [ ] HBPR: read-only, never one-on-ones unless the Line Manager shares one by hand, scope by stored assignment, records of a moved employee understood (open ruling).
+- [ ] HBPR: read-only, never one-on-ones (none can be shared with them), scope by stored assignment, records of a moved employee understood (open ruling).
 - [ ] Team confidentiality: employees see only themselves (plus the team vacation calendar).
 - [ ] Backup/restore: a new field or model is covered by `plugins/site_backup/tests/test_backup_coverage_guard.py`; signal receivers handle `raw=True`.
 - [ ] Closed years and monthly locks still refuse writes for everyone.
@@ -74,7 +74,7 @@ Run the checklist in `docs/workflow-invariants.md` item 86 (no auto-written evid
 7. Promotion history gaps (item 73).
 8. Production settings accept the public placeholder `BACKUP_ENCRYPTION_KEYS` used by CI.
 9. A leader's own pending overtime/standby is listed only for their own leader (item 82 (d)); decided 2026-11-16 to keep (R4). A leader with no Manager link has no owner, so only staff see those rows.
-10. A 1-on-1 plan outlives an employee's move (the Team tab, My Records and reminders re-check the current link; the row stays until the leader removes it).
+10. Closed: a link change removes the old leader's 1-on-1 plan and stops their hand shares (`docs/lm-meetings.md`, "When people or pairings change").
 
 ## 6. Known blind spots (not simulated as of 2026-11-13)
 Browser UI for a move, payroll PDF/Excel contents, the real month-freeze job and `manager_changed_at`, push delivery, backup/restore round-trip of a moved employee (links are plain FKs in the PK-based fixture, so it should hold, but it was not run), year-close of leave and payroll files, and an admin-granted role `approve` permission on overtime (falls through `can_approve` and was not tested against the owner rule).

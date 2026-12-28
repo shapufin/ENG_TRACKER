@@ -5,7 +5,7 @@ interface TeamsTableFooterProps {
 }
 
 export const TeamsTableFooter: React.FC<TeamsTableFooterProps> = ({ count }) => (
-  <div className="border-t border-border/50 px-6 py-4 text-sm text-muted-foreground">
+  <div className="border-border/50 text-muted-foreground border-t px-3 py-3 text-sm">
     {count} result{count !== 1 ? "s" : ""}
   </div>
 );

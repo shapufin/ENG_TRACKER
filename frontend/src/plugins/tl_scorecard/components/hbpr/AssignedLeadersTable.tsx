@@ -144,16 +144,16 @@ export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ lead
         header: () => <span className="sr-only">Actions</span>,
         size: 150,
         enableSorting: false,
-        // The partnership log is the row's one action: a decision control stays
+        // The Squad Meeting view is the row's one action: a decision control stays
         // in its own column, never behind the hover pill.
         meta: { actionsDisplay: "column" },
         cell: ({ row }) => (
           <Button variant="outline" size="sm" asChild className="shadow-sm">
             <Link
               to={`/hbpr?view=evidence&year=${year}&leader=${row.original.id}`}
-              aria-label={`Open partnership log for ${row.original.name}`}
+              aria-label={`Open Squad Meeting for ${row.original.name}`}
             >
-              Partnership log
+              Squad Meeting
             </Link>
           </Button>
         ),

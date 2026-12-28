@@ -45,7 +45,7 @@ export const HolidayTable: React.FC<HolidayTableProps> = ({
         accessorKey: "formattedDate",
         header: "Date",
         cell: ({ row }) => (
-          <span className="text-muted-foreground text-sm">{row.original.formattedDate}</span>
+          <span className="text-muted-foreground">{row.original.formattedDate}</span>
         ),
       },
       {
@@ -53,7 +53,7 @@ export const HolidayTable: React.FC<HolidayTableProps> = ({
         accessorKey: "country_code",
         header: "Country",
         cell: ({ row }) => (
-          <span className="text-muted-foreground text-sm uppercase">
+          <span className="text-muted-foreground uppercase">
             {row.original.country_code || "-"}
           </span>
         ),

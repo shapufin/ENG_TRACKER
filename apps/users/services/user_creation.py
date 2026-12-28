@@ -10,6 +10,7 @@ from typing import Optional
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import transaction
 from django.dispatch import Signal
 
 from apps.users.models import Team, TeamMembership, UserProfile
@@ -170,6 +171,7 @@ def create_user_with_profile(
     return user
 
 
+@transaction.atomic
 def update_user_profile(
     user: User,
     *,

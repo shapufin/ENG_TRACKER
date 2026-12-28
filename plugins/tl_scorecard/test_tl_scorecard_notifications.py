@@ -266,7 +266,7 @@ class ScorecardNotificationTests(TestCase):
         self.assertEqual(self._titles(self.hbpr), [])
         meeting.first_shared_at = timezone.now()
         self._share(meeting)
-        self.assertEqual(self._titles(self.hbpr), ['A governance meeting was updated'])
+        self.assertEqual(self._titles(self.hbpr), ['Squad Meeting minutes shared'])
         self._share(meeting, 'Changed')
         self.assertEqual(len(self._titles(self.hbpr)), 1)
 
@@ -462,7 +462,7 @@ class HbprGovernanceNotificationTests(TestCase):
 
     def test_cadence_evidence_notifies_the_assigned_hbpr(self):
         self._cadence()
-        self.assertEqual(self._titles(self.hbpr), ['A partnership meeting was recorded'])
+        self.assertEqual(self._titles(self.hbpr), ['A Squad Meeting was recorded'])
         self.assertEqual(self._titles(self.other_hbpr), [])
 
     def test_epr_evidence_notifies_the_assigned_hbpr(self):
@@ -554,18 +554,16 @@ class MeetingShareNotificationTests(TestCase):
         share.stopped_at = timezone.now()
         self._fire(share.save)
 
-    def test_each_reader_gets_one_alert_with_their_own_link(self):
-        for role, reader, link in (
-            ('project_manager', self.pm, '/pm/scorecard?tab=records'),
-            ('hbpr', self.hbpr, '/hbpr?view=shared'),
-        ):
-            with self.subTest(role=role):
-                Notification.objects.all().delete()
-                self._share(role, reader)
-                note = Notification.objects.get()
-                self.assertEqual((note.user_id, note.link), (reader.pk, link))
-                for secret in ('SECRET', 'Giulia', 'Rossi', 'Arta', 'Leader'):
-                    self.assertNotIn(secret, note.title + note.message)
+    def test_the_pm_gets_one_alert_with_their_link(self):
+        self._share()
+        note = Notification.objects.get()
+        self.assertEqual((note.user_id, note.link), (self.pm.pk, '/pm/scorecard?tab=records'))
+        for secret in ('SECRET', 'Giulia', 'Rossi', 'Arta', 'Leader'):
+            self.assertNotIn(secret, note.title + note.message)
+
+    def test_a_share_row_for_the_hbpr_alerts_nobody(self):
+        self._share('hbpr', self.hbpr)
+        self.assertFalse(Notification.objects.exists())
 
     def test_saving_again_and_stopping_tell_nobody(self):
         share = self._share()
@@ -585,9 +583,10 @@ class MeetingShareNotificationTests(TestCase):
             meeting=self.meeting, reader=self.pm, shared_by=self.lm, role='project_manager',
             created_at=now, updated_at=now)
         self._fire(lambda: share.save_base(raw=True))
-        self.hbpr.is_active = False
-        self.hbpr.save(update_fields=['is_active'])
-        self._share('hbpr', self.hbpr)
+        share.delete()
+        self.pm.is_active = False
+        self.pm.save(update_fields=['is_active'])
+        self._share()
         self.assertFalse(Notification.objects.exists())
 
     def test_a_share_undone_before_commit_alerts_nobody(self):
@@ -598,11 +597,6 @@ class MeetingShareNotificationTests(TestCase):
                 MeetingShare.objects.filter(pk=share.pk).update(stopped_at=timezone.now())
 
         self._fire(share_and_stop)
-        self.assertFalse(Notification.objects.exists())
-
-    def test_the_hbpr_alert_follows_the_meetings_preference(self):
-        NotificationPreference.objects.create(user=self.hbpr, event_type='hbpr_meetings', in_app_enabled=False)
-        self._share('hbpr', self.hbpr)
         self.assertFalse(Notification.objects.exists())
 
     def test_the_pm_can_switch_their_alert_in_settings(self):

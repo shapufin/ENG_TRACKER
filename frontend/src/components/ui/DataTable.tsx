@@ -15,7 +15,6 @@ import {
   TABLE_ACTIONS_CELL_CLASS,
   TABLE_ACTIONS_HEAD_CLASS,
   TABLE_BODY_CELL_CLASS,
-  TABLE_CELL_FIT_PX_CLASS,
   TABLE_CHECKBOX_HIT_CLASS,
   TABLE_HEAD_CELL_CHECKBOX_CLASS,
   TABLE_HEAD_CELL_CLASS,
@@ -504,7 +503,7 @@ export const DataTable = function DataTable<TData extends RowData>({
         {enableRowSelection && (
           <td
             className={cn(
-              "w-10 px-4 py-2 text-center align-middle",
+              "w-10 px-3 py-2.5 text-center align-middle",
               TABLE_CHECKBOX_HIT_CLASS,
               isChild && "border-l-primary/40 border-l-2"
             )}
@@ -544,7 +543,7 @@ export const DataTable = function DataTable<TData extends RowData>({
               key={cell.id}
               className={cn(
                 TABLE_BODY_CELL_CLASS,
-                cell.column.id === "actions" ? TABLE_ACTIONS_CELL_CLASS : TABLE_CELL_FIT_PX_CLASS,
+                cell.column.id === "actions" && TABLE_ACTIONS_CELL_CLASS,
                 isChild &&
                   !enableRowSelection &&
                   cellIndex === 0 &&
@@ -602,7 +601,7 @@ export const DataTable = function DataTable<TData extends RowData>({
         const checkboxCell = enableRowSelection ? (
           <td
             className={cn(
-              "w-10 px-4 py-2 text-center align-middle",
+              "w-10 px-3 py-2.5 text-center align-middle",
               TABLE_CHECKBOX_HIT_CLASS,
               isExpanded && "border-l-primary/60 border-l-2"
             )}
@@ -798,9 +797,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                             key={header.id}
                             className={cn(
                               TABLE_HEAD_CELL_CLASS,
-                              header.column.id === "actions"
-                                ? TABLE_ACTIONS_HEAD_CLASS
-                                : TABLE_CELL_FIT_PX_CLASS
+                              header.column.id === "actions" && TABLE_ACTIONS_HEAD_CLASS
                             )}
                             style={
                               header.column.columnDef.size

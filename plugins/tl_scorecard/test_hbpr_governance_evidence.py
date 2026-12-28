@@ -13,7 +13,7 @@ from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 
-from .testing import make_user as _make_user
+from .testing import make_user as _make_user, squad_plans
 from .models import HbprGovernanceEvidence
 from .viewsets import HbprGovernanceEvidenceViewSet
 
@@ -44,6 +44,7 @@ class EvidenceBase(TestCase):
             hbpr=self.other_hbpr, albanian_tl=self.other_tl,
             cadence='monthly', effective_from=date(2020, 1, 1),
         )
+        squad_plans()
         self.staff = _make_user('staff_ev', is_staff=True)
         # The business day (Europe/Tirane), not the host's or the UTC day.
         self.today = business_today()
@@ -62,15 +63,22 @@ class EvidenceBase(TestCase):
         rows = response.data['results'] if isinstance(response.data, dict) else response.data
         return {row['id'] for row in rows}
 
-    def _cadence(self, assignment=None, **overrides):
+    def _entry(self, assignment=None, **overrides):
+        """A payload for a kind the API still writes: earlier squad meetings are read-only."""
         data = {
             'assignment': (assignment or self.assignment).id,
-            'kind': 'cadence_meeting',
+            'kind': 'epr_mid_year',
+            'reporting_year': self.today.year,
             'occurred_on': str(self.today),
-            'shared_summary': 'Weekly sync',
+            'shared_summary': 'Mid-year review',
         }
         data.update(overrides)
         return data
+
+    def _epr_row(self, **overrides):
+        return HbprGovernanceEvidence.objects.create(**{
+            'assignment': self.assignment, 'kind': 'epr_mid_year', 'reporting_year': self.today.year,
+            'occurred_on': self.today, 'recorded_by': self.tl, **overrides})
 
 
 class AssignmentPurgeProtectionTests(EvidenceBase):
@@ -149,42 +157,39 @@ class EvidenceModelTests(EvidenceBase):
 
 
 class EvidenceWriteTests(EvidenceBase):
-    def test_assigned_tl_can_create_cadence_evidence(self):
-        resp = self.call('create', self.tl, data=self._cadence())
+    def test_assigned_tl_can_create_epr_evidence(self):
+        resp = self.call('create', self.tl, data=self._entry())
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(resp.data['recorded_by'], self.tl.id)
         self.assertIsNone(resp.data['updated_by'])
 
     def test_cannot_log_a_meeting_dated_before_the_assignment_started(self):
-        resp = self.call('create', self.tl, data=self._cadence(occurred_on='2019-12-31'))
+        resp = self.call('create', self.tl, data=self._entry(occurred_on='2019-12-31'))
         self.assertEqual(resp.status_code, 400)
         self.assertIn('occurred_on', resp.data)
 
     def test_hbpr_cannot_create_evidence(self):
-        resp = self.call('create', self.hbpr, data=self._cadence())
+        resp = self.call('create', self.hbpr, data=self._entry())
         self.assertIn(resp.status_code, (403, 404))
 
     def test_unassigned_tl_cannot_create_for_this_assignment(self):
-        resp = self.call('create', self.other_tl, data=self._cadence())
+        resp = self.call('create', self.other_tl, data=self._entry())
         self.assertIn(resp.status_code, (403, 404))
 
     def test_cannot_create_for_another_assignments_tl(self):
         resp = self.call(
-            'create', self.tl, data=self._cadence(assignment=self.other_assignment)
+            'create', self.tl, data=self._entry(assignment=self.other_assignment)
         )
         self.assertIn(resp.status_code, (403, 404))
 
     def test_epr_evidence_requires_a_year(self):
-        resp = self.call('create', self.tl, data=self._cadence(
+        resp = self.call('create', self.tl, data=self._entry(
             kind='epr_mid_year', reporting_year=None))
         self.assertEqual(resp.status_code, 400)
         self.assertIn('reporting_year', str(resp.data))
 
     def test_update_stamps_updated_by_and_keeps_recorded_by(self):
-        row = HbprGovernanceEvidence.objects.create(
-            assignment=self.assignment, kind='cadence_meeting',
-            occurred_on=self.today, recorded_by=self.tl,
-        )
+        row = self._epr_row()
         resp = self.call(
             'partial_update', self.tl, pk=row.id,
             data={'shared_summary': 'Updated summary'}, method='patch')
@@ -195,10 +200,7 @@ class EvidenceWriteTests(EvidenceBase):
         self.assertEqual(row.updated_by_id, self.tl.id)
 
     def test_hbpr_cannot_update_evidence(self):
-        row = HbprGovernanceEvidence.objects.create(
-            assignment=self.assignment, kind='cadence_meeting',
-            occurred_on=self.today, recorded_by=self.tl,
-        )
+        row = self._epr_row()
         resp = self.call(
             'partial_update', self.hbpr, pk=row.id,
             data={'shared_summary': 'x'}, method='patch')
@@ -207,17 +209,14 @@ class EvidenceWriteTests(EvidenceBase):
         self.assertEqual(row.shared_summary, '')
 
     def test_recorded_by_is_never_taken_from_the_payload(self):
-        resp = self.call('create', self.tl, data=self._cadence(
+        resp = self.call('create', self.tl, data=self._entry(
             recorded_by=self.hbpr.id, updated_by=self.hbpr.id))
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(resp.data['recorded_by'], self.tl.id)
         self.assertIsNone(resp.data['updated_by'])
 
     def test_destroy_is_not_available(self):
-        row = HbprGovernanceEvidence.objects.create(
-            assignment=self.assignment, kind='cadence_meeting',
-            occurred_on=self.today, recorded_by=self.tl,
-        )
+        row = self._epr_row()
         resp = self.call('destroy', self.tl, pk=row.id, method='delete')
         self.assertIn(resp.status_code, (403, 404, 405))
         self.assertTrue(HbprGovernanceEvidence.objects.filter(pk=row.id).exists())
@@ -289,10 +288,7 @@ class EvidenceWriteGuardTests(EvidenceBase):
     """Evidence cannot be re-homed or back-dated from the future."""
 
     def _row(self):
-        return HbprGovernanceEvidence.objects.create(
-            assignment=self.assignment, kind='cadence_meeting',
-            occurred_on=self.today, shared_summary='Weekly sync', recorded_by=self.tl,
-        )
+        return self._epr_row(shared_summary='Mid-year review')
 
     def test_evidence_cannot_be_moved_to_another_assignment(self):
         row = self._row()
@@ -318,12 +314,12 @@ class EvidenceWriteGuardTests(EvidenceBase):
 
     def test_future_dated_evidence_is_rejected(self):
         future = str(self.today + timedelta(days=1))
-        resp = self.call('create', self.tl, data=self._cadence(occurred_on=future))
+        resp = self.call('create', self.tl, data=self._entry(occurred_on=future))
         self.assertEqual(resp.status_code, 400, resp.data)
         self.assertFalse(HbprGovernanceEvidence.objects.filter(occurred_on=future).exists())
 
     def test_today_is_still_allowed(self):
-        resp = self.call('create', self.tl, data=self._cadence(occurred_on=str(self.today)))
+        resp = self.call('create', self.tl, data=self._entry(occurred_on=str(self.today)))
         self.assertEqual(resp.status_code, 201, resp.data)
 
 
@@ -411,7 +407,7 @@ class EvidenceExportTests(EvidenceBase):
             shared = zf.read('xl/sharedStrings.xml').decode('utf-8')
         self.assertIn('Mid-year participation', shared)
         self.assertIn('Follow up', shared)
-        self.assertIn('Line Manager partnership log', shared)
+        self.assertIn('Squad Meetings and EPR participation', shared)
 
     def test_export_excludes_other_assignments_evidence(self):
         import io
@@ -432,15 +428,12 @@ class EvidenceStaffReadOnlyTests(EvidenceBase):
     """Evidence is the Line Manager's record: staff audit it, they never author it."""
 
     def test_staff_cannot_create_evidence(self):
-        resp = self.call('create', self.staff, data=self._cadence())
+        resp = self.call('create', self.staff, data=self._entry())
         self.assertIn(resp.status_code, (403, 404))
         self.assertFalse(HbprGovernanceEvidence.objects.exists())
 
     def test_staff_cannot_update_evidence(self):
-        row = HbprGovernanceEvidence.objects.create(
-            assignment=self.assignment, kind='cadence_meeting',
-            occurred_on=self.today, recorded_by=self.tl,
-        )
+        row = self._epr_row()
         resp = self.call(
             'partial_update', self.staff, pk=row.id,
             data={'shared_summary': 'staff edit'}, method='patch')
@@ -462,7 +455,7 @@ class EvidenceExportTenureTests(EvidenceBase):
 
         HbprGovernanceEvidence.objects.create(
             assignment=self.assignment, kind='cadence_meeting',
-            occurred_on=self.today, recorded_by=self.tl,
+            occurred_on=date(2020, 1, 1), recorded_by=self.tl,
             shared_summary='Predecessor era note',
         )
         successor = _make_user('successor_ev')
@@ -540,38 +533,26 @@ class EvidenceServerSideFilterTests(EvidenceBase):
 
 
 class CancelledCadenceMeetingTests(EvidenceBase):
-    """A skipped slot is recorded with a reason: it consumes the slot but is not a held meeting."""
+    """An earlier slot cancelled with a reason consumes the slot but is not a held meeting."""
 
-    def _cancel(self, **overrides):
-        return self.call('create', self.tl, data=self._cadence(
-            status='cancelled', cancel_reason='HBPR on leave', shared_summary='', **overrides))
-
-    def test_cancelled_meeting_needs_a_reason(self):
-        resp = self.call('create', self.tl, data=self._cadence(status='cancelled'))
-        self.assertEqual(resp.status_code, 400)
-        self.assertIn('cancel_reason', resp.data)
+    def _old(self, **extra):
+        return HbprGovernanceEvidence.objects.create(
+            assignment=self.assignment, kind='cadence_meeting', occurred_on=self.today,
+            recorded_by=self.tl, **extra)
 
     def test_epr_rows_cannot_be_cancelled(self):
-        resp = self.call('create', self.tl, data={
-            'assignment': self.assignment.id, 'kind': 'epr_mid_year', 'reporting_year': 2026,
-            'occurred_on': str(self.today), 'status': 'cancelled', 'cancel_reason': 'x'})
+        resp = self.call('create', self.tl, data=self._entry(status='cancelled', cancel_reason='x'))
         self.assertEqual(resp.status_code, 400)
 
     def test_cancelled_slot_moves_next_due_but_is_not_held(self):
-        resp = self._cancel(occurred_on=str(self.today))
-        self.assertEqual(resp.status_code, 201, resp.data)
-        self.assertEqual(resp.data['status'], 'cancelled')
-        self.assertEqual(resp.data['cancel_reason'], 'HBPR on leave')
-        self.assertGreater(resp.data['next_due_on'], str(self.today))
-
-    def test_reason_is_cleared_for_a_held_meeting(self):
-        resp = self.call('create', self.tl, data=self._cadence(cancel_reason='ignored'))
-        self.assertEqual(resp.status_code, 201, resp.data)
-        self.assertEqual(resp.data['cancel_reason'], '')
+        row = self._old(status='cancelled', cancel_reason='HBPR on leave')
+        data = self.call('retrieve', self.tl, pk=row.id, method='get').data
+        self.assertEqual((data['status'], data['cancel_reason']), ('cancelled', 'HBPR on leave'))
+        self.assertGreater(data['next_due_on'], str(self.today))
 
     def test_pack_separates_held_from_cancelled(self):
-        self.call('create', self.tl, data=self._cadence())
-        self._cancel(occurred_on=str(self.today))
+        self._old()
+        self._old(status='cancelled', cancel_reason='HBPR on leave')
         request = self.factory.get('/x/', {'assignment': self.assignment.id, 'year': str(self.today.year)})
         force_authenticate(request, user=self.tl)
         pack = HbprGovernanceEvidenceViewSet.as_view({'get': 'year_end_pack'})(request).data

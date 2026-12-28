@@ -12,7 +12,8 @@ import type { TopicType } from "../../types/meetings";
 import { AttendanceField } from "./AttendanceField";
 import type { FieldsProps } from "./MeetingEditor";
 import { Choices, ChoiceField, ErrorText, ScoreField, TemplateSectionField } from "./fields";
-import { refusedText, MEETINGS_PATH, TOPICS } from "./meetingMeta";
+import { refusedText, TOPICS } from "./meetingMeta";
+import { meetingType } from "./meetingTypes";
 
 const TextField: React.FC<{
   label: string;
@@ -45,9 +46,9 @@ const TextField: React.FC<{
 const WRAP = "[&_button]:whitespace-normal";
 
 /** How often the squad meets, from its schedule. Changing it here would move no due date. */
-const Frequency: React.FC<{ team: number | null; readOnly: boolean }> = ({ team, readOnly }) => {
+const Frequency: React.FC<{ readOnly: boolean }> = ({ readOnly }) => {
   const plans = useMeetingPlans();
-  const plan = plans.data?.find((row) => row.meeting_type === "team_meeting" && row.team === team);
+  const plan = plans.data?.find((row) => row.meeting_type === "team_meeting");
   return (
     <div className="space-y-1">
       <p className="text-sm font-medium">Frequency</p>
@@ -62,7 +63,9 @@ const Frequency: React.FC<{ team: number | null; readOnly: boolean }> = ({ team,
         </span>
         {!readOnly && (
           <Button asChild variant="link" size="xs" className={cn("h-auto px-0", touchTarget)}>
-            <Link to={MEETINGS_PATH}>{plan ? "Change the schedule" : "See the schedules"}</Link>
+            <Link to={meetingType("team_meeting").listPath}>
+              {plan ? "Change the schedule" : "See the schedules"}
+            </Link>
           </Button>
         )}
       </div>
@@ -83,7 +86,7 @@ export const TeamFields: React.FC<FieldsProps> = (props) => {
     <>
       <section aria-label="Meeting details" className="space-y-5 px-4 py-5 sm:px-6">
         {/* Only a Line Manager has squad schedules; a Manager's meeting names no Line Manager. */}
-        <Frequency team={meeting.team} readOnly={readOnly || !meeting.header.line_manager} />
+        <Frequency readOnly={readOnly || !meeting.header.line_manager} />
         <Choices readOnly={readOnly}>
           <AttendanceField {...props} />
         </Choices>

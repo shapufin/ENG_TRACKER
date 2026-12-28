@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   Download,
+  FileText,
   History,
   Lock,
   MoreHorizontal,
@@ -18,12 +19,14 @@ import {
 import { toast } from "sonner";
 import { headerRows } from "@/components/meetings/minutesFacts";
 import { useMinutesPdf } from "@/components/meetings/useMinutesPdf";
+import { useMinutesWord } from "@/components/meetings/useMinutesWord";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { touchTargetIcon } from "@/components/ui/controlSurface";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -57,14 +60,7 @@ import { ConflictNotice } from "./ConflictNotice";
 import { copyMinutes } from "./copyMinutes";
 import { DiscardDialog } from "./DiscardDialog";
 import { ErrorText } from "./fields";
-import {
-  refusedText,
-  MEETINGS_PATH,
-  MEETING_NOUN,
-  deadlineOf,
-  fieldLabel,
-  meetingKey,
-} from "./meetingMeta";
+import { refusedText, MEETING_NOUN, deadlineOf, fieldLabel, meetingKey } from "./meetingMeta";
 import { meetingType } from "./meetingTypes";
 import { OneOnOneFields } from "./OneOnOneFields";
 import { QuestionGuide } from "./QuestionGuide";
@@ -137,7 +133,9 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
   const key = meetingKey(meeting.id);
   const type = meetingType(meeting.meeting_type);
   const Fields = FIELDS[meeting.meeting_type];
-  const name = meeting.header[type.nameKey] ?? "Former member";
+  // A squad meeting without a team has no name in its header.
+  const name =
+    meeting.header[type.nameKey] ?? (type.nameKey === "team" ? "Squad" : "Former member");
   const readOnly = meeting.read_only !== null;
 
   const store = async (row: LiveMeeting) => {
@@ -214,6 +212,17 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
 
   const copyNoteId = useId();
   const pdf = useMinutesPdf();
+  const word = useMinutesWord();
+  const [withPrivate, setWithPrivate] = useState(false);
+  const downloadWord = async () => {
+    const include = type.hasPrivateNotes && withPrivate;
+    // Private notes are not part of a share: what was just typed is saved first.
+    if (include && !(await (confidential.current?.flush() ?? true))) {
+      toast.error(NOT_SAVED);
+      return;
+    }
+    word.mutate({ meetingId: meeting.id, withPrivate: include });
+  };
   // Both ask the server, so what is typed since the share cannot slip in.
   const copy = async () => {
     try {
@@ -281,7 +290,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
             size="control-icon-sm"
             className={cn("-ml-2 shrink-0", touchTargetIcon)}
           >
-            <Link to={MEETINGS_PATH} aria-label="Back to meetings">
+            <Link to={type.listPath} aria-label="Back to meetings">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
@@ -354,10 +363,28 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
                 <Download className="mr-2 h-4 w-4" aria-hidden="true" />
                 Download PDF
               </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!meeting.shared_at || word.isPending}
+                aria-describedby={copyNoteId}
+                onSelect={() => void downloadWord()}
+              >
+                <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+                Download Word
+              </DropdownMenuItem>
+              {type.hasPrivateNotes && meeting.shared_at && (
+                <DropdownMenuCheckboxItem
+                  checked={withPrivate}
+                  onCheckedChange={setWithPrivate}
+                  // The menu stays open: the download is the next thing to press.
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  Include my private notes
+                </DropdownMenuCheckboxItem>
+              )}
               <p id={copyNoteId} className="text-muted-foreground px-2 pb-1.5 text-xs text-pretty">
                 {meeting.shared_at
-                  ? `Both hold the version you shared with ${type.readers(name)}.`
-                  : "Share the minutes first: both hold only what was shared."}
+                  ? `Each holds the version you shared with ${type.readers(name)}.`
+                  : "Share the minutes first: each holds only what was shared."}
               </p>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -480,7 +507,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
             autosave.discard();
             toast.success("Meeting discarded");
             refreshAfterMeeting(client);
-            void navigate(MEETINGS_PATH, { replace: true });
+            void navigate(type.listPath, { replace: true });
           }}
         />
       )}

@@ -27,22 +27,22 @@ export const TeamComparisonWidget: React.FC<TrendWidgetProps> = ({
         <table className="w-full text-xs">
           <thead>
             <tr className={TABLE_HEAD_ROW_CLASS}>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2")}>
                 Team
               </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2 text-right")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-right")}>
                 Size
               </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2 text-right")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-right")}>
                 OT h
               </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2 text-right")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-right")}>
                 OT / person
               </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2 text-right")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-right")}>
                 Standby h
               </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2 text-right")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-right")}>
                 Leave d
               </th>
             </tr>

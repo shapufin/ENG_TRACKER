@@ -10,14 +10,17 @@ from datetime import date
 from .meeting_actions import items_for
 from .meeting_template import texts_of
 from .meeting_types import EMPLOYEE, SQUAD, definition_of
-from .models import MeetingActionItem, MeetingAttendee
+from .models import FREQUENCY_CHOICES, MeetingActionItem, MeetingAttendee
 from .names import display_name
 
 AUDIENCES = (EMPLOYEE, SQUAD, 'partner')
 # A whitelist: something added to the stored copy later reaches a reader only by a decision here.
 _READER_KEYS = (
-    'version', 'meeting_type', 'date', 'header', 'detail', 'attendance', 'sections', 'action_items', 'revision')
+    'version', 'meeting_type', 'date', 'frequency', 'header', 'detail', 'attendance', 'sections', 'action_items',
+    'revision')
 _ITEM_KEYS = ('text', 'owner', 'due_date', 'status')
+# `user`, the identifier stored beside the name, is for the server only.
+_ATTENDANCE_KEYS = ('name', 'role', 'attended', 'absence_reason')
 
 
 def _sections(meeting, detail) -> list:
@@ -39,11 +42,12 @@ def build_minutes(meeting) -> dict:
         'version': meeting.template_version,
         'meeting_type': meeting.meeting_type,
         'date': meeting.occurred_on.isoformat(),
+        'frequency': meeting.frequency,
         'header': meeting.header or {},
         'detail': detail,
         'attendance': [
             {
-                'name': display_name(attendee.user), 'role': attendee.role, 'attended': attendee.attended,
+                'user': attendee.user_id, 'name': display_name(attendee.user), 'role': attendee.role, 'attended': attendee.attended,
                 'absence_reason': attendee.absence_reason,
             }
             for attendee in meeting.attendees.select_related('user').order_by('id')
@@ -61,13 +65,26 @@ def build_minutes(meeting) -> dict:
     }
 
 
+def _attendance(minutes) -> list:
+    return [{key: row[key] for key in _ATTENDANCE_KEYS if key in row} for row in minutes.get('attendance', [])]
+
+
+def without_retired(minutes) -> dict:
+    """A copy to compare with another: without the typed fields that have left ``meeting_types.py``
+    since it was shared, and without the attendee identifiers, which not every stored copy has."""
+    names = {field.name for field in definition_of(minutes['meeting_type']).details}
+    detail = {key: value for key, value in minutes.get('detail', {}).items() if key in names}
+    return {**minutes, 'detail': detail, 'attendance': _attendance(minutes)}
+
+
 def for_reader(minutes, audience) -> dict:
-    """The version ``audience`` may read. Only a partner (PM or HBPR) sees what is escalated and
+    """The version ``audience`` may read. Only a partner (the PM) sees what is escalated and
     the typed fields that are not ``public`` in ``meeting_types.py``, such as the allocation."""
     if audience not in AUDIENCES:
         raise ValueError(f'Unknown audience: {audience!r}')
     item_keys = (*_ITEM_KEYS, 'escalate') if audience == 'partner' else _ITEM_KEYS
     version = {key: minutes[key] for key in _READER_KEYS if key in minutes}
+    version['attendance'] = _attendance(minutes)
     version['action_items'] = [
         {key: item[key] for key in item_keys if key in item} for item in minutes.get('action_items', [])]
     readable = {
@@ -116,7 +133,7 @@ def _item_line(item) -> str:
     due = item['due_date'] and f"due {date.fromisoformat(item['due_date']):%d/%m/%Y}"
     parts = [item['text'], item['owner'], due,
              _item_status(item),
-             'for PM/HBPR' if item.get('escalate') else None]
+             'for PM' if item.get('escalate') else None]
     return '- ' + ' | '.join(part for part in parts if part)
 
 
@@ -144,6 +161,13 @@ def live_facts(meeting) -> list:
             for label, value in _facts({'meeting_type': meeting.meeting_type, 'detail': detail})]
 
 
+def _frequency(minutes):
+    # A copy shared before this was kept does not know it; the meeting's live value may have changed since.
+    if 'frequency' not in minutes:
+        return 'Not recorded'
+    return dict(FREQUENCY_CHOICES).get(minutes['frequency'])
+
+
 def shared_view(meeting, audience):
     """The shared minutes in words, for a page, a copy or a PDF; None for an old or unshared meeting.
 
@@ -156,6 +180,7 @@ def shared_view(meeting, audience):
     return {
         'meeting_type': minutes['meeting_type'],
         'date': minutes['date'],
+        'frequency': _frequency(minutes),
         'header': minutes['header'],
         'summary': [{'label': label, 'value': value} for label, value in _facts(minutes)],
         'attendance': [
@@ -164,6 +189,14 @@ def shared_view(meeting, audience):
         'sections': [section for section in minutes['sections'] if section['bullets']],
         'action_items': [{**item, 'status': _item_status(item)} for item in minutes['action_items']],
     }
+
+
+def shared_text(meeting, stored, audience) -> str:
+    """The text a reader gets for ``stored``, one of the two text columns. A template meeting's is made
+    again from its stored copy, so a field retired since the share is not in it. Nothing is written."""
+    if not (stored and meeting.published_minutes):
+        return stored
+    return as_text(for_reader(meeting.published_minutes, audience))
 
 
 def own_audience(meeting) -> str:

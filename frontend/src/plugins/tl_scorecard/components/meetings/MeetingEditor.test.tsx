@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
+import api from "@/lib/api";
 import { exportService } from "@/services/exportService";
 import { toast } from "sonner";
 import { useLogout } from "@/hooks/useLogout";
@@ -18,8 +19,15 @@ import { meetingKey } from "./meetingMeta";
 import { actionItem, oneOnOne, squad } from "./testMeetings";
 
 vi.mock("./copyMinutes", () => ({ copyMinutes: vi.fn() }));
-vi.mock("@/lib/download", () => ({ downloadBlobResponse: vi.fn() }));
+vi.mock("@/lib/download", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/download")>()),
+  downloadBlobResponse: vi.fn(),
+}));
 vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: vi.fn() } }));
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return { ...actual, default: { get: vi.fn() } };
+});
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const auth = vi.hoisted(() => ({
   user: { id: 1, username: "lira", full_name: "" },
@@ -233,7 +241,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   vi.mocked(tlScorecardService.getMeetingReaders).mockResolvedValue({
-    data: { project_manager: { id: 9, name: "Piro", shared_at: null }, hbpr: null },
+    data: { project_manager: { id: 9, name: "Piro", shared_at: null } },
   } as never);
   vi.mocked(tlScorecardService.listMeetingPlans).mockResolvedValue({ data: [] } as never);
 });
@@ -481,6 +489,50 @@ describe("one-on-one", () => {
   });
 });
 
+describe("Word download", () => {
+  const openMenu = () =>
+    fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
+  const shared = { shared_at: "2026-12-08T10:00:00Z" };
+  const url = "/plugins/tl_scorecard/meeting-word/7/";
+
+  beforeEach(() => {
+    vi.mocked(api.get).mockReset();
+    vi.mocked(api.get).mockResolvedValue({ data: new Blob(["x"]), headers: {} });
+  });
+
+  it("leaves private notes out unless the author ticks them", async () => {
+    const user = await open(oneOnOne(shared));
+    openMenu();
+    const include = await screen.findByRole("menuitemcheckbox", {
+      name: "Include my private notes",
+    });
+    expect(include).toHaveAttribute("aria-checked", "false");
+    await user.click(screen.getByRole("menuitem", { name: "Download Word" }));
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(url, { params: {}, responseType: "blob" })
+    );
+
+    openMenu();
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Include my private notes" })
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Download Word" }));
+    await waitFor(() =>
+      expect(api.get).toHaveBeenLastCalledWith(url, {
+        params: { private: 1 },
+        responseType: "blob",
+      })
+    );
+  });
+
+  it("offers no private notes on a squad meeting", async () => {
+    await open(squad(shared));
+    openMenu();
+    expect(await screen.findByRole("menuitem", { name: "Download Word" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemcheckbox")).not.toBeInTheDocument();
+  });
+});
+
 describe("copy and PDF", () => {
   const menuItem = async (name: string) => {
     fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
@@ -490,7 +542,7 @@ describe("copy and PDF", () => {
   it("wait for the first share, and say so", async () => {
     await open(oneOnOne());
     await menuItem("Copy minutes");
-    for (const name of ["Copy minutes", "Download PDF"]) {
+    for (const name of ["Copy minutes", "Download PDF", "Download Word"]) {
       const item = screen.getByRole("menuitem", { name });
       expect(item).toHaveAttribute("aria-disabled", "true");
       expect(item).toHaveAccessibleDescription(/share the minutes first/i);
@@ -533,7 +585,7 @@ describe("action items", () => {
     await user.type(text, " today");
     await user.tab();
     await waitFor(() => expect(row.action_items[0].text).toBe("Order laptop today"));
-    await user.click(screen.getByRole("button", { name: /escalate to pm\/hbpr/i }));
+    await user.click(screen.getByRole("button", { name: /escalate to pm/i }));
     await waitFor(() => expect(row.action_items[0].escalate).toBe(true));
     await user.click(screen.getByRole("button", { name: /^close action/i }));
     // The same place, so the keyboard does not start again at the top of the page.
@@ -644,6 +696,19 @@ describe("squad meeting", () => {
     expect(row.sections.topic_knowledge).toEqual(["Lesson"]);
   });
 
+  it("names a squad without a team, and offers a new report as a member", async () => {
+    const base = squad();
+    await open(
+      squad({
+        team: null,
+        header: { ...base.header, team: null },
+        guests: [{ user: 12, name: "Ben Dema", role: "member" }],
+      })
+    );
+    expect(screen.queryByText(/former member/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Add member: Ben Dema" })).toBeInTheDocument();
+  });
+
   it("reads the attendance of a closed year at full contrast, with nothing to add", async () => {
     await open(squad({ read_only: "2026 is closed, so its meetings are read-only." }));
     const ana = screen.getByRole("button", { name: /^Ana Hoxha: not recorded/ });
@@ -666,6 +731,28 @@ describe("squad meeting", () => {
     );
     await user.click(screen.getByRole("button", { name: /add project manager: piro/i }));
     await waitFor(() => expect(spies().save.mock.lastCall![1].attendance![0].user).toBe(9));
+  });
+
+  it("marks the rest present for members only, leaving HBPR and PM guests unrecorded", async () => {
+    const user = await open(
+      squad({
+        attendees: [
+          { user: 5, name: "Ana Hoxha", role: "member", attended: null, absence_reason: "" },
+          { user: 7, name: "Ben Dema", role: "member", attended: null, absence_reason: "" },
+          { user: 8, name: "Elira Kola", role: "hrbp", attended: null, absence_reason: "" },
+        ],
+      })
+    );
+    await user.click(screen.getByRole("button", { name: "Mark the rest present" }));
+    await waitFor(() =>
+      expect(spies().save.mock.lastCall![1].attendance).toEqual([
+        { user: 5, attended: true, absence_reason: "" },
+        { user: 7, attended: true, absence_reason: "" },
+      ])
+    );
+    expect(
+      screen.getByRole("button", { name: /^Elira Kola \(HBPR\): not recorded/ })
+    ).toBeInTheDocument();
   });
 
   it("keeps the keyboard in the attendance when a button goes away", async () => {
@@ -703,17 +790,19 @@ describe("squad meeting", () => {
   it("reads how often it repeats from the schedule, where it can be changed", async () => {
     vi.mocked(tlScorecardService.listMeetingPlans).mockResolvedValue({
       data: [
-        { id: 1, meeting_type: "team_meeting", team: 8, cadence_display: "Monthly" },
-        { id: 2, meeting_type: "team_meeting", team: 3, cadence_display: "Weekly (Monday)" },
+        { id: 1, meeting_type: "tl_sync", team: null, cadence_display: "Monthly" },
+        { id: 2, meeting_type: "team_meeting", team: null, cadence_display: "Weekly (Monday)" },
       ],
     } as never);
     await open(squad());
     expect(await screen.findByText("Weekly (Monday)")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Frequency" })).toBeNull();
-    expect(screen.getByRole("link", { name: /change the schedule/i })).toHaveAttribute(
-      "href",
-      "/tl-scorecard?tab=meetings"
-    );
+    // Squad meetings, their schedule included, live on the Squad Meeting tab.
+    for (const name of [/change the schedule/i, /back to meetings/i])
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        "/tl-scorecard?tab=evidence"
+      );
   });
 
   it("gives the note to the Project Manager only by hand", async () => {

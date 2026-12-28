@@ -28,7 +28,7 @@ export const HbprCadenceMissingBanner: React.FC<HbprCadenceMissingBannerProps> =
       icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
       label={
         <span className="block">
-          <span className="block font-semibold">Set your HBPR meeting cadence</span>
+          <span className="block font-semibold">Set your Squad Meeting schedule</span>
           <span className="text-muted-foreground block text-xs">
             Your HR business partner is waiting for your meeting schedule. Until you choose one, no
             meeting due dates are tracked.
@@ -38,7 +38,7 @@ export const HbprCadenceMissingBanner: React.FC<HbprCadenceMissingBannerProps> =
       className="items-start"
     >
       <Button size="sm" onClick={onSetUp} className="shrink-0">
-        Set cadence
+        Choose schedule
       </Button>
     </InfoCallout>
   );

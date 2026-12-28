@@ -150,6 +150,8 @@ export interface PmWorkspaceLeaveRow {
 }
 
 export interface PmWorkspaceLeaveResponse {
+  /** Global public holidays inside the window. */
+  holidays?: string[];
   results: PmWorkspaceLeaveRow[];
   from: string;
   to: string;

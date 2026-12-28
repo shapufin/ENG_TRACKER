@@ -174,7 +174,7 @@ export const useUserColumns = (
         size: 200,
         cell: ({ row }) => (
           <span
-            className="text-muted-foreground block max-w-[180px] truncate text-sm"
+            className="text-muted-foreground block max-w-[180px] truncate"
             title={row.original.user?.email}
           >
             {row.original.user?.email || <span className="opacity-50">—</span>}
@@ -275,7 +275,7 @@ export const useUserColumns = (
         header: "Hire Date",
         size: 110,
         cell: ({ row }) => (
-          <span className="text-sm tabular-nums">{formatDateDDMMYYYY(row.original.hire_date)}</span>
+          <span className="tabular-nums">{formatDateDDMMYYYY(row.original.hire_date)}</span>
         ),
       },
       {

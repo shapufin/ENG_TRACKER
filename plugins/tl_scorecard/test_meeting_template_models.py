@@ -3,6 +3,7 @@ import io
 import tempfile
 from datetime import date, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.contrib.auth.models import User
 from django.core.management import call_command
@@ -122,7 +123,7 @@ class MeetingDetailTableTests(TemplateModelsBase):
         MeetingAttendee.objects.create(
             meeting=meeting, user=self.employee, attended=False, absence_reason='leave', notes='private',
         )
-        data = MeetingSerializer(meeting).data
+        data = MeetingSerializer(meeting, context={'request': SimpleNamespace(user=meeting.organizer)}).data
         new = {
             'revision', 'started_at', 'minutes_due_at', 'first_shared_at', 'frequency',
             'header', 'sections', 'published_minutes', 'one_on_one_detail', 'team_detail', 'confidential',

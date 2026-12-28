@@ -6,13 +6,17 @@ own scoreable members can be planned.
 """
 from datetime import date
 
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.test import TestCase
+from rest_framework.test import APIClient
 
 from apps.dashboard.models.calendar import PublicHoliday
 from apps.leave_management.models import LeaveRequest
 from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
+from core.utils.clock_testing import pin_clock
 
 from . import one_on_one
 from .models import Meeting, OneOnOnePlan, OneOnOneSkip
@@ -194,6 +198,41 @@ class SkipTests(OneOnOneBase):
     def test_skip_requires_a_plan(self):
         with self.assertRaises(ValidationError):
             one_on_one.skip_slot(self.lm, self.emp, reason='Reason', today=self.start)
+
+
+class SkipRetryTests(OneOnOneBase):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(pin_clock(date(2026, 12, 3)))  # 18 and 25 November, 2 December are overdue
+        cache.clear()
+        call_command('seed_plugin_permissions', verbosity=0)
+        self.plan()
+
+    def _skip(self, **body):
+        api = APIClient()
+        api.force_authenticate(self.lm)
+        return api.post(
+            '/api/plugins/tl_scorecard/one-on-one-plans/skip/',
+            {'employee': self.emp.pk, 'reason': 'x', **body}, format='json')
+
+    def _slots(self):
+        return list(OneOnOneSkip.objects.order_by('slot_date').values_list('slot_date', flat=True))
+
+    def test_repeated_skip_does_not_consume_second_overdue_slot(self):
+        self.assertEqual(self._skip(due_on='2026-11-18').status_code, 201)
+        for body in ({}, {'all_due': True}):
+            response = self._skip(due_on='2026-11-18', **body)
+            self.assertEqual(response.status_code, 409, body)
+        self.assertEqual(self._slots(), [date(2026, 11, 18)])
+
+    def test_all_due_skips_from_the_slot_shown(self):
+        self.assertEqual(self._skip(due_on='2026-11-18', all_due=True).status_code, 201)
+        self.assertEqual(self._slots(), [date(2026, 11, 18), date(2026, 11, 25), date(2026, 12, 2)])
+
+    def test_a_caller_without_the_date_still_skips_and_a_bad_date_is_refused(self):
+        self.assertEqual(self._skip(due_on='soon').status_code, 400)
+        self.assertEqual(self._skip().status_code, 201)
+        self.assertEqual(self._slots(), [date(2026, 11, 18)])
 
 
 class ComplianceTests(OneOnOneBase):

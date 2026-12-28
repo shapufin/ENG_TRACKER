@@ -265,10 +265,15 @@ grep for `tabular-nums` found ~15 other hero-number spots that had
 typography app-wide is a Batch B call (visual regression risk across many
 surfaces, needs screenshot validation), not a mechanical Batch A swap.
 
+## Page titles and fields (2026-12-27)
+
+Page titles (`PageShell`, PM, HBPR and TL headers) use the one `text-page-title` token (22px,
+registered in `lib/utils.ts`). Field and search text is 12px (`controlSurface`).
+
 ## Table header contract (2026-10-05, look updated 2026-12-24)
 
-Header look and density follow `PM_MOCKUP`: 12px, weight 600, muted, `bg-muted/40`
-tint, about 36px tall, sentence case (never all caps); body text 12px. This
+Header look and density follow `PM_MOCKUP`: 11px, weight 700 (`TABLE_HEAD_TEXT_CLASS`, the one exception to the 12px minimum), muted, `bg-muted/40`
+tint, about 33px tall, 12px side padding, sentence case (never all caps); body text 12px. This
 replaces the 2026-10-05 shadcn override of the older mockups. The header colour is
 `muted-foreground` (not the mockup's slate-500) for AA contrast.
 
@@ -279,8 +284,8 @@ values, 3 font sizes and 5 band variants accumulated across 21 files.
 | Constant                                         | Use                                              |
 | ------------------------------------------------ | ------------------------------------------------ |
 | `TABLE_HEAD_ROW_CLASS`                           | header row: light tint and bottom border         |
-| `TABLE_HEAD_CELL_CLASS`                          | header cell: 12px semibold muted, `px-4 py-2.5`  |
-| `TABLE_HEAD_CELL_CHECKBOX_CLASS`                 | the selection cell: `w-10 px-4 py-2.5 text-left` |
+| `TABLE_HEAD_CELL_CLASS`                          | header cell: 11px bold muted, `px-3 py-2`     |
+| `TABLE_HEAD_CELL_CHECKBOX_CLASS`                 | the selection cell: `w-10 px-3 py-2 text-left` |
 | `TABLE_BODY_CELL_CLASS`, `TABLE_ROW_HOVER_CLASS` | body cell / row hover                            |
 
 Two traps, both test-pinned:

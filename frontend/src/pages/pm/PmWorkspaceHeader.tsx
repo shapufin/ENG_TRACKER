@@ -26,7 +26,7 @@ export const PmWorkspaceHeader: React.FC<PmWorkspaceHeaderProps> = ({
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-foreground text-xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-foreground text-page-title font-bold tracking-tight">{title}</h1>
         <p className="text-muted-foreground mt-0.5 text-xs">{subtitle}</p>
       </div>
       <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">

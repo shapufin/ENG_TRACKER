@@ -170,7 +170,8 @@ def _minutes_payload(user, params):
     meeting, audience = _open_minutes(user, params)
     minutes = shared_view(meeting, audience)
     names = minutes['header']
-    subject = names.get('employee') or names.get('team') or ''
+    unnamed = 'Squad meeting' if meeting.meeting_type == 'team_meeting' else ''
+    subject = names.get('employee') or names.get('team') or unnamed
     return {**_metadata(user, subject, minutes['date']), 'minutes': minutes}
 
 

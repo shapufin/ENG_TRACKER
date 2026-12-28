@@ -18,6 +18,7 @@ from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import PluginPermission
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
+from core.utils.clock_testing import pin_clock
 
 from .models import EPRCycle, IdleFlag, Meeting, PIPRecord
 from .testing import make_user
@@ -34,7 +35,8 @@ class TeamMembersBase(TestCase):
             PluginPermission.objects.get(plugin_name='tl_scorecard', action='view') \
                 .allowed_roles.add(Role.objects.get(code=code))
 
-        self.today = date.today()
+        self.today = date(2026, 6, 15)
+        self.addCleanup(pin_clock(self.today))
         self.year = self.today.year
 
         self.tl = make_user('team_tl', first_name='Ana', last_name='Lead')
@@ -199,6 +201,23 @@ class TeamMemberDetailTests(TeamMembersBase):
         self.assertEqual(row['governance']['open_idle_flags'], 1)
         self.assertEqual(row['governance']['open_absences'], 0)
         self.assertFalse(row['governance']['pending_promotion'])
+
+    def test_upcoming_leave_crosses_the_year_boundary(self):
+        def leave(start, end):
+            LeaveRequest.objects.create(
+                user=self.member, request_type='vacation', start_date=start, end_date=end, status='approved')
+
+        def upcoming():
+            return [str(row['start_date']) for row in self._member_row(self._get(self.tl))['leave']['upcoming']]
+
+        leave(date(2026, 12, 30), date(2027, 1, 5))
+        leave(date(2027, 1, 11), date(2027, 1, 12))
+        for day, expected in (
+            (date(2026, 12, 28), ['2026-12-30', '2027-01-11']),
+            (date(2027, 1, 4), ['2026-12-30', '2027-01-11']),
+        ):
+            self.addCleanup(pin_clock(day))
+            self.assertEqual(upcoming(), expected, day)
 
     def test_last_one_on_one_is_visible_to_the_leader(self):
         Meeting.objects.create(

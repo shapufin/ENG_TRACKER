@@ -196,8 +196,6 @@ export const HbprAssignmentsPage: React.FC = () => {
       updateMutation.mutate({
         id: editing.id,
         data: {
-          // On edit, "not set" is sent as an explicit null so the server clears it.
-          ...(form.cadence ? cadenceFields(form) : { cadence: null }),
           effective_from: form.effective_from,
         },
       });
@@ -310,8 +308,8 @@ export const HbprAssignmentsPage: React.FC = () => {
           </TabsContent>
           <TabsContent value="archive" className="mt-4">
             <p className="text-muted-foreground mb-3 px-1 text-sm">
-              Ended relationships are retained for their partnership log. Entries older than 6
-              months are removed automatically unless log entries reference them.
+              Ended relationships are retained for their Squad Meeting records. Entries older than 6
+              months are removed automatically unless a meeting or log entry falls within them.
             </p>
             {table(archivedRows, "No ended assignments.")}
           </TabsContent>
@@ -341,7 +339,7 @@ export const HbprAssignmentsPage: React.FC = () => {
         title="End assignment"
         description={`End the assignment between ${ending?.hbpr_detail.name ?? ""} and ${
           ending?.albanian_tl_detail.name ?? ""
-        }? The end date is the last day of access; the history is kept for its partnership log.`}
+        }? The end date is the last day of access; the history is kept for its Squad Meeting records.`}
         onConfirm={() => ending && endMutation.mutate({ id: ending.id, date: endDate })}
       >
         <FormField

@@ -14,8 +14,8 @@ from apps.permissions.models import Role
 from apps.permissions.services.role_service import assign_role
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 
-from .testing import make_user as _make_user
-from .models import Absence, IdleFlag, Meeting, MeetingAttendee, PIPRecord, PromotionFlag
+from .testing import make_user as _make_user, squad_plans
+from .models import MeetingPlan, Absence, IdleFlag, Meeting, MeetingAttendee, PIPRecord, PromotionFlag
 from .viewsets import (
     AbsenceViewSet,
     IdleFlagViewSet,
@@ -46,6 +46,7 @@ class ActionsBase(TestCase):
         # An unassigned Line Manager.
         self.other_tl = _make_user('other_tl_act')
         assign_role(self.other_tl, 'albanian_tl')
+        squad_plans()
         self.staff = _make_user('staff_act', is_staff=True)
         self.today = business_today()
 
@@ -380,7 +381,7 @@ class CadenceEditTests(ActionsBase):
     def test_assigned_tl_changes_their_cadence(self):
         resp = self.post(self.tl, {'cadence': 'monthly', 'cadence_day_of_week': 3, 'cadence_nth_week': 2})
         self.assertEqual(resp.status_code, 200, resp.data)
-        row = HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl)
+        row = MeetingPlan.objects.get(leader=self.tl)
         self.assertEqual((row.cadence, row.cadence_day_of_week, row.cadence_nth_week), ('monthly', 3, 2))
         self.assertEqual(resp.data['assignment']['cadence'], 'monthly')
         self.assertIs(resp.data['assignment']['can_edit_cadence'], True)
@@ -389,18 +390,18 @@ class CadenceEditTests(ActionsBase):
         data = {'cadence': 'monthly'}
         self.assertEqual(self.post(self.other_tl, data).status_code, 400)  # no open assignment of their own
         self.assertEqual(self.post(self.other_tl, data, f'?leader_id={self.tl.id}').status_code, 403)
-        self.assertEqual(HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl).cadence, 'weekly')
+        self.assertEqual(MeetingPlan.objects.get(leader=self.tl).cadence, 'weekly')
 
     def test_hbpr_cannot_change_a_cadence(self):
         resp = self.post(self.hbpr, {'cadence': 'monthly'}, f'?leader_id={self.tl.id}')
         self.assertEqual(resp.status_code, 403)
-        self.assertEqual(HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl).cadence, 'weekly')
+        self.assertEqual(MeetingPlan.objects.get(leader=self.tl).cadence, 'weekly')
 
     def test_invalid_cadence_is_rejected(self):
         self.assertEqual(self.post(self.tl, {'cadence': 'daily'}).status_code, 400)
         self.assertEqual(self.post(self.tl, {}).status_code, 400)
         self.assertEqual(self.post(self.tl, {'cadence': None}).status_code, 400)
-        self.assertEqual(HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl).cadence, 'weekly')
+        self.assertEqual(MeetingPlan.objects.get(leader=self.tl).cadence, 'weekly')
         self.assertEqual(self.post(self.tl, {'cadence': 'weekly', 'cadence_day_of_week': 9}).status_code, 400)
 
     def test_nth_week_rules_are_400_not_500(self):
@@ -415,7 +416,7 @@ class CadenceEditTests(ActionsBase):
         self.post(self.tl, {'cadence': 'monthly', 'cadence_day_of_week': 3, 'cadence_nth_week': 2})
         resp = self.post(self.tl, {'cadence': 'weekly', 'cadence_day_of_week': 1, 'cadence_nth_week': None})
         self.assertEqual(resp.status_code, 200, resp.data)
-        row = HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl)
+        row = MeetingPlan.objects.get(leader=self.tl)
         self.assertEqual((row.cadence, row.cadence_day_of_week, row.cadence_nth_week), ('weekly', 1, None))
 
     def test_cadence_change_is_audited(self):
@@ -439,7 +440,7 @@ class CadenceEditTests(ActionsBase):
     def test_staff_can_change_a_leader_schedule(self):
         resp = self.post(self.staff, {'cadence': 'biweekly', 'cadence_day_of_week': 2}, f'?leader_id={self.tl.id}')
         self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl).cadence, 'biweekly')
+        self.assertEqual(MeetingPlan.objects.get(leader=self.tl).cadence, 'biweekly')
 
     def test_partnership_read_reports_edit_rights(self):
         from .viewsets import TLScorecardViewSet
@@ -461,7 +462,7 @@ class CadenceEditTests(ActionsBase):
             'cadence_day_of_week': 3, 'cadence_nth_week': 2, 'effective_from': '2026-01-05',
         }, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
-        row = HbprAlbanianTlAssignment.objects.get(albanian_tl=self.other_tl)
+        row = MeetingPlan.objects.get(leader=self.other_tl)
         self.assertEqual((row.cadence_day_of_week, row.cadence_nth_week), (3, 2))
 
     def test_admin_create_and_patch_reject_a_bad_schedule_with_400(self):
@@ -474,9 +475,11 @@ class CadenceEditTests(ActionsBase):
         }, format='json')
         self.assertEqual(resp.status_code, 400, resp.data)
         self.assertFalse(HbprAlbanianTlAssignment.objects.filter(albanian_tl=self.other_tl).exists())
+        # On an existing assignment the schedule is read-only, so a patch leaves the plan alone.
         row = HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl)
         resp = client.patch(f'/api/users/hbpr-assignments/{row.id}/', {'cadence_nth_week': 2}, format='json')
-        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertIsNone(MeetingPlan.objects.get(leader=self.tl).cadence_nth_week)
 
     def test_employee_cannot_change_a_cadence(self):
         """No plugin grant at all: `manage` is denied before the handler runs.
@@ -487,7 +490,7 @@ class CadenceEditTests(ActionsBase):
         employee = _make_user('employee_act')
         resp = self.post(employee, {'cadence': 'monthly'})
         self.assertEqual(resp.status_code, 403)
-        self.assertEqual(HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl).cadence, 'weekly')
+        self.assertEqual(MeetingPlan.objects.get(leader=self.tl).cadence, 'weekly')
 
     def test_audit_is_best_effort_when_the_plugin_is_absent(self):
         """A deployment without audit_log must not fail the change."""
@@ -524,6 +527,7 @@ class NoCadenceAssignmentTests(ActionsBase):
     def setUp(self):
         super().setUp()
         HbprAlbanianTlAssignment.objects.filter(albanian_tl=self.tl).update(cadence=None)
+        MeetingPlan.objects.all().delete()
 
     def test_partnership_reports_missing_cadence(self):
         from . import services_hbpr
@@ -544,7 +548,7 @@ class NoCadenceAssignmentTests(ActionsBase):
         assignment = HbprAlbanianTlAssignment.objects.get(albanian_tl=self.tl)
         pack = build_year_end_pack(
             assignment, self.today.year,
-            HbprGovernanceEvidence.objects.filter(assignment=assignment))
+            HbprGovernanceEvidence.objects.filter(assignment=assignment), self.tl)
         self.assertEqual(pack['cadence_expected'], 0)
         self.assertIs(pack['assignment']['cadence_missing'], True)
 
@@ -571,6 +575,7 @@ class NoCadenceAssignmentTests(ActionsBase):
 
     def test_scorecard_banner_clears_once_cadence_is_set(self):
         HbprAlbanianTlAssignment.objects.filter(albanian_tl=self.tl).update(cadence='weekly')
+        squad_plans()
         self.assertIs(self.scorecard_banner(self.tl)['cadence_missing'], False)
 
     def test_scorecard_banner_is_read_only_for_the_hbpr(self):
@@ -581,9 +586,9 @@ class NoCadenceAssignmentTests(ActionsBase):
         HbprAlbanianTlAssignment.objects.filter(albanian_tl=self.tl).delete()
         self.assertIsNone(self.scorecard_banner(self.tl))
 
-    def test_scorecard_banner_costs_one_query(self):
+    def test_scorecard_banner_costs_two_queries(self):
         from . import services_hbpr
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(2):
             services_hbpr.cadence_banner(self.tl, self.tl)
 
     def test_line_manager_sets_it_later(self):

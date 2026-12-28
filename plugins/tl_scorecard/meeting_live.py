@@ -4,7 +4,6 @@ The viewset parses and answers; everything that decides or writes is here. The c
 always the Line Manager, or the Manager with direct reports, who holds the meeting (``viewsets_live.py``).
 """
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -13,17 +12,18 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.leave_management.models import LeaveRequest
 from apps.overtime.models import Client
 from apps.permissions.services.role_service import has_role
-from apps.users.models import Team, TeamMembership
+from apps.users.models import TeamMembership
 from apps.users.services.approval_periods import is_year_closed
 from apps.users.services.hbpr_scope import hbpr_user_ids_for
-from apps.users.services.pm_scope import current_pm_id, is_pm, pm_user_ids
-from apps.users.services.team_leaders import albanian_tl_user_ids, managed_member_ids_bulk
+from apps.users.services.pm_scope import current_pm_id, is_pm
+from apps.users.services.team_leaders import albanian_tl_user_ids
 from core.utils.timezone_local import business_tz
 
+from .meeting_access import pm_note_error
 from .meeting_actions import meetings_listing, put_back
 from .meeting_deadline import minutes_due_at
 from .meeting_minutes import as_text, build_minutes, for_reader, own_audience
-from .meeting_plans import _leader_teams, check_own_team
+from .meeting_plans import squad_member_ids
 from .meeting_template import clean_sections, newest, section_keys
 from .meeting_types import EMPLOYEE, SQUAD, definition_of
 from .models import (
@@ -54,16 +54,25 @@ def refuse_closed_year(day) -> None:
         raise ValidationError({'detail': error})
 
 
-def squad_members(leader, team):
-    """Active people of ``team`` who are led by ``leader``: those who may read its minutes
-    (the rule of ``own_squad_meetings`` in ``meeting_access.py``, seen from the meeting). A Project
-    Manager is never one of them: they read minutes only by hand share."""
-    in_team = TeamMembership.objects.filter(
-        team=team, is_deleted=False, team__is_active=True, team__is_deleted=False,
-    ).values('user_profile_id')
-    led = managed_member_ids_bulk({leader.pk}, active_only=True)[leader.pk]
-    return User.objects.filter(pk__in=led - pm_user_ids(among=led), profile__in=in_team).exclude(pk=leader.pk).order_by(
-        'first_name', 'last_name', 'username')
+def squad_members(leader, team=None):
+    """The people of ``leader``'s squad today (``squad_member_ids``). ``team`` is only given for an
+    old per-team meeting, which keeps to the members of that team."""
+    members = User.objects.filter(pk__in=squad_member_ids({leader.pk})[leader.pk])
+    if team is not None:
+        members = members.filter(profile__in=TeamMembership.objects.filter(
+            team=team, is_deleted=False, team__is_active=True, team__is_deleted=False,
+        ).values('user_profile_id'))
+    return members.order_by('first_name', 'last_name', 'username')
+
+
+def squad_readers(meeting):
+    """The squad members who may read the shared minutes: the same people as ``own_squad_meetings`` in
+    ``meeting_access.py``, seen from the meeting. Without a team that is who was listed as a member
+    and still reports to the leader, so a new report does not see earlier meetings."""
+    members = squad_members(meeting.organizer, meeting.team)
+    if meeting.team_id is None:
+        members = members.filter(pk__in=meeting.attendees.filter(role='member').values('user_id'))
+    return members
 
 
 def current_partner_ids(leader) -> dict:
@@ -75,22 +84,30 @@ def current_partner_ids(leader) -> dict:
 
 
 def guests(meeting) -> list:
-    """The HBPR and Project Manager who may be added to a squad meeting today."""
+    """Who may be added to a squad meeting today: the HBPR, the Project Manager, and a direct
+    report who is not listed yet."""
     if not definition_of(meeting.meeting_type).has_attendance:
         return []
     partners = {role: pk for role, pk in current_partner_ids(meeting.organizer).items() if pk}
     names = {user.pk: display_name(user) for user in User.objects.filter(pk__in=partners.values())}
-    return [{'user': pk, 'name': names[pk], 'role': role} for role, pk in partners.items() if pk in names]
+    listed = meeting.attendees.values('user_id')
+    return [{'user': pk, 'name': names[pk], 'role': role} for role, pk in partners.items() if pk in names] + [
+        {'user': user.pk, 'name': display_name(user), 'role': 'member'}
+        for user in squad_members(meeting.organizer, meeting.team).exclude(pk__in=listed)]
 
 
 def _is_line_manager(user) -> bool:
     return user.id in albanian_tl_user_ids(among={user.id}, include_linked=True)
 
 
-def _is_manager_with_reports(user) -> bool:
-    """Holds the Manager role (a link alone is not enough) and leads somebody active. Never a Project Manager."""
-    return (has_role(user, 'italian_tl') and not is_pm(user)
-            and User.objects.filter(pk__in=scoreable_member_ids(user), is_active=True).exists())
+def _is_manager_with_reports(user, meeting_type) -> bool:
+    """Holds the Manager role (a link alone is not enough) and leads somebody active this meeting can
+    be held with: any direct report for the squad, one they score for a 1-on-1. Never a Project Manager."""
+    if not has_role(user, 'italian_tl') or is_pm(user):
+        return False
+    if definition_of(meeting_type).held_with == SQUAD:
+        return squad_members(user).exists()
+    return User.objects.filter(pk__in=scoreable_member_ids(user), is_active=True).exists()
 
 
 def _header(leader, employee, team, members) -> dict:
@@ -112,11 +129,11 @@ def _header(leader, employee, team, members) -> dict:
     }
 
 
-def _planned_frequency(leader, employee, team) -> str:
+def _planned_frequency(leader, employee) -> str:
     if employee:
         plans = OneOnOnePlan.objects.filter(leader=leader, employee=employee)
     else:
-        plans = MeetingPlan.objects.filter(leader=leader, meeting_type='team_meeting', team=team)
+        plans = MeetingPlan.objects.filter(leader=leader, meeting_type='team_meeting')
     return plans.values_list('cadence', flat=True).first() or ''
 
 
@@ -134,12 +151,10 @@ def _check_employee(leader, employee, team) -> None:
 def _check_squad(leader, employee, team) -> None:
     if employee is not None:
         raise ValidationError({'counterparty': 'A squad meeting has no single counterpart.'})
-    try:
-        check_own_team(leader, team)
-    except DjangoValidationError as exc:
-        raise ValidationError(exc.message_dict) from exc
-    if not _is_line_manager(leader) and not squad_members(leader, team).exists():
-        raise ValidationError({'team': 'None of your direct reports is in this squad.'})
+    if team is not None:
+        raise ValidationError({'team': 'A squad meeting is with all your direct reports, not with one team.'})
+    if not squad_members(leader).exists():
+        raise ValidationError({'meeting_type': 'You have no direct report to hold a squad meeting with.'})
 
 
 _TARGET_CHECKS = {EMPLOYEE: _check_employee, SQUAD: _check_squad}
@@ -154,11 +169,12 @@ def _existing(draft):
 
 
 def _planned_topic(meeting) -> dict:
-    """The topic that the last squad meeting before this one planned as the next."""
+    """The topic that the last squad meeting before this one planned as the next, the old
+    per-team meetings of this leader included."""
     last = TeamMeetingDetail.objects.filter(
-        meeting__organizer=meeting.organizer, meeting__team=meeting.team, meeting__meeting_type='team_meeting',
+        meeting__organizer=meeting.organizer, meeting__meeting_type='team_meeting',
         meeting__template_version__gte=1, meeting__occurred_on__lt=meeting.occurred_on,
-    ).order_by('-meeting__occurred_on').first()
+    ).order_by('-meeting__occurred_on', '-meeting_id').first()
     if last is None:
         return {}
     title = ': '.join(part for part in (last.next_presenter, last.next_topic) if part)
@@ -180,18 +196,25 @@ def _create(draft, members) -> None:
         user__in=members, status='approved', is_half_day=False,
         start_date__lte=draft.occurred_on, end_date__gte=draft.occurred_on,
     ).values_list('user_id', flat=True))
-    MeetingAttendee.objects.bulk_create([
+    rows = [
         MeetingAttendee(
             meeting=draft, user=user, role='member', attended=False if user.pk in away else None,
             absence_reason='leave' if user.pk in away else '')
         for user in members
-    ])
+    ]
+    # The HBPR and Project Manager are listed as guests, attendance not recorded.
+    listed = {row.user_id for row in rows}
+    for role, partner_id in current_partner_ids(draft.organizer).items():
+        if partner_id and partner_id not in listed:
+            rows.append(MeetingAttendee(meeting=draft, user_id=partner_id, role=role))
+            listed.add(partner_id)
+    MeetingAttendee.objects.bulk_create(rows)
 
 
 @transaction.atomic
 def start(leader, *, meeting_type, employee=None, team=None, started_at=None, frequency='') -> tuple:
     """``(meeting, created)``. Starting twice on one day opens the meeting already started."""
-    if not (_is_line_manager(leader) or _is_manager_with_reports(leader)):
+    if not (_is_line_manager(leader) or _is_manager_with_reports(leader, meeting_type)):
         raise PermissionDenied('Only a Line Manager, or a Manager with direct reports, can start this meeting.')
     now = timezone.now()
     started_at = started_at or now
@@ -206,9 +229,9 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
     existing = _existing(draft)
     if existing:
         return existing, False
-    members = list(squad_members(leader, team)) if team else []
+    members = list(squad_members(leader)) if definition_of(meeting_type).has_attendance else []
     draft.minutes_due_at = minutes_due_at(started_at)
-    draft.frequency = frequency or _planned_frequency(leader, employee, team)
+    draft.frequency = frequency or _planned_frequency(leader, employee)
     draft.header = _header(leader, employee, team, members)
     draft.sections = {key: [] for key in section_keys(meeting_type)}
     draft.template_text = newest(meeting_type)
@@ -270,9 +293,10 @@ def _save_attendance(meeting, changes) -> None:
 def _check_pm_note(meeting, note) -> None:
     if not definition_of(meeting.meeting_type).has_pm_note:
         raise ValidationError({'pm_note': 'Only a squad meeting has a note for the Project Manager.'})
-    if note and note != meeting.pm_note and current_pm_id(meeting.organizer) is None:
-        raise ValidationError(
-            {'pm_note': 'No Project Manager is paired with this Line Manager, so nobody could read this note.'})
+    if note and note != meeting.pm_note:
+        error = pm_note_error(meeting.organizer, meeting.occurred_on)
+        if error:
+            raise ValidationError({'pm_note': error})
 
 
 def update(meeting, changes) -> None:
@@ -320,13 +344,9 @@ def final_months(leader_id):
 
 
 def start_options(leader) -> dict:
-    """What the start dialog must know: the squads ``start`` accepts and the final months."""
-    teams = Team.objects.filter(
-        pk__in=[team_id for _leader_id, team_id in _leader_teams({leader.id})]).order_by('name', 'id')
-    if not _is_line_manager(leader):
-        teams = [team for team in teams if squad_members(leader, team).exists()]
+    """What the start dialog must know: whether there is a squad and the final months."""
     return {
-        'teams': [{'id': team.id, 'name': team.name} for team in teams],
+        'has_squad_members': squad_members(leader).exists(),
         'final_months': list(final_months(leader.id).order_by('month').values_list('month', flat=True)),
     }
 
@@ -342,10 +362,11 @@ def discard_error(meeting) -> str | None:
 
 
 def same_target(meeting):
-    """The template meetings of this Line Manager with the same person or squad, this one included."""
+    """The template meetings of this Line Manager that may list an item of this one, itself included:
+    with the same person, or for a squad meeting all of them, old per-team ones too."""
     return Meeting.objects.filter(
         organizer=meeting.organizer_id, meeting_type=meeting.meeting_type, counterparty=meeting.counterparty_id,
-        team=meeting.team_id, template_version__gte=1)
+        template_version__gte=1)
 
 
 def _keepers(meeting, item):
@@ -379,7 +400,7 @@ def discard(meeting) -> None:
         others = _keepers(meeting, item)
         if others is None:
             item.delete()
-        elif item.employee_id or item.team_id:
+        elif item.employee_id or item.for_squad:
             # Without a first meeting it would also appear in the meetings before this one.
             item.opened_in = others.order_by('occurred_on').first()
             item.revision += 1

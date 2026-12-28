@@ -3,10 +3,9 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { createQueryClient } from "@/context/QueryContext";
-import { sharedMinutes } from "@/components/meetings/testMinutes";
-import type { SharedMinutes } from "@/types/meetingMinutes";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { HbprWorkspacePage } from "./HbprWorkspacePage";
+import { meetingsService } from "../services/meetingsService";
 import { tlScorecardService } from "../services/tlScorecardService";
 import type {
   Absence,
@@ -14,6 +13,7 @@ import type {
   HbprOverview,
   PromotionFlag,
   ReviewDelivery,
+  SquadMeetingRow,
 } from "../types/tlScorecard";
 
 // The roster and the record explorer are shared DataTables; jsdom has no
@@ -28,14 +28,20 @@ if (!("ResizeObserver" in globalThis)) {
 }
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: 5 } }) }));
+vi.mock("@/context/PermissionContext", () => ({ usePermissions: () => ({ isAdmin: false }) }));
+vi.mock("../services/meetingsService", () => ({
+  meetingsService: { squadMeetings: vi.fn(), overview: vi.fn() },
+}));
 
 vi.mock("../services/tlScorecardService", () => ({
   tlScorecardService: {
     getHbprOverview: vi.fn(),
     listHbprEvidencePage: vi.fn(),
+    listHbprEvidence: vi.fn(),
+    listMeetings: vi.fn(),
     getHbprRecordsPage: vi.fn(),
     getHbprRecordsSummary: vi.fn(),
-    listSharedOneOnOnes: vi.fn(),
   },
 }));
 
@@ -228,6 +234,20 @@ const renderPage = (
 // Radix tabs activate on mouseDown, not click.
 const selectView = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }));
 
+const squadRow = (over: Partial<SquadMeetingRow>): SquadMeetingRow => ({
+  source: "meeting",
+  id: 1,
+  date: "",
+  leader: 7,
+  leader_name: "",
+  status: "held",
+  attendance: null,
+  shared_summary: "",
+  action_items: "",
+  cancel_reason: "",
+  ...over,
+});
+
 describe("HbprWorkspacePage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -238,6 +258,23 @@ describe("HbprWorkspacePage", () => {
         (e) => params.leader === undefined || e.albanian_tl === params.leader
       );
       return ok({ count: rows.length, results: rows });
+    });
+    svc.listHbprEvidence.mockResolvedValue(EVIDENCE.filter((e) => e.kind === "cadence_meeting"));
+    svc.listMeetings.mockResolvedValue([]);
+    vi.mocked(meetingsService.overview).mockRejectedValue({ response: { status: 403 } });
+    vi.mocked(meetingsService.squadMeetings).mockImplementation(async ({ leader }) => {
+      const results = [
+        squadRow({ id: 90, date: `${YEAR}-04-02`, leader: 7, leader_name: "Alb TL" }),
+        squadRow({
+          source: "earlier" as const,
+          id: 1,
+          date: `${YEAR}-03-01`,
+          leader: 7,
+          leader_name: "Alb TL",
+          shared_summary: "Weekly governance sync.",
+        }),
+      ].filter((row) => leader === null || row.leader === leader);
+      return { count: results.length, next: null, previous: null, results };
     });
     svc.getHbprRecordsPage.mockImplementation(async ({ kind, status }) => {
       const byKind: Record<string, unknown[]> = {
@@ -253,7 +290,7 @@ describe("HbprWorkspacePage", () => {
 
   it("shows the attention summary and the assigned leaders roster on the overview", async () => {
     renderPage();
-    expect(await screen.findByText("Cadence meetings overdue")).toBeInTheDocument();
+    expect(await screen.findByText("Squad Meetings overdue")).toBeInTheDocument();
     expect(screen.getByText("Mid-year EPR not logged")).toBeInTheDocument();
     // The roster is one shared table (phone cards below md), so each name appears once.
     expect(screen.getAllByText("Alb TL").length).toBeGreaterThan(0);
@@ -274,7 +311,9 @@ describe("HbprWorkspacePage", () => {
       })
     );
     renderPage();
-    expect(await screen.findByRole("status", { name: "Cadence on track" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("status", { name: "Squad Meetings on track" })
+    ).toBeInTheDocument();
   });
 
   it("shows Cadence not set read-only and counts it in the attention summary", async () => {
@@ -301,7 +340,7 @@ describe("HbprWorkspacePage", () => {
     );
     renderPage();
     expect((await screen.findAllByText("Cadence not set")).length).toBeGreaterThan(0);
-    expect(screen.getByRole("status", { name: "1 cadence not set" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "1 Squad Meeting not set" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /set cadence|set schedule/i })).toBeNull();
   });
 
@@ -323,7 +362,7 @@ describe("HbprWorkspacePage", () => {
   it("makes each attention tile itself the action", async () => {
     renderPage();
     expect(
-      await screen.findByRole("link", { name: /cadence meetings overdue.*review 1 line manager/i })
+      await screen.findByRole("link", { name: /squad meetings overdue.*review 1 line manager/i })
     ).toHaveAttribute("href", expect.stringContaining("view=leaders"));
     expect(
       screen.getByRole("link", { name: /mid-year epr not logged.*open log/i })
@@ -332,11 +371,8 @@ describe("HbprWorkspacePage", () => {
 
   it("does not surface 1-on-1 or approval-decision alerts", async () => {
     renderPage();
-    await screen.findByText("Cadence meetings overdue");
-    // Only the tab for the shared ones.
-    expect(screen.getAllByText(/1-on-1/i).map((element) => element.textContent)).toEqual([
-      "Shared 1-on-1s",
-    ]);
+    await screen.findByText("Squad Meetings overdue");
+    expect(screen.queryByText(/1-on-1/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/awaiting approval/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/promotions to decide/i)).not.toBeInTheDocument();
   });
@@ -357,13 +393,7 @@ describe("HbprWorkspacePage", () => {
   it("points the selected tab at a panel that exists, in every view", async () => {
     renderPage();
     await screen.findByText("Needs your attention");
-    for (const name of [
-      "Overview",
-      "Line Managers",
-      "Records",
-      "Shared 1-on-1s",
-      "Partnership log",
-    ]) {
+    for (const name of ["Overview", "Line Managers", "Records", "Squad Meeting"]) {
       selectView(name);
       const tab = screen.getByRole("tab", { name });
       expect(tab).toHaveAttribute("aria-selected", "true");
@@ -390,8 +420,8 @@ describe("HbprWorkspacePage", () => {
 
   it("restores the active view from the URL and switches views via the tabs", async () => {
     renderPage(`/hbpr?view=evidence&year=${YEAR}`);
-    expect(await screen.findByText(`Partnership log · ${YEAR}`)).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Partnership log" })).toHaveAttribute(
+    expect(await screen.findByText(`Squad Meeting · ${YEAR}`)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Squad Meeting" })).toHaveAttribute(
       "aria-selected",
       "true"
     );
@@ -551,46 +581,54 @@ describe("HbprWorkspacePage", () => {
     expect(svc.getHbprRecordsPage).toHaveBeenCalledWith(expect.objectContaining({ offset: 50 }));
   });
 
-  it("scopes the evidence timeline to the reporting year on the server", async () => {
+  it("lists shared squad meetings with the earlier entries, for the reporting year", async () => {
     renderPage(`/hbpr?view=evidence&year=${YEAR}`);
-    expect(await screen.findByText("Weekly governance sync.")).toBeInTheDocument();
-    expect(screen.getByText("Mid-year participation.")).toBeInTheDocument();
+    const history = await screen.findByRole("region", { name: "Meeting history" });
+    expect(
+      await within(history).findByRole("button", {
+        name: `Open squad meeting of 02/04/${YEAR}, Alb TL`,
+      })
+    ).toHaveTextContent("Alb TL");
+    expect(within(history).getByText("Weekly governance sync.")).toBeInTheDocument();
+    expect(meetingsService.squadMeetings).toHaveBeenCalledWith({
+      leader: null,
+      year: YEAR,
+      page: 1,
+    });
+    // EPR participation stays apart; the earlier entries are not repeated there.
+    expect(await screen.findByText("Mid-year participation.")).toBeInTheDocument();
     expect(svc.listHbprEvidencePage).toHaveBeenCalledWith(
-      expect.objectContaining({ period_year: YEAR, page: 1 })
+      expect.objectContaining({ period_year: YEAR, page: 1, kind: "epr_mid_year,epr_year_end" })
     );
   });
 
-  it("asks the API for one meeting type and returns to page one when it changes", async () => {
+  it("asks the API for one EPR type and returns to page one when it changes", async () => {
     renderPage(`/hbpr?view=evidence&year=${YEAR}&evidence_kind=epr_mid_year&page=2`);
     await screen.findByRole("button", { name: "Mid-year EPR", pressed: true });
     expect(svc.listHbprEvidencePage).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "epr_mid_year", page: 2 })
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Cadence meetings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Year-end EPR" }));
     await waitFor(() =>
       expect(svc.listHbprEvidencePage).toHaveBeenCalledWith(
-        expect.objectContaining({ kind: "cadence_meeting", page: 1 })
+        expect.objectContaining({ kind: "epr_year_end", page: 1 })
       )
     );
   });
 
-  it("shows the recorder's avatar on the evidence timeline", async () => {
+  it("shows the recorder and the Line Manager on an EPR row", async () => {
     renderPage(`/hbpr?view=evidence&year=${YEAR}`);
-    await screen.findByText("Weekly governance sync.");
-    expect(screen.getAllByTitle("Alb TL")).toHaveLength(1);
-  });
-
-  it("names the Line Manager on each evidence row", async () => {
-    renderPage(`/hbpr?view=evidence&year=${YEAR}`);
-    await screen.findByText("Weekly governance sync.");
+    await screen.findByText("Mid-year participation.");
+    expect(screen.getAllByTitle("Second TL").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Aldair Xhexhili").length).toBeGreaterThan(0);
   });
 
-  it("asks the API for the selected leader's evidence", async () => {
+  it("asks for the history and evidence of the selected leader", async () => {
     renderPage(`/hbpr?view=evidence&year=${YEAR}&leader=8`);
     expect(await screen.findByText("Mid-year participation.")).toBeInTheDocument();
-    expect(screen.queryByText("Weekly governance sync.")).not.toBeInTheDocument();
+    expect(await screen.findByText("No squad meetings yet")).toBeInTheDocument();
+    expect(meetingsService.squadMeetings).toHaveBeenCalledWith({ leader: 8, year: YEAR, page: 1 });
     expect(svc.listHbprEvidencePage).toHaveBeenCalledWith(expect.objectContaining({ leader: 8 }));
   });
 
@@ -607,7 +645,7 @@ describe("HbprWorkspacePage", () => {
   it("ignores an out-of-scope leader deep link and falls back to the first leader", async () => {
     renderPage("/hbpr?view=evidence&leader=999");
     expect(await screen.findByText("Weekly governance sync.")).toBeInTheDocument();
-    expect(screen.getByText("Mid-year participation.")).toBeInTheDocument();
+    expect(await screen.findByText("Mid-year participation.")).toBeInTheDocument();
     expect(screen.getAllByText("Export evidence for 7").length).toBeGreaterThan(0);
     expect(svc.listHbprEvidencePage).not.toHaveBeenCalledWith(
       expect.objectContaining({ leader: 999 })
@@ -616,7 +654,7 @@ describe("HbprWorkspacePage", () => {
 
   it("falls back to the current year for an out-of-range year", async () => {
     renderPage("/hbpr?view=evidence&year=1999");
-    expect(await screen.findByText(`Partnership log · ${YEAR}`)).toBeInTheDocument();
+    expect(await screen.findByText(`Squad Meeting · ${YEAR}`)).toBeInTheDocument();
   });
 
   it("never renders a review delivery's private notes", async () => {
@@ -708,100 +746,18 @@ describe("HbprWorkspacePage", () => {
   });
 });
 
-describe("HbprWorkspacePage shared 1-on-1s", () => {
-  const ROW = {
-    id: 41,
-    occurred_on: `${YEAR}-04-02`,
-    line_manager_name: "Alb TL",
-    employee_name: "Anna Rossi",
-    summary: "Agreed a training plan.\nReview in June.",
-    minutes: null as SharedMinutes | null,
-  };
-  const page = (results: unknown[], count = results.length) => ok({ count, results });
-
+describe("HbprWorkspacePage without shared 1-on-1s", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     svc.getHbprOverview.mockResolvedValue(ok(OVERVIEW));
-    svc.listSharedOneOnOnes.mockResolvedValue(page([ROW]));
   });
 
-  it("opens from the alert link and lists what was shared", async () => {
+  it("lands an old alert link on the overview and has no 1-on-1 tab", async () => {
     renderPage("/hbpr?view=shared");
-    expect(await screen.findByText("Anna Rossi")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Shared 1-on-1s" })).toHaveAttribute(
+    expect(await screen.findByRole("tab", { name: "Overview" })).toHaveAttribute(
       "aria-selected",
       "true"
     );
-    const table = screen.getByRole("table");
-    expect(within(table).getByRole("columnheader", { name: /line manager/i })).toBeInTheDocument();
-    expect(within(table).getByText("Alb TL")).toBeInTheDocument();
-    expect(within(table).getByText(`02/04/${YEAR}`)).toBeInTheDocument();
-    expect(svc.listSharedOneOnOnes).toHaveBeenCalledWith(1);
-  });
-
-  it("shows the whole minutes in a detail dialog", async () => {
-    renderPage("/hbpr?view=shared");
-    fireEvent.click(await screen.findByRole("button", { name: /view 1-on-1 with Anna Rossi/i }));
-    const dialog = screen.getByRole("dialog", { name: "1-on-1 with Anna Rossi" });
-    expect(dialog).toHaveTextContent("Agreed a training plan.");
-    expect(dialog).toHaveTextContent("Review in June.");
-    expect(dialog).toHaveTextContent("Alb TL");
-  });
-
-  it("shows the parts of a 1-on-1 held on its own page, with a PDF", async () => {
-    const minutes = sharedMinutes({ summary: [{ label: "Allocation", value: "IDLE risk" }] });
-    svc.listSharedOneOnOnes.mockResolvedValue(page([{ ...ROW, minutes }]));
-    renderPage("/hbpr?view=shared");
-    fireEvent.click(await screen.findByRole("button", { name: /view 1-on-1 with Anna Rossi/i }));
-    const dialog = screen.getByRole("dialog", { name: "1-on-1 with Anna Rossi" });
-    expect(within(dialog).getByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
-    expect(dialog).toHaveTextContent("IDLE risk");
-    expect(dialog).not.toHaveTextContent("Agreed a training plan.");
-    expect(within(dialog).getByRole("button", { name: /PDF/ })).toBeEnabled();
-  });
-
-  it("says when a 1-on-1 appears while nothing is shared", async () => {
-    svc.listSharedOneOnOnes.mockResolvedValue(page([]));
-    renderPage("/hbpr?view=shared");
-    expect(await screen.findByText("No shared 1-on-1s yet")).toBeInTheDocument();
-    expect(
-      screen.getByText("A 1-on-1 appears here when the Line Manager shares it with you.")
-    ).toBeInTheDocument();
-  });
-
-  it("restores focus to the View button when the shared 1-on-1 dialog closes with Escape", async () => {
-    renderPage("/hbpr?view=shared");
-    const viewButton = await screen.findByRole("button", { name: /view 1-on-1 with Anna Rossi/i });
-    viewButton.focus();
-    fireEvent.click(viewButton);
-    const dialog = await screen.findByRole("dialog", { name: "1-on-1 with Anna Rossi" });
-    fireEvent.keyDown(dialog, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(viewButton).toHaveFocus();
-  });
-
-  it("offers a retry when the list fails", async () => {
-    svc.listSharedOneOnOnes.mockRejectedValueOnce(new Error("boom"));
-    renderPage("/hbpr?view=shared");
-    fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
-    expect(await screen.findByText("Anna Rossi")).toBeInTheDocument();
-  });
-
-  it("pages through the server's list", async () => {
-    svc.listSharedOneOnOnes.mockResolvedValue(page([ROW], 60));
-    renderPage("/hbpr?view=shared");
-    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
-    await waitFor(() => expect(svc.listSharedOneOnOnes).toHaveBeenCalledWith(2));
-  });
-
-  it("goes back to the first page when stops emptied the open one", async () => {
-    svc.listSharedOneOnOnes.mockImplementation(((requested: number) =>
-      requested === 1
-        ? Promise.resolve(page([ROW], 60))
-        : Promise.reject({ response: { status: 404 } })) as never);
-    renderPage("/hbpr?view=shared");
-    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
-    await waitFor(() => expect(svc.listSharedOneOnOnes).toHaveBeenCalledWith(2));
-    expect(await screen.findByText("Anna Rossi")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Shared 1-on-1s" })).not.toBeInTheDocument();
   });
 });

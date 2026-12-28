@@ -35,7 +35,7 @@ export const EvidenceExportSection: React.FC<EvidenceExportSectionProps> = ({
             Governance report workbook
           </p>
           <p className="text-muted-foreground mt-1 text-xs">
-            Scorecard metrics, governance records and the HBPR↔Line Manager partnership log for this
+            Scorecard metrics, governance records and the HBPR↔Line Manager Squad Meetings for this
             month. Employee 1-on-1 content is never included.
           </p>
         </div>

@@ -199,7 +199,7 @@ describe("PmRecordDetailDrawer person link", () => {
     });
     renderDrawer();
     expect(await screen.findByRole("heading", { name: "Workload & EPR" })).toBeInTheDocument();
-    expect(screen.getByText("For PM/HBPR")).toBeInTheDocument();
+    expect(screen.getByText("For PM")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /PDF/ })).toBeEnabled();
     expect(screen.queryByText("Weekly sync notes.")).not.toBeInTheDocument();
     expect(screen.getByRole("dialog")).not.toHaveTextContent(/private/i);

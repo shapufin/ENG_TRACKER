@@ -1,13 +1,12 @@
 import React, { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck2, NotebookPen, Play, SkipForward, Users } from "lucide-react";
+import { CalendarCheck2, NotebookPen, Play, SkipForward } from "lucide-react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { touchTarget } from "@/components/ui/controlSurface";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { IconWell } from "@/components/ui/IconWell";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import {
   currentBusinessDateISO,
@@ -24,7 +23,7 @@ import type {
   TeamMemberSummary,
 } from "../../types/tlScorecard";
 import { avatarSeed } from "../avatarSeed";
-import { errorMessage } from "../records/errorMessage";
+import { errorMessage, isStale } from "../records/errorMessage";
 import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { ONE_ON_ONE_STATUS_LABEL, ONE_ON_ONE_STATUS_TONE } from "../team/oneOnOneMeta";
 import { SkipOneOnOneDialog } from "../team/SkipOneOnOneDialog";
@@ -34,9 +33,9 @@ import { useStartMeeting } from "./useStartMeeting";
 
 interface Slot {
   kind: MeetingKind;
-  /** The employee, the squad or the Manager. */
+  /** The employee or the Manager. */
   target: number;
-  /** The recurring plan of a squad or Manager meeting. */
+  /** The recurring plan of a Manager meeting. */
   plan?: number;
   name: string;
   dueOn: string;
@@ -66,7 +65,9 @@ function dueSlots(members: TeamMemberSummary[], plans: MeetingPlan[]): Slot[] {
       : []
   );
   const others = plans.flatMap((plan): Slot[] => {
-    const target = plan.team ?? plan.counterparty;
+    // A squad slot is on the Squad Meeting tab.
+    if (plan.meeting_type === "team_meeting") return [];
+    const target = plan.counterparty;
     if (plan.status === "inactive" || !plan.next_due_on || target === null) return [];
     return [
       {
@@ -112,11 +113,12 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
       allDue: boolean;
     }) => {
       if (slot.plan !== undefined)
-        await tlScorecardService.skipMeetingPlan(slot.plan, reason, allDue);
+        await tlScorecardService.skipMeetingPlan(slot.plan, reason, allDue, slot.dueOn);
       else
         await tlScorecardService.skipOneOnOne({
           employee: slot.target,
           reason,
+          due_on: slot.dueOn,
           ...(allDue ? { all_due: true } : {}),
         });
     },
@@ -124,7 +126,12 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
       toast.success("Skipped");
       refreshScorecard(client, "team-members", "meeting-plans", "scorecard");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => {
+      toast.error(errorMessage(error));
+      if (!isStale(error)) return;
+      setSkipping(null);
+      refreshScorecard(client, "team-members", "meeting-plans");
+    },
     meta: { silentError: true },
   });
   const slots = dueSlots(members, plans);
@@ -153,13 +160,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
                   key={`${slot.kind}-${slot.target}`}
                   className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
                 >
-                  {slot.kind === "team_meeting" ? (
-                    <IconWell tone="info" size="md">
-                      <Users className="h-4 w-4" />
-                    </IconWell>
-                  ) : (
-                    <UserAvatar name={slot.name} size="md" colorSeed={avatarSeed(slot.name)} />
-                  )}
+                  <UserAvatar name={slot.name} size="md" colorSeed={avatarSeed(slot.name)} />
                   <div className="min-w-0 flex-1 basis-40">
                     <h3 className="truncate text-sm font-medium">{slot.name}</h3>
                     <p className="text-muted-foreground text-xs">

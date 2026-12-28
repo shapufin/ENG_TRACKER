@@ -12,7 +12,7 @@ from dateutil.relativedelta import relativedelta
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
 from apps.permissions.services.role_service import has_role
 from apps.users.models.hbpr import CADENCE_CHOICES, HbprAlbanianTlAssignment
@@ -26,9 +26,6 @@ CADENCES = {code for code, _label in CADENCE_CHOICES}
 # to live forever: rows whose last day in effect is older than this window are
 # deleted. Evidence-bearing rows are never touched — their FK is PROTECT.
 ARCHIVE_RETENTION_MONTHS = 6
-
-
-_UNSET = object()
 
 
 class AssignmentError(Exception):
@@ -57,6 +54,26 @@ def _validate_dates(effective_from, effective_to=None):
             raise AssignmentError("effective_to cannot precede effective_from.")
 
 
+def within_dates(day, first, last) -> bool:
+    """Whether ``day`` falls within an assignment's dates; ``last`` is None while it is open."""
+    return first <= day and (last is None or day <= last)
+
+
+def within_dates_q(first, last, field='occurred_on') -> Q:
+    """``within_dates`` as a query on ``field``."""
+    query = Q(**{f'{field}__gte': first})
+    return query if last is None else query & Q(**{f'{field}__lte': last})
+
+
+def _squad_cadence():
+    """The plugin module that owns the meeting schedule, or None when the plugin is removed."""
+    if not apps.is_installed("plugins.tl_scorecard"):
+        return None
+    from plugins.tl_scorecard import squad_cadence
+
+    return squad_cadence
+
+
 @transaction.atomic
 def create_assignment(
     *,
@@ -73,6 +90,9 @@ def create_assignment(
     _validate_participants(hbpr, albanian_tl)
     _validate_cadence(cadence)
     _validate_dates(effective_from)
+    squad = _squad_cadence()
+    if squad:
+        squad.check_schedule(cadence, cadence_day_of_week, cadence_nth_week)
 
     rows = list(
         HbprAlbanianTlAssignment.objects.select_for_update().filter(
@@ -94,13 +114,15 @@ def create_assignment(
     assignment = HbprAlbanianTlAssignment.objects.create(
         hbpr=hbpr,
         albanian_tl=albanian_tl,
-        cadence=cadence,
-        cadence_day_of_week=cadence_day_of_week,
-        cadence_nth_week=cadence_nth_week,
         effective_from=effective_from,
         assigned_by=assigned_by,
     )
     assignment.full_clean()
+    # Only the first schedule: an existing squad plan wins.
+    if squad and cadence and not squad.has_schedule(albanian_tl.pk):
+        squad.set_schedule(
+            albanian_tl.pk, cadence=cadence, day_of_week=cadence_day_of_week,
+            nth_week=cadence_nth_week, effective_from=effective_from)
     return assignment
 
 
@@ -108,39 +130,21 @@ def create_assignment(
 def update_assignment(
     *,
     assignment: HbprAlbanianTlAssignment,
-    cadence=_UNSET,
-    cadence_day_of_week=_UNSET,
-    cadence_nth_week=_UNSET,
     effective_from: date | None = None,
     actor=None,
 ) -> HbprAlbanianTlAssignment:
-    """Safely update cadence and/or start date on an active assignment."""
+    """Safely change the start date of an active assignment.
+
+    The meeting schedule is the Line Manager's squad plan and is not changed here.
+    """
     assignment = HbprAlbanianTlAssignment.objects.select_for_update().get(
         pk=assignment.pk
     )
     update_fields = ["updated_at"]
 
-    if cadence is not _UNSET:
-        # Explicit None/"" clears the cadence; a weekday on no cadence is invalid.
-        cadence = cadence or None
-        _validate_cadence(cadence)
-        assignment.cadence = cadence
-        update_fields.append("cadence")
-        if cadence is None:
-            assignment.cadence_day_of_week = None
-            assignment.cadence_nth_week = None
-            update_fields += ["cadence_day_of_week", "cadence_nth_week"]
-
-    if cadence is not None or cadence is _UNSET:
-        if cadence_day_of_week is not _UNSET:
-            assignment.cadence_day_of_week = cadence_day_of_week
-            update_fields.append("cadence_day_of_week")
-
-        if cadence_nth_week is not _UNSET:
-            assignment.cadence_nth_week = cadence_nth_week
-            update_fields.append("cadence_nth_week")
-
-    if effective_from is not None and effective_from != assignment.effective_from:
+    old_start = assignment.effective_from
+    squad = _squad_cadence()
+    if effective_from is not None and effective_from != old_start:
         _validate_dates(effective_from, assignment.effective_to)
 
         # Check 1: does new effective_from overlap past closed assignments for this TL?
@@ -156,17 +160,14 @@ def update_assignment(
                     "The updated start date overlaps an existing assignment."
                 )
 
-        # Check 2: does new effective_from violate any already recorded evidence?
-        if apps.is_installed("plugins.tl_scorecard"):
-            earliest_evidence = (
-                assignment.governance_evidence.order_by("occurred_on")
-                .values_list("occurred_on", flat=True)
-                .first()
-            )
-            if earliest_evidence and effective_from > earliest_evidence:
+        # Check 2: does new effective_from violate any already recorded meeting?
+        if squad:
+            earliest = squad.first_recorded_day(assignment)
+            if earliest and effective_from > earliest:
                 raise AssignmentError(
-                    f"Cannot set start date after already recorded meeting on {earliest_evidence}."
+                    f"Cannot set start date after already recorded meeting on {earliest}."
                 )
+            squad.move_start(assignment.albanian_tl_id, old_start, effective_from)
 
         assignment.effective_from = effective_from
         update_fields.append("effective_from")
@@ -191,6 +192,9 @@ def reassign_assignment(
     _validate_participants(new_hbpr, albanian_tl)
     _validate_cadence(cadence)
     _validate_dates(effective_from)
+    squad = _squad_cadence()
+    if squad:
+        squad.check_schedule(cadence, cadence_day_of_week, cadence_nth_week)
 
     open_row = (
         HbprAlbanianTlAssignment.objects.select_for_update()
@@ -204,20 +208,20 @@ def reassign_assignment(
             "The replacement must start after the current assignment."
         )
 
-    open_row.effective_to = effective_from - timedelta(days=1)
-    open_row.ended_by = actor
-    open_row.save(update_fields=["effective_to", "ended_by", "updated_at"])
+    _close(open_row, effective_from - timedelta(days=1), actor)
 
     replacement = HbprAlbanianTlAssignment.objects.create(
         hbpr=new_hbpr,
         albanian_tl=albanian_tl,
-        cadence=cadence,
-        cadence_day_of_week=cadence_day_of_week,
-        cadence_nth_week=cadence_nth_week,
         effective_from=effective_from,
         assigned_by=actor,
     )
     replacement.full_clean()
+    # Only the first schedule: an existing squad plan wins.
+    if squad and cadence and not squad.has_schedule(albanian_tl.pk):
+        squad.set_schedule(
+            albanian_tl.pk, cadence=cadence, day_of_week=cadence_day_of_week,
+            nth_week=cadence_nth_week, effective_from=effective_from)
     return replacement
 
 
@@ -232,18 +236,36 @@ def end_assignment(
     )
     if assignment.effective_to is not None:
         raise AssignmentError("Assignment is already ended.")
+    _close(assignment, effective_to, actor)
+    return assignment
+
+
+def _close(assignment, effective_to, actor) -> None:
+    """End ``assignment`` and keep on it the schedule it ended with: the year-end pack reads that."""
+    squad = _squad_cadence()
+    if squad:
+        # An entry stays with the pairing it was recorded for, so the end cannot pass it by.
+        later = assignment.governance_evidence.filter(occurred_on__gt=effective_to).order_by(
+            "occurred_on").values_list("occurred_on", flat=True).first()
+        if later:
+            raise AssignmentError(
+                f"Cannot end the assignment on {effective_to}: an entry is recorded on {later}."
+            )
     assignment.effective_to = effective_to
     assignment.ended_by = actor
-    assignment.save(update_fields=["effective_to", "ended_by", "updated_at"])
-    return assignment
+    if squad:
+        squad.copy_schedule(assignment)
+    assignment.save(update_fields=[
+        "effective_to", "ended_by", "cadence", "cadence_day_of_week", "cadence_nth_week", "updated_at"])
 
 
 def purge_ended_assignments(*, on_date: date | None = None) -> int:
     """Delete ended assignments whose last day in effect is older than the
     retention window, returning the deleted count.
 
-    Only evidence-free rows are eligible: ``HbprGovernanceEvidence`` holds a
-    PROTECT FK to the assignment, so evidence-bearing history must survive.
+    Only rows without history are eligible: ``HbprGovernanceEvidence`` holds a
+    PROTECT FK to the assignment, so evidence-bearing history must survive, and so
+    does an assignment within whose dates a squad meeting was shared.
     There is no scheduler in this deployment — callers are the staff-only
     admin list (lazy sweep on read) and the ``purge_hbpr_archive`` command
     wired into ``docker/entrypoint.sh``.
@@ -253,7 +275,12 @@ def purge_ended_assignments(*, on_date: date | None = None) -> int:
         effective_to__isnull=False, effective_to__lt=cutoff
     )
     if apps.is_installed("plugins.tl_scorecard"):
-        qs = qs.filter(governance_evidence__isnull=True)
+        from plugins.tl_scorecard.models import Meeting
+
+        qs = qs.filter(governance_evidence__isnull=True).exclude(Exists(Meeting.objects.filter(
+            within_dates_q(OuterRef("effective_from"), OuterRef("effective_to")),
+            meeting_type="team_meeting", shared_at__isnull=False, organizer=OuterRef("albanian_tl"),
+        )))
     deleted, _ = qs.delete()
     return deleted
 
@@ -283,6 +310,19 @@ def active_assignment_for_tl(albanian_tl_id, *, on_date: date | None = None):
     )
 
 
+def active_hbpr_ids(*, on_date: date | None = None) -> dict:
+    """``{albanian_tl_id: hbpr_id or None}`` for every assignment in effect, in one query: the one
+    ``active_assignment_for_tl`` would pick, None when its HBPR's account is inactive."""
+    hbprs = {}
+    for tl_id, hbpr_id, active in (
+        HbprAlbanianTlAssignment.objects.filter(in_effect_q(on_date))
+        .order_by("-effective_from", "-id")
+        .values_list("albanian_tl_id", "hbpr_id", "hbpr__is_active")
+    ):
+        hbprs.setdefault(tl_id, hbpr_id if active else None)
+    return hbprs
+
+
 def active_assignments_for_hbpr(hbpr, *, on_date: date | None = None):
     """Assignments in effect for one HBPR on ``on_date`` (default today), newest first."""
     return (
@@ -290,25 +330,6 @@ def active_assignments_for_hbpr(hbpr, *, on_date: date | None = None):
         .select_related("hbpr", "albanian_tl")
         .order_by("-effective_from", "-id")
     )
-
-
-def cadence_status(assignment, *, last_meeting_on, on_date=None) -> str:
-    """Cadence state for one assignment against its latest cadence meeting.
-
-    One definition shared by every screen and the reminder job, so none can disagree
-    about "overdue". A first meeting that was never held becomes due and overdue too.
-    """
-    if not assignment.is_current:
-        return "ended"
-    if not assignment.cadence:
-        return "cadence_not_set"
-    on_date = on_date or today()
-    next_due = assignment.next_due_on(last_meeting_on=last_meeting_on)
-    if on_date > next_due:
-        return "overdue"
-    if on_date >= next_due:
-        return "due"
-    return "not_started" if last_meeting_on is None else "on_track"
 
 
 def today() -> date:

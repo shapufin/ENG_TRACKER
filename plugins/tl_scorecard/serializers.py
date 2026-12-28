@@ -1,12 +1,15 @@
 import re
 from django.db.models import Q
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from core.mixins.permissions import is_staff_user
 
+from .meeting_minutes import own_audience, shared_text
 from .names import display_name
 from .scope import scoreable_member_ids
+from . import squad_cadence
 from .models import (
     Absence,
     EngagementSurveyResponse,
@@ -25,7 +28,6 @@ from .models import (
 from core.utils.timezone_local import business_today
 
 
-_UNSET = object()
 
 
 class LeaveSlaSerializer(serializers.Serializer):
@@ -169,15 +171,52 @@ class MeetingAttendeeSerializer(serializers.ModelSerializer):
         return display_name(obj.user)
 
 
+def _reads_published(meeting, viewer) -> bool:
+    return bool(meeting.template_version) and (viewer is None or viewer.id != meeting.organizer_id)
+
+
+def load_published(meetings, viewer) -> None:
+    """One query for the shared copies ``viewer`` reads, where a list left that column in the database."""
+    rows = [m for m in meetings
+            if (_reads_published(m, viewer) or (m.template_version and m.shared_summary))
+            and 'published_minutes' in m.get_deferred_fields()]
+    if rows:
+        copies = dict(Meeting.objects.filter(pk__in=[m.pk for m in rows]).values_list('pk', 'published_minutes'))
+        for meeting in rows:
+            meeting.published_minutes = copies.get(meeting.pk)
+
+
+def attendance_rows(meeting, viewer) -> list:
+    """The attendees as ``viewer`` may read them. A template meeting is live only for its
+    organizer; anyone else gets the list as last shared, and nothing before the first share."""
+    if not _reads_published(meeting, viewer):
+        return MeetingAttendeeSerializer(meeting.attendees.all(), many=True).data
+    return [
+        {
+            'id': position, 'meeting': meeting.pk, 'user': row.get('user'), 'user_name': row['name'],
+            'role': row['role'], 'attended': row['attended'], 'absence_reason': row['absence_reason'],
+        }
+        for position, row in enumerate((meeting.published_minutes or {}).get('attendance', []), start=1)
+    ]
+
+
+class _MeetingListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        meetings = list(data)
+        load_published(meetings, _viewer(self))
+        return super().to_representation(meetings)
+
+
 class MeetingSerializer(serializers.ModelSerializer):
     organizer_name = serializers.SerializerMethodField()
     counterparty_name = serializers.SerializerMethodField()
     recorded_by_name = serializers.SerializerMethodField()
     team_name = serializers.CharField(source='team.name', read_only=True, default=None)
-    attendees = MeetingAttendeeSerializer(many=True, read_only=True)
+    attendees = serializers.SerializerMethodField()
 
     class Meta:
         model = Meeting
+        list_serializer_class = _MeetingListSerializer
         fields = [
             'id', 'meeting_type', 'organizer', 'organizer_name', 'counterparty', 'counterparty_name',
             'team', 'team_name', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
@@ -208,13 +247,12 @@ class MeetingSerializer(serializers.ModelSerializer):
             )
         note = (attrs.get('pm_note') or '').strip()
         if note and note != (instance.pm_note if instance else ''):
-            from apps.users.services.pm_scope import current_pm_id
+            from .meeting_access import pm_note_error
 
             organizer = instance.organizer if instance else _viewer(self)
-            if current_pm_id(organizer) is None:
-                raise serializers.ValidationError(
-                    {'pm_note': 'No Project Manager is paired with this Line Manager, so nobody could read this note.'}
-                )
+            error = pm_note_error(organizer, occurred_on or instance.occurred_on)
+            if error:
+                raise serializers.ValidationError({'pm_note': error})
         if 'pm_note' in attrs:
             attrs['pm_note'] = note
         return attrs
@@ -226,7 +264,13 @@ class MeetingSerializer(serializers.ModelSerializer):
         # Blanked, not removed, because the CSV download takes its columns from the first row.
         if not (_is_staff(viewer) or (viewer is not None and viewer.id == instance.organizer_id)):
             data['notes'] = data['reference_url'] = data['pm_note'] = ''
+        if instance.template_version:
+            data['shared_summary'] = shared_text(instance, instance.shared_summary, own_audience(instance))
         return data
+
+    @extend_schema_field(MeetingAttendeeSerializer(many=True))
+    def get_attendees(self, obj):
+        return attendance_rows(obj, _viewer(self))
 
     def get_organizer_name(self, obj):
         return display_name(obj.organizer)
@@ -499,7 +543,7 @@ class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
     )
     albanian_tl_name = serializers.SerializerMethodField()
     hbpr = serializers.IntegerField(source='assignment.hbpr_id', read_only=True)
-    cadence = serializers.CharField(source='assignment.cadence', read_only=True, allow_null=True)
+    cadence = serializers.SerializerMethodField()
     next_due_on = serializers.SerializerMethodField()
     next_due_moved_from = serializers.SerializerMethodField()
     cadence_status = serializers.SerializerMethodField()
@@ -559,46 +603,34 @@ class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
     def get_updated_by_name(self, obj):
         return display_name(obj.updated_by)
 
-    def _last_cadence_on(self, obj):
-        """Latest cadence meeting for the owning assignment.
+    def _state(self, obj):
+        """The squad meeting schedule of the owning assignment; None once it is over."""
+        if not obj.assignment.is_current:
+            return None
+        cache = getattr(self, '_squad_states', None)
+        if cache is None:
+            rows = self.parent.instance if self.parent else [obj]
+            cache = self._squad_states = squad_cadence.states(
+                {row.assignment.albanian_tl_id for row in rows})
+        return cache[obj.assignment.albanian_tl_id]
 
-        Prefers the `last_cadence_on` annotation the viewset adds (one query for
-        a whole list); falls back to a query for a bare instance.
-        """
-        annotated = getattr(obj, 'last_cadence_on', _UNSET)
-        if annotated is not _UNSET:
-            return annotated
-        return (
-            HbprGovernanceEvidence.objects.filter(
-                assignment_id=obj.assignment_id, kind='cadence_meeting'
-            )
-            .order_by('-occurred_on')
-            .values_list('occurred_on', flat=True)
-            .first()
-        )
+    def get_cadence(self, obj) -> str | None:
+        state = self._state(obj)
+        return state.cadence if state else obj.assignment.cadence
 
     def get_next_due_on(self, obj):
-        assignment = obj.assignment
-        if not assignment.is_current or not assignment.cadence:
-            return None
-        # The raw cadence date, matching the admin assignment serializer and the
-        # HBPR overview. Lateness is carried by `cadence_status`, not by
-        # rewriting the date, so all three surfaces agree.
-        return str(assignment.next_due_on(last_meeting_on=self._last_cadence_on(obj)))
+        # The plain slot date, matching the admin list and the HBPR overview.
+        # Lateness is carried by `cadence_status`.
+        state = self._state(obj)
+        return str(state.next_due_on) if state and state.next_due_on else None
 
     def get_next_due_moved_from(self, obj):
-        assignment = obj.assignment
-        if not assignment.is_current or not assignment.cadence:
-            return None
-        moved = assignment.next_due_slot(last_meeting_on=self._last_cadence_on(obj))[1]
-        return str(moved) if moved else None
+        state = self._state(obj)
+        return str(state.moved_from) if state and state.moved_from else None
 
     def get_cadence_status(self, obj):
-        from apps.users.services.hbpr_assignments import cadence_status
-
-        # One definition, shared with the admin serializer and the HBPR overview
-        # (an inline copy here could never emit 'due' on the exact due date).
-        return cadence_status(obj.assignment, last_meeting_on=self._last_cadence_on(obj))
+        state = self._state(obj)
+        return state.status if state else 'ended'
 
     def validate(self, attrs):
         # Evidence cannot be re-homed. `assignment` is writable on create (the AL
@@ -616,28 +648,17 @@ class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
             )
 
         kind = attrs.get('kind', getattr(self.instance, 'kind', None))
+        if 'cadence_meeting' in (kind, getattr(self.instance, 'kind', None)):
+            raise serializers.ValidationError(
+                {'kind': 'Earlier squad meeting entries are read-only. Start a Squad Meeting instead.'})
         year = attrs.get('reporting_year', getattr(self.instance, 'reporting_year', None))
         if kind in HbprGovernanceEvidence.EPR_KINDS and year is None:
             raise serializers.ValidationError(
                 {'reporting_year': 'Required for EPR participation evidence.'}
             )
-        if kind == 'cadence_meeting' and year is not None:
-            raise serializers.ValidationError(
-                {'reporting_year': 'Only EPR evidence carries a reporting year.'}
-            )
-
-        status = attrs.get('status', getattr(self.instance, 'status', 'held'))
-        if status == 'cancelled':
-            if kind != 'cadence_meeting':
-                raise serializers.ValidationError(
-                    {'status': 'Only a cadence meeting can be cancelled.'})
-            reason = (attrs.get('cancel_reason', getattr(self.instance, 'cancel_reason', '')) or '').strip()
-            if not reason:
-                raise serializers.ValidationError(
-                    {'cancel_reason': 'Say why the meeting was not held.'})
-            attrs['cancel_reason'] = reason
-        else:
-            attrs['cancel_reason'] = ''
+        if attrs.get('status', getattr(self.instance, 'status', 'held')) == 'cancelled':
+            raise serializers.ValidationError({'status': 'EPR participation cannot be cancelled.'})
+        attrs['cancel_reason'] = ''
 
         # Evidence records something that happened; a future date would also make
         # `next_due_on` future and read as 'on_track' prematurely.

@@ -170,7 +170,6 @@ export const ScheduledReportsPanel: React.FC<ScheduledReportsPanelProps> = ({ cu
               <Label className="text-xs">Report Name</Label>
               <Input
                 controlSize="sm"
-                className="text-sm"
                 value={newReport.name}
                 onChange={(e) => setNewReport({ ...newReport, name: e.target.value })}
                 placeholder="Weekly OT Summary"
@@ -185,7 +184,7 @@ export const ScheduledReportsPanel: React.FC<ScheduledReportsPanelProps> = ({ cu
                     setNewReport({ ...newReport, schedule_type: v })
                   }
                 >
-                  <SelectTrigger controlSize="sm" className="text-sm">
+                  <SelectTrigger controlSize="sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -203,7 +202,7 @@ export const ScheduledReportsPanel: React.FC<ScheduledReportsPanelProps> = ({ cu
                     setNewReport({ ...newReport, report_format: v })
                   }
                 >
-                  <SelectTrigger controlSize="sm" className="text-sm">
+                  <SelectTrigger controlSize="sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -217,7 +216,6 @@ export const ScheduledReportsPanel: React.FC<ScheduledReportsPanelProps> = ({ cu
               <Label className="text-xs">Recipients (comma-separated emails)</Label>
               <Input
                 controlSize="sm"
-                className="text-sm"
                 value={newReport.recipients}
                 onChange={(e) => setNewReport({ ...newReport, recipients: e.target.value })}
                 placeholder="alice@company.com, bob@company.com"

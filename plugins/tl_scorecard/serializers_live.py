@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.users.models import Team
 
 from .meeting_actions import items_for
-from .meeting_minutes import build_minutes
+from .meeting_minutes import build_minutes, without_retired
 from .meeting_template import texts_of
 from .meeting_types import MEETING_TYPES, definition_of
 from .models import (
@@ -32,13 +32,8 @@ class StartMeetingSerializer(serializers.Serializer):
     frequency = serializers.ChoiceField(choices=FREQUENCY_CHOICES, allow_blank=True, default='')
 
 
-class StartTeamSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
-    name = serializers.CharField()
-
-
 class StartOptionsSerializer(serializers.Serializer):
-    teams = StartTeamSerializer(many=True, help_text='The squads the caller may hold a meeting with.')
+    has_squad_members = serializers.BooleanField(help_text='Whether a squad meeting can be started.')
     final_months = serializers.ListField(
         child=serializers.DateField(), help_text='First days; a meeting entered there can never be deleted.')
 
@@ -46,8 +41,8 @@ class StartOptionsSerializer(serializers.Serializer):
 class OneOnOneDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = OneOnOneDetail
-        fields = [
-            'allocation_status', 'pulse_workload', 'pulse_autonomy', 'pulse_motivation', 'standby_load', 'call_count']
+        # `call_count` stays stored but is retired (owner ruling 2026-12-27).
+        fields = ['allocation_status', 'pulse_workload', 'pulse_autonomy', 'pulse_motivation', 'standby_load']
 
 
 class TeamMeetingDetailSerializer(serializers.ModelSerializer):
@@ -139,7 +134,11 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         """Whether the readers have an older text than the author. False before the first share."""
         if not obj.published_minutes:
             return False
-        return {**build_minutes(obj), 'revision': None} != {**obj.published_minutes, 'revision': None}
+        published = without_retired(obj.published_minutes)
+        live = without_retired(build_minutes(obj))
+        if 'frequency' not in published:  # not kept by an older copy
+            del live['frequency']
+        return {**live, 'revision': None} != {**published, 'revision': None}
 
 
 class KnownFieldsSerializer(serializers.Serializer):

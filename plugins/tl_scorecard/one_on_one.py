@@ -14,7 +14,8 @@ from django.db.models import Max
 
 from apps.leave_management.models import LeaveRequest
 from apps.leave_management.models.core import global_holiday_dates
-from core.utils.cadence import next_due_slot, schedule_errors
+from apps.users.services.approval_periods import is_year_closed
+from core.utils.cadence import next_due_slot, raw_next_due, schedule_errors
 from core.utils.timezone_local import business_today
 
 from .models import Meeting, OneOnOnePlan, OneOnOneSkip
@@ -71,6 +72,16 @@ def _expand(ranges, start, end) -> set:
     return days
 
 
+def past_closed_years(plan, last):
+    """``last`` moved on until the slot after it is in an open year. A closed year is history: nothing
+    in it is due, and no skip is written into it."""
+    due = raw_next_due(plan.cadence, plan.cadence_day_of_week, plan.cadence_nth_week, plan.effective_from, last)
+    while is_year_closed(due.year):
+        last, due = due, raw_next_due(
+            plan.cadence, plan.cadence_day_of_week, plan.cadence_nth_week, plan.effective_from, due)
+    return last
+
+
 def next_slots(plans, *, today=None) -> dict:
     """``{plan.id: Slot}`` for many plans in a fixed number of queries.
 
@@ -93,6 +104,9 @@ def next_slots(plans, *, today=None) -> dict:
     ).values_list('leader_id', 'employee_id').annotate(d=Max('slot_date')):
         key = (leader_id, employee_id)
         last[key] = max(last[key], latest) if key in last else latest
+    for plan in plans:
+        key = (plan.leader_id, plan.employee_id)
+        last[key] = past_closed_years(plan, last.get(key))
 
     firsts = {}
     for plan in plans:
@@ -133,17 +147,26 @@ def next_slot(plan, *, today=None) -> Slot:
     return next_slots([plan], today=today)[plan.id]
 
 
-def skip_slot(leader, employee, *, reason, recorded_by=None, today=None) -> OneOnOneSkip:
-    """Record that the slot now due or overdue will not be held, and why."""
+class StaleSlot(Exception):
+    """The slot the caller saw is no longer the one due."""
+
+
+@transaction.atomic
+def skip_slot(leader, employee, *, reason, recorded_by=None, today=None, expected=None) -> OneOnOneSkip:
+    """Record that the slot now due or overdue will not be held, and why.
+    ``expected`` is the date the caller saw: another slot raises ``StaleSlot``."""
     reason = (reason or '').strip()
     if not reason:
         raise ValidationError({'reason': 'A reason is required to skip a 1-on-1.'})
     today = today or business_today()
     _check_scope(leader, employee)
-    plan = OneOnOnePlan.objects.filter(leader=leader, employee=employee).first()
+    # The row lock queues two requests, so the second sees what the first skipped.
+    plan = OneOnOnePlan.objects.select_for_update().filter(leader=leader, employee=employee).first()
     if plan is None:
         raise ValidationError({'employee': 'There is no 1-on-1 plan for this employee.'})
     slot = next_slot(plan, today=today)
+    if expected and slot.due_on != expected:
+        raise StaleSlot('This 1-on-1 is no longer the one due. Check the date and try again.')
     if slot.due_on > today:
         raise ValidationError({'slot': 'The next 1-on-1 is not due yet, so it cannot be skipped.'})
     try:
@@ -160,7 +183,7 @@ def skip_slot(leader, employee, *, reason, recorded_by=None, today=None) -> OneO
 MAX_SKIP_ALL = 60
 
 
-def skip_all_due(leader, employee, *, reason, recorded_by=None, today=None) -> list:
+def skip_all_due(leader, employee, *, reason, recorded_by=None, today=None, expected=None) -> list:
     """Skip every slot that is due or overdue, with one reason; one skip record per slot.
 
     Same rules as ``skip_slot`` (reason required, only a due slot, never a held meeting),
@@ -169,7 +192,8 @@ def skip_all_due(leader, employee, *, reason, recorded_by=None, today=None) -> l
     today = today or business_today()
     skips = []
     with transaction.atomic():
-        skips.append(skip_slot(leader, employee, reason=reason, recorded_by=recorded_by, today=today))
+        skips.append(skip_slot(
+            leader, employee, reason=reason, recorded_by=recorded_by, today=today, expected=expected))
         plan = OneOnOnePlan.objects.get(leader=leader, employee=employee)
         while len(skips) < MAX_SKIP_ALL:
             slot = next_slot(plan, today=today)

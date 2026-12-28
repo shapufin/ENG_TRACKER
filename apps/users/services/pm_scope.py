@@ -7,7 +7,7 @@ owner rule. A past day is answered with that day's pairings.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -27,6 +27,8 @@ class PmScope:
     member_ids: set[int]
     member_to_lm_ids: dict[int, list[int]]
     members_by_lm: dict[int, set[int]]
+    # The first day of the pairing in effect, per Line Manager. Text written before it is not theirs to read.
+    since: dict[int, date] = field(default_factory=dict)
 
     @property
     def all_visible_user_ids(self) -> set[int]:
@@ -59,7 +61,9 @@ def pm_line_manager_ids(pm_user, on: date | None = None) -> set[int]:
 
 def get_pm_scope(pm_user, on: date | None = None) -> PmScope:
     """Paired Line Managers and their active linked team members for ``pm_user``."""
-    lm_ids = pm_line_manager_ids(pm_user, on=on)
+    since = dict(_pairs_in_effect(on).filter(project_manager=pm_user).values_list(
+        'line_manager_id', 'effective_from'))
+    lm_ids = set(since)
     if not lm_ids:
         return PmScope(
             pm_user_id=pm_user.pk, line_manager_ids=set(), member_ids=set(), member_to_lm_ids={}, members_by_lm={})
@@ -81,6 +85,7 @@ def get_pm_scope(pm_user, on: date | None = None) -> PmScope:
         member_ids=set(member_to_lm_ids.keys()),
         member_to_lm_ids=member_to_lm_ids,
         members_by_lm=members_by_lm,
+        since=since,
     )
 
 
@@ -92,6 +97,11 @@ def current_pm_id(line_manager, on: date | None = None) -> int | None:
         .values_list('project_manager_id', flat=True)
         .first()
     )
+
+
+def current_pm_since(line_manager) -> date | None:
+    """The first day of the Project Manager pairing in effect for ``line_manager``, or None."""
+    return _pairs_in_effect(None).filter(line_manager=line_manager).values_list('effective_from', flat=True).first()
 
 
 def pm_user_ids(among: Iterable[int] | None = None) -> set[int]:

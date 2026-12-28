@@ -8,19 +8,12 @@ the write service; history is retained via effective dates.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
-
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
 from core.models.abstract import BaseModel, TrackedFieldsMixin
-from core.utils.cadence import (  # noqa: F401  (re-exported: other modules import it from here)
-    MAX_PUSHES,
-    get_nth_weekday_of_month,
-    next_due_slot as _shared_next_due_slot,
-    raw_next_due as _shared_raw_next_due,
-)
+from core.utils.cadence import get_nth_weekday_of_month  # noqa: F401  (other modules import it from here)
 from core.utils.timezone_local import business_today
 
 CADENCE_CHOICES = [
@@ -32,8 +25,6 @@ CADENCE_CHOICES = [
 # The monthly "nth weekday" options, in display order. One source: the model's
 # ``clean()`` and every serializer that accepts a schedule read this tuple.
 NTH_WEEK_CHOICES = (1, 2, 3, 4, -1)
-
-_CADENCE_STEP_DAYS = {"weekly": 7, "biweekly": 14}
 
 WEEKDAY_NAMES = [
     "Monday",
@@ -182,36 +173,3 @@ class HbprAlbanianTlAssignment(TrackedFieldsMixin, BaseModel):
             prefix = "Weekly" if self.cadence == "weekly" else "Biweekly"
             return f"{prefix} ({weekday_name})"
         return dict(CADENCE_CHOICES).get(self.cadence, self.cadence)
-
-    _MAX_HOLIDAY_PUSHES = MAX_PUSHES
-
-    def next_due_on(self, *, last_meeting_on: date | None) -> date | None:
-        """Next cadence date after the last slot, moved past public holidays."""
-        return self.next_due_slot(last_meeting_on=last_meeting_on)[0]
-
-    def next_due_slot(
-        self, *, last_meeting_on: date | None
-    ) -> tuple[date, date | None] | tuple[None, None]:
-        """``(due, moved_from)``: the next slot, and the holiday date it replaced.
-
-        A due date that is a global public holiday moves to the following slot of
-        the same cadence, and repeats while that one is a holiday too. The maths is
-        shared with the 1-on-1 plans (``core.utils.cadence``).
-        """
-        from apps.leave_management.models.core import global_holiday_dates
-
-        if not self.cadence:
-            return None, None
-        due = self._raw_next_due(last_meeting_on=last_meeting_on)
-        holidays = global_holiday_dates(due, due + timedelta(days=366))
-        return _shared_next_due_slot(
-            self.cadence, self.cadence_day_of_week, self.cadence_nth_week,
-            self.effective_from, last_meeting_on, blocked=holidays,
-        )
-
-    def _raw_next_due(self, *, last_meeting_on: date | None) -> date:
-        """Next cadence date after the last meeting (or the start date)."""
-        return _shared_raw_next_due(
-            self.cadence, self.cadence_day_of_week, self.cadence_nth_week,
-            self.effective_from, last_meeting_on,
-        )

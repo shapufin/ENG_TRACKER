@@ -16,7 +16,7 @@ type EvidencePayload = {
   generated_at: string;
   pack: YearEndEvidencePack;
 };
-type EvidenceRow = YearEndPackEvidenceRow & { kind: string; cancel_reason?: string };
+type EvidenceRow = YearEndPackEvidenceRow & { kind: string };
 
 const stageText = (stage: YearEndEmployeeStage | null) =>
   stage
@@ -26,8 +26,14 @@ const stageText = (stage: YearEndEmployeeStage | null) =>
 export default function EvidencePackPrint({ payload }: PrintBodyProps) {
   const { subject, period, viewer, generated_at, pack } = payload as EvidencePayload;
   const rows: EvidenceRow[] = [
-    ...pack.meetings.map((row) => ({ ...row, kind: "Cadence meeting" })),
-    ...(pack.cancelled_meetings ?? []).map((row) => ({ ...row, kind: "Cancelled meeting" })),
+    ...pack.meetings.map((row) => ({
+      ...row,
+      kind: row.source === "earlier" ? "Squad Meeting (earlier entry)" : "Squad Meeting",
+    })),
+    ...(pack.cancelled_meetings ?? []).map((row) => ({
+      ...row,
+      kind: row.source === "skipped" ? "Skipped Squad Meeting" : "Cancelled Squad Meeting",
+    })),
     ...(pack.epr_mid_year ? [{ ...pack.epr_mid_year, kind: "Mid-year EPR" }] : []),
     ...(pack.epr_year_end ? [{ ...pack.epr_year_end, kind: "Year-end EPR" }] : []),
   ];
@@ -49,14 +55,14 @@ export default function EvidencePackPrint({ payload }: PrintBodyProps) {
       </p>
       <PrintKpiStrip
         items={[
-          { label: "Cadence meetings held", value: pack.cadence_held },
+          { label: "Squad Meetings held", value: pack.cadence_held },
           {
             label: "Expected meetings",
             value: pack.cadence_expected,
-            delta: "Based on the assignment cadence",
+            delta: "Based on the meeting schedule",
           },
           { label: "Coverage", value: pack.coverage_pct === null ? "—" : `${pack.coverage_pct}%` },
-          { label: "Cancelled meetings", value: pack.cadence_cancelled ?? 0 },
+          { label: "Skipped or cancelled", value: pack.cadence_cancelled ?? 0 },
         ]}
       />
       <p>
@@ -65,9 +71,9 @@ export default function EvidencePackPrint({ payload }: PrintBodyProps) {
       </p>
       {rows.length > 0 && (
         <PrintTable
-          caption="Partnership evidence"
+          caption="Squad Meetings and EPR participation"
           rows={rows}
-          rowKey={(row) => row.id}
+          rowKey={(row) => `${row.kind}-${row.id}`}
           columns={[
             { id: "kind", label: "Event", cell: (row) => row.kind },
             { id: "date", label: "Date", cell: (row) => formatDate(row.occurred_on) },

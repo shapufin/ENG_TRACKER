@@ -51,9 +51,11 @@ interface HbprEvidenceTimelineProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  /** The squad meeting history, above the EPR participation. */
+  history: React.ReactNode;
 }
 
-/** Read-only timeline of cadence meetings and EPR participation evidence. */
+/** The squad meeting history, then a read-only timeline of EPR participation. */
 export const HbprEvidenceTimeline: React.FC<HbprEvidenceTimelineProps> = ({
   evidence,
   total,
@@ -69,6 +71,7 @@ export const HbprEvidenceTimeline: React.FC<HbprEvidenceTimelineProps> = ({
   isLoading,
   isError,
   onRetry,
+  history,
 }) => {
   const byId = new Map(leaders.map((l) => [l.id, l]));
   const rows = evidence;
@@ -77,7 +80,7 @@ export const HbprEvidenceTimeline: React.FC<HbprEvidenceTimelineProps> = ({
     <section aria-label={`Governance evidence · ${year}`} className="space-y-4">
       <GlassCard animateOnMount={false} className="overflow-hidden p-0">
         <CardHeaderBand
-          title={`Partnership log · ${year}`}
+          title={`Squad Meeting · ${year}`}
           actions={leaderFilter !== null && <ExportButton leaderId={leaderFilter} />}
         />
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -101,11 +104,15 @@ export const HbprEvidenceTimeline: React.FC<HbprEvidenceTimelineProps> = ({
         </div>
       </GlassCard>
 
+      {history}
+
+      <h2 className="text-base font-semibold tracking-tight">EPR participation</h2>
+
       {isError ? (
-        <ErrorCard title="Could not load the partnership log" onRetry={onRetry} />
+        <ErrorCard title="Could not load the EPR participation" onRetry={onRetry} />
       ) : isLoading ? (
         <div aria-busy="true" className="space-y-2">
-          <span className="sr-only">Loading the partnership log…</span>
+          <span className="sr-only">Loading the EPR participation…</span>
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="bg-muted/40 h-20 animate-pulse rounded-xl border" />
           ))}
@@ -116,10 +123,10 @@ export const HbprEvidenceTimeline: React.FC<HbprEvidenceTimelineProps> = ({
             icon={History}
             title={
               kindFilter === "all"
-                ? `No governance evidence recorded in ${year}`
+                ? `No EPR participation recorded in ${year}`
                 : `No ${EVIDENCE_KIND_GROUP_LABELS[kindFilter]} entries in ${year}`
             }
-            description="The assigned Line Manager logs their cadence meetings and EPR participation here."
+            description="Mid-year and year-end participation shows here."
             className="py-10"
           />
         </GlassCard>

@@ -17,8 +17,8 @@ from apps.plugins.models import PluginPermission
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from core.utils.timezone_local import business_today
 
-from .testing import make_user as _make_user
-from .models import HbprGovernanceEvidence
+from .testing import make_user as _make_user, squad_plans
+from .models import MeetingPlan, HbprGovernanceEvidence
 from .viewsets import TLScorecardViewSet
 
 
@@ -43,6 +43,7 @@ class PartnershipBase(TestCase):
             hbpr=self.hbpr, albanian_tl=self.tl,
             cadence='weekly', effective_from=date(2020, 1, 1),
         )
+        squad_plans()
         self.other_tl = _make_user('other_tl_pn')
         assign_role(self.other_tl, 'albanian_tl')
         self.staff = _make_user('staff_pn', is_staff=True)
@@ -78,6 +79,7 @@ class PartnershipReadTests(PartnershipBase):
 
     def test_al_tl_sees_their_assignment_and_hbpr(self):
         HbprAlbanianTlAssignment.objects.filter(pk=self.assignment.pk).update(effective_from=business_today())
+        MeetingPlan.objects.update(effective_from=business_today())
         data = self._get(self.tl).data
         self.assertEqual(data['assignment']['hbpr']['name'], 'Elda Partner')
         self.assertEqual(data['assignment']['cadence'], 'weekly')

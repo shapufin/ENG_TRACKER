@@ -19,7 +19,7 @@ const meeting = (extra: Partial<LiveMeeting> = {}) =>
     pm_note: "",
     onboarding_discussed: false,
     sections: { workload: [], blockers: [], growth: [] },
-    details: { pulse_workload: null, call_count: null },
+    details: { pulse_workload: null, pulse_autonomy: null },
     attendees: [{ user: 5, name: "Ana", role: "member", attended: null, absence_reason: "" }],
     ...extra,
   }) as unknown as LiveMeeting;
@@ -298,26 +298,28 @@ describe("useMeetingAutosave", () => {
   it("saves the other fields when one value is refused", async () => {
     const { save, state } = server();
     const accept = save.getMockImplementation()!;
-    const refusal = { response: { status: 400, data: { details: { call_count: ["Too low"] } } } };
+    const refusal = {
+      response: { status: 400, data: { details: { pulse_autonomy: ["Too low"] } } },
+    };
     save.mockImplementation(async (body) => {
-      const { call_count } = (body.details ?? {}) as { call_count?: number };
-      if (call_count !== undefined && call_count < 0) throw refusal;
+      const { pulse_autonomy } = (body.details ?? {}) as { pulse_autonomy?: number };
+      if (pulse_autonomy !== undefined && pulse_autonomy < 0) throw refusal;
       return accept(body);
     });
     const { result } = mount(save);
     act(() => result.current.change("sections.workload", "Good"));
-    act(() => result.current.change("details.call_count", -1));
+    act(() => result.current.change("details.pulse_autonomy", -1));
     act(() => result.current.change("details.pulse_workload", 4));
     act(() => result.current.change("pm_note", "Note"));
     await wait(800);
     expect(state.row).toMatchObject({
       sections: { workload: ["Good"] },
-      details: { pulse_workload: 4, call_count: null },
+      details: { pulse_workload: 4, pulse_autonomy: null },
       pm_note: "Note",
     });
     expect(result.current).toMatchObject({ status: "failed", error: refusal });
-    expect(result.current.value("details.call_count")).toBe(-1);
-    expect(stored()).toContain("call_count");
+    expect(result.current.value("details.pulse_autonomy")).toBe(-1);
+    expect(stored()).toContain("pulse_autonomy");
 
     // The refused value is not sent again with the next change of another field.
     save.mockClear();
@@ -334,9 +336,9 @@ describe("useMeetingAutosave", () => {
     await expect(act(() => result.current.flush())).resolves.toBe(false);
     expect(save).toHaveBeenCalledTimes(1);
 
-    act(() => result.current.change("details.call_count", 3));
+    act(() => result.current.change("details.pulse_autonomy", 3));
     await wait(800);
-    expect(state.row.details).toMatchObject({ call_count: 3 });
+    expect(state.row.details).toMatchObject({ pulse_autonomy: 3 });
     expect(result.current).toMatchObject({ status: "saved", error: null });
   });
 

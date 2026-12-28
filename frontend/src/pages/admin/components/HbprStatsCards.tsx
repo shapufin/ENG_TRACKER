@@ -43,8 +43,8 @@ export const HbprStatsCards: React.FC<HbprStatsCardsProps> = ({ assignments }) =
           attentionCount > 0
             ? "Meetings due or overdue"
             : notSetCount > 0
-              ? `${notSetCount} cadence${notSetCount === 1 ? "" : "s"} not set yet`
-              : "All active cadences on track"
+              ? `${notSetCount} Squad Meeting schedule${notSetCount === 1 ? "" : "s"} not set yet`
+              : "All active Squad Meetings on track"
         }
       />
       <StatCard
@@ -53,7 +53,7 @@ export const HbprStatsCards: React.FC<HbprStatsCardsProps> = ({ assignments }) =
         icon={History}
         iconTone="neutral"
         delay={0.15}
-        trend="Retained for partnership log"
+        trend="Retained for Squad Meeting records"
       />
     </div>
   );

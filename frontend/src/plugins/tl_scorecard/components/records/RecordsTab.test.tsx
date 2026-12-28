@@ -676,3 +676,29 @@ describe("RecordsTab scope", () => {
     expect(screen.getByText("Someone Else")).toBeInTheDocument();
   });
 });
+
+describe("RecordsTab filtered to one member", () => {
+  const NAMESAKE = { ...IDLE, id: 7, employee: 21, productivity_task: "Testing" };
+
+  beforeEach(() => svc.listIdleFlags.mockResolvedValue([IDLE, NAMESAKE]));
+
+  it("keeps only the exact member, not a namesake", async () => {
+    renderTab("?tab=records&kind=idle&member=21");
+    expect((await screen.findAllByText(/Testing/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Docs/)).not.toBeInTheDocument();
+  });
+
+  it.each(["999", "abc", ""])("shows nothing for the member id %j", async (id) => {
+    renderTab(`?tab=records&kind=idle&member=${id}`);
+    await waitFor(() => expect(svc.listIdleFlags).toHaveBeenCalled());
+    expect(await screen.findByRole("tab", { name: /Idle flags\s*0/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Docs|Testing/)).not.toBeInTheDocument();
+  });
+
+  it("names the member and lets the filter be removed", async () => {
+    renderTab("?tab=records&kind=idle&member=21");
+    fireEvent.click(await screen.findByRole("button", { name: "Remove member filter: Jane" }));
+    expect((await screen.findAllByText(/Docs/)).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("where")).not.toHaveTextContent("member=");
+  });
+});

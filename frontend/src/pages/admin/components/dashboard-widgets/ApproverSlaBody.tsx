@@ -28,16 +28,16 @@ export const ApproverSlaBody: React.FC<PeopleWidgetProps> = ({
         <table className="w-full text-xs">
           <thead>
             <tr className={TABLE_HEAD_ROW_CLASS}>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2")}>
                 Approver
               </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2 text-right")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-right")}>
                 Decisions
               </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2 text-right")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-right")}>
                 Approved
               </th>
-              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 py-2 text-right")}>
+              <th scope="col" className={cn(TABLE_HEAD_CELL_CLASS, "px-2 text-right")}>
                 Avg time
               </th>
             </tr>

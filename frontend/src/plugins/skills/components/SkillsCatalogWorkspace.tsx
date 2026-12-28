@@ -12,6 +12,7 @@ import {
   TABLE_HEAD_CELL_CHECKBOX_CLASS,
   TABLE_HEAD_CELL_CLASS,
   TABLE_HEAD_ROW_CLASS,
+  TABLE_BODY_CELL_CLASS,
 } from "@/components/ui/tableStyles";
 import { cn } from "@/lib/utils";
 import type { Skill, SkillCategory } from "../types/skills";
@@ -278,12 +279,12 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
               <table className="w-full min-w-[480px] text-sm">
                 <thead>
                   <tr className={TABLE_HEAD_ROW_CLASS}>
-                    <th className={cn(TABLE_HEAD_CELL_CHECKBOX_CLASS, "w-12 px-3 text-center")}>
+                    <th className={cn(TABLE_HEAD_CELL_CHECKBOX_CLASS, "w-12 text-center")}>
                       <span className="sr-only">Select</span>
                     </th>
-                    <th className={cn(TABLE_HEAD_CELL_CLASS, "px-3")}>Skill</th>
-                    <th className={cn(TABLE_HEAD_CELL_CLASS, "px-3")}>Status</th>
-                    <th className={cn(TABLE_HEAD_CELL_CLASS, "px-3 text-right")}>Actions</th>
+                    <th className={TABLE_HEAD_CELL_CLASS}>Skill</th>
+                    <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
+                    <th className={cn(TABLE_HEAD_CELL_CLASS, "text-right")}>Actions</th>
                   </tr>
                 </thead>
                 <tbody className={TABLE_BODY_DIVIDER_CLASS}>
@@ -295,7 +296,7 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
                         selectedIds.has(skill.id) ? "bg-primary/5" : "hover:bg-table-hover"
                       }`}
                     >
-                      <td className="px-3 py-3 text-center">
+                      <td className={cn(TABLE_BODY_CELL_CLASS, "text-center")}>
                         <button
                           type="button"
                           onClick={() => toggleSkill(skill.id)}
@@ -318,7 +319,7 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
                           </span>
                         </button>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className={TABLE_BODY_CELL_CLASS}>
                         <p className="font-medium" title={skill.name}>
                           {skill.name}
                         </p>
@@ -326,7 +327,7 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
                           {skill.code}
                         </p>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className={TABLE_BODY_CELL_CLASS}>
                         <div className="flex items-center gap-2">
                           <Switch
                             checked={skill.is_active}
@@ -346,7 +347,7 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
                           </Badge>
                         </div>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className={TABLE_BODY_CELL_CLASS}>
                         <RowActions
                           actions={[
                             {

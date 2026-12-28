@@ -455,7 +455,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                         </tr>
                         {expandedId === member.id && (
                           <tr>
-                            <td colSpan={5} className="bg-muted/40 px-4 py-3">
+                            <td colSpan={5} className="bg-muted/40 px-3 py-3">
                               <ul
                                 aria-label={`Skill levels of ${member.name}`}
                                 className="grid gap-x-8 gap-y-2 md:grid-cols-2 xl:grid-cols-3"
@@ -533,7 +533,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                       <div
                         key={member.id}
                         role="row"
-                        className="group grid grid-cols-[var(--skills-matrix-cols)] gap-4 px-6 py-2.5"
+                        className="group grid grid-cols-[var(--skills-matrix-cols)] gap-4 px-3 py-2.5"
                       >
                         <div
                           role="cell"

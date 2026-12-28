@@ -49,3 +49,22 @@ export const SENIORITY_LABELS: Record<string, string> = {
   mid: "Mid",
   senior: "Senior",
 };
+
+/** A recurring 1-on-1 whose date has arrived or passed; the status is the roster's own. */
+export const isOneOnOneDue = (member: TeamMemberSummary): boolean =>
+  member.meetings.plan !== null && member.meetings.plan.status !== "upcoming";
+
+export const eprStagesDone = (epr: TeamMemberSummary["epr"]): number =>
+  EPR_STEPS.filter((step) => eprStageDone(epr, step.stage)).length;
+
+export type RosterScope = "all" | "due" | "epr";
+
+export const inRosterScope = (member: TeamMemberSummary, scope: RosterScope): boolean => {
+  if (scope === "due") return isOneOnOneDue(member);
+  if (scope === "epr") return eprStagesDone(member.epr) < EPR_STEPS.length;
+  return true;
+};
+
+/** The Records tab filtered to this person by id: namesakes stay apart, no name in the URL. */
+export const recordsHref = (member: TeamMemberSummary): string =>
+  `/tl-scorecard?${new URLSearchParams({ tab: "records", member: String(member.id) })}`;

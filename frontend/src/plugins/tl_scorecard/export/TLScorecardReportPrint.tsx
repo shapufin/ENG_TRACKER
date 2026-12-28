@@ -68,6 +68,8 @@ const valueText = (value: number | null, kind: string) =>
   value === null ? "—" : `${value}${kind === "pct" ? "%" : ""}`;
 const stageText = (date: string | null, done: boolean, attended = false) =>
   date ? `${date}${attended ? " (HBPR)" : ""}` : done ? "Done" : "Pending";
+const statusText = (status: string) =>
+  status === "cancelled" ? "Cancelled" : status === "skipped" ? "Skipped" : "Held";
 const yesNo = (value: boolean) => (value ? "Yes" : "No");
 
 function RecordTable<Row>({
@@ -199,12 +201,12 @@ export default function TLScorecardReportPrint({ payload }: PrintBodyProps) {
           ]}
         />
         <RecordTable
-          title="HBPR partnership log"
+          title="Squad Meetings and EPR participation"
           rows={data.hbpr_evidence}
           columns={[
             ["Kind", (row) => row.kind_display],
             ["Date", (row) => row.occurred_on],
-            ["Status", (row) => (row.status === "cancelled" ? "Cancelled" : "Held")],
+            ["Status", (row) => statusText(row.status)],
             ["Recorded by", (row) => row.recorded_by],
             [
               "Summary / reason",

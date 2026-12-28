@@ -217,7 +217,8 @@ def _skip_rows(year: int, leader_id=None) -> list[list]:
     rows = [row('1-on-1', skip, _name(skip.employee))
             for skip in of_year(OneOnOneSkip, 'employee')]
     rows += [row(skip.get_meeting_type_display(), skip,
-                 skip.team.name if skip.team else _name(skip.counterparty))
+                 skip.team.name if skip.team
+                 else 'All direct reports' if skip.meeting_type == 'team_meeting' else _name(skip.counterparty))
              for skip in of_year(MeetingPlanSkip, 'team', 'counterparty')]
     return rows
 

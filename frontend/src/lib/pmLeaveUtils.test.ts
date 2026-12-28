@@ -7,7 +7,7 @@ import {
   filterPmHoursExportEntries,
   buildTeamAvailabilityCsv,
   buildTeamVacationsCsv,
-  classifyAvailabilityBucket,
+  pmLeaveStatusLabel,
   computeRequestOverlaps,
   diffIsoDays,
   formatLeaveTypeLabel,
@@ -15,8 +15,8 @@ import {
   getAvailabilityPresetRange,
   getInitials,
   getMonthRangeIso,
-  getMonthLeaveSegment,
-  buildMonthDays,
+  getLeaveSegment,
+  buildDays,
   shiftYearMonth,
   rangesOverlap,
   shiftIsoDate,
@@ -181,26 +181,26 @@ describe("pmLeaveUtils", () => {
   });
   it("builds inclusive months across leap years and year boundaries", () => {
     expect(getMonthRangeIso(2024, 1)).toEqual({ from: "2024-02-01", to: "2024-02-29" });
-    expect(buildMonthDays(2026, 2)).toHaveLength(31);
-    expect(buildMonthDays(2026, 2).at(-1)).toBe("2026-03-31");
+    expect(buildDays("2026-03-01", "2026-03-31")).toHaveLength(31);
+    expect(buildDays("2026-03-01", "2026-03-31").at(-1)).toBe("2026-03-31");
     expect(shiftYearMonth(2026, 11, 1)).toEqual({ year: 2027, month: 0 });
     expect(shiftYearMonth(2026, 0, -1)).toEqual({ year: 2025, month: 11 });
   });
 
   it("clips leave to a month while retaining continuation markers", () => {
-    expect(getMonthLeaveSegment("2026-12-30", "2027-01-04", "2026-12-01", "2026-12-31")).toEqual({
+    expect(getLeaveSegment("2026-12-30", "2027-01-04", "2026-12-01", "2026-12-31")).toEqual({
       startDay: 30,
       dayCount: 2,
       continuesBefore: false,
       continuesAfter: true,
     });
-    expect(getMonthLeaveSegment("2026-12-30", "2027-01-04", "2027-01-01", "2027-01-31")).toEqual({
+    expect(getLeaveSegment("2026-12-30", "2027-01-04", "2027-01-01", "2027-01-31")).toEqual({
       startDay: 1,
       dayCount: 4,
       continuesBefore: true,
       continuesAfter: false,
     });
-    expect(getMonthLeaveSegment("2026-11-01", "2026-11-05", "2026-12-01", "2026-12-31")).toBeNull();
+    expect(getLeaveSegment("2026-11-01", "2026-11-05", "2026-12-01", "2026-12-31")).toBeNull();
   });
   it("computes initials and date math without DST drift", () => {
     expect(getInitials("Bledi Kola")).toBe("BK");
@@ -236,32 +236,14 @@ describe("pmLeaveUtils", () => {
     expect(waitingDaysFromTimestamp(null, "2026-12-15")).toBeNull();
   });
 
-  it("classifies availability buckets mutually exclusively", () => {
-    const today = "2026-12-15";
-    expect(
-      classifyAvailabilityBucket(
-        makeWindowRow({ status: "pending", start_date: "2026-12-15", end_date: "2026-12-16" }),
-        today
-      )
-    ).toBe("pending_lm");
-    expect(
-      classifyAvailabilityBucket(
-        makeWindowRow({ status: "approved", start_date: "2026-12-14", end_date: "2026-12-15" }),
-        today
-      )
-    ).toBe("away_now");
-    expect(
-      classifyAvailabilityBucket(
-        makeWindowRow({ status: "approved", start_date: "2026-12-16", end_date: "2026-12-18" }),
-        today
-      )
-    ).toBe("approved_upcoming");
-    expect(
-      classifyAvailabilityBucket(
-        makeWindowRow({ status: "approved", start_date: "2026-12-01", end_date: "2026-12-14" }),
-        today
-      )
-    ).toBe("historical_approved");
+  it("names the leave status by who has to decide", () => {
+    expect(pmLeaveStatusLabel({ status: "approved", is_line_manager: false })).toBe("Approved");
+    expect(pmLeaveStatusLabel({ status: "pending", is_line_manager: true })).toBe(
+      "Pending your decision"
+    );
+    expect(pmLeaveStatusLabel({ status: "pending", is_line_manager: false })).toBe(
+      "Pending Line Manager decision"
+    );
   });
 
   it("computes team overlaps, peer LM overlaps, and sorted affected clients", () => {
@@ -354,7 +336,6 @@ describe("pmLeaveUtils", () => {
       {
         groupLabel: "-1+2",
         row: makeWindowRow({ user_name: "@SUM(A1:A2)", team_name: "=1,2" }),
-        bucketLabel: "Away now",
       },
     ]);
     expect(availCsv).toContain("'-1+2,");
@@ -402,7 +383,6 @@ describe("pmLeaveUtils", () => {
         {
           groupLabel: "Acme",
           row: makeWindowRow({ line_manager_ids: [2, 3] }),
-          bucketLabel: "Away now",
         },
       ],
       {

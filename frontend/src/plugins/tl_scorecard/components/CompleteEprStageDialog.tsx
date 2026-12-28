@@ -316,7 +316,7 @@ export const CompleteEprStageDialog: React.FC<CompleteEprStageDialogProps> = ({
               <span>
                 HR business partner attended
                 <span className="text-muted-foreground block text-xs">
-                  Shown in the partnership log; the HBPR never sees the summary.
+                  Listed under EPR participation; the HBPR never sees the summary.
                 </span>
               </span>
             </label>

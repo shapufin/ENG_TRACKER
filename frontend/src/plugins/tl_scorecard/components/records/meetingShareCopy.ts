@@ -8,7 +8,7 @@ export interface MeetingShareCopy {
 /**
  * Who reads a shared meeting summary depends on the meeting type. A Manager
  * meeting names the Project Manager while one is paired; a 1-on-1 never does,
- * because it reaches a PM or HBPR only by a separate share. Squad summaries never
+ * because it reaches a PM only by a separate share. Squad summaries never
  * reach a Project Manager (docs/hbpr-and-scorecard.md, "Who reads what").
  */
 export const meetingShareCopy = (

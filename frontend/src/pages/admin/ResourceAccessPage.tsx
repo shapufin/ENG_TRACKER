@@ -29,6 +29,7 @@ import {
   TABLE_HEAD_CELL_CLASS,
   TABLE_HEAD_ROW_CLASS,
   TABLE_ROW_HOVER_CLASS,
+  TABLE_BODY_CELL_CLASS,
 } from "@/components/ui/tableStyles";
 import { cn } from "@/lib/utils";
 import { FilterToolbar } from "@/components/ui/FilterToolbar";
@@ -295,14 +296,14 @@ export function ResourceAccessPage() {
                       selectedGroupIds.has(group.id) ? "ring-primary/20 ring-1" : ""
                     }`}
                   >
-                    <td className="px-4 py-3">
+                    <td className={TABLE_BODY_CELL_CLASS}>
                       <Checkbox
                         checked={selectedGroupIds.has(group.id)}
                         onCheckedChange={(checked) => toggleGroup(group.id, checked === true)}
                         aria-label={`Select ${group.name}`}
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className={TABLE_BODY_CELL_CLASS}>
                       <div className="flex items-center gap-3">
                         <IconWell tone="accent" size="sm">
                           <UsersRound className="h-4 w-4" />
@@ -322,15 +323,15 @@ export function ResourceAccessPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className={TABLE_BODY_CELL_CLASS}>
                       <Badge variant="outline" className="text-xs">
                         {group.code}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className={TABLE_BODY_CELL_CLASS}>
                       <span className="font-medium tabular-nums">{group.member_count ?? 0}</span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
                       <RowActions
                         actions={[
                           {

@@ -1,5 +1,6 @@
 import type { LiveMeeting, LiveMeetingType, StartMeetingPayload } from "../../types/meetings";
 import type { MeetingShareRole } from "../../types/tlScorecard";
+import { MEETINGS_PATH } from "./meetingMeta";
 
 /** What the screens must know of one type of live meeting. The server's side is `meeting_types.py`. */
 interface MeetingTypeDefinition {
@@ -10,6 +11,8 @@ interface MeetingTypeDefinition {
   /** Who reads the minutes first, in a sentence. */
   heldWith: "employee" | "squad";
   icon: "person" | "group";
+  /** The tab that lists this type: where "Back" and a discard go. */
+  listPath: string;
   /** Never shown for a type that does not say so. */
   hasPrivateNotes: boolean;
   hasPmNote: boolean;
@@ -17,6 +20,7 @@ interface MeetingTypeDefinition {
   shareRoles: MeetingShareRole[];
   /** Said above those roles: who reads the minutes without a share by hand. */
   readersNote: { shared: string; notShared: string } | null;
+  /** `target` is the employee of a 1-on-1; a squad meeting is with all direct reports. */
   startPayload: (target: number) => StartMeetingPayload;
   /** Who can own an action, beside the author. */
   members: (
@@ -40,26 +44,28 @@ const MEETING_TYPES: Record<LiveMeetingType, MeetingTypeDefinition> = {
     nameKey: "employee",
     heldWith: "employee",
     icon: "person",
+    listPath: MEETINGS_PATH,
     hasPrivateNotes: true,
     hasPmNote: false,
-    shareRoles: ["project_manager", "hbpr"],
+    shareRoles: ["project_manager"], // never the HBPR
     readersNote: null,
     startPayload: (counterparty) => ({ meeting_type: "one_on_one", counterparty }),
     members: ({ counterparty }, name) => [{ user: counterparty, name }],
     shareTarget: (name) => name.split(" ")[0],
     readers: (name) => name,
     audience: (name) => name,
-    handReaders: "Project Manager or HBPR",
+    handReaders: "Project Manager",
     notIncluded:
-      "Not included: your private notes, the allocation and what is escalated. Your Project Manager and HBPR read it only when you share it with them by hand.",
-    escalateLabel: "Escalate to PM/HBPR",
-    escalationReaders: "Project Manager and HBPR.",
+      "Not included: your private notes, the allocation and what is escalated. Your Project Manager reads it only when you share it by hand.",
+    escalateLabel: "Escalate to PM",
+    escalationReaders: "Project Manager.",
   },
   team_meeting: {
     noun: "squad meeting",
     nameKey: "team",
     heldWith: "squad",
     icon: "group",
+    listPath: "/tl-scorecard?tab=evidence",
     hasPrivateNotes: false,
     hasPmNote: true,
     shareRoles: ["project_manager"], // the HBPR reads shared squad minutes anyway
@@ -67,7 +73,7 @@ const MEETING_TYPES: Record<LiveMeetingType, MeetingTypeDefinition> = {
       shared: "Your squad and its HBPR can read the minutes.",
       notShared: "Your squad and its HBPR read the minutes once you share them with the squad.",
     },
-    startPayload: (team) => ({ meeting_type: "team_meeting", team }),
+    startPayload: () => ({ meeting_type: "team_meeting" }),
     members: ({ attendees }) => attendees.filter((person) => person.role === "member"),
     shareTarget: () => "squad",
     readers: () => "the squad",

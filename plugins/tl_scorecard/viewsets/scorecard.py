@@ -22,6 +22,7 @@ from ..names import display_name
 from ..scope import scoreable_member_ids
 from ..snapshots import epr_roster, frozen_member_ids
 from ..models import (
+    MeetingPlan,
     HbprGovernanceEvidence,
 )
 from ..serializers import (
@@ -31,6 +32,7 @@ from ..serializers import (
     TeamMemberSummarySerializer,
 )
 from ..team_members import team_member_summaries
+from ..viewsets_meeting_plans import expected_due_on
 from ..services import (
     build_scorecard,
     epr_metrics,
@@ -94,11 +96,10 @@ def _audit_cadence_change(user, assignment, old, new):
     )
 
 
-def _cadence_triple(assignment):
+def _cadence_triple(plan):
     return {
-        'cadence': assignment.cadence,
-        'cadence_day_of_week': assignment.cadence_day_of_week,
-        'cadence_nth_week': assignment.cadence_nth_week,
+        field: getattr(plan, field, None)
+        for field in ('cadence', 'cadence_day_of_week', 'cadence_nth_week')
     }
 
 
@@ -314,7 +315,9 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
 
     @action(detail=False, methods=['post'], url_path='one-on-one-plans/skip')
     def one_on_one_skip(self, request):
-        """Skip the 1-on-1 that is due now, with a reason. Not a held meeting."""
+        """Skip the 1-on-1 that is due now, with a reason. Not a held meeting.
+
+        ``due_on`` is the date the caller saw: 409 when another slot is due by now."""
         from .. import one_on_one
 
         leader = self._own_team_leader(request)
@@ -322,15 +325,20 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
         employee = User.objects.filter(id=employee_id).first() if isinstance(employee_id, int) else None
         if employee is None:
             raise ValidationError({'employee': 'Unknown employee.'})
+        expected = expected_due_on(request.data)
         try:
             if request.data.get('all_due') is True:
                 skips = one_on_one.skip_all_due(
                     leader, employee, reason=request.data.get('reason'), recorded_by=request.user,
+                    expected=expected,
                 )
             else:
                 skips = [one_on_one.skip_slot(
                     leader, employee, reason=request.data.get('reason'), recorded_by=request.user,
+                    expected=expected,
                 )]
+        except one_on_one.StaleSlot as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
         except DjangoValidationError as exc:
             return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(
@@ -378,15 +386,11 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
     def change_cadence(self, request):
         """The assigned Line Manager (or staff) changes the HBPR meeting schedule.
 
-        Reuses ``update_assignment`` as-is; the audit row is the only history.
+        The schedule is the Line Manager's squad plan; the audit row is the only history.
         Returns the same payload as ``partnership`` so the page can swap it in.
         """
-        from apps.users.services.hbpr_assignments import (
-            AssignmentError,
-            active_assignment_for_tl,
-            update_assignment,
-        )
-        from .. import services_hbpr
+        from apps.users.services.hbpr_assignments import active_assignment_for_tl
+        from .. import services_hbpr, squad_cadence
 
         try:
             year = services_hbpr.parse_reporting_year(request.query_params.get('year'))
@@ -406,11 +410,12 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
             'cadence_day_of_week': body.validated_data.get('cadence_day_of_week'),
             'cadence_nth_week': body.validated_data.get('cadence_nth_week'),
         }
-        old = _cadence_triple(assignment)
+        old = _cadence_triple(
+            MeetingPlan.objects.filter(leader=leader, meeting_type='team_meeting').first())
         try:
-            update_assignment(assignment=assignment, actor=request.user, **new)
-        except AssignmentError as exc:
-            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            squad_cadence.set_schedule(
+                leader.id, cadence=new['cadence'], day_of_week=new['cadence_day_of_week'],
+                nth_week=new['cadence_nth_week'])
         except DjangoValidationError as exc:
             return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
         if old != new:
@@ -518,6 +523,30 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
                 )
             else:
                 evidence_qs = evidence_qs.none()
+        # The same dates bound the squad meetings and skips: an HBPR gets those of their
+        # own assignments only.
+        windows = None
+        if not is_staff_user(request.user) and leader.id != request.user.id:
+            windows = list(leader.hbpr_assignments.filter(
+                hbpr=request.user, effective_from__lte=business_today(),
+            ).values_list('effective_from', 'effective_to')) if is_hbpr(request.user) and leader.is_active else []
+        from ..squad_records import pack_entries  # it imports a sibling viewset
+
+        shared, skipped = pack_entries(leader.id, request.user, windows)
+        squad_rows = [
+            {
+                'kind_display': 'Squad Meeting',
+                'status': 'skipped' if entry['source'] == 'skipped' else 'held',
+                'cancel_reason': entry['cancel_reason'],
+                'recorded_by': entry['recorded_by_name'],
+                'occurred_on': entry['occurred_on'],
+                'reporting_year': None,
+                'shared_summary': entry['shared_summary'],
+                'action_items': '',
+                'reference_url': '',
+            }
+            for entry in shared + skipped
+        ]
         evidence_rows = [
             {
                 'kind_display': row.get_kind_display(),
@@ -532,6 +561,7 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
             }
             for row in evidence_qs.select_related('recorded_by').order_by('-occurred_on', '-id')
         ]
+        evidence_rows = sorted(evidence_rows + squad_rows, key=lambda row: row['occurred_on'], reverse=True)
 
         # Leave and overtime are denied to HBPR-only viewers (CLAUDE.md), so their
         # export omits those KPI rows.

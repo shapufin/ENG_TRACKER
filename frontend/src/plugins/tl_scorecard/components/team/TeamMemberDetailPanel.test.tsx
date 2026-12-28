@@ -116,6 +116,6 @@ describe("TeamMemberDetailPanel", () => {
 
     // Navigation button
     const link = screen.getByRole("link", { name: /Open records/ });
-    expect(link).toHaveAttribute("href", "/tl-scorecard?tab=records");
+    expect(link).toHaveAttribute("href", "/tl-scorecard?tab=records&member=101");
   });
 });

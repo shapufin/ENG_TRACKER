@@ -22,7 +22,6 @@ import {
   TABLE_ACTIONS_HEAD_CLASS,
   TABLE_BODY_CELL_CLASS,
   TABLE_BODY_DIVIDER_CLASS,
-  TABLE_CELL_FIT_PX_CLASS,
   TABLE_CHECKBOX_HIT_CLASS,
   TABLE_HEAD_CELL_CLASS,
   TABLE_HEAD_ROW_CLASS,
@@ -311,9 +310,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                   scope="col"
                   className={cn(
                     TABLE_HEAD_CELL_CLASS,
-                    header.column.id === "actions"
-                      ? TABLE_ACTIONS_HEAD_CLASS
-                      : TABLE_CELL_FIT_PX_CLASS
+                    header.column.id === "actions" && TABLE_ACTIONS_HEAD_CLASS
                   )}
                   style={
                     header.column.columnDef.size
@@ -358,7 +355,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                 {expandable && <td className="w-8" aria-hidden="true" />}
                 {enableRowSelection && (
                   <td
-                    className={cn("w-11 py-2.5 pr-2 pl-5 align-middle", TABLE_CHECKBOX_HIT_CLASS)}
+                    className={cn("w-11 py-2.5 pr-2 pl-3 align-middle", TABLE_CHECKBOX_HIT_CLASS)}
                   >
                     <Checkbox
                       checked={allSelected ? true : someSelected ? "indeterminate" : false}
@@ -417,7 +414,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                         )}
                       >
                         {expandable && (
-                          <td className="w-8 py-3 align-middle">
+                          <td className="w-8 py-2.5 align-middle">
                             {rowExpandable && (
                               <button
                                 type="button"
@@ -438,7 +435,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                         {enableRowSelection && (
                           <td
                             className={cn(
-                              "w-11 py-3 pr-2 pl-5 align-middle",
+                              "w-11 py-2.5 pr-2 pl-3 align-middle",
                               TABLE_CHECKBOX_HIT_CLASS
                             )}
                           >
@@ -466,7 +463,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                           ) : (
                             <td
                               key={cell.id}
-                              className={cn(TABLE_BODY_CELL_CLASS, TABLE_CELL_FIT_PX_CLASS)}
+                              className={TABLE_BODY_CELL_CLASS}
                               title={
                                 cell.column.columnDef.meta?.truncate
                                   ? cellTitle(cell.getValue())
@@ -501,7 +498,7 @@ export const TeamMonthTable = <T extends GroupableRow>({
                       </tr>
                       {isExpanded && renderExpandedRow && (
                         <tr className="bg-muted/30">
-                          <td colSpan={expandedColSpan} className="px-4 py-3">
+                          <td colSpan={expandedColSpan} className="px-3 py-3">
                             {renderExpandedRow(row.original)}
                           </td>
                         </tr>

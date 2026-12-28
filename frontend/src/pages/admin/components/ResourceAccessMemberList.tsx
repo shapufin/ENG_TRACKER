@@ -10,6 +10,7 @@ import {
   TABLE_HEAD_CELL_CLASS,
   TABLE_HEAD_ROW_CLASS,
   TABLE_ROW_HOVER_CLASS,
+  TABLE_BODY_CELL_CLASS,
 } from "@/components/ui/tableStyles";
 import { cn } from "@/lib/utils";
 import { UserPlus, Trash2, X } from "lucide-react";
@@ -118,7 +119,7 @@ export function ResourceAccessMemberList({
           <tbody className={TABLE_BODY_DIVIDER_CLASS}>
             {members.map((membership) => (
               <tr key={membership.id} className={cn("group/row", TABLE_ROW_HOVER_CLASS)}>
-                <td className="px-4 py-3">
+                <td className={TABLE_BODY_CELL_CLASS}>
                   <div className="flex items-center gap-3">
                     <div className="bg-secondary text-secondary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
                       {(membership.user_name || "?").slice(0, 2).toUpperCase()}
@@ -128,8 +129,10 @@ export function ResourceAccessMemberList({
                     </span>
                   </div>
                 </td>
-                <td className="text-muted-foreground px-4 py-3">{membership.user_name}</td>
-                <td className="px-4 py-3 text-right">
+                <td className={cn(TABLE_BODY_CELL_CLASS, "text-muted-foreground")}>
+                  {membership.user_name}
+                </td>
+                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
                   {onRemove && (
                     <RemoveButton
                       membership={membership}

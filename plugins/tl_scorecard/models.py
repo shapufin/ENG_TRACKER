@@ -117,7 +117,7 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     header = models.JSONField(null=True, blank=True)
     sections = models.JSONField(null=True, blank=True)
     published_minutes = models.JSONField(null=True, blank=True)
-    # The text for the PM and HBPR of a template meeting: `shared_summary` plus the allocation and
+    # The text for the PM of a template meeting: `shared_summary` plus the allocation and
     # what is escalated. Written by a share only; empty for older rows. Never return it elsewhere.
     partner_summary = models.TextField(blank=True, default='', db_default='')
 
@@ -139,6 +139,12 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
                 fields=['organizer', 'team', 'occurred_on'],
                 condition=models.Q(meeting_type='team_meeting', template_version__gte=1),
                 name='unique_template_squad_per_day',
+            ),
+            # A squad meeting is teamless, and NULLs are distinct in the constraint above.
+            models.UniqueConstraint(
+                fields=['organizer', 'occurred_on'],
+                condition=models.Q(meeting_type='team_meeting', template_version__gte=1, team__isnull=True),
+                name='unique_template_teamless_squad_per_day',
             ),
         ]
 
@@ -270,8 +276,10 @@ class MeetingActionItem(models.Model):
     """One thing somebody agreed to do, one row however many meetings list it.
 
     It outlives its meetings: the yearly purge deletes them, and an open item must stay.
-    ``employee`` is set for a 1-on-1 and ``team`` for a squad meeting; the API checks
-    that, not the database, because either link can become empty later.
+    ``employee`` is set for a 1-on-1 and ``for_squad`` for a squad meeting; the API checks
+    that, not the database, because the employee link can become empty later. So squad
+    items are selected by ``for_squad``, never by an empty link. ``team`` is only set on
+    items of the old per-team squad meetings.
     """
     STATUS_CHOICES = [('open', 'Open'), ('ongoing', 'Ongoing'), ('closed', 'Closed')]
 
@@ -290,6 +298,7 @@ class MeetingActionItem(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='open')
     # Kept beside `closed_in`, which is empty once the closing meeting is gone.
     closed_on = models.DateField(null=True, blank=True)
+    for_squad = models.BooleanField(default=False, db_default=False)
     escalate = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -627,7 +636,7 @@ class HbprGovernanceEvidence(TrackedFieldsMixin, BaseModel):
         'occurred_on', 'shared_summary', 'action_items', 'reference_url', 'status', 'cancel_reason')
 
     KIND_CHOICES = [
-        ('cadence_meeting', 'Cadence meeting'),
+        ('cadence_meeting', 'Squad Meeting (earlier entry)'),
         ('epr_mid_year', 'EPR mid-year participation'),
         ('epr_year_end', 'EPR year-end participation'),
     ]
@@ -827,14 +836,14 @@ class MeetingPlan(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(meeting_type='team_meeting', team__isnull=False, counterparty__isnull=True)
+                    models.Q(meeting_type='team_meeting', team__isnull=True, counterparty__isnull=True)
                     | models.Q(meeting_type='tl_sync', team__isnull=True, counterparty__isnull=False)
                 ),
-                name='meeting_plan_one_target',
+                name='meeting_plan_target',
             ),
             models.UniqueConstraint(
-                fields=['leader', 'team'], condition=models.Q(meeting_type='team_meeting'),
-                name='unique_squad_meeting_plan',
+                fields=['leader'], condition=models.Q(meeting_type='team_meeting'),
+                name='unique_squad_plan_per_leader',
             ),
             models.UniqueConstraint(
                 fields=['leader', 'counterparty'], condition=models.Q(meeting_type='tl_sync'),

@@ -88,20 +88,20 @@ class MeetingNoteTests(TestCase):
     # --- writing -----------------------------------------------------------
 
     def test_saving_the_note_is_enough_for_the_pm_to_read_it(self):
-        response = self._api(self.lm).post(MEETINGS, {
-            'meeting_type': 'team_meeting', 'team': self.team.id, 'occurred_on': '2026-12-10', 'pm_note': f'  {NOTE} ',
-        }, format='json')
-        self.assertEqual(response.status_code, 201, response.data)
+        meeting = self._meeting(pm_note='', shared_summary='', shared_at=None)
+        url = f'{MEETINGS}{meeting.id}/'
+        response = self._api(self.lm).patch(url, {'pm_note': f'  {NOTE} '}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['pm_note'], NOTE)
         rows = self._api(self.pm).get(PM_RECORDS, {'type': 'meeting'}).data['results']
-        self.assertEqual([(row['pm_note'], row['team_name'], row['status']) for row in rows], [(NOTE, 'Squad A', 'shared')])
+        self.assertEqual([(row['pm_note'], row['team_name']) for row in rows], [(NOTE, 'Squad A')])
 
-        self._api(self.lm).patch(f"{MEETINGS}{response.data['id']}/", {'pm_note': ''}, format='json')
+        self._api(self.lm).patch(url, {'pm_note': ''}, format='json')
         self.assertEqual(self._api(self.pm).get(PM_RECORDS, {'type': 'meeting'}).data['count'], 0)
 
     def test_a_line_manager_without_a_pm_cannot_write_one(self):
         response = self._api(self.other_lm).post(MEETINGS, {
-            'meeting_type': 'team_meeting', 'team': self.team.id, 'occurred_on': '2026-12-10', 'pm_note': NOTE,
+            'meeting_type': 'one_on_one', 'counterparty': self.member.id, 'occurred_on': '2026-12-10', 'pm_note': NOTE,
         }, format='json')
         self.assertEqual(response.status_code, 400)
         self.assertIn('pm_note', response.data)

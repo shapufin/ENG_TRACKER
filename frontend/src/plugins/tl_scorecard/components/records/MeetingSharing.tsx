@@ -13,7 +13,6 @@ import { errorMessage } from "./errorMessage";
 
 const SHARE_ROLES: { role: MeetingShareRole; label: string }[] = [
   { role: "project_manager", label: "Project Manager" },
-  { role: "hbpr", label: "HBPR" },
 ];
 
 /**

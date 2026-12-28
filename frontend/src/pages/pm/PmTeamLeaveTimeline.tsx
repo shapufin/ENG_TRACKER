@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import {
-  buildMonthDays,
+  buildDays,
   formatLeaveTypeLabel,
   formatShortDateRange,
-  getMonthLeaveSegment,
-  getMonthRangeIso,
+  getLeaveSegment,
+  monthOfLeave,
+  pmLeaveStatusLabel,
 } from "@/lib/pmLeaveUtils";
 import type {
   PmLeaveBalance,
@@ -30,6 +32,12 @@ function eventTone(isManager: boolean, isPending: boolean): string {
 const PENDING_STRIPES =
   "repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 6px)";
 
+const utcFormat = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" });
+const DAY_NAME = utcFormat({ day: "numeric", month: "long", year: "numeric" });
+const WEEKDAY = utcFormat({ weekday: "short" });
+const MONTH = utcFormat({ month: "short" });
+
 interface TimelinePerson {
   id: number;
   name: string;
@@ -52,128 +60,235 @@ function assignLanes(rows: PmWorkspaceLeaveRow[]) {
     });
 }
 
+export function TimelineLegend() {
+  return (
+    <div
+      aria-label="Timeline legend"
+      className="text-muted-foreground hidden flex-wrap gap-x-4 gap-y-1 text-xs md:flex"
+    >
+      {[
+        { label: "Line Manager approved", manager: true, pending: false },
+        { label: "Line Manager pending your decision", manager: true, pending: true },
+        { label: "Employee approved", manager: false, pending: false },
+        { label: "Employee pending Line Manager", manager: false, pending: true },
+      ].map((item) => (
+        <span key={item.label} className="inline-flex items-center gap-1">
+          <span
+            aria-hidden="true"
+            className={`h-3 w-4 rounded border ${eventTone(item.manager, item.pending)}`}
+            style={item.pending ? { backgroundImage: PENDING_STRIPES } : undefined}
+          />
+          {item.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const NO_MEMBERS: PmTeamMember[] = [];
+const NO_HOLIDAYS: ReadonlySet<string> = new Set();
+
+const workingDays = (count: number) => `${count} working ${count === 1 ? "day" : "days"}`;
+
 export function PmTeamLeaveTimeline({
   rows,
-  year,
-  month,
+  from,
+  to,
   today,
-  members = [],
+  members = NO_MEMBERS,
   manager,
+  holidays = NO_HOLIDAYS,
+  lineManagerNames,
   showEveryone = false,
+  label = "Team leave timeline",
+  showLegend = true,
+  showBalance = true,
+  renderPerson,
+  compact = false,
 }: {
   rows: PmWorkspaceLeaveRow[];
-  year: number;
-  month: number;
+  from: string;
+  to: string;
   today?: string;
   members?: PmTeamMember[];
   manager?: PmLineManagerSummary;
+  /** Public holidays, shaded like weekends. */
+  holidays?: ReadonlySet<string>;
+  lineManagerNames?: ReadonlyMap<number, string>;
   /** Also list people without recorded leave; off while a filter is active. */
   showEveryone?: boolean;
+  label?: string;
+  /** Off when the page shows one legend for several timelines. */
+  showLegend?: boolean;
+  showBalance?: boolean;
+  /** The page's own link or drawer for a person; replaces the built-in ones. */
+  renderPerson?: (row: PmWorkspaceLeaveRow) => ReactNode;
+  /** A list instead of the day grid, for ranges too long to draw. Phones always get the list. */
+  compact?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const eventButtons = useRef(new Map<number, HTMLButtonElement>());
-  const days = buildMonthDays(year, month);
-  const range = getMonthRangeIso(year, month);
-  const selected = rows.find(
-    (row) => row.id === selectedId && (row.status === "pending" || row.status === "approved")
+  const isMobile = useIsMobile();
+  const visibleRows = useMemo(
+    () => rows.filter((row) => row.status === "pending" || row.status === "approved"),
+    [rows]
   );
+  const sortedPeople = useMemo(() => {
+    const people = new Map<number, TimelinePerson>();
+    const addPerson = (id: number, name: string, isManager: boolean) => {
+      const known = people.get(id);
+      if (known) return known;
+      const member = members.find((item) => item.id === id);
+      const clients = member?.clients ?? visibleRows.find((row) => row.user_id === id)?.clients;
+      const person: TimelinePerson = {
+        id,
+        name,
+        isManager,
+        subtitle: isManager ? "Line Manager · You decide" : (clients ?? []).join(", "),
+        balance: (manager?.id === id ? manager.balance : member?.balance) ?? null,
+        rows: [],
+      };
+      people.set(id, person);
+      return person;
+    };
+    if (showEveryone) {
+      if (manager) addPerson(manager.id, manager.name, true);
+      members.forEach((member) => addPerson(member.id, member.name, member.id === manager?.id));
+    }
+    visibleRows.forEach((row) =>
+      addPerson(row.user_id, row.user_name, row.is_line_manager).rows.push(row)
+    );
+    return [...people.values()].sort((a, b) => Number(b.isManager) - Number(a.isManager));
+  }, [manager, members, showEveryone, visibleRows]);
+  const days = useMemo(
+    () =>
+      buildDays(from, to).map((day) => ({
+        day,
+        peopleAway: new Set(
+          visibleRows
+            .filter((row) => row.start_date <= day && row.end_date >= day)
+            .map((row) => row.user_id)
+        ).size,
+      })),
+    [from, to, visibleRows]
+  );
+  const selected = visibleRows.find((row) => row.id === selectedId);
   if (selectedId !== null && !selected) {
     setSelectedId(null);
     setAnnouncement("Selected leave is no longer visible.");
   }
-  const selectedMember = selected && members.find((member) => member.id === selected.user_id);
-  const visibleRows = rows.filter((row) => row.status === "pending" || row.status === "approved");
-  const people = new Map<number, TimelinePerson>();
-  const addPerson = (id: number, name: string, isManager: boolean) => {
-    const known = people.get(id);
-    if (known) return known;
-    const member = members.find((item) => item.id === id);
-    const person: TimelinePerson = {
-      id,
-      name,
-      isManager,
-      subtitle: isManager ? "Line Manager · You decide" : (member?.clients ?? []).join(", "),
-      balance: (manager?.id === id ? manager.balance : member?.balance) ?? null,
-      rows: [],
-    };
-    people.set(id, person);
-    return person;
+  /** Team, Line Manager and seniority of the person a request belongs to. */
+  const personFacts = (row: PmWorkspaceLeaveRow) => {
+    const names = row.is_line_manager
+      ? []
+      : (row.line_manager_ids ?? [])
+          .map((id) => lineManagerNames?.get(id) ?? (manager?.id === id ? manager.name : null))
+          .filter(Boolean);
+    return [
+      row.team_name && `Team: ${row.team_name}`,
+      names.length > 0 && `Line Manager: ${names.join(", ")}`,
+      row.seniority && `Seniority: ${row.seniority}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   };
-  if (showEveryone) {
-    if (manager) addPerson(manager.id, manager.name, true);
-    members.forEach((member) => addPerson(member.id, member.name, member.id === manager?.id));
+  const personAction = (row: PmWorkspaceLeaveRow) => {
+    if (renderPerson) return renderPerson(row);
+    if (row.is_line_manager) {
+      return manager?.id === row.user_id ? (
+        <PmLineManagerLeaveDrawer manager={manager} today={today} />
+      ) : null;
+    }
+    const member = members.find((item) => item.id === row.user_id);
+    return member && today ? (
+      <PmEmployeeDrawer
+        member={member}
+        today={today}
+        initialTab="leave"
+        initialLeaveMonth={monthOfLeave(row, from)}
+      />
+    ) : null;
+  };
+  const balanceText = (balance: PmLeaveBalance | null) =>
+    balance ? `${balance.used}/${balance.allowance + balance.carry_over}` : "—";
+  if (isMobile || compact) {
+    return (
+      <ul aria-label={label} className="divide-border/60 min-w-0 divide-y">
+        {sortedPeople.map((person) => {
+          const first = person.rows[0];
+          return (
+            <li key={person.id} className="space-y-1 py-2 text-xs">
+              <p className="text-foreground font-medium break-words [&_button]:text-xs">
+                {first && renderPerson ? renderPerson(first) : person.name}
+              </p>
+              <p className="text-muted-foreground">
+                {person.isManager ? person.subtitle : first ? personFacts(first) : person.subtitle}
+                {showBalance && ` · Days used ${balanceText(person.balance)}`}
+              </p>
+              {person.rows.length === 0 && (
+                <p className="text-muted-foreground">No recorded leave.</p>
+              )}
+              {person.rows.map((row) => (
+                <p key={row.id}>
+                  <span className="font-mono tabular-nums">
+                    {formatShortDateRange(row.start_date, row.end_date)}
+                  </span>
+                  {row.days_in_window != null && ` · ${workingDays(row.days_in_window)}`}
+                  {row.is_half_day &&
+                    ` · half day${row.half_day_period ? `, ${row.half_day_period}` : ""}`}
+                  {` · ${pmLeaveStatusLabel(row)}`}
+                </p>
+              ))}
+              {first && !renderPerson && personAction(first)}
+            </li>
+          );
+        })}
+      </ul>
+    );
   }
-  visibleRows.forEach((row) =>
-    addPerson(row.user_id, row.user_name, row.is_line_manager).rows.push(row)
-  );
-  const sortedPeople = [...people.values()].sort(
-    (a, b) => Number(b.isManager) - Number(a.isManager)
-  );
-  const gridTemplateColumns = `13rem repeat(${days.length}, minmax(20px, 1fr))`;
+  const gridTemplateColumns = `var(--tl-name) repeat(${days.length}, minmax(22px, 1fr))`;
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
+      {showLegend && (
+        <>
+          <TimelineLegend />
+          <p className="text-muted-foreground hidden text-xs md:block">
+            Day badges show two or more people with recorded leave, approved or pending; this is not
+            a staffing guarantee.
+          </p>
+        </>
+      )}
       <div
-        aria-label="Timeline legend"
-        className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
+        role="region"
+        className="overflow-x-auto [--tl-name:8rem] sm:[--tl-name:13rem]"
+        aria-label={label}
+        tabIndex={0}
       >
-        {[
-          { label: "Line Manager approved", manager: true, pending: false },
-          { label: "Line Manager pending your decision", manager: true, pending: true },
-          { label: "Employee approved", manager: false, pending: false },
-          { label: "Employee pending Line Manager", manager: false, pending: true },
-        ].map((item) => (
-          <span key={item.label} className="inline-flex items-center gap-1">
-            <span
-              aria-hidden="true"
-              className={`h-3 w-4 rounded border ${eventTone(item.manager, item.pending)}`}
-              style={item.pending ? { backgroundImage: PENDING_STRIPES } : undefined}
-            />
-            {item.label}
-          </span>
-        ))}
-      </div>
-      <p className="text-muted-foreground text-xs">
-        Day badges show two or more people with recorded leave, approved or pending; this is not a
-        staffing guarantee.
-      </p>
-      <div role="region" className="overflow-x-auto" aria-label="Team leave timeline" tabIndex={0}>
         <div
           className="divide-border/60 divide-y"
-          style={{ minWidth: `calc(13rem + ${days.length * 22}px)` }}
+          style={{ minWidth: `calc(var(--tl-name) + ${days.length * 24}px)` }}
         >
           <div className="grid gap-x-0.5 pb-1.5" style={{ gridTemplateColumns }}>
             <span className="bg-card text-muted-foreground sticky left-0 z-10 flex items-end justify-between gap-2 pr-3 text-xs">
               <span>Person</span>
-              <span>Days used</span>
+              {showBalance && <span>Days used</span>}
             </span>
-            {days.map((day) => {
-              const peopleAway = new Set(
-                visibleRows
-                  .filter((row) => row.start_date <= day && row.end_date >= day)
-                  .map((row) => row.user_id)
-              ).size;
+            {days.map(({ day, peopleAway }, index) => {
               const date = new Date(`${day}T00:00:00Z`);
-              const label = new Intl.DateTimeFormat("en-GB", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-                timeZone: "UTC",
-              }).format(date);
+              const holiday = holidays.has(day);
               return (
                 <span
                   key={day}
                   role="img"
-                  aria-label={`${label}${day === today ? ", today" : ""}${peopleAway >= 2 ? `, ${peopleAway} people` : ""}`}
-                  className={`text-muted-foreground rounded-sm py-0.5 text-center font-mono text-xs tabular-nums ${day === today ? "bg-primary/10 text-primary font-bold" : date.getUTCDay() % 6 === 0 ? "bg-muted" : ""}`}
+                  aria-label={`${DAY_NAME.format(date)}${day === today ? ", today" : ""}${holiday ? ", public holiday" : ""}${peopleAway >= 2 ? `, ${peopleAway} people` : ""}`}
+                  className={`text-muted-foreground rounded-sm py-0.5 text-center font-mono text-xs tabular-nums ${day === today ? "bg-primary/10 text-primary font-bold" : holiday || date.getUTCDay() % 6 === 0 ? "bg-muted" : ""}`}
                 >
                   <span className="block font-sans font-normal">
-                    {new Intl.DateTimeFormat("en-GB", {
-                      weekday: "short",
-                      timeZone: "UTC",
-                    })
-                      .format(date)
-                      .slice(0, 2)}
+                    {index === 0 || day.endsWith("-01") ? MONTH.format(date) : "\u00a0"}
+                  </span>
+                  <span className="block font-sans font-normal">
+                    {WEEKDAY.format(date).slice(0, 2)}
                   </span>
                   {Number(day.slice(-2))}
                   {peopleAway >= 2 && (
@@ -199,7 +314,12 @@ export function PmTeamLeaveTimeline({
                   style={{ gridColumn: 1, gridRow: `1 / span ${lanes}` }}
                 >
                   <div className="min-w-0">
-                    <p className="text-foreground truncate font-medium">{person.name}</p>
+                    <div
+                      className="text-foreground truncate font-medium [&_button]:block [&_button]:max-w-full [&_button]:truncate [&_button]:text-xs"
+                      title={person.name}
+                    >
+                      {renderPerson && person.rows[0] ? renderPerson(person.rows[0]) : person.name}
+                    </div>
                     {person.subtitle && (
                       <p
                         className={`truncate ${person.isManager ? "text-primary" : "text-muted-foreground"}`}
@@ -209,19 +329,14 @@ export function PmTeamLeaveTimeline({
                       </p>
                     )}
                   </div>
-                  <span className="text-muted-foreground shrink-0 font-mono tabular-nums">
-                    {person.balance
-                      ? `${person.balance.used}/${person.balance.allowance + person.balance.carry_over}`
-                      : "—"}
-                  </span>
+                  {showBalance && (
+                    <span className="text-muted-foreground shrink-0 font-mono tabular-nums">
+                      {balanceText(person.balance)}
+                    </span>
+                  )}
                 </div>
                 {bars.map(({ row, lane }) => {
-                  const segment = getMonthLeaveSegment(
-                    row.start_date,
-                    row.end_date,
-                    range.from,
-                    range.to
-                  );
+                  const segment = getLeaveSegment(row.start_date, row.end_date, from, to);
                   if (!segment) return null;
                   const status = row.status === "pending" ? "pending" : "approved";
                   return (
@@ -244,13 +359,16 @@ export function PmTeamLeaveTimeline({
                         }
                       }}
                       aria-pressed={selectedId === row.id}
-                      aria-label={`${row.user_name}, ${row.is_line_manager ? "Line Manager" : "employee"}, ${status}, ${formatShortDateRange(row.start_date, row.end_date)}, ${formatLeaveTypeLabel(row.request_type)}${row.days_in_window == null ? "" : `, ${row.days_in_window} business ${row.days_in_window === 1 ? "day" : "days"} in this month`}${segment.continuesBefore ? ", continues from previous month" : ""}${segment.continuesAfter ? ", continues next month" : ""}`}
+                      aria-label={`${row.user_name}, ${row.is_line_manager ? "Line Manager" : "employee"}, ${status}, ${formatShortDateRange(row.start_date, row.end_date)}, ${formatLeaveTypeLabel(row.request_type)}${row.days_in_window == null ? "" : `, ${row.days_in_window} working ${row.days_in_window === 1 ? "day" : "days"} in this period`}${row.is_half_day ? `, half day${row.half_day_period ? `, ${row.half_day_period}` : ""}` : ""}${segment.continuesBefore ? ", continues from before these dates" : ""}${segment.continuesAfter ? ", continues after these dates" : ""}`}
                       title={`${status === "pending" ? "Pending" : "Approved"} · ${formatShortDateRange(row.start_date, row.end_date)}`}
                       className={`focus-visible:ring-primary h-6 border focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none ${segment.continuesBefore ? "rounded-l-none" : "rounded-l-md"} ${segment.continuesAfter ? "rounded-r-none" : "rounded-r-md"} ${selectedId === row.id ? "ring-primary ring-2 ring-offset-1" : ""} ${eventTone(row.is_line_manager, status === "pending")}`}
                       style={{
                         gridColumn: `${segment.startDay + 1} / span ${segment.dayCount}`,
                         gridRow: lane + 1,
                         backgroundImage: status === "pending" ? PENDING_STRIPES : undefined,
+                        // A half day fills half its cell, morning on the left.
+                        width: row.is_half_day ? "50%" : undefined,
+                        justifySelf: row.half_day_period === "afternoon" ? "end" : undefined,
                       }}
                     />
                   );
@@ -286,32 +404,20 @@ export function PmTeamLeaveTimeline({
           </button>
           {selected.days_in_window != null && (
             <p>
-              {selected.days_in_window} business {selected.days_in_window === 1 ? "day" : "days"} in
-              this month
+              {selected.days_in_window} working {selected.days_in_window === 1 ? "day" : "days"} in
+              this period
             </p>
           )}
+          {personFacts(selected) && (
+            <p className="text-muted-foreground text-xs">{personFacts(selected)}</p>
+          )}
           <p>
-            {selected.status === "pending"
-              ? selected.is_line_manager
-                ? "Pending your decision"
-                : "Pending Line Manager decision"
-              : "Approved"}{" "}
-            · {formatLeaveTypeLabel(selected.request_type)}
+            {pmLeaveStatusLabel(selected)} · {formatLeaveTypeLabel(selected.request_type)}
           </p>
-          {(selected.start_date < range.from || selected.end_date > range.to) && (
-            <p className="text-muted-foreground text-xs">Spans across month boundary</p>
+          {(selected.start_date < from || selected.end_date > to) && (
+            <p className="text-muted-foreground text-xs">Runs past the dates shown</p>
           )}
-          {selected.is_line_manager && manager?.id === selected.user_id && (
-            <PmLineManagerLeaveDrawer manager={manager} today={today} />
-          )}
-          {!selected.is_line_manager && selectedMember && today && (
-            <PmEmployeeDrawer
-              member={selectedMember}
-              today={today}
-              initialTab="leave"
-              initialLeaveMonth={{ year, month }}
-            />
-          )}
+          <div>{personAction(selected)}</div>
         </div>
       )}
     </div>

@@ -42,7 +42,6 @@ export const FieldMappingGrid: React.FC<FieldMappingGridProps> = ({
           value={mapping[f.key] || ""}
           onChange={(e) => onChange({ ...mapping, [f.key]: e.target.value })}
           placeholder="Column name"
-          className="text-sm"
           list={
             detectedColumns && detectedColumns.length > 0
               ? "ticket-kpi-detected-columns"

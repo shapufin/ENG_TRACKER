@@ -14,7 +14,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          "flex file:border-0 file:bg-transparent file:text-sm file:font-medium",
+          "flex file:border-0 file:bg-transparent file:text-xs file:font-medium",
           controlSurface({ controlSize }),
           className
         )}

@@ -134,8 +134,7 @@ def _governance_annotations(leader):
 def _upcoming_leave(member_ids, today):
     upcoming = defaultdict(list)
     approved = LeaveRequest.objects.filter(
-        user_id__in=member_ids, status='approved',
-        start_date__year=today.year, end_date__gte=today,
+        user_id__in=member_ids, status='approved', end_date__gte=today,
     ).order_by('start_date')
     for request in approved:
         upcoming[request.user_id].append({

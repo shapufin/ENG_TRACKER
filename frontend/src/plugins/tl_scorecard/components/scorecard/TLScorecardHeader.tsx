@@ -52,7 +52,7 @@ const TABS: Array<{
   { value: "team", label: "Team", icon: Users },
   { value: "meetings", label: "Meetings", icon: MessagesSquare },
   { value: "records", label: "Records", icon: ListChecks },
-  { value: "evidence", label: "Partnership log", icon: FolderKanban },
+  { value: "evidence", label: "Squad Meeting", icon: FolderKanban },
 ];
 
 /**
@@ -103,7 +103,7 @@ interface TLScorecardHeaderProps {
   subtitle?: string;
   tab: TLScorecardTab;
   onTabChange: (tab: TLScorecardTab) => void;
-  /** ISO date inside the exported month; omitted on Partnership log. */
+  /** ISO date inside the exported month; omitted on Squad Meeting. */
   month?: string;
   year?: number;
   onMonthChange?: (month: string) => void;
@@ -111,7 +111,8 @@ interface TLScorecardHeaderProps {
   frozen?: boolean;
   teamSize?: number;
   totalRecords?: number;
-  partnershipCount?: number;
+  /** False for a viewer who holds no squad meetings. */
+  showSquad?: boolean;
   targets?: ScorecardTargets;
   children: React.ReactNode;
 }
@@ -128,7 +129,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
   frozen,
   teamSize,
   totalRecords,
-  partnershipCount,
+  showSquad = true,
   targets,
   children,
 }) => {
@@ -146,7 +147,6 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
   const countFor = (value: TLScorecardTab): number | undefined => {
     if (value === "team") return teamSize;
     if (value === "records") return totalRecords;
-    if (value === "evidence") return partnershipCount;
     return undefined;
   };
 
@@ -160,7 +160,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
           <div className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-foreground text-xl font-bold tracking-tight sm:text-[22px]">
+                <h1 className="text-foreground text-page-title font-bold tracking-tight">
                   TL Scorecard
                 </h1>
                 {month && (
@@ -240,47 +240,49 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
               className="border-line-subtle -mb-px flex h-auto w-full [scrollbar-width:none] justify-start gap-1.5 overflow-x-auto rounded-none border-t bg-transparent p-0 shadow-none"
               aria-label="TL Scorecard sections"
             >
-              {TABS.map(({ value, label, icon: Icon }) => {
-                const isActive = tab === value;
-                const count = countFor(value);
-                return (
-                  <TabsTrigger
-                    key={value}
-                    value={value}
-                    className={cn(
-                      "relative h-auto shrink-0 gap-1.5 rounded-none border-0 bg-transparent px-3 py-2.5 text-xs font-semibold shadow-none transition-colors",
-                      "data-[state=active]:text-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none",
-                      "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Icon
+              {TABS.filter((item) => showSquad || item.value !== "evidence").map(
+                ({ value, label, icon: Icon }) => {
+                  const isActive = tab === value;
+                  const count = countFor(value);
+                  return (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
                       className={cn(
-                        "h-3.5 w-3.5 shrink-0",
-                        isActive ? "text-primary" : "text-muted-foreground"
+                        "relative h-auto shrink-0 gap-1.5 rounded-none border-0 bg-transparent px-3 py-2.5 text-xs font-semibold shadow-none transition-colors",
+                        "data-[state=active]:text-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none",
+                        "text-muted-foreground hover:text-foreground"
                       )}
-                      aria-hidden="true"
-                    />
-                    <span>{label}</span>
-                    {count !== undefined && (
-                      <span
+                    >
+                      <Icon
                         className={cn(
-                          "text-xs tabular-nums",
+                          "h-3.5 w-3.5 shrink-0",
                           isActive ? "text-primary" : "text-muted-foreground"
                         )}
-                      >
-                        {count}
-                      </span>
-                    )}
-                    {isActive && (
-                      <motion.span
-                        layoutId={LAYOUT_ID.tlScorecardTabs}
-                        transition={underlineTransition}
-                        className="bg-primary absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full"
+                        aria-hidden="true"
                       />
-                    )}
-                  </TabsTrigger>
-                );
-              })}
+                      <span>{label}</span>
+                      {count !== undefined && (
+                        <span
+                          className={cn(
+                            "text-xs tabular-nums",
+                            isActive ? "text-primary" : "text-muted-foreground"
+                          )}
+                        >
+                          {count}
+                        </span>
+                      )}
+                      {isActive && (
+                        <motion.span
+                          layoutId={LAYOUT_ID.tlScorecardTabs}
+                          transition={underlineTransition}
+                          className="bg-primary absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full"
+                        />
+                      )}
+                    </TabsTrigger>
+                  );
+                }
+              )}
             </TabsList>
           </Tabs>
         </div>

@@ -47,7 +47,6 @@ export interface OneOnOneDetails {
   pulse_autonomy: number | null;
   pulse_motivation: number | null;
   standby_load: "normal" | "high" | "critical" | "";
-  call_count: number | null;
 }
 
 export interface TeamMeetingDetails {
@@ -106,7 +105,7 @@ interface LiveMeetingBase {
   template: MeetingTemplate;
   sections: Record<string, string[]>;
   attendees: LiveAttendee[];
-  /** Squad meeting: the HBPR and Project Manager who may be added. */
+  /** Squad meeting: the HBPR, Project Manager and unlisted direct reports who may be added. */
   guests: { user: number; name: string; role: AttendeeRole }[];
   action_items: ActionItem[];
   pm_note: string;
@@ -140,14 +139,11 @@ export type StartMeetingPayload = {
   /** With its offset; leave it out for "now". */
   started_at?: string;
   frequency?: MeetingFrequency;
-} & (
-  | { meeting_type: "one_on_one"; counterparty: number }
-  | { meeting_type: "team_meeting"; team: number }
-);
+} & ({ meeting_type: "one_on_one"; counterparty: number } | { meeting_type: "team_meeting" });
 
 export interface StartMeetingOptions {
-  /** The squads this Line Manager may hold a meeting with. */
-  teams: { id: number; name: string }[];
+  /** Whether there is a direct report to hold a squad meeting with. */
+  has_squad_members: boolean;
   /** First days of the months whose scorecard is final: a meeting entered there stays for good. */
   final_months: string[];
 }

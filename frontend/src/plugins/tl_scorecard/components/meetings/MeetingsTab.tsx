@@ -5,7 +5,6 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { MeetingSignals, OpenActionsCell } from "@/components/meetings/meetingCells";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
 import { touchTarget } from "@/components/ui/controlSurface";
@@ -14,11 +13,10 @@ import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { KpiStrip, type KpiStripItem } from "@/components/ui/KpiStrip";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
-import { toneSurfaceClass } from "@/components/ui/tone";
 import { usePermissions } from "@/context/PermissionContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
-import { currentBusinessDateISO, formatDateDDMMYYYY } from "@/lib/date-format-utils";
+import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import { refreshAfterMeeting } from "../../hooks/refreshScorecard";
 import { useMeetingPlans } from "../../hooks/useMeetingPlans";
@@ -37,12 +35,13 @@ import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { meetingPlanLogDate } from "../team/meetingPlanMeta";
 import { RecurringMeetings } from "../team/RecurringMeetings";
 import { DueMeetings } from "./DueMeetings";
-import { deadlineOf, MEETING_SHORT } from "./meetingMeta";
+import { MEETING_SHORT } from "./meetingMeta";
 import { OneOnOneSchedules } from "./OneOnOneSchedules";
 import { StartMeetingDialog } from "./StartMeetingDialog";
 
 const CONFIG = RECORD_CONFIGS.find((config) => config.key === "meetings")!;
-const FAMILIES: MeetingKind[] = ["one_on_one", "team_meeting", "tl_sync"];
+// Squad meetings are listed on their own tab.
+const FAMILIES: MeetingKind[] = ["one_on_one", "tl_sync"];
 
 const COLUMNS: AppColumnDef<Meeting>[] = [
   {
@@ -108,29 +107,6 @@ const FIGURE_CARD: DataTableCardSpec = {
 };
 const DASH = <span className="text-muted-foreground text-xs">—</span>;
 
-type OverviewRow = MeetingOverview["meetings"][string];
-
-function MinutesDeadline({ row }: { row: OverviewRow }) {
-  if (!row.minutes_due_at) return null;
-  const { tone } = deadlineOf(
-    { minutes_due_at: row.minutes_due_at, first_shared_at: row.first_shared_at },
-    new Date()
-  );
-  const due = currentBusinessDateISO(new Date(row.minutes_due_at));
-  const label = row.first_shared_at
-    ? tone === "success"
-      ? "On time"
-      : "Late"
-    : tone === "danger"
-      ? "Overdue"
-      : `Due ${formatDateDDMMYYYY(due)}`;
-  return (
-    <Badge variant="outline" className={cn("whitespace-nowrap", toneSurfaceClass[tone])}>
-      {label}
-    </Badge>
-  );
-}
-
 const figureColumns = (rows: MeetingOverview["meetings"]): AppColumnDef<Meeting>[] => [
   {
     id: "signals",
@@ -140,16 +116,7 @@ const figureColumns = (rows: MeetingOverview["meetings"]): AppColumnDef<Meeting>
     meta: { priority: 3 },
     cell: ({ row }) => {
       const figures = rows[String(row.original.id)];
-      if (!figures) return DASH;
-      if (row.original.meeting_type !== "team_meeting") {
-        return <MeetingSignals signals={figures.signals} />;
-      }
-      return (
-        <div className="space-y-1">
-          {figures.signals.length > 0 && <MeetingSignals signals={figures.signals} />}
-          <MinutesDeadline row={figures} />
-        </div>
-      );
+      return figures ? <MeetingSignals signals={figures.signals} /> : DASH;
     },
   },
   {
@@ -252,9 +219,23 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
   const { view, dialogs } = useRecordActions(viewer);
   const rows = useMemo(
     () =>
-      ((meetings.data ?? []) as Meeting[]).filter((row) => !family || row.meeting_type === family),
+      ((meetings.data ?? []) as Meeting[]).filter(
+        (row) => row.meeting_type !== "team_meeting" && (!family || row.meeting_type === family)
+      ),
     [meetings.data, family]
   );
+  // The server's totals include squad meetings; this tab does not list them.
+  const totals = useMemo(() => {
+    if (!overview.data) return null;
+    const squads = ((meetings.data ?? []) as Meeting[]).filter(
+      (row) => row.meeting_type === "team_meeting" && overview.data.meetings[String(row.id)]
+    );
+    return {
+      ...overview.data.totals,
+      meetings: overview.data.totals.meetings - squads.length,
+      shared: overview.data.totals.shared - squads.filter((row) => row.shared_at).length,
+    };
+  }, [overview.data, meetings.data]);
 
   return (
     <div className="space-y-7">
@@ -322,9 +303,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
           <LoadingBlock label="Loading what is due…" className="h-32" />
         ))}
 
-      {overview.data && (
-        <KpiStrip ariaLabel="Meeting figures" items={kpiItems(overview.data.totals)} />
-      )}
+      {totals && <KpiStrip ariaLabel="Meeting figures" items={kpiItems(totals)} />}
 
       <section aria-labelledby="all-meetings" className="space-y-3">
         <h2 id="all-meetings" className="text-base font-semibold tracking-tight">

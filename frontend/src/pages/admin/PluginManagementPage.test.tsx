@@ -33,7 +33,7 @@ describe("PluginManagementPage mockup fidelity", () => {
     render(<PluginManagementPage />);
 
     const title = screen.getByRole("heading", { level: 1, name: "Plugin Management" });
-    expect(title.className).toContain("text-2xl");
+    expect(title.className).toContain("text-page-title");
     expect(title.className).toContain("font-bold");
     expect(title.className).not.toContain("sm:text-3xl");
     expect(title.closest(".border-b")).toBeNull();

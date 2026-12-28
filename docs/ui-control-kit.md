@@ -12,7 +12,7 @@ Fix a look in the token or the primitive, never per call site.
 ## Control kit (`frontend/src/components/ui/`)
 
 - `controlSurface.ts` is the single definition of a field: height, radius, fill, edge, text size,
-  placeholder, focus ring. `Input`, `Textarea`, `SelectTrigger`, `SearchField` consume it.
+  placeholder, focus ring. Field text is 12px at every `controlSize`. `Input`, `Textarea`, `SelectTrigger`, `SearchField` consume it.
   The prop is `controlSize` (`sm | md | lg`), not `size` (native `<input size>`).
   `Button` keeps `size` and has `control-sm | control | control-lg` for toolbar alignment.
   `control-xs` (`-h-xs`: 1.75rem / 28px desktop, 2.5rem / 40px coarse) is for section, card and row actions
@@ -48,7 +48,7 @@ Scoped exception (`tl_scorecard`, D2): tinted card header strips (`SCORECARD_TIN
 
 ## Admin page chrome
 
-- `PageShell` (used app-wide, not only in admin): title `text-2xl font-semibold`, subtitle muted `text-sm`,
+- `PageShell` (used app-wide, not only in admin): title `text-page-title font-bold` (22px; also the PM, HBPR and TL headers), subtitle muted `text-sm`,
   actions right-aligned and wrapping.
   One primary action per header; the others are `outline`/`ghost`. Header and form buttons use
   `size="sm"` or `size="control"` (36px), never the 40px default beside 36px fields.
@@ -56,7 +56,7 @@ Scoped exception (`tl_scorecard`, D2): tinted card header strips (`SCORECARD_TIN
   (an odd last card spans both), 5 on `xl`, no hole.
 - Empty/loading/error: `EmptyState`, `LoadingCard`, `ErrorCard`.
 - Text is never below 12px (`text-xs`); `text-micro`/`text-micro-lg` and any `text-[<12px]` are audit violations,
-  except the ALLOW list below. Colours come from tone tokens and `dark:` colour classes are banned outside that list.
+  except the ALLOW list below (which includes the 11px table head in `tableStyles.ts`). Colours come from tone tokens and `dark:` colour classes are banned outside that list.
   Raw palette steps (`bg-amber-500`, `text-emerald-400`) still exist in 33 files (progress bars, status icons,
   identity systems): `surface-audit.mjs --warn-raw-palette` lists them (warn-only, never fails). Do not add more.
 - Table headers: `tableStyles.ts` (do not edit).

@@ -76,12 +76,23 @@ const OTHER: TeamMemberSummary = {
   },
 };
 
-const renderTab = () => {
+const DUE_PLAN = {
+  cadence: "weekly" as const,
+  cadence_day_of_week: 2,
+  cadence_nth_week: null,
+  cadence_display: "Weekly (Wednesday)",
+  next_due_on: "2026-11-18",
+  status: "overdue" as const,
+  moved_from: null,
+  moved_reason: null,
+};
+
+const renderTab = (canHold = true) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <TeamTab canHold />
+        <TeamTab canHold={canHold} />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -112,9 +123,88 @@ describe("TeamTab", () => {
 
     expect(await screen.findByText("Bora Zeta")).toBeInTheDocument();
     expect(screen.getByText("Ilir Gjoka")).toBeInTheDocument();
-    // Members, open PIPs (1), open absences (1), EPR goal-setting done (1/2).
-    expect(screen.getByText("1/2")).toBeInTheDocument();
     expect(screen.getAllByText("PIP").length).toBeGreaterThan(0);
+  });
+
+  it("shows four tiles: reports, 1-on-1s due, EPR final and goals, governance", async () => {
+    (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [{ ...MEMBER, meetings: { last_one_on_one_on: null, plan: DUE_PLAN } }, OTHER],
+    });
+    renderTab();
+    await screen.findByText("Bora Zeta");
+
+    const tiles = screen.getByRole("group", { name: "Team snapshot" });
+    expect(tiles).toHaveTextContent("Direct reports2");
+    expect(tiles).toHaveTextContent("1-on-1s due1");
+    expect(tiles).toHaveTextContent("1 overdue");
+    // 0 of 2 final reviews, 1 of 2 goals set; the ring is the final-review share.
+    expect(tiles).toHaveTextContent("EPR final reviews0/2");
+    expect(tiles).toHaveTextContent("Goals set 1/2");
+    expect(
+      within(tiles).getByRole("img", { name: /EPR final review progress/i }).parentElement
+    ).toHaveTextContent("0%");
+    expect(tiles).toHaveTextContent("Open governance2");
+  });
+
+  it("narrows the roster by scope chip and search", async () => {
+    const done = { ...MEMBER.epr, mid_year_done: true, final_review_done: true };
+    (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [
+        { ...MEMBER, epr: done, meetings: { last_one_on_one_on: null, plan: DUE_PLAN } },
+        OTHER,
+      ],
+    });
+    renderTab();
+    await screen.findByText("Bora Zeta");
+
+    fireEvent.click(screen.getByRole("button", { name: "Due or overdue 1" }));
+    expect(screen.getByText("Bora Zeta")).toBeInTheDocument();
+    expect(screen.queryByText("Ilir Gjoka")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "EPR pending 1" }));
+    expect(screen.getByText("Ilir Gjoka")).toBeInTheDocument();
+    expect(screen.queryByText("Bora Zeta")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "All 2" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search team members" }), {
+      target: { value: "gjoka" },
+    });
+    expect(screen.getByText("Ilir Gjoka")).toBeInTheDocument();
+    expect(screen.queryByText("Bora Zeta")).not.toBeInTheDocument();
+  });
+
+  it("marks a due row", async () => {
+    (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [{ ...MEMBER, meetings: { last_one_on_one_on: null, plan: DUE_PLAN } }, OTHER],
+    });
+    renderTab();
+    const row = (await screen.findByText("Bora Zeta")).closest("tr") as HTMLElement;
+    expect(row.className).toContain("bg-tone-danger-surface");
+    expect(row.className).toContain("hover:");
+    const other = screen.getByText("Ilir Gjoka").closest("tr") as HTMLElement;
+    expect(other.className).not.toContain("bg-tone");
+  });
+
+  it("links Records to that person's records without opening the panel", async () => {
+    renderTab();
+    await screen.findByText("Bora Zeta");
+
+    const link = screen.getByRole("link", { name: "Records for Bora Zeta" });
+    expect(link).toHaveAttribute("href", "/tl-scorecard?tab=records&member=7");
+    fireEvent.click(link);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("offers Log meeting to a Manager who does not hold 1-on-1s", async () => {
+    renderTab(false);
+    await screen.findByText("Bora Zeta");
+    expect(screen.getByRole("button", { name: "Log meeting with Bora Zeta" })).toBeInTheDocument();
+  });
+
+  it("says the leave column is what is left", async () => {
+    renderTab();
+    await screen.findByText("Bora Zeta");
+    expect(screen.getByRole("columnheader", { name: /Leave left/ })).toBeInTheDocument();
   });
 
   it("shows the employee code under the name when one is set", async () => {
@@ -129,7 +219,7 @@ describe("TeamTab", () => {
     expect(within(otherRow).queryByText(/EMP-/)).not.toBeInTheDocument();
   });
 
-  it("shows governance badges and the missing-wage dash with a reason", async () => {
+  it("shows governance badges and why a wage is missing", async () => {
     renderTab();
     await screen.findByText("Bora Zeta");
 
@@ -139,7 +229,10 @@ describe("TeamTab", () => {
 
     const otherRow = screen.getByText("Ilir Gjoka").closest("tr") as HTMLElement;
     expect(within(otherRow).getByText("Promotion")).toBeInTheDocument();
-    expect(within(otherRow).getByTitle("No wage for this month")).toBeInTheDocument();
+    expect(within(otherRow).getByText("No wage")).toHaveAttribute(
+      "title",
+      "No wage for this month"
+    );
   });
 
   it("tells a conflicting wage apart from a missing one, in the row and the panel", async () => {
@@ -212,15 +305,17 @@ describe("TeamTab", () => {
     expect(await screen.findByText("No team members yet")).toBeInTheDocument();
   });
 
-  it("hides wages by default and reveals them when toggled", async () => {
+  it("hides pay by default and reveals it when toggled", async () => {
     renderTab();
     await screen.findByText("Bora Zeta");
 
     expect(screen.getByText("••••••")).toBeInTheDocument();
     expect(screen.queryByText(/150\s000\sLek/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show wages" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show pay" }));
     expect(screen.getByText(/150\s000\sLek/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide pay" }));
+    expect(screen.getByText("••••••")).toBeInTheDocument();
   });
 
   it("shows a retryable error when the team cannot load", async () => {

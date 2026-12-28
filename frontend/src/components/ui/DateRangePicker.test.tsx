@@ -64,6 +64,19 @@ describe("DateRangePicker", () => {
     expect(onChange).toHaveBeenCalledWith({ from: "2024-06-15", to: "2024-06-15" });
   });
 
+  it("drops the quick ranges column when there are none", () => {
+    render(<DateRangePicker from="" to="" onChange={vi.fn()} presets={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: /open date range/i }));
+    expect(screen.queryByText("Quick ranges")).not.toBeInTheDocument();
+  });
+
+  it("keeps Apply under the pointer while a typed date still has the focus", () => {
+    render(<DateRangePicker from="2024-06-01" to="2024-06-10" onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /open date range/i }));
+    // A blur on mousedown redraws the calendar and moves Apply, losing the click.
+    expect(fireEvent.mouseDown(screen.getByRole("button", { name: "Apply" }))).toBe(false);
+  });
+
   const open = (from = "", to = "", onChange = vi.fn()) => {
     render(<DateRangePicker from={from} to={to} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: /open date range/i }));

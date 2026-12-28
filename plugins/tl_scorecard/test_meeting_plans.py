@@ -7,6 +7,7 @@ from django.core.management import call_command
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.dashboard.models.calendar import PublicHoliday
@@ -45,6 +46,8 @@ class MeetingPlanTests(TestCase):
         self.lm = _mk('mp_lm', 'albanian_tl', team=self.team)
         self.other_lm = _mk('mp_other_lm', 'albanian_tl', team=self.other_team)
         self.employee = _mk('mp_employee', 'employee', team=self.team)
+        self.employee.profile.albanian_tl = self.lm
+        self.employee.profile.save()
         self.api = self._api(self.lm)
 
     def _api(self, user):
@@ -54,18 +57,18 @@ class MeetingPlanTests(TestCase):
 
     def _save(self, api=None, **overrides):
         body = {
-            'meeting_type': 'team_meeting', 'team': self.team.id, 'cadence': 'weekly',
+            'meeting_type': 'team_meeting', 'cadence': 'weekly',
             'cadence_day_of_week': MONDAY, 'effective_from': '2026-12-01', **overrides,
         }
         return (api or self.api).post(URL, body, format='json')
 
     def _manager_plan(self, **overrides):
         return self._save(**{
-            'meeting_type': 'tl_sync', 'team': None, 'counterparty': self.manager.id, **overrides})
+            'meeting_type': 'tl_sync', 'counterparty': self.manager.id, **overrides})
 
     def _hold(self, day, **extra):
-        Meeting.objects.create(organizer=self.lm, occurred_on=day, **{
-            'meeting_type': 'team_meeting', 'team': self.team, **extra})
+        Meeting.objects.create(occurred_on=day, **{'organizer': self.lm,
+            'meeting_type': 'team_meeting', 'team': self.team, 'shared_at': timezone.now(), **extra})
 
     def _due(self):
         return {row['meeting_type']: (row['next_due_on'], row['status']) for row in self.api.get(URL).data}
@@ -73,7 +76,9 @@ class MeetingPlanTests(TestCase):
     def test_next_due_follows_the_last_held_meeting(self):
         response = self._save()
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual((response.data['with_name'], response.data['cadence_display']), ('Squad A', 'Weekly (Monday)'))
+        self.assertEqual(
+            (response.data['with_name'], response.data['cadence_display'], response.data['team']),
+            ('All direct reports', 'Weekly (Monday)', None))
         self.assertEqual(self._due()['team_meeting'], (date(2026, 12, 7), 'overdue'))
         self._hold(date(2026, 12, 14))
         self.assertEqual(self._due()['team_meeting'], (date(2026, 12, 21), 'upcoming'))
@@ -82,7 +87,7 @@ class MeetingPlanTests(TestCase):
         self._save()
         self.assertEqual(self._manager_plan().data['with_name'], 'mp_manager')
         self._hold(date(2026, 12, 14), meeting_type='tl_sync', team=None, counterparty=self.manager)
-        self._hold(date(2026, 12, 14), team=self.other_team)      # another squad
+        self._hold(date(2026, 12, 14), organizer=self.other_lm)   # another leader
         self._hold(date(2026, 12, 14), meeting_type='one_on_one', team=None, counterparty=self.employee)
         self.assertEqual(self._due(), {
             'team_meeting': (date(2026, 12, 7), 'overdue'), 'tl_sync': (date(2026, 12, 21), 'upcoming')})
@@ -131,13 +136,21 @@ class MeetingPlanTests(TestCase):
             [(date(2026, 12, 7), 'Client outage'), (date(2026, 12, 14), 'Client outage')])
         self.assertEqual(self.api.post(url, {'reason': 'x', 'all_due': True}, format='json').status_code, 400)
 
-    def test_only_own_teams_and_real_managers(self):
-        self.assertIn('team', self._save(team=self.other_team.id).data)
-        self.assertIn('counterparty', self._save(
-            meeting_type='tl_sync', team=None, counterparty=self.employee.id).data)
+    def test_one_squad_plan_without_a_team_and_real_managers(self):
+        self.assertIn('team', self._save(team=self.team.id).data)
+        self.assertIn('counterparty', self._save(meeting_type='tl_sync', counterparty=self.employee.id).data)
         self.assertIn('cadence', self._save(cadence='daily').data)
-        self.assertIn('team', self._save(team=None).data)
+        self.employee.profile.albanian_tl = None
+        self.employee.profile.save()
+        self.assertIn('meeting_type', self._save().data)
         self.assertEqual(MeetingPlan.objects.count(), 0)
+
+    def test_old_team_meetings_and_skips_move_the_one_squad_plan_on(self):
+        self._save()
+        self._hold(date(2026, 12, 7), team=self.other_team)
+        MeetingPlanSkip.objects.create(
+            leader=self.lm, meeting_type='team_meeting', team=self.team, slot_date=date(2026, 12, 14), reason='x')
+        self.assertEqual(self._due()['team_meeting'], (date(2026, 12, 21), 'upcoming'))
 
     def test_only_a_line_manager_can_plan(self):
         TeamMembership.objects.create(user_profile=self.manager.profile, team=self.team)
@@ -160,10 +173,10 @@ class MeetingPlanTests(TestCase):
         self.assertEqual(self.api.delete(f'{URL}{plan_id}/').status_code, 204)
         self.assertEqual((MeetingPlan.objects.count(), MeetingPlanSkip.objects.count()), (0, 1))
 
-    def test_an_archived_team_or_departed_manager_pauses_the_plan(self):
+    def test_no_direct_report_or_a_departed_manager_pauses_the_plan(self):
         self._save()
         self._manager_plan()
-        Team.objects.filter(pk=self.team.pk).update(is_active=False)
+        User.objects.filter(pk=self.employee.pk).update(is_active=False)
         User.objects.filter(pk=self.manager.pk).update(is_active=False)
         rows = self.api.get(URL).data
         self.assertEqual({row['status'] for row in rows}, {'inactive'})
@@ -179,7 +192,7 @@ class MeetingPlanTests(TestCase):
         self.assertEqual(process_meeting_plan_reminders(), 1)
         process_meeting_plan_reminders()
         alerts = Notification.objects.filter(user=self.lm, title='Meetings due')
-        self.assertEqual([a.message for a in alerts], ['2 planned meetings are due. Log or skip each one.'])
+        self.assertEqual([a.message for a in alerts], ['1 planned meeting is due. Log or skip each one.'])
 
     def test_query_count_does_not_grow_with_plans(self):
         self._save()

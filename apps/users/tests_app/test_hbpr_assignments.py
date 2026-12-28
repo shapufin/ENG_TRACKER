@@ -20,6 +20,7 @@ from apps.permissions.services.role_service import (
     revoke_role,
 )
 from apps.users.models import Team, TeamMembership
+from apps.leave_management.models.core import global_holiday_dates
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from apps.users.services.hbpr_assignments import (
     AssignmentError,
@@ -32,12 +33,25 @@ from apps.users.services.hbpr_assignments import (
     today,
     update_assignment,
 )
+from core.utils.cadence import next_due_slot
+
+from plugins.tl_scorecard.models import MeetingPlan
 
 User = get_user_model()
 
 
 def _user(name, **kwargs):
     return User.objects.create_user(username=name, password="testpass", **kwargs)
+
+
+def _slot(assignment, last_meeting_on):
+    """``(due, moved_from)`` of a stored schedule, by the shared maths."""
+    if not assignment.cadence:
+        return None, None
+    return next_due_slot(
+        assignment.cadence, assignment.cadence_day_of_week, assignment.cadence_nth_week,
+        assignment.effective_from, last_meeting_on,
+        blocked=global_holiday_dates(date(2026, 1, 1), date(2029, 12, 31)))
 
 
 class HbprAssignmentTestBase(TestCase):
@@ -134,27 +148,27 @@ class AssignmentModelTests(HbprAssignmentTestBase):
         )
         self.assertEqual(assignment.cadence_display, "Monthly (2nd Thursday)")
         # 1st meeting before any meeting occurred (in Oct 2026) -> Oct 8
-        self.assertEqual(assignment.next_due_on(last_meeting_on=None), date(2026, 10, 8))
+        self.assertEqual(_slot(assignment, None)[0], date(2026, 10, 8))
         # After meeting on Oct 8 -> Nov 2026 2nd Thursday is Nov 12
-        self.assertEqual(assignment.next_due_on(last_meeting_on=date(2026, 10, 8)), date(2026, 11, 12))
+        self.assertEqual(_slot(assignment, date(2026, 10, 8))[0], date(2026, 11, 12))
 
         # Check 1st Thursday:
         assignment.cadence_nth_week = 1
         self.assertEqual(assignment.cadence_display, "Monthly (1st Thursday)")
-        self.assertEqual(assignment.next_due_on(last_meeting_on=None), date(2026, 10, 1))
-        self.assertEqual(assignment.next_due_on(last_meeting_on=date(2026, 10, 1)), date(2026, 11, 5))
+        self.assertEqual(_slot(assignment, None)[0], date(2026, 10, 1))
+        self.assertEqual(_slot(assignment, date(2026, 10, 1))[0], date(2026, 11, 5))
 
         # Check 3rd Thursday:
         assignment.cadence_nth_week = 3
         self.assertEqual(assignment.cadence_display, "Monthly (3rd Thursday)")
-        self.assertEqual(assignment.next_due_on(last_meeting_on=None), date(2026, 10, 15))
-        self.assertEqual(assignment.next_due_on(last_meeting_on=date(2026, 10, 15)), date(2026, 11, 19))
+        self.assertEqual(_slot(assignment, None)[0], date(2026, 10, 15))
+        self.assertEqual(_slot(assignment, date(2026, 10, 15))[0], date(2026, 11, 19))
 
         # Check Last Thursday:
         assignment.cadence_nth_week = -1
         self.assertEqual(assignment.cadence_display, "Monthly (Last Thursday)")
-        self.assertEqual(assignment.next_due_on(last_meeting_on=None), date(2026, 10, 29))
-        self.assertEqual(assignment.next_due_on(last_meeting_on=date(2026, 10, 29)), date(2026, 11, 26))
+        self.assertEqual(_slot(assignment, None)[0], date(2026, 10, 29))
+        self.assertEqual(_slot(assignment, date(2026, 10, 29))[0], date(2026, 11, 26))
 
     def test_next_due_on_weekly_and_biweekly_with_weekday(self):
         # Effective from Monday Oct 5, 2026. Target is Thursday (weekday 3)
@@ -165,15 +179,15 @@ class AssignmentModelTests(HbprAssignmentTestBase):
         )
         self.assertEqual(assignment.cadence_display, "Weekly (Thursday)")
         # First meeting on or after Oct 5 is Thursday Oct 8
-        self.assertEqual(assignment.next_due_on(last_meeting_on=None), date(2026, 10, 8))
+        self.assertEqual(_slot(assignment, None)[0], date(2026, 10, 8))
         # After meeting on Oct 8, next is Oct 15
-        self.assertEqual(assignment.next_due_on(last_meeting_on=date(2026, 10, 8)), date(2026, 10, 15))
+        self.assertEqual(_slot(assignment, date(2026, 10, 8))[0], date(2026, 10, 15))
 
         # Biweekly on Thursday
         assignment.cadence = "biweekly"
         self.assertEqual(assignment.cadence_display, "Biweekly (Thursday)")
-        self.assertEqual(assignment.next_due_on(last_meeting_on=None), date(2026, 10, 8))
-        self.assertEqual(assignment.next_due_on(last_meeting_on=date(2026, 10, 8)), date(2026, 10, 22))
+        self.assertEqual(_slot(assignment, None)[0], date(2026, 10, 8))
+        self.assertEqual(_slot(assignment, date(2026, 10, 8))[0], date(2026, 10, 22))
 
 
 class AssignmentServiceTests(HbprAssignmentTestBase):
@@ -183,29 +197,22 @@ class AssignmentServiceTests(HbprAssignmentTestBase):
             cadence="biweekly", effective_from=date(2026, 10, 1),
             assigned_by=self.admin,
         )
-        self.assertEqual(assignment.cadence, "biweekly")
+        self.assertEqual(MeetingPlan.objects.get(leader=self.al_tl).cadence, "biweekly")
+        self.assertIsNone(assignment.cadence)
         self.assertEqual(assignment.assigned_by, self.admin)
         self.assertIsNone(assignment.effective_to)
 
-    def test_update_assignment_updates_cadence_and_schedule(self):
+    def test_update_assignment_moves_the_start_date_only(self):
         assignment = create_assignment(
             hbpr=self.hbpr, albanian_tl=self.al_tl,
             cadence="weekly", effective_from=date(2026, 10, 1),
             assigned_by=self.admin,
         )
         updated = update_assignment(
-            assignment=assignment,
-            cadence="monthly",
-            cadence_nth_week=3,
-            cadence_day_of_week=3,
-            effective_from=date(2026, 10, 5),
-            actor=self.admin,
+            assignment=assignment, effective_from=date(2026, 10, 5), actor=self.admin,
         )
-        self.assertEqual(updated.cadence, "monthly")
-        self.assertEqual(updated.cadence_nth_week, 3)
-        self.assertEqual(updated.cadence_day_of_week, 3)
         self.assertEqual(updated.effective_from, date(2026, 10, 5))
-        self.assertEqual(updated.cadence_display, "Monthly (3rd Thursday)")
+        self.assertEqual(MeetingPlan.objects.get(leader=self.al_tl).cadence, "weekly")
 
     def test_update_assignment_rejects_overlap_with_past_assignment(self):
         # 1st assignment: Sep 1 to Sep 30
@@ -364,69 +371,72 @@ class AssignmentServiceTests(HbprAssignmentTestBase):
         current = active_assignments_for_hbpr(self.hbpr)
         self.assertEqual({a.albanian_tl_id for a in current}, {self.al_tl2.id})
 
+    def _stored(self, **fields):
+        return HbprAlbanianTlAssignment.objects.create(**fields)
+
     def test_next_due_on_weekly(self):
-        assignment = create_assignment(
+        assignment = self._stored(
             hbpr=self.hbpr, albanian_tl=self.al_tl,
             cadence="weekly", effective_from=date(2026, 10, 1),
             assigned_by=self.admin,
         )
         self.assertEqual(
-            assignment.next_due_on(last_meeting_on=date(2026, 10, 6)),
+            _slot(assignment, date(2026, 10, 6))[0],
             date(2026, 10, 13),
         )
 
     def test_next_due_on_biweekly(self):
-        assignment = create_assignment(
+        assignment = self._stored(
             hbpr=self.hbpr, albanian_tl=self.al_tl,
             cadence="biweekly", effective_from=date(2026, 10, 1),
             assigned_by=self.admin,
         )
         self.assertEqual(
-            assignment.next_due_on(last_meeting_on=date(2026, 10, 6)),
+            _slot(assignment, date(2026, 10, 6))[0],
             date(2026, 10, 20),
         )
 
     def test_next_due_on_monthly_clamps_to_month_end(self):
-        assignment = create_assignment(
+        assignment = self._stored(
             hbpr=self.hbpr, albanian_tl=self.al_tl,
             cadence="monthly", effective_from=date(2026, 10, 1),
             assigned_by=self.admin,
         )
         self.assertEqual(
-            assignment.next_due_on(last_meeting_on=date(2026, 1, 31)),
+            _slot(assignment, date(2026, 1, 31))[0],
             date(2026, 2, 28),
         )
 
     def test_next_due_on_monthly_leap_year(self):
-        assignment = create_assignment(
+        assignment = self._stored(
             hbpr=self.hbpr, albanian_tl=self.al_tl,
             cadence="monthly", effective_from=date(2028, 1, 1),
             assigned_by=self.admin,
         )
         self.assertEqual(
-            assignment.next_due_on(last_meeting_on=date(2028, 1, 31)),
+            _slot(assignment, date(2028, 1, 31))[0],
             date(2028, 2, 29),
         )
 
     def test_next_due_on_monthly_dec_to_jan_rollover(self):
-        assignment = create_assignment(
+        assignment = self._stored(
             hbpr=self.hbpr, albanian_tl=self.al_tl,
             cadence="monthly", effective_from=date(2026, 1, 1),
             assigned_by=self.admin,
         )
         self.assertEqual(
-            assignment.next_due_on(last_meeting_on=date(2026, 12, 15)),
+            _slot(assignment, date(2026, 12, 15))[0],
             date(2027, 1, 15),
         )
 
     def test_next_due_on_falls_back_to_effective_from(self):
-        assignment = create_assignment(
+        assignment = self._stored(
             hbpr=self.hbpr, albanian_tl=self.al_tl,
             cadence="weekly", effective_from=date(2026, 10, 1),
             assigned_by=self.admin,
         )
         self.assertEqual(
-            assignment.next_due_on(last_meeting_on=None), date(2026, 10, 8)
+            _slot(assignment, None)[0], date(2026, 10, 8)
         )
 
 
@@ -711,7 +721,7 @@ class AssignmentApiTests(HbprAssignmentTestBase):
             albanian_tl=self.al_tl, effective_to__isnull=True
         )
         self.assertEqual(current.hbpr_id, self.hbpr2.id)
-        self.assertEqual(current.cadence, "monthly")
+        self.assertEqual(MeetingPlan.objects.get(leader=self.al_tl).cadence, "weekly")  # a squad plan wins
 
     def test_reassign_requires_new_hbpr(self):
         assignment = create_assignment(
@@ -737,19 +747,6 @@ class AssignmentApiTests(HbprAssignmentTestBase):
             {"new_hbpr": 999999, "cadence": "monthly", "effective_from": "2026-11-01"},
         )
         self.assertEqual(response.status_code, 400)
-
-    def test_reassign_requires_cadence(self):
-        assignment = create_assignment(
-            hbpr=self.hbpr, albanian_tl=self.al_tl,
-            cadence="weekly", effective_from=date(2026, 10, 1),
-            assigned_by=self.admin,
-        )
-        response = self.client.post(
-            self._detail_url(assignment.pk) + "reassign/",
-            {"new_hbpr": self.hbpr2.id, "effective_from": "2026-11-01"},
-        )
-        self.assertEqual(response.status_code, 400)
-        self.assertIn("cadence", str(response.data))
 
     def test_non_admin_cannot_reassign(self):
         assignment = create_assignment(
@@ -779,34 +776,21 @@ class AssignmentApiTests(HbprAssignmentTestBase):
         assignment.refresh_from_db()
         self.assertEqual(assignment.hbpr_id, self.hbpr.id)
 
-    def test_patch_can_change_cadence(self):
+
+
+    def test_patch_never_changes_the_schedule(self):
         assignment = create_assignment(
             hbpr=self.hbpr, albanian_tl=self.al_tl,
             cadence="weekly", effective_from=date(2026, 10, 1),
             assigned_by=self.admin,
         )
-        response = self.client.patch(
-            self._detail_url(assignment.pk), {"cadence": "biweekly"}, format="json"
-        )
-        self.assertEqual(response.status_code, 200, response.data)
-        assignment.refresh_from_db()
-        self.assertEqual(assignment.cadence, "biweekly")
-
-    def test_admin_patch_null_cadence_clears_schedule(self):
-        assignment = create_assignment(
-            hbpr=self.hbpr, albanian_tl=self.al_tl,
-            cadence="monthly", cadence_day_of_week=3, cadence_nth_week=2,
-            effective_from=date(2026, 10, 1), assigned_by=self.admin,
-        )
-        response = self.client.patch(
-            self._detail_url(assignment.pk), {"cadence": None}, format="json"
-        )
-        self.assertEqual(response.status_code, 200, response.data)
-        assignment.refresh_from_db()
-        self.assertIsNone(assignment.cadence)
-        self.assertIsNone(assignment.cadence_day_of_week)
-        self.assertIsNone(assignment.cadence_nth_week)
-        self.assertEqual(response.data["cadence_status"], "cadence_not_set")
+        for body in ({"cadence": "biweekly"}, {"cadence": None},
+                     {"cadence": "monthly", "cadence_nth_week": 2, "cadence_day_of_week": 3}):
+            with self.subTest(body=body):
+                response = self.client.patch(self._detail_url(assignment.pk), body, format="json")
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.data["cadence"], "weekly")
+                self.assertEqual(MeetingPlan.objects.get(leader=self.al_tl).cadence, "weekly")
 
     def test_patch_without_cadence_key_leaves_it_unchanged(self):
         assignment = create_assignment(
@@ -820,8 +804,7 @@ class AssignmentApiTests(HbprAssignmentTestBase):
             format="json",
         )
         self.assertEqual(response.status_code, 200, response.data)
-        assignment.refresh_from_db()
-        self.assertEqual(assignment.cadence, "weekly")
+        self.assertEqual(MeetingPlan.objects.get(leader=self.al_tl).cadence, "weekly")
 
     def test_non_admin_cannot_clear_cadence(self):
         assignment = create_assignment(
@@ -834,8 +817,7 @@ class AssignmentApiTests(HbprAssignmentTestBase):
             self._detail_url(assignment.pk), {"cadence": None}, format="json"
         )
         self.assertEqual(response.status_code, 403)
-        assignment.refresh_from_db()
-        self.assertEqual(assignment.cadence, "weekly")
+        self.assertEqual(MeetingPlan.objects.get(leader=self.al_tl).cadence, "weekly")
 
     def test_patch_can_change_effective_from(self):
         assignment = create_assignment(
@@ -852,28 +834,6 @@ class AssignmentApiTests(HbprAssignmentTestBase):
         assignment.refresh_from_db()
         self.assertEqual(assignment.effective_from, date(2026, 10, 5))
 
-    def test_patch_can_set_recurrence_pattern(self):
-        assignment = create_assignment(
-            hbpr=self.hbpr, albanian_tl=self.al_tl,
-            cadence="monthly", effective_from=date(2026, 10, 1),
-            assigned_by=self.admin,
-        )
-        response = self.client.patch(
-            self._detail_url(assignment.pk),
-            {
-                "cadence": "monthly",
-                "cadence_nth_week": 2,
-                "cadence_day_of_week": 3,
-            },
-            format="json",
-        )
-        self.assertEqual(response.status_code, 200, response.data)
-        assignment.refresh_from_db()
-        self.assertEqual(assignment.cadence_nth_week, 2)
-        self.assertEqual(assignment.cadence_day_of_week, 3)
-        self.assertEqual(assignment.cadence_display, "Monthly (2nd Thursday)")
-        # In Oct 2026, 2nd Thursday is Oct 8 (>= Oct 1)
-        self.assertEqual(assignment.next_due_on(last_meeting_on=None), date(2026, 10, 8))
 
     def test_patch_cannot_change_effective_to(self):
         assignment = create_assignment(
@@ -947,25 +907,25 @@ class CadenceHolidayPushTests(HbprAssignmentTestBase):
     def test_weekly_due_on_a_holiday_moves_one_week(self):
         a = self._assignment(cadence='weekly', cadence_day_of_week=2)  # Wednesday
         self._holiday(date(2026, 3, 11))
-        self.assertEqual(a.next_due_on(last_meeting_on=date(2026, 3, 4)), date(2026, 3, 18))
+        self.assertEqual(_slot(a, date(2026, 3, 4))[0], date(2026, 3, 18))
         self.assertEqual(
-            a.next_due_slot(last_meeting_on=date(2026, 3, 4)),
+            _slot(a, date(2026, 3, 4)),
             (date(2026, 3, 18), date(2026, 3, 11)))
 
     def test_biweekly_and_monthly_move_one_step_and_chain_over_holidays(self):
         b = self._assignment(cadence='biweekly', cadence_day_of_week=2)
         self._holiday(date(2026, 3, 18))
-        self.assertEqual(b.next_due_on(last_meeting_on=date(2026, 3, 4)), date(2026, 4, 1))
+        self.assertEqual(_slot(b, date(2026, 3, 4))[0], date(2026, 4, 1))
         m = HbprAlbanianTlAssignment.objects.create(
             hbpr=self.hbpr, albanian_tl=self.al_tl2, effective_from=date(2026, 1, 1),
             cadence='monthly')
         self._holiday(date(2026, 4, 10))
         self._holiday(date(2026, 5, 10))
-        self.assertEqual(m.next_due_on(last_meeting_on=date(2026, 3, 10)), date(2026, 6, 10))
+        self.assertEqual(_slot(m, date(2026, 3, 10))[0], date(2026, 6, 10))
 
     def test_non_holiday_due_date_is_unchanged(self):
         a = self._assignment(cadence='weekly', cadence_day_of_week=2)
-        self.assertEqual(a.next_due_slot(last_meeting_on=date(2026, 3, 4)), (date(2026, 3, 11), None))
+        self.assertEqual(_slot(a, date(2026, 3, 4)), (date(2026, 3, 11), None))
 
 
 class OptionalCadenceTests(HbprAssignmentTestBase):
@@ -1015,26 +975,13 @@ class OptionalCadenceTests(HbprAssignmentTestBase):
         )
         self.assertIsNone(row.cadence)
         self.assertEqual(row.cadence_display, "Not set")
-        self.assertIsNone(row.next_due_on(last_meeting_on=None))
-        self.assertEqual(row.next_due_slot(last_meeting_on=None), (None, None))
+        self.assertIsNone(_slot(row, None)[0])
+        self.assertEqual(_slot(row, None), (None, None))
 
-    def test_cadence_can_be_set_later_and_status_normalises(self):
-        row = create_assignment(
-            hbpr=self.hbpr, albanian_tl=self.al_tl, effective_from=date(2026, 10, 1)
-        )
-        row = update_assignment(assignment=row, cadence="weekly")
-        self.assertEqual(row.cadence, "weekly")
-        from apps.users.services.hbpr_assignments import cadence_status
-
-        self.assertEqual(
-            cadence_status(row, last_meeting_on=None, on_date=date(2026, 10, 7)), "not_started"
-        )
-
-    def test_existing_cadence_unchanged(self):
-        row = create_assignment(
+    def test_a_cadence_typed_on_create_goes_to_the_squad_plan(self):
+        create_assignment(
             hbpr=self.hbpr, albanian_tl=self.al_tl, cadence="biweekly",
             effective_from=date(2026, 10, 1),
         )
-        row.refresh_from_db()
-        self.assertEqual(row.cadence, "biweekly")
-        self.assertEqual(row.cadence_display, "Biweekly")
+        plan = MeetingPlan.objects.get(leader=self.al_tl)
+        self.assertEqual((plan.cadence, plan.effective_from), ("biweekly", date(2026, 10, 1)))

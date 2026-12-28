@@ -224,95 +224,42 @@ test.describe("HBPR-only user", () => {
 test.describe("Assigned Line Manager", () => {
   test.describe.configure({ timeout: 180_000 });
 
-  test("sees the HBPR partnership and can author evidence", async ({ page, request }) => {
+  test("sees the HBPR partnership, with the earlier cadence log closed to writing", async ({
+    page,
+    request,
+  }) => {
     const token = await fetchApiToken(E2E_CREDENTIALS.albanianTeamLeader);
 
     const partnership = await get(request, token, "/api/plugins/tl_scorecard/partnership/");
     expect(partnership.status).toBe(200);
     expect(partnership.body.assignment).not.toBeNull();
     expect(partnership.body.assignment.hbpr.name).toBe("E2E HBPR");
-    const assignmentId = partnership.body.assignment.id as number;
 
     await loginAsUser(page, E2E_CREDENTIALS.albanianTeamLeader);
     await page.goto("/tl-scorecard?tab=evidence");
     await settle(page);
-    await expect(page.getByRole("heading", { name: "HBPR partnership" })).toBeVisible();
-    await expect(page.getByText("E2E HBPR")).toBeVisible();
-    await expect(page.getByRole("button", { name: /log cadence meeting/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "HBPR and schedule" })).toBeVisible();
+    await expect(page.getByTestId("hbpr-hero-header").getByText("E2E HBPR")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start squad meeting" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /log cadence meeting/i })).toHaveCount(0);
 
-    // The authoring path the button opens, exercised through the API.
-    const created = await request.post(`${API}/api/plugins/tl_scorecard/hbpr-evidence/`, {
-      headers: { Authorization: `Bearer ${token}` },
-      data: {
-        assignment: assignmentId,
-        kind: "cadence_meeting",
-        occurred_on: new Date().toISOString().slice(0, 10),
-        shared_summary: "E2E cadence meeting",
-      },
-    });
-    expect(created.status()).toBe(201);
-    const createdRow = (await created.json()) as { id: number };
-
-    // The governance loop closes: the assigned HBPR reads what the Line Manager wrote.
-    const hbprToken = await fetchApiToken(E2E_CREDENTIALS.hbpr);
-    const hbprView = await get(
-      request,
-      hbprToken,
-      `/api/plugins/tl_scorecard/hbpr-evidence/?assignment=${assignmentId}`
-    );
-    expect(hbprView.status).toBe(200);
-    const evidenceRows = hbprView.body.results ?? hbprView.body;
-    expect(
-      evidenceRows.some((row: { id: number }) => row.id === createdRow.id),
-      "the assigned HBPR must see the evidence its Line Manager authored"
-    ).toBe(true);
-  });
-
-  test("cancels a cadence slot with a reason and moves the next date on", async ({
-    page,
-    request,
-  }) => {
-    const token = await fetchApiToken(E2E_CREDENTIALS.albanianTeamLeader);
-    const auth = { Authorization: `Bearer ${token}` };
-    const before = await get(request, token, "/api/plugins/tl_scorecard/partnership/");
-    const assignmentId = before.body.assignment.id as number;
-    const today = serverToday();
-
-    const noReason = await request.post(`${API}/api/plugins/tl_scorecard/hbpr-evidence/`, {
-      headers: auth,
-      data: {
-        assignment: assignmentId,
-        kind: "cadence_meeting",
-        occurred_on: today,
-        status: "cancelled",
-      },
-    });
-    expect(noReason.status(), "a cancelled slot needs a reason").toBe(400);
-
-    const reason = `E2E HBPR on leave ${Date.now()}`;
-    const cancelled = await request.post(`${API}/api/plugins/tl_scorecard/hbpr-evidence/`, {
-      headers: auth,
-      data: {
-        assignment: assignmentId,
-        kind: "cadence_meeting",
-        occurred_on: today,
-        status: "cancelled",
-        cancel_reason: reason,
-      },
-    });
-    expect(cancelled.status()).toBe(201);
-
-    const after = await get(request, token, "/api/plugins/tl_scorecard/partnership/");
-    expect(
-      after.body.assignment.next_due_on > today,
-      "the next slot moves past the cancelled one"
-    ).toBe(true);
-
-    await loginAsUser(page, E2E_CREDENTIALS.albanianTeamLeader);
-    await page.goto("/tl-scorecard?tab=evidence");
-    await settle(page);
-    await expect(page.getByText("Cancelled").first()).toBeVisible();
-    await expect(page.getByText(reason)).toBeVisible();
+    // The squad meeting replaced the hand-written log: nobody writes a new entry.
+    for (const who of [
+      E2E_CREDENTIALS.albanianTeamLeader,
+      E2E_CREDENTIALS.hbpr,
+      E2E_CREDENTIALS.admin,
+    ]) {
+      const refused = await request.post(`${API}/api/plugins/tl_scorecard/hbpr-evidence/`, {
+        headers: { Authorization: `Bearer ${await fetchApiToken(who)}` },
+        data: {
+          assignment: partnership.body.assignment.id,
+          kind: "cadence_meeting",
+          occurred_on: serverToday(),
+          shared_summary: "no new cadence entries",
+        },
+      });
+      expect([400, 403], who.username).toContain(refused.status());
+    }
   });
 
   test("an attended mid-year creates the partnership row without a manual log", async ({
@@ -400,6 +347,152 @@ test.describe("Assigned Line Manager", () => {
   });
 });
 
+const PROBE_PASSWORD = "Probe-pass-2026!x";
+
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+/** A fresh HBPR, Line Manager, direct report and pairing, so re-runs and other specs never clash. */
+async function probePairing(request: APIRequestContext) {
+  const auth = { Authorization: `Bearer ${await fetchApiToken(E2E_CREDENTIALS.admin)}` };
+  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const create = async (kind: string, extra: Record<string, unknown>) => {
+    const username = `gov${kind}_${suffix}`;
+    const response = await request.post(`${API}/api/users/users/create_user/`, {
+      headers: auth,
+      data: {
+        username,
+        email: `${username}@example.com`,
+        first_name: "Governance",
+        last_name: `${kind} ${suffix}`,
+        password: PROBE_PASSWORD,
+        ...extra,
+      },
+    });
+    expect(response.status(), `creating the probe ${kind}`).toBe(201);
+    const { id } = (await response.json()) as { id: number };
+    return { id, username, password: PROBE_PASSWORD };
+  };
+  const hbpr = await create("hbpr", { roles: ["employee", "hbpr"] });
+  const lm = await create("lm", { is_albanian_tl_role: true });
+  await create("report", { albanian_tl: lm.id });
+  const effectiveFrom = daysAgo(21);
+  const response = await request.post(`${API}/api/users/hbpr-assignments/`, {
+    headers: auth,
+    data: { hbpr: hbpr.id, albanian_tl: lm.id, effective_from: effectiveFrom },
+  });
+  expect(response.status()).toBe(201);
+  const { id } = (await response.json()) as { id: number };
+  return { hbpr, lm, assignmentId: id, effectiveFrom };
+}
+
+test.describe("Squad meeting as the partnership meeting", () => {
+  test.describe.configure({ mode: "serial", timeout: 180_000 });
+
+  let pairing: Awaited<ReturnType<typeof probePairing>>;
+  test.beforeAll(async ({ playwright }) => {
+    const request = await playwright.request.newContext();
+    pairing = await probePairing(request);
+    await request.dispose();
+  });
+
+  test("skips the due slots with a reason only the Line Manager reads", async ({
+    page,
+    request,
+  }) => {
+    const token = await fetchApiToken(pairing.lm);
+    const auth = { Authorization: `Bearer ${token}` };
+    const plans = `${API}/api/plugins/tl_scorecard/meeting-plans/`;
+
+    const scheduled = await request.post(`${API}/api/plugins/tl_scorecard/partnership/cadence/`, {
+      headers: auth,
+      data: { cadence: "weekly", cadence_day_of_week: null, cadence_nth_week: null },
+    });
+    expect(scheduled.status()).toBe(200);
+    const before = await get(request, token, "/api/plugins/tl_scorecard/partnership/");
+    expect(before.body.assignment.cadence_status).toBe("overdue");
+    const list = await get(request, token, "/api/plugins/tl_scorecard/meeting-plans/");
+    const plan = (list.body.results ?? list.body).find(
+      (row: { meeting_type: string }) => row.meeting_type === "team_meeting"
+    );
+
+    const noReason = await request.post(`${plans}${plan.id}/skip/`, {
+      headers: auth,
+      data: { all_due: true },
+    });
+    expect(noReason.status(), "a skipped slot needs a reason").toBe(400);
+
+    const reason = `E2E HBPR on leave ${Date.now()}`;
+    const skipped = await request.post(`${plans}${plan.id}/skip/`, {
+      headers: auth,
+      data: { all_due: true, reason },
+    });
+    expect(skipped.status()).toBe(200);
+    const after = await get(request, token, "/api/plugins/tl_scorecard/partnership/");
+    expect(
+      after.body.assignment.next_due_on > serverToday(),
+      "the next slot moves past the skipped ones"
+    ).toBe(true);
+    expect(after.body.assignment.last_meeting_on, "a skip is not a held meeting").toBeNull();
+
+    const own = await get(request, token, "/api/plugins/tl_scorecard/squad-meetings/");
+    const [latest] = own.body.results as { date: string }[];
+
+    // The HBPR learns the date of the skip and nothing else.
+    const theirs = await get(
+      request,
+      await fetchApiToken(pairing.hbpr),
+      `/api/plugins/tl_scorecard/squad-meetings/?leader=${pairing.lm.id}`
+    );
+    expect(theirs.status).toBe(200);
+    expect(theirs.body.results.map((row: { source: string }) => row.source)).toContain("skipped");
+    expect(JSON.stringify(theirs.body)).not.toContain(reason);
+
+    await loginAsUser(page, pairing.lm);
+    await page.goto(`/tl-scorecard?tab=evidence&year=${latest.date.slice(0, 4)}`);
+    await settle(page);
+    await expect(page.getByText("Skipped").first()).toBeVisible();
+    await expect(page.getByText(reason).first()).toBeVisible();
+  });
+
+  test("the HBPR reads the squad minutes only once they are shared", async ({ request }) => {
+    const auth = { Authorization: `Bearer ${await fetchApiToken(pairing.lm)}` };
+    const hbprToken = await fetchApiToken(pairing.hbpr);
+    const live = `${API}/api/plugins/tl_scorecard/live-meetings/`;
+    const history = async () => {
+      const response = await get(
+        request,
+        hbprToken,
+        `/api/plugins/tl_scorecard/squad-meetings/?leader=${pairing.lm.id}`
+      );
+      expect(response.status).toBe(200);
+      return JSON.stringify(response.body);
+    };
+
+    const meeting = await request.post(`${live}start/`, {
+      headers: auth,
+      data: { meeting_type: "team_meeting" },
+    });
+    expect(meeting.status()).toBe(201);
+    const { id, revision } = (await meeting.json()) as { id: number; revision: number };
+
+    const mark = `E2E squad minutes ${Date.now()}`;
+    const written = await request.patch(`${live}${id}/`, {
+      headers: auth,
+      data: { revision, sections: { priorities: [mark] } },
+    });
+    expect(written.status()).toBe(200);
+    expect(await history(), "a draft stays with its author").not.toContain(mark);
+
+    const shared = await request.post(`${live}${id}/share/`, {
+      headers: auth,
+      data: { revision: ((await written.json()) as { revision: number }).revision },
+    });
+    expect(shared.status()).toBe(200);
+    expect(await history()).toContain(mark);
+  });
+});
+
 test.describe("Admin", () => {
   test.describe.configure({ timeout: 180_000 });
 
@@ -429,23 +522,10 @@ test.describe("Admin", () => {
     const auth = { Authorization: `Bearer ${token}` };
     const base = `${API}/api/users/hbpr-assignments/`;
 
-    const list = await get(request, token, "/api/users/hbpr-assignments/?current=true");
-    expect(list.status).toBe(200);
-    const open = (list.body.results ?? list.body).find(
-      (row: { albanian_tl_detail?: { name: string } }) =>
-        row.albanian_tl_detail?.name === "E2E TeamLeaderB"
-    );
-    expect(open, "the seeded assignment must be current").toBeDefined();
-    // Each reassign moves the open range's start forward a day. Re-running
-    // without a reseed (`prepare_e2e_db`) eventually pushes it past today, which
-    // would drop the HBPR's scope and fail every later test — so stop here with
-    // an instruction instead of corrupting the fixture.
-    test.skip(
-      open.effective_from >= serverToday(),
-      "Seeded assignment is at/after today: run `python manage.py prepare_e2e_db` to reseed."
-    );
-    const hbprId = open.hbpr_detail?.id ?? open.hbpr;
-    const tlId = open.albanian_tl_detail?.id ?? open.albanian_tl;
+    const pairing = await probePairing(request);
+    const open = { id: pairing.assignmentId, effective_from: pairing.effectiveFrom };
+    const hbprId = pairing.hbpr.id;
+    const tlId = pairing.lm.id;
 
     // One open assignment per Line Manager: a second create is a structured 400.
     const duplicate = await request.post(base, {
@@ -460,8 +540,7 @@ test.describe("Admin", () => {
     expect(duplicate.status()).toBe(400);
 
     // Reassign closes the current range and creates its replacement in one
-    // transaction. Starting the replacement the day after the current
-    // assignment began keeps the pair current on every re-run.
+    // transaction.
     const nextStart = new Date(`${open.effective_from}T00:00:00Z`);
     nextStart.setUTCDate(nextStart.getUTCDate() + 1);
     const reassign = await request.post(`${base}${open.id}/reassign/`, {
@@ -559,7 +638,8 @@ test.describe("Employee one-on-ones stay private through every door", () => {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         assignment: open.id,
-        kind: "cadence_meeting",
+        kind: "epr_mid_year",
+        reporting_year: Number(serverToday().slice(0, 4)),
         occurred_on: serverToday(),
         shared_summary: "staff must not author this",
       },

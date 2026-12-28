@@ -27,7 +27,7 @@ describe("GroupedEvidenceList", () => {
     );
     const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(headings).toEqual([
-      expect.stringContaining("Cadence meetings"),
+      expect.stringContaining("Squad Meetings"),
       expect.stringContaining("Mid-year EPR"),
       expect.stringContaining("Year-end EPR"),
     ]);
@@ -46,7 +46,7 @@ describe("GroupedEvidenceList", () => {
         renderRow={renderRow}
       />
     );
-    const group = screen.getByRole("region", { name: /Cadence meetings/ });
+    const group = screen.getByRole("region", { name: /Squad Meetings/ });
     expect(
       within(group)
         .getAllByText(/row-/)

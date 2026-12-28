@@ -31,6 +31,7 @@ export const CADENCE_STATUS_TONE: Record<
   on_track: "success",
   due: "warning",
   overdue: "destructive",
+  paused: "neutral",
   not_started: "neutral",
   ended: "neutral",
   cadence_not_set: "warning",
@@ -68,7 +69,7 @@ export function nextMeetingSlot(
 }
 
 export const EVIDENCE_KIND_LABELS: Record<HbprEvidenceKind, string> = {
-  cadence_meeting: "Cadence meeting",
+  cadence_meeting: "Squad Meeting (earlier entry)",
   epr_mid_year: "EPR mid-year participation",
   epr_year_end: "EPR year-end participation",
 };
@@ -87,9 +88,12 @@ export const EVIDENCE_KIND_ORDER: readonly HbprEvidenceKind[] = [
   "epr_year_end",
 ];
 
+/** The kinds that are not a meeting. */
+export const EPR_KINDS = ["epr_mid_year", "epr_year_end"] as const;
+
 /** Plural section/filter names (the singular labels above name one row). */
 export const EVIDENCE_KIND_GROUP_LABELS: Record<HbprEvidenceKind, string> = {
-  cadence_meeting: "Cadence meetings",
+  cadence_meeting: "Squad Meetings",
   epr_mid_year: "Mid-year EPR",
   epr_year_end: "Year-end EPR",
 };
