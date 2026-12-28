@@ -181,6 +181,7 @@ export const reportService = {
     albanian_tl_ids?: string;
     workspace_ids?: string;
     team_ids?: string;
+    team_only?: boolean;
     status?: "approved" | "pending";
   }): Promise<Blob> {
     const { data } = await api.get<Blob>("/reports/export-ot-standby/", {

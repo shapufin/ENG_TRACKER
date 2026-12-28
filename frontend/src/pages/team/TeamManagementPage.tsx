@@ -29,8 +29,7 @@ import { useTeamColumns } from "./hooks/useTeamColumns";
 import { useTeamBulkActions } from "./hooks/useTeamBulkActions";
 import { TeamOverviewCard } from "./components/TeamOverviewCard";
 import { TeamFilterBar, type TeamGroupingMode } from "./components/TeamFilterBar";
-import { TeamExportDialog } from "./components/TeamExportDialog";
-import { TeamExportMenu } from "./components/TeamExportMenu";
+import { ReportExportMenu } from "@/components/reports/ReportExportMenu";
 import { TeamOvertimeBlockRows } from "./components/TeamOvertimeBlockRows";
 import { TeamGroupedTables, type MonthlyTableSection } from "./components/TeamGroupedTables";
 import { handleRejectConfirm } from "./teamManagementHelpers";
@@ -107,6 +106,9 @@ export const TEAM_LEAVE_RANGE_CARD = {
 };
 
 /** One Columns menu for the whole Team page; the v2 override is shared by every tab. */
+// The export is the HR report narrowed to the caller's own team (the backend enforces it).
+const TEAM_EXPORT_FILTERS = { team_only: true };
+
 const TEAM_COLUMNS_STORAGE_KEY = "team-overview-columns";
 
 const LEGACY_TABLE_VISIBILITY_KEYS = [
@@ -228,7 +230,6 @@ const TeamManagementPage: React.FC = () => {
   const [rejectReason, setRejectReason] = useState("");
   const [bulkRejectReason, setBulkRejectReason] = useState("");
   const [isGroupedMutating, setIsGroupedMutating] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() =>
     readStoredColumnOverride(TEAM_COLUMNS_STORAGE_KEY)
@@ -681,19 +682,6 @@ const TeamManagementPage: React.FC = () => {
           : displayLeaves,
     [activeTab, displayOvertime, displayStandby, displayLeaves]
   );
-  const activeFilteredRows = useMemo<TeamRow[]>(
-    () =>
-      activeTab === "overtime"
-        ? filteredOvertime
-        : activeTab === "standby"
-          ? filteredStandby
-          : filteredLeaves,
-    [activeTab, filteredOvertime, filteredStandby, filteredLeaves]
-  );
-  const activeSelectedRows = useMemo(
-    () => activeRows.filter((r) => rowSelection[r.id.toString()]),
-    [activeRows, rowSelection]
-  );
   const selectedPendingCount = useMemo(
     () => selectedPendingRecordIds(activeRows, rowSelection).length,
     [activeRows, rowSelection]
@@ -735,12 +723,12 @@ const TeamManagementPage: React.FC = () => {
           >
             Pending ({totalPendingCount})
           </Chip>
-          <TeamExportMenu
-            activeTab={activeTab}
-            filteredRows={activeFilteredRows}
-            selectedRows={activeSelectedRows}
-            onOpenReportDialog={() => setExportOpen(true)}
-            disabled={isSearchDebouncing}
+          <ReportExportMenu
+            start={dateFrom}
+            end={dateTo}
+            filters={TEAM_EXPORT_FILTERS}
+            editableDates
+            triggerSize="control-sm"
           />
         </div>
       }
@@ -846,14 +834,6 @@ const TeamManagementPage: React.FC = () => {
                 </TabsTrigger>
               </TabsList>
             }
-          />
-
-          <TeamExportDialog
-            open={exportOpen}
-            onOpenChange={setExportOpen}
-            initialStartDate={dateFrom}
-            initialEndDate={dateTo}
-            initialStatus={filterStatus === "pending" ? "pending" : "approved"}
           />
 
           <AnimatePresence>

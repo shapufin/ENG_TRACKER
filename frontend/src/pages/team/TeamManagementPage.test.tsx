@@ -490,7 +490,7 @@ describe("TeamManagementPage columns menu, empty state and footer", () => {
     expect(screen.getByText(/5\.0h total/)).toBeInTheDocument();
   });
 
-  it("clears stale selection and blocks filtered export while search is debouncing", async () => {
+  it("clears stale selection while search is debouncing", async () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
 
@@ -502,10 +502,8 @@ describe("TeamManagementPage columns menu, empty state and footer", () => {
     vi.useFakeTimers();
     try {
       const search = screen.getByLabelText(/search employee or description/i);
-      const exportButton = screen.getByRole("button", { name: /export/i });
       fireEvent.change(search, { target: { value: "bob" } });
 
-      expect(exportButton).toBeDisabled();
       expect(screen.getByText("Alice Smith")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
       const pendingSelectionControls = screen.getAllByRole("checkbox");
@@ -522,7 +520,6 @@ describe("TeamManagementPage columns menu, empty state and footer", () => {
       expect(screen.queryByText("Alice Smith")).not.toBeInTheDocument();
       expect(screen.getByText("Bob Jones")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
-      expect(exportButton).toBeEnabled();
     } finally {
       vi.useRealTimers();
     }
