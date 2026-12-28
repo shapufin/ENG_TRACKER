@@ -1,18 +1,25 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useHRReportManagement } from "@/hooks/useHRReportManagement";
-import { reportService } from "@/services/reportService";
+import { useHRReportManagement, type TeamLeaderOption } from "@/hooks/useHRReportManagement";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
-import { currentBusinessMonthKey, getMonthEndISO, toLocalISODate } from "@/lib/date-format-utils";
+import { currentBusinessMonthKey, getMonthEndISO } from "@/lib/date-format-utils";
 
-import { handleApiError } from "@/lib/error-handler";
 import { HRReportFilters } from "./components/HRReportFilters";
-import { HRReportActionBar, type HRExportType } from "./components/HRReportActionBar";
-import { downloadBlobResponse } from "@/lib/download";
-import { exportService } from "@/services/exportService";
+import { ReportExportMenu } from "@/components/reports/ReportExportMenu";
 import { HRReportResults } from "./components/HRReportResults";
 import { buildTrendData } from "./trendData";
+
+const idFilter = (value: string) => (value === "all" || value === "none" ? undefined : value);
+
+const leaderName = (id: string, leaders?: TeamLeaderOption[]) => {
+  if (id === "all") return "All";
+  if (id === "none") return "None (No Filter)";
+  return leaders?.find((leader) => String(leader.id) === id)?.full_name ?? id;
+};
+
+const optionName = (id: string, options?: { id: number; name: string }[]) =>
+  id === "all" ? "All" : (options?.find((option) => String(option.id) === id)?.name ?? id);
 
 export const HRReportsPage: React.FC = () => {
   // Business month (Europe/Tirane), never the browser's clock.
@@ -23,11 +30,6 @@ export const HRReportsPage: React.FC = () => {
   const [selectedTeam, setSelectedTeam] = useState<string>("all");
   const [selectedWorkspace, setSelectedWorkspace] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [exportDialogOpen, setExportDialogOpen] = useState(false);
-  const [exportType, setExportType] = useState<HRExportType>("ot-standby");
-  const [exportStatus, setExportStatus] = useState<"approved" | "pending">("approved");
-  const [exportLoading, setExportLoading] = useState(false);
-
   const {
     italianTLs,
     albanianTLs,
@@ -71,61 +73,6 @@ export const HRReportsPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // fallow-ignore-next-line complexity
-  const downloadDetailedExport = async (type: HRExportType, status: "approved" | "pending") => {
-    try {
-      setExportLoading(true);
-      const params = {
-        start_date: start,
-        end_date: end,
-        italian_tl_ids:
-          selectedItalianTL === "all" || selectedItalianTL === "none"
-            ? undefined
-            : selectedItalianTL,
-        albanian_tl_ids:
-          selectedAlbanianTL === "all" || selectedAlbanianTL === "none"
-            ? undefined
-            : selectedAlbanianTL,
-        workspace_ids: selectedWorkspace === "all" ? undefined : selectedWorkspace,
-        team_ids: selectedTeam === "all" ? undefined : selectedTeam,
-      };
-      if (type === "pdf") {
-        const { blob: pdf, filename } = await exportService.renderPdf("hr.report", params);
-        downloadBlobResponse(pdf, filename);
-        setExportDialogOpen(false);
-        return;
-      }
-      const blob =
-        type === "ot-standby"
-          ? await reportService.exportOTStandby({ ...params, status })
-          : type === "payroll"
-            ? await reportService.exportPayrollOTStandby({ ...params, status })
-            : await reportService.exportLeave(params);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      const date = toLocalISODate(new Date());
-      const typeLabel =
-        type === "ot-standby"
-          ? status === "pending"
-            ? "ot_standby_pending"
-            : "ot_standby"
-          : type === "payroll"
-            ? "ot_standby_payroll"
-            : "leave";
-      a.download = `${typeLabel}_export_${date}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-      setExportDialogOpen(false);
-    } catch (error) {
-      handleApiError(error);
-    } finally {
-      setExportLoading(false);
-    }
-  };
-
   const trendData = buildTrendData(trendReport);
 
   const isLoading = summaryLoading || detailedLoading;
@@ -136,25 +83,23 @@ export const HRReportsPage: React.FC = () => {
       subtitle="Strategic organizational insights and detailed personnel activity metrics."
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <HRReportActionBar
-            exportDialogOpen={exportDialogOpen}
-            onExportDialogOpenChange={setExportDialogOpen}
-            exportType={exportType}
-            onExportTypeChange={setExportType}
-            exportStatus={exportStatus}
-            onExportStatusChange={setExportStatus}
-            exportLoading={exportLoading}
-            onExport={() => downloadDetailedExport(exportType, exportStatus)}
+          <ReportExportMenu
             start={start}
             end={end}
-            selectedItalianTL={selectedItalianTL}
-            selectedAlbanianTL={selectedAlbanianTL}
-            selectedTeam={selectedTeam}
-            selectedWorkspace={selectedWorkspace}
-            teams={teams}
-            workspaces={workspaces}
-            italianTLs={italianTLs}
-            albanianTLs={albanianTLs}
+            filters={{
+              italian_tl_ids: idFilter(selectedItalianTL),
+              albanian_tl_ids: idFilter(selectedAlbanianTL),
+              workspace_ids: idFilter(selectedWorkspace),
+              team_ids: idFilter(selectedTeam),
+            }}
+            summary={
+              <>
+                <li>Manager: {leaderName(selectedItalianTL, italianTLs)}</li>
+                <li>Line Manager: {leaderName(selectedAlbanianTL, albanianTLs)}</li>
+                <li>Team: {optionName(selectedTeam, teams)}</li>
+                <li>Workspace: {optionName(selectedWorkspace, workspaces)}</li>
+              </>
+            }
           />
           <Button
             size="control"

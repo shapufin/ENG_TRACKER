@@ -9,21 +9,6 @@ const pdf = vi.hoisted(() => ({ renderPdf: vi.fn(), download: vi.fn(), handleApi
 vi.mock("@/services/exportService", () => ({ exportService: { renderPdf: pdf.renderPdf } }));
 vi.mock("@/lib/download", () => ({ downloadBlobResponse: pdf.download }));
 vi.mock("@/lib/error-handler", () => ({ handleApiError: pdf.handleApiError }));
-vi.mock("./components/HRReportActionBar", () => ({
-  HRReportActionBar: (props: {
-    exportDialogOpen: boolean;
-    onExportTypeChange: (type: string) => void;
-    onExportDialogOpenChange: (open: boolean) => void;
-    onExport: () => void;
-  }) => (
-    <div>
-      <button onClick={() => props.onExportTypeChange("pdf")}>pick pdf</button>
-      <button onClick={() => props.onExportDialogOpenChange(true)}>open dialog</button>
-      <button onClick={props.onExport}>run export</button>
-      <span data-testid="dialog-open">{String(props.exportDialogOpen)}</span>
-    </div>
-  ),
-}));
 vi.mock("@/hooks/useHRReportManagement", () => ({
   useHRReportManagement: (args: unknown) => useHRReportManagementMock(args),
 }));
@@ -130,14 +115,16 @@ describe("HRReportsPage", () => {
     expect(handleGenerate).toHaveBeenCalledTimes(2);
   });
 
-  const pickPdf = () => {
-    fireEvent.click(screen.getByRole("button", { name: "pick pdf" }));
-    fireEvent.click(screen.getByRole("button", { name: "run export" }));
-  };
-
   it("sends the page's filters to the PDF report and downloads the result", async () => {
     render(<HRReportsPage />);
-    pickPdf();
+    fireEvent.pointerDown(screen.getByRole("button", { name: /Export/ }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(screen.getByRole("menuitem", { name: /PDF report/ }));
+    await screen.findByRole("dialog");
+    expect(screen.getByText("Manager: All")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
 
     await waitFor(() => expect(pdf.download).toHaveBeenCalled());
     expect(pdf.renderPdf).toHaveBeenCalledWith("hr.report", {
@@ -149,17 +136,5 @@ describe("HRReportsPage", () => {
       team_ids: undefined,
     });
     expect(pdf.download).toHaveBeenCalledWith(expect.any(Blob), "hr-report.pdf");
-    expect(screen.getByTestId("dialog-open")).toHaveTextContent("false");
-  });
-
-  it("reports the error and downloads nothing when the PDF cannot be made", async () => {
-    const failure = new Error("PDF service is busy or unavailable, try again in a minute");
-    pdf.renderPdf.mockRejectedValue(failure);
-    render(<HRReportsPage />);
-    pickPdf();
-
-    await waitFor(() => expect(pdf.handleApiError).toHaveBeenCalled());
-    expect(pdf.handleApiError.mock.calls[0][0]).toBe(failure);
-    expect(pdf.download).not.toHaveBeenCalled();
   });
 });

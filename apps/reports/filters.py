@@ -204,7 +204,7 @@ class UnifiedReportFilter(filters.FilterSet):
         return as_date(self.data.get('start_date')), as_date(self.data.get('end_date'))
 
     def _apply_visibility_constraints(self, queryset):
-        return apply_visibility_constraints(queryset, self.user)
+        return apply_visibility_constraints(queryset, self.user, self.data.get('team_only') == 'true')
 
     def _apply_workspace_scope(self, queryset, workspace_user_ids):
         if not workspace_user_ids:

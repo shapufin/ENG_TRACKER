@@ -312,6 +312,7 @@ class DetailedReportView(HbprBlockedMixin, APIView):
             'albanian_tl_id': request.query_params.get('albanian_tl_id'),
             'team_ids': request.query_params.get('team_ids'),
             'workspace_ids': request.query_params.get('workspace_ids'),
+            'team_only': request.query_params.get('team_only'),
         }
 
     def _get_querysets(self, params, user):
@@ -1080,7 +1081,8 @@ class InsightsView(HbprBlockedMixin, APIView):
         balances_qs = LeaveBalance.objects.filter(
             year=year, leave_type='vacation', is_deleted=False, **workforce_filter('user__')
         )
-        balances = apply_visibility_constraints(balances_qs, request.user).aggregate(
+        team_only = request.query_params.get('team_only') == 'true'
+        balances = apply_visibility_constraints(balances_qs, request.user, team_only).aggregate(
             total=Sum('total_days'), used=Sum('used_days')
         )
         allocated = float(balances['total'] or 0)

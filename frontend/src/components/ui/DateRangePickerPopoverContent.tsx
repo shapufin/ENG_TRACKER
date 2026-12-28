@@ -134,6 +134,8 @@ export const DateRangePickerPopoverContent: React.FC<DateRangePickerPopoverConte
       <Popover.Content
         className={cn(
           "w-[calc(100vw-2rem)] max-w-sm p-3 sm:w-[min(500px,calc(100vw-2rem))] sm:max-w-none",
+          // A low trigger on a phone would push Apply off screen with no way to reach it.
+          "max-h-[var(--radix-popover-content-available-height)] overflow-y-auto",
           "bg-popover text-popover-foreground",
           "border-border rounded-md border shadow-lg",
           "z-[9999]"

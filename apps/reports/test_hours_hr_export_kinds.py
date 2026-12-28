@@ -271,3 +271,47 @@ class HrReportTests(HoursHrExportBase):
         _, payload = self.hr(self.tl)
         self.assertEqual(payload['summary'], client.get(
             '/api/reports/summary/', {**HR_JUNE, 'report_type': 'combined'}).json())
+
+
+class FilterLabelScopeTests(HoursHrExportBase):
+    """A filter label must not turn an id into a name the viewer cannot otherwise see."""
+
+    def labels(self, viewer, kind, **extra):
+        base = HR_JUNE if kind == 'hr.report' else {**JUNE, 'source': 'overtime'}
+        response, payload = self.render(viewer, kind, {**base, **extra})
+        self.assertEqual(response.status_code, 200, payload)
+        return {row['label']: row['value'] for row in payload['filters']}
+
+    def test_person_label_only_for_a_visible_person(self):
+        self.assertNotIn('Person', self.labels(self.ana, 'hours_log.report', user=self.bora.id))
+        self.assertEqual(self.labels(self.ana, 'hours_log.report', user=self.ana.id)['Person'], 'Ana Test')
+
+    def test_leader_labels_only_for_leaders_of_visible_rows(self):
+        other = _user('hh_other', ['italian_tl'], first_name='Hidden', last_name='Name')
+        team = Team.objects.create(name='Hidden Team')
+        for viewer in (self.ana, self.tl):
+            with self.subTest(viewer=viewer.username):
+                for key, value in (('italian_tl_ids', [other.id]), ('albanian_tl_ids', [other.id]),
+                                   ('team_ids', [team.id])):
+                    self.assertEqual(self.labels(viewer, 'hr.report', **{key: value}), {}, key)
+        self.assertEqual(self.labels(self.ana, 'hr.report', italian_tl_ids=[self.tl.id]), {'Manager': 'Mara Lead'})
+        self.assertEqual(self.labels(self.admin, 'hr.report', italian_tl_ids=[other.id]), {'Manager': 'Hidden Name'})
+
+
+class HrReportTeamOnlyTests(HoursHrExportBase):
+    """``team_only`` narrows a leader who also holds HR, in every section of the report."""
+
+    def test_team_only_report_covers_the_team_only(self):
+        lead = _user('hh_lmhr', ['albanian_tl', 'hr'], first_name='Lina', last_name='Manager')
+        self.ana.profile.albanian_tl = lead
+        self.ana.profile.save()
+        _, company = self.render(lead, 'hr.report', HR_JUNE)
+        response, team = self.render(lead, 'hr.report', {**HR_JUNE, 'team_only': True})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({row['employee'] for row in company['leave']['rows']}, {'Ana Test', 'Bora Test'})
+        self.assertEqual({row['employee'] for row in team['leave']['rows']}, {'Ana Test'})
+        self.assertEqual(team['summary']['overtime']['total_hours'], 3)
+        self.assertEqual(sum(row['total_hours'] for row in team['trend']['overtime']), 3)
+        self.assertEqual(team['summary']['standby']['total_hours'], 4)
+        self.assertEqual(team['insights']['standby_hours'], 4.0)
+        self.assertEqual(sum(row['total_hours'] for row in team['top_leaders']), 2 + 4)
