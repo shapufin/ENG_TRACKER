@@ -1,6 +1,7 @@
 # Next session (compact)
 
-> History, from 1 December 2026. The current state is `docs/handover/2026-12-25-state.md`.
+> History, from 1 December 2026. The current state is `docs/handover/2026-12-25-state.md`;
+> the report export work after it is in `docs/handover/2026-12-28-report-exports.md`.
 
 Full detail: `docs/handover/2026-11-29-team-overview-parity.md` and
 `docs/ui-parity-workflow.md`. The UI sweep is **committed locally** on

@@ -171,7 +171,6 @@ export default function HrReportPrint({ payload }: PrintBodyProps) {
         columns={[
           { id: "rank", label: "#", numeric: true, cell: (row) => row.rank, width: "8%" },
           { id: "name", label: "Manager", cell: (row) => row.name, width: "40%" },
-          { id: "team", label: "Team", cell: (row) => row.team_name || "—" },
           {
             id: "hours",
             label: "Approved hours",

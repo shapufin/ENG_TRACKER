@@ -519,7 +519,7 @@ class ExportExcelView(HbprBlockedMixin, APIView):
             ).distinct().select_related(
                 'profile', 'profile__italian_tl', 'profile__albanian_tl'
             ).prefetch_related(
-                'profile__teams', 'profile__team_memberships__team'
+                'profile__team_memberships__team'
             )
 
             logger.info(f"[Excel Export] Users queryset created - count: {users_qs.count()}")
@@ -527,77 +527,41 @@ class ExportExcelView(HbprBlockedMixin, APIView):
             wb = openpyxl.Workbook()
 
             if group_by_tl:
-                # Create sheets per Manager
-                # Filter out None values to avoid in_bulk error
-                ital_tl_ids = [id for id in users_qs.values_list('profile__italian_tl', flat=True).distinct() if id is not None]
-                tl_users_map = User.objects.in_bulk(ital_tl_ids) if ital_tl_ids else {}
-                
-                # Check if users without Manager exist
-                users_without_tl = users_qs.filter(profile__italian_tl__isnull=True)
-                
-                first = True
-                used_titles: set[str] = set()
-                
-                # Process users with Manager
-                for tl_id in ital_tl_ids:
-                    tl_user = tl_users_map.get(tl_id)
-                    tl_name = f"{tl_user.first_name} {tl_user.last_name}" if tl_user else "Unknown TL"
-                    title = safe_sheet_title(tl_name, used_titles)
+                # One sheet per Manager, grouped in memory: one query however many Managers there are.
+                by_manager = {}
+                for u in users_qs:
+                    by_manager.setdefault(u.profile.italian_tl_id, []).append(u)
+                unmanaged = by_manager.pop(None, [])
+                groups = [
+                    (f"{members[0].profile.italian_tl.first_name} {members[0].profile.italian_tl.last_name}", members)
+                    for members in by_manager.values()
+                ]
+                if unmanaged:
+                    groups.append(("No Manager", unmanaged))
 
-                    if first:
+                headers = ['User ID', 'Username', 'Full Name', 'Team', 'Line Manager']
+                headers.extend(['OT Total', 'OT Appr.', 'OT Ent.'])
+                headers.extend(['SB Total', 'SB Appr.', 'SB Ent.'])
+                headers.extend(['Leave Total', 'Leave Appr.', 'Leave Ent.'])
+                used_titles: set[str] = set()
+                for index, (group_name, members) in enumerate(groups):
+                    title = safe_sheet_title(group_name, used_titles)
+                    if index == 0:
                         ws = wb.active
                         ws.title = title
-                        first = False
                     else:
                         ws = wb.create_sheet(title=title)
-
-                    headers = ['User ID', 'Username', 'Full Name', 'Team', 'Line Manager']
-                    headers.extend(['OT Total', 'OT Appr.', 'OT Ent.'])
-                    headers.extend(['SB Total', 'SB Appr.', 'SB Ent.'])
-                    headers.extend(['Leave Total', 'Leave Appr.', 'Leave Ent.'])
                     ws.append(headers)
                     for cell in ws[1]:
                         cell.font = Font(bold=True)
 
-                    tl_users = users_qs.filter(profile__italian_tl=tl_id).prefetch_related('profile__teams', 'profile__team_memberships__team')
-                    for u in tl_users:
+                    for u in members:
                         alb_tl = u.profile.albanian_tl
                         alb_tl_name = f"{alb_tl.first_name} {alb_tl.last_name}" if alb_tl else ""
+                        team = u.profile.get_primary_team()
 
                         row = [u.id, u.username, f"{u.first_name} {u.last_name}".strip() or u.username,
-                               u.profile.get_primary_team().name if u.profile.get_primary_team() else '', alb_tl_name]
-
-                        ot = ot_total.get(u.id, {'total_hours': 0, 'entries': 0})
-                        row.extend([ot['total_hours'] or 0, ot_approved.get(u.id, 0) or 0, ot['entries']])
-                        sb = sb_total.get(u.id, {'total_hours': 0, 'entries': 0})
-                        row.extend([sb['total_hours'] or 0, sb_approved.get(u.id, 0) or 0, sb['entries']])
-                        leave = leave_total.get(u.id, {'total_days': 0, 'entries': 0})
-                        row.extend([leave['total_days'] or 0, leave_approved.get(u.id, 0) or 0, leave['entries']])
-                        ws.append(xlsx_safe_row(row))
-                
-                # Create sheet for users without Manager if any exist
-                if users_without_tl.exists():
-                    no_mgr_title = safe_sheet_title("No Manager", used_titles)
-                    if first:
-                        ws = wb.active
-                        ws.title = no_mgr_title
-                        first = False
-                    else:
-                        ws = wb.create_sheet(title=no_mgr_title)
-                    headers = ['User ID', 'Username', 'Full Name', 'Team', 'Line Manager']
-                    headers.extend(['OT Total', 'OT Appr.', 'OT Ent.'])
-                    headers.extend(['SB Total', 'SB Appr.', 'SB Ent.'])
-                    headers.extend(['Leave Total', 'Leave Appr.', 'Leave Ent.'])
-                    ws.append(headers)
-                    for cell in ws[1]:
-                        cell.font = Font(bold=True)
-
-                    for u in users_without_tl.prefetch_related('profile__teams', 'profile__team_memberships__team'):
-                        alb_tl = u.profile.albanian_tl
-                        alb_tl_name = f"{alb_tl.first_name} {alb_tl.last_name}" if alb_tl else ""
-
-                        row = [u.id, u.username, f"{u.first_name} {u.last_name}".strip() or u.username,
-                               u.profile.get_primary_team().name if u.profile.get_primary_team() else '', alb_tl_name]
+                               team.name if team else '', alb_tl_name]
 
                         ot = ot_total.get(u.id, {'total_hours': 0, 'entries': 0})
                         row.extend([ot['total_hours'] or 0, ot_approved.get(u.id, 0) or 0, ot['entries']])
