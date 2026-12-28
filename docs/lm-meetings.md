@@ -129,7 +129,9 @@ Tests: `TS/test_pairing_changes.py`, `TS/test_squad_review_fixes.py`.
   ended one against its stored cadence. Minutes text appears only for a viewer who may read that meeting.
 - **Closed years:** every schedule (1-on-1, squad, Manager) moves past a closed year to its first slot in an open one.
   Nothing in a closed year is due, and no skip is recorded there (owner ruling 2026-12-28).
-- The Line Manager can remove the squad schedule, with or without an HBPR (owner ruling 2026-12-28).
+- The Line Manager can remove the squad schedule, with or without an HBPR (owner ruling 2026-12-28). Removing it
+  also clears the stored cadence of their unfinished assignments, so `sync_squad_schedules` does not bring it back.
+  Ended assignments keep theirs.
 - Slots move past public holidays; 1-on-1, squad and Manager slots also past approved leave.
 - Reminders are hourly jobs in `TS/plugin.py` (`get_scheduled_jobs`); each re-checks the current leader link.
 - Full KPI rules: `docs/line-manager-kpi-measurement.md` and `docs/workflow-invariants.md` items 84, 86 and 91.

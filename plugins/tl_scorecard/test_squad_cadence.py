@@ -355,3 +355,22 @@ class SquadStartGuestTests(_Base):
         self.assertIn(response.status_code, (200, 201), response.data)
         rows = {r['user']: (r['role'], r['attended']) for r in response.data['attendees']}
         self.assertEqual(rows[self.hbpr.id], ('hrbp', None))
+
+
+class RemovedScheduleTests(_Base):
+    def test_sync_does_not_bring_back_a_removed_schedule(self):
+        ended = self._assignment(
+            effective_from=date(2026, 6, 1), effective_to=date(2026, 11, 30), cadence='monthly')
+        current = self._assignment(cadence='weekly', cadence_day_of_week=0)
+        plan = self._plan(cadence_day_of_week=0)
+        client = APIClient()
+        client.force_authenticate(self.lm)
+
+        self.assertEqual(client.delete(f'{PLANS_URL}{plan.id}/').status_code, 204)
+
+        self.assertEqual(add_missing_squad_plans(django_apps), [])
+        self.assertFalse(MeetingPlan.objects.exists())
+        current.refresh_from_db()
+        ended.refresh_from_db()
+        self.assertEqual((current.cadence, current.cadence_day_of_week, current.cadence_nth_week), (None, None, None))
+        self.assertEqual(ended.cadence, 'monthly')  # history, read by its year-end pack

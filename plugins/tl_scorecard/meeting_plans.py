@@ -63,9 +63,13 @@ def check_manager(leader, counterparty) -> None:
 
 def keep_closing_schedule(leader) -> None:
     """An assignment with an end date still to come follows the squad plan until then: the
-    year-end pack reads the stored copy afterwards. Without a plan it holds no schedule."""
+    year-end pack reads the stored copy afterwards. Without a plan, no unfinished assignment
+    keeps a schedule, so ``sync_squad_schedules`` cannot bring a removed one back."""
     plan = MeetingPlan.objects.filter(leader=leader, meeting_type='team_meeting').first()
-    leader.hbpr_assignments.filter(unfinished_q(), effective_to__isnull=False).update(**{
+    assignments = leader.hbpr_assignments.filter(unfinished_q())
+    if plan:
+        assignments = assignments.filter(effective_to__isnull=False)
+    assignments.update(**{
         field: getattr(plan, field, None)
         for field in ('cadence', 'cadence_day_of_week', 'cadence_nth_week')
     })
