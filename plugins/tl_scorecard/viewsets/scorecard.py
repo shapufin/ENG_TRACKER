@@ -32,6 +32,7 @@ from ..serializers import (
     TeamMemberSummarySerializer,
 )
 from ..team_members import team_member_summaries
+from ..viewsets_meeting_plans import expected_due_on
 from ..services import (
     build_scorecard,
     epr_metrics,
@@ -314,7 +315,9 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
 
     @action(detail=False, methods=['post'], url_path='one-on-one-plans/skip')
     def one_on_one_skip(self, request):
-        """Skip the 1-on-1 that is due now, with a reason. Not a held meeting."""
+        """Skip the 1-on-1 that is due now, with a reason. Not a held meeting.
+
+        ``due_on`` is the date the caller saw: 409 when another slot is due by now."""
         from .. import one_on_one
 
         leader = self._own_team_leader(request)
@@ -322,15 +325,20 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
         employee = User.objects.filter(id=employee_id).first() if isinstance(employee_id, int) else None
         if employee is None:
             raise ValidationError({'employee': 'Unknown employee.'})
+        expected = expected_due_on(request.data)
         try:
             if request.data.get('all_due') is True:
                 skips = one_on_one.skip_all_due(
                     leader, employee, reason=request.data.get('reason'), recorded_by=request.user,
+                    expected=expected,
                 )
             else:
                 skips = [one_on_one.skip_slot(
                     leader, employee, reason=request.data.get('reason'), recorded_by=request.user,
+                    expected=expected,
                 )]
+        except one_on_one.StaleSlot as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
         except DjangoValidationError as exc:
             return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
         return Response(

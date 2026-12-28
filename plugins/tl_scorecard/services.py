@@ -571,8 +571,10 @@ def build_year_end_pack(assignment, year: int, evidence_qs, viewer) -> dict:
         .select_related('recorded_by')
         .order_by('occurred_on', 'id')
     )
+    window_start = max(assignment.effective_from, date(year, 1, 1))
+    last_day = min(assignment.effective_to or date.max, date(year, 12, 31))
     cadence_rows = [r for r in rows if r.kind == 'cadence_meeting'
-                    and r.occurred_on.year == year]
+                    and window_start <= r.occurred_on <= last_day]
     meetings = [r for r in cadence_rows if r.status == 'held']
     cancelled = [r for r in cadence_rows if r.status == 'cancelled']
     epr_mid = next(
@@ -580,8 +582,6 @@ def build_year_end_pack(assignment, year: int, evidence_qs, viewer) -> dict:
     epr_end = next(
         (r for r in rows if r.kind == 'epr_year_end' and r.reporting_year == year), None)
 
-    window_start = max(assignment.effective_from, date(year, 1, 1))
-    last_day = min(assignment.effective_to or date.max, date(year, 12, 31))
     shared, skipped = pack_entries(assignment.albanian_tl_id, viewer, [(window_start, last_day)])
     # The app clock (business_today(), same as hbpr_assignments.today()),
     # not the host's local date — the two can differ across midnight.

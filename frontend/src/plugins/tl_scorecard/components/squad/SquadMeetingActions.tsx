@@ -9,7 +9,7 @@ import { refreshScorecard } from "../../hooks/refreshScorecard";
 import { useMeetingPlans } from "../../hooks/useMeetingPlans";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import { StartMeetingDialog } from "../meetings/StartMeetingDialog";
-import { errorMessage } from "../records/errorMessage";
+import { errorMessage, isStale } from "../records/errorMessage";
 import { SkipOneOnOneDialog } from "../team/SkipOneOnOneDialog";
 
 /** Start a squad meeting, enter a past one, or skip the slot that is due. */
@@ -22,13 +22,18 @@ export const SquadMeetingActions: React.FC<{ canPlan: boolean }> = ({ canPlan })
   const plan = plans.data?.find((row) => row.meeting_type === "team_meeting");
   const due = plan?.status === "due" || plan?.status === "overdue" ? plan : null;
   const skip = useMutation({
-    mutationFn: ({ id, reason, allDue }: { id: number; reason: string; allDue: boolean }) =>
-      tlScorecardService.skipMeetingPlan(id, reason, allDue),
+    mutationFn: (data: { id: number; reason: string; allDue: boolean; dueOn: string }) =>
+      tlScorecardService.skipMeetingPlan(data.id, data.reason, data.allDue, data.dueOn),
     onSuccess: () => {
       toast.success("Skipped");
       refreshScorecard(client, "records", "meeting-plans", "partnership", "scorecard");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => {
+      toast.error(errorMessage(error));
+      if (!isStale(error)) return;
+      setSkipping(false);
+      refreshScorecard(client, "records", "meeting-plans", "partnership", "scorecard");
+    },
     meta: { silentError: true },
   });
   const open = (event: React.MouseEvent<HTMLButtonElement>, action: () => void) => {
@@ -88,7 +93,7 @@ export const SquadMeetingActions: React.FC<{ canPlan: boolean }> = ({ canPlan })
           reasonPlaceholder="Why this meeting will not happen..."
           allDueLabel="Skip every overdue one"
           onSkip={async (reason, allDue) => {
-            await skip.mutateAsync({ id: due.id, reason, allDue });
+            await skip.mutateAsync({ id: due.id, reason, allDue, dueOn: due.next_due_on! });
           }}
         />
       )}

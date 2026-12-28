@@ -104,6 +104,7 @@ export function PmTeamLeaveTimeline({
   showLegend = true,
   showBalance = true,
   renderPerson,
+  compact = false,
 }: {
   rows: PmWorkspaceLeaveRow[];
   from: string;
@@ -122,6 +123,8 @@ export function PmTeamLeaveTimeline({
   showBalance?: boolean;
   /** The page's own link or drawer for a person; replaces the built-in ones. */
   renderPerson?: (row: PmWorkspaceLeaveRow) => ReactNode;
+  /** A list instead of the day grid, for ranges too long to draw. Phones always get the list. */
+  compact?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -209,7 +212,7 @@ export function PmTeamLeaveTimeline({
   };
   const balanceText = (balance: PmLeaveBalance | null) =>
     balance ? `${balance.used}/${balance.allowance + balance.carry_over}` : "—";
-  if (isMobile) {
+  if (isMobile || compact) {
     return (
       <ul aria-label={label} className="divide-border/60 min-w-0 divide-y">
         {sortedPeople.map((person) => {

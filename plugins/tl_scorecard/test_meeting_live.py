@@ -263,7 +263,8 @@ class MinutesTests(MeetingReadersBase):
     def test_content_of_a_squad_meeting(self):
         minutes = build_minutes(self._squad())
         self.assertEqual(minutes['attendance'], [
-            {'name': 'mv_employee', 'role': 'member', 'attended': False, 'absence_reason': 'leave'}])
+            {'user': self.employee.id, 'name': 'mv_employee', 'role': 'member', 'attended': False,
+             'absence_reason': 'leave'}])
         self.assertNotIn('Hidden topic', str(minutes))
         text = as_text(minutes)
         self.assertEqual(minutes['detail']['topic_title'], 'Ana: Restore drill')

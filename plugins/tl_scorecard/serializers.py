@@ -1,10 +1,12 @@
 import re
 from django.db.models import Q
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from core.mixins.permissions import is_staff_user
 
+from .meeting_minutes import own_audience, shared_text
 from .names import display_name
 from .scope import scoreable_member_ids
 from . import squad_cadence
@@ -169,15 +171,52 @@ class MeetingAttendeeSerializer(serializers.ModelSerializer):
         return display_name(obj.user)
 
 
+def _reads_published(meeting, viewer) -> bool:
+    return bool(meeting.template_version) and (viewer is None or viewer.id != meeting.organizer_id)
+
+
+def load_published(meetings, viewer) -> None:
+    """One query for the shared copies ``viewer`` reads, where a list left that column in the database."""
+    rows = [m for m in meetings
+            if (_reads_published(m, viewer) or (m.template_version and m.shared_summary))
+            and 'published_minutes' in m.get_deferred_fields()]
+    if rows:
+        copies = dict(Meeting.objects.filter(pk__in=[m.pk for m in rows]).values_list('pk', 'published_minutes'))
+        for meeting in rows:
+            meeting.published_minutes = copies.get(meeting.pk)
+
+
+def attendance_rows(meeting, viewer) -> list:
+    """The attendees as ``viewer`` may read them. A template meeting is live only for its
+    organizer; anyone else gets the list as last shared, and nothing before the first share."""
+    if not _reads_published(meeting, viewer):
+        return MeetingAttendeeSerializer(meeting.attendees.all(), many=True).data
+    return [
+        {
+            'id': position, 'meeting': meeting.pk, 'user': row.get('user'), 'user_name': row['name'],
+            'role': row['role'], 'attended': row['attended'], 'absence_reason': row['absence_reason'],
+        }
+        for position, row in enumerate((meeting.published_minutes or {}).get('attendance', []), start=1)
+    ]
+
+
+class _MeetingListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        meetings = list(data)
+        load_published(meetings, _viewer(self))
+        return super().to_representation(meetings)
+
+
 class MeetingSerializer(serializers.ModelSerializer):
     organizer_name = serializers.SerializerMethodField()
     counterparty_name = serializers.SerializerMethodField()
     recorded_by_name = serializers.SerializerMethodField()
     team_name = serializers.CharField(source='team.name', read_only=True, default=None)
-    attendees = MeetingAttendeeSerializer(many=True, read_only=True)
+    attendees = serializers.SerializerMethodField()
 
     class Meta:
         model = Meeting
+        list_serializer_class = _MeetingListSerializer
         fields = [
             'id', 'meeting_type', 'organizer', 'organizer_name', 'counterparty', 'counterparty_name',
             'team', 'team_name', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
@@ -225,7 +264,13 @@ class MeetingSerializer(serializers.ModelSerializer):
         # Blanked, not removed, because the CSV download takes its columns from the first row.
         if not (_is_staff(viewer) or (viewer is not None and viewer.id == instance.organizer_id)):
             data['notes'] = data['reference_url'] = data['pm_note'] = ''
+        if instance.template_version:
+            data['shared_summary'] = shared_text(instance, instance.shared_summary, own_audience(instance))
         return data
+
+    @extend_schema_field(MeetingAttendeeSerializer(many=True))
+    def get_attendees(self, obj):
+        return attendance_rows(obj, _viewer(self))
 
     def get_organizer_name(self, obj):
         return display_name(obj.organizer)

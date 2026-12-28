@@ -13,7 +13,7 @@ import type { TeamMemberSummary } from "../../types/tlScorecard";
 import { LogMeetingDialog } from "../LogMeetingDialog";
 import { StartMeetingDialog } from "../meetings/StartMeetingDialog";
 import { meetingPlanLogDate } from "./meetingPlanMeta";
-import { errorMessage } from "../records/errorMessage";
+import { errorMessage, isStale } from "../records/errorMessage";
 import { OneOnOnePlanDialog } from "./OneOnOnePlanDialog";
 import { SkipOneOnOneDialog } from "./SkipOneOnOneDialog";
 import { TeamMemberDetailPanel } from "./TeamMemberDetailPanel";
@@ -47,14 +47,19 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canHold }) => {
   const notifyError = (error: unknown) => toast.error(errorMessage(error));
   const { save: scheduleMutation, remove: clearMutation } = useOneOnOneSchedule();
   const skipMutation = useMutation({
-    mutationFn: (data: { employee: number; reason: string; all_due?: boolean }) =>
+    mutationFn: (data: Parameters<typeof tlScorecardService.skipOneOnOne>[0]) =>
       tlScorecardService.skipOneOnOne(data),
     onSuccess: (response) => {
       const skipped = (response?.data as { skipped?: number } | undefined)?.skipped ?? 1;
       toast.success(skipped > 1 ? `${skipped} 1-on-1s skipped` : "1-on-1 skipped");
       refreshScorecard(queryClient, "team-members", "scorecard");
     },
-    onError: notifyError,
+    onError: (error) => {
+      notifyError(error);
+      if (!isStale(error)) return;
+      setSkipFor(null);
+      refreshScorecard(queryClient, "team-members");
+    },
   });
   const logMutation = useMutation({
     mutationFn: tlScorecardService.createMeeting,
@@ -160,6 +165,7 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canHold }) => {
             await skipMutation.mutateAsync({
               employee: skipFor.id,
               reason,
+              due_on: skipFor.meetings.plan!.next_due_on,
               ...(allDue ? { all_due: true } : {}),
             });
           }}

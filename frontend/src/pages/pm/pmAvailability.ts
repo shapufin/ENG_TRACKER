@@ -29,7 +29,7 @@ export interface AvailabilityGroup {
 }
 
 const UNASSIGNED = "Unassigned";
-/** A longer timeline is unreadable and slow to draw. */
+/** A longer timeline is unreadable and slow to draw, so a longer range is a list. */
 export const TIMELINE_MAX_DAYS = 92;
 export const clientsOf = (clients: string[]) => (clients.length > 0 ? clients : [UNASSIGNED]);
 export const countPeople = (rows: PmWorkspaceLeaveRow[]) =>

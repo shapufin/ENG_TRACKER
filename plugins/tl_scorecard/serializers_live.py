@@ -135,7 +135,10 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         if not obj.published_minutes:
             return False
         published = without_retired(obj.published_minutes)
-        return {**build_minutes(obj), 'revision': None} != {**published, 'revision': None}
+        live = without_retired(build_minutes(obj))
+        if 'frequency' not in published:  # not kept by an older copy
+            del live['frequency']
+        return {**live, 'revision': None} != {**published, 'revision': None}
 
 
 class KnownFieldsSerializer(serializers.Serializer):

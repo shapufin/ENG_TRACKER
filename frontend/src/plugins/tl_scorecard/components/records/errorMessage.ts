@@ -19,3 +19,7 @@ export const errorMessage = (
   }
   return fallback;
 };
+
+/** 409: what was on screen has moved on, so read it again instead of sending it once more. */
+export const isStale = (error: unknown) =>
+  (error as { response?: { status?: number } } | null)?.response?.status === 409;

@@ -273,6 +273,48 @@ class MeetingReadersPinTests(MeetingReadersBase):
         self._assert_pm_doors(self.PM)
 
 
+class RetiredFieldTextTests(MeetingReadersBase):
+    """A copy shared before the call count was retired still has it in its stored texts."""
+
+    RETIRED = 'Approximate number of calls: 7'
+    TYPED = 'Approximate number of calls: 3, typed by the Line Manager'
+
+    def test_pre_upgrade_call_count_absent_from_text_search_and_export(self):
+        published = {
+            'version': 1, 'meeting_type': 'one_on_one', 'date': DATES['one_on_one'], 'header': {},
+            'detail': {'call_count': 7, 'pulse_workload': 4}, 'attendance': [],
+            'sections': [{'key': 'workload', 'heading': 'Workload', 'bullets': [self.TYPED]}],
+            'action_items': [], 'revision': 1,
+        }
+        text = f'Summary\n{self.RETIRED}\n\nWorkload\n- {self.TYPED}'
+        meeting = Meeting.objects.create(
+            meeting_type='one_on_one', organizer=self.lm, counterparty=self.employee,
+            occurred_on=DATES['one_on_one'], template_version=1, shared_at=timezone.now(),
+            summary_open_to_participants=True, published_minutes=published,
+            shared_summary=text, partner_summary=text)
+        MeetingShare.objects.create(meeting=meeting, reader=self.pm, shared_by=self.lm, role='project_manager')
+
+        export = self._get(self.pm, f'{API}pm/records/export/')
+        texts = {
+            'list': self._get(self.lm, MEETINGS).data,
+            'detail': self._get(self.lm, f'{MEETINGS}{meeting.pk}/').data,
+            'csv': self._get(self.lm, MEETINGS, file_format='csv').content.decode('utf-8-sig'),
+            'author': self._get(self.lm, f'{API}live-meetings/{meeting.pk}/minutes/').data,
+            'my_records': self._get(self.employee, f'{API}my-records/').data,
+            'pm_list': self._get(self.pm, f'{API}pm/records/').data,
+            'pm_search': self._get(self.pm, f'{API}pm/records/', search='typed by').data,
+            'pm_detail': self._get(self.pm, f'{API}pm/records/meeting/{meeting.pk}/').data,
+            'pm_export': list(load_workbook(io.BytesIO(export.content)).active.iter_rows(values_only=True)),
+        }
+        for door, body in texts.items():
+            self.assertIn(self.TYPED, str(body), door)
+            self.assertNotIn(self.RETIRED, str(body), door)
+        found = self._get(self.pm, f'{API}pm/records/', search='number of calls: 7')
+        self.assertEqual(found.data['count'], 0)
+        meeting.refresh_from_db()
+        self.assertEqual((meeting.shared_summary, meeting.partner_summary), (text, text))
+
+
 class MeetingShareTests(MeetingReadersBase):
     def _share(self, meeting, reader, role='project_manager', **extra):
         return MeetingShare.objects.create(meeting=meeting, reader=reader, shared_by=self.lm, role=role, **extra)

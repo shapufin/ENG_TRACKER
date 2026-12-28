@@ -23,7 +23,7 @@ import type {
   TeamMemberSummary,
 } from "../../types/tlScorecard";
 import { avatarSeed } from "../avatarSeed";
-import { errorMessage } from "../records/errorMessage";
+import { errorMessage, isStale } from "../records/errorMessage";
 import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { ONE_ON_ONE_STATUS_LABEL, ONE_ON_ONE_STATUS_TONE } from "../team/oneOnOneMeta";
 import { SkipOneOnOneDialog } from "../team/SkipOneOnOneDialog";
@@ -113,11 +113,12 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
       allDue: boolean;
     }) => {
       if (slot.plan !== undefined)
-        await tlScorecardService.skipMeetingPlan(slot.plan, reason, allDue);
+        await tlScorecardService.skipMeetingPlan(slot.plan, reason, allDue, slot.dueOn);
       else
         await tlScorecardService.skipOneOnOne({
           employee: slot.target,
           reason,
+          due_on: slot.dueOn,
           ...(allDue ? { all_due: true } : {}),
         });
     },
@@ -125,7 +126,12 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
       toast.success("Skipped");
       refreshScorecard(client, "team-members", "meeting-plans", "scorecard");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => {
+      toast.error(errorMessage(error));
+      if (!isStale(error)) return;
+      setSkipping(null);
+      refreshScorecard(client, "team-members", "meeting-plans");
+    },
     meta: { silentError: true },
   });
   const slots = dueSlots(members, plans);

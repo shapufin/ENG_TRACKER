@@ -274,8 +274,33 @@ describe("SquadMeetingTab", () => {
     fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "Outage" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Skip meeting" }));
     await waitFor(() =>
-      expect(tlScorecardService.skipMeetingPlan).toHaveBeenCalledWith(8, "Outage", false)
+      expect(tlScorecardService.skipMeetingPlan).toHaveBeenCalledWith(
+        8,
+        "Outage",
+        false,
+        "2026-12-14"
+      )
     );
+  });
+
+  it("closes the skip dialog and reads the schedule again when the slot is no longer due", async () => {
+    vi.mocked(tlScorecardService.skipMeetingPlan).mockRejectedValue({ response: { status: 409 } });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Skip with a reason" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "Outage" } });
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    const reads = vi.mocked(tlScorecardService.listMeetingPlans).mock.calls.length;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Skip meeting" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(vi.mocked(tlScorecardService.listMeetingPlans).mock.calls.length).toBeGreaterThan(
+        reads
+      )
+    );
+    // The schedule card above reads the pairing, so it moves with the plan.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tl-scorecard", "partnership"] });
+    invalidate.mockRestore();
   });
 
   it("keeps EPR participation apart, and logs only EPR kinds", async () => {

@@ -2,16 +2,16 @@
 and skipped slots. Each source keeps the readers it already had."""
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
-from rest_framework import serializers, viewsets
+from rest_framework import viewsets
 from rest_framework.exceptions import ValidationError
 
 from core.mixins.permissions import PluginPermissionMixin
 from core.pagination import StandardResultsPagination
 
 from .names import display_name
-from .serializers import MeetingAttendeeSerializer
+from .serializers import attendance_rows, load_published
 from .squad_records import squad_meetings, squad_skips, viewing_as
-from .viewsets.evidence import HbprGovernanceEvidenceViewSet
+from .viewsets.evidence import MAX_ID, HbprGovernanceEvidenceViewSet, YearParam
 
 ATTENDANCE_FIELDS = ('user', 'user_name', 'role', 'attended', 'absence_reason')
 
@@ -27,7 +27,7 @@ def _row(source, pk, day, leader, *, status, attendance=None, summary='', action
 def _meeting_row(meeting, user):
     attendance = [
         {field: row[field] for field in ATTENDANCE_FIELDS}
-        for row in MeetingAttendeeSerializer(meeting.attendees.all(), many=True).data
+        for row in attendance_rows(meeting, user)
     ]
     return _row('meeting', meeting.pk, meeting.occurred_on, meeting.organizer, status='held',
                 attendance=attendance, summary=meeting.shared_summary)
@@ -41,10 +41,6 @@ def _earlier_row(entry, user):
 def _skip_row(skip, user):
     return _row('skipped', skip.pk, skip.slot_date, skip.leader, status='skipped',
                 reason=skip.reason if skip.leader_id == user.pk else '')
-
-
-class _YearParam(serializers.Serializer):
-    year = serializers.IntegerField(required=False, min_value=2000, max_value=2100)
 
 
 class SquadMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
@@ -65,9 +61,9 @@ class SquadMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def list(self, request):
         leader = request.query_params.get('leader')
-        if leader and not leader.isdecimal():
+        if leader and not (leader.isdecimal() and 0 < int(leader) <= MAX_ID):
             raise ValidationError({'leader': 'leader must be an integer.'})
-        params = _YearParam(data=request.query_params.dict())
+        params = YearParam(data=request.query_params.dict())
         params.is_valid(raise_exception=True)
         year = params.validated_data.get('year')
         sources = self._sources()
@@ -84,6 +80,8 @@ class SquadMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         for source, (queryset, _, _, build) in sources.items():
             wanted = [pk for _, kind, pk in page if kind == source]
             if wanted:
-                rows.update({(source, item.pk): build(item, request.user)
-                             for item in queryset.filter(pk__in=wanted)})
+                items = list(queryset.filter(pk__in=wanted))
+                if source == 'meeting':
+                    load_published(items, request.user)
+                rows.update({(source, item.pk): build(item, request.user) for item in items})
         return self.get_paginated_response([rows[source, pk] for _, source, pk in page])

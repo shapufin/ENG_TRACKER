@@ -303,11 +303,39 @@ describe("PmTeamAvailabilityPage", () => {
     );
   });
 
-  it("rejects ranges exceeding 92 days without showing zero absences", async () => {
+  it("test_annual_filtered_export_without_year_wide_grid", async () => {
+    mockLeave([leaveRows[0], leaveRows[1]]);
     renderPage();
     await teamSection();
-    pickRange("01/01/2025", "31/12/2026");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Choose 92 days or fewer");
+    // 93 and 400 days, both ends included.
+    for (const [from, to] of [
+      ["01/01/2026", "03/04/2026"],
+      ["01/01/2026", "04/02/2027"],
+    ]) {
+      pickRange(from, to);
+      const section = await teamSection();
+      await waitFor(() =>
+        expect(
+          within(section).getByRole("list", { name: "Bledi Kola leave timeline" })
+        ).toHaveTextContent("18/12/2026 – 19/12/2026")
+      );
+      expect(bars(section)).toHaveLength(0);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByText(/more than 92 days are shown as a list/i)).toBeInTheDocument();
+    }
+    fireEvent.change(screen.getByLabelText("Search team availability"), {
+      target: { value: "Arti" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Export CSV (1)" }));
+    expect(csvLines()).toHaveLength(2);
+    expect(csvLines()[1]).toContain("Arti Hoxha");
+  });
+
+  it("rejects ranges exceeding 400 days without showing zero absences", async () => {
+    renderPage();
+    await teamSection();
+    pickRange("01/01/2026", "05/02/2027");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose 400 days or fewer");
     expect(screen.getByRole("button", { name: /Export CSV/i })).toBeDisabled();
     expect(screen.queryByText("Out today")).not.toBeInTheDocument();
     expect(screen.queryByText(/No recorded leave/i)).not.toBeInTheDocument();

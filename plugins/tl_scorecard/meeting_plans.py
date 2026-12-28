@@ -12,7 +12,7 @@ from django.db.models import Max
 
 from apps.leave_management.models import LeaveRequest
 from apps.leave_management.models.core import global_holiday_dates
-from apps.users.services.hbpr_assignments import active_assignment_for_tl
+from apps.users.services.hbpr_assignments import active_assignment_for_tl, unfinished_q
 from apps.users.services.leader_ownership import leader_user_ids
 from apps.users.services.pm_scope import pm_user_ids
 from apps.users.services.team_leaders import albanian_tl_user_ids, italian_tl_user_ids, managed_member_ids_bulk
@@ -21,7 +21,7 @@ from core.utils.timezone_local import business_today
 
 from .models import HbprGovernanceEvidence, Meeting, MeetingPlan, MeetingPlanSkip
 from .names import display_name
-from .one_on_one import LOOKAHEAD_DAYS, MAX_SKIP_ALL, Slot, _expand, cadence_label
+from .one_on_one import LOOKAHEAD_DAYS, MAX_SKIP_ALL, Slot, StaleSlot, _expand, cadence_label
 
 
 def _key(row):
@@ -61,6 +61,17 @@ def check_manager(leader, counterparty) -> None:
         raise ValidationError({'counterparty': 'Choose an active Manager.'})
 
 
+def keep_closing_schedule(leader) -> None:
+    """An assignment with an end date still to come follows the squad plan until then: the
+    year-end pack reads the stored copy afterwards. Without a plan it holds no schedule."""
+    plan = MeetingPlan.objects.filter(leader=leader, meeting_type='team_meeting').first()
+    leader.hbpr_assignments.filter(unfinished_q(), effective_to__isnull=False).update(**{
+        field: getattr(plan, field, None)
+        for field in ('cadence', 'cadence_day_of_week', 'cadence_nth_week')
+    })
+
+
+@transaction.atomic
 def set_plan(leader, *, meeting_type, team=None, counterparty=None, cadence, day_of_week, nth_week, effective_from=None,
              require_reports=True):
     """Create or replace a Line Manager's plan for their squad or for one Manager."""
@@ -93,6 +104,8 @@ def set_plan(leader, *, meeting_type, team=None, counterparty=None, cadence, day
     plan, _ = MeetingPlan.objects.update_or_create(
         leader=leader, meeting_type=meeting_type, **target, defaults=changes, create_defaults=created,
     )
+    if meeting_type == 'team_meeting':
+        keep_closing_schedule(leader)
     return plan
 
 
@@ -123,16 +136,9 @@ def squad_history(leader_ids) -> tuple:
     return held, handled
 
 
-def next_slots(plans, *, today=None) -> dict:
-    """``{plan.id: Slot}`` in a fixed number of queries.
-
-    The slot after the latest held meeting or skip, moved past public holidays and the
-    leader's own approved whole-day leave. For the squad see ``squad_history``.
-    """
-    plans = list(plans)
-    if not plans:
-        return {}
-    today = today or business_today()
+def _anchors(plans) -> dict:
+    """``{_key(plan): day}``: the latest slot each plan has handled. A squad plan counts nothing
+    before it starts."""
     leader_ids = {p.leader_id for p in plans}
     last = {(leader_id, 'team_meeting', None): day for leader_id, day in squad_history(leader_ids)[1].items()}
 
@@ -148,27 +154,50 @@ def next_slots(plans, *, today=None) -> dict:
     remember(MeetingPlanSkip.objects.filter(meeting_type='tl_sync', leader_id__in=leader_ids).order_by().values_list(
         'leader_id', 'counterparty_id').annotate(latest=Max('slot_date')))
 
-    def slot_after(plan, blocked, **kwargs):
-        return next_due_slot(
-            plan.cadence, plan.cadence_day_of_week, plan.cadence_nth_week, plan.effective_from,
-            last.get(_key(plan)), blocked=blocked, **kwargs,
-        )
+    for plan in plans:
+        if plan.meeting_type == 'team_meeting' and last.get(_key(plan), plan.effective_from) < plan.effective_from:
+            del last[_key(plan)]
+    return last
 
-    firsts = {plan.id: slot_after(plan, set())[0] for plan in plans}
-    window_start = min(firsts.values())
-    window_end = max(firsts.values()) + timedelta(days=LOOKAHEAD_DAYS)
-    holidays = global_holiday_dates(window_start, window_end)
+
+def _slot_after(plan, last, blocked, **kwargs):
+    return next_due_slot(
+        plan.cadence, plan.cadence_day_of_week, plan.cadence_nth_week, plan.effective_from,
+        last, blocked=blocked, **kwargs,
+    )
+
+
+def _calendar(leader_ids, start, end) -> tuple:
+    """``(holidays, {leader_id: days away})`` between two days, in two queries."""
+    holidays = global_holiday_dates(start, end)
     leave = {}
     for leader_id, first, final in LeaveRequest.objects.filter(
         user_id__in=leader_ids, status='approved', is_half_day=False,
-        start_date__lte=window_end, end_date__gte=window_start,
+        start_date__lte=end, end_date__gte=start,
     ).values_list('user_id', 'start_date', 'end_date'):
         leave.setdefault(leader_id, []).append((first, final))
+    return holidays, {leader_id: _expand(leave.get(leader_id, []), start, end) for leader_id in leader_ids}
+
+
+def next_slots(plans, *, today=None) -> dict:
+    """``{plan.id: Slot}`` in a fixed number of queries.
+
+    The slot after the latest held meeting or skip, moved past public holidays and the
+    leader's own approved whole-day leave. For the squad see ``squad_history``.
+    """
+    plans = list(plans)
+    if not plans:
+        return {}
+    today = today or business_today()
+    last = _anchors(plans)
+    firsts = [_slot_after(plan, last.get(_key(plan)), set())[0] for plan in plans]
+    holidays, away = _calendar(
+        {p.leader_id for p in plans}, min(firsts), max(firsts) + timedelta(days=LOOKAHEAD_DAYS))
 
     slots = {}
     for plan in plans:
-        away = _expand(leave.get(plan.leader_id, []), window_start, window_end)
-        due, moved_from = slot_after(plan, holidays | away, max_days=LOOKAHEAD_DAYS)
+        due, moved_from = _slot_after(
+            plan, last.get(_key(plan)), holidays | away[plan.leader_id], max_days=LOOKAHEAD_DAYS)
         slots[plan.id] = Slot(
             due_on=due,
             status='overdue' if due < today else 'due' if due == today else 'upcoming',
@@ -179,33 +208,47 @@ def next_slots(plans, *, today=None) -> dict:
 
 
 @transaction.atomic
-def skip_slot(plan, *, reason, today=None) -> MeetingPlanSkip:
-    """Record that the slot now due or overdue will not be held, and why."""
+def _skip(plan, *, reason, today, expected, limit) -> list:
+    """Skip up to ``limit`` due slots, oldest first, with one lock and one calendar load."""
     reason = (reason or '').strip()
     if not reason:
         raise ValidationError({'reason': 'A reason is required to skip a meeting.'})
     today = today or business_today()
-    # The row lock makes a double click skip one slot, not two.
+    # The row lock queues two requests, so the second sees what the first skipped.
     plan = MeetingPlan.objects.select_for_update().get(pk=plan.pk)
     if not usable([plan]):
         raise ValidationError({'slot': 'This plan is paused: you have no direct report, or its Manager is no longer active.'})
-    slot = next_slots([plan], today=today)[plan.id]
-    if slot.due_on > today:
+    last = _anchors([plan]).get(_key(plan))
+    first = _slot_after(plan, last, set())[0]
+    holidays, away = _calendar({plan.leader_id}, first, max(first, today) + timedelta(days=LOOKAHEAD_DAYS))
+    blocked = holidays | away[plan.leader_id]
+
+    skips = []
+    while len(skips) < limit:
+        due = _slot_after(plan, last, blocked, max_days=LOOKAHEAD_DAYS)[0]
+        if not skips and expected and due != expected:
+            raise StaleSlot('This meeting is no longer the one due. Check the date and try again.')
+        if due > today:
+            break
+        skips.append(MeetingPlanSkip.objects.create(
+            leader_id=plan.leader_id, meeting_type=plan.meeting_type,
+            counterparty_id=plan.counterparty_id, slot_date=due, reason=reason,
+        ))
+        last = due
+    if not skips:
         raise ValidationError({'slot': 'The next meeting is not due yet, so it cannot be skipped.'})
-    return MeetingPlanSkip.objects.create(
-        leader_id=plan.leader_id, meeting_type=plan.meeting_type,
-        counterparty_id=plan.counterparty_id, slot_date=slot.due_on, reason=reason,
-    )
-
-
-@transaction.atomic
-def skip_all_due(plan, *, reason, today=None) -> list:
-    """Skip every slot that is due or overdue with one reason, one record per slot, or none."""
-    today = today or business_today()
-    skips = [skip_slot(plan, reason=reason, today=today)]
-    while len(skips) < MAX_SKIP_ALL and next_slots([plan], today=today)[plan.id].due_on <= today:
-        skips.append(skip_slot(plan, reason=reason, today=today))
     return skips
+
+
+def skip_slot(plan, *, reason, today=None, expected=None) -> MeetingPlanSkip:
+    """Record that the slot now due or overdue will not be held, and why.
+    ``expected`` is the date the caller saw: another slot raises ``StaleSlot``."""
+    return _skip(plan, reason=reason, today=today, expected=expected, limit=1)[0]
+
+
+def skip_all_due(plan, *, reason, today=None, expected=None) -> list:
+    """Skip every slot that is due or overdue with one reason, one record per slot, or none."""
+    return _skip(plan, reason=reason, today=today, expected=expected, limit=MAX_SKIP_ALL)
 
 
 def plan_payloads(leader, *, today=None) -> list:

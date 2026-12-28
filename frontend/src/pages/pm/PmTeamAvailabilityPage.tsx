@@ -4,6 +4,7 @@ import { ErrorCard } from "@/components/ui/ErrorCard";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
+  AVAILABILITY_MAX_WINDOW_DAYS,
   buildTeamAvailabilityCsv,
   diffIsoDays,
   getAvailabilityPresetRange,
@@ -40,10 +41,12 @@ export const PmTeamAvailabilityPage: React.FC = () => {
   const [client, setClient] = useState<string | null>(null);
   const { from, to } = range;
 
+  const rangeDays = diffIsoDays(from, to) + 1;
   const rangeError =
-    diffIsoDays(from, to) + 1 > TIMELINE_MAX_DAYS
-      ? `Choose ${TIMELINE_MAX_DAYS} days or fewer to see the timeline.`
+    rangeDays > AVAILABILITY_MAX_WINDOW_DAYS
+      ? `Choose ${AVAILABILITY_MAX_WINDOW_DAYS} days or fewer.`
       : null;
+  const compact = rangeDays > TIMELINE_MAX_DAYS;
 
   const lmQuery = useQuery({
     queryKey: ["pm", "workspace", "line-managers"],
@@ -259,7 +262,13 @@ export const PmTeamAvailabilityPage: React.FC = () => {
               },
             ]}
           />
-          <TimelineLegend />
+          {compact ? (
+            <p className="text-muted-foreground text-xs">
+              More than {TIMELINE_MAX_DAYS} days are shown as a list.
+            </p>
+          ) : (
+            <TimelineLegend />
+          )}
           {grouping === "client" && failedRosters.length > 0 && (
             <ErrorCard
               title="Could not load some team rosters"
@@ -287,6 +296,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                   members={members}
                   holidays={holidays}
                   lineManagerNames={lmNames}
+                  compact={compact}
                   onRetryRoster={
                     rosterQuery?.isError && !rosterQuery.data
                       ? () => void rosterQuery.refetch()

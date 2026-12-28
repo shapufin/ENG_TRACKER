@@ -47,7 +47,7 @@ from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
 from .meeting_access import pm_share_ids
-from .meeting_minutes import for_reader, shared_view
+from .meeting_minutes import for_reader, shared_text, shared_view
 from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
 from .names import display_name
 
@@ -476,6 +476,15 @@ def _record_from_projection(row, scope):
     }
 
 
+def _with_current_text(rows):
+    """Replace the stored minutes of template meetings in projected rows (see ``shared_text``)."""
+    readable = [row for row in rows if row['_pm_kind'] == 'meeting' and row['_pm_summary']]
+    meetings = Meeting.objects.only('id', 'published_minutes').in_bulk([row['_pm_id'] for row in readable])
+    for row in readable:
+        row['_pm_summary'] = shared_text(meetings[row['_pm_id']], row['_pm_summary'], 'partner')
+    return rows
+
+
 def _search_record_page(keys, scope, search, start, page_size):
     """Count and retain one page from a single statement snapshot in bounded batches."""
     total, results = 0, []
@@ -489,8 +498,12 @@ def _search_record_page(keys, scope, search, start, page_size):
             return total, results
         try:
             batches = iter(lambda: cursor.fetchmany(SEARCH_KEY_BATCH_SIZE), [])
-            for values in compiler.results_iter(results=batches):
-                row = dict(zip(names, values))
+            rows = (
+                row for batch in batches
+                for row in _with_current_text(
+                    [dict(zip(names, values)) for values in compiler.results_iter(results=[batch])])
+            )
+            for row in rows:
                 if row['_pm_kind'] == 'meeting':
                     row['_pm_label'] = _meeting_content_label(row['_pm_note_text'], row['_pm_summary'])
                 haystack = _search_haystack(
@@ -540,6 +553,7 @@ def _serialize_records_for_scope(
         querysets['meeting']
         .select_related('organizer', 'counterparty', 'team')
         .only('id', 'meeting_type', 'organizer_id', 'counterparty_id', 'team_id', 'team__name', 'occurred_on',
+              'published_minutes',
               *_name_fields('organizer'), *_name_fields('counterparty'))
         .annotate(_pm_minutes=_meeting_minutes(scope))
         .distinct()
@@ -558,7 +572,7 @@ def _serialize_records_for_scope(
             person_name = person.get_full_name() or 'Manager'
         else:
             person_name = _display_name(person)
-        shared = row._pm_minutes or None
+        shared = shared_text(row, row._pm_minutes, 'partner') or None
         pm_note = row._pm_note or None
         records.append({
             'id': f'meeting-{row.id}',

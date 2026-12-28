@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from core.mixins.permissions import PluginPermissionMixin
 
 from . import meeting_actions, meeting_live
-from .meeting_minutes import live_facts, own_audience, shared_view
+from .meeting_minutes import live_facts, own_audience, shared_text, shared_view
 from .models import Meeting, MeetingActionItem
 from .serializers_live import (
     ActionItemSerializer,
@@ -171,7 +171,11 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
     def minutes(self, request, pk=None):
         """What the employee or the squad reads, for a copy. Never the live text."""
         meeting = self.get_object()
-        return Response({'summary': meeting.shared_summary, 'minutes': shared_view(meeting, own_audience(meeting))})
+        audience = own_audience(meeting)
+        return Response({
+            'summary': shared_text(meeting, meeting.shared_summary, audience),
+            'minutes': shared_view(meeting, audience),
+        })
 
     @extend_schema(responses=ConfidentialSerializer)
     @action(detail=True, methods=['get'])

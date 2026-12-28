@@ -3,8 +3,10 @@ after the partnership log became the squad meeting (owner ruling 2026-12-27).
 
 Today is Tuesday 15 December 2026.
 """
+import csv
+import json
 from datetime import date
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from openpyxl import load_workbook
 
@@ -54,6 +56,84 @@ class _History(_Base):
 
     def _keys(self, user, **params):
         return [(row['source'], row['id']) for row in self._history(user, **params)['results']]
+
+
+class PublishedAttendanceTests(_Base):
+    """Readers of template minutes see attendance as last shared; the organizer sees it live."""
+
+    def setUp(self):
+        super().setUp()
+        self._assignment()
+        response = self._api(self.lm).post(f'{API}live-meetings/start/', {'meeting_type': 'team_meeting'}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.live = f'{API}live-meetings/{response.data["id"]}/'
+        self.pk = response.data['id']
+        self.revision = response.data['revision']
+
+    def _save(self, **changes):
+        response = self._api(self.lm).patch(self.live, {'revision': self.revision, **changes}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.revision = response.data['revision']
+        return response.data
+
+    def _attend(self, attended, reason=''):
+        self._save(attendance=[{'user': self.report.id, 'attended': attended, 'absence_reason': reason}])
+
+    def _share(self):
+        response = self._api(self.lm).post(f'{self.live}share/', {'revision': self.revision}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(response.data['edited_since_share'])
+
+    def _member(self, attendees):
+        return [(a['user'], a['attended'], a['absence_reason']) for a in attendees if a['role'] == 'member']
+
+    def _seen(self, user):
+        """The member rows through the detail, the list and the CSV download."""
+        api = self._api(user)
+        detail = self._member(api.get(f'{API}meetings/{self.pk}/').data['attendees'])
+        listed = next(r for r in api.get(f'{API}meetings/').data['results'] if r['id'] == self.pk)
+        self.assertEqual(self._member(listed['attendees']), detail)
+        csv_text = api.get(f'{API}meetings/', {'file_format': 'csv'}).content.decode('utf-8-sig')
+        row = next(r for r in csv.DictReader(StringIO(csv_text)) if r['id'] == str(self.pk))
+        self.assertEqual(self._member(json.loads(row['attendees'])), detail)
+        return detail
+
+    def test_hbpr_sees_only_published_attendance(self):
+        self._attend(True)
+        for user in (self.hbpr, self.staff):
+            self.assertEqual(self._seen(user), [])
+        self.assertEqual(self._seen(self.lm), [(self.report.id, True, '')])
+        self._save(sections={'priorities': ['A point']})
+        self._share()
+        self._attend(False, 'leave')  # autosaved, not shared again
+        published = [(self.report.id, True, '')]
+        for user in (self.hbpr, self.staff):
+            self.assertEqual(self._seen(user), published)
+        history = self._api(self.hbpr).get(HISTORY).data['results'][0]
+        self.assertEqual(self._member(history['attendance']), published)
+        self.assertEqual(self._seen(self.lm), [(self.report.id, False, 'leave')])
+        self._share()
+        self.assertEqual(self._seen(self.hbpr), [(self.report.id, False, 'leave')])
+
+    def test_the_role_listed_is_the_one_shared(self):
+        self._attend(True)
+        self._save(sections={'priorities': ['A point']})
+        self._share()
+        MeetingAttendee.objects.filter(meeting=self.pk, user=self.report).update(role='observer')
+        self.assertEqual(self._member(self._api(self.hbpr).get(f'{API}meetings/{self.pk}/').data['attendees']),
+                         [(self.report.id, True, '')])
+
+    def test_a_copy_without_identifiers_is_not_matched_by_name(self):
+        self._attend(True)
+        self._save(sections={'priorities': ['A point']})
+        self._share()
+        meeting = Meeting.objects.get(pk=self.pk)
+        for row in meeting.published_minutes['attendance']:
+            del row['user']
+        meeting.save(update_fields=['published_minutes'])
+        attendees = self._api(self.hbpr).get(f'{API}meetings/{self.pk}/').data['attendees']
+        self.assertEqual(self._member(attendees), [(None, True, '')])
+        self.assertFalse(self._api(self.lm).get(self.live).data['edited_since_share'])
 
 
 class HistoryTests(_History):
@@ -134,6 +214,19 @@ class HistoryTests(_History):
         pm = self._user('sh_pm', 'project_manager')
         for user in (pm, self.report, self._user('sh_plain', 'employee')):
             self.assertEqual(self._api(user).get(HISTORY).status_code, 403, user)
+
+    def test_invalid_pack_year_returns_400(self):
+        api = self._api(self.lm)
+        huge = '9' * 30
+        good = {'assignment': self.assignment.id, 'year': 2026}
+        for bad in ({'year': 0}, {'year': 10000}, {'year': 'x'}, {'year': huge}, {'assignment': huge},
+                    {'assignment': 0}, {'year': ''}):
+            response = api.get(f'{EVIDENCE}year-end-pack/', {**good, **bad})
+            self.assertEqual(response.status_code, 400, bad)
+        for leader in (huge, '0', 'x'):
+            self.assertEqual(api.get(HISTORY, {'leader': leader}).status_code, 400, leader)
+        for year in (2000, 2100):
+            self.assertEqual(api.get(f'{EVIDENCE}year-end-pack/', {**good, 'year': year}).status_code, 200, year)
 
     def test_it_is_paged_and_filtered_by_leader(self):
         data = self._history(self.lm, page_size=3, page=2)

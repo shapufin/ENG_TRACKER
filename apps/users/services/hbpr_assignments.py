@@ -242,9 +242,17 @@ def end_assignment(
 
 def _close(assignment, effective_to, actor) -> None:
     """End ``assignment`` and keep on it the schedule it ended with: the year-end pack reads that."""
+    squad = _squad_cadence()
+    if squad:
+        # An entry stays with the pairing it was recorded for, so the end cannot pass it by.
+        later = assignment.governance_evidence.filter(occurred_on__gt=effective_to).order_by(
+            "occurred_on").values_list("occurred_on", flat=True).first()
+        if later:
+            raise AssignmentError(
+                f"Cannot end the assignment on {effective_to}: an entry is recorded on {later}."
+            )
     assignment.effective_to = effective_to
     assignment.ended_by = actor
-    squad = _squad_cadence()
     if squad:
         squad.copy_schedule(assignment)
     assignment.save(update_fields=[

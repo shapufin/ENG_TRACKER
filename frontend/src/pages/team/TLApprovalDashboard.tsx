@@ -91,6 +91,11 @@ export const TLApprovalDashboard: React.FC = () => {
             value={dateFrom}
             onMonthChange={handleMonthSelect}
             aria-label="Filter by month"
+            includeMonths={[
+              ...pendingMonths.overtime,
+              ...pendingMonths.standby,
+              ...pendingMonths.leave,
+            ].map((entry) => entry.month)}
             placeholder="Jump to month"
           />
           <Button

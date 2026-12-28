@@ -166,7 +166,7 @@ def _squad(meeting, minutes, texts) -> list:
         rows.append([
             [_paragraph(f"{number}. {section['heading']}{time}", bold=True)], hint,
             words + _bullets(bullets.get(section['key'], []))])
-    frequency = meeting.get_frequency_display() if meeting.frequency else '—'
+    frequency = minutes['frequency'] or '—'
     due = meeting.minutes_due_at and f'{meeting.minutes_due_at.astimezone(business_tz()):%d.%m.%Y @ %H:%M}'
     presenter = ' – '.join(facts[label] for label in ('Next presenter', 'Next topic') if label in facts)
     return [

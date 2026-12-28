@@ -18,6 +18,7 @@ export function PmAvailabilityGroupCard({
   members,
   holidays,
   lineManagerNames,
+  compact,
   onRetryRoster,
 }: {
   group: AvailabilityGroup;
@@ -28,6 +29,7 @@ export function PmAvailabilityGroupCard({
   members: PmTeamMember[];
   holidays: ReadonlySet<string>;
   lineManagerNames: ReadonlyMap<number, string>;
+  compact: boolean;
   /** Set only when this Line Manager's roster failed to load. */
   onRetryRoster?: () => void;
 }) {
@@ -90,6 +92,7 @@ export function PmAvailabilityGroupCard({
             label={`${group.name} leave timeline`}
             showLegend={false}
             showBalance={false}
+            compact={compact}
             renderPerson={(row) => (
               <PmLeaveRowPerson row={row} managerIds={managerIds} today={today} from={from} />
             )}

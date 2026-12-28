@@ -585,7 +585,9 @@ describe("HbprWorkspacePage", () => {
     renderPage(`/hbpr?view=evidence&year=${YEAR}`);
     const history = await screen.findByRole("region", { name: "Meeting history" });
     expect(
-      await within(history).findByRole("button", { name: `Open squad meeting of 02/04/${YEAR}` })
+      await within(history).findByRole("button", {
+        name: `Open squad meeting of 02/04/${YEAR}, Alb TL`,
+      })
     ).toHaveTextContent("Alb TL");
     expect(within(history).getByText("Weekly governance sync.")).toBeInTheDocument();
     expect(meetingsService.squadMeetings).toHaveBeenCalledWith({

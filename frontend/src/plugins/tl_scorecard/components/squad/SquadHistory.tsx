@@ -40,14 +40,18 @@ const presence = (row: SquadMeetingRow) => {
 const ROW_LAYOUT = "flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3";
 const DATE = "w-24 shrink-0 text-sm font-medium tabular-nums";
 
-const OpenRow: React.FC<{ date: string; onOpen: () => void; children: React.ReactNode }> = ({
-  date,
-  onOpen,
-  children,
-}) => (
+const OpenRow: React.FC<{
+  date: string;
+  /** Tells apart rows of one date: the Line Manager, the team of an old per-team meeting. */
+  who?: string;
+  describedBy?: string;
+  onOpen: () => void;
+  children: React.ReactNode;
+}> = ({ date, who, describedBy, onOpen, children }) => (
   <button
     type="button"
-    aria-label={`Open squad meeting of ${formatDateDDMMYYYY(date)}`}
+    aria-label={`Open squad meeting of ${formatDateDDMMYYYY(date)}${who ? `, ${who}` : ""}`}
+    aria-describedby={describedBy}
     onClick={onOpen}
     className={cn(
       ROW_LAYOUT,
@@ -112,6 +116,12 @@ export const SquadHistory: React.FC<SquadHistoryProps> = ({ leaderId, year, evid
   const rows = history.data?.results ?? [];
   const figures = overview.data?.meetings ?? {};
 
+  const nameOf = (row: SquadMeetingRow) => {
+    const team = own.find((meeting) => meeting.id === row.id)?.team_name;
+    const leader = leaderId === null ? row.leader_name : "";
+    return team ? `${leader} (${team})`.trim() : leader;
+  };
+
   const openMeeting = (id: number) => {
     const meeting = own.find((row) => row.id === id);
     if (meeting) view(CONFIG, meeting);
@@ -123,10 +133,17 @@ export const SquadHistory: React.FC<SquadHistoryProps> = ({ leaderId, year, evid
     const who = leaderId === null && <span className="text-sm">{row.leader_name}</span>;
     if (row.source === "meeting") {
       return (
-        <OpenRow date={row.date} onOpen={() => openMeeting(row.id)}>
+        <OpenRow
+          date={row.date}
+          who={nameOf(row)}
+          describedBy={`${HEADING}-presence-${row.id}`}
+          onOpen={() => openMeeting(row.id)}
+        >
           {who}
           <StateBadge {...state} />
-          <span className="text-muted-foreground text-xs">{presence(row)}</span>
+          <span id={`${HEADING}-presence-${row.id}`} className="text-muted-foreground text-xs">
+            {presence(row)}
+          </span>
           {figures[String(row.id)] && <MinutesDeadline row={figures[String(row.id)]} />}
           {row.shared_summary && (
             <span className="text-muted-foreground line-clamp-2 w-full text-xs break-words whitespace-pre-line">

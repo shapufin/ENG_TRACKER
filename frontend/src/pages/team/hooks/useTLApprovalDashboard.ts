@@ -9,7 +9,7 @@ import { useInvalidateVacationData } from "@/hooks/useInvalidateVacationData";
 import { userService } from "@/services/userService";
 import { toast } from "sonner";
 import { getNextPendingMonth, getMonthRange, toMonthKey } from "./pendingMonthNavigation";
-import { toLocalISODate } from "@/lib/date-format-utils";
+import { currentBusinessMonthRange } from "@/lib/date-format-utils";
 import { collapseSameDayStandbyLogs, type DayGroupedStandbyLog } from "@/lib/standbyDayGroups";
 import type { OvertimeLog, StandbyLog, LeaveRequest } from "@/types";
 import type { PendingStatType } from "@/components/team/TLApprovalStats";
@@ -18,15 +18,10 @@ export type Tab = "overtime" | "standby" | "leave";
 
 export const useTLApprovalDashboard = (canManageTeam: boolean) => {
   const [activeTab, setActiveTab] = useState<Tab>("overtime");
-  const initialDateRange = useMemo(() => {
-    const now = new Date();
-    const firstDay = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-    const lastDay = toLocalISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-    return { firstDay, lastDay };
-  }, []);
+  const initialDateRange = useMemo(() => currentBusinessMonthRange(), []);
 
-  const [dateFrom, setDateFrom] = useState(initialDateRange.firstDay);
-  const [dateTo, setDateTo] = useState(initialDateRange.lastDay);
+  const [dateFrom, setDateFrom] = useState(initialDateRange.from);
+  const [dateTo, setDateTo] = useState(initialDateRange.to);
   const [rowSelection, setRowSelection] = useState<Record<Tab, RowSelectionState>>({
     overtime: {},
     standby: {},

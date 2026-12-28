@@ -57,7 +57,9 @@ def states(leader_ids, *, today=None) -> dict:
         elif slot.status != 'upcoming':
             status = slot.status
         else:
-            status = 'on_track' if leader_id in handled else 'not_started'
+            # Only what was handled since the plan started counts.
+            begun = leader_id in handled and handled[leader_id] >= plan.effective_from
+            status = 'on_track' if begun else 'not_started'
         result[leader_id] = SquadState(
             cadence=plan.cadence, cadence_day_of_week=plan.cadence_day_of_week,
             cadence_nth_week=plan.cadence_nth_week, cadence_display=cadence_label(plan),
@@ -75,10 +77,13 @@ def held_by_assignment(assignments) -> dict:
     def remember(assignment_id, day):
         latest[assignment_id] = max(latest.get(assignment_id, day), day)
 
+    by_id = {a.id: a for a in assignments}
     for assignment_id, day in HbprGovernanceEvidence.objects.filter(
             assignment__in=assignments, kind='cadence_meeting', status='held',
     ).values_list('assignment_id', 'occurred_on'):
-        remember(assignment_id, day)
+        assignment = by_id[assignment_id]
+        if within_dates(day, assignment.effective_from, assignment.effective_to):
+            remember(assignment_id, day)
     meetings = list(Meeting.objects.filter(
         meeting_type='team_meeting', shared_at__isnull=False,
         organizer_id__in={a.albanian_tl_id for a in assignments},
@@ -122,12 +127,12 @@ def set_schedule(leader_id, *, cadence, day_of_week, nth_week, effective_from=No
 
 
 def copy_schedule(assignment) -> None:
-    """Put the squad plan's schedule on an assignment that is being ended. Not saved."""
+    """Put the squad plan's schedule on an assignment that is being ended, or none without a
+    plan. Not saved."""
     plan = _plan(assignment.albanian_tl_id).first()
-    if plan:
-        assignment.cadence = plan.cadence
-        assignment.cadence_day_of_week = plan.cadence_day_of_week
-        assignment.cadence_nth_week = plan.cadence_nth_week
+    assignment.cadence = plan.cadence if plan else None
+    assignment.cadence_day_of_week = plan.cadence_day_of_week if plan else None
+    assignment.cadence_nth_week = plan.cadence_nth_week if plan else None
 
 
 def first_recorded_day(assignment) -> date | None:

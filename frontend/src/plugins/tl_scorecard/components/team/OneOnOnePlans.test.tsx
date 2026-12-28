@@ -215,6 +215,7 @@ describe("TeamTab 1-on-1 schedule", () => {
       expect(tlScorecardService.skipOneOnOne).toHaveBeenCalledWith({
         employee: 1,
         reason: "On a client site",
+        due_on: "2026-11-18",
       })
     );
   });
@@ -230,8 +231,25 @@ describe("TeamTab 1-on-1 schedule", () => {
       expect(tlScorecardService.skipOneOnOne).toHaveBeenCalledWith({
         employee: 1,
         reason: "Crunch",
+        due_on: "2026-11-18",
         all_due: true,
       })
+    );
+  });
+
+  it("closes the skip dialog and reads the team again when the slot is no longer due", async () => {
+    vi.mocked(tlScorecardService.skipOneOnOne).mockRejectedValue({ response: { status: 409 } });
+    renderTab();
+    fireEvent.click(await screen.findByText("Ana Planned"));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    fireEvent.change(await screen.findByLabelText(/reason/i), { target: { value: "Outage" } });
+    const reads = vi.mocked(tlScorecardService.getTeamMembers).mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: /skip 1-on-1/i }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /skip 1-on-1/i })).not.toBeInTheDocument()
+    );
+    await waitFor(() =>
+      expect(vi.mocked(tlScorecardService.getTeamMembers).mock.calls.length).toBeGreaterThan(reads)
     );
   });
 

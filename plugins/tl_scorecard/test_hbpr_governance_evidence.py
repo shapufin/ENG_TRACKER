@@ -455,7 +455,7 @@ class EvidenceExportTenureTests(EvidenceBase):
 
         HbprGovernanceEvidence.objects.create(
             assignment=self.assignment, kind='cadence_meeting',
-            occurred_on=self.today, recorded_by=self.tl,
+            occurred_on=date(2020, 1, 1), recorded_by=self.tl,
             shared_summary='Predecessor era note',
         )
         successor = _make_user('successor_ev')

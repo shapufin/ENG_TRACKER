@@ -200,6 +200,7 @@ describe("MeetingsTab", () => {
       expect(tlScorecardService.skipOneOnOne).toHaveBeenCalledWith({
         employee: 5,
         reason: "Outage",
+        due_on: "2026-12-21",
         all_due: true,
       })
     );

@@ -88,7 +88,9 @@ Judged when the page is read where possible: a pairing can be dated ahead, so no
 - **HBPR:** squad minutes and skipped slots follow the assigned HBPR of today. The overdue alert adds that HBPR only
   while the assignment is in effect and the HBPR active; evidence alerts go only to the HBPR of the assignment in effect.
 - **Assignment changes:** ending or reassigning copies the squad plan's schedule onto the closing row, which the
-  year-end pack of that pairing reads. Reassign needs no cadence and writes the plan only when there is none. A
+  year-end pack of that pairing reads; without a plan the row holds none. While the end date is still to come, every
+  change or removal of the plan is copied too; after the last day the row no longer changes. An end or reassignment
+  is refused while an entry of that pairing is dated after the new last day. Reassign needs no cadence and writes the plan only when there is none. A
   corrected start date moves a plan that started on the old one while nothing was held, and cannot pass an old entry
   or a shared squad meeting within the assignment's dates.
 
@@ -111,8 +113,14 @@ Tests: `TS/test_pairing_changes.py`, `TS/test_squad_review_fixes.py`.
   card, the banner, the admin list and the reminder job. Status codes: `cadence_not_set`, `paused` (no direct report),
   `not_started`, `on_track`, `due`, `overdue`; `ended` is the assignment's. A squad plan created for a paired LM starts
   on the assignment's start date, so a meeting never held is due and then overdue. A change keeps the start date.
+- A squad plan counts only what was held, cancelled or skipped on or after its start date, so no slot falls before
+  the start. "Last held" still shows earlier meetings.
+- A skip from the app sends the date it shows (`due_on`); when another slot is due by then the answer is 409 and
+  nothing is skipped. A caller without `due_on` skips the slot now due. "All overdue" starts at that date. The same
+  holds for squad, Manager and 1-on-1 skips.
 - A squad slot moves on only after a shared meeting, an old held or cancelled entry, or a skip. A meeting that is only
-  started does not count. For one assignment (its "last held"): the LM's shared meetings within its dates.
+  started does not count. For one assignment (its "last held"): the LM's shared meetings
+  and old held entries within its dates, both ends included.
 - `sync_squad_schedules [--dry-run]` repeats the data step of migration 0026 (only adds missing plans), for restored
   backups. An ended assignment with a shared squad meeting within its dates is not purged.
 - **Year-end pack and report export:** shared squad meetings and old held entries within the assignment's dates are
@@ -212,8 +220,17 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
 
 - `share/` takes no text. It stores `build_minutes()` in `published_minutes` and its text in `shared_summary`
   (employee or squad) and `partner_summary` (PM). An edit is unseen until shared again.
+- **Text is made at read time** for a template meeting, from the stored copy (`shared_text`), so a field retired
+  since the share is in no page, search or export of the minutes. The two stored columns and frozen archives are not
+  rewritten. The plain `meetings/?q=` search and the year archive still read the stored column.
+- **Frequency** is kept in the stored copy: a change shows as unshared and reaches readers with the next share. A
+  copy shared without it says "Not recorded" in the Word file.
 - **Two versions.** Only the partner version has the allocation and what is escalated: an employee never reads
   "IDLE risk" about themselves. The HBPR of a squad meeting reads the squad text.
+- **Attendance** of a template meeting is live only for its organizer. Everyone else, staff included, gets it as last
+  shared through `meetings/` (list, detail, CSV) and `squad-meetings/`; before the first share it is empty. The stored
+  copy keeps each person's id for those rows (`for_reader` leaves it out; a copy without ids answers `user: null`,
+  never a match by name). Test: `PublishedAttendanceTests` in `TS/test_squad_history.py`.
 - **Never return `published_minutes`**: it holds the escalations. Every page, copy and PDF uses
   `shared_view(meeting, audience)`: the shared copy in words, so the browser has no labels and never builds
   minutes from live text. Doors answer it as `minutes` beside the text; null for an old row.
@@ -231,7 +248,7 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
   table again when the data is read; everybody else, staff included, gets 403. No PDF for an old row.
 - **Copy:** formatted text with a plain version, only from the author's menu. No `.md` or `.txt`.
 - **Word:** `meeting-word/{id}/` (`TS/viewsets_word.py`, `TS/meeting_docx.py`, standard library only), "Download Word"
-  beside each PDF action. It prints `shared_view`, plus the meeting's deadline and frequency. The "Escalate to PM/HR?"
+  beside each PDF action. It prints `shared_view`, plus the meeting's deadline. The "Escalate to PM/HR?"
   column is filled only in the partner version. A person whose attendance is not recorded is listed as "Not recorded",
   never among those present.
 

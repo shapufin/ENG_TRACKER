@@ -13,11 +13,13 @@ from apps.users.services.hbpr_assignments import (
     update_assignment,
 )
 from apps.users.services.user_creation import record_leader_link_change
+from core.utils.clock_testing import pin_clock
 
+from . import squad_cadence
 from .models import MeetingPlan, MeetingShare, OneOnOnePlan, TeamMeetingDetail
 from .test_meeting_visibility import API, MEETINGS
 from .test_pairing_changes import PairingBase, at
-from .test_squad_cadence import ADMIN_URL, _Base
+from .test_squad_cadence import ADMIN_URL, PLANS_URL, _Base
 
 LIVE = f'{API}live-meetings/'
 
@@ -58,6 +60,93 @@ class EndedPackCadenceTests(_Base):
         self._squad(date(2026, 12, 7))
         data = self._pack(assignment)
         self.assertEqual((data['cadence_held'], len(data['meetings']), data['coverage_pct']), (1, 2, 33.3))
+
+
+class ClosingScheduleTests(_Base):
+    """An end date in the future: the pack's stored schedule follows the plan until the last day."""
+
+    def _pack(self, assignment):
+        response = self._api(self.lm).get(
+            '/api/plugins/tl_scorecard/hbpr-evidence/year-end-pack/', {'assignment': assignment.pk, 'year': 2026})
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data
+
+    def _ending(self):
+        assignment = create_assignment(
+            hbpr=self.hbpr, albanian_tl=self.lm, effective_from=date(2026, 12, 1),
+            cadence='weekly', cadence_day_of_week=1)
+        end_assignment(assignment=assignment, effective_to=date(2026, 12, 20))
+        return assignment
+
+    def _monthly(self):
+        response = self._api(self.lm).post(PLANS_URL, {
+            'meeting_type': 'team_meeting', 'cadence': 'monthly', 'cadence_day_of_week': 2,
+            'cadence_nth_week': 1}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def _remove(self):
+        response = self._api(self.lm).delete(f'{PLANS_URL}{MeetingPlan.objects.get().pk}/')
+        self.assertEqual(response.status_code, 204)
+
+    def _stored(self, assignment):
+        assignment.refresh_from_db()
+        return assignment.cadence, assignment.cadence_day_of_week, assignment.cadence_nth_week
+
+    def test_future_end_tracks_schedule_until_last_day(self):
+        assignment = self._ending()
+        self.addCleanup(pin_clock(date(2026, 12, 20)))  # the last day still counts
+        self._monthly()
+        self.assertEqual(self._stored(assignment), ('monthly', 2, 1))
+        self.assertEqual(self._pack(assignment)['assignment']['cadence'], 'monthly')
+        self.addCleanup(pin_clock(date(2026, 12, 21)))
+        self.assertEqual(self._pack(assignment)['assignment']['cadence'], 'monthly')
+        MeetingPlan.objects.all().delete()
+        self._monthly()
+        self._remove()
+        self.assertEqual(self._stored(assignment), ('monthly', 2, 1))
+
+    def test_removing_the_plan_clears_a_closing_assignment(self):
+        assignment = self._ending()
+        self._remove()
+        self.assertEqual(self._stored(assignment), (None, None, None))
+        self.addCleanup(pin_clock(date(2026, 12, 21)))
+        self.assertTrue(self._pack(assignment)['assignment']['cadence_missing'])
+
+    def test_ending_without_a_plan_keeps_no_old_schedule(self):
+        assignment = self._assignment(cadence='weekly', cadence_day_of_week=1)
+        end_assignment(assignment=assignment, effective_to=date(2026, 12, 14))
+        self.assertEqual(self._stored(assignment), (None, None, None))
+
+
+class EvidenceDatesTests(_Base):
+    def test_backdated_end_cannot_count_later_entry(self):
+        assignment = self._assignment()
+        self._plan()
+        self._row(assignment, date(2026, 12, 10))
+        with self.assertRaisesMessage(AssignmentError, '2026-12-10'):
+            end_assignment(assignment=assignment, effective_to=date(2026, 12, 9))
+        with self.assertRaisesMessage(AssignmentError, '2026-12-10'):
+            reassign_assignment(
+                albanian_tl=self.lm, new_hbpr=self._user('rf_hbpr', 'hbpr'), effective_from=date(2026, 12, 10))
+        assignment.refresh_from_db()
+        self.assertIsNone(assignment.effective_to)
+        self.assertEqual(HbprAlbanianTlAssignment.objects.count(), 1)
+        end_assignment(assignment=assignment, effective_to=date(2026, 12, 10))  # the last day is inside
+
+    def test_entries_outside_the_dates_are_not_counted(self):
+        """Rows from before the end was checked."""
+        assignment = self._assignment(effective_from=date(2026, 12, 2), effective_to=date(2026, 12, 9),
+                                      cadence='weekly')
+        for day in (1, 2, 9, 10):
+            self._row(assignment, date(2026, 12, day))
+            self._squad(date(2026, 12, day)) if day in (1, 10) else None
+        self.assertEqual(squad_cadence.held_by_assignment([assignment]), {assignment.pk: date(2026, 12, 9)})
+        data = self._api(self.lm).get(
+            '/api/plugins/tl_scorecard/hbpr-evidence/year-end-pack/',
+            {'assignment': assignment.pk, 'year': 2026}).data
+        self.assertEqual(
+            (data['cadence_held'], [r['occurred_on'] for r in data['meetings']]),
+            (2, ['2026-12-02', '2026-12-09']))
 
 
 class StartDateCorrectionTests(_Base):

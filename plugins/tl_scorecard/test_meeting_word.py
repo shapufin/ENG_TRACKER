@@ -195,6 +195,34 @@ class ReaderTests(WordBase):
         self.assertIn(self._word(self.lm, meeting).status_code, (403, 404))
 
 
+class FrequencyTests(WordBase):
+    def _when(self, meeting):
+        return self._document(self.employee, meeting)[1][0][1][1]
+
+    def test_frequency_frozen_until_reshare(self):
+        meeting = self._held('team_meeting')
+        url = f'{self.LIVE}{meeting.pk}/'
+        self.assertEqual(self._patch({'revision': 1, 'frequency': 'weekly'}, url=url).status_code, 200)
+        self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 2}).status_code, 200)
+        self.assertEqual(self._when(meeting), '08.12.2026 | Weekly')
+
+        changed = self._patch({'revision': 2, 'frequency': 'monthly'}, url=url)
+        self.assertTrue(changed.data['edited_since_share'])
+        self.assertEqual(self._when(meeting), '08.12.2026 | Weekly')
+
+        self._call(self.lm, 'post', f'{url}share/', {'revision': 3})
+        self.assertEqual(self._when(meeting), '08.12.2026 | Monthly')
+        self.assertFalse(self._call(self.lm, 'get', url).data['edited_since_share'])
+
+    def test_a_copy_shared_without_a_frequency_says_so(self):
+        meeting = self._held('team_meeting')
+        meeting.refresh_from_db()
+        meeting.published_minutes.pop('frequency', None)
+        Meeting.objects.filter(pk=meeting.pk).update(published_minutes=meeting.published_minutes, frequency='weekly')
+        self.assertEqual(self._when(meeting), '08.12.2026 | Not recorded')
+        self.assertFalse(self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/').data['edited_since_share'])
+
+
 class PrivateNotesTests(WordBase):
     def test_only_the_author_who_asks_gets_block_2(self):
         meeting = self._held()

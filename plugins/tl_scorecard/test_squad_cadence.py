@@ -9,16 +9,19 @@ from io import StringIO
 from django.apps import apps as django_apps
 from django.core.cache import cache
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
+from apps.dashboard.models.calendar import PublicHoliday
 from apps.permissions.services.role_service import assign_role
 from apps.users.models.hbpr import HbprAlbanianTlAssignment
 from apps.users.services.hbpr_assignments import purge_ended_assignments
 from core.utils.clock_testing import pin_clock
 
 from . import squad_cadence
-from .meeting_plans import next_slots
+from .meeting_plans import next_slots, skip_all_due
 from .models import HbprGovernanceEvidence, Meeting, MeetingPlan, MeetingPlanSkip
 from .squad_sync import add_missing_squad_plans
 from .testing import make_user
@@ -134,6 +137,74 @@ class StatesTests(_Base):
         plan = self._plan()
         self._squad(date(2026, 12, 14), shared=False)
         self.assertEqual(next_slots([plan])[plan.id].due_on, date(2026, 12, 8))
+
+
+class PlanStartTests(_Base):
+    """Nothing handled before a squad plan starts counts towards its slots."""
+
+    def test_prior_december_history_cannot_make_january_plan_overdue(self):
+        assignment = self._assignment()
+        self._plan(cadence_day_of_week=0, effective_from=date(2027, 1, 4))
+        anchors = {
+            'held meeting': lambda: self._squad(date(2026, 12, 14)),
+            'old held entry': lambda: self._row(assignment, date(2026, 12, 14)),
+            'cancelled entry': lambda: self._row(
+                assignment, date(2026, 12, 14), status='cancelled', cancel_reason='away'),
+            'skip': lambda: MeetingPlanSkip.objects.create(
+                leader=self.lm, meeting_type='team_meeting', slot_date=date(2026, 12, 14), reason='x'),
+        }
+        for name, create in anchors.items():
+            with self.subTest(name):
+                row = create()
+                state = self._state()
+                self.assertEqual((state.status, state.next_due_on), ('not_started', date(2027, 1, 4)))
+                self.assertEqual(state.last_held_on, date(2026, 12, 14) if 'held' in name else None)
+                row.delete()
+
+    def test_a_holiday_on_the_first_slot_moves_it(self):
+        PublicHoliday.objects.create(name='Closed', date=date(2027, 1, 4))
+        self._plan(cadence_day_of_week=0, effective_from=date(2027, 1, 4))
+        self._squad(date(2026, 12, 14))
+        state = self._state()
+        self.assertEqual((state.next_due_on, state.moved_from), (date(2027, 1, 11), date(2027, 1, 4)))
+
+
+class SkipRetryTests(_Base):
+    def setUp(self):
+        super().setUp()
+        self.plan = self._plan(effective_from=date(2026, 11, 24))  # due 1, 8 and 15 December
+
+    def _skip(self, **body):
+        return self._api(self.lm).post(f'{PLANS_URL}{self.plan.pk}/skip/', {'reason': 'x', **body}, format='json')
+
+    def _slots(self):
+        return list(MeetingPlanSkip.objects.order_by('slot_date').values_list('slot_date', flat=True))
+
+    def test_repeated_skip_does_not_consume_second_overdue_slot(self):
+        self.assertEqual(self._skip(due_on='2026-12-01').status_code, 200)
+        for body in ({}, {'all_due': True}):
+            self.assertEqual(self._skip(due_on='2026-12-01', **body).status_code, 409, body)
+        self.assertEqual(self._slots(), [date(2026, 12, 1)])
+
+    def test_all_due_skips_from_the_slot_shown(self):
+        self.assertEqual(self._skip(due_on='2026-12-01', all_due=True).status_code, 200)
+        self.assertEqual(self._slots(), [date(2026, 12, 1), date(2026, 12, 8), date(2026, 12, 15)])
+        self.assertEqual(self._skip(due_on='2026-12-01', all_due=True).status_code, 409)
+
+    def test_a_caller_without_the_date_still_skips(self):
+        self.assertEqual(self._skip().status_code, 200)
+        self.assertEqual(self._slots(), [date(2026, 12, 1)])
+
+    def test_a_malformed_date_is_refused(self):
+        self.assertEqual(self._skip(due_on='soon').status_code, 400)
+        self.assertEqual(self._slots(), [])
+
+    def test_all_due_locks_once_and_loads_the_calendar_once(self):
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(len(skip_all_due(self.plan, reason='x')), 3)
+        tables = [q['sql'].split(' FROM ')[1].split()[0] for q in queries
+                  if q['sql'].startswith('SELECT') and ' FROM ' in q['sql']]
+        self.assertEqual(tables.count('"leave_requests"'), 1, tables)
 
 
 class PartnershipScheduleTests(_Base):
