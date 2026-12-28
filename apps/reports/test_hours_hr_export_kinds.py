@@ -318,6 +318,20 @@ class FilterLabelScopeTests(HoursHrExportBase):
                 self.assertEqual('Workspaces' in {row['label'] for row in payload['filters']}, named)
 
 
+class HoursLeaveMaskingTests(HoursHrExportBase):
+    """The leave table masks like the leave list, even if its scope is ever widened."""
+
+    def test_a_colleagues_leave_shows_no_type_or_reason(self):
+        LeaveRequest.objects.filter(user=self.bora).update(reason='private note')
+        rows = LeaveRequest.objects.filter(user__in=[self.ana, self.bora]).order_by('user__username')
+        params = {'date_from': '2026-06-01', 'date_to': '2026-06-30'}
+        for viewer, expected in ((self.ana, [('sick', ''), ('leave', '')]),
+                                 (self.hr_pure, [('sick', ''), ('sick', 'private note')])):
+            with self.subTest(viewer=viewer.username):
+                _, table, _ = export_kinds._leave_table(rows, params, viewer)
+                self.assertEqual([(row[2].split()[0].lower(), row[7]) for row in table], expected)
+
+
 class HrReportTeamOnlyTests(HoursHrExportBase):
     """``team_only`` narrows a leader who also holds HR, in every section of the report."""
 

@@ -1,8 +1,12 @@
 """Report balances and figures follow the same people scope as the rows beside them."""
+import io
 from datetime import date
 from decimal import Decimal
 
+import openpyxl
 from django.contrib.auth.models import User
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APITestCase
 
 from apps.leave_management.models import LeaveBalance
@@ -86,3 +90,55 @@ class ReportScopeFigureTests(APITestCase):
             with self.subTest(params=params):
                 self.assertEqual(self.get(self.hr, 'insights', **params)['leave_utilization'], 25.0)
         self.assertEqual(self.get(self.hr, 'insights')['leave_utilization'], 50.0)
+
+    def test_a_person_in_two_picked_teams_is_counted_once(self):
+        self.mate.profile.teams.add(self.red)
+        self.mate.profile.italian_tl = make_user('sf_manager', 'italian_tl')
+        self.mate.profile.save()
+        self.overtime(self.mate, date(2026, 7, 6), 2)
+        teams = {'team_ids': f'{self.blue.pk},{self.red.pk}'}
+        users = self.get(self.hr, 'detailed', group_by='user', **teams)['users']
+        self.assertEqual([row['overtime']['total_hours'] for row in users if row['username'] == 'sf_mate'], [2])
+        months = self.get(self.hr, 'detailed', group_by='month', **teams)['overtime']
+        self.assertEqual(sum(row['total_hours'] for row in months), 2)
+        leaders = self.get(self.hr, 'top-team-leaders', **teams)
+        self.assertEqual([row['total_hours'] for row in leaders], [2])
+        sheet = self.workbook(**teams).active
+        header = [cell.value for cell in sheet[1]]
+        mate = next(row for row in sheet.iter_rows(min_row=2, values_only=True) if 'sf_mate' in row)
+        self.assertEqual(mate[header.index('OT Total Hours')], 2)
+
+    def workbook(self, **params):
+        self.client.force_authenticate(User.objects.get(pk=self.hr.pk))
+        response = self.client.get('/api/reports/export-excel/', {**JULY, 'report_type': 'overtime', **params})
+        self.assertEqual(response.status_code, 200)
+        return openpyxl.load_workbook(io.BytesIO(response.content))
+
+    def test_grouped_excel_queries_do_not_grow_with_the_number_of_managers(self):
+        def add_managed(index):
+            worker = make_user(f'sf_worker{index}')
+            worker.profile.italian_tl = make_user(f'sf_mgr{index}', 'italian_tl')
+            worker.profile.save()
+            self.overtime(worker, date(2026, 7, 6), 1)
+
+        def queries():
+            with CaptureQueriesContext(connection) as captured:
+                book = self.workbook(group_by_tl='true')
+            return len(captured), book
+
+        add_managed(0)
+        self.overtime(self.mate, date(2026, 7, 7), 3)  # no Manager
+        queries()  # warm the per-process caches
+        one, _ = queries()
+        for index in range(1, 4):
+            add_managed(index)
+        four, book = queries()
+        self.assertEqual(one, four)
+        usernames = {
+            sheet.title: [row[1] for row in sheet.iter_rows(min_row=2, values_only=True)] for sheet in book.worksheets
+        }
+        usernames.pop('Monthly', None)  # the workbook's summary sheet
+        self.assertEqual(len(usernames), 5)
+        self.assertEqual(usernames['No Manager'], ['sf_mate'])
+        self.assertEqual(sorted(name for names in usernames.values() for name in names),
+                         ['sf_mate', 'sf_worker0', 'sf_worker1', 'sf_worker2', 'sf_worker3'])

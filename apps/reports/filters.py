@@ -88,7 +88,9 @@ def apply_team_filter(queryset, raw_team_ids):
     team_ids = parse_int_list(raw_team_ids)
     if not team_ids:
         return queryset
-    return queryset.filter(user__profile__teams__id__in=team_ids).distinct()
+    # A subquery, not a join: someone in two picked teams must not have their rows counted twice.
+    from apps.users.models import UserProfile
+    return queryset.filter(user_id__in=UserProfile.objects.filter(teams__id__in=team_ids).values('user_id'))
 
 
 def apply_line_manager_filter(queryset, leader_ids):

@@ -77,7 +77,8 @@ it("ranks Managers, lists leave clipped to the range and says when the list was 
   render(<HrReportPrint payload={payload} />);
 
   const leaders = screen.getByRole("table", { name: "Top Managers by approved hours" });
-  expect(within(leaders).getByRole("row", { name: "1 Mara Lead — 16" })).toBeVisible();
+  expect(within(leaders).getByRole("row", { name: "1 Mara Lead 16" })).toBeVisible();
+  expect(within(leaders).queryByRole("columnheader", { name: "Team" })).not.toBeInTheDocument();
   const leave = screen.getByRole("table", { name: "Leave requests in the range (1200)" });
   expect(
     within(leave).getByRole("row", {

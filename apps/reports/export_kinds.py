@@ -195,19 +195,32 @@ def _standby_table(queryset):
     return columns, rows, hours
 
 
-def _leave_table(queryset, params):
+def _leave_table(queryset, params, viewer):
     from datetime import date
+    from types import SimpleNamespace
 
     from apps.leave_management.models import LeaveRequest, leave_days_in_window
 
-    labels = dict(LeaveRequest._meta.get_field('request_type').flatchoices)
+    labels = {**dict(LeaveRequest._meta.get_field('request_type').flatchoices), 'leave': 'Leave'}  # 'leave' = masked
     window = (date.fromisoformat(params['date_from']), date.fromisoformat(params['date_to']))
+    from apps.leave_management.services.pm_privacy import leave_visibility, mask_leave_type, redact_pm_leave_notes
+    from core.utils.timezone_local import business_today
+
     columns = ['ID', 'User', 'Type', 'Start', 'End', 'Days in range', 'Status', 'Reason']
     rows, days = [], []
-    fields = ('id', 'user__username', 'user__first_name', 'user__last_name', 'request_type', 'is_half_day',
+    visibility = leave_visibility(viewer)
+    today = business_today()
+    fields = ('id', 'user_id', 'user__username', 'user__first_name', 'user__last_name', 'request_type', 'is_half_day',
               'half_day_period', 'start_date', 'end_date', 'days_counted', 'status', 'reason')
     for row in queryset.values(*fields).iterator(chunk_size=1000):
         in_window = leave_days_in_window(row, *window)
+        # The same masking the leave list applies, so a wider scope can never print a colleague's type or reason.
+        if visibility is not None:
+            visible, paired_only = visibility
+            if row['user_id'] not in visible:
+                mask_leave_type(row)
+            elif row['user_id'] in paired_only:
+                redact_pm_leave_notes(row, SimpleNamespace(**row), today)
         label = labels.get(row['request_type'], row['request_type'])
         if row['is_half_day']:
             label = f"{label} (half day, {row['half_day_period'] or 'morning'})"
@@ -228,7 +241,7 @@ def _build_hours(user, params):
     elif source == 'standby':
         columns, rows, amounts = _standby_table(queryset)
     else:
-        columns, rows, amounts = _leave_table(queryset, params)
+        columns, rows, amounts = _leave_table(queryset, params, user)
     if len(rows) > ROW_CAP:
         raise ValidationError('Narrow the date range: a PDF holds at most 5000 rows.')
     by_status = Counter()
