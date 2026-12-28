@@ -252,8 +252,8 @@ export const ReportExportMenu: React.FC<ReportExportMenuProps> = ({
               {editableDates && (
                 <div className="space-y-1.5">
                   <p className="text-muted-foreground text-sm">
-                    Your team only. The table's search, status, team and ticked rows are not
-                    applied.
+                    Your team, plus records you approved. The table's search, status, team and
+                    ticked rows are not applied.
                   </p>
                   <DateRangePicker
                     from={from}
