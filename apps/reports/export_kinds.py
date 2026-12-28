@@ -18,7 +18,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.reports.export_registry import ExportKindSpec, register_export_kind
-from core.mixins.permissions import is_hbpr_only
+from core.mixins.permissions import has_hr_role, is_hbpr_only
 
 ROW_CAP = 5000
 LEAVE_LIST_CAP = 1000
@@ -237,9 +237,10 @@ def _build_hours(user, params):
     filters = []
     if params.get('status'):
         filters.append({'label': 'Status', 'value': params['status']})
-    if params.get('user'):
-        person = User.objects.filter(pk=params['user']).first()
-        filters.append({'label': 'Person', 'value': (person.get_full_name() or person.username) if person else str(params['user'])})
+    # Named only when the viewer's own rows show this person: an id alone must not reveal a name.
+    if params.get('user') and queryset.filter(user_id=params['user']).exists():
+        person = User.objects.get(pk=params['user'])
+        filters.append({'label': 'Person', 'value': person.get_full_name() or person.username})
     if params.get('workspace_ids'):
         filters.append({'label': 'Workspaces', 'value': ', '.join(str(i) for i in params['workspace_ids'])})
     total = sum(by_status.values(), Decimal(0))
@@ -273,6 +274,7 @@ class _HrParams(serializers.Serializer):
     albanian_tl_ids = _IdListField(required=False)
     workspace_ids = _IdListField(required=False)
     team_ids = _IdListField(required=False)
+    team_only = serializers.BooleanField(required=False)
 
     def validate(self, attrs):
         if attrs['end_date'] < attrs['start_date']:
@@ -289,6 +291,8 @@ def _validate_hr(params):
     for key in ('italian_tl_ids', 'albanian_tl_ids', 'workspace_ids', 'team_ids'):
         if data.get(key):
             result[key] = data[key]
+    if data.get('team_only'):
+        result['team_only'] = True
     return result
 
 
@@ -335,6 +339,8 @@ def _build_hr(user, params):
     for key in ('team_ids', 'workspace_ids'):
         if params.get(key):
             query[key] = ','.join(str(i) for i in params[key])
+    if params.get('team_only'):
+        query['team_only'] = 'true'
 
     end = date.fromisoformat(params["end_date"])
     summary = _view_data(SummaryReportView, user, {**query, 'report_type': 'combined'})
@@ -345,7 +351,8 @@ def _build_hr(user, params):
     leaders = _view_data(TopTeamLeadersView, user, query)
 
     filterset = UnifiedReportFilter(query, user=user)
-    leave_qs = filterset.get_filtered_querysets()['leave'].order_by('start_date', 'user_id', 'id')
+    querysets = filterset.get_filtered_querysets()
+    leave_qs = querysets['leave'].order_by('start_date', 'user_id', 'id')
     leave_total = leave_qs.count()
     fields = ('id', 'user__username', 'user__first_name', 'user__last_name', 'request_type', 'start_date',
               'end_date', 'days_counted', 'status')
@@ -368,7 +375,7 @@ def _build_hr(user, params):
         'generated_at': timezone.now().isoformat(),
         'start_date': params['start_date'],
         'end_date': params['end_date'],
-        'filters': _hr_filter_labels(params),
+        'filters': _hr_filter_labels(user, params, querysets.values()),
         'summary': summary,
         'trend': trend,
         'insights': insights,
@@ -377,20 +384,31 @@ def _build_hr(user, params):
     }
 
 
-def _hr_filter_labels(params):
+def _hr_filter_labels(user, params, querysets):
+    """Names for the picked filters. A scoped viewer gets a name only when rows they can see match it."""
+    from apps.reports.filters import apply_line_manager_filter, apply_team_filter
     from apps.users.models import Team
+
+    org_wide = user.is_staff or user.is_superuser or (not params.get('team_only') and has_hr_role(user))
+
+    def visible(key, narrow):
+        ids = params.get(key, [])
+        return ids if org_wide else [i for i in ids if any(narrow(qs, i).exists() for qs in querysets)]
 
     def names(ids):
         return ', '.join(
             (u.get_full_name() or u.username) for u in User.objects.filter(pk__in=ids).order_by('first_name', 'username'))
 
     filters = []
-    if params.get('italian_tl_ids'):
-        filters.append({'label': 'Manager', 'value': names(params['italian_tl_ids'])})
-    if params.get('albanian_tl_ids'):
-        filters.append({'label': 'Line Manager', 'value': names(params['albanian_tl_ids'])})
-    if params.get('team_ids'):
-        teams = Team.objects.filter(pk__in=params['team_ids']).order_by('name').values_list('name', flat=True)
+    managers = visible('italian_tl_ids', lambda qs, i: qs.filter(user__profile__italian_tl_id=i))
+    if managers:
+        filters.append({'label': 'Manager', 'value': names(managers)})
+    line_managers = visible('albanian_tl_ids', lambda qs, i: apply_line_manager_filter(qs, [i]))
+    if line_managers:
+        filters.append({'label': 'Line Manager', 'value': names(line_managers)})
+    team_ids = visible('team_ids', lambda qs, i: apply_team_filter(qs, str(i)))
+    if team_ids:
+        teams = Team.objects.filter(pk__in=team_ids).order_by('name').values_list('name', flat=True)
         filters.append({'label': 'Team', 'value': ', '.join(teams)})
     if params.get('workspace_ids'):
         filters.append({'label': 'Workspaces', 'value': ', '.join(str(i) for i in params['workspace_ids'])})
