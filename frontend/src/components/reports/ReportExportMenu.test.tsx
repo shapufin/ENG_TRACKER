@@ -161,5 +161,6 @@ describe("ReportExportMenu", () => {
     render(<ReportExportMenu {...team} />);
     await choose(/Export Leave/);
     expect(screen.getByRole("button", { name: "Export date range" })).toBeInTheDocument();
+    expect(screen.getByText(/Your team, plus records you approved\./)).toBeInTheDocument();
   });
 });
