@@ -14,7 +14,8 @@ from django.db.models import Max
 
 from apps.leave_management.models import LeaveRequest
 from apps.leave_management.models.core import global_holiday_dates
-from core.utils.cadence import next_due_slot, schedule_errors
+from apps.users.services.approval_periods import is_year_closed
+from core.utils.cadence import next_due_slot, raw_next_due, schedule_errors
 from core.utils.timezone_local import business_today
 
 from .models import Meeting, OneOnOnePlan, OneOnOneSkip
@@ -71,6 +72,16 @@ def _expand(ranges, start, end) -> set:
     return days
 
 
+def past_closed_years(plan, last):
+    """``last`` moved on until the slot after it is in an open year. A closed year is history: nothing
+    in it is due, and no skip is written into it."""
+    due = raw_next_due(plan.cadence, plan.cadence_day_of_week, plan.cadence_nth_week, plan.effective_from, last)
+    while is_year_closed(due.year):
+        last, due = due, raw_next_due(
+            plan.cadence, plan.cadence_day_of_week, plan.cadence_nth_week, plan.effective_from, due)
+    return last
+
+
 def next_slots(plans, *, today=None) -> dict:
     """``{plan.id: Slot}`` for many plans in a fixed number of queries.
 
@@ -93,6 +104,9 @@ def next_slots(plans, *, today=None) -> dict:
     ).values_list('leader_id', 'employee_id').annotate(d=Max('slot_date')):
         key = (leader_id, employee_id)
         last[key] = max(last[key], latest) if key in last else latest
+    for plan in plans:
+        key = (plan.leader_id, plan.employee_id)
+        last[key] = past_closed_years(plan, last.get(key))
 
     firsts = {}
     for plan in plans:

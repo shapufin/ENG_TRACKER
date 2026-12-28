@@ -5,7 +5,7 @@ hourly scheduler job ``process_cadence_reminders_tick`` and idempotent: each not
 carries a key per leader, due date and stage, so a re-run (or the next hour) never repeats
 one. Reads only; the notifications plugin is optional.
 """
-from apps.users.services.hbpr_assignments import active_assignment_for_tl
+from apps.users.services.hbpr_assignments import active_hbpr_ids
 from core.utils.timezone_local import business_today
 
 from . import squad_cadence
@@ -26,14 +26,14 @@ def process_cadence_reminders(today=None) -> int:
     plans = MeetingPlan.objects.filter(meeting_type='team_meeting', leader__is_active=True)
     leader_ids = {p.leader_id for p in usable(plans)}
 
+    states = squad_cadence.states(leader_ids, today=today)
+    hbprs = active_hbpr_ids(on_date=today) if any(s.status == 'overdue' for s in states.values()) else {}
     notified = 0
-    for leader_id, state in squad_cadence.states(leader_ids, today=today).items():
+    for leader_id, state in states.items():
         cls = {'due': types.HbprCadenceDue, 'overdue': types.HbprCadenceOverdue}.get(state.status)
         if cls is None:
             continue
-        pairing = active_assignment_for_tl(leader_id, on_date=today)
-        hbpr_id = pairing.hbpr_id if pairing and pairing.hbpr.is_active else None
-        cls().dispatch({'leader_id': leader_id, 'hbpr_id': hbpr_id, 'due_on': state.next_due_on})
+        cls().dispatch({'leader_id': leader_id, 'hbpr_id': hbprs.get(leader_id), 'due_on': state.next_due_on})
         notified += 1
     return notified
 

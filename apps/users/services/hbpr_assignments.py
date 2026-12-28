@@ -310,6 +310,19 @@ def active_assignment_for_tl(albanian_tl_id, *, on_date: date | None = None):
     )
 
 
+def active_hbpr_ids(*, on_date: date | None = None) -> dict:
+    """``{albanian_tl_id: hbpr_id or None}`` for every assignment in effect, in one query: the one
+    ``active_assignment_for_tl`` would pick, None when its HBPR's account is inactive."""
+    hbprs = {}
+    for tl_id, hbpr_id, active in (
+        HbprAlbanianTlAssignment.objects.filter(in_effect_q(on_date))
+        .order_by("-effective_from", "-id")
+        .values_list("albanian_tl_id", "hbpr_id", "hbpr__is_active")
+    ):
+        hbprs.setdefault(tl_id, hbpr_id if active else None)
+    return hbprs
+
+
 def active_assignments_for_hbpr(hbpr, *, on_date: date | None = None):
     """Assignments in effect for one HBPR on ``on_date`` (default today), newest first."""
     return (

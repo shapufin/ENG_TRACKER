@@ -1,5 +1,6 @@
 """One history of the squad meeting: shared meetings, entries logged before squad meetings
 and skipped slots. Each source keeps the readers it already had."""
+from django.db.models import CharField, F, Value
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
@@ -73,9 +74,11 @@ class SquadMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
                 queryset = queryset.filter(**{f'{day_field}__year': year})
             if leader:
                 queryset = queryset.filter(**{leader_field: int(leader)})
-            keys += [(day, source, pk) for pk, day in queryset.values_list('pk', day_field)]
-        keys.sort(reverse=True)
-        page = self.paginate_queryset(keys)
+            keys.append(queryset.order_by().annotate(
+                day=F(day_field), source=Value(source, output_field=CharField()), row_id=F('pk'),
+            ).values_list('day', 'source', 'row_id'))
+        ordered = keys[0].union(*keys[1:], all=True).order_by('-day', '-source', '-row_id')
+        page = self.paginate_queryset(ordered)
         rows = {}
         for source, (queryset, _, _, build) in sources.items():
             wanted = [pk for _, kind, pk in page if kind == source]
@@ -84,4 +87,6 @@ class SquadMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
                 if source == 'meeting':
                     load_published(items, request.user)
                 rows.update({(source, item.pk): build(item, request.user) for item in items})
-        return self.get_paginated_response([rows[source, pk] for _, source, pk in page])
+        # A row removed or revoked since its key was read is left out.
+        return self.get_paginated_response(
+            [rows[source, pk] for _, source, pk in page if (source, pk) in rows])

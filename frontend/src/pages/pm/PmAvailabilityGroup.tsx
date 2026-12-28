@@ -19,6 +19,7 @@ export function PmAvailabilityGroupCard({
   holidays,
   lineManagerNames,
   compact,
+  rosterLoading,
   onRetryRoster,
 }: {
   group: AvailabilityGroup;
@@ -30,6 +31,8 @@ export function PmAvailabilityGroupCard({
   holidays: ReadonlySet<string>;
   lineManagerNames: ReadonlyMap<number, string>;
   compact: boolean;
+  /** A roster this group's total needs is still on its way. */
+  rosterLoading: boolean;
   /** Set only when this Line Manager's roster failed to load. */
   onRetryRoster?: () => void;
 }) {
@@ -39,6 +42,7 @@ export function PmAvailabilityGroupCard({
     !lm && `${group.onLeave}${total === null ? "" : ` of ${total}`} on leave`,
     peak &&
       `most out on one day: ${peak.count}${total === null ? "" : ` of ${total}`} (${formatShortDateRange(peak.day, peak.day).slice(0, 5)})`,
+    total === null && rosterLoading && "team size loading…",
   ].filter(Boolean);
 
   return (

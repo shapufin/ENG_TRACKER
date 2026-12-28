@@ -125,6 +125,17 @@ describe("RecordDetailDialog — meetings", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("leaves out the private notes for a reader the server gives none, such as the HBPR", () => {
+    renderDialog(
+      "meetings",
+      { ...MEETING, notes: "", reference_url: "" },
+      { userId: 99, isStaff: false, canReview: true }
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByText(/private —/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("No notes recorded.")).not.toBeInTheDocument();
+  });
+
   it("shows Onboarding discussed on a 1-on-1", () => {
     const meetingWithOnboarding: Meeting = {
       ...MEETING,

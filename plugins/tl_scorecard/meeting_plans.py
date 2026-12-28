@@ -21,7 +21,7 @@ from core.utils.timezone_local import business_today
 
 from .models import HbprGovernanceEvidence, Meeting, MeetingPlan, MeetingPlanSkip
 from .names import display_name
-from .one_on_one import LOOKAHEAD_DAYS, MAX_SKIP_ALL, Slot, StaleSlot, _expand, cadence_label
+from .one_on_one import LOOKAHEAD_DAYS, MAX_SKIP_ALL, Slot, StaleSlot, _expand, cadence_label, past_closed_years
 
 
 def _key(row):
@@ -136,11 +136,12 @@ def squad_history(leader_ids) -> tuple:
     return held, handled
 
 
-def _anchors(plans) -> dict:
+def _anchors(plans, handled=None) -> dict:
     """``{_key(plan): day}``: the latest slot each plan has handled. A squad plan counts nothing
-    before it starts."""
+    before it starts. ``handled`` is the second half of ``squad_history``, if already read."""
     leader_ids = {p.leader_id for p in plans}
-    last = {(leader_id, 'team_meeting', None): day for leader_id, day in squad_history(leader_ids)[1].items()}
+    last = {(leader_id, 'team_meeting', None): day for leader_id, day in (
+        squad_history(leader_ids)[1] if handled is None else handled).items()}
 
     def remember(rows):
         for leader_id, counterparty_id, latest in rows:
@@ -157,6 +158,8 @@ def _anchors(plans) -> dict:
     for plan in plans:
         if plan.meeting_type == 'team_meeting' and last.get(_key(plan), plan.effective_from) < plan.effective_from:
             del last[_key(plan)]
+    for plan in plans:
+        last[_key(plan)] = past_closed_years(plan, last.get(_key(plan)))
     return last
 
 
@@ -179,7 +182,7 @@ def _calendar(leader_ids, start, end) -> tuple:
     return holidays, {leader_id: _expand(leave.get(leader_id, []), start, end) for leader_id in leader_ids}
 
 
-def next_slots(plans, *, today=None) -> dict:
+def next_slots(plans, *, today=None, handled=None) -> dict:
     """``{plan.id: Slot}`` in a fixed number of queries.
 
     The slot after the latest held meeting or skip, moved past public holidays and the
@@ -189,7 +192,7 @@ def next_slots(plans, *, today=None) -> dict:
     if not plans:
         return {}
     today = today or business_today()
-    last = _anchors(plans)
+    last = _anchors(plans, handled)
     firsts = [_slot_after(plan, last.get(_key(plan)), set())[0] for plan in plans]
     holidays, away = _calendar(
         {p.leader_id for p in plans}, min(firsts), max(firsts) + timedelta(days=LOOKAHEAD_DAYS))

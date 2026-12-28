@@ -8,6 +8,7 @@ import type {
   YearEndEvidencePack,
 } from "../../types/tlScorecard";
 import { EprParticipationSection } from "./EprParticipationSection";
+import { RemoveSquadSchedule } from "./RemoveSquadSchedule";
 import { SquadHistory } from "./SquadHistory";
 import { SquadMeetingActions } from "./SquadMeetingActions";
 import { SquadSchedule } from "./SquadSchedule";
@@ -61,6 +62,7 @@ export const SquadMeetingTab: React.FC<SquadMeetingTabProps> = ({
         onRetry={onRetry}
         onUpdateCadence={onUpdateCadence}
         loadEvidencePack={loadEvidencePack}
+        scheduleActions={canPlan && <RemoveSquadSchedule size="control-xs" />}
       />
       {canPlan && !assignment && !isLoading && !isError && <SquadSchedule />}
       {canStart && <SquadMeetingActions canPlan={canPlan} />}

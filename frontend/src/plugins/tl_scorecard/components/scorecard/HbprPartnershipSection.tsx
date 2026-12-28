@@ -36,6 +36,8 @@ interface HbprPartnershipSectionProps {
   onUpdateCadence: (data: HbprCadencePayload) => Promise<void>;
   /** Fetches the packaged year-end evidence summary for an assignment+year. */
   loadEvidencePack: (assignmentId: number, year: number) => Promise<YearEndEvidencePack>;
+  /** More actions on the schedule, after "Change schedule". */
+  scheduleActions?: React.ReactNode;
 }
 
 const initialsFor = (name: string): string => {
@@ -57,6 +59,7 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
   onRetry,
   onUpdateCadence,
   loadEvidencePack,
+  scheduleActions,
 }) => {
   const [packOpen, setPackOpen] = useState(false);
   const [cadenceOpen, setCadenceOpen] = useState(false);
@@ -153,6 +156,7 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                       {assignment.cadence ? "Change schedule" : "Set schedule"}
                     </Button>
                   )}
+                  {scheduleActions}
                 </div>
               </div>
 

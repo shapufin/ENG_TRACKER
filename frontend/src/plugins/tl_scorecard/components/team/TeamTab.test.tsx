@@ -190,7 +190,7 @@ describe("TeamTab", () => {
     await screen.findByText("Bora Zeta");
 
     const link = screen.getByRole("link", { name: "Records for Bora Zeta" });
-    expect(link).toHaveAttribute("href", "/tl-scorecard?tab=records&q=Bora+Zeta");
+    expect(link).toHaveAttribute("href", "/tl-scorecard?tab=records&member=7");
     fireEvent.click(link);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

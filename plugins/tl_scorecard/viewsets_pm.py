@@ -220,25 +220,34 @@ def _meeting_totals(scope, *, lm_filter: int | None = None) -> dict:
     rows = (
         _scoped_record_querysets(scope, lm_filter=lm_filter)['meeting']
         .annotate(_pm_minutes=_meeting_minutes(scope))
+        .annotate(
+            _pm_readable=Case(When(_pm_minutes='', then=Value(False)), default=Value(True)),
+            _pm_published=Case(
+                When(Q(published_minutes__isnull=False) & ~Q(published_minutes={}), then=Value(True)),
+                default=Value(False)),
+        )
         .order_by('-occurred_on', '-pk')
         .values_list(
-            'organizer_id', 'meeting_type', 'counterparty_id', 'team_id', '_pm_note',
-            '_pm_minutes', 'published_minutes')
+            'pk', 'organizer_id', 'meeting_type', 'counterparty_id', 'team_id', '_pm_note',
+            '_pm_readable', '_pm_published')
     )
     totals = {'shared': 0, 'notes': 0, 'open_actions': 0, 'escalations': 0}
     seen = set()
-    for leader, kind, counterparty, team, pm_note, text, published in rows:
+    latest = []
+    for pk, leader, kind, counterparty, team, pm_note, readable, published in rows:
         totals['notes'] += bool(pm_note)
-        if not text:
+        if not readable:
             continue
         totals['shared'] += 1
         thread = (leader, kind, team if kind == 'team_meeting' else counterparty)
         # (Rows come newest first, so the teamless meeting is seen before the ones it replaced.)
         if published and thread not in seen and (leader, kind, None) not in seen:
             seen.add(thread)
-            open_items = _open_items(for_reader(published, 'partner'))
-            totals['open_actions'] += len(open_items)
-            totals['escalations'] += sum(1 for item in open_items if item.get('escalate'))
+            latest.append(pk)
+    for snapshot in Meeting.objects.filter(pk__in=latest).values_list('published_minutes', flat=True):
+        open_items = _open_items(for_reader(snapshot, 'partner'))
+        totals['open_actions'] += len(open_items)
+        totals['escalations'] += sum(1 for item in open_items if item.get('escalate'))
     return totals
 
 

@@ -185,6 +185,16 @@ beforeEach(() => {
 });
 
 describe("SquadMeetingTab", () => {
+  it("removes the squad schedule with an HBPR assigned, after confirming", async () => {
+    const remove = vi.spyOn(tlScorecardService, "removeMeetingPlan").mockResolvedValue({} as never);
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove schedule" }));
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(remove).toHaveBeenCalled());
+    expect(remove.mock.calls[0][0]).toBe(8);
+  });
+
   it("lists one history, newest first, naming what each row is", async () => {
     show();
     const region = await history();

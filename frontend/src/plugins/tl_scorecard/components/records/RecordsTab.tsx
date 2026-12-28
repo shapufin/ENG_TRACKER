@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { FileSpreadsheet, Plus } from "lucide-react";
+import { FileSpreadsheet, Plus, X } from "lucide-react";
 import { endOfMonth } from "date-fns";
 import { SearchField } from "@/components/ui/SearchField";
 import { FilterToolbar } from "@/components/ui/FilterToolbar";
@@ -77,6 +77,8 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
   const dateTo = params.get("to") ?? "";
   const month = params.get("month") ?? "";
   const search = (params.get("q") ?? "").trim().toLowerCase();
+  // Exact user id: an unknown or malformed one matches no record.
+  const member = params.get("member");
   const stateFilter = parseStateFilter(params.get("state"));
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
 
@@ -119,6 +121,9 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
     return true;
   };
 
+  const isMember = (index: number, row: RecordRow): boolean =>
+    member === null || String(RECORD_CONFIGS[index].memberId(row)) === member;
+
   const matchesSearch = (index: number, row: RecordRow): boolean => {
     if (!search) return true;
     const config = RECORD_CONFIGS[index];
@@ -135,9 +140,11 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
     return haystack.includes(search);
   };
 
-  /** Range + search only: stable counts for badges and pills. */
+  /** Range, member and search only: stable counts for badges and pills. */
   const baseRows = (index: number): RecordRow[] | undefined =>
-    results[index].data?.filter((row) => inRange(index, row) && matchesSearch(index, row));
+    results[index].data?.filter(
+      (row) => inRange(index, row) && isMember(index, row) && matchesSearch(index, row)
+    );
 
   const inState = (index: number, row: RecordRow): boolean => {
     if (stateFilter === "all") return true;
@@ -150,7 +157,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
     const base = baseRows(activeIndex);
     return base?.filter((row) => inState(activeIndex, row));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results, activeIndex, resolvedFrom, resolvedTo, search, stateFilter]);
+  }, [results, activeIndex, resolvedFrom, resolvedTo, member, search, stateFilter]);
   const totalCount = results[activeIndex].data?.length ?? 0;
   const rangeCount = baseRows(activeIndex)?.length ?? 0;
 
@@ -160,7 +167,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
         toneForState(RECORD_CONFIGS[activeIndex].state(row).tone)
       ).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [results, activeIndex, resolvedFrom, resolvedTo, search]
+    [results, activeIndex, resolvedFrom, resolvedTo, member, search]
   );
 
   const summary = useMemo(() => {
@@ -202,6 +209,14 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
   }, [activeRows, activeIndex]);
 
   const { run, view, dialogs } = useRecordActions(viewer);
+
+  const memberName = () => {
+    for (const [index, config] of RECORD_CONFIGS.entries()) {
+      const row = results[index].data?.find((item) => isMember(index, item));
+      if (row) return config.person(row);
+    }
+    return "unknown";
+  };
 
   const pills: { value: StateFilter; label: string }[] = [
     { value: "all", label: "All" },
@@ -312,6 +327,16 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
             )}
           </div>
           <FilterToolbar.Group className="flex-wrap gap-1.5" role="group" aria-label="State filter">
+            {member !== null && (
+              <Chip
+                pressed
+                aria-label={`Remove member filter: ${memberName()}`}
+                onClick={() => setParam("member", null)}
+              >
+                {memberName()}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </Chip>
+            )}
             {pills.map((pill) => (
               <Chip
                 key={pill.value}

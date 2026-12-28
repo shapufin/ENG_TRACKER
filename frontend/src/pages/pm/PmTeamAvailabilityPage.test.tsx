@@ -9,6 +9,7 @@ import {
   type PmWorkspaceLeaveRow,
 } from "@/services/pmWorkspaceService";
 import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
+import { computeAvailabilityStats } from "./pmAvailability";
 
 vi.mock("@/services/pmWorkspaceService", () => ({
   pmWorkspaceService: {
@@ -17,6 +18,11 @@ vi.mock("@/services/pmWorkspaceService", () => ({
     getLeaveWindow: vi.fn(),
   },
 }));
+
+vi.mock("./pmAvailability", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./pmAvailability")>();
+  return { ...actual, computeAvailabilityStats: vi.fn(actual.computeAvailabilityStats) };
+});
 
 vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/pmLeaveUtils")>();
@@ -121,13 +127,14 @@ const renderPage = () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/pm/team-availability"]}>
         <PmTeamAvailabilityPage />
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return client;
 };
 
 const teamSection = () => screen.findByRole("region", { name: "Bledi Kola team availability" });
@@ -469,5 +476,40 @@ describe("PmTeamAvailabilityPage", () => {
     expect(details).toHaveTextContent("Team: Alpha");
     expect(details).toHaveTextContent("Line Manager: Bledi Kola");
     expect(details).toHaveTextContent("Seniority: Mid");
+  });
+
+  it("shows the leave rows before any roster arrives, with no team total", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockReturnValue(new Promise(() => {}));
+    renderPage();
+    const section = await teamSection();
+    expect(bars(section)).toHaveLength(3);
+    expect(section).toHaveTextContent("team size loading");
+    expect(section).not.toHaveTextContent(/ of \d/);
+    expect(within(section).queryByRole("button", { name: /not on leave/ })).not.toBeInTheDocument();
+  });
+
+  it("drops a roster the viewer has lost access to", async () => {
+    const client = renderPage();
+    const section = await teamSection();
+    await waitFor(() => expect(section).toHaveTextContent("of 4"));
+    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockRejectedValue({
+      response: { status: 403 },
+    });
+    await client.refetchQueries({ queryKey: ["pm", "workspace", "line-managers", 10, "team"] });
+    expect(await screen.findByText("Could not load roster for Bledi Kola")).toBeInTheDocument();
+    expect(section).not.toHaveTextContent("of 4");
+    expect(within(section).queryByRole("button", { name: /not on leave/ })).not.toBeInTheDocument();
+  });
+
+  it("does not recompute the team statistics while the viewer types", async () => {
+    renderPage();
+    const section = await teamSection();
+    await waitFor(() => expect(section).toHaveTextContent("of 4"));
+    const calls = vi.mocked(computeAvailabilityStats).mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    const box = screen.getByRole("searchbox", { name: "Search team availability" });
+    for (const value of ["a", "ar", "arti"]) fireEvent.change(box, { target: { value } });
+    expect(bars(section)).toHaveLength(1);
+    expect(computeAvailabilityStats).toHaveBeenCalledTimes(calls);
   });
 });

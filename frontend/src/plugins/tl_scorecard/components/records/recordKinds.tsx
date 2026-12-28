@@ -82,6 +82,8 @@ export interface KindConfig<T extends RecordRow> {
   resource: RecordResource;
   fetch: () => Promise<T[]>;
   ownerId: (r: T) => number | null;
+  /** The person the record is about, by user id; null when the API names them in text only. */
+  memberId: (r: T) => number | null;
   date: (r: T) => string;
   title: (r: T) => string;
   /** Person shown in the "With" column (avatar + name); roles are not in the API. */
@@ -159,6 +161,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     resource: "meetings",
     fetch: () => tlScorecardService.listMeetings(),
     ownerId: (r) => r.organizer,
+    memberId: (r) => r.counterparty,
     date: (r) => r.occurred_on,
     title: (r) => `${MEETING_LABELS[r.meeting_type]} on ${r.occurred_on}`,
     person: (r) => r.counterparty_name ?? r.team_name ?? "Whole team",
@@ -185,6 +188,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     resource: "idle-flags",
     fetch: () => tlScorecardService.listIdleFlags(),
     ownerId: (r) => r.flagged_by,
+    memberId: (r) => r.employee,
     date: (r) => r.flagged_on,
     title: (r) => `Idle flag for ${name(r.employee_name)}`,
     person: (r) => name(r.employee_name),
@@ -208,6 +212,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     resource: "absences",
     fetch: () => tlScorecardService.listAbsences(),
     ownerId: (r) => r.flagged_by,
+    memberId: (r) => r.employee,
     date: (r) => r.absence_date,
     title: (r) => `Absence of ${name(r.employee_name)} on ${r.absence_date}`,
     person: (r) => name(r.employee_name),
@@ -238,6 +243,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     resource: "review-deliveries",
     fetch: () => tlScorecardService.listReviewDeliveries(),
     ownerId: (r) => r.leader,
+    memberId: () => null,
     date: (r) => r.delivered_on,
     title: (r) => `Review for ${r.recipient} (${r.period})`,
     person: (r) => name(r.recipient),
@@ -253,6 +259,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     resource: "promotion-flags",
     fetch: () => tlScorecardService.listPromotionFlags(),
     ownerId: (r) => r.nominated_by,
+    memberId: (r) => r.employee,
     date: (r) => r.nominated_on,
     title: (r) => `Promotion nomination for ${name(r.employee_name)}`,
     person: (r) => name(r.employee_name),
@@ -284,6 +291,7 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     resource: "pip-records",
     fetch: () => tlScorecardService.listPIPRecords(),
     ownerId: (r) => r.tl,
+    memberId: (r) => r.employee,
     date: (r) => r.start_date,
     title: (r) => `PIP for ${name(r.employee_name)}`,
     person: (r) => name(r.employee_name),

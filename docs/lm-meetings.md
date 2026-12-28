@@ -5,7 +5,7 @@ before changing any of these for a Line Manager (LM, `albanian_tl`), Manager (`i
 `project_manager`), HBPR (`hbpr`) or a new role. Other documents link here.
 
 Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/plugins/tl_scorecard/`), migrations
-0014-0026. History and evidence: `docs/audits/lm-meetings-2026-12-24/`.
+0014-0027. History and evidence: `docs/audits/lm-meetings-2026-12-24/`.
 
 **Find it:** [who does what](#who-does-what) · [rulings](#owner-rulings) · [cadences and KPIs](#cadences-and-kpis) ·
 [code map](#code-map) · [doors](#doors) · [minutes and readers](#minutes-and-readers) ·
@@ -127,6 +127,9 @@ Tests: `TS/test_pairing_changes.py`, `TS/test_squad_review_fixes.py`.
   held; skips and cancelled entries are listed, not held. "Held" counts distinct dates (an old entry and a squad meeting
   of one day are one), and every row is still listed. A current assignment is measured against the squad plan, an
   ended one against its stored cadence. Minutes text appears only for a viewer who may read that meeting.
+- **Closed years:** every schedule (1-on-1, squad, Manager) moves past a closed year to its first slot in an open one.
+  Nothing in a closed year is due, and no skip is recorded there (owner ruling 2026-12-28).
+- The Line Manager can remove the squad schedule, with or without an HBPR (owner ruling 2026-12-28).
 - Slots move past public holidays; 1-on-1, squad and Manager slots also past approved leave.
 - Reminders are hourly jobs in `TS/plugin.py` (`get_scheduled_jobs`); each re-checks the current leader link.
 - Full KPI rules: `docs/line-manager-kpi-measurement.md` and `docs/workflow-invariants.md` items 84, 86 and 91.
@@ -221,8 +224,9 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
 - `share/` takes no text. It stores `build_minutes()` in `published_minutes` and its text in `shared_summary`
   (employee or squad) and `partner_summary` (PM). An edit is unseen until shared again.
 - **Text is made at read time** for a template meeting, from the stored copy (`shared_text`), so a field retired
-  since the share is in no page, search or export of the minutes. The two stored columns and frozen archives are not
-  rewritten. The plain `meetings/?q=` search and the year archive still read the stored column.
+  since the share is in no page, search or export of the minutes. Migration 0027 wrote the two stored columns again
+  from the saved copy (owner ruling 2026-12-28), for what reads them directly: the `meetings/?q=` search and the year
+  archive. Retiring another field needs the same rewrite. Frozen archives are never rewritten.
 - **Frequency** is kept in the stored copy: a change shows as unshared and reaches readers with the next share. A
   copy shared without it says "Not recorded" in the Word file.
 - **Two versions.** Only the partner version has the allocation and what is escalated: an employee never reads
@@ -316,6 +320,7 @@ Squad meeting due: the LM. Overdue: the LM and today's HBPR. One per leader and 
 - **Release of one squad per leader (0023-0025): take a Site Backup first.** 0024 deletes all but one squad schedule
   per leader (an active team first, then the most frequent, then the oldest) and cannot be undone. Meetings, skips and
   published minutes are not changed.
+- **0027 rewrites the stored text of shared template minutes** and cannot be undone. The saved copies are not changed.
 
 ## Adding or changing a meeting template or cadence
 

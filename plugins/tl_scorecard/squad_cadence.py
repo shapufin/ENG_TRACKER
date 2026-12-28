@@ -43,7 +43,7 @@ def states(leader_ids, *, today=None) -> dict:
         leader_id__in=leader_ids, meeting_type='team_meeting')}
     held, handled = squad_history(leader_ids)
     squads = squad_member_ids(leader_ids) if plans else {}
-    slots = next_slots([p for p in plans.values() if squads[p.leader_id]], today=today)
+    slots = next_slots([p for p in plans.values() if squads[p.leader_id]], today=today, handled=handled)
 
     result = {}
     for leader_id in leader_ids:
@@ -84,14 +84,15 @@ def held_by_assignment(assignments) -> dict:
         assignment = by_id[assignment_id]
         if within_dates(day, assignment.effective_from, assignment.effective_to):
             remember(assignment_id, day)
-    meetings = list(Meeting.objects.filter(
-        meeting_type='team_meeting', shared_at__isnull=False,
-        organizer_id__in={a.albanian_tl_id for a in assignments},
-    ).values_list('organizer_id', 'occurred_on'))
+    meetings = {}
+    for organizer_id, day in Meeting.objects.filter(
+            meeting_type='team_meeting', shared_at__isnull=False,
+            organizer_id__in={a.albanian_tl_id for a in assignments},
+    ).values_list('organizer_id', 'occurred_on'):
+        meetings.setdefault(organizer_id, []).append(day)
     for assignment in assignments:
-        for organizer_id, day in meetings:
-            if (organizer_id == assignment.albanian_tl_id
-                    and within_dates(day, assignment.effective_from, assignment.effective_to)):
+        for day in meetings.get(assignment.albanian_tl_id, []):
+            if within_dates(day, assignment.effective_from, assignment.effective_to):
                 remember(assignment.id, day)
     return latest
 

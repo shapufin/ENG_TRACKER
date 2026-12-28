@@ -65,6 +65,6 @@ export const inRosterScope = (member: TeamMemberSummary, scope: RosterScope): bo
   return true;
 };
 
-/** The Records tab searched for this person (its `q` matches the name, not an id). */
+/** The Records tab filtered to this person by id: namesakes stay apart, no name in the URL. */
 export const recordsHref = (member: TeamMemberSummary): string =>
-  `/tl-scorecard?${new URLSearchParams({ tab: "records", q: member.full_name })}`;
+  `/tl-scorecard?${new URLSearchParams({ tab: "records", member: String(member.id) })}`;

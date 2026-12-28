@@ -21,15 +21,22 @@ import { PmAvailabilityToolbar } from "./PmAvailabilityToolbar";
 import { TimelineLegend } from "./PmTeamLeaveTimeline";
 import { PmWorkspaceHeader } from "./PmWorkspaceHeader";
 import {
-  buildAvailabilityGroups,
   clientsOf,
+  computeAvailabilityStats,
   countPeople,
+  filterAvailabilityGroups,
   rowSearchParts,
   searchMatcher,
   TIMELINE_MAX_DAYS,
   type Grouping,
   type StatusFilter,
 } from "./pmAvailability";
+
+/** A refetch refused or not found means the cached roster is no longer the viewer's to see. */
+const isAccessLost = (error: unknown) =>
+  [403, 404].includes((error as { response?: { status?: number } } | null)?.response?.status ?? 0);
+const usableRoster = (query: UseQueryResult<PmLineManagerTeamResponse>) =>
+  isAccessLost(query.error) ? undefined : query.data;
 
 export const PmTeamAvailabilityPage: React.FC = () => {
   const initialToday = currentBusinessDateISO();
@@ -62,7 +69,8 @@ export const PmTeamAvailabilityPage: React.FC = () => {
   const combineRosters = useCallback((results: UseQueryResult<PmLineManagerTeamResponse>[]) => {
     const map = new Map<number, PmTeamMember[]>();
     for (const query of results) {
-      if (query.data) map.set(query.data.line_manager_id, query.data.results);
+      const data = usableRoster(query);
+      if (data) map.set(data.line_manager_id, data.results);
     }
     return { results, rosters: map };
   }, []);
@@ -73,7 +81,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
     })),
     combine: combineRosters,
   });
-  const failedRosters = rosterQueries.filter((query) => query.isError && !query.data);
+  const failedRosters = rosterQueries.filter((query) => query.isError && !usableRoster(query));
 
   const today = leaveQuery.data?.business_today ?? lmQuery.data?.business_today ?? initialToday;
   const rows = useMemo(() => leaveQuery.data?.results ?? [], [leaveQuery.data]);
@@ -90,35 +98,26 @@ export const PmTeamAvailabilityPage: React.FC = () => {
       ].sort((a, b) => a.localeCompare(b)),
     [client, rows]
   );
-  const groups = useMemo(
+  const stats = useMemo(
     () =>
       rangeError
         ? []
-        : buildAvailabilityGroups({
+        : computeAvailabilityStats({
             grouping,
             rows,
             lineManagers,
             rosters,
             status,
-            search,
             from,
             to,
             holidays,
             client: onlyClient,
           }),
-    [
-      from,
-      grouping,
-      holidays,
-      lineManagers,
-      onlyClient,
-      rangeError,
-      rosters,
-      rows,
-      search,
-      status,
-      to,
-    ]
+    [from, grouping, holidays, lineManagers, onlyClient, rangeError, rosters, rows, status, to]
+  );
+  const groups = useMemo(
+    () => filterAvailabilityGroups(stats, grouping, search, lineManagers),
+    [grouping, lineManagers, search, stats]
   );
   const exportEntries = groups.flatMap((group) =>
     group.rows.map((row) => ({ groupLabel: group.name, row }))
@@ -126,10 +125,8 @@ export const PmTeamAvailabilityPage: React.FC = () => {
   const managerIds = useMemo(() => new Set(lineManagers.map((lm) => lm.id)), [lineManagers]);
   const members = useMemo(() => [...rosters.values()].flat(), [rosters]);
 
-  const isLoading =
-    lmQuery.isLoading ||
-    (rangeError === null && leaveQuery.isLoading) ||
-    rosterQueries.some((query) => query.isLoading);
+  // Rosters only add team totals, so the leave rows do not wait for them.
+  const isLoading = lmQuery.isLoading || (rangeError === null && leaveQuery.isLoading);
   const hasError = lmQuery.isError || leaveQuery.isError;
   const ready = !rangeError && !hasError && !isLoading;
 
@@ -297,8 +294,13 @@ export const PmTeamAvailabilityPage: React.FC = () => {
                   holidays={holidays}
                   lineManagerNames={lmNames}
                   compact={compact}
+                  rosterLoading={
+                    rosterQuery
+                      ? rosterQuery.isLoading
+                      : rosterQueries.some((query) => query.isLoading)
+                  }
                   onRetryRoster={
-                    rosterQuery?.isError && !rosterQuery.data
+                    rosterQuery?.isError && !usableRoster(rosterQuery)
                       ? () => void rosterQuery.refetch()
                       : undefined
                   }

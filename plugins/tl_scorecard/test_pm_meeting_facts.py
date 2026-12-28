@@ -1,10 +1,13 @@
 """What the PM Meetings page is told about a meeting: only what that PM may read in the shared copy."""
 from datetime import date
+from unittest.mock import patch
 
+from django.db.models import JSONField
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.users.models import Team
 from apps.users.services.pm_assignments import assign_pm
 from core.utils.clock_testing import pin_clock
 from plugins.tl_scorecard.models import Meeting, MeetingShare
@@ -83,6 +86,21 @@ class PmMeetingFactsTests(TestCase):
         self._meeting(11, [('a', 'open', True), ('b', 'open', False)])
         self.assertEqual(
             self.api.get(TOTALS).data, {'shared': 2, 'notes': 0, 'open_actions': 2, 'escalations': 1})
+
+    def test_only_the_latest_snapshot_of_a_thread_is_loaded(self):
+        for day in (4, 8, 11):
+            self._meeting(day, [('a', 'open', True)])
+        with patch.object(JSONField, 'from_db_value', autospec=True, side_effect=JSONField.from_db_value) as loaded:
+            totals = self.api.get(TOTALS).data
+        self.assertEqual(totals, {'shared': 3, 'notes': 0, 'open_actions': 1, 'escalations': 1})
+        self.assertEqual(sum(call.args[0].name == 'published_minutes' for call in loaded.call_args_list), 1)
+
+    def test_a_teamless_squad_meeting_stands_for_older_team_ones(self):
+        team = Team.objects.create(name='pmf_team')
+        self._meeting(4, [('old', 'open', True)], kind='team_meeting', team=team)
+        self._meeting(11, [('new', 'open', False)], kind='team_meeting')
+        self.assertEqual(
+            self.api.get(TOTALS).data, {'shared': 2, 'notes': 0, 'open_actions': 1, 'escalations': 0})
 
     def test_subtype_filters_the_list(self):
         one = self._meeting(11, [])

@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Trash2 } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { touchTarget } from "@/components/ui/controlSurface";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
@@ -16,6 +15,7 @@ import { LoadingBlock } from "../LoadingBlock";
 import { errorMessage } from "../records/errorMessage";
 import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { RecurringMeetingPlanDialog } from "../team/RecurringMeetingPlanDialog";
+import { RemoveSquadSchedule } from "./RemoveSquadSchedule";
 
 const HEADING = "squad-schedule";
 
@@ -23,25 +23,13 @@ const HEADING = "squad-schedule";
 export const SquadSchedule: React.FC = () => {
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const openerRef = useDialogFocus(editing || removing);
+  const openerRef = useDialogFocus(editing);
   const plans = useMeetingPlans();
   const plan = plans.data?.find((row) => row.meeting_type === "team_meeting") ?? null;
   const save = useMutation({
     mutationFn: tlScorecardService.saveMeetingPlan,
     onSuccess: () => {
       toast.success("Schedule saved");
-      refreshScorecard(client, "meeting-plans", "records", "scorecard");
-    },
-    onError: (error) => toast.error(errorMessage(error)),
-    meta: { silentError: true },
-  });
-
-  const remove = useMutation({
-    mutationFn: tlScorecardService.removeMeetingPlan,
-    onSuccess: () => {
-      toast.success("Schedule removed");
-      setRemoving(false);
       refreshScorecard(client, "meeting-plans", "records", "scorecard");
     },
     onError: (error) => toast.error(errorMessage(error)),
@@ -93,21 +81,7 @@ export const SquadSchedule: React.FC = () => {
             <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
             {plan ? "Change schedule" : "Set schedule"}
           </Button>
-          {plan && (
-            <Button
-              type="button"
-              variant="outline"
-              size="control-sm"
-              className={touchTarget}
-              onClick={(event) => {
-                openerRef.current = event.currentTarget;
-                setRemoving(true);
-              }}
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Remove schedule
-            </Button>
-          )}
+          <RemoveSquadSchedule />
         </div>
       </div>
     );
@@ -131,16 +105,6 @@ export const SquadSchedule: React.FC = () => {
           }}
         />
       )}
-      <ConfirmDialog
-        open={removing}
-        onOpenChange={setRemoving}
-        title="Remove squad schedule?"
-        description="No next squad meeting will be due. Meetings already held and skips are kept."
-        confirmLabel="Remove"
-        variant="destructive"
-        isConfirming={remove.isPending}
-        onConfirm={() => plan && remove.mutate(plan.id)}
-      />
     </section>
   );
 };

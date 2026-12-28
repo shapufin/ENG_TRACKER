@@ -123,8 +123,10 @@ const weeklyLog = (flag: IdleFlag): React.ReactNode => {
   );
 };
 
-const meetingItems = (row: RecordRow): DetailItem[] => {
+const meetingItems = (row: RecordRow, viewer: Viewer): DetailItem[] => {
   const m = row as Meeting;
+  // The server gives the notes to the organizer and staff only.
+  const readsNotes = viewer.isStaff || viewer.userId === m.organizer;
   return [
     { label: "With", text: m.counterparty_name ?? m.team_name ?? "Whole team" },
     // The flag only exists on a 1-on-1; showing "No" on a sync or team meeting
@@ -132,13 +134,17 @@ const meetingItems = (row: RecordRow): DetailItem[] => {
     ...(m.meeting_type === "one_on_one"
       ? [{ label: "Onboarding discussed", text: m.onboarding_discussed ? "Yes" : "No" }]
       : []),
-    {
-      label: "Notes",
-      text: m.notes,
-      emptyText: "No notes recorded.",
-      visibility: "private",
-      sharedWith: "visible to you and staff",
-    },
+    ...(readsNotes
+      ? [
+          {
+            label: "Notes",
+            text: m.notes,
+            emptyText: "No notes recorded.",
+            visibility: "private" as const,
+            sharedWith: "visible to you and staff",
+          },
+        ]
+      : []),
     {
       label: "Shared summary",
       text: m.shared_summary,

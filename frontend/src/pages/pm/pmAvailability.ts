@@ -84,13 +84,22 @@ export function mostOutOnOneDay(
   return best;
 }
 
-export function buildAvailabilityGroups({
+interface AbsentCandidate extends AbsentPerson {
+  searchParts: string[];
+}
+
+/** A group before the search box is applied: everything that does not depend on what is typed. */
+export interface AvailabilityStats extends Omit<AvailabilityGroup, "rows" | "absent"> {
+  counted: PmWorkspaceLeaveRow[];
+  idle: AbsentCandidate[];
+}
+
+export function computeAvailabilityStats({
   grouping,
   rows,
   lineManagers,
   rosters,
   status,
-  search,
   from,
   to,
   holidays,
@@ -101,16 +110,12 @@ export function buildAvailabilityGroups({
   lineManagers: PmLineManagerSummary[];
   rosters: ReadonlyMap<number, PmTeamMember[]>;
   status: StatusFilter;
-  search: string;
   from: string;
   to: string;
   holidays?: ReadonlySet<string>;
   /** Client grouping only: show this client alone. */
   client?: string | null;
-}): AvailabilityGroup[] {
-  const matches = searchMatcher(search);
-  const lmName = new Map(lineManagers.map((lm) => [lm.id, lm.name]));
-  const matchesRow = (row: PmWorkspaceLeaveRow) => matches(rowSearchParts(row, lmName));
+}): AvailabilityStats[] {
   const onLeaveAtAll = new Set(rows.map((row) => row.user_id));
 
   const build = (
@@ -120,25 +125,24 @@ export function buildAvailabilityGroups({
     people: Array<AbsentPerson & { clients: string[]; team: string; manager: string }>,
     rostersReady: boolean,
     lm?: PmLineManagerSummary
-  ): AvailabilityGroup => {
-    // Team figures follow the status filter but never the search.
+  ): AvailabilityStats => {
     const counted = groupRows.filter((row) => matchesStatus(row, status));
     return {
       key,
       name,
       lm,
-      rows: orderByPerson(counted.filter(matchesRow)),
+      counted,
       total: rostersReady
         ? new Set([...people.map((p) => p.id), ...groupRows.map((r) => r.user_id)]).size
         : null,
       onLeave: countPeople(counted),
       peak: mostOutOnOneDay(counted, from, to, holidays),
       // A list built from some rosters only would read as complete.
-      absent:
+      idle:
         status === "all" && rostersReady
-          ? people.filter(
-              (p) => !onLeaveAtAll.has(p.id) && matches([p.name, p.team, p.manager, ...p.clients])
-            )
+          ? people
+              .filter((p) => !onLeaveAtAll.has(p.id))
+              .map((p) => ({ ...p, searchParts: [p.name, p.team, p.manager, ...p.clients] }))
           : [],
     };
   };
@@ -183,6 +187,35 @@ export function buildAvailabilityGroups({
         people.filter((p) => clientsOf(p.clients).includes(client)),
         rostersReady
       )
-    )
-    .filter((group) => group.rows.length > 0);
+    );
+}
+
+/** The search box narrows what is listed and exported, never a team's own figures. */
+export function filterAvailabilityGroups(
+  stats: AvailabilityStats[],
+  grouping: Grouping,
+  search: string,
+  lineManagers: PmLineManagerSummary[]
+): AvailabilityGroup[] {
+  const matches = searchMatcher(search);
+  const lmName = new Map(lineManagers.map((lm) => [lm.id, lm.name]));
+  const groups = stats.map(({ counted, idle, ...group }) => ({
+    ...group,
+    rows: orderByPerson(counted.filter((row) => matches(rowSearchParts(row, lmName)))),
+    absent: idle.filter((person) => matches(person.searchParts)),
+  }));
+  // A client with no row to show is left out; a Line Manager's team always stays.
+  return grouping === "client" ? groups.filter((group) => group.rows.length > 0) : groups;
+}
+
+export function buildAvailabilityGroups({
+  search,
+  ...args
+}: Parameters<typeof computeAvailabilityStats>[0] & { search: string }): AvailabilityGroup[] {
+  return filterAvailabilityGroups(
+    computeAvailabilityStats(args),
+    args.grouping,
+    search,
+    args.lineManagers
+  );
 }
