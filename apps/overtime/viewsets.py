@@ -349,7 +349,7 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
                     f'Time range overlaps an existing overtime entry on {overlap.date} '
                     f'({overlap.start_time}–{overlap.end_time}).'
                 )
-        elif date != obj.date or obj.start_time:  # moved to another day, or its times were removed
+        elif date:  # every untimed edit: a rejected entry going back to pending counts again
             ensure_untimed_day_cap(
                 OvertimeLog.objects.all(), 'Overtime', obj.user_id, date, obj.hours, exclude_pk=obj.pk,
             )

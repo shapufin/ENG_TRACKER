@@ -61,6 +61,15 @@ class OvertimeEntryRuleTests(APITestCase):
         edited = self.client.patch(f'{URL}{other.pk}/', {'description': 'x'}, format='json')
         self.assertEqual(edited.status_code, 200, edited.data)
 
+    def test_editing_a_rejected_entry_back_to_pending_respects_the_cap(self):
+        rejected = OvertimeLog.objects.create(
+            user=self.employee, client=self.client_obj, date=DAY, hours=14, status='rejected')
+        OvertimeLog.objects.create(user=self.employee, client=self.client_obj, date=DAY, hours=14)
+        response = self.client.patch(f'{URL}{rejected.pk}/', {'description': 'x'}, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+        rejected.refresh_from_db()
+        self.assertEqual(rejected.status, 'rejected')
+
     def test_total_hours_leave_rejected_entries_out(self):
         for hours, status in ((12, 'approved'), (6, 'pending'), (5, 'rejected')):
             OvertimeLog.objects.create(
