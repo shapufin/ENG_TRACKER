@@ -95,8 +95,8 @@ workspace); never filter `year=current` alone. Only vacation moves a balance (`m
 Closed year (2026-12-29): a request of ANY type cannot be created in a year whose rollover has run
 (`_ensure_year_open`), the same rule edits already had.
 
-Taken leave (owner ruling 2026-12-29): the owner cannot delete their own approved leave once its
-start date is today or earlier (403; `failed_ids` in bulk). Their leader (bulk delete), staff and
+Taken leave (owner ruling 2026-12-29): the owner cannot edit, reject or delete their own approved
+leave once its start date is today or earlier (403; `failed_ids` in bulk delete). Their leader (bulk delete), staff and
 superusers still can, and pending, rejected or future leave can still be withdrawn. All four rules
 are pinned by `apps/leave_management/test_request_rules.py`.
 

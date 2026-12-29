@@ -152,3 +152,28 @@ class TakenLeaveDeleteTests(LeaveRuleTestCase):
                 self.client.force_authenticate(actor)
                 bulk = self.client.post(f'{REQ}bulk_delete/', {'ids': [row.pk]}, format='json')
                 self.assertEqual(bulk.data['deleted_count'], 1, bulk.data)
+
+    def test_owner_cannot_edit_approved_leave_that_has_started(self):
+        row = self._leave(date(2026, 3, 10))
+        body = {'request_type': 'vacation', 'start_date': '2026-04-06', 'end_date': '2026-04-06'}
+        for method in (self.client.patch, self.client.put):
+            with self.subTest(method=method.__name__):
+                self.assertEqual(method(f'{REQ}{row.pk}/', body, format='json').status_code, 403)
+        row.refresh_from_db()
+        self.assertEqual((row.status, row.start_date), ('approved', date(2026, 3, 10)))
+
+    def test_owner_who_decides_their_own_leave_cannot_reject_taken_leave(self):
+        row = self._leave(date(2026, 3, 10), user=self.leader)
+        self.client.force_authenticate(self.leader)
+        self.assertEqual(self.client.post(f'{REQ}{row.pk}/reject/', {}, format='json').status_code, 403)
+        row.refresh_from_db()
+        self.assertEqual(row.status, 'approved')
+
+    def test_owner_can_edit_future_leave_and_staff_can_edit_taken_leave(self):
+        future = self._leave(date(2026, 3, 12))
+        response = self.client.patch(f'{REQ}{future.pk}/', {'reason': 'x'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        taken = self._leave(date(2026, 3, 10))
+        self.client.force_authenticate(User.objects.create_user(username='lrr_staff2', password='x', is_staff=True))
+        response = self.client.patch(f'{REQ}{taken.pk}/', {'reason': 'x'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)

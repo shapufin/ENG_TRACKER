@@ -462,6 +462,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             lock_person(stale.user_id)
             instance = LeaveRequest.objects.select_for_update().get(pk=stale.pk)
             serializer.instance = instance
+            self._ensure_not_own_taken_leave(self.request.user, instance)
             target_user = incoming.get('user', instance.user)
             request_type = incoming.get('request_type', instance.request_type)
             start_date = incoming.get('start_date', instance.start_date)
@@ -882,7 +883,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
     @staticmethod
     def _is_own_taken_leave(user, obj):
-        """Approved leave that has started is a record: its owner cannot delete it (ruling 2026-12-29)."""
+        """Approved leave that has started is a record: its owner cannot change or delete it (ruling 2026-12-29)."""
         return (
             obj.user_id == user.id and not (user.is_staff or user.is_superuser)
             and obj.status == 'approved' and obj.start_date <= business_today()
@@ -895,6 +896,10 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
     def _can_delete(self, user, obj):
         return super()._can_delete(user, obj) and not self._is_own_taken_leave(user, obj)
+    def _ensure_not_own_taken_leave(self, user, obj):
+        if self._is_own_taken_leave(user, obj):
+            raise PermissionDenied('Approved leave that has started cannot be changed. Ask your leader.')
+
 
     def perform_destroy(self, instance):
         with transaction.atomic():
@@ -1081,6 +1086,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             move_request_days(locked, old_status, 'rejected')
 
         obj.refresh_from_db()
+            self._ensure_not_own_taken_leave(user, locked)
         self.invalidate_related_cache()
 
     def _validate_vacation_request(self, user, start_date, end_date, is_half_day=False):
