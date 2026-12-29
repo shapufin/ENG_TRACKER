@@ -150,7 +150,7 @@ def _attendees(rows) -> str:
 def _squad(meeting, minutes, texts) -> list:
     facts = {row['label']: row['value'] for row in minutes['summary']}
     bullets = {section['key']: section['bullets'] for section in minutes['sections']}
-    topic_type = next((key for key, label in TeamMeetingDetail.TOPIC_CHOICES if label == facts.get('Topic')), None)
+    topic_type = next((key for key, label in TeamMeetingDetail.TOPIC_CHOICES if label == facts.get('Topic type')), None)
     topics = [section for section in texts if section['key'].startswith('topic_')]
     chosen = [section for section in topics if section['key'] == f'topic_{topic_type}']
     agenda = [section for section in texts if section not in topics] + (chosen or topics[:1])

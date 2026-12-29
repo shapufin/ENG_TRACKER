@@ -57,7 +57,7 @@ def ready(meeting) -> bool:
     return (
         any(str(bullet).strip() for section in build_minutes(meeting)['sections'] for bullet in section['bullets'])
         or meeting.items_opened.exists()
-        or meeting.action_reviews.exclude(outcome='pending').exists())
+        or meeting.action_reviews.filter(item__isnull=False).exclude(outcome='pending').exists())
 
 
 def refresh(meeting) -> None:

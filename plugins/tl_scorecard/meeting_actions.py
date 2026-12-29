@@ -146,16 +146,26 @@ def create(meeting, changes) -> MeetingActionItem:
         item.employee = meeting.counterparty
     _apply(item, changes)
     item.save()
-    # A later meeting that was already started has to check it too.
-    later = meetings_listing(item).filter(occurred_on__gt=meeting.occurred_on, followup_version__gte=1).filter(
-        Q(release_due_at__isnull=True) | Q(release_due_at__gt=timezone.now())).exclude(MEETING_HELD)
-    MeetingActionReview.objects.bulk_create([_review_row(other, item) for other in later])
+    _ask_later(item)
     return item
+
+
+def _ask_later(item) -> None:
+    """An open task is checked by every later meeting that can still be edited, also one that was
+    started before the task was added or while it was closed."""
+    if item.status == 'closed' or item.opened_in is None:
+        return
+    later = meetings_listing(item).filter(
+        Q(release_due_at__gt=timezone.now()) | (Q(release_due_at__isnull=True) & ~MEETING_HELD),
+        occurred_on__gt=item.opened_in.occurred_on, followup_version__gte=1,
+    ).exclude(action_reviews__item_key=item.pk)
+    MeetingActionReview.objects.bulk_create([_review_row(meeting, item) for meeting in later])
 
 
 def _save(item) -> None:
     item.revision += 1
     item.save()
+    _ask_later(item)
 
 
 def update(item, changes) -> None:

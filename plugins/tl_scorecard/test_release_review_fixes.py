@@ -133,3 +133,85 @@ class ReleasedDownloadTests(ReleaseBase):
         self.assertEqual(response.status_code, 200, getattr(response, 'data', None))
         with ZipFile(BytesIO(response.content)) as archive:
             self.assertIn('FINAL-WORD', archive.read('word/document.xml').decode())
+
+
+class StaleCopyTests(ReviewBase):
+    """A task changed in one meeting changes what another still has to check and would release."""
+
+    def _squad(self, day):
+        return self._on(day, 'team_meeting')  # entered today, so none of them has locked
+
+    def _bullet(self, meeting, text):
+        meeting.refresh_from_db()
+        url = f'{self.LIVE}{meeting.pk}/'
+        section = next(iter(meeting.sections))
+        answer = self._call(self.lm, 'patch', url, {'revision': meeting.revision, 'sections': {section: [text]}})
+        self.assertEqual(answer.status_code, 200, answer.data)
+
+    def _task(self, meeting):
+        self.item = MeetingActionItem.objects.get(pk=self._add(meeting, text='SQUAD-TASK').data['id'])
+
+    def _rows(self, meeting):
+        return list(meeting.action_reviews.filter(item_key=self.item.pk).values_list('outcome', flat=True))
+
+    def _released(self, meeting):
+        meeting.refresh_from_db()
+        return meeting.release_minutes
+
+    def test_deciding_a_task_in_one_meeting_completes_another_that_no_longer_asks(self):
+        first = self._squad(9)
+        self._task(first)
+        second, third = self._squad(10), self._squad(11)
+        self._bullet(third, 'THIRD-WORD')
+        self.assertIsNone(self._released(third))
+        self.assertEqual(self._review('done', meeting=second).status_code, 200)
+        self.assertIn('THIRD-WORD', str(self._released(third)))
+
+    def test_a_task_opened_again_is_asked_of_a_meeting_started_while_it_was_closed(self):
+        first = self._squad(9)
+        self._task(first)
+        second = self._squad(10)
+        self._review('done', meeting=second)
+        third = self._squad(11)
+        self.assertEqual(self._rows(third), [])
+        self._review('still_open', 'Not finished after all', meeting=second)
+        self.assertEqual(self._rows(third), ['pending'])
+
+    def test_a_task_added_late_makes_an_early_shared_report_fall_back_to_the_shared_text(self):
+        first = self._squad(9)
+        second = self._squad(10)
+        self._bullet(second, 'SECOND-WORD')
+        self.assertEqual(self._share(second).status_code, 200)
+        self._task(first)
+        self.assertEqual(self._rows(second), ['pending'])
+        self.assertIsNone(self._released(second))
+
+    def test_reviews_of_a_discarded_task_do_not_make_a_report_complete(self):
+        first = self._squad(9)
+        self._task(first)
+        second = self._squad(10)
+        self._review('still_open', 'Waiting', meeting=second)
+        first.refresh_from_db()
+        discarded = self._call(self.lm, 'delete', f'{self.LIVE}{first.pk}/', {'revision': first.revision})
+        self.assertEqual(discarded.status_code, 204, getattr(discarded, 'data', None))
+        self.assertIsNone(self._released(second))
+
+
+class WordAfterDeadlineTests(ReleaseBase):
+    def _word_text(self):
+        response = self._call(self.pm, 'get', f'{API}meeting-word/{self.meeting.pk}/')
+        self.assertEqual(response.status_code, 200, getattr(response, 'data', None))
+        with ZipFile(BytesIO(response.content)) as archive:
+            return archive.read('word/document.xml').decode()
+
+    def test_the_first_download_after_the_deadline_releases_and_holds_the_chosen_topic(self):
+        url = f'{self.LIVE}{self.meeting.pk}/'
+        for body in ({'details': {'topic_type': 'improvement', 'topic_title': 'RUNBOOKS'}},
+                     {'sections': {'topic_improvement': ['IMPROVE-WORD']}}):
+            self.meeting.refresh_from_db()
+            answer = self._call(self.lm, 'patch', url, {'revision': self.meeting.revision, **body})
+            self.assertEqual(answer.status_code, 200, answer.data)
+        self._after_deadline()
+        text = self._word_text()  # nothing has read it since the deadline
+        self.assertIn('IMPROVE-WORD', text)
+        self.assertIn('Selected: Improvement', text)

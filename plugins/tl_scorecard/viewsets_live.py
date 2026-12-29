@@ -160,7 +160,10 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         meeting = self._locked()
         meeting_release.refuse_locked(meeting)
         row = get_object_or_404(meeting.action_reviews, item_key=item_id, item__isnull=False)
-        # The meeting before the item, as in a close and a discard.
+        # The meetings before the item, in one order, as in an item write: each of their reports changes.
+        listed = MeetingActionItem.objects.get(pk=row.item_id)
+        listing = list(Meeting.objects.select_for_update().filter(
+            pk__in=meeting_release.listing_ids(listed)).order_by('pk'))
         item = get_object_or_404(
             MeetingActionItem.objects.select_for_update(), pk=row.item_id, leader=request.user)
         serializer = ReviewActionItemSerializer(data=request.data)
@@ -169,7 +172,8 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         if data['revision'] != item.revision:
             return _stale(ActionItemSerializer(item).data)
         meeting_actions.review(meeting, row, item, data['outcome'], data['reason'])
-        meeting_release.refresh(meeting)
+        for other in listing:
+            meeting_release.refresh(other)
         return Response(LiveMeetingSerializer(meeting).data)
 
     @extend_schema(responses={204: None, 409: ErrorSerializer})
