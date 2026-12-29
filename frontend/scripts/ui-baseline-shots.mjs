@@ -3,7 +3,7 @@
  * report.json with table row counts, error boundaries and failed API calls.
  *
  * Needs the e2e servers (Django with config.settings_e2e, Vite on 5173) and
- * `manage.py seed_ui_demo_data`. Not part of CI.
+ * `python scripts/seed_ui_demo_data.py`. Not part of CI.
  *
  *   node scripts/ui-baseline-shots.mjs <output-dir> [role,...]
  */

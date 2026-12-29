@@ -1,8 +1,11 @@
 """The dummy data behind the UI baseline screenshots: e2e database only, repeatable."""
+from django.apps import apps as django_apps
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
+
+from scripts.seed_ui_demo_data import Command
 
 E2E = "config.settings_e2e"
 
@@ -10,7 +13,7 @@ E2E = "config.settings_e2e"
 class SeedUiDemoDataGuardTests(TestCase):
     def assert_refused(self):
         with self.assertRaisesRegex(CommandError, "e2e"):
-            call_command("seed_ui_demo_data", verbosity=0)
+            call_command(Command(), verbosity=0)
         self.assertFalse(User.objects.exists())
 
     @override_settings(SETTINGS_MODULE="config.settings")
@@ -21,7 +24,7 @@ class SeedUiDemoDataGuardTests(TestCase):
     def test_refuses_the_dev_database_even_under_e2e_settings(self):
         from unittest import mock
 
-        with mock.patch("apps.users.management.commands.seed_ui_demo_data.connection") as fake:
+        with mock.patch("scripts.seed_ui_demo_data.connection") as fake:
             fake.vendor = "sqlite"
             fake.settings_dict = {"NAME": "/srv/app/db.sqlite3"}
             self.assert_refused()
@@ -32,7 +35,7 @@ class SeedUiDemoDataTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         with override_settings(SETTINGS_MODULE=E2E):
-            call_command("seed_ui_demo_data", verbosity=0)
+            call_command(Command(), verbosity=0)
 
     def counts(self):
         from apps.leave_management.models import LeaveRequest
@@ -40,11 +43,14 @@ class SeedUiDemoDataTests(TestCase):
         from apps.standby.models import StandbyLog
         from apps.users.models.hbpr import HbprAlbanianTlAssignment
         from apps.users.models.pm import PmLineManagerAssignment
-        from plugins.notifications.models import Notification
-        from plugins.payroll.models import PayrollRun, PayrollRunEntry, WageAssignment
-        from plugins.skills.models import UserSkill
-        from plugins.ticket_kpi.models import MonthlyKPI, NormalizedTicket
-        from plugins.tl_scorecard.models import Meeting
+        Notification = django_apps.get_model("notifications", "Notification")
+        PayrollRun = django_apps.get_model("payroll", "PayrollRun")
+        PayrollRunEntry = django_apps.get_model("payroll", "PayrollRunEntry")
+        WageAssignment = django_apps.get_model("payroll", "WageAssignment")
+        UserSkill = django_apps.get_model("skills", "UserSkill")
+        MonthlyKPI = django_apps.get_model("ticket_kpi", "MonthlyKPI")
+        NormalizedTicket = django_apps.get_model("ticket_kpi", "NormalizedTicket")
+        Meeting = django_apps.get_model("tl_scorecard", "Meeting")
 
         return {
             model.__name__: model.objects.count()
@@ -75,5 +81,5 @@ class SeedUiDemoDataTests(TestCase):
 
     def test_second_run_adds_nothing(self):
         before = self.counts()
-        call_command("seed_ui_demo_data", verbosity=0)
+        call_command(Command(), verbosity=0)
         self.assertEqual(before, self.counts())

@@ -4,11 +4,23 @@ Fill the e2e database with rich, made-up data on top of ``seed_e2e_data``, for U
 Every name and text here is invented. It refuses to run unless the e2e settings and database
 are active, and running it again adds nothing on the same day.
 
-Usage:
-    python manage.py seed_ui_demo_data --settings=config.settings_e2e
+It is a script, not a management command: it fills optional plugins, and code under
+apps/ must not import them.
+
+Usage (from the repository root):
+    python scripts/seed_ui_demo_data.py
 """
+import os
+import sys
 from datetime import date, time, timedelta
 from pathlib import Path
+
+import django
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings_e2e"
+    django.setup()
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -355,3 +367,7 @@ class Command(BaseCommand):
             for number in range(1, 9):
                 _ensure(Folder, {"client": client, "parent": None,
                                  "name": f"Demo runbooks and handover notes {number}"}, {})
+
+
+if __name__ == "__main__":
+    Command().handle()
