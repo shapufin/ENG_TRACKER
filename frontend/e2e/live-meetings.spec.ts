@@ -416,6 +416,9 @@ for (const scheme of ["light", "dark"] as const) {
         .toContain(`${mark} migration`);
       await page.reload();
       await expect(page.getByText("Shared with E2E ProjectManager.")).toBeVisible();
+      const released = page.getByRole("group", { name: "Report as released" });
+      await released.getByText("Report as released").click();
+      await expect(released).toContainText(`${mark} migration`);
       await look("squad-locked");
 
       const pm = await signIn(browser, info, PM);

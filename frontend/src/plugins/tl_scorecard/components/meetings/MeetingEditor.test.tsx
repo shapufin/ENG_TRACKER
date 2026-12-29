@@ -716,6 +716,26 @@ describe("squad meeting", () => {
     expect(screen.getByRole("button", { name: "Add member: Ben Dema" })).toBeInTheDocument();
   });
 
+  it("shows the author of a locked report the copy that was released", async () => {
+    await open(
+      squad({
+        read_only: "This report is locked.",
+        released: {
+          meeting_type: "team_meeting",
+          date: "2026-12-08",
+          header: {},
+          summary: [],
+          attendance: [],
+          sections: [{ key: "priorities", heading: "Priorities", bullets: ["As it went out"] }],
+          action_items: [],
+        },
+      })
+    );
+    const released = screen.getByRole("group", { name: "Report as released" });
+    expect(within(released).getByText("As it went out")).toBeInTheDocument();
+    expect(within(released).queryByRole("button", { name: /Download/ })).not.toBeInTheDocument();
+  });
+
   it("reads the attendance of a closed year at full contrast, with nothing to add", async () => {
     await open(squad({ read_only: "2026 is closed, so its meetings are read-only." }));
     const ana = screen.getByRole("button", { name: /^Ana Hoxha: not recorded/ });

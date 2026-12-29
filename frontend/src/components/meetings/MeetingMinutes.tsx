@@ -38,7 +38,9 @@ export const MeetingMinutes: React.FC<{
   text: string;
   /** One below the heading that names the meeting. */
   headingLevel?: HeadingLevel;
-}> = ({ meetingId, minutes, text, headingLevel = 3 }) => {
+  /** Off where the files would not be the copy on screen. */
+  downloads?: boolean;
+}> = ({ meetingId, minutes, text, headingLevel = 3, downloads = true }) => {
   const pdf = useMinutesPdf();
   const word = useMinutesWord();
   if (!minutes)
@@ -117,44 +119,46 @@ export const MeetingMinutes: React.FC<{
           </ul>
         </Part>
       ))}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="control-sm"
-          className={touchTarget}
-          disabled={pdf.isPending}
-          onClick={() => pdf.mutate(meetingId)}
-        >
-          {pdf.isPending ? (
-            <Loader2
-              className="mr-1.5 h-4 w-4 animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-          ) : (
-            <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          )}
-          {pdf.isPending ? "Creating PDF…" : "Download PDF"}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="control-sm"
-          className={touchTarget}
-          disabled={word.isPending}
-          onClick={() => word.mutate({ meetingId })}
-        >
-          {word.isPending ? (
-            <Loader2
-              className="mr-1.5 h-4 w-4 animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-          ) : (
-            <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          )}
-          {word.isPending ? "Creating Word…" : "Download Word"}
-        </Button>
-      </div>
+      {downloads && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="control-sm"
+            className={touchTarget}
+            disabled={pdf.isPending}
+            onClick={() => pdf.mutate(meetingId)}
+          >
+            {pdf.isPending ? (
+              <Loader2
+                className="mr-1.5 h-4 w-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            ) : (
+              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {pdf.isPending ? "Creating PDF…" : "Download PDF"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="control-sm"
+            className={touchTarget}
+            disabled={word.isPending}
+            onClick={() => word.mutate({ meetingId })}
+          >
+            {word.isPending ? (
+              <Loader2
+                className="mr-1.5 h-4 w-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            ) : (
+              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {word.isPending ? "Creating Word…" : "Download Word"}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

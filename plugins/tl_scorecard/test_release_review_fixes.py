@@ -59,6 +59,25 @@ class ReleasedCopyTests(ReleaseBase):
         self.assertIn('FINAL-WORD', self._released().final_summary)
 
 
+class AuthorReleasedCopyTests(ReleaseBase):
+    def _page(self):
+        return self._call(self.lm, 'get', f'{self.LIVE}{self.meeting.pk}/').data
+
+    def test_the_author_of_a_locked_report_reads_the_copy_that_was_released(self):
+        item = self._add(self.meeting, text='AS-RELEASED').data
+        self.assertIsNone(self._page()['released'])
+        self._after_deadline()
+        meeting_release.release_due()
+        MeetingActionItem.objects.filter(pk=item['id']).update(status='closed')
+        [task] = self._page()['released']['action_items']
+        self.assertEqual((task['text'], task['status']), ('AS-RELEASED', 'Open'))
+
+    def test_a_locked_report_that_released_nothing_has_no_copy(self):
+        self._after_deadline()
+        meeting_release.release_due()
+        self.assertIsNone(self._page()['released'])
+
+
 class CarriedTaskFixTests(ReviewBase):
     def _page(self, meeting):
         return self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/').data

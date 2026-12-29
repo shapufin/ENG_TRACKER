@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.users.models import Team
 
 from .meeting_actions import items_for
-from .meeting_minutes import build_minutes, without_retired
+from .meeting_minutes import build_minutes, shared_view, without_retired
 from .meeting_template import texts_of
 from .meeting_types import MEETING_TYPES, definition_of
 from .models import (
@@ -116,6 +116,7 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
     template = serializers.SerializerMethodField()
     read_only = serializers.SerializerMethodField()
     can_share = serializers.SerializerMethodField()
+    released = serializers.SerializerMethodField()
 
     class Meta:
         model = Meeting
@@ -125,7 +126,7 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
             'edited_since_share',
             'frequency', 'header', 'template', 'sections', 'details', 'attendees', 'guests', 'action_items', 'pm_note',
             'onboarding_discussed', 'read_only',
-            'can_share',
+            'can_share', 'released',
         ]
         read_only_fields = fields
 
@@ -152,6 +153,10 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         from .meeting_release import locked
 
         return not closed_year_error(obj.occurred_on) and (not locked(obj) or obj.finalised_at is not None)
+
+    def get_released(self, obj) -> dict | None:
+        """The report as it was released: the page shows its tasks as they stand today."""
+        return shared_view(obj, 'partner', reasons=True) if obj.release_due_at and obj.finalised_at else None
 
     def get_guests(self, obj) -> list:
         """The HBPR and Project Manager who may be added to a squad meeting."""

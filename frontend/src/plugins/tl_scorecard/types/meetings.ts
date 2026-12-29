@@ -123,6 +123,8 @@ interface LiveMeetingBase {
   onboarding_discussed: boolean;
   /** Why nothing can be changed any more (closed year), or null. */
   read_only: string | null;
+  /** Squad meetings once released: what went out, whatever the tasks did since. */
+  released: SharedMinutes | null;
 }
 
 /** What the employee or the squad reads. `minutes` is null and `summary` empty before the first share. */

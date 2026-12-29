@@ -34,6 +34,7 @@ const base = {
   can_share: true,
   edited_since_share: false,
   read_only: null,
+  released: null,
   frequency: "" as const,
   guests: [],
   action_items: [],

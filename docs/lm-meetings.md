@@ -108,7 +108,8 @@ it. `release_due_at` is what marks the new ones.
   carried task left unchecked. Saved incomplete after an early share: the shared version goes. Otherwise nobody gets it.
   The squad still gets it only on "Share", also after the lock, and gets the released copy. There is no hand share to
   the PM; "Stop sharing" is final. Whoever reads or changes first releases it; the hourly job is the catch-up, and the
-  year close releases what is due before it archives. A closed year releases nothing and the report stays due until it
+  year close releases what is due before it archives. The author of a released report reads that copy on the meeting
+  page ("Report as released", `released` in the live answer), beside the tasks as they stand today. A closed year releases nothing and the report stays due until it
   is reopened. A report released after its deadline reads "Released late", not overdue. A line typed under a rotating topic that is no longer chosen does not make a report complete. The
   HBPR history and the year archive read the released copy.
 - **Carried tasks** (`MeetingActionReview`): every new template meeting lists the tasks still open and each is checked

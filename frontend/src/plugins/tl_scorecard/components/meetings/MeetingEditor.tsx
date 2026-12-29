@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { MeetingMinutes } from "@/components/meetings/MeetingMinutes";
 import { headerRows } from "@/components/meetings/minutesFacts";
 import { useMinutesPdf } from "@/components/meetings/useMinutesPdf";
 import { useMinutesWord } from "@/components/meetings/useMinutesWord";
@@ -442,6 +443,25 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               icon={<Lock className="h-4 w-4" />}
               label={meeting.read_only}
             />
+          )}
+          {meeting.released && (
+            <details aria-label="Report as released" className={cn(SCORECARD_CARD_CLASS, "p-0")}>
+              <summary className="focus-visible:ring-ring cursor-pointer rounded-[inherit] px-4 py-3 text-sm font-semibold outline-hidden focus-visible:ring-2">
+                Report as released
+              </summary>
+              <div className="border-line-subtle space-y-3 border-t px-4 py-3">
+                <p className="text-muted-foreground text-xs">
+                  This copy was released and does not change. The page below shows the tasks as they
+                  stand today.
+                </p>
+                <MeetingMinutes
+                  meetingId={meeting.id}
+                  minutes={meeting.released}
+                  text=""
+                  downloads={false}
+                />
+              </div>
+            </details>
           )}
           {meeting.edited_since_share && !readOnly && (
             <InfoCallout
