@@ -51,7 +51,7 @@ It also fails if a model that stores uploaded files (for example Ticket KPI `KPI
 
 ## Caveats
 
-- An archive contains the confidential block of 1-on-1 meetings (`MeetingConfidential`, `docs/lm-meetings.md`): protect it like the database.
+- An archive contains the confidential block of 1-on-1 meetings (`MeetingConfidential`, `docs/lm-meetings.md`), meeting reviews and released copies: protect it like the database. The meeting release migrations (`tl_scorecard` 0028-0029, `notifications` 0013) change `migration_state_hash`: take a backup before and after the upgrade.
 
 - `--delete-missing` on `auth.user` can remove the superuser you are signed in as when restoring through the UI. The CLI has no session, so use it for provisioning.
 - `auth.permission` rows carry `content_type_id` and `contenttypes` is not in the archive. Restoring onto a database migrated from the same commit yields the same IDs in practice; if a restore reports a foreign-key error on permissions, compare the two `django_content_type` tables first.

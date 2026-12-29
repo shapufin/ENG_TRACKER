@@ -216,7 +216,7 @@ Three keys: the two counts and the share between them.
 
 ```python
 'onboarding_due': <joiners whose 14-day window closed in this month>,
-'onboarding_done': <of those, how many have a tagged 1-on-1 on or before the due date>,
+'onboarding_done': <of those, how many have a tagged, counting 1-on-1 on or before the due date>,
 'onboarding_pct': <done / due * 100, or None when due == 0>,
 ```
 
@@ -237,7 +237,8 @@ Three keys: the two counts and the share between them.
   the deadline it measures. With the due-date month, the freeze always lands at
   least ~10 days after the deadline.
 - Done = at least one `Meeting(meeting_type='one_on_one',
-  counterparty=<the joiner>, onboarding_discussed=True, occurred_on <= due)`.
+  counterparty=<the joiner>, onboarding_discussed=True, occurred_on <= due)`
+  that passes `MEETING_COUNTS` (old form, or shared or released).
   **Match on the counterparty, not on `organizer=leader`.** The obligation
   belongs to the joiner, so a 1-on-1 the previous leader logged still counts
   after a move; filtering by organizer would invent a miss out of a transfer.
@@ -305,7 +306,7 @@ the Trend sheet can drift from the Summary. Two reads belong in
 
 - `self.hire_dates = {user_id: (hire_date, date_joined)}` for `team_member_ids`
   (one query) — the cohort is otherwise one query per month.
-- `self.onboarding_meetings` = the `one_on_one` + `onboarding_discussed=True`
+- `self.onboarding_meetings` = the `MEETING_COUNTS` `one_on_one` + `onboarding_discussed=True`
   rows whose `counterparty_id` is in `team_member_ids` and whose `occurred_on`
   is inside the window. **Not** `self.meetings`: that list is filtered
   `organizer=leader`, which the done-rule deliberately does not use. Slice this
@@ -607,11 +608,11 @@ New tests to write (test first):
 | Pending leave at month-end | `leave.pending_at_month_end` | 0 |
 | OT approval turnaround (days) | `overtime.avg_turnaround_days` | **none** (context only, stays that way) |
 | OT decided within 2 working days | `overtime.pct_within_sla` | 100% (after C) |
-| 1-on-1 compliance | `meetings.one_on_one_compliance_pct` | 100% |
-| Manager syncs | `meetings.tl_sync_count`, `tl_sync_ytd` | 26 (45 accepted) after A |
+| 1-on-1 compliance | `meetings.one_on_one_compliance_pct` (counting meetings only, `MEETING_COUNTS`) | 100% |
+| Manager syncs | `meetings.tl_sync_count`, `tl_sync_ytd` (`MEETING_COUNTS`) | 26 (45 accepted) after A |
 | Onboarding 1-on-1s within 14 days | `meetings.onboarding_pct` (counts in `onboarding_done` / `onboarding_due`) | 100%, after B |
 | Team meetings with HRBP | `meetings.team_meetings_with_hrbp` (template meetings: only when marked present) | none |
-| Minutes within 24 working-day hours | `meetings.team_meeting_notes_within_24h` (template meetings: first share not after `minutes_due_at`; older rows: notes within 24 hours of logging; `docs/lm-meetings.md`) | none |
+| Minutes within 24 working-day hours | `meetings.team_meeting_notes_within_24h` (template meetings: `first_shared_at` or `finalised_at` on or before `minutes_due_at`; frozen months keep their value; older rows: notes within 24 hours of logging; `docs/lm-meetings.md`) | none |
 | Management reviews YTD | `review_deliveries_ytd` | 12/year pro-rata |
 | Open idle flags | `idle.open_count` | none |
 | Absences unaddressed > 5 working days | `absences.breached_5_day_sla` | 0 |
@@ -627,7 +628,7 @@ New tests to write (test first):
 ### 8.2 The 26 → 7 team-size fact
 
 - The 1-on-1 target is one per member per month. At 26 members that is 26
-  documented meetings a month.
+  documented (counting) meetings a month.
 - Month M freezes at 00:00 on day 10 of M+1 (`METRICS_FREEZE_DAY = 10`,
   `core/utils/metrics_freeze.py`).
 - The team changed on **9 November**; October froze on **10 November**, so

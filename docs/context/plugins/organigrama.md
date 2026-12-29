@@ -4,8 +4,9 @@
 
 People-centric, read-only; hierarchy from `italian_tl`/`albanian_tl`, Techs
 provide secondary grouping. Team membership is only a TL-scope source. All
-scoping reuses `get_team_member_ids()` (admin/HR=full, TL=subtree,
-employee=chain + Tech siblings, HBPR=the slice of their assigned Line Managers). Employees without Tech remain under their
+leader scoping reuses `get_team_member_ids()` (staff/HR=full, else TL=subtree,
+else HBPR or paired PM=their Line Managers' teams with the Manager above, else chain + Tech siblings; see
+"Scope by reader"). Employees without Tech remain under their
 Line Manager; only shared active Techs render. Plugin view permission is public. Frontend entry:
 `frontend/src/plugins/organigrama/`; React Flow/Dagre for desktop graphs,
 semantic mobile list <768px.

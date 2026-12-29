@@ -11,8 +11,9 @@ Sign in with the username and password your administrator gave you. What you see
 | Role | What you can do |
 |------|-----------------|
 | **Employee** | Log overtime and standby, request leave, see your own balances and records (**My records**), and see when teammates are away on the **Calendar**. You never see teammates' request statuses. |
-| **Team leader** | Everything an employee can, plus **Pending Approvals** (`/team/approvals`): approve or reject your team's overtime, standby and leave one by one or in bulk, and finalize a month. |
+| **Team leader** | Everything an employee can, plus **Pending Approvals** (`/team/approvals`): approve or reject your team's overtime, standby and leave one by one or in bulk, and finalize a month. Line Managers and Managers with direct reports also run 1-on-1s (**Meetings**) and squad meetings (**Squad Meeting**). |
 | **HR** | Company-wide holidays, leave and reports, and payroll (view, manage, export). |
+| **Project Manager** | Approve or reject pending leave of your paired Line Managers, read their teams' data (read-only), and read meetings on **PM Meetings** (`/pm/meetings`) with a filtered Excel export. |
 | **HBPR** | Read-only governance view of the Line Managers assigned to you (`/hbpr`). |
 | **Admin** | The admin panel: users, teams, clients, logs, reports, plugins and system settings. |
 
@@ -86,7 +87,7 @@ Documentation lives in `docs/`.
 
 ## Features
 
-- **User Management**: Role-based access control (Employee, Team Leader, HR, HBPR — HR business partner for Italy, see `docs/hbpr-and-scorecard.md`)
+- **User Management**: Role-based access control (Employee, Team Leader, HR, Project Manager, HBPR — HR business partner for Italy, see `docs/hbpr-and-scorecard.md`)
 - **Overtime Tracking**: Log and approve overtime hours with client/project details
 - **Standby Management**: Track on-call and standby hours
 - **Vacation Management**: Holiday requests with calendar view and balance tracking
@@ -273,8 +274,8 @@ break-glass command are in
 holidays defined only in Payroll work calendars to HR and mirrors HR ones back).
 
 **HBPR access on existing databases.** The entrypoint also runs `manage.py grant_hbpr_plugin_access`
-(after `sync_plugins`), which gives the `hbpr` role `view` on the TL Scorecard and Engagement plugins once;
-nothing to do by hand. Details and the role's scope rules: `docs/hbpr-and-scorecard.md`.
+(after `sync_plugins`), which on every start gives the `hbpr` role `view` on the TL Scorecard plugin and removes it
+from Engagement; nothing to do by hand. The org chart shows an HBPR only their scope. Details and the role's scope rules: `docs/hbpr-and-scorecard.md`.
 
 **Several backend replicas.** `migrate` and the boot-time commands take no lock.
 Set `RUN_MIGRATIONS=0` on every backend container except one (default `1`).

@@ -72,14 +72,14 @@ Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item
 | year close, closed year, archives, snapshot | WI 31-33, 77, 88; `CTX/plugins/year-close.md` |
 | delete or deactivate user | WI 83 |
 | leader-owned record, 1-on-1 plan | WI 84, 86; `docs/hbpr-and-scorecard.md` |
-| notification, push | WI §Notification delivery |
+| notification, push | WI §Notification delivery; meeting alerts: `docs/lm-meetings.md` |
 | audit log, retention | WI 16-17, 29 |
 | onboarding, OnlyOffice | `plugins/onboarding/test_office_editor.py` |
 | team archive, lifecycle, month freeze | `docs/team-lifecycle.md`; WI 36, 97 |
 | client archive, delete, purge | WI 30 |
 | confidentiality, employee scope | WI §Team confidentiality |
 | payroll, wage, payslip | `docs/payroll.md` |
-| PM workspace pages, pairing | WI 103; `docs/handover/PM-INTEGRATION-TRACKER.md` |
+| PM workspace pages, pairing | WI 103; `docs/handover/PM-INTEGRATION-TRACKER.md`; meetings and alerts: `docs/lm-meetings.md` |
 | bundle/group rows, selection, bulk actions, list export | WI §Change-class checklists + §Frontend gate |
 | overtime bands, pricing, overnight, holiday rate | `docs/payroll.md` §4; WI 62-63 |
 | month cutoff, finalize_period | WI §Payroll and TL closure, 56 |
@@ -138,7 +138,7 @@ Read the named detail before touching the area; full wording: `docs/workflow-inv
 - **Self-approval (SEC-09)**: nobody decides their own request; two role exceptions.
 - **Team confidentiality**: employees see self only; TLs their members (WI §Team confidentiality).
 - **Passkeys & phone approval**: second factors only; out of Site Backup (WI 89-90).
-- **Roles and meetings**: any change for a Line Manager, Manager, PM, HBPR or a new role, or to a meeting or cadence, starts in `docs/lm-meetings.md` and updates it in the same change. Minutes only through `shared_view()`; private notes only for their author; a 1-on-1 reaches the PM and HBPR only by hand share; wording is versioned, never edited.
+- **Roles and meetings**: any change for a Line Manager, Manager, PM, HBPR or a new role, or to a meeting or cadence, starts in `docs/lm-meetings.md` and updates it in the same change. Minutes only through `shared_view()`; private notes only for their author; a 1-on-1 reaches a PM only by hand share and never the HBPR; new squad reports reach eligible partners at release; wording is versioned, never edited.
 - **MFA**: fails closed; no tokens before MFA passes (WI 27-28).
 - **HR isolation**: `is_hr_only()`; `/admin/*` admin only, HR `/hr/*`.
 - **CR-scoped UI**: no My Clients, notification prefs or org chart.
