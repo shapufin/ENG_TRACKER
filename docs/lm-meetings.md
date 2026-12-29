@@ -103,11 +103,14 @@ it. `release_due_at` is what marks the new ones.
   the PM paired by then, and can no longer be edited. Complete = a bullet, a new task or a checked carried task, and no
   carried task left unchecked. Saved incomplete after an early share: the shared version goes. Otherwise nobody gets it.
   The squad still gets it only on "Share", also after the lock, and gets the released copy. There is no hand share to
-  the PM; "Stop sharing" is final. Whoever reads first releases it; the hourly job is the catch-up. A closed year
-  releases nothing.
+  the PM; "Stop sharing" is final. Whoever reads or changes first releases it; the hourly job is the catch-up, and the
+  year close releases what is due before it archives. A closed year releases nothing and the report stays due until it
+  is reopened. A line typed under a rotating topic that is no longer chosen does not make a report complete. The
+  HBPR history and the year archive read the released copy.
 - **Carried tasks** (`MeetingActionReview`): every new template meeting lists the tasks still open and each is checked
   there: Done, Still open (reason required) or Dropped (reason required). Sharing waits for all of them. A later
-  decision is never undone by an older meeting. Reasons are read by the author and the PM only; a dropped task is never
+  decision is never undone by an older meeting. A task added to an earlier meeting is added to the later ones already
+  started and not yet held; one closed before a meeting's date is no longer asked there. Reasons are read by the author and the PM only; a dropped task is never
   "Done" and is left out of the employee's copy.
 - **Held = shared or released.** Drafts count for nothing (compliance, onboarding, Manager syncs, last 1-on-1, cadences).
   Records typed in the old form (`template_version` 0) count as before. Frozen months and closed years do not change. A
@@ -116,7 +119,7 @@ it. `release_due_at` is what marks the new ones.
   one more working day to edit but keeps its first deadline for the KPI.
 
 Tests: `TS/test_squad_release.py`, `test_meeting_action_reviews.py`, `test_meeting_counting.py`,
-`test_meeting_followup_schema.py`.
+`test_meeting_followup_schema.py`, `test_release_review_fixes.py`.
 
 ## When people or pairings change
 
@@ -512,6 +515,5 @@ backup and one rotating topic", no round of "what I did yesterday".
 | A guest added by mistake can only be marked absent | `AttendanceField.tsx` |
 | Dropping `MeetingAttendee.notes` and the role `observer` needs production counts (plan 0.1, 5.7) | `TS/models.py` |
 | Row locks and two real requests at once were never tried on PostgreSQL, the release included | `TS/meeting_live.py`, `meeting_release.py` |
-| Year close does not release due squad reports before it archives; the hourly job normally has | `plugins/year_close/services/closer.py` |
 | The author's locked page shows tasks as they are now, not as released | `serializers_live.py` |
 | Outside the plan: sending mail, a "request access" button, one schedule engine | |

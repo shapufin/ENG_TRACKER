@@ -10,7 +10,7 @@ from datetime import date
 from .meeting_actions import items_for
 from .meeting_template import texts_of
 from .meeting_types import EMPLOYEE, SQUAD, definition_of
-from .models import FREQUENCY_CHOICES, MeetingActionItem, MeetingAttendee
+from .models import FREQUENCY_CHOICES, MeetingActionItem, MeetingActionReview, MeetingAttendee
 from .names import display_name
 
 # The employee of a 1-on-1 reads only its tasks (owner ruling 2026-12-29). `EMPLOYEE` stays the
@@ -41,10 +41,15 @@ def _sections(meeting, detail) -> list:
 def _action_items(meeting) -> list:
     """The tasks as this meeting left them. For a carried one that is its review, not the task today."""
     reviews = {row.item_key: row for row in meeting.action_reviews.exclude(outcome='pending')}
+    listed = list(items_for(meeting))
+    # Closed since, by dropping it: an earlier meeting must not hand it out as done.
+    dropped = set(MeetingActionReview.objects.filter(
+        item_key__in=[item.pk for item in listed if item.status == 'closed'], outcome='dropped',
+    ).values_list('item_key', flat=True))
     items = []
-    for item in items_for(meeting):
+    for item in listed:
         row = reviews.get(item.pk)
-        status = item.status
+        status = 'dropped' if item.pk in dropped else item.status
         if row:
             status = {'done': 'closed', 'still_open': row.status, 'dropped': 'dropped'}[row.outcome]
         items.append({

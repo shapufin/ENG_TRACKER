@@ -1,0 +1,122 @@
+"""Defects found in the review of the release and carried-task work (2026-12-29)."""
+from datetime import date
+
+from apps.users.services.approval_periods import clear_closed_year_cache, close_year, reopen_year
+from core.utils.clock_testing import pin_clock
+from plugins.tl_scorecard import meeting_release
+from plugins.tl_scorecard.models import Meeting, MeetingActionItem, MeetingShare
+from plugins.tl_scorecard.test_meeting_action_reviews import ReviewBase
+from plugins.tl_scorecard.test_meeting_visibility import API
+from plugins.tl_scorecard.test_squad_release import ReleaseBase
+
+
+class ReleasedCopyTests(ReleaseBase):
+    def test_the_hbpr_history_reads_the_released_report_not_the_early_share(self):
+        self._write('EARLY-WORD')
+        self.assertEqual(self._share().status_code, 200)
+        self._write('FINAL-WORD')
+        self._after_deadline()
+        history = str(self._call(self.hbpr, 'get', f'{API}squad-meetings/').data)
+        self.assertIn('FINAL-WORD', history)
+        self.assertNotIn('EARLY-WORD', history)
+
+    def test_the_hbpr_history_has_the_report_and_attendance_of_a_never_shared_meeting(self):
+        self._write('FINAL-WORD')
+        self._after_deadline()
+        [row] = self._call(self.hbpr, 'get', f'{API}squad-meetings/').data['results']
+        self.assertIn('FINAL-WORD', row['shared_summary'])
+        self.assertTrue(row['attendance'])
+
+    def test_a_task_cannot_be_deleted_after_the_deadline_even_before_anyone_read(self):
+        item = self._add(self.meeting).data
+        self._after_deadline()
+        refused = self._call(self.lm, 'delete', f"{self.ITEMS}{item['id']}/")
+        self.assertEqual(refused.status_code, 409)
+        self.assertTrue(MeetingActionItem.objects.filter(pk=item['id']).exists())
+
+    def test_text_typed_under_another_rotating_topic_releases_nothing(self):
+        url = f'{self.LIVE}{self.meeting.pk}/'
+        for body in ({'details': {'topic_type': 'knowledge'}}, {'sections': {'topic_knowledge': ['HIDDEN']}},
+                     {'details': {'topic_type': 'improvement'}}):
+            self.meeting.refresh_from_db()
+            self.assertEqual(
+                self._call(self.lm, 'patch', url, {'revision': self.meeting.revision, **body}).status_code, 200)
+        self._after_deadline()
+        self.assertIsNone(self._released().finalised_at)
+        self.assertFalse(MeetingShare.objects.exists())
+
+    def test_a_report_due_in_a_closed_year_waits_for_the_year_to_be_reopened(self):
+        self._write('FINAL-WORD')
+        self._after_deadline()
+        clear_closed_year_cache()
+        self.addCleanup(clear_closed_year_cache)
+        close_year(2026)
+        meeting_release.release_due()
+        reopen_year(2026, reason='test')
+        self.assertIn('FINAL-WORD', self._released().final_summary)
+
+
+class CarriedTaskFixTests(ReviewBase):
+    def _page(self, meeting):
+        return self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/').data
+
+    def test_a_task_closed_by_an_earlier_meeting_no_longer_blocks_a_later_one(self):
+        third = self._on(15)
+        self.assertEqual(self._review('done', meeting=self.second).status_code, 200)
+        self.assertEqual(self._page(third)['action_items'], [])
+        self._add(third, text='Something new')
+        answer = self._share(third)
+        self.assertEqual(answer.status_code, 200, answer.data)
+
+    def test_a_task_added_to_an_earlier_meeting_must_be_checked_in_a_later_one(self):
+        self._review('done')
+        later = self._add(self.first, text='Added late').data
+        self.assertTrue(self.second.action_reviews.filter(item_key=later['id'], outcome='pending').exists())
+        self.assertEqual(self._share(self.second).status_code, 400)
+
+    def test_a_second_tab_cannot_overwrite_a_still_open_decision(self):
+        self.item.refresh_from_db()
+        body = {'revision': self.item.revision, 'outcome': 'still_open', 'reason': 'Waiting'}
+        url = f'{self.LIVE}{self.second.pk}/reviews/{self.item.pk}/'
+        self.assertEqual(self._call(self.lm, 'patch', url, body).status_code, 200)
+        self.assertEqual(self._call(self.lm, 'patch', url, {**body, 'outcome': 'done'}).status_code, 409)
+
+    def test_a_dropped_task_is_not_given_out_as_done_by_the_meeting_that_opened_it(self):
+        self._review('dropped', 'No longer needed')
+        [task] = self._page(self.first)['action_items']
+        self.assertEqual(task['status'], 'closed')
+        from plugins.tl_scorecard.meeting_minutes import build_minutes
+        [row] = build_minutes(Meeting.objects.get(pk=self.first.pk))['action_items']
+        self.assertEqual(row['status'], 'dropped')
+
+    def test_discarding_a_draft_takes_its_task_out_of_what_would_be_released(self):
+        squad = self._start_squad().data
+        meeting = Meeting.objects.get(pk=squad['id'])
+        draft = self._add(meeting, text='GONE-TASK').data
+        self.addCleanup(pin_clock(date(2026, 12, 16)))
+        later = Meeting.objects.get(pk=self._start_squad().data['id'])
+        self.item = MeetingActionItem.objects.get(pk=draft['id'])
+        self.assertEqual(self._review('still_open', 'GONE-REASON', meeting=later).status_code, 200)
+        meeting.refresh_from_db()
+        discarded = self._call(self.lm, 'delete', f'{self.LIVE}{meeting.pk}/', {'revision': meeting.revision})
+        self.assertEqual(discarded.status_code, 204, getattr(discarded, 'data', None))
+        later.refresh_from_db()
+        self.assertNotIn('GONE', str(later.release_minutes))
+
+
+class OverviewCountTests(ReviewBase):
+    def test_meetings_held_counts_only_those_that_were_shared(self):
+        url = f'{self.LIVE}overview/'
+        self.assertEqual(self._call(self.lm, 'get', url).data['totals']['meetings'], 0)
+        self.assertEqual(self._share(self.first).status_code, 200)
+        self.assertEqual(self._call(self.lm, 'get', url).data['totals']['meetings'], 1)
+
+
+class ArchiveTests(ReleaseBase):
+    def test_the_year_archive_holds_a_report_that_was_released_but_never_shared(self):
+        from plugins.year_close.services.archive_sets import _record_rows
+
+        self._write('FINAL-WORD')
+        self._after_deadline()
+        meeting_release.release_due()
+        self.assertIn('FINAL-WORD', str(_record_rows(2026)))

@@ -3,6 +3,7 @@
 An item is one row however many meetings list it, and belongs to the Line Manager who
 wrote it. The caller locks the rows and checks the revision (``viewsets_live.py``).
 """
+from django.utils import timezone
 from django.db.models import Count, Q
 from rest_framework.exceptions import ValidationError
 
@@ -62,16 +63,19 @@ def items_for(meeting):
 
 def carry(meeting) -> None:
     """Fix, at the start, the tasks this meeting has to check: those still open before it."""
-    MeetingActionReview.objects.bulk_create([
-        MeetingActionReview(
-            meeting=meeting, item=item, item_key=item.pk, text=item.text, status=item.status,
-            owner_id=item.owner_id, due_date=item.due_date, escalate=item.escalate, item_revision=item.revision)
-        for item in items_for(meeting).exclude(status='closed')])
+    MeetingActionReview.objects.bulk_create(
+        [_review_row(meeting, item) for item in items_for(meeting).exclude(status='closed')])
+
+
+def _review_row(meeting, item) -> MeetingActionReview:
+    return MeetingActionReview(
+        meeting=meeting, item=item, item_key=item.pk, text=item.text, status=item.status,
+        item_revision=item.revision)
 
 
 def unreviewed(meeting):
     """The carried tasks still to be checked. A deleted task needs no answer."""
-    return meeting.action_reviews.filter(outcome='pending', item__isnull=False)
+    return meeting.action_reviews.filter(outcome='pending', item__in=items_for(meeting).values('pk'))
 
 
 def review(meeting, row, item, outcome, reason) -> None:
@@ -85,10 +89,9 @@ def review(meeting, row, item, outcome, reason) -> None:
         closes = outcome != 'still_open'
         if closes and item.status != 'closed':
             item.status, item.closed_in, item.closed_on = 'closed', meeting, business_today()
-            _save(item)
         elif not closes and item.status == 'closed':
             item.status, item.closed_in, item.closed_on = row.status, None, None
-            _save(item)
+    _save(item)  # every decision moves the revision, so a second tab cannot write over it unseen
     row.outcome, row.reason, row.item_revision = outcome, reason, item.revision
     row.save()
 
@@ -143,6 +146,10 @@ def create(meeting, changes) -> MeetingActionItem:
         item.employee = meeting.counterparty
     _apply(item, changes)
     item.save()
+    # A later meeting that was already started has to check it too.
+    later = meetings_listing(item).filter(occurred_on__gt=meeting.occurred_on, followup_version__gte=1).filter(
+        Q(release_due_at__isnull=True) | Q(release_due_at__gt=timezone.now())).exclude(MEETING_HELD)
+    MeetingActionReview.objects.bulk_create([_review_row(other, item) for other in later])
     return item
 
 

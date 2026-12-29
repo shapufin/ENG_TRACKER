@@ -333,7 +333,7 @@ describe("MeetingsTab", () => {
     show();
     const strip = await screen.findByRole("region", { name: "Meeting figures" });
     expect(strip).toHaveTextContent(
-      /Meetings held8Unfinished tasks7Minutes shared3Flagged for PM2/
+      /Meetings held9Unfinished tasks7Minutes shared3Flagged for PM2/
     );
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     const ana = rows.find((row) => row.textContent?.includes("Ana Hoxha"))!;

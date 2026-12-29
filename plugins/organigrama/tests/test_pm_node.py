@@ -133,3 +133,10 @@ class OrgChartPmScopeTests(FrozenPmClockMixin, TestCase):
             with self.subTest(reader=reader.username):
                 node = self._people(self._tree(reader)['roots'])[self.lm.id]
                 self.assertEqual(node['project_manager'], {'id': self.pm.id, 'full_name': 'Paula Project'})
+
+    def test_the_lazy_children_of_a_manager_name_the_project_manager(self):
+        api = APIClient()
+        api.force_authenticate(User.objects.get(pk=self.manager.pk))
+        response = api.get('/api/plugins/organigrama/subtree/', {'node_id': self.manager.id})
+        nodes = {row['id']: row for row in response.data['results']}
+        self.assertEqual(nodes[self.lm.id]['project_manager']['id'], self.pm.id)

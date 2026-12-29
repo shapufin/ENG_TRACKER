@@ -66,6 +66,8 @@ from .services.tree_builder import (
     _has_role_q,
     _profile_has_role_q,
     narrowed_visible_user_ids,
+    _line_manager_node,
+    _project_managers_by_line_manager,
 )
 
 logger = logging.getLogger(__name__)
@@ -229,10 +231,11 @@ class OrganigramaViewSet(PluginPermissionMixin, APIView):
                 .distinct()
                 .order_by("username")
             )
+            project_managers = _project_managers_by_line_manager({al.id for al in albanian_tls})
             for al in albanian_tls:
                 if visible_ids is not None and al.id not in visible_ids:
                     continue
-                children.append(_person_node(al, al.profile))
+                children.append(_line_manager_node(al, project_managers))
         elif badge == "albanian_tl":
             managed_ids = profile.get_team_member_ids()
             employees = list(

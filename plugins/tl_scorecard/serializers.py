@@ -10,6 +10,7 @@ from .meeting_minutes import own_audience, shared_text
 from .names import display_name
 from .scope import scoreable_member_ids
 from . import squad_cadence
+from . import meeting_release
 from .models import (
     Absence,
     EngagementSurveyResponse,
@@ -265,11 +266,7 @@ class MeetingSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         viewer = _viewer(self)
-        if (instance.finalised_at and viewer is not None and viewer.id != instance.organizer_id
-                and not _is_staff(viewer)):
-            # The HBPR reads the released report, not what the squad was given.
-            instance.published_minutes = instance.release_minutes
-            instance.shared_summary, instance.shared_at = instance.final_summary, instance.finalised_at
+        meeting_release.as_released(instance, viewer)
         data = super().to_representation(instance)
         # The organizer's private fields: attending the meeting does not open them.
         # Blanked, not removed, because the CSV download takes its columns from the first row.

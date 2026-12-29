@@ -228,14 +228,16 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
   const totals = useMemo(() => {
     if (!overview.data) return null;
     const squads = ((meetings.data ?? []) as Meeting[]).filter(
-      (row) => row.meeting_type === "team_meeting" && overview.data.meetings[String(row.id)]
+      // Only those the server counted: a squad meeting is held once it was shared or released.
+      (row) =>
+        row.meeting_type === "team_meeting" &&
+        overview.data.meetings[String(row.id)] &&
+        (row.shared_at || row.finalised_at)
     );
     return {
       ...overview.data.totals,
       meetings: overview.data.totals.meetings - squads.length,
-      shared:
-        overview.data.totals.shared -
-        squads.filter((row) => row.shared_at || row.finalised_at).length,
+      shared: overview.data.totals.shared - squads.length,
     };
   }, [overview.data, meetings.data]);
 

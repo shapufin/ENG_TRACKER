@@ -1,4 +1,5 @@
 """The doors to template meetings and their action items: their author's, nobody else's."""
+from django.db.models import Q
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
@@ -57,6 +58,8 @@ def _overview(user) -> dict:
     items = list(MeetingActionItem.objects.filter(leader=user).exclude(status='closed').values_list(
         'employee_id', 'for_squad', 'team_id', 'opened_in__occurred_on', 'escalate'))
     meetings = list(_own_meetings(user).select_related('one_on_one_detail', 'team_detail'))
+    # Recorded in the old form, outside the squad tab: it counts as it always has.
+    old_form = Meeting.objects.filter(organizer=user, template_version=0).exclude(meeting_type='team_meeting')
     rows = {}
     for meeting in meetings:
         listed = [
@@ -73,7 +76,8 @@ def _overview(user) -> dict:
         }
     return {
         'totals': {
-            'meetings': len(meetings),
+            'meetings': old_form.count() + sum(
+                1 for meeting in meetings if meeting.shared_at or meeting.finalised_at),
             'shared': sum(1 for meeting in meetings if meeting.shared_at or meeting.finalised_at),
             'open_actions': len(items),
             'escalations': sum(1 for item in items if item[4]),
@@ -179,7 +183,12 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         error = meeting_live.discard_error(meeting)
         if error:
             return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
+        touched = [
+            pk for item in MeetingActionItem.objects.filter(Q(opened_in=meeting) | Q(closed_in=meeting))
+            for pk in meeting_release.listing_ids(item)]
         meeting_live.discard(meeting)
+        for other in Meeting.objects.filter(pk__in=touched):
+            meeting_release.refresh(other)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(responses=DiscardPreviewSerializer)
@@ -254,6 +263,10 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
     serializer_class = ActionItemSerializer
     lookup_value_regex = r'\d+'
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        meeting_release.release_due([request.user.pk])  # nothing due may change under a later write
+
     def get_queryset(self):
         return MeetingActionItem.objects.filter(leader=self.request.user).select_related('owner', 'opened_in')
 
@@ -262,14 +275,14 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
         serializer.is_valid(raise_exception=True)
         return dict(serializer.validated_data)
 
-    def _write(self, changes, save):
+    def _write(self, changes, save, meeting=None):
         """Lock the item, refuse a stale ``revision``, then ``save(item, changes)``."""
         # No join here: PostgreSQL cannot lock the empty side of one.
         items = MeetingActionItem.objects.filter(leader=self.request.user).select_for_update()
         found = get_object_or_404(MeetingActionItem.objects.filter(leader=self.request.user), pk=self.kwargs['pk'])
         # The meetings before the item, as in a delete: a release cannot run between the two.
         listing = list(Meeting.objects.select_for_update().filter(
-            pk__in=meeting_release.listing_ids(found)).order_by('pk'))
+            pk__in=meeting_release.listing_ids(found) + ([meeting.pk] if meeting else [])).order_by('pk'))
         item = get_object_or_404(items, pk=self.kwargs['pk'])
         if changes.pop('revision') != item.revision:
             return _stale(ActionItemSerializer(item).data)
@@ -294,7 +307,8 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
         meeting = _locked_meeting(request.user, changes.pop('meeting'))
         meeting_release.refuse_locked(meeting)
         item = meeting_actions.create(meeting, changes)
-        meeting_release.refresh(meeting)
+        for listing in Meeting.objects.filter(pk__in=meeting_release.listing_ids(item)):
+            meeting_release.refresh(listing)
         return Response(ActionItemSerializer(item).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -327,11 +341,13 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
     @transaction.atomic
     def close(self, request, pk=None):
         changes = self._changes(CloseActionItemSerializer)
-        # The meeting before the item, as in a discard: two requests cannot block each other.
-        meeting = None if changes['meeting'] is None else _locked_meeting(request.user, changes['meeting'])
-        if meeting:
+        meeting = None
+        if changes['meeting'] is not None:
+            # Locked in _write together with the others, in one order.
+            meeting = get_object_or_404(_own_meetings(request.user), pk=changes['meeting'])
+            meeting_live.refuse_closed_year(meeting.occurred_on)
             meeting_release.refuse_locked(meeting)
-        return self._write(changes, lambda item, _changes: meeting_actions.close(item, meeting))
+        return self._write(changes, lambda item, _changes: meeting_actions.close(item, meeting), meeting)
 
     @extend_schema(
         request=RevisionSerializer, responses={200: ActionItemSerializer, 409: StaleActionItemSerializer})

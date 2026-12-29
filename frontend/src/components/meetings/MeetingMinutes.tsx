@@ -93,6 +93,11 @@ export const MeetingMinutes: React.FC<{
             {items.map((item, index) => (
               <li key={index} className="py-2 first:pt-0 last:pb-0">
                 <p className="break-words">{item.text}</p>
+                {item.reason && (
+                  <p className="text-muted-foreground mt-0.5 text-xs break-words">
+                    Reason: {item.reason}
+                  </p>
+                )}
                 <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                   <span>
                     {actionFacts({

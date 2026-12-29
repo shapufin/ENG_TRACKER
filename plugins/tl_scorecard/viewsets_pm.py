@@ -195,7 +195,7 @@ def _meeting_minutes(scope):
 
 def _open_items(minutes) -> list:
     """Items of a reader's version that were not closed when the minutes were shared."""
-    return [item for item in minutes['action_items'] if item.get('status') != 'closed']
+    return [item for item in minutes['action_items'] if item.get('status') not in ('closed', 'dropped')]
 
 
 def _attach_meeting_facts(rows: list[dict]) -> None:

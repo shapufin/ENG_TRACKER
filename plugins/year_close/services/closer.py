@@ -79,6 +79,14 @@ def supersede_if_reopened(year: int) -> bool:
     return True
 
 
+def _release_due_minutes() -> None:
+    try:
+        from plugins.tl_scorecard.meeting_release import release_due
+    except ImportError:
+        return
+    release_due()
+
+
 def close_year(year: int, *, actor=None, retry: bool = False) -> YearSnapshot:
     """Build (or retry) the snapshot set for ``year``.
 
@@ -96,6 +104,8 @@ def close_year(year: int, *, actor=None, retry: bool = False) -> YearSnapshot:
         return snapshot
 
     supersede_if_reopened(year)
+
+    _release_due_minutes()  # before the year is frozen, or the archive would miss them
 
     # The snapshot must record post-rollover balances, so roll over first.
     apply_year_end_rollover()

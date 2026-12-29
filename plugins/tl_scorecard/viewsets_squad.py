@@ -10,6 +10,7 @@ from core.mixins.permissions import PluginPermissionMixin
 from core.pagination import StandardResultsPagination
 
 from .names import display_name
+from . import meeting_release
 from .serializers import attendance_rows, load_published
 from .squad_records import squad_meetings, squad_skips, viewing_as
 from .viewsets.evidence import MAX_ID, HbprGovernanceEvidenceViewSet, YearParam
@@ -26,6 +27,7 @@ def _row(source, pk, day, leader, *, status, attendance=None, summary='', action
 
 
 def _meeting_row(meeting, user):
+    meeting_release.as_released(meeting, user)
     attendance = [
         {field: row[field] for field in ATTENDANCE_FIELDS}
         for row in attendance_rows(meeting, user)

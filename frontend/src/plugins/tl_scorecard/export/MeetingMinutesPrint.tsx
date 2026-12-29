@@ -81,7 +81,12 @@ export default function MeetingMinutesPrint({ payload }: PrintBodyProps) {
             rows={items.map((item, index) => ({ ...item, index }))}
             rowKey={(item) => item.index}
             columns={[
-              { id: "action", label: "Action", width: "44%", cell: (item) => item.text },
+              {
+                id: "action",
+                label: "Action",
+                width: "44%",
+                cell: (item) => (item.reason ? `${item.text} (Reason: ${item.reason})` : item.text),
+              },
               { id: "owner", label: "Owner", cell: (item) => item.owner ?? "—" },
               {
                 id: "due",

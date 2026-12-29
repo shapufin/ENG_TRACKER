@@ -12,6 +12,7 @@ from rest_framework.exceptions import APIException
 
 from apps.users.services.approval_periods import is_year_closed
 from apps.users.services.pm_scope import get_pm_scope
+from core.mixins.permissions import is_staff_user
 from core.utils.row_lock import lock_person
 from core.utils.timezone_local import business_tz
 
@@ -37,6 +38,13 @@ def locked(meeting) -> bool:
     return enrolled(meeting) and timezone.now() >= meeting.release_due_at
 
 
+def as_released(meeting, viewer) -> None:
+    """Show ``meeting`` to ``viewer`` as released: a partner reads that, not what the squad was given."""
+    if meeting.finalised_at and viewer is not None and viewer.pk != meeting.organizer_id and not is_staff_user(viewer):
+        meeting.published_minutes = meeting.release_minutes
+        meeting.shared_summary, meeting.shared_at = meeting.final_summary, meeting.finalised_at
+
+
 def refuse_locked(meeting) -> None:
     if locked(meeting):
         raise ReportLocked()
@@ -47,7 +55,7 @@ def ready(meeting) -> bool:
     if unreviewed(meeting).exists():
         return False
     return (
-        any(str(bullet).strip() for bullets in (meeting.sections or {}).values() for bullet in bullets)
+        any(str(bullet).strip() for section in build_minutes(meeting)['sections'] for bullet in section['bullets'])
         or meeting.items_opened.exists()
         or meeting.action_reviews.exclude(outcome='pending').exists())
 
@@ -86,14 +94,14 @@ def release(pk) -> None:
     if organizer is None:
         return
     lock_person(organizer)  # their pairing stays as it is until this is saved
-    meeting = Meeting.objects.select_for_update().get(pk=pk)
-    if meeting.release_processed_at or not locked(meeting):
+    meeting = Meeting.objects.select_for_update().filter(pk=pk).first()  # it may just have been discarded
+    if meeting is None or meeting.release_processed_at or not locked(meeting):
         return
+    if is_year_closed(meeting.occurred_on.year):
+        return  # it stays due until the year is reopened
     meeting.release_processed_at = timezone.now()
-    final = None
-    if not is_year_closed(meeting.occurred_on.year):
-        # A report left incomplete after an early share: the shared version is the last good one.
-        final = meeting.release_minutes or (meeting.published_minutes if meeting.shared_at else None)
+    # A report left incomplete after an early share: the shared version is the last good one.
+    final = meeting.release_minutes or (meeting.published_minutes if meeting.shared_at else None)
     if final:
         meeting.release_minutes = final
         meeting.finalised_at = meeting.release_due_at
