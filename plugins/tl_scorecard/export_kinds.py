@@ -172,7 +172,8 @@ def _open_minutes(user, params):
 
 def _minutes_payload(user, params):
     meeting, audience = _open_minutes(user, params)
-    minutes = shared_view(meeting, audience)
+    # As on the PM's page: why a task was not done is for them, not for the squad or the employee.
+    minutes = shared_view(meeting, audience, reasons=audience == 'partner' and meeting.organizer_id != user.pk)
     names = minutes['header']
     unnamed = 'Squad meeting' if meeting.meeting_type == 'team_meeting' else ''
     subject = names.get('employee') or names.get('team') or unnamed

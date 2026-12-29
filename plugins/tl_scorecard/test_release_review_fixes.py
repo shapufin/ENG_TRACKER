@@ -6,6 +6,7 @@ from zipfile import ZipFile
 from apps.users.services.approval_periods import clear_closed_year_cache, close_year, reopen_year
 from core.utils.clock_testing import pin_clock
 from plugins.tl_scorecard import meeting_release
+from plugins.tl_scorecard.export_kinds import _minutes_payload
 from plugins.tl_scorecard.models import Meeting, MeetingActionItem, MeetingShare
 from plugins.tl_scorecard.test_meeting_action_reviews import ReviewBase
 from plugins.tl_scorecard.test_meeting_visibility import API
@@ -215,3 +216,29 @@ class WordAfterDeadlineTests(ReleaseBase):
         text = self._word_text()  # nothing has read it since the deadline
         self.assertIn('IMPROVE-WORD', text)
         self.assertIn('Selected: Improvement', text)
+
+
+class PmDownloadParityTests(ReviewBase):
+    """The PM's Word and PDF say what the PM's page says about a task."""
+
+    def test_the_pm_download_has_the_reason_and_the_flag_and_the_employee_has_neither(self):
+        MeetingActionItem.objects.filter(pk=self.item.pk).update(escalate=True)
+        self.assertEqual(self._review('still_open', 'SUPPLIER-LATE').status_code, 200)
+        self.assertEqual(self._share(self.second).status_code, 200)
+        MeetingShare.objects.create(meeting=self.second, reader=self.pm, shared_by=self.lm, role='project_manager')
+
+        def word(user):
+            response = self._call(user, 'get', f'{API}meeting-word/{self.second.pk}/')
+            self.assertEqual(response.status_code, 200, getattr(response, 'data', None))
+            with ZipFile(BytesIO(response.content)) as archive:
+                return archive.read('word/document.xml').decode()
+
+        def pdf_items(user):
+            payload = _minutes_payload(user, {'meeting': self.second.pk})
+            return payload['minutes']['action_items']
+
+        for text in ('SUPPLIER-LATE', 'Flagged for PM'):
+            self.assertIn(text, word(self.pm))
+            self.assertNotIn(text, word(self.employee))
+        self.assertEqual(pdf_items(self.pm)[0]['reason'], 'SUPPLIER-LATE')
+        self.assertNotIn('reason', pdf_items(self.employee)[0])

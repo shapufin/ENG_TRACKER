@@ -51,7 +51,9 @@ class MeetingWordViewSet(PluginEnabledMixin, viewsets.ViewSet):
             raise PermissionDenied()
         private = private and definition_of(meeting.meeting_type).has_private_notes
         content = build_docx(
-            meeting, shared_view(meeting, audience), private=private,
+            meeting, shared_view(
+                meeting, audience, reasons=audience == 'partner' and meeting.organizer_id != request.user.pk),
+            private=private,
             confidential=MeetingConfidential.objects.filter(meeting=meeting).first() if private else None)
         try:
             # The same row with and without the private notes.

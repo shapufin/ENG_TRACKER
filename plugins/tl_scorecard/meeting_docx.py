@@ -87,7 +87,12 @@ def _names(header) -> str:
 def _action_rows(items, *, escalation) -> list:
     rows = []
     for item in items:
-        row = [item['text'], item['owner'] or '—', _day(item['due_date']), item['status'] or '—']
+        text = item['text']
+        if item.get('reason'):
+            text = f"{text} (Reason: {item['reason']})"
+        if not escalation and item.get('escalate'):  # the 1-on-1 template has no column for it
+            text = f'{text} (Flagged for PM)'
+        row = [text, item['owner'] or '—', _day(item['due_date']), item['status'] or '—']
         if escalation:
             # Only the partner version says what is escalated; for others the cell stays empty.
             row.append(('Yes' if item['escalate'] else 'No') if 'escalate' in item else '')
