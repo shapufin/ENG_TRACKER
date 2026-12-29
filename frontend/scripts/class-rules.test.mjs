@@ -1,10 +1,10 @@
 // node --test scripts/class-rules.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findDrift, isAdmin, countByFile, aboveBaseline, checkDrift } from "./class-rules-lib.mjs";
+import { findDrift, isAdmin, countByKey, compareBaseline, checkDrift } from "./class-rules-lib.mjs";
 
 const P = "src/pages/X.tsx";
 const rulesOf = (src, path = P) => findDrift(src, path).map((v) => v.rule);
@@ -82,6 +82,56 @@ bad("variant shadow-md", jsx(`<div className="hover:shadow-md shadow-2xs" />`), 
 ok("token shadows", jsx(`<div className="shadow-card shadow-pop shadow-none drop-shadow-sm" />`));
 ok("primitive shadow", jsx(`<div className="shadow-xs" />`), "src/components/ui/button.tsx");
 
+// CARD-SHELL through initialisers
+const shell = (name, decls, use) =>
+  bad(name, `${decls}\nexport const X = () => <div className={${use}} />;`, "CARD-SHELL");
+shell("`as const` constant", `const c = "rounded-xl border" as const;`, `cn(c, "bg-card")`);
+shell(
+  "ternary constant",
+  `const fill = on ? "bg-card" : "bg-muted";`,
+  `cn("rounded-xl border", fill)`
+);
+shell(
+  "object constant, by property",
+  `const S = { edge: "rounded-xl border", fill: "bg-card" } as const;`,
+  "cn(S.edge, S.fill)"
+);
+shell(
+  "object constant, by key",
+  `const fills = { a: "bg-card", b: "bg-muted" };`,
+  `cn("rounded-xl border", fills[k])`
+);
+// Flagged where it is written and again where it is used.
+bad(
+  "joined list with a conditional member",
+  `const c = ["rounded-xl border", on && "bg-card"].join(" ");\n${jsx("<div className={c} />")}`,
+  "CARD-SHELL",
+  2
+);
+bad(
+  "joined list on its own",
+  `const c = ["rounded-xl", "border", on ? "bg-card" : ""].join(" ");`,
+  "CARD-SHELL"
+);
+ok(
+  "only the named property of an object constant",
+  `const S = { a: "rounded-xl border", b: "bg-card" };\nexport const X = () => <div className={S.a} />;`
+);
+ok(
+  "a property name is not a constant",
+  `const fill = "bg-card";\nexport const X = () => <div className={cn("rounded-xl border", tone.fill)} />;`
+);
+
+// RAW-SHADOW sizes
+for (const name of [
+  "shadow",
+  unbuilt("shadow", "xl"),
+  unbuilt("shadow", "2xl"),
+  unbuilt("shadow", "[0_1px_2px_red]"),
+  `hover:${unbuilt("shadow", "[var(--x)]")}`,
+])
+  bad(`size ${name}`, jsx(`<div className="${name}" />`), "RAW-SHADOW");
+
 // DIALOG-SCROLL
 bad(
   "hand-written dialog body",
@@ -89,10 +139,17 @@ bad(
   "DIALOG-SCROLL"
 );
 ok("scroll outside a dialog", jsx(`<><DialogContent /><div className="overflow-y-auto" /></>`));
-ok(
-  "exempt nested list",
-  jsx(`<DialogContent><ul className="no-scrollbar overflow-y-auto" /></DialogContent>`)
+const scroll = (name, body, count = 1) => bad(name, jsx(body), "DIALOG-SCROLL", count);
+scroll(
+  "no-scrollbar body",
+  `<DialogContent><div className="no-scrollbar overflow-y-auto" /></DialogContent>`
 );
+for (const token of ["overflow-auto", unbuilt("overflow", "y-scroll")])
+  scroll(token, `<DialogContent><div className="${token}" /></DialogContent>`);
+for (const tag of ["SheetContent", "AlertDialogContent", "FormDialog"])
+  scroll(`body inside ${tag}`, `<${tag}><div className="overflow-y-auto" /></${tag}>`);
+scroll("on the content itself", `<SheetContent className="overflow-y-auto" />`);
+scroll("in a prop of a dialog", `<FormDialog footer={<div className="overflow-auto" />} />`);
 
 // RAW-LABEL
 bad("size class on Label", jsx(`<Label className="text-xs">A</Label>`), "RAW-LABEL");
@@ -114,32 +171,95 @@ test("admin paths are counted apart", () => {
   assert.equal(isAdmin("src/pages/TeamPage.tsx"), false);
 });
 
-test("a violation above the baseline is reported, per file and rule", () => {
-  const found = [
-    { rule: "RAW-SHADOW", file: "a.tsx" },
-    { rule: "RAW-SHADOW", file: "a.tsx" },
-    { rule: "CARD-SHELL", file: "b.tsx" },
-  ];
-  const counts = countByFile(found);
-  assert.deepEqual(counts, { "RAW-SHADOW": { "a.tsx": 2 }, "CARD-SHELL": { "b.tsx": 1 } });
-  assert.deepEqual(aboveBaseline(counts, counts), []);
-  assert.deepEqual(
-    aboveBaseline(counts, { "RAW-SHADOW": { "a.tsx": 1 }, "CARD-SHELL": { "b.tsx": 9 } }),
-    [{ rule: "RAW-SHADOW", file: "a.tsx", count: 2, allowed: 1 }]
+test("counts are keyed on file, rule and matched token", () => {
+  const found = findDrift(
+    jsx(`<div className="shadow-sm shadow-sm hover:shadow-md border-border/40" />`),
+    P
   );
-  assert.deepEqual(aboveBaseline({ "CARD-SHELL": { "new.tsx": 1 } }, {}), [
-    { rule: "CARD-SHELL", file: "new.tsx", count: 1, allowed: 0 },
-  ]);
+  assert.deepEqual(countByKey(found), {
+    "EDGE-ALPHA": { [P]: { "border-border/40": 1 } },
+    "RAW-SHADOW": { [P]: { "shadow-sm": 2, "hover:shadow-md": 1 } },
+  });
 });
 
-test("the audit fails for a file the baseline does not list", (t) => {
+test("snippet keys ignore reflowing and keep the whole expression", () => {
+  const keys = (src) => findDrift(jsx(src), P).map((v) => v.key);
+  assert.deepEqual(
+    keys(`<div className={cn("rounded-xl border", "bg-card")} />`),
+    keys(`<div\n className={cn(\n  "rounded-xl border",\n  "bg-card",\n )}\n />`)
+  );
+  const long = "p-1 ".repeat(40);
+  assert.ok(keys(`<div className="rounded-xl border bg-card ${long}" />`)[0].length > 160);
+});
+
+test("compareBaseline reports both directions", () => {
+  const counts = { "RAW-SHADOW": { "a.tsx": { "shadow-sm": 2 } } };
+  assert.deepEqual(compareBaseline(counts, counts, ["RAW-SHADOW"]), { over: [], stale: [] });
+  const base = { "RAW-SHADOW": { "a.tsx": { "shadow-md": 1, "shadow-sm": 3 } } };
+  const entry = { rule: "RAW-SHADOW", file: "a.tsx" };
+  assert.deepEqual(compareBaseline(counts, base, ["RAW-SHADOW"]), {
+    over: [],
+    stale: [
+      { ...entry, key: "shadow-md", count: 0, allowed: 1 },
+      { ...entry, key: "shadow-sm", count: 2, allowed: 3 },
+    ],
+  });
+});
+
+/** A temp source file and baseline; `audit(src, options)` runs the RAW-SHADOW rule on them. */
+function sandbox(t, baseline) {
   const dir = mkdtempSync(join(tmpdir(), "class-rules-"));
   t.after(() => rmSync(dir, { recursive: true }));
   t.mock.method(console, "log", () => {});
-  const clean = join(dir, "Clean.tsx");
-  const dirty = join(dir, "New.tsx");
-  writeFileSync(clean, `const a = "shadow-card";`);
-  writeFileSync(dirty, `const a = "shadow-sm";`);
-  assert.equal(checkDrift(["RAW-SHADOW"], [clean]), true);
-  assert.equal(checkDrift(["RAW-SHADOW"], [clean, dirty]), false);
+  const file = join(dir, "A.tsx").replace(/\\/g, "/");
+  const baselinePath = join(dir, "baseline.json");
+  writeFileSync(
+    baselinePath,
+    JSON.stringify({ "RAW-SHADOW": baseline ? { [file]: baseline } : {} })
+  );
+  return {
+    file,
+    audit(src, options = {}) {
+      writeFileSync(file, src);
+      return checkDrift(["RAW-SHADOW"], [file], { baselinePath, ...options });
+    },
+    saved: () => JSON.parse(readFileSync(baselinePath, "utf8"))["RAW-SHADOW"][file],
+  };
+}
+
+test("the audit fails for a file the baseline does not list", (t) => {
+  const box = sandbox(t);
+  assert.equal(box.audit(`const a = "shadow-card";`), true);
+  assert.equal(box.audit(`const a = "shadow-sm";`), false);
+});
+
+test("removing one violation does not hide another", (t) => {
+  const box = sandbox(t, { "shadow-sm": 1 });
+  assert.equal(box.audit(`const a = "shadow-md";`), false);
+});
+
+test("a count below the baseline fails as stale and says how to fix it", (t) => {
+  const box = sandbox(t, { "shadow-sm": 2 });
+  assert.equal(box.audit(`const a = "shadow-sm";`), false);
+  const text = console.log.mock.calls.map((c) => c.arguments[0]).join("\n");
+  assert.match(text, /stale.*--update-baseline/);
+});
+
+test("--update-baseline lowers and removes, never raises", (t) => {
+  const box = sandbox(t, { "shadow-sm": 2, "shadow-xs": 1 });
+  assert.equal(box.audit(`const a = "shadow-sm shadow-md";`, { update: true }), false);
+  assert.deepEqual(box.saved(), { "shadow-sm": 1 });
+});
+
+test("--force-baseline records what is there", (t) => {
+  const box = sandbox(t, { "shadow-sm": 1 });
+  assert.equal(box.audit(`const a = "shadow-md shadow-md";`, { force: true }), true);
+  assert.deepEqual(box.saved(), { "shadow-md": 2 });
+});
+
+test("an excluded file is neither stale nor dropped from the baseline", (t) => {
+  const box = sandbox(t, { "shadow-sm": 1 });
+  const excluded = (f) => f === box.file;
+  assert.equal(box.audit(`const a = "shadow-card";`, { excluded, update: true }), true);
+  assert.deepEqual(box.saved(), { "shadow-sm": 1 });
 });

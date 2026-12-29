@@ -87,11 +87,14 @@ function* walk(dir) {
   }
 }
 
-// Drift rule (class-rules-lib.mjs): fails above audit-baseline.json.
+// Drift rule (class-rules-lib.mjs): fails when it differs from audit-baseline.json.
 const drift = checkDrift(
   ["DIALOG-SCROLL"],
   [...walk(ROOT)].map((f) => relative(process.cwd(), f).replace(/\\/g, "/")),
-  { update: process.argv.includes("--update-baseline") }
+  {
+    update: process.argv.includes("--update-baseline"),
+    force: process.argv.includes("--force-baseline"),
+  }
 );
 
 const hits = [];

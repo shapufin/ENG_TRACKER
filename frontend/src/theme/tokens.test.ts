@@ -6,29 +6,38 @@ import { describe, expect, it } from "vitest";
 const css = readFileSync(resolve(process.cwd(), "src/theme/tokens.css"), "utf8");
 const indexCss = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 
-// Strip CSS comments before locating the blocks. A comment anywhere above the
-// dark block that happens to contain `.dark` (or a `}`) would otherwise move
-// `darkStart` and cascade misleading failures across every assertion below —
-// it is not enough to ask authors to avoid those characters in prose.
-const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+const cssNoComments = withoutComments(css);
 
-// Anchor on a line whose first non-space token is the `.dark` selector, so a
-// mention of `.dark` inside a comment or a string cannot be mistaken for it.
-const darkMatch = cssNoComments.match(/(?:^|[\r\n])[ \t]*\.dark[ \t]*\{/);
-if (!darkMatch || darkMatch.index === undefined) {
-  throw new Error("tokens.css is missing the .dark block");
+/** Index just past the `}` that closes the block opened right before `from`. */
+const blockEnd = (text: string, from: number) => {
+  let depth = 1;
+  let i = from;
+  for (; i < text.length && depth > 0; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}") depth--;
+  }
+  return i;
+};
+
+/** The declarations of every `selector { }` block outside `@media`, wherever it sits. */
+function blockOf(source: string, selector: string): string {
+  let text = withoutComments(source);
+  for (let at = text.indexOf("@media"); at !== -1; at = text.indexOf("@media")) {
+    text = text.slice(0, at) + text.slice(blockEnd(text, text.indexOf("{", at) + 1));
+  }
+  const escaped = selector.replace(/\./g, "\\.");
+  const opening = new RegExp(String.raw`(?:^|[{}\n])[ \t]*${escaped}[ \t]*\{`, "g");
+  const blocks = [...text.matchAll(opening)].map((m) => {
+    const from = m.index + m[0].length;
+    return text.slice(from, blockEnd(text, from) - 1);
+  });
+  if (blocks.length === 0) throw new Error(`missing the ${selector} block`);
+  return blocks.join("\n");
 }
-const darkStart = darkMatch.index + darkMatch[0].indexOf(".dark");
-const lightBlock = cssNoComments.slice(0, darkStart);
-// NOTE: darkBlock terminates at the FIRST `}` after `.dark`. Keep the `.dark`
-// token list flat — a nested rule truncates this slice and cascades misleading
-// failures across every assertion below.
-const darkBlock = cssNoComments.slice(
-  darkStart,
-  cssNoComments.indexOf("}", darkStart) === -1
-    ? cssNoComments.length
-    : cssNoComments.indexOf("}", darkStart)
-);
+
+const lightBlock = blockOf(css, ":root");
+const darkBlock = blockOf(css, ".dark");
 
 const hslToRgb = (h: number, s: number, l: number): number[] => {
   const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
@@ -47,6 +56,22 @@ const relative = (rgb: number[]) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+describe("theme block reader", () => {
+  it("finds a block by its selector, whatever the order", () => {
+    const sheet = `
+      @layer base {
+        .dark { --a: dark; }
+        :root { --a: light; }
+        @media (pointer: coarse) {
+          :root { --a: touch; }
+        }
+      }`;
+    expect(blockOf(sheet, ":root").trim()).toBe("--a: light;");
+    expect(blockOf(sheet, ".dark").trim()).toBe("--a: dark;");
+    expect(() => blockOf(sheet, ".missing")).toThrow(".missing");
+  });
+});
 
 /**
  * Pins the Obsidian-Slate token remap (plan-obsidian-slate-theme-refactor-

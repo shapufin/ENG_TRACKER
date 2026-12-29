@@ -20,9 +20,11 @@ const files = execSync("git ls-files -co --exclude-standard -- src", { encoding:
   .filter((f) => !/\.(test|spec)\./.test(f))
   .filter((f) => !isExcluded(f, excludes));
 
-// Drift rule (class-rules-lib.mjs): fails above audit-baseline.json, with or without --strict.
+// Drift rule (class-rules-lib.mjs): fails when it differs from audit-baseline.json, with or without --strict.
 const drift = checkDrift(["RAW-LABEL"], files, {
   update: process.argv.includes("--update-baseline"),
+  force: process.argv.includes("--force-baseline"),
+  excluded: (f) => isExcluded(f, excludes),
 });
 
 const byRule = {};

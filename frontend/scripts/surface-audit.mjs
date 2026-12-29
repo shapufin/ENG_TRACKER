@@ -22,10 +22,12 @@ const files = execSync("git ls-files -co --exclude-standard -- src", { encoding:
   .filter((f) => !/\.(test|spec)\./.test(f))
   .filter((f) => !isExcluded(f, excludes));
 
-// Drift rules (class-rules-lib.mjs): warn for what audit-baseline.json lists, fail above it, with or
-// without --strict. `--update-baseline` rewrites the baseline.
+// Drift rules (class-rules-lib.mjs): warn for what audit-baseline.json lists, fail on any difference, with
+// or without --strict. `--update-baseline` lowers the baseline, `--force-baseline` rewrites it.
 const drift = checkDrift(["EDGE-ALPHA", "CARD-SHELL", "RAW-SHADOW"], files, {
   update: process.argv.includes("--update-baseline"),
+  force: process.argv.includes("--force-baseline"),
+  excluded: (f) => isExcluded(f, excludes),
 });
 
 const byRule = {};
