@@ -59,6 +59,9 @@ class MeetingTemplateText(models.Model):
 
 # Held: somebody was given the report, by a share or by the deadline.
 MEETING_HELD = models.Q(shared_at__isnull=False) | models.Q(finalised_at__isnull=False)
+# Counts as held in the figures. A record typed in the old form is one by itself; a template
+# meeting only once its report reached somebody.
+MEETING_COUNTS = models.Q(template_version=0) | MEETING_HELD
 # What the Project Manager and HBPR may read. A squad report released by time is theirs only
 # from its deadline, whatever the squad was given before.
 PARTNER_SHARED = (

@@ -18,7 +18,7 @@ from apps.users.services.approval_periods import is_year_closed
 from core.utils.cadence import next_due_slot, raw_next_due, schedule_errors
 from core.utils.timezone_local import business_today
 
-from .models import Meeting, OneOnOnePlan, OneOnOneSkip
+from .models import MEETING_COUNTS, Meeting, OneOnOnePlan, OneOnOneSkip
 from .scope import scoreable_member_ids
 
 # How far ahead blocked dates (holidays, leave) are looked up for one slot.
@@ -96,7 +96,7 @@ def next_slots(plans, *, today=None) -> dict:
     leader_ids = {p.leader_id for p in plans}
     last = {}
     for leader_id, employee_id, latest in Meeting.objects.filter(
-        organizer_id__in=leader_ids, counterparty_id__in=employee_ids, meeting_type='one_on_one',
+        MEETING_COUNTS, organizer_id__in=leader_ids, counterparty_id__in=employee_ids, meeting_type='one_on_one',
     ).values_list('organizer_id', 'counterparty_id').annotate(d=Max('occurred_on')):
         last[(leader_id, employee_id)] = latest
     for leader_id, employee_id, latest in OneOnOneSkip.objects.filter(

@@ -15,6 +15,7 @@ from apps.users.models.hbpr import CADENCE_CHOICES, NTH_WEEK_CHOICES
 from apps.users.services.hbpr_scope import get_hbpr_scope, is_hbpr
 from core.mixins.permissions import PluginPermissionMixin, is_hbpr_only
 
+from ..meeting_release import release_due
 from ..excel_export import build_workbook_bytes
 from core.utils import export_sections
 from ..report_kpis import year_summary
@@ -113,6 +114,11 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
         'one_on_one_plans_clear': 'view',
         'one_on_one_skip': 'view',
     }
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if self.action in ('scorecard', 'trend', 'export'):
+            release_due()  # the figures must not wait for the hourly job
 
     def _resolve_leader(self, request):
         """A TL always sees their own scorecard. Staff/superuser may pass

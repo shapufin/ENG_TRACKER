@@ -31,6 +31,7 @@ from .names import display_name
 from .one_on_one import cadence_label
 from .scope import scoreable_member_ids
 from .models import (
+    MEETING_COUNTS,
     MeetingPlan,
     Absence,
     EPRCycle,
@@ -155,7 +156,7 @@ class TrendWindow:
             owned_by_leader_q(leader.id), submitted_at__gte=_starts(first_month), submitted_at__lt=_starts(end),
         ))
         self.meetings = list(Meeting.objects.filter(
-            organizer=leader, occurred_on__gte=first_month, occurred_on__lt=end,
+            MEETING_COUNTS, organizer=leader, occurred_on__gte=first_month, occurred_on__lt=end,
         ).prefetch_related('attendees'))
         # Approved whole-day leave and global holidays, for "away all month" (ruling R7).
         self.leave_ranges = _approved_leave_ranges(team_member_ids, first_month, end)
@@ -174,7 +175,7 @@ class TrendWindow:
         # No lower bound: the single-month path has none either, so a 1-on-1 held
         # before the start date counts the same in /trend and /scorecard.
         self.onboarding_meetings = list(Meeting.objects.filter(
-            meeting_type='one_on_one',
+            MEETING_COUNTS, meeting_type='one_on_one',
             onboarding_discussed=True,
             counterparty_id__in=team_member_ids,
             occurred_on__lt=end,
@@ -305,7 +306,7 @@ def meeting_compliance_metrics(leader, team_member_ids, month: date, window: Tre
         }
         def _month_meetings(meeting_type):
             return Meeting.objects.filter(
-                organizer=leader, meeting_type=meeting_type,
+                MEETING_COUNTS, organizer=leader, meeting_type=meeting_type,
                 occurred_on__gte=month_start, occurred_on__lt=month_end,
             )
 
@@ -328,9 +329,10 @@ def meeting_compliance_metrics(leader, team_member_ids, month: date, window: Tre
 
     def _minutes_in_time(meeting):
         if meeting.template_version:
-            return bool(
-                meeting.first_shared_at and meeting.minutes_due_at
-                and meeting.first_shared_at <= meeting.minutes_due_at)
+            # A filled report released at its deadline was written in time too.
+            return bool(meeting.minutes_due_at and any(
+                when and when <= meeting.minutes_due_at
+                for when in (meeting.first_shared_at, meeting.finalised_at)))
         return bool(
             meeting.notes_published_at
             and (meeting.notes_published_at - meeting.created_at) <= timedelta(hours=24))
@@ -932,6 +934,7 @@ def onboarding_metrics(leader, month: date, window: TrendWindow | None = None,
                 done_user_ids.add(m.counterparty_id)
     else:
         meetings = Meeting.objects.filter(
+            MEETING_COUNTS,
             meeting_type='one_on_one',
             onboarding_discussed=True,
             counterparty_id__in=due_map.keys(),
@@ -969,6 +972,7 @@ def onboarding_joiners(leader, month: date, member_ids=None) -> list[dict]:
 
     meetings = list(
         Meeting.objects.filter(
+            MEETING_COUNTS,
             meeting_type='one_on_one',
             onboarding_discussed=True,
             counterparty_id__in=due_map.keys(),
@@ -1038,7 +1042,7 @@ def build_scorecard(
             ).order_by('delivered_on').values_list('delivered_on', flat=True)),
             'promotion': promotion_ratio(team_member_ids, month.year, user),
             'tl_sync_dates': list(Meeting.objects.filter(
-                organizer=user, meeting_type='tl_sync',
+                MEETING_COUNTS, organizer=user, meeting_type='tl_sync',
                 occurred_on__gte=date(month.year, 1, 1), occurred_on__lt=date(month.year + 1, 1, 1),
             ).order_by('occurred_on').values_list('occurred_on', flat=True)),
         }

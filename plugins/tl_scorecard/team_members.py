@@ -22,7 +22,7 @@ from apps.leave_management.models import LeaveBalance, LeaveRequest
 
 from .names import display_name
 from .one_on_one import plan_payloads as plan_payloads_for
-from .models import Absence, EPRCycle, EPRGoal, IdleFlag, Meeting, PIPRecord, PromotionFlag
+from .models import MEETING_COUNTS, Absence, EPRCycle, EPRGoal, IdleFlag, Meeting, PIPRecord, PromotionFlag
 from .scope import scoreable_member_ids
 
 ZERO = Decimal('0.0')
@@ -171,7 +171,7 @@ def team_member_summaries(leader, today: date, include_meetings: bool) -> list[d
     if include_meetings:
         annotations['last_one_on_one'] = Subquery(
             Meeting.objects.filter(
-                organizer=leader, meeting_type='one_on_one', counterparty=OuterRef('pk'),
+                MEETING_COUNTS, organizer=leader, meeting_type='one_on_one', counterparty=OuterRef('pk'),
             ).order_by().values('counterparty').annotate(last=Max('occurred_on')).values('last')[:1]
         )
 

@@ -73,7 +73,7 @@ def _overview(user) -> dict:
     return {
         'totals': {
             'meetings': len(meetings),
-            'shared': sum(1 for meeting in meetings if meeting.shared_at),
+            'shared': sum(1 for meeting in meetings if meeting.shared_at or meeting.finalised_at),
             'open_actions': len(items),
             'escalations': sum(1 for item in items if item[4]),
         },
