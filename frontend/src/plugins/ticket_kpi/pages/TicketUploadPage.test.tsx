@@ -51,7 +51,13 @@ vi.mock("../components/UploadPreviewPanel", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const auth = vi.hoisted(() => ({
-  user: { id: 1, client_ids: [3] as number[], is_staff: false, is_superuser: false },
+  user: {
+    id: 1,
+    client_ids: [3] as number[],
+    roles: [] as string[],
+    is_staff: false,
+    is_superuser: false,
+  },
 }));
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: auth.user }),
@@ -70,11 +76,11 @@ describe("TicketUploadPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
-    auth.user = { id: 1, client_ids: [3], is_staff: false, is_superuser: false };
+    auth.user = { id: 1, client_ids: [3], roles: [], is_staff: false, is_superuser: false };
   });
 
   it("shows an empty state instead of the form when the user has no client", async () => {
-    auth.user = { id: 1, client_ids: [], is_staff: false, is_superuser: false };
+    auth.user = { id: 1, client_ids: [], roles: [], is_staff: false, is_superuser: false };
     vi.mocked(ticketKPIService.getProfiles).mockResolvedValue([] as any);
     vi.mocked(overtimeService.getActiveClients).mockResolvedValue([{ id: 3, name: "C" }] as any);
 
@@ -104,7 +110,13 @@ describe("TicketUploadPage", () => {
           clients: memberClients,
         },
       ] as any);
-      auth.user = { id: 1, client_ids: [3, 4], is_staff: false, is_superuser: false };
+      auth.user = {
+        id: 1,
+        client_ids: [3, 4],
+        roles: ["albanian_tl"],
+        is_staff: false,
+        is_superuser: false,
+      };
     };
 
     it("names the member and sends target_user_id with the preview", async () => {
@@ -153,8 +165,32 @@ describe("TicketUploadPage", () => {
     });
   });
 
+  it.each([
+    ["an employee", []],
+    ["HR only", ["hr"]],
+  ])("refuses ?for= another user for %s instead of waiting for a squad", (_label, roles) => {
+    auth.user = { id: 1, client_ids: [3], roles, is_staff: false, is_superuser: false };
+    vi.mocked(ticketKPIService.getProfiles).mockResolvedValue([] as any);
+    vi.mocked(overtimeService.getActiveClients).mockResolvedValue([{ id: 3, name: "C" }] as any);
+
+    render(<TicketUploadPage />, { wrapper: wrapperAt("/ticket-kpi/upload?for=9") });
+
+    expect(screen.getByText("You cannot import for this member")).toBeTruthy();
+    expect(screen.queryByText("Set File")).toBeNull();
+    expect(userService.getMyTeamMembers).not.toHaveBeenCalled();
+  });
+
+  it("treats ?for= with the importer's own id as a normal import", () => {
+    vi.mocked(ticketKPIService.getProfiles).mockResolvedValue([] as any);
+    vi.mocked(overtimeService.getActiveClients).mockResolvedValue([{ id: 3, name: "C" }] as any);
+
+    render(<TicketUploadPage />, { wrapper: wrapperAt("/ticket-kpi/upload?for=1") });
+
+    expect(screen.getByText("Set File")).toBeTruthy();
+  });
+
   it("lets an admin without assigned clients import", async () => {
-    auth.user = { id: 1, client_ids: [], is_staff: true, is_superuser: false };
+    auth.user = { id: 1, client_ids: [], roles: [], is_staff: true, is_superuser: false };
     vi.mocked(ticketKPIService.getProfiles).mockResolvedValue([] as any);
     vi.mocked(overtimeService.getActiveClients).mockResolvedValue([{ id: 3, name: "C" }] as any);
 

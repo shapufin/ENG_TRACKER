@@ -165,6 +165,7 @@ const QUICK_REJECTION_REASONS = [
 
 // fallow-ignore-next-line complexity
 const TeamManagementPage: React.FC = () => {
+  const { canManageTeam } = usePermissions();
   const {
     overtimeLogs,
     standbyLogs,
@@ -180,9 +181,8 @@ const TeamManagementPage: React.FC = () => {
     sbRejectMutation,
     leaveApproveMutation,
     leaveRejectMutation,
-  } = useTeamManagement();
+  } = useTeamManagement(canManageTeam);
 
-  const { canManageTeam } = usePermissions();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"overtime" | "standby" | "leave">("overtime");
   const [filterStatus, setFilterStatus] = useState<"all" | "pending" | "approved" | "rejected">(

@@ -30,7 +30,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.dashboard.models.calendar import CalendarWorkspace
-from apps.leave_management.models import LeaveRequest
+from apps.leave_management.models import LeaveRequest, count_leave_days, count_request_days
 from apps.overtime.models import Client, OvertimeLog
 from apps.permissions.services.role_service import assign_role
 from apps.standby.models import StandbyLog
@@ -78,6 +78,14 @@ def _weekdays_back(count, start):
     return days
 
 
+def _is_disposable(name):
+    """Django's in-memory test database, or the repository's own e2e file. The final part of
+    the expected path is not resolved, so an e2e file that is a link elsewhere is refused."""
+    if connection.is_in_memory_db():
+        return True
+    return Path(name).resolve() == Path(settings.BASE_DIR).resolve() / "db.e2e.sqlite3"
+
+
 def _ensure(model, lookup, defaults):
     """Create unless a row matches. Not ``get_or_create``: the e2e database keeps rows that
     earlier spec runs made, so a lookup on non-unique fields can match several."""
@@ -88,15 +96,14 @@ class Command(BaseCommand):
     help = "Add rich made-up UI data to the e2e database (screenshots only)."
 
     def handle(self, *args, **options):
-        name = str(connection.settings_dict["NAME"])
         if (
             settings.SETTINGS_MODULE != "config.settings_e2e"
             or connection.vendor != "sqlite"
-            or Path(name).name == "db.sqlite3"
+            or not _is_disposable(str(connection.settings_dict["NAME"]))
         ):
             raise CommandError("seed_ui_demo_data only runs with the e2e settings and database.")
-        call_command("seed_e2e_data", verbosity=0)
         with transaction.atomic():
+            call_command("seed_e2e_data", verbosity=0)
             self._seed()
         self.stdout.write(self.style.SUCCESS("UI demo data ready."))
 
@@ -229,9 +236,14 @@ class Command(BaseCommand):
             status = statuses[number % 4]
             reason = _text(number, "leave")
             if not LeaveRequest.objects.filter(user=user, reason=reason).exists():
+                request_type = "sick" if number % 5 == 0 else "vacation"
+                end = week + timedelta(days=1)
+                while not count_leave_days(week, end):  # holidays can swallow the whole range
+                    end += timedelta(days=1)
                 LeaveRequest.objects.create(
-                    user=user, reason=reason, start_date=week, end_date=week + timedelta(days=1),
-                    request_type="sick" if number % 5 == 0 else "vacation", days_counted=2,
+                    user=user, reason=reason, start_date=week, end_date=end,
+                    request_type=request_type,
+                    days_counted=count_request_days(request_type, week, end),
                     status=status, submitted_at=timezone.now(), **decision(status))
 
     # -- the rest -----------------------------------------------------------------------------
@@ -275,12 +287,12 @@ class Command(BaseCommand):
             month = (month - timedelta(days=1)).replace(day=1)
         for user in users:
             for month in months:
-                batch, created = TicketImportBatch.objects.get_or_create(
-                    user=user, month=month,
-                    defaults={"uploaded_by": user, "raw_file": "ticket_imports/demo.csv",
-                              "record_count": 10})
-                if not created:
+                if TicketImportBatch.objects.filter(
+                        user=user, month=month, is_overridden=False).exists():
                     continue
+                batch = TicketImportBatch.objects.create(
+                    user=user, month=month, uploaded_by=user,
+                    raw_file="ticket_imports/demo.csv", record_count=10)
                 batch.clients.set(clients[:2])
                 opened = timezone.now().replace(year=month.year, month=month.month, day=1)
                 NormalizedTicket.objects.bulk_create([
@@ -340,10 +352,12 @@ class Command(BaseCommand):
             meeting_live.start(lead, meeting_type="team_meeting")
 
     def _payroll(self, people, today):
-        from plugins.payroll.models import WageAssignment
+        from plugins.payroll.models import PayrollRuleSet, WageAssignment
         from plugins.payroll.services.payroll_service import create_automatic_draft_run
 
-        call_command("seed_payroll_rules", verbosity=0)
+        # The command rebuilds the rule set's rows, so only a database without it gets one.
+        if not PayrollRuleSet.objects.filter(code="AL_2026_BOSHTI_REFERENCE").exists():
+            call_command("seed_payroll_rules", verbosity=0)
         call_command("seed_payroll_calendar", verbosity=0)
         for number, user in enumerate(people):
             WageAssignment.objects.get_or_create(

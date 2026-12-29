@@ -12,6 +12,7 @@ import { UploadPreviewPanel } from "../components/UploadPreviewPanel";
 import { ticketKPIService } from "../services/ticketKPIService";
 import { useActiveClients } from "@/hooks/useActiveClients";
 import { useAuth } from "@/context/AuthContext";
+import { computePermissions } from "@/context/computePermissions";
 import { toast } from "sonner";
 import type { ImportBatchResponse, UploadPreview } from "../types/ticketKPI";
 import type { Client } from "@/types";
@@ -24,7 +25,12 @@ export const TicketUploadPage: React.FC = () => {
   // `?for=<userId>`: a leader (or admin) importing a member's tickets. The
   // backend decides who may; this only changes whose clients are offered.
   const [searchParams] = useSearchParams();
-  const forUserId = Number(searchParams.get("for")) || undefined;
+  const requested = Number(searchParams.get("for")) || undefined;
+  const onBehalfOf = requested === user?.id ? undefined : requested;
+  const isAdmin = Boolean(user?.is_staff || user?.is_superuser);
+  // Nobody else has a squad to look the member up in, so the page would never finish loading.
+  const refused = Boolean(onBehalfOf) && !isAdmin && !computePermissions(user).isTeamLeader;
+  const forUserId = refused ? undefined : onBehalfOf;
   const [month, setMonth] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -53,7 +59,6 @@ export const TicketUploadPage: React.FC = () => {
   // any client.
   // A non-admin needs at least one assigned client to import (owner ruling
   // 2026-11-18); "no clients" no longer means "every client".
-  const isAdmin = Boolean(user?.is_staff || user?.is_superuser);
 
   const {
     name: memberName,
@@ -297,7 +302,14 @@ export const TicketUploadPage: React.FC = () => {
       }
     >
       <div className="mx-auto max-w-4xl space-y-6">
-        {hasNoClient && (
+        {refused && (
+          <EmptyState
+            icon={Ticket}
+            title="You cannot import for this member"
+            description="Only their Line Manager, Manager or an administrator can import tickets for them."
+          />
+        )}
+        {!refused && hasNoClient && (
           <EmptyState
             icon={Ticket}
             title="No client assigned yet"
@@ -308,7 +320,7 @@ export const TicketUploadPage: React.FC = () => {
             }
           />
         )}
-        {!hasNoClient && (
+        {!refused && !hasNoClient && (
           <>
             {forUserId && (
               <div className="border-tone-info-border bg-tone-info-surface text-tone-info-text rounded-lg border px-3 py-2 text-sm">

@@ -205,6 +205,60 @@ describe("DialogBody keyboard and scrollbar", () => {
     expect(screen.getByRole("button", { name: "Dismiss" })).toHaveFocus();
   });
 
+  const tabFromBody = (controls: React.ReactNode, after: React.ReactNode, shiftKey: boolean) => {
+    renderDialog(
+      <DialogContent hideClose>
+        <DialogTitle>Read only</DialogTitle>
+        {controls}
+        <DialogBody data-testid="body">Text only</DialogBody>
+        {after}
+      </DialogContent>
+    );
+    screen.getByTestId("body").focus();
+    return fireEvent.keyDown(screen.getByTestId("body"), { key: "Tab", shiftKey });
+  };
+  const unreachable = (
+    <>
+      <button type="button" hidden>
+        Hidden
+      </button>
+      <div style={{ display: "none" }}>
+        <button type="button">Not displayed</button>
+      </div>
+      <button type="button" style={{ visibility: "hidden" }}>
+        Invisible
+      </button>
+      <button type="button" tabIndex={-1}>
+        Untabbable
+      </button>
+      <button type="button" disabled>
+        Disabled
+      </button>
+    </>
+  );
+
+  it("wraps Shift+Tab to the last control when nothing before the body can take focus", () => {
+    tabFromBody(
+      unreachable,
+      <>
+        <button type="button">First</button>
+        <button type="button">Last</button>
+        {unreachable}
+      </>,
+      true
+    );
+    expect(screen.getByRole("button", { name: "Last" })).toHaveFocus();
+  });
+
+  it("ignores controls after the body that cannot take focus", () => {
+    tabFromBody(<button type="button">Dismiss</button>, unreachable, false);
+    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveFocus();
+  });
+
+  it("leaves Shift+Tab to the browser when a control precedes the body", () => {
+    expect(tabFromBody(<button type="button">Before</button>, null, true)).toBe(true);
+  });
+
   it("leaves Tab to the browser when a control follows the body", () => {
     openBody();
     screen.getByTestId("body").focus();
