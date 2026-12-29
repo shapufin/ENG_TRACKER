@@ -172,6 +172,15 @@ beforeEach(() => {
       template_version: 1,
     },
     {
+      id: 23,
+      meeting_type: "team_meeting",
+      organizer: 1,
+      occurred_on: "2026-12-01",
+      shared_at: null,
+      finalised_at: "2026-12-02T11:00:00Z",
+      template_version: 1,
+    },
+    {
       id: 22,
       meeting_type: "one_on_one",
       organizer: 1,
@@ -263,6 +272,14 @@ describe("SquadMeetingTab", () => {
     expect(draft).toHaveTextContent("Minutes not shared yet");
     fireEvent.click(draft);
     await waitFor(() => expect(where()).toBe("/tl-scorecard/meetings/21"));
+  });
+
+  it("does not list a report released at its deadline as a draft", async () => {
+    show();
+    await screen.findByRole("button", { name: "Open squad meeting of 15/12/2026" });
+    expect(
+      screen.queryByRole("button", { name: "Open squad meeting of 01/12/2026" })
+    ).not.toBeInTheDocument();
   });
 
   it("starts a squad meeting with all direct reports, without choosing a type", async () => {

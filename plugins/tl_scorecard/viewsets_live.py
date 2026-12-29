@@ -222,7 +222,7 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         is_squad = (definition_of(meeting.meeting_type).held_with == SQUAD
                     and not meeting_release.enrolled(meeting))
         reader = confirmed_reader(meeting, serializer.validated_data.get('expected_reader_id')) if is_squad else None
-        meeting_live.share(meeting, reader)
+        meeting_live.share(meeting, reader, meeting.written_at)
         return Response(LiveMeetingSerializer(meeting).data)
 
     @extend_schema(responses=SharedMinutesSerializer)

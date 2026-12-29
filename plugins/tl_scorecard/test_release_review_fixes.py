@@ -79,6 +79,22 @@ class DeadlineDuringAWriteTests(ReleaseBase):
         self.assertNotIn('OLD-WORD', released)
 
 
+    def test_a_share_accepted_before_the_deadline_is_not_refused_when_it_passes(self):
+        self._write('TEXT')
+        real = meeting_release.write_lock
+
+        def then_the_deadline_passes(user_id):
+            at = real(user_id)
+            Meeting.objects.filter(pk=self.meeting.pk).update(release_due_at=timezone.now())
+            return at
+
+        self.meeting.refresh_from_db()
+        body = {'revision': self.meeting.revision}
+        with patch.object(meeting_release, 'write_lock', then_the_deadline_passes):
+            answer = self._call(self.lm, 'post', f'{self.LIVE}{self.meeting.pk}/share/', body)
+        self.assertEqual(answer.status_code, 200, answer.data)
+
+
 class AuthorReleasedCopyTests(ReleaseBase):
     def _page(self):
         return self._call(self.lm, 'get', f'{self.LIVE}{self.meeting.pk}/').data

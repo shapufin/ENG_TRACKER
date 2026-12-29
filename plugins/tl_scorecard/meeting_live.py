@@ -346,11 +346,11 @@ def update(meeting, changes) -> None:
         'sections', 'pm_note', 'onboarding_discussed', 'frequency', 'revision', 'updated_at'])
 
 
-def share(meeting, project_manager=None) -> None:
+def share(meeting, project_manager=None, at=None) -> None:
     """Give the readers the minutes as they are now. No text comes from the client.
 
     ``project_manager`` is who reads squad minutes with the squad, when one is paired."""
-    frozen = meeting_release.locked(meeting)
+    frozen = meeting_release.locked(meeting, at)
     if frozen:
         # The released copy, never one built again from tasks and names that have moved on.
         minutes = meeting.release_minutes if meeting.finalised_at else None
@@ -372,7 +372,7 @@ def share(meeting, project_manager=None) -> None:
     meeting.save(update_fields=[
         'published_minutes', 'shared_summary', 'partner_summary', 'shared_at', 'first_shared_at', 'summary_open_to_participants',
         'updated_at'])
-    meeting_release.refresh(meeting)
+    meeting_release.refresh(meeting, at)
     if definition_of(meeting.meeting_type).held_with == SQUAD and not meeting_release.enrolled(meeting):
         give_squad_minutes(meeting, project_manager)
 
