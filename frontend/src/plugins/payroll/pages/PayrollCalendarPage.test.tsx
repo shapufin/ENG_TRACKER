@@ -274,6 +274,7 @@ describe("PayrollCalendarPage", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Add a holiday to the work calendar.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Date")).toBeInTheDocument();
+    expect(dialog.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
 
     // Fill in the date + name inputs.
     fireEvent.change(within(dialog).getByLabelText("Date"), {
@@ -335,6 +336,7 @@ describe("PayrollCalendarPage create year", () => {
       fireEvent.click(screen.getByRole("button", { name: "Create year" }));
       const dialog = await screen.findByRole("dialog");
       expect(within(dialog).getByLabelText("Year")).toHaveValue(2027);
+      expect(dialog.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
     } finally {
       vi.useRealTimers();
     }

@@ -48,6 +48,7 @@ describe("AddSkillDialog scroll contract", () => {
     expect(document.querySelectorAll(".flex-1.overflow-y-auto").length).toBeGreaterThan(0);
     expect(document.querySelectorAll(".shrink-0").length).toBeGreaterThan(0);
     const body = document.querySelector(".flex-1.overflow-y-auto") as HTMLElement;
-    expect(body.className).toContain("no-scrollbar");
+    expect(body.className).not.toContain("no-scrollbar");
+    expect(body).toHaveAttribute("tabindex", "-1");
   });
 });

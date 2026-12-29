@@ -1,5 +1,11 @@
 import React from "react";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogBody,
+} from "@/components/ui/dialog";
 import { AlertTriangle, X } from "lucide-react";
 import { ConflictCard } from "./ConflictCard";
 
@@ -66,7 +72,7 @@ export const ConflictsModal: React.FC<ConflictsModalProps> = ({
               </button>
             </div>
           </div>
-          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+          <DialogBody className="space-y-0 px-6 pt-0 pb-6">
             {conflicts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <div className="bg-tone-success-surface mb-4 flex h-16 w-16 items-center justify-center rounded-full">
@@ -84,7 +90,7 @@ export const ConflictsModal: React.FC<ConflictsModalProps> = ({
                 ))}
               </div>
             )}
-          </div>
+          </DialogBody>
         </div>
       </div>
     </DialogContent>

@@ -36,6 +36,9 @@ describe("RecordDetailModal scroll contract", () => {
     expect(dlg.className).toContain("max-w-2xl");
     expect(dlg.className).not.toContain("overflow-y-auto");
     expect(document.querySelectorAll(".flex-1.overflow-y-auto").length).toBeGreaterThan(0);
+    expect(document.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
+    // In a flex column an overflow-hidden card shrinks instead of letting the body scroll.
+    expect(document.querySelector(".flex-1.overflow-y-auto")?.className).toContain("*:shrink-0");
     expect(document.querySelectorAll(".shrink-0").length).toBeGreaterThan(0);
   });
 

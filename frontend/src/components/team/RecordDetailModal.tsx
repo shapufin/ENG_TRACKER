@@ -1,6 +1,12 @@
 import React from "react";
 import { leaveDaysLabel } from "@/components/leave/leaveDuration";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogBody,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import {
@@ -303,7 +309,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
           </div>
 
           {/* Content */}
-          <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+          <DialogBody className="flex flex-col gap-3 space-y-0 px-0 py-0 pr-1 *:shrink-0">
             {/* Dedicated Description / Reason Spotlight Card */}
             <div className="border-border/80 bg-muted/40 group hover:border-primary/30 hover:bg-accent/30 relative overflow-hidden rounded-xl border p-4 transition-colors duration-200">
               <div className="mb-2 flex items-center gap-2">
@@ -435,7 +441,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                 </div>
               </div>
             )}
-          </div>
+          </DialogBody>
         </div>
       </DialogContent>
     </Dialog>

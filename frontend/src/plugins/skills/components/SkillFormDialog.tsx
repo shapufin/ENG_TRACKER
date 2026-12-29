@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,7 +70,7 @@ export const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
               : "Add a new skill to the catalog. Assign it to a category so it appears in the team matrix."}
           </DialogDescription>
         </DialogHeader>
-        <div className="no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto">
+        <DialogBody className="space-y-5 px-0 py-0">
           <FormErrorBanner message={errorMessage} />
           <div className="space-y-1.5">
             <Label htmlFor="skill-name">Name</Label>
@@ -121,7 +122,7 @@ export const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
             </div>
             <Switch checked={isActive} onCheckedChange={setIsActive} aria-label="Skill active" />
           </div>
-        </div>
+        </DialogBody>
         <DialogFooter className="shrink-0 border-t pt-4">
           <Button variant="outline" onClick={onClose}>
             Cancel

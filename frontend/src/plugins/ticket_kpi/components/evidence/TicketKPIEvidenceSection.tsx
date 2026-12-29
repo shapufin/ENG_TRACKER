@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -127,7 +128,7 @@ export const TicketKPIEvidenceSection: React.FC<TicketKPIEvidenceSectionProps> =
               month.
             </DialogDescription>
           </DialogHeader>
-          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 py-1">
+          <DialogBody className="space-y-0 py-1">
             <EvidenceUploadForm
               month={month}
               availableClients={availableClients}
@@ -142,7 +143,7 @@ export const TicketKPIEvidenceSection: React.FC<TicketKPIEvidenceSectionProps> =
               onSubmit={handleCreate}
               isPending={createMutation.isPending}
             />
-          </div>
+          </DialogBody>
         </DialogContent>
       </Dialog>
 

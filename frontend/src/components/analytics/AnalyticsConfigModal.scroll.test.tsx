@@ -51,6 +51,7 @@ describe("AnalyticsConfigModal scroll contract", () => {
     expect(dlg.className).toContain("overflow-hidden");
     expect(dlg.className).not.toContain("overflow-y-auto");
     expect(document.querySelectorAll(".flex-1.overflow-y-auto").length).toBeGreaterThan(0);
+    expect(document.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
     expect(document.querySelectorAll(".shrink-0").length).toBeGreaterThan(0);
   });
 });

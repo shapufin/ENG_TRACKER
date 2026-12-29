@@ -69,6 +69,7 @@ describe("CRBulkCommandDrawer scroll contract", () => {
     renderDrawer();
     const body = document.querySelector(".flex-1.overflow-y-auto") as HTMLElement;
     expect(body).not.toBeNull();
+    expect(body).toHaveAttribute("tabindex", "-1");
     // TabsList must not scroll away with the content.
     const tablist = document.querySelector("[role='tablist']");
     expect(tablist).not.toBeNull();

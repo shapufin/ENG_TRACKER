@@ -6,6 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -117,10 +118,10 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1">
+        <DialogBody className="py-0">
           {loading ? (
             <div className="flex items-center justify-center py-8">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent" />
+              <div className="border-primary h-8 w-8 animate-spin rounded-full border-4 border-r-transparent" />
             </div>
           ) : (
             <div className="space-y-4 py-4">
@@ -172,7 +173,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
 
               <div className="space-y-3 border-t pt-4">
                 <div className="text-sm font-semibold">Insight Thresholds</div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   Tune the sensitivity of automated insights. Changes apply to new insight
                   generation.
                 </p>
@@ -271,7 +272,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
               </div>
             </div>
           )}
-        </div>
+        </DialogBody>
 
         <DialogFooter className="shrink-0 border-t pt-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>

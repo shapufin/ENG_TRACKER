@@ -29,6 +29,7 @@ describe("RateSkillDialog", () => {
     expect(screen.getByRole("button", { name: "L5 Mastery" })).toBeInTheDocument();
     expect(screen.getByText(/Currently rated/i)).toBeInTheDocument();
     expect(screen.getByText(/L3 — Proficient/i)).toBeInTheDocument();
+    expect(document.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
   });
 
   it("marks the current level as pressed", () => {

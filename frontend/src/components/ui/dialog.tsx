@@ -59,7 +59,7 @@ export type DialogSize = NonNullable<VariantProps<typeof dialogSizeVariants>["si
  * differ, so the two never share an animation class.
  */
 const SHARED_MOTION =
-  "no-scrollbar data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200";
+  "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200";
 const CENTER_FRAME =
   "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] fixed top-[50%] left-[50%] z-50 translate-x-[-50%] translate-y-[-50%] max-h-[calc(100dvh-var(--safe-area-top)-var(--safe-area-bottom)-1rem)] w-[calc(100%-1rem)] sm:max-h-[90vh] sm:w-full rounded-xl border shadow-xl";
 const RIGHT_FRAME =
@@ -162,11 +162,42 @@ DialogHeader.displayName = "DialogHeader";
 /**
  * The scrollable middle region. Keeps header and footer pinned. Use exactly
  * one per dialog — nesting a second scroller creates a double-scrollbar.
+ *
+ * `tabIndex={-1}`: a click on its text focuses it, so keys scroll it. Not 0,
+ * which would take the initial focus from a form's first field.
  */
-const DialogBody = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+const TABBABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Radix only loops Tab at the dialog's first and last control. A focused body
+ * with nothing after it would leave the dialog and be pulled straight back.
+ */
+const wrapTabFromBody = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  const body = event.currentTarget;
+  if (event.key !== "Tab" || event.shiftKey || event.target !== body) return;
+  const controls = Array.from(
+    body
+      .closest('[role="dialog"], [role="alertdialog"]')
+      ?.querySelectorAll<HTMLElement>(TABBABLE) ?? []
+  );
+  const hasNext = controls.some(
+    (control) => body.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING
+  );
+  if (hasNext || !controls[0]) return;
+  event.preventDefault();
+  controls[0].focus();
+};
+
+const DialogBody = ({ className, onKeyDown, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
+    tabIndex={-1}
+    onKeyDown={(event) => {
+      onKeyDown?.(event);
+      wrapTabFromBody(event);
+    }}
     className={cn(
-      "no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-1 py-4",
+      "min-h-0 flex-1 [scrollbar-gutter:stable] space-y-4 overflow-y-auto overscroll-contain px-1 py-4 focus:outline-hidden",
       className
     )}
     {...props}
@@ -177,7 +208,7 @@ DialogBody.displayName = "DialogBody";
 const DialogFooter = ({ className, bordered = true, ...props }: DialogSlotProps) => (
   <div
     className={cn(
-      "flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:space-x-3 [&>button]:min-h-11",
+      "flex shrink-0 flex-row flex-wrap justify-end gap-2 sm:space-x-3 [&>button]:min-h-11 [&>button]:flex-1 sm:[&>button]:flex-none",
       bordered && "border-t pt-4",
       className
     )}

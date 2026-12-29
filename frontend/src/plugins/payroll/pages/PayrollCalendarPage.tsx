@@ -29,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ModalSection } from "@/components/ui/ModalSection";
@@ -583,7 +584,7 @@ export const PayrollCalendarPage: React.FC = () => {
               marks them as days off.
             </DialogDescription>
           </DialogHeader>
-          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 py-1">
+          <DialogBody className="space-y-0 py-1">
             <Label htmlFor="new-calendar-year">Year</Label>
             <Input
               id="new-calendar-year"
@@ -594,7 +595,7 @@ export const PayrollCalendarPage: React.FC = () => {
               value={newYear}
               onChange={(e) => setNewYear(e.target.value)}
             />
-          </div>
+          </DialogBody>
           <DialogFooter className="shrink-0 border-t pt-4">
             <Button
               variant="outline"
@@ -620,7 +621,7 @@ export const PayrollCalendarPage: React.FC = () => {
             <DialogTitle>Add Holiday</DialogTitle>
             <DialogDescription>Add a holiday to the work calendar.</DialogDescription>
           </DialogHeader>
-          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 py-1">
+          <DialogBody className="space-y-0 py-1">
             <ModalSection columns={2}>
               <div>
                 <Label htmlFor="new-holiday-date">Date</Label>
@@ -641,7 +642,7 @@ export const PayrollCalendarPage: React.FC = () => {
                 />
               </div>
             </ModalSection>
-          </div>
+          </DialogBody>
           <DialogFooter className="shrink-0 border-t pt-4">
             <Button
               variant="outline"
@@ -675,7 +676,7 @@ export const PayrollCalendarPage: React.FC = () => {
             <DialogTitle>Edit Holiday</DialogTitle>
             <DialogDescription>Update the holiday name.</DialogDescription>
           </DialogHeader>
-          <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-1">
+          <DialogBody className="py-1">
             {editHoliday && (
               <p className="text-muted-foreground text-sm">Date: {editHoliday.date}</p>
             )}
@@ -687,7 +688,7 @@ export const PayrollCalendarPage: React.FC = () => {
                 onChange={(e) => setEditHolidayName(e.target.value)}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter className="shrink-0 border-t pt-4">
             <Button
               variant="outline"

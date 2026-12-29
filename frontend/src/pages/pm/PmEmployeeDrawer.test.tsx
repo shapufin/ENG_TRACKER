@@ -556,4 +556,22 @@ describe("PmEmployeeDrawer", () => {
     const upcoming = await screen.findByRole("region", { name: "Upcoming leave" });
     await waitFor(() => expect(upcoming).toHaveTextContent(/29/));
   });
+
+  it("starts a newly selected tab at the top", async () => {
+    vi.mocked(userSkillService.list).mockResolvedValue({ count: 0, results: [] } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PmEmployeeDrawer member={member} today="2026-12-20" />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Employee A" }));
+    const body = () => screen.getByRole("tabpanel").parentElement!;
+    body().scrollTop = 700;
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Skills" }), { button: 0 });
+    await waitFor(() => expect(screen.getByRole("tabpanel").id).toContain("skills"));
+    expect(body().scrollTop).toBe(0);
+  });
 });

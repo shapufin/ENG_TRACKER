@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -114,7 +115,7 @@ export const BulkSkillAddDialog: React.FC<BulkSkillAddDialogProps> = ({
             {validationError ?? errorMessage}
           </p>
         )}
-        <div className="no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto px-1 py-1">
+        <DialogBody className="space-y-2 py-1">
           <div className="text-muted-foreground hidden grid-cols-[minmax(0,1fr)_44px] gap-2 px-1 text-xs font-medium sm:grid">
             <span>Name</span>
             <span />
@@ -159,7 +160,7 @@ export const BulkSkillAddDialog: React.FC<BulkSkillAddDialogProps> = ({
               </Button>
             </div>
           ))}
-        </div>
+        </DialogBody>
         <Button
           type="button"
           variant="outline"

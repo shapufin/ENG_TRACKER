@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -244,7 +245,7 @@ export const PayrollRunsPage: React.FC = () => {
             <DialogTitle>New Payroll Run</DialogTitle>
             <DialogDescription>Start a new payroll run for a processing period.</DialogDescription>
           </DialogHeader>
-          <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-4">
+          <DialogBody>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
                 <Label htmlFor="year">Year</Label>
@@ -267,7 +268,7 @@ export const PayrollRunsPage: React.FC = () => {
                 />
               </div>
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter className="shrink-0 border-t pt-4">
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel

@@ -108,7 +108,11 @@ export const MfaPromptModal: React.FC = () => {
           </p>
         </DialogBody>
         <DialogFooter
-          className={passkeys ? "sm:flex-col sm:space-x-0 [&>button]:w-full" : undefined}
+          className={
+            passkeys
+              ? "flex-col-reverse sm:flex-col sm:space-x-0 [&>button]:w-full [&>button]:flex-none"
+              : undefined
+          }
         >
           <Button variant="ghost" onClick={snooze}>
             Remind me later

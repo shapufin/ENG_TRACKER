@@ -59,5 +59,6 @@ describe("TicketKPIEvidenceSection upload dialog scroll contract", () => {
     expect(dlg!.className).toMatch(/max-h-/);
     expect(dlg!.className).not.toContain("overflow-y-auto");
     expect(document.querySelectorAll(".flex-1.overflow-y-auto").length).toBeGreaterThan(0);
+    expect(document.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
   });
 });
