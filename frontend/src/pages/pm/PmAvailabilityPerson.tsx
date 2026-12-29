@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { monthOfLeave } from "@/lib/pmLeaveUtils";
 import type { PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
 import { PmEmployeeDrawer } from "./PmEmployeeDrawer";
-import type { AbsentPerson } from "./pmAvailability";
 
 const LM_LINK = "text-sm text-foreground hover:text-primary font-medium hover:underline";
 
@@ -39,18 +38,5 @@ export function PmLeaveRowPerson({
       initialTab="leave"
       initialLeaveMonth={monthOfLeave(row, from)}
     />
-  );
-}
-
-export function PmAbsentPerson({ person, today }: { person: AbsentPerson; today: string }) {
-  if (person.member) return <PmEmployeeDrawer member={person.member} today={today} />;
-  return (
-    <Link
-      to={`/pm/line-managers/${person.id}`}
-      state={{ from: "availability" }}
-      className={LM_LINK}
-    >
-      {person.name}
-    </Link>
   );
 }

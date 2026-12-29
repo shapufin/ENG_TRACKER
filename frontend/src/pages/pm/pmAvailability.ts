@@ -1,9 +1,5 @@
 import { AVAILABILITY_MAX_WINDOW_DAYS, diffIsoDays } from "@/lib/pmLeaveUtils";
-import type {
-  PmLineManagerSummary,
-  PmTeamMember,
-  PmWorkspaceLeaveRow,
-} from "@/services/pmWorkspaceService";
+import type { PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
 
 export type StatusFilter = "all" | "approved" | "pending";
 
@@ -12,23 +8,6 @@ export interface LeaveFilters {
   client: string | null;
   status: StatusFilter;
   search: string;
-}
-
-/** Only for `PmAvailabilityGroup.tsx`, which no page uses since the list of 2026-12-28. */
-export interface AbsentPerson {
-  id: number;
-  name: string;
-  member?: PmTeamMember;
-}
-export interface AvailabilityGroup {
-  key: string;
-  name: string;
-  lm?: PmLineManagerSummary;
-  rows: PmWorkspaceLeaveRow[];
-  total: number | null;
-  onLeave: number;
-  peak: { count: number; day: string } | null;
-  absent: AbsentPerson[];
 }
 
 const UNASSIGNED = "Unassigned";
