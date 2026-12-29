@@ -22,6 +22,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { extractApiErrorMessage } from "@/lib/apiFormError";
+import { downloadBlobResponse, exportErrorMessage } from "@/lib/download";
 import { TeamReadinessPanel } from "../components/TeamReadinessPanel";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePermissions } from "@/context/PermissionContext";
@@ -175,15 +176,10 @@ export const SkillsTeamPage: React.FC = () => {
       },
       {
         onSuccess: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = filename;
-          a.click();
-          URL.revokeObjectURL(url);
+          downloadBlobResponse(blob, filename);
           toast.success("Export downloaded");
         },
-        onError: () => toast.error("Export failed"),
+        onError: (error) => toast.error(exportErrorMessage(error, "Export failed")),
       }
     );
   };

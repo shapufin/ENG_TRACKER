@@ -221,12 +221,7 @@ describe("YearPackDialog", () => {
     download.mockRejectedValue({
       response: {
         status: 400,
-        data: new Blob(
-          [JSON.stringify({ detail: "This year contains too many records to export at once." })],
-          {
-            type: "application/json",
-          }
-        ),
+        data: { detail: "This year contains too many records to export at once." },
       },
     });
     openDialog();
@@ -240,7 +235,7 @@ describe("YearPackDialog", () => {
     download.mockRejectedValue({
       response: {
         status: 400,
-        data: new Blob([JSON.stringify({ year: ["Choose a supported year."] })]),
+        data: { year: ["Choose a supported year."] },
       },
     });
     openDialog();

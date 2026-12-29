@@ -296,6 +296,9 @@ NOT_POPULATED_ROUTES = {
     '/api/plugins/tl_scorecard/action-items/': (
         "the caller's own meeting action items only, no staff bypass; every other role is pinned in "
         'test_meeting_live.py ActionItemTests.test_nobody_else'),
+    '/api/plugins/tl_scorecard/action-items/unfinished/': (
+        "counts of the caller's own meeting action items; proven in "
+        'test_meeting_live.py ActionItemTests.test_unfinished_counts_are_the_callers_own'),
     '/api/plugins/tl_scorecard/meeting-plans/': (
         "the caller's own recurring meetings only; privacy between leaders is pinned in "
         'test_meeting_plans.py'),

@@ -35,7 +35,7 @@ class MinutesDoorsBase(ActionItemBase):
                     'attendance': [{'user': self.employee.pk, 'attended': False, 'absence_reason': 'shift'}]}
         self.assertEqual(self._patch({'revision': 0, **body}, url=url).status_code, 200)
         self._add(meeting, escalate=True, due_date='2026-12-20', owner=self.lm.pk)
-        self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 1}).status_code, 200)
+        self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 1, 'expected_reader_id': self.pm.pk}).status_code, 200)
         return Meeting.objects.get(pk=meeting.pk)
 
     def _share_with(self, meeting, role, stop=False):
@@ -104,11 +104,9 @@ class StructuredMinutesTests(MinutesDoorsBase):
                 {'key': 'priorities', 'heading': 'Priorities & Allocations', 'bullets': ['Migration']}])
             self.assertNotIn('escalate', minutes['action_items'][0])
             self.assertNotRegex(str(minutes), '|'.join(PRIVATE))
-        # A note alone lists the meeting for the PM, without its minutes.
-        self.assertEqual(self._pm_detail(meeting), (None, None))
-        self._share_with(meeting, 'project_manager')
         self.assertTrue(self._pm_detail(meeting)[1]['action_items'][0]['escalate'])
         self._share_with(meeting, 'project_manager', stop=True)
+        # A note alone lists the meeting for the PM, without its minutes.
         self.assertEqual(self._pm_detail(meeting), (None, None))
 
     def test_the_words_are_ready_to_show(self):
@@ -176,9 +174,9 @@ class MinutesPdfTests(MinutesDoorsBase):
         status, payload = self._pdf(self.employee, meeting)
         self.assertEqual((status, payload['minutes']), (200, self._mine(self.employee, meeting)[1]))
         self.assertIn('meeting-minutes-2026-12-08.pdf', self.response['Content-Disposition'])
-        self.assertEqual(self._pdf(self.pm, meeting)[0], 403)  # the note alone opens no minutes
-        self._share_with(meeting, 'project_manager')
         self.assertEqual(self._pdf(self.pm, meeting)[0], 200)
+        self._share_with(meeting, 'project_manager', stop=True)
+        self.assertEqual(self._pdf(self.pm, meeting)[0], 403)  # the note alone opens no minutes
         # Sitting in the meeting opens nothing by itself.
         MeetingAttendee.objects.create(meeting=meeting, user=self.other_lm, attended=True)
         self.assertEqual(self._pdf(self.other_lm, meeting)[0], 403)
@@ -186,10 +184,12 @@ class MinutesPdfTests(MinutesDoorsBase):
     def test_everybody_else_is_refused(self):
         for kind in ('one_on_one', 'team_meeting'):
             meeting = self._held(kind)
+            if kind == 'team_meeting':
+                self._share_with(meeting, 'project_manager', stop=True)
             for user in (self.staff, self.hbpr, self.pm, self.manager, self.other_lm):
                 self.assertEqual(self._pdf(user, meeting)[0], 403, (kind, user))
 
-    def test_a_project_manager_in_the_squad_reads_only_by_hand_share(self):
+    def test_a_project_manager_in_the_squad_reads_only_as_project_manager(self):
         # Meetings stored earlier, one in each form, list them as a member.
         self.pm.profile.albanian_tl = self.lm
         self.pm.profile.save()
@@ -198,6 +198,8 @@ class MinutesPdfTests(MinutesDoorsBase):
         for meeting in (squad, old):
             MeetingAttendee.objects.get_or_create(meeting=meeting, user=self.pm, defaults={'role': 'member'})
         self.assertEqual(self._call(self.pm, 'get', f'{API}my-records/').data['team_meetings'], [])
+        self.assertEqual(self._pdf(self.pm, squad)[0], 200)
+        self._share_with(squad, 'project_manager', stop=True)
         self.assertEqual(self._pdf(self.pm, squad)[0], 403)
         self.assertEqual(len(self._call(self.employee, 'get', f'{API}my-records/').data['team_meetings']), 2)
         self._share_with(squad, 'project_manager')
@@ -211,7 +213,9 @@ class MinutesPdfTests(MinutesDoorsBase):
         TeamMembership.objects.create(user_profile=self.pm.profile, team=self.team)
         self._held('team_meeting')
         self.assertTrue(Notification.objects.filter(user=self.employee).exists())
-        self.assertFalse(Notification.objects.filter(user=self.pm).exists())
+        # Their one alert is the Project Manager's.
+        self.assertEqual(
+            list(Notification.objects.filter(user=self.pm).values_list('link', flat=True)), ['/pm/scorecard?tab=records'])
 
     def test_access_ends_with_the_pairing_the_role_the_team_and_the_grant(self):
         meeting, squad = self._held(), self._held('team_meeting')

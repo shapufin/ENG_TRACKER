@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DataTable } from "@/components/ui/DataTable";
+import { csvCell } from "@/lib/csvSafe";
+import { downloadCsv } from "@/lib/download";
 import type { CredentialRow } from "../types/dataImport";
 
 interface ImportCredentialsDialogProps {
@@ -34,29 +36,8 @@ export const ImportCredentialsDialog: React.FC<ImportCredentialsDialogProps> = (
   const downloadCSV = () => {
     const headers = ["username", "email", "password"];
     const rows = credentials.map((c) => [c.username, c.email, c.password]);
-    const csv = [
-      headers.join(","),
-      ...rows.map((row) =>
-        row
-          .map((cell) => {
-            const str = String(cell ?? "");
-            const sanitized = str.replace(/^[=+\-@]/, "'$&");
-            const escaped = sanitized.replace(/"/g, '""');
-            return `"${escaped}"`;
-          })
-          .join(",")
-      ),
-    ].join("\n");
-
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "imported_credentials.csv";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+    downloadCsv("imported_credentials.csv", csv);
   };
 
   return (

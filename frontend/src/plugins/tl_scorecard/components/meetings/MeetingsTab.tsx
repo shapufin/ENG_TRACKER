@@ -122,7 +122,7 @@ const figureColumns = (rows: MeetingOverview["meetings"]): AppColumnDef<Meeting>
   {
     id: "open_actions",
     accessorFn: (row) => rows[String(row.id)]?.open_actions ?? -1,
-    header: "Open actions",
+    header: "Unfinished tasks",
     size: 140,
     meta: { priority: 2 },
     cell: ({ row }) => {
@@ -138,11 +138,11 @@ const figureColumns = (rows: MeetingOverview["meetings"]): AppColumnDef<Meeting>
 
 const kpiItems = (totals: MeetingOverview["totals"]): KpiStripItem[] => [
   { id: "meetings", label: "Meetings held", value: String(totals.meetings) },
-  { id: "actions", label: "Open actions", value: String(totals.open_actions) },
+  { id: "actions", label: "Unfinished tasks", value: String(totals.open_actions) },
   { id: "shared", label: "Minutes shared", value: String(totals.shared) },
   {
     id: "escalations",
-    label: "Escalations",
+    label: "Flagged for PM",
     value: String(totals.escalations),
     tone: totals.escalations > 0 ? "warning" : "default",
   },

@@ -1,17 +1,10 @@
 import { csvCell } from "@/lib/csvSafe";
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
+import { downloadBlobResponse, downloadCsv } from "@/lib/download";
 
 /**
  * Utility to export data to CSV or JSON format.
  */
-const triggerBlobDownload = (blob: Blob, filename: string, extension: string) => {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${filename}-${new Date().toISOString().slice(0, 10)}.${extension}`;
-  a.click();
-  URL.revokeObjectURL(url);
-};
-
 export const exportData = <T extends object>(
   data: T[],
   filename: string,
@@ -21,17 +14,17 @@ export const exportData = <T extends object>(
     rowMapper: (item: T) => string[];
   }
 ) => {
+  const name = `${filename}-${currentBusinessDateISO()}.${format}`;
   if (format === "json") {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    triggerBlobDownload(blob, filename, "json");
+    downloadBlobResponse(
+      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+      name
+    );
   } else if (csvConfig) {
     const { headers, rowMapper } = csvConfig;
-    const rows = data.map(rowMapper);
-    const csvContent = [headers, ...rows]
+    const csvContent = [headers, ...data.map(rowMapper)]
       .map((r) => r.map(csvCell).join(","))
       .join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv" });
-    triggerBlobDownload(blob, filename, "csv");
+    downloadCsv(name, csvContent);
   }
 };

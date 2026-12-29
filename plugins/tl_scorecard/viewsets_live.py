@@ -9,9 +9,13 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from core.mixins.permissions import PluginPermissionMixin
+from core.utils.row_lock import lock_person
+from core.utils.timezone_local import business_today
 
 from . import meeting_actions, meeting_live
+from .meeting_access import confirmed_reader
 from .meeting_minutes import live_facts, own_audience, shared_text, shared_view
+from .meeting_types import SQUAD, definition_of
 from .models import Meeting, MeetingActionItem
 from .serializers_live import (
     ActionItemSerializer,
@@ -29,6 +33,8 @@ from .serializers_live import (
     StaleMeetingSerializer,
     StartMeetingSerializer,
     StartOptionsSerializer,
+    UnfinishedCountsSerializer,
+    UnfinishedQuerySerializer,
     UpdateActionItemSerializer,
     UpdateConfidentialSerializer,
     UpdateMeetingSerializer,
@@ -157,13 +163,17 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
     @action(detail=True, methods=['post'])
     @transaction.atomic
     def share(self, request, pk=None):
-        """Give the employee or the squad the minutes as saved. Any text sent is ignored."""
+        """Give the employee, or the squad and the paired Project Manager, the minutes as saved.
+        Any text sent is ignored."""
+        lock_person(request.user.pk)  # their pairing stays as it is until this is saved
         meeting = self._locked()
         serializer = ShareMeetingSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if serializer.validated_data['revision'] != meeting.revision:
             return _stale(LiveMeetingSerializer(meeting).data)
-        meeting_live.share(meeting)
+        is_squad = definition_of(meeting.meeting_type).held_with == SQUAD
+        reader = confirmed_reader(meeting, serializer.validated_data.get('expected_reader_id')) if is_squad else None
+        meeting_live.share(meeting, reader)
         return Response(LiveMeetingSerializer(meeting).data)
 
     @extend_schema(responses=SharedMinutesSerializer)
@@ -230,6 +240,15 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
             return _stale(ActionItemSerializer(item).data)
         save(item, changes)
         return Response(ActionItemSerializer(item).data)
+
+    @extend_schema(parameters=[UnfinishedQuerySerializer], responses=UnfinishedCountsSerializer)
+    @action(detail=False, methods=['get'], pagination_class=None)
+    def unfinished(self, request):
+        """How many of the caller's items a new meeting would list."""
+        query = UnfinishedQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        counts = meeting_actions.unfinished_counts(request.user, query.validated_data.get('on') or business_today())
+        return Response(UnfinishedCountsSerializer(counts).data)
 
     @extend_schema(request=CreateActionItemSerializer, responses={201: ActionItemSerializer})
     @transaction.atomic

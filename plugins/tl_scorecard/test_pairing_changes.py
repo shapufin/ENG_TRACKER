@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone as dt_timezone
 from io import BytesIO
 from unittest.mock import patch
 
+from django.utils import timezone
 from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
@@ -82,6 +83,8 @@ class PmReadsFromTheStartOfThePairingTests(PairingBase):
         self.assertNotIn('OLDNOTE', str(list(book.active.values)))
 
     def test_a_returning_pm_does_not_get_earlier_shares_back(self):
+        # Entered on its first day, as in the app: the fixture enters every pairing "today".
+        type(self.pairing).objects.filter(pk=self.pairing.pk).update(created_at=at(1))
         squad = self._meeting('team_meeting', pm_note='', template_version=1, sections={})
         single = self._meeting('one_on_one', pm_note='OLDNOTE', template_version=1, sections={})
         for meeting in (squad, single):
@@ -103,8 +106,8 @@ class PmReadsFromTheStartOfThePairingTests(PairingBase):
         readers = api.get(f'{MEETINGS}{single.pk}/readers/').data
         self.assertIsNone(readers['project_manager']['shared_at'])
         self.assertEqual(readers['active_grant_roles'], ['project_manager'])
-        # Stop and share again opens it: the share is then newer than the pairing.
-        MeetingShare.objects.filter(meeting=single).update(shared_at=at(14))
+        # Stop and share again opens it: the share is then newer than the entry of the pairing.
+        MeetingShare.objects.filter(meeting=single).update(shared_at=timezone.now())
         self.assertTrue(can_read_shared_meeting(self.pm, single))
 
 

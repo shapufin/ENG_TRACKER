@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { refreshAfterMeeting, refreshScorecard } from "../../hooks/refreshScorecard";
 import { useActionItems } from "../../hooks/useActionItems";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { meetingReadersKey, useMeetingReaders } from "../../hooks/useMeetingReaders";
 import {
   meetingFields,
   useMeetingAutosave,
@@ -50,6 +51,7 @@ import {
 } from "../../hooks/useMeetingAutosave";
 import { meetingsService, staleRow } from "../../services/meetingsService";
 import type { LiveMeeting, LiveMeetingType } from "../../types/meetings";
+import type { MeetingReader } from "../../types/tlScorecard";
 import { avatarSeed } from "../avatarSeed";
 import { errorMessage } from "../records/errorMessage";
 import { MeetingSharing } from "../records/MeetingSharing";
@@ -86,6 +88,19 @@ const FIELDS: Record<LiveMeetingType, React.FC<FieldsProps>> = {
 
 const NOT_SAVED =
   "Something is not saved yet, so nothing was shared. Check the page and try again.";
+
+/** The question before squad minutes are shared, naming only who is really there to read them. */
+const squadShareText = (projectManager: MeetingReader | null | undefined, hasHbpr: boolean) => {
+  if (projectManager === undefined)
+    return "Your squad and any assigned HBPR or paired Project Manager can read these minutes. Your PM note is sent separately.";
+  const others = [
+    hasHbpr && "your assigned HBPR",
+    projectManager && `your paired Project Manager, ${projectManager.name}`,
+  ].filter(Boolean);
+  const last = others.pop();
+  const list = last ? `${["your squad", ...others].join(", ")} and ${last}` : "your squad";
+  return `Share these minutes with ${list}?${projectManager ? " Your PM note is sent separately." : ""}`;
+};
 
 /** The time, once a minute: the deadline passes while the page is open. */
 const useNow = () => {
@@ -162,6 +177,9 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
   };
 
   const items = useActionItems(meeting);
+  const readers = useMeetingReaders(meeting.id);
+  /** Null when nobody is paired, undefined while that is not known. */
+  const projectManager = readers.data && readers.data.project_manager;
   const conflictNotice = useRef<HTMLElement>(null);
   const confidential = useRef<ConfidentialHandle>(null);
   const [privateUnsaved, setPrivateUnsaved] = useState(false);
@@ -191,7 +209,9 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
     mutationFn: async () => {
       const saved = await Promise.all([items.flush(), autosave.flush()]);
       if (!saved.every(Boolean)) throw new Error(NOT_SAVED);
-      return meetingsService.share(meeting.id, client.getQueryData<LiveMeeting>(key)!.revision);
+      const { revision } = client.getQueryData<LiveMeeting>(key)!;
+      if (type.heldWith !== "squad") return meetingsService.share(meeting.id, revision);
+      return meetingsService.share(meeting.id, revision, projectManager && projectManager.id);
     },
     onSuccess: async (row) => {
       await store(row);
@@ -204,6 +224,8 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
       const current = staleRow<LiveMeeting>(error);
       if (current) await store(current);
     },
+    // Also after a refusal: somebody else may be the Project Manager now.
+    onSettled: () => client.invalidateQueries({ queryKey: meetingReadersKey(meeting.id) }),
     meta: { silentError: true }, // said in the dialog
   });
   const shareError =
@@ -233,8 +255,10 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
     }
   };
 
-  const shareLabel = `Share with ${type.shareTarget(name)}`;
-  const upToDate = meeting.shared_at !== null && !meeting.edited_since_share;
+  const shareLabel = type.shareLabel(name);
+  // A Project Manager paired since, or stopped, gets squad minutes only with another share.
+  const waiting = type.heldWith === "squad" && projectManager && !projectManager.shared_at;
+  const upToDate = meeting.shared_at !== null && !meeting.edited_since_share && !waiting;
   const primary = (
     <Button
       type="button"
@@ -273,9 +297,8 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
       ),
     ];
   }, [user, type, attendees, counterparty, name]);
-  const projectManager = [...meeting.guests, ...meeting.attendees].find(
-    (person) => person.role === "project_manager"
-  );
+  // The guests are the HBPR and Project Manager of today, whoever sat in the meeting.
+  const hasHbpr = meeting.guests.some((person) => person.role === "hrbp");
 
   return (
     <div className="min-h-full">
@@ -416,7 +439,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
             <InfoCallout
               tone="info"
               icon={<History className="h-4 w-4" />}
-              label="Changed since you shared it. Readers keep the earlier text until you share again. Closing an action can cause this too."
+              label="Changed since you shared it. Readers keep the earlier text until you share again. Marking a task done can cause this too."
             />
           )}
           <ConflictNotice
@@ -435,10 +458,22 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
             <legend className="sr-only">Minutes</legend>
             <Names meeting={meeting} />
             <Fields {...fields} />
-            <ActionItems meeting={meeting} state={items} owners={owners} />
-            {type.hasPmNote && (projectManager || sentNote) && (
+            <ActionItems
+              meeting={meeting}
+              state={items}
+              owners={owners}
+              flagHint={
+                projectManager === null ? "No Project Manager is paired right now." : type.flagHint
+              }
+            />
+            {type.hasPmNote && (projectManager !== null || sentNote || noteDraft) && (
               <PmNote
-                name={projectManager?.name ?? "Your Project Manager"}
+                name={
+                  projectManager === undefined
+                    ? "Your Project Manager"
+                    : (projectManager?.name ?? null)
+                }
+                unreadable={(projectManager && readers.data?.pm_note_error) || null}
                 stored={meeting.pm_note}
                 draft={noteDraft ?? sentNote}
                 readOnly={readOnly}
@@ -479,22 +514,37 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
       <ConfirmDialog
         open={dialog === "share"}
         onOpenChange={(open) => !open && setDialog(null)}
-        title={meeting.shared_at ? "Share the new version?" : `${shareLabel}?`}
-        description={`${type.audience(name)} can read the minutes at once${
-          meeting.shared_at ? "; the new text replaces the earlier one." : " and get an alert."
-        } ${meeting.shared_at ? "" : "After that this meeting can no longer be deleted, but you can edit it and share again."}`}
+        title={
+          meeting.shared_at
+            ? meeting.edited_since_share
+              ? "Share the new version?"
+              : "Share again?"
+            : `${shareLabel}?`
+        }
+        description={[
+          type.heldWith === "squad"
+            ? squadShareText(projectManager, hasHbpr)
+            : `${name} can read the minutes at once${meeting.shared_at ? "." : " and gets an alert."}`,
+          meeting.shared_at
+            ? meeting.edited_since_share && "The new text replaces the earlier one."
+            : "After that this meeting can no longer be deleted, but you can edit it and share again.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         confirmLabel={meeting.shared_at ? "Share again" : shareLabel}
         isConfirming={share.isPending}
         onConfirm={() => share.mutate()}
       >
         <div className="space-y-2">
-          {meeting.shared_at && (
+          {meeting.shared_at && type.shareRoles.length > 0 && (
             <p className="text-muted-foreground text-sm">
-              If you already shared it with your {type.handReaders} by hand, they read the new
-              version too.
+              If you already shared it with your Project Manager by hand, they read the new version
+              too.
             </p>
           )}
-          <p className="text-muted-foreground text-sm">{type.notIncluded}</p>
+          {(type.heldWith !== "squad" || projectManager !== null) && (
+            <p className="text-muted-foreground text-sm">{type.notIncluded}</p>
+          )}
           <ErrorText className="text-sm">{shareError}</ErrorText>
         </div>
       </ConfirmDialog>

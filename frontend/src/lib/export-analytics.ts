@@ -1,6 +1,8 @@
 import api from "./api";
 import { toast } from "sonner";
 import { buildAnalyticsParams } from "./analytics-params";
+import { currentBusinessDateISO } from "./date-format-utils";
+import { downloadBlobResponse, exportErrorMessage } from "./download";
 import type { Period } from "@/pages/analytics/hooks/useAnalyticsPage";
 
 export const exportAnalytics = async (
@@ -28,19 +30,11 @@ export const exportAnalytics = async (
     });
 
     const extension = exportFormat === "excel" ? "xlsx" : "csv";
-    const url = window.URL.createObjectURL(new Blob([response.data]));
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute(
-      "download",
-      `analytics_export_${selectedPeriod}_${new Date().toISOString().split("T")[0]}.${extension}`
+    downloadBlobResponse(
+      response.data,
+      `analytics_export_${selectedPeriod}_${currentBusinessDateISO()}.${extension}`
     );
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
   } catch (error) {
-    console.error("Export failed:", error);
-    toast.error("Export failed");
+    toast.error(exportErrorMessage(error, "Export failed"));
   }
 };

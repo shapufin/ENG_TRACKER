@@ -495,11 +495,8 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
         via ``Number()`` then ``String()`` — stripping trailing zeros and
         rendering whole numbers without a decimal point.
         """
-        import csv
-        from core.utils.csv_safe import csv_safe
+        from core.utils.csv_safe import csv_response
         from core.utils.shift_order import STANDBY_TYPE_LABEL, clock, standby_order_by
-        import io
-        from django.http import StreamingHttpResponse
 
         queryset = self.filter_queryset(self.get_queryset()).select_related('user')
 
@@ -543,21 +540,15 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
             hours = float(value)
             return str(int(hours)) if hours == int(hours) else str(hours)
 
-        def csv_generator():
-            # UTF-8 BOM for Excel compatibility (non-ASCII usernames).
-            yield '\ufeff'
-            buffer = io.StringIO()
-            writer = csv.writer(buffer)
-            writer.writerow([
-                'User', 'Date', 'Day', 'Start Time', 'End Time', 'Total Hours', 'Type', 'Status',
-                'Description', 'Evidence',
-            ])
-            yield buffer.getvalue()
-            buffer.seek(0)
-            buffer.truncate()
+        header = [
+            'User', 'Date', 'Day', 'Start Time', 'End Time', 'Total Hours', 'Type', 'Status',
+            'Description', 'Evidence',
+        ]
+
+        def rows():
             ordered = queryset.order_by('-date', 'user_id', *standby_order_by(), 'id')
             for sb in ordered.iterator(chunk_size=1000):
-                writer.writerow([csv_safe(v) for v in (
+                yield (
                     (sb.user.get_full_name() or sb.user.username) if sb.user else '',
                     sb.date.strftime('%d/%m/%Y') if sb.date else '',
                     sb.date.strftime('%A') if sb.date else '',
@@ -568,14 +559,9 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
                     sb.status,
                     sb.description or '',
                     sb.evidence or '',
-                )])
-                yield buffer.getvalue()
-                buffer.seek(0)
-                buffer.truncate()
+                )
 
-        response = StreamingHttpResponse(csv_generator(), content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="standby_logs.csv"'
-        return response
+        return csv_response('standby_logs.csv', header, rows())
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):

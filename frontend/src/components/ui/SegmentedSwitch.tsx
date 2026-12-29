@@ -8,6 +8,7 @@ interface SegmentedSwitchOption<T extends string> {
 
 interface SegmentedSwitchProps<T extends string> {
   ariaLabel: string;
+  ariaDescribedBy?: string;
   options: ReadonlyArray<SegmentedSwitchOption<T>>;
   value: T | null;
   onChange: (value: T) => void;
@@ -19,6 +20,7 @@ interface SegmentedSwitchProps<T extends string> {
 
 export function SegmentedSwitch<T extends string>({
   ariaLabel,
+  ariaDescribedBy,
   options,
   value,
   onChange,
@@ -30,6 +32,7 @@ export function SegmentedSwitch<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       className={cn("border-border bg-muted/50 inline-flex rounded-lg border p-0.5", className)}
     >
       {options.map((option) => {

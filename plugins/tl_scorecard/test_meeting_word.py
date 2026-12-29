@@ -140,8 +140,9 @@ class LayoutTests(WordBase):
     def test_the_project_manager_reads_the_partner_version(self):
         for kind in ('one_on_one', 'team_meeting'):
             meeting = self._held(kind)
-            self.assertEqual(self._word(self.pm, meeting).status_code, 403)
-            self._share_with(meeting, 'project_manager')
+            if kind == 'one_on_one':
+                self.assertEqual(self._word(self.pm, meeting).status_code, 403)
+                self._share_with(meeting, 'project_manager')
             _, tables, text = self._document(self.pm, meeting)
             if kind == 'one_on_one':
                 self.assertIn('Allocation: IDLE risk', tables[0][3][1])
@@ -154,7 +155,7 @@ class LayoutTests(WordBase):
         url = f'{self.LIVE}{meeting.pk}/'
         nasty = 'a <b> & "c" ]]> ' + 'x' * 470
         self.assertEqual(self._patch({'revision': 0, 'sections': {'growth': [nasty, 'two']}}, url=url).status_code, 200)
-        self._call(self.lm, 'post', f'{url}share/', {'revision': 1})
+        self._call(self.lm, 'post', f'{url}share/', {'revision': 1, 'expected_reader_id': self.pm.pk})
         meeting.refresh_from_db()
         minutes = meeting.published_minutes
         minutes['sections'][2]['bullets'].append('bell\x07 end￿')
@@ -180,7 +181,9 @@ class ReaderTests(WordBase):
         for kind in ('one_on_one', 'team_meeting'):
             meeting = self._held(kind)
             for user in (self.lm, self.employee, self.pm, self.hbpr, self.manager, self.other_lm, self.staff, root):
-                expected = 200 if user in (self.lm, self.employee) else 403
+                # The share of a squad meeting reaches its Project Manager; a 1-on-1 waits for one by hand.
+                readers = (self.lm, self.employee, *((self.pm,) if kind == 'team_meeting' else ()))
+                expected = 200 if user in readers else 403
                 self.assertEqual(self._word(user, meeting).status_code, expected, (kind, user.username))
                 self.assertEqual(self._pdf(user, meeting)[0], expected, (kind, user.username))
             self.assertEqual(self._word(None, meeting).status_code, 401)
@@ -205,14 +208,14 @@ class FrequencyTests(WordBase):
         meeting = self._held('team_meeting')
         url = f'{self.LIVE}{meeting.pk}/'
         self.assertEqual(self._patch({'revision': 1, 'frequency': 'weekly'}, url=url).status_code, 200)
-        self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 2}).status_code, 200)
+        self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 2, 'expected_reader_id': self.pm.pk}).status_code, 200)
         self.assertEqual(self._when(meeting), '08.12.2026 | Weekly')
 
         changed = self._patch({'revision': 2, 'frequency': 'monthly'}, url=url)
         self.assertTrue(changed.data['edited_since_share'])
         self.assertEqual(self._when(meeting), '08.12.2026 | Weekly')
 
-        self._call(self.lm, 'post', f'{url}share/', {'revision': 3})
+        self._call(self.lm, 'post', f'{url}share/', {'revision': 3, 'expected_reader_id': self.pm.pk})
         self.assertEqual(self._when(meeting), '08.12.2026 | Monthly')
         self.assertFalse(self._call(self.lm, 'get', url).data['edited_since_share'])
 
@@ -254,7 +257,7 @@ class PrivateNotesTests(WordBase):
         meeting = self._on(9)
         url = f'{self.LIVE}{meeting.pk}/'
         self.assertEqual(self._patch({'revision': 0, 'sections': {'growth': ['x']}}, url=url).status_code, 200)
-        self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 1}).status_code, 200)
+        self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 1, 'expected_reader_id': self.pm.pk}).status_code, 200)
         paragraphs = self._document(self.lm, meeting, private=1)[0]
         self.assertEqual(paragraphs[-3], '• Retention / Attrition Risk: —')
         squad = self._held('team_meeting')

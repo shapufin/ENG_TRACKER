@@ -1,10 +1,10 @@
 /**
- * Shared utilities for downloading streaming API responses as files.
- *
- * Used by the streaming CSV export endpoints (overtime/standby/audit-logs)
- * to trigger browser downloads from blob responses without duplicating the
- * createObjectURL → anchor click → revokeObjectURL pattern at every call site.
+ * The one way a file leaves the app: saving it, naming it, and saying why it failed.
+ * No page builds its own object URL and anchor for a download.
  */
+import { AxiosError } from "axios";
+import { formatRateLimitMessage, isRateLimitError } from "./api";
+import { extractApiErrorMessage } from "./apiFormError";
 
 /**
  * Start a download by navigating to a short-lived signed URL.
@@ -42,16 +42,40 @@ export const downloadBlobResponse = (data: BlobPart, filename: string): void => 
   window.URL.revokeObjectURL(url);
 };
 
+/** Save CSV text. The leading UTF-8 mark makes Excel read ë and ç correctly. */
+export const downloadCsv = (filename: string, csvContent: string): void =>
+  downloadBlobResponse(
+    new Blob([`\ufeff${csvContent}`], { type: "text/csv;charset=utf-8;" }),
+    filename
+  );
+
+/** What to tell the user about a failed export; never axios's own wording. */
+export const exportErrorMessage = (error: unknown, fallback: string): string => {
+  if (isRateLimitError(error)) return formatRateLimitMessage(error);
+  if (!(error instanceof AxiosError)) return extractApiErrorMessage(error, fallback);
+  if (error.response) return extractApiErrorMessage({ response: error.response }, fallback);
+  return error.code === AxiosError.ECONNABORTED
+    ? "The file took too long to prepare. Please try again."
+    : "Check your connection and try again.";
+};
+
 /**
- * Filename from a `Content-Disposition: attachment; filename="..."` header,
+ * Filename from a `Content-Disposition` header (`filename*=UTF-8''…` first, then `filename=`),
  * or `fallback` when the header is missing or has no filename.
  */
 export const parseFilenameFromDisposition = (
   disposition: string | undefined,
   fallback: string
 ): string => {
-  const match = disposition?.match(/filename="?([^"]+)"?/);
-  return match?.[1] ?? fallback;
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded.trim());
+    } catch {
+      // An invalid extended filename still allows the ordinary one.
+    }
+  }
+  return disposition?.match(/filename="?([^";]+)"?/)?.[1] ?? fallback;
 };
 
 /**

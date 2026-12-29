@@ -9,8 +9,13 @@ import type { SharedMinutes } from "@/types/meetingMinutes";
 import { MeetingMinutes } from "./MeetingMinutes";
 import { sharedMinutes } from "./testMinutes";
 
-vi.mock("@/lib/api", () => ({ default: { get: vi.fn() } }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  default: { get: vi.fn() },
+}));
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn() },
+}));
 vi.mock("@/lib/download", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/download")>()),
   downloadBlobResponse: vi.fn(),
@@ -43,9 +48,9 @@ describe("MeetingMinutes", () => {
     const people = screen.getByRole("list", { name: "Attendance" });
     expect(within(people).getByText(/Ana Hoxha/)).toHaveTextContent("Absent (Leave)");
     expect(within(people).getByText(/Hana/)).toHaveTextContent("HBPR");
-    const action = within(screen.getByRole("list", { name: "Action items" })).getByRole("listitem");
-    expect(action).toHaveTextContent(/Order laptop.*Ana Hoxha.*20\/12\/2026.*Open/);
-    expect(action).not.toHaveTextContent("For PM");
+    const action = within(screen.getByRole("list", { name: "Tasks" })).getByRole("listitem");
+    expect(action).toHaveTextContent(/Order laptop.*Ana Hoxha.*20\/12\/2026.*To do/);
+    expect(action).not.toHaveTextContent("Flagged for you");
     expect(screen.queryByText(/Old summary/)).not.toBeInTheDocument();
   });
 
@@ -62,14 +67,14 @@ describe("MeetingMinutes", () => {
     const errors = vi.spyOn(console, "error");
     const [item] = sharedMinutes().action_items;
     show(sharedMinutes({ action_items: [{ ...item, escalate: true }] }));
-    expect(screen.getByText("For PM")).toBeInTheDocument();
+    expect(screen.getByText("Flagged for you")).toBeInTheDocument();
     expect(errors).not.toHaveBeenCalled(); // a block inside a paragraph is invalid HTML
   });
 
   it("leaves out empty parts", () => {
     show(sharedMinutes({ summary: [], action_items: [] }));
     expect(screen.queryByRole("list", { name: "Attendance" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Action items")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tasks")).not.toBeInTheDocument();
   });
 
   it("shows the text of an old meeting, which has no PDF", () => {
@@ -91,6 +96,42 @@ describe("MeetingMinutes", () => {
       params: {},
       responseType: "blob",
     });
+  });
+
+  it("says the Word file is being made, then that it is saved", async () => {
+    let finish = (_: unknown) => {};
+    vi.mocked(api.get).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    show(sharedMinutes());
+    fireEvent.click(screen.getByRole("button", { name: "Download Word" }));
+    await waitFor(() =>
+      expect(toast.loading).toHaveBeenCalledWith("Preparing the Word file…", {
+        id: "minutes-word",
+        description: undefined,
+      })
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+    finish({ data: new Blob(["x"]), headers: {} });
+    // The same id replaces the first message instead of stacking on it.
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Word file downloaded", {
+        id: "minutes-word",
+        description: undefined,
+      })
+    );
+  });
+
+  it("gives the server's reason when the Word file is refused", async () => {
+    vi.mocked(api.get).mockRejectedValue({
+      response: { status: 403, data: { detail: "Only the author can add private notes." } },
+    });
+    show(sharedMinutes());
+    fireEvent.click(screen.getByRole("button", { name: "Download Word" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Word export failed", {
+        id: "minutes-word",
+        description: "Only the author can add private notes.",
+      })
+    );
   });
 
   it("says when the Word file failed, and an old meeting has none", async () => {
@@ -120,6 +161,7 @@ describe("MeetingMinutes", () => {
     await act(async () => void fireEvent.click(pdf()));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("PDF export failed", {
+        id: "minutes-pdf",
         description: "PDF service is busy",
       })
     );

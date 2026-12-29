@@ -12,6 +12,7 @@ from datetime import date
 from dateutil.relativedelta import relativedelta
 from django.db.models import Q
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from core.utils.metrics_freeze import is_frozen
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -288,7 +289,7 @@ class TLEngagementMetricsViewSet(PluginPermissionMixin, viewsets.ViewSet):
         response = HttpResponse(
             body, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        response['Content-Disposition'] = content_disposition_header(True, filename)
         return response
 
     def _report_data(self, request, month, scope):

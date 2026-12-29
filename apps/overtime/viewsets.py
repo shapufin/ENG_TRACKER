@@ -590,10 +590,7 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
         Hours are the entry's paid share: whole numbers without a decimal
         point, fractions (entries sharing a paid hour) kept.
         """
-        import csv
-        import io
-        from django.http import StreamingHttpResponse
-        from core.utils.csv_safe import csv_safe
+        from core.utils.csv_safe import csv_response
         from core.utils.hours import format_hours
         from core.utils.shift_order import OVERTIME_TYPE_LABEL, clock
         from django.db.models import F
@@ -634,18 +631,12 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
                     )
                 queryset = queryset.filter(pk__in=parsed_ids)
 
-        def csv_generator():
-            # UTF-8 BOM for Excel compatibility (non-ASCII usernames).
-            yield '\ufeff'
-            buffer = io.StringIO()
-            writer = csv.writer(buffer)
-            writer.writerow([
-                'User', 'Date', 'Day', 'Start Time', 'End Time', 'Total Hours', 'Type', 'Client',
-                'Status', 'Evidence Type', 'Evidence', 'Reference Code', 'Description',
-            ])
-            yield buffer.getvalue()
-            buffer.seek(0)
-            buffer.truncate()
+        header = [
+            'User', 'Date', 'Day', 'Start Time', 'End Time', 'Total Hours', 'Type', 'Client',
+            'Status', 'Evidence Type', 'Evidence', 'Reference Code', 'Description',
+        ]
+
+        def rows():
             for ot in queryset.iterator(chunk_size=1000):
                 if ot.evidence_type == 'ticket' and ot.ticket_references:
                     refs = ', '.join(ot.ticket_references)
@@ -654,7 +645,7 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
                 else:
                     evidence_col = ot.evidence or ''
                     ref_code_col = ot.reference_code or ''
-                writer.writerow([csv_safe(v) for v in (
+                yield (
                     ot.user.username if ot.user else '',
                     ot.date.strftime('%d/%m/%Y') if ot.date else '',
                     ot.date.strftime('%A') if ot.date else '',
@@ -668,14 +659,9 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
                     evidence_col,
                     ref_code_col,
                     ot.description or '',
-                )])
-                yield buffer.getvalue()
-                buffer.seek(0)
-                buffer.truncate()
+                )
 
-        response = StreamingHttpResponse(csv_generator(), content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="overtime_logs.csv"'
-        return response
+        return csv_response('overtime_logs.csv', header, rows())
 
     @action(detail=False, methods=['get'])
     def team_logs(self, request):

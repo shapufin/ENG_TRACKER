@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { InfoCallout } from "@/components/ui/InfoCallout";
+import { downloadBlobResponse } from "@/lib/download";
 
 interface BackupCodesPanelProps {
   codes: string[];
@@ -35,12 +36,10 @@ export const BackupCodesPanel = ({
   };
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([`Backup codes (each works once)\n\n${text}\n`], { type: "text/plain" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "backup-codes.txt";
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadBlobResponse(
+      new Blob([`Backup codes (each works once)\n\n${text}\n`], { type: "text/plain" }),
+      "backup-codes.txt"
+    );
   };
 
   return (

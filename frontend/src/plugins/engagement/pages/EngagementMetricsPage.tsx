@@ -1,17 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { PageShell } from "@/components/layout/PageShell";
+import { MonthYearExportMenu } from "@/components/reports/MonthYearExportMenu";
 import { ChartCard } from "@/components/dashboard/ChartCard";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { InfoCallout } from "@/components/ui/InfoCallout";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { FilterToolbar } from "@/components/ui/FilterToolbar";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { SearchField } from "@/components/ui/SearchField";
@@ -23,18 +17,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toneSurfaceClass } from "@/components/ui/tone";
-import { downloadBlobResponse, parseFilenameFromDisposition } from "@/lib/download";
-import { exportService } from "@/services/exportService";
 import {
-  FileSpreadsheet,
-  FileText,
-  CircleHelp,
-  Gauge,
-  LineChart,
-  RefreshCw,
-  TriangleAlert,
-  Upload,
-} from "lucide-react";
+  downloadBlobResponse,
+  exportErrorMessage,
+  parseFilenameFromDisposition,
+} from "@/lib/download";
+import { exportService } from "@/services/exportService";
+import { CircleHelp, Gauge, LineChart, RefreshCw, TriangleAlert, Upload } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SummaryCards } from "../components/SummaryCards";
 import { ScoreBreakdownCard } from "../components/ScoreBreakdownCard";
@@ -163,11 +152,7 @@ export const EngagementMetricsPage: React.FC = () => {
       );
       downloadBlobResponse(response.data, filename);
     } catch (error) {
-      setExportError(
-        fileFormat === "pdf" && error instanceof Error
-          ? error.message
-          : "Couldn't generate the report. Check your connection and try again."
-      );
+      setExportError(exportErrorMessage(error, "Couldn't generate the report. Please try again."));
     } finally {
       setIsExporting(false);
     }
@@ -270,33 +255,15 @@ export const EngagementMetricsPage: React.FC = () => {
               Visualize
             </Link>
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+          <MonthYearExportMenu
+            trigger={
               <Button type="button" size="control-sm" disabled={isExporting}>
                 <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
                 {isExporting ? "Exporting…" : "Export Report"}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onSelect={() => void handleExport("month", "xlsx")}>
-                <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                Excel — this month
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void handleExport("year", "xlsx")}>
-                <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                Excel — full year
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void handleExport("month", "pdf")}>
-                <FileText className="h-4 w-4" aria-hidden="true" />
-                PDF report — this month
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void handleExport("year", "pdf")}>
-                <FileText className="h-4 w-4" aria-hidden="true" />
-                PDF report — full year
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            }
+            onExport={(fileFormat, scope) => void handleExport(scope, fileFormat)}
+          />
         </>
       }
     >

@@ -15,6 +15,7 @@ import { usePluginPermissions } from "@/hooks/usePluginPermissions";
 import { usePayrollRunScope } from "../hooks/usePayrollRunScope";
 import { AutomatedLifecycleNotice } from "../components/AutomatedLifecycleNotice";
 import { toast } from "sonner";
+import { exportErrorMessage } from "@/lib/download";
 import { handleApiError } from "@/lib/error-handler";
 import { PayrollRunSummary } from "../components/PayrollRunSummary";
 import { PayrollRunLinesTable } from "../components/PayrollRunLinesTable";
@@ -149,19 +150,19 @@ export const PayrollRunDetailPage: React.FC = () => {
   const exportMutation = useMutation({
     mutationFn: () => payrollService.exportRunExcel(runId),
     onSuccess: () => toast.success("Excel export downloaded"),
-    onError: () => toast.error("Excel export failed"),
+    onError: (error) => toast.error(exportErrorMessage(error, "Excel export failed")),
   });
 
   const exportPdfMutation = useMutation({
     mutationFn: () => payrollService.exportRunPdf(runId),
     onSuccess: () => toast.success("PDF export downloaded"),
-    onError: () => toast.error("PDF export failed"),
+    onError: (error) => toast.error(exportErrorMessage(error, "PDF export failed")),
   });
 
   const payslipMutation = useMutation({
     mutationFn: (lineId: number) => payrollService.downloadPayslip(runId, lineId),
     onSuccess: () => toast.success("Payslip downloaded"),
-    onError: () => toast.error("Payslip download failed"),
+    onError: (error) => toast.error(exportErrorMessage(error, "Payslip download failed")),
   });
 
   const generateLineMutation = useMutation({

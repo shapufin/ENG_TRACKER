@@ -2,7 +2,7 @@
  * Cells shared by the meeting lists (PM Meetings page, Line Manager Meetings tab).
  * Core: PM pages may not import the plugin.
  */
-import { AlertTriangle, Briefcase, UserCheck, Users } from "lucide-react";
+import { Briefcase, Flag, UserCheck, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toneTextClass } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
@@ -85,8 +85,8 @@ export function OpenActionsCell({ count, escalations }: { count: number; escalat
       </span>
       {escalations > 0 && (
         <Badge variant="outline" className={cn("gap-1", toneTextClass.danger)}>
-          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-          {escalations} escalated
+          <Flag className="h-3 w-3" aria-hidden="true" />
+          {escalations} flagged
         </Badge>
       )}
     </span>

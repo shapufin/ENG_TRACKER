@@ -119,8 +119,22 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
 }
 
 const REFRESH_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = 10_000;
+/** A file is built while the browser waits: allow what the server allows before giving up. */
+const DOWNLOAD_TIMEOUT_MS = 120_000;
 
 const MAINTENANCE_ACTIVE_EVENT = "maintenance:active";
+
+/** `responseType: "blob"` also wraps a JSON refusal in a Blob: unwrap it, so callers read it as usual. */
+async function unwrapBlobError(error: AxiosError): Promise<void> {
+  const body = error.response?.data;
+  if (!error.response || !(body instanceof Blob)) return;
+  try {
+    error.response.data = JSON.parse(await body.text());
+  } catch {
+    // Not JSON (a proxy's HTML page): there is nothing for the user to read in it.
+  }
+}
 
 const announceMaintenance = () => {
   if (typeof window !== "undefined") {
@@ -130,7 +144,7 @@ const announceMaintenance = () => {
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10_000,
+  timeout: DEFAULT_TIMEOUT_MS,
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
@@ -241,6 +255,10 @@ api.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     let token = accessToken;
 
+    if (config.responseType === "blob" && config.timeout === DEFAULT_TIMEOUT_MS) {
+      config.timeout = DOWNLOAD_TIMEOUT_MS;
+    }
+
     // The maintenance status endpoint ignores auth server-side; refreshing for
     // it would abort the one call the maintenance screen depends on (a 503
     // refresh rejects the request before it is sent).
@@ -280,6 +298,7 @@ api.interceptors.response.use(
     response.config.method?.toLowerCase() === "get" ? cacheResponse(response) : response,
   // fallow-ignore-next-line complexity
   async (error: AxiosError) => {
+    await unwrapBlobError(error);
     // Maintenance must never be answered from the offline cache: the cached
     // body is stale data from before the platform closed, and swallowing the
     // 503 would keep the maintenance screen from appearing.

@@ -17,7 +17,7 @@ Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/pl
 | Meeting (code) | Held by | With | Who else attends | Who reads the minutes, and when |
 | - | - | - | - | - |
 | 1-on-1 (`one_on_one`) | LM; Manager with direct reports | One active direct report | Nobody | The employee, on "Share". PM only while the LM shares that one by hand; the HBPR never |
-| Squad (`team_meeting`) | LM; Manager with direct reports | All their direct reports, whatever team | The paired PM and HBPR, listed at the start with attendance not recorded | Listed members who still report to the leader, and the LM's HBPR, on "Share". PM only while shared by hand |
+| Squad (`team_meeting`) | LM; Manager with direct reports | All their direct reports, whatever team | The paired PM and HBPR, listed at the start with attendance not recorded | Listed members who still report to the leader, the LM's HBPR and the PM paired at that moment, on the one "Share" (ruling 2026-12-28) |
 | Manager meeting (`tl_sync`) | LM, old simple form (a Manager can log one with another Manager) | An active Manager | Nobody | That Manager, the LM's HBPR and PM, on "Share"; no hand share |
 | Squad Meeting (earlier entry), old HBPR cadence rows | The assigned LM recorded it | Their HBPR | Nobody | That HBPR and staff, once recorded. **Not a `Meeting`:** `HbprGovernanceEvidence`, `docs/hbpr-and-scorecard.md` |
 
@@ -25,7 +25,7 @@ Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/pl
 | - | - | - | - |
 | LM | 1-on-1, squad, Manager meeting | Their own, all of it; as an employee, what their Manager shared | Another LM's |
 | Manager | 1-on-1, squad | Their own; Manager meetings shared with them | An LM's 1-on-1s or private notes |
-| PM | Nothing | "Note for your Project Manager" once sent; hand-shared minutes of a paired LM | A 1-on-1 because they are paired or were invited |
+| PM | Nothing | "Note for your Project Manager" once sent; squad minutes a paired LM shared; 1-on-1 minutes shared by hand | A 1-on-1 because they are paired or were invited |
 | HBPR | Nothing | Shared squad and Manager meetings of assigned LMs | Any 1-on-1, its figures or lists |
 | Employee | Nothing | Their own 1-on-1s and the minutes of squad meetings they were listed in, on My Records | Allocation, escalations, that private notes exist |
 | Staff | Nothing on the live page | Old-style text through `meetings/` | Private notes, the structured minutes, the PDF |
@@ -35,8 +35,8 @@ Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/pl
 
 Final unless the owner changes them. A change needs a new dated line here and the test that pins it.
 
-- **Employee first (2026-12-24):** the employee always gets their 1-on-1 minutes; PM and HBPR only by hand share. The HBPR part
-  is replaced by the ruling of 2026-12-27.
+- **Employee first (2026-12-24):** the employee always gets their 1-on-1 minutes; the PM only by hand share. (Its HBPR part
+  was replaced on 2026-12-27, its squad part on 2026-12-28.)
 - **Private notes (2026-12-24):** only the author reads them. No role, staff included, is an exception.
 - **Squad (2026-12-24):** sees general absence reasons and no escalation flag.
 - **24 hours (2026-12-24):** skips weekends and public holidays. Starting counts as held; discard until shared.
@@ -51,8 +51,8 @@ Final unless the owner changes them. A change needs a new dated line here and th
   with an HBPR are stopped (migration 0022); the rows stay, and no such row opens anything. Squad and Manager meetings
   and HBPR cadence evidence are unchanged. Test: `HbprHasNoOneOnOneDoorTests` in `TS/test_meeting_visibility.py`.
 - **One squad per leader (2026-12-27):** a squad meeting is the leader with all their direct reports; teams serve the
-  calendar and play no part in meeting types, also in what the PM sees. The PM attends; minutes reach the PM by hand
-  share only. Managers with direct reports hold them as before. Tests: `TS/test_squad_meeting.py`,
+  calendar and play no part in meeting types, also in what the PM sees. The PM attends (how minutes reach them: ruling of
+  2026-12-28). Managers with direct reports hold them as before. Tests: `TS/test_squad_meeting.py`,
   `TS/test_squad_migration.py`.
 
 - **The partnership log is the squad meeting (2026-12-27):** one schedule (the LM's squad `MeetingPlan`) and one
@@ -70,20 +70,31 @@ Final unless the owner changes them. A change needs a new dated line here and th
   author ticks "Include my private notes" (off by default; `?private=1`); anyone else asking gets a plain 403, staff
   included. The file name says PRIVATE; the audit row and logs are the same with and without.
 
+- **One Share for squad minutes (2026-12-28):** "Share" gives squad minutes to the squad, the HBPR and the PM paired at
+  that moment, in one transaction; there is no separate button to share with the PM. It replaces "PM only by hand share" for squad meetings
+  only. Only an explicit Share or Share again grants: opening, saving or a new pairing does not, and older minutes were
+  not opened. No PM never blocks a share. While a PM is paired, the share must name them (`expected_reader_id`, also for
+  an old squad summary); a missing or other person answers 409 and nothing is saved. Sharing again while nobody is
+  paired ends an earlier PM grant: it was not given for the new text. While the PM can read them, the author has a
+  quiet "Stop sharing with <name>" (`stop-sharing/`, confirmed first); after it only an explicit Share again opens them. A 1-on-1 still reaches the PM only by hand, and the note for the PM is still sent apart. Staff can read
+  that note, so the screen never says only the PM does. Tests: `TS/test_squad_share.py`.
+
 ## When people or pairings change
 
 Judged when the page is read where possible: a pairing can be dated ahead, so no event fires on its first day.
 
-- **PM:** reads a note or a hand share only if the pairing in effect today had started by then. A share counts by when it
+- **PM:** reads a note or shared minutes only if the pairing in effect today had started by then. A share counts by when it
   was made, a note by the meeting's date (it has no sending time). A pairing that ends and starts again reopens nothing:
-  the author stops the share and makes a new one. Same rule in every PM door and the PDF (`pm_share_ids`,
+  the author shares again. A share, by hand or of squad minutes, also counts only from when that pairing was
+  entered, so pairing the same person again on the same day reopens nothing. Same rule in every PM
+  door and the PDF (`pm_share_ids`,
   `meeting_access.py`; `_note_in_reach`, `viewsets_pm.py`). The text of a shared Manager meeting follows the current
   pairing only.
 - **Link change (LM or Manager):** unless the old leader still leads the person directly, their 1-on-1 plan is removed
   and their hand shares of that person's 1-on-1s stop (`leader_moves.py`, after the save, so also when both links
   change at once). Meetings, skips and action items stay with their author, who can still close the items.
 - **A note or a new share and the pairing:** a PM note on a meeting dated before the pairing is refused
-  (`pm_note_error`). Sharing again stops the share of the earlier pairing and makes a new one.
+  (`pm_note_error`); the page says so and still lets the author remove an earlier one. Sharing again stops the share of the earlier pairing and makes a new one.
 - **Squad and Manager schedules:** only a Line Manager's are due, reminded or skippable.
 - **HBPR:** squad minutes and skipped slots follow the assigned HBPR of today. The overdue alert adds that HBPR only
   while the assignment is in effect and the HBPR active; evidence alerts go only to the HBPR of the assignment in effect.
@@ -164,12 +175,12 @@ Tests: `TS/test_pairing_changes.py`, `TS/test_squad_review_fixes.py`.
 - **Managers (owner ruling, 2026-12-25):** the `italian_tl` role plus at least one direct report opens the same page
   for a 1-on-1 with a direct report and for a squad meeting with their direct reports; a link without the role, or a Project
   Manager, is refused. Everything below about "the LM who wrote it" holds for them. They plan 1-on-1s, not squad or
-  Manager meetings, and have no PM or HBPR, so nobody can be given their minutes by hand. The header names them as
+  Manager meetings, and have no PM or HBPR, so their minutes go to nobody else. The header names them as
   Manager, never as Line Manager. A Manager who leads nobody keeps the simple form. The squad is every direct report,
   so a Manager whose only direct reports are Line Managers holds squad meetings and no 1-on-1.
 - **Who can be met:** active people only, for an LM too; older meetings stay readable. **A Project Manager is never a
-  squad member:** not alerted, and no squad minutes on My Records, stored meetings included. They read only by hand
-  share. A leader whose only direct report is a PM has no squad.
+  squad member:** not alerted, and no squad minutes on My Records, stored meetings included. They read only as
+  the paired PM. A leader whose only direct report is a PM has no squad.
 - **Spelling:** "1-on-1", plural "1-on-1s", in every text a user reads. Codes, URLs and stored wording keep theirs.
 
 ## Tables
@@ -178,7 +189,7 @@ Tests: `TS/test_pairing_changes.py`, `TS/test_squad_review_fixes.py`.
 | - | - | - |
 | `Meeting` | One meeting | [Who does what](#who-does-what) |
 | `MeetingAttendee` | Role, `attended` (empty = not recorded), general absence reason (sick leave is "Leave") | With the meeting |
-| `MeetingShare` | Minutes the LM shared by hand: 1-on-1 or squad meeting, with the PM | `meeting_access.py` decides |
+| `MeetingShare` | Minutes the PM was given: a 1-on-1 by hand, a squad meeting by its Share | `meeting_access.py` decides |
 | `OneOnOneDetail`, `TeamMeetingDetail` | Typed fields: allocation, pulses, load; topic, team pulse, next rotation | The author; readers through the minutes |
 | `MeetingConfidential` | Attrition risk, key signals, escalation | **Only the LM who wrote it**: not staff, HBPR, PM, Manager or a new LM |
 | `MeetingActionItem` | One row per item, however many meetings list it; `for_squad` marks squad items | The LM who wrote it; readers through the minutes |
@@ -194,7 +205,7 @@ a reader that private notes exist.
 | `squad-meetings/` | History: shared squad meetings, earlier entries, skips | Paged, `?leader=`, `?year=` (2000-2100). No rule of its own: meetings as `meetings/`, earlier entries as `hbpr-evidence/`, skips as meetings. Never notes, `pm_note`, links, `partner_summary` or `published_minutes` |
 | `meetings/` | Old rows | Creates no squad meeting. On a template row PATCH, PUT, `share/` and DELETE answer 409; reading, `readers/`, `share-with/`, `stop-sharing/` work |
 | `live-meetings/` | Template rows | `start/`: an LM, or a Manager with direct reports. The rest: **only the organizer**, no staff bypass: `start-options/`, `start/`, GET, PATCH, `confidential/`, `share/`, `minutes/`, `discard-preview/`, DELETE |
-| `action-items/` | Items | Only `leader`: list, create, PATCH, `close/`, `reopen/`, DELETE |
+| `action-items/` | Items | Only `leader`: list, create, PATCH, `close/`, `reopen/`, DELETE, `unfinished/` |
 | `live-meetings/overview/` | Figures of the Meetings tab, deadlines on the Squad Meeting tab | The author's own meetings only; never private notes |
 | `meeting-word/{id}/` | The Word file of shared minutes | Readers and version as the PDF, export throttle, no-store. `?private=1`: the organizer only |
 | `pm/records/`, `pm/meeting-totals/` | PM Meetings page | `facts` and totals come from the shared copy only, and only where this PM may read the minutes. `subtype` filters by meeting type. Carried items count once, in the latest minutes of each person or squad |
@@ -204,11 +215,13 @@ What a type is: `meeting_types.py`. Rules live in `meeting_live.py`, `meeting_ac
 Every write is one transaction with the meeting locked first, then its items.
 
 - **Revision:** a save sends the `revision` it last read; a stale one answers 409 `{detail, current}` and saves nothing.
-- **Closed year** (of `occurred_on`): meeting edits and new sharing are blocked. Organizers can still revoke a hand share, including a suspended grant. An open item stays editable.
+- **Closed year** (of `occurred_on`): meeting edits and new sharing are blocked. Organizers can still revoke a PM's share, including a suspended grant (a squad meeting: the button shows only while the PM can read it). An open item stays editable.
 - **One per day** from version 1: one 1-on-1 per LM, employee and day; one squad meeting per LM and day.
   A second start opens the first.
 - **`start-options/`** gives the dialogs whether there is a squad (`has_squad_members`) and
   the final months: a meeting may be entered there, but never deleted, so the dialog says it first.
+- **`action-items/unfinished/?on=`** counts the caller's unfinished items a meeting on that date (default today) would
+  list, per employee and for the squad: the hint in the start dialogs. Same date rule as `items_for`.
 - **Deadline:** `minutes_due_at` is set once at the start: same clock time on the next working day, or the end of it
   when started on a weekend or holiday (Europe/Tirane). `first_shared_at` never moves and is what counts.
 
@@ -240,14 +253,14 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
 - **Never return `published_minutes`**: it holds the escalations. Every page, copy and PDF uses
   `shared_view(meeting, audience)`: the shared copy in words, so the browser has no labels and never builds
   minutes from live text. Doors answer it as `minutes` beside the text; null for an old row.
-- A hand share confirms the displayed recipient. If the pairing changes, the organizer must review the updated recipient before sharing again.
-- **Nothing reaches the PM by itself:** the note waits for "Send note", the minutes for "Share with Project Manager".
+- Both shares confirm the displayed recipient (`expected_reader_id`). If the pairing changes, the organizer must review the updated recipient before sharing again.
+- **Nothing reaches the PM by itself:** the note waits for "Send note", squad minutes for "Share", a 1-on-1 for "Share with Project Manager".
 
 | Reader | Page | Version |
 | - | - | - |
 | Employee; squad member listed in the meeting and still the leader's report | My Records | Own |
 | Author | `live-meetings/{id}/minutes/` (copy), PDF | Own, never the partner version |
-| PM, while hand-shared and paired, shared since the pairing began | PM record detail | Partner |
+| PM, while the share is active and they are paired, shared since the pairing began | PM record detail | Partner |
 | PM, the same rows | PM Meetings page (`/pm/meetings`): list signals, open and escalated actions, totals | Partner |
 
 - **PDF:** kind `tl_scorecard.meeting`, route `meeting-minutes` (item 101). `minutes_audience()` applies the rules of the
@@ -257,6 +270,8 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
   beside each PDF action. It prints `shared_view`, plus the meeting's deadline. The "Escalate to PM/HR?"
   column is filled only in the partner version. A person whose attendance is not recorded is listed as "Not recorded",
   never among those present.
+- **Download messages:** the menu closes on the click, so PDF and Word both say "Preparing", then "downloaded" or the
+  reason it failed (`components/meetings/useMinutesDownload.ts`, one hook for both).
 
 HBPRs can open the full published summary of a squad or Manager meeting for an assigned Line Manager from **HBPR Records → Meetings → View**. The HBPR has no door to a 1-on-1.
 
@@ -284,14 +299,18 @@ HBPRs can open the full published summary of a squad or Manager meeting for an a
   added. jsdom does not show this; test it in a browser.
 - **Closed year:** text boxes are `readOnly`, not disabled (disabled text is too pale); choices sit in `Choices`.
 - A dialog opened from state returns the keyboard with `useDialogFocus`; Radix does it only for its own trigger.
-- **Action rows** are memoized (`ItemRow`): give them `state.rowActions` and kept `owners`, never a new function or
-  array per render, or every key in the minutes draws them all. One line per action needs a list of 56rem
-  (`@4xl`), as at 1920 px; at 1280 and 1440 px with the sidebar open the text has its own line.
+- **Words on screen:** Tasks, To do, In progress, Done, "Flag for PM", "Next squad meeting". Stored keys, server labels, Word, PDF
+  and copied text keep Action items, Open, Ongoing, Closed, Escalated, Next topic and Next presenter: Word finds facts by label.
+- **Task rows** are memoized (`ItemRow`): give them `state.rowActions` and kept `owners`, never a new function or
+  array per render, or every key in the minutes draws them all. The text has its
+  own line at every width.
+- **Next squad meeting:** a topic; "Add presenter" opens the optional presenter.
+- **Share again** is also on when the PM of today has no access to shared squad minutes (`useMeetingReaders`).
 - **Who to pick** in a dialog about a team member comes from `team-members/` (`useTeamMemberOptions`), as the API checks.
 - After a meeting is held, logged or discarded call `refreshAfterMeeting()`: the due dates come from held meetings.
 - **Meetings tab** (`/tl-scorecard?tab=meetings`): 1-on-1 and Manager meetings only: "Start meeting" (a 1-on-1), what
   is due, the list and the Manager schedule. A 1-on-1 schedule also opens from the Team tab. Its "Meetings held" and
-  "Minutes shared" leave squad meetings out; open actions and escalations count every item.
+  "Minutes shared" leave squad meetings out; unfinished and flagged tasks count every item.
 - **Squad Meeting tab** (`?tab=evidence`, `FE/components/squad/`): for a Line Manager, a Manager with direct reports
   and staff; not a PM who is no Line Manager. In order: the HBPR and schedule card (with an assigned HBPR), or "Squad
   schedule" (a Line Manager without one sets and changes it there, through `meeting-plans/`; Managers do not plan);
@@ -309,8 +328,9 @@ HBPRs can open the full published summary of a squad or Manager meeting for an a
 
 ## Alerts (no name, no text)
 
-First share: the employee, or the squad members who may read it (the same set as My Records) and the HBPR. Hand share: the PM. Manager meeting:
-the Manager when shared, the HBPR when logged or changed. Start, autosave, share again: nobody.
+First share: the employee, or the squad members who may read it (the same set as My Records) and the HBPR. The PM: when
+a 1-on-1 or squad minutes are first opened to them. Manager meeting: the Manager when shared, the HBPR when logged or changed.
+Start, autosave, share again to the same people: nobody.
 Squad meeting due: the LM. Overdue: the LM and today's HBPR. One per leader and slot (`reminders.py`).
 
 ## Archive, purge, backup

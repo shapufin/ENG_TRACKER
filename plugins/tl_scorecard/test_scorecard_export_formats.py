@@ -85,6 +85,11 @@ class SummaryExportFormatTests(TestCase):
                 self.assertEqual(resp.content[:2], b'PK')
                 self.assertTrue(resp['Content-Disposition'].endswith('.xlsx"'))
 
+    def test_workbook_name_survives_a_username_outside_latin_1(self):
+        self.leader.username = 'жана'
+        self.leader.save()
+        self.assertIn("filename*=utf-8''tl_scorecard_%D0%B6", self._get()['Content-Disposition'])
+
     def test_workbook_sheets_and_numeric_one_to_one_summary(self):
         wb = load_workbook(io.BytesIO(self._get({'file_format': 'xlsx'}).content))
         self.assertEqual(wb.sheetnames, SHEETS)

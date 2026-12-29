@@ -10,6 +10,13 @@ import { useMinutesWord } from "./useMinutesWord";
 
 type HeadingLevel = 3 | 4;
 
+/** The server's words, as the page where the task is written says them. */
+const STATUS_WORDS: Record<string, string> = {
+  Open: "To do",
+  Ongoing: "In progress",
+  Closed: "Done",
+};
+
 const Part: React.FC<{ title: string; level: HeadingLevel; children: React.ReactNode }> = ({
   title,
   level,
@@ -73,17 +80,22 @@ export const MeetingMinutes: React.FC<{
         </Part>
       ))}
       {action_items.length > 0 && (
-        <Part title="Action items" level={headingLevel}>
-          <ul aria-label="Action items" className="divide-line-subtle divide-y">
+        <Part title="Tasks" level={headingLevel}>
+          <ul aria-label="Tasks" className="divide-line-subtle divide-y">
             {action_items.map((item, index) => (
               <li key={index} className="py-2 first:pt-0 last:pb-0">
                 <p className="break-words">{item.text}</p>
                 <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span>{actionFacts(item).join(" · ")}</span>
+                  <span>
+                    {actionFacts({
+                      ...item,
+                      status: STATUS_WORDS[item.status] ?? item.status,
+                    }).join(" · ")}
+                  </span>
                   {item.escalate && (
                     <Badge variant="warning">
                       <Flag className="mr-1 h-3 w-3" aria-hidden="true" />
-                      For PM
+                      Flagged for you
                     </Badge>
                   )}
                 </div>

@@ -564,7 +564,7 @@ class AnalyticsUserBreakdownTests(TestCase):
         data = AnalyticsReportGenerator.generate_csv_report(
             period='custom', date_from='2026-07-01', date_to='2026-07-31',
         )
-        reader = csv_mod.DictReader(io.StringIO(data))
+        reader = csv_mod.DictReader(io.StringIO(data.decode('utf-8-sig')))
         rows = list(reader)
         self.assertGreater(len(rows), 0)
         self.assertIn('User', rows[0])

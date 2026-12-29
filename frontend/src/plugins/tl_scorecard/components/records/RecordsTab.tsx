@@ -7,6 +7,7 @@ import { Chip } from "@/components/ui/Chip";
 import { useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import { downloadBlobResponse } from "@/lib/download";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
@@ -250,7 +251,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
               aria-label="Export visible records (CSV)"
               title="Export visible records (CSV)"
               onClick={() => {
-                const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+                const stamp = currentBusinessDateISO().replaceAll("-", "");
                 downloadBlobResponse(
                   new Blob([recordsToCsv(RECORD_CONFIGS[activeIndex], activeRows ?? [])], {
                     type: "text/csv",

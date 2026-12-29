@@ -4,6 +4,7 @@ from datetime import date
 from django.contrib.auth.models import User
 from django.http import HttpResponse
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.http import content_disposition_header
 from rest_framework import serializers, viewsets, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -473,7 +474,7 @@ class TLScorecardViewSet(PluginPermissionMixin, viewsets.ViewSet):
         response = HttpResponse(
             body, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        response['Content-Disposition'] = content_disposition_header(True, filename)
         return response
 
     def _report_data(self, request, leader, month, scope):

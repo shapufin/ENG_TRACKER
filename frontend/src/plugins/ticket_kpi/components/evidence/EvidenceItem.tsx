@@ -17,6 +17,8 @@ import {
   Loader2,
 } from "lucide-react";
 import { EvidenceStatusBadge } from "./EvidenceStatusBadge";
+import { toast } from "sonner";
+import { downloadBlobResponse, exportErrorMessage } from "@/lib/download";
 import { formatMonthLabel } from "@/lib/monthOptions";
 import { ticketKPIService } from "../../services/ticketKPIService";
 import type { KPIEvidence } from "../../types/ticketKPI";
@@ -40,18 +42,7 @@ const typeIcons: Record<string, React.ReactNode> = {
 };
 
 // Extensions that browsers can render inline (open in a tab).
-const BROWSER_VIEWABLE = new Set([
-  "pdf",
-  "png",
-  "jpg",
-  "jpeg",
-  "gif",
-  "webp",
-  "txt",
-  "html",
-  "htm",
-  "csv",
-]);
+const BROWSER_VIEWABLE = new Set(["pdf", "png", "jpg", "jpeg", "gif", "webp", "txt"]);
 
 const getExtension = (fileName?: string | null): string => {
   if (!fileName) return "";
@@ -95,25 +86,18 @@ export const EvidenceItem = memo(function EvidenceItem({
     setIsFileLoading(true);
     try {
       const blob = await ticketKPIService.downloadEvidenceFile(item.id);
-      const url = window.URL.createObjectURL(blob);
-
       if (isViewable) {
+        const url = window.URL.createObjectURL(blob);
         // Open browser-viewable files (PDF, images, HTML, text) in a new tab
         window.open(url, "_blank", "noopener,noreferrer");
         // Revoke after a delay so the tab has time to load the content
         setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
       } else {
         // Trigger download for office docs, email files, etc.
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = item.file_name ?? item.file ?? `document_${item.id}`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
+        downloadBlobResponse(blob, item.file_name ?? item.file ?? `document_${item.id}`);
       }
-    } catch {
-      // Silently fail — the toast is handled by the API interceptor
+    } catch (error) {
+      toast.error(exportErrorMessage(error, "Could not open the file."));
     } finally {
       setIsFileLoading(false);
     }

@@ -1,4 +1,6 @@
 import { csvCell } from "@/lib/csvSafe";
+import { downloadCsv } from "@/lib/download";
+
 export interface TeamMemberRow {
   user_id: number;
   username: string;
@@ -41,13 +43,5 @@ export const downloadTeamCSV = (month: string, summary?: TeamSummary) => {
     ]),
   ];
   const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `team_kpi_${month.slice(0, 7)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  window.URL.revokeObjectURL(url);
-  document.body.removeChild(a);
+  downloadCsv(`team_kpi_${month.slice(0, 7)}.csv`, csv);
 };

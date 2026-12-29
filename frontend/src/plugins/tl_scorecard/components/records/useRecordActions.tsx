@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { useMeetingReaders } from "../../hooks/useMeetingReaders";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import { meetingPath } from "../meetings/meetingMeta";
 import { EditRecordDialog } from "./EditRecordDialog";
@@ -85,7 +86,7 @@ interface Pending {
 }
 
 const INVALIDATED = ["records", "scorecard", "escalations"] as const;
-const MEETING_INVALIDATED = ["meeting-plans", "team-members"] as const;
+const MEETING_INVALIDATED = ["meeting-plans", "team-members", "meeting-readers"] as const;
 
 /** Runs a record's state action and renders the dialogs that action needs. */
 export const useRecordActions = (viewer: Viewer) => {
@@ -105,19 +106,28 @@ export const useRecordActions = (viewer: Viewer) => {
   // answers for the caller, so staff sharing someone else's meeting get the "if any" wording.
   const shareRecord = pending?.action === "share" ? (pending.record as Meeting) : null;
   const isOrganizer = shareRecord !== null && shareRecord.organizer === viewer.userId;
+  // Squad minutes reach that person with the share, so the form confirms who it is.
+  const isOwnSquad = isOrganizer && shareRecord.meeting_type === "team_meeting";
+  const readers = useMeetingReaders(shareRecord?.id ?? 0, isOwnSquad);
+  /** Null when nobody is paired, undefined while that is not known. */
+  const squadReader = isOwnSquad ? readers.data && readers.data.project_manager : undefined;
   const pmQuery = useQuery({
     queryKey: ["tl-scorecard", "my-project-manager"],
     queryFn: () => tlScorecardService.getMyProjectManager(),
     // The screen itself says when this optional source is unavailable.
     meta: { silentError: true },
-    enabled: isOrganizer,
+    enabled: isOrganizer && !isOwnSquad,
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
   const shareCopy = shareRecord
     ? meetingShareCopy(
         shareRecord,
-        isOrganizer && pmQuery.data ? pmQuery.data.name?.trim() || null : undefined
+        isOwnSquad
+          ? squadReader && squadReader.name
+          : isOrganizer && pmQuery.data
+            ? pmQuery.data.name?.trim() || null
+            : undefined
       )
     : null;
 
@@ -126,6 +136,9 @@ export const useRecordActions = (viewer: Viewer) => {
       await fn();
     } catch (error) {
       toast.error(errorMessage(error));
+      // Somebody else may be the Project Manager now; an open form then names them.
+      if (kind === "meetings")
+        void queryClient.invalidateQueries({ queryKey: ["tl-scorecard", "meeting-readers"] });
       throw error;
     }
     toast.success(success);
@@ -250,7 +263,14 @@ export const useRecordActions = (viewer: Viewer) => {
           required={noteAction.required}
           onSubmit={(note) =>
             perform(
-              () => noteAction.call(pending.record.id, note),
+              () =>
+                isOwnSquad
+                  ? tlScorecardService.shareMeeting(
+                      pending.record.id,
+                      note,
+                      squadReader && squadReader.id
+                    )
+                  : noteAction.call(pending.record.id, note),
               noteAction.success,
               pending.config.key
             )

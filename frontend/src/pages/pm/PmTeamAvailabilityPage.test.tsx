@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { PmTeamAvailabilityPage } from "./PmTeamAvailabilityPage";
@@ -9,7 +9,6 @@ import {
   type PmWorkspaceLeaveRow,
 } from "@/services/pmWorkspaceService";
 import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
-import { computeAvailabilityStats } from "./pmAvailability";
 
 vi.mock("@/services/pmWorkspaceService", () => ({
   pmWorkspaceService: {
@@ -18,11 +17,6 @@ vi.mock("@/services/pmWorkspaceService", () => ({
     getLeaveWindow: vi.fn(),
   },
 }));
-
-vi.mock("./pmAvailability", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./pmAvailability")>();
-  return { ...actual, computeAvailabilityStats: vi.fn(actual.computeAvailabilityStats) };
-});
 
 vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/pmLeaveUtils")>();
@@ -47,6 +41,12 @@ const lineManagers: PmLineManagerSummary[] = [
     balance: { year: 2026, allowance: 20, carry_over: 0, used: 2, pending: 0, remaining: 18 },
   },
 ];
+const secondManager: PmLineManagerSummary = {
+  ...lineManagers[0],
+  id: 11,
+  name: "Arben Duka",
+  team_name: "Gamma",
+};
 
 const leaveRow = (
   over: Partial<PmWorkspaceLeaveRow> &
@@ -137,10 +137,22 @@ const renderPage = () => {
   return client;
 };
 
-const teamSection = () => screen.findByRole("region", { name: "Bledi Kola team availability" });
-const bars = (scope: HTMLElement) =>
-  within(scope).queryAllByRole("button", { name: /, (approved|pending),/ });
-const figure = (label: string) => screen.getByText(label).closest("div")!.parentElement!;
+const results = () => screen.findByRole("table", { name: "Recorded leave" });
+/** The text of each row on screen, header left out. */
+const rowTexts = () =>
+  within(screen.getByRole("table", { name: "Recorded leave" }))
+    .getAllByRole("row")
+    .slice(1)
+    .map((item) => item.textContent ?? "");
+const openFilters = () => fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+const choose = async (filter: string, option: string) => {
+  fireEvent.keyDown(screen.getByRole("combobox", { name: filter }), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+};
+const search = (value: string) =>
+  fireEvent.change(screen.getByLabelText("Search team availability"), { target: { value } });
+const exportButton = () => screen.getByRole("button", { name: /^Export CSV/ });
+const refuse = (status: number) => Object.assign(new Error("refused"), { response: { status } });
 const csvLines = () => vi.mocked(triggerCsvDownload).mock.calls[0][1].trim().split("\r\n");
 const pickRange = (from: string, to: string) => {
   fireEvent.click(screen.getByRole("button", { name: /^Date range/ }));
@@ -180,200 +192,282 @@ describe("PmTeamAvailabilityPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows four figures for today, the period and what is waiting", async () => {
-    mockLeave([leaveRows[0], leaveRows[1], { ...leaveRows[2], status: "pending" }]);
+  it("answers who has leave and whether it is approved, without a click", async () => {
     renderPage();
-    await teamSection();
-    expect(figure("Out today")).toHaveTextContent("1");
-    expect(figure("Out in period")).toHaveTextContent("3");
-    expect(figure("Waiting for you")).toHaveTextContent("1");
-    expect(figure("Waiting for LM")).toHaveTextContent("1");
+    const table = await results();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Team availability");
+    expect(
+      screen.getByText("Recorded leave only. Pending requests may change.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("3 requests · 3 people");
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent)
+    ).toEqual(["Person", "Leave dates", "Days in range", "Status", "Line Manager / team"]);
+    const [first, second, third] = rowTexts();
+    expect(first).toContain("Acme, Beta");
+    expect(first).toContain("14/12/2026 – 16/12/2026");
+    expect(first).toContain("Approved");
+    expect(first).toContain("Bledi Kola · Alpha");
+    expect(second).toContain("Pending Line Manager decision");
+    expect(third).toMatch(/^Bledi KolaLine Manager/);
+    expect(document.body).not.toHaveTextContent("SECRET EMPLOYEE REASON");
   });
 
-  it("says the most people out on one day and hides who is not on leave", async () => {
+  it("asks for no team roster until a person is opened", async () => {
+    renderPage();
+    await results();
+    expect(pmWorkspaceService.getLineManagerTeam).not.toHaveBeenCalled();
+  });
+
+  it("counts a person with two requests once", async () => {
     mockLeave([
-      leaveRows[0],
-      { ...leaveRows[1], start_date: "2026-12-16", end_date: "2026-12-17" },
+      leaveRows[1],
+      { ...leaveRows[1], id: 9, start_date: "2026-12-16", end_date: "2026-12-16" },
     ]);
     renderPage();
-    const section = await teamSection();
-    expect(section).toHaveTextContent("most out on one day: 2 of 4 (16/12)");
-    expect(within(section).queryByText("Idle Person")).not.toBeInTheDocument();
-    const more = within(section).getByRole("button", { name: "+ 2 not on leave" });
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(more);
-    expect(within(section).getByRole("button", { name: "Idle Person" })).toBeInTheDocument();
-    expect(within(section).getAllByRole("link", { name: "Bledi Kola" }).length).toBeGreaterThan(0);
+    await results();
+    expect(screen.getByRole("status")).toHaveTextContent("2 requests · 1 person");
+    expect(rowTexts()[0]).toContain("16/12/2026");
   });
 
-  it("draws a bar per request with accessible text and no leave type beside the name", async () => {
+  it("shows one row for a request with several clients and Line Managers", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-15",
+      results: [...lineManagers, secondManager],
+    });
+    mockLeave([{ ...leaveRows[0], line_manager_ids: [10, 11, 10] }]);
     renderPage();
-    const section = await teamSection();
-    expect(bars(section)).toHaveLength(3);
+    await results();
+    expect(rowTexts()).toHaveLength(1);
+    expect(rowTexts()[0]).toContain("Bledi Kola, Arben Duka · Alpha");
+    expect(screen.getByRole("status")).toHaveTextContent("1 request · 1 person");
+  });
+
+  it("keeps a zero day count and shows a dash for a missing one", async () => {
+    mockLeave([
+      { ...leaveRows[0], days_in_window: 0 },
+      { ...leaveRows[1], days_in_window: null as unknown as number },
+    ]);
+    renderPage();
+    const table = await results();
+    const days = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((item) => within(item).getAllByRole("cell")[2].textContent);
+    expect(days).toEqual(["0", "—"]);
+  });
+
+  it("gives nothing away about an employee's leave type or half day", async () => {
+    mockLeave([{ ...leaveRows[0], is_half_day: true, half_day_period: "morning" }]);
+    renderPage();
+    await results();
+    expect(document.body.innerHTML).not.toMatch(/half|morning|vacation|sick/i);
+    fireEvent.click(exportButton());
+    expect(csvLines()[1]).toContain(",Leave,");
+    expect(csvLines()[1]).not.toMatch(/half|morning/i);
+  });
+
+  it("filters by Line Manager, client and status together, and Reset clears them", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-15",
+      results: [...lineManagers, secondManager],
+    });
+    mockLeave([
+      ...leaveRows,
+      { ...leaveRows[1], id: 4, user_id: 24, user_name: "Dea Muka", line_manager_ids: [11] },
+      { ...leaveRows[1], id: 5, user_id: 25, user_name: "Eri Leka", clients: [] },
+    ]);
+    renderPage();
+    await results();
+    expect(screen.queryByRole("combobox", { name: "Line Manager" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reset" })).not.toBeInTheDocument();
+    openFilters();
+    await choose("Line Manager", "Bledi Kola");
+    expect(rowTexts()).toHaveLength(4);
+    await choose("Status", "Pending");
+    expect(rowTexts()).toHaveLength(2);
+    await choose("Client", "Unassigned");
+    expect(rowTexts()).toHaveLength(1);
+    expect(rowTexts()[0]).toContain("Eri Leka");
+    // Folded away, the criteria stay readable.
+    openFilters();
+    expect(screen.queryByRole("combobox", { name: "Status" })).not.toBeInTheDocument();
+    expect(screen.getByText("Bledi Kola · Unassigned · Pending")).toBeInTheDocument();
+    search("nobody");
+    expect(screen.getByText("No leave matches your filters.")).toBeInTheDocument();
+    expect(exportButton()).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Reset" })[0]);
+    await waitFor(() => expect(rowTexts()).toHaveLength(5));
+    expect(screen.getByLabelText("Search team availability")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Reset" })).not.toBeInTheDocument();
+  });
+
+  it("asks for the dates of each preset, and Reset restores 14 days", async () => {
+    renderPage();
+    await results();
     expect(
-      within(section).getByRole("button", {
-        name: /Arti Hoxha, employee, pending, 18\/12\/2026 – 19\/12\/2026.*2 working days/,
-      })
+      screen.getByRole("button", { name: "Date range: 15/12/2026 - 28/12/2026" })
     ).toBeInTheDocument();
-    expect(within(section).queryByText("Annual leave")).not.toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: "View" })).not.toBeInTheDocument();
-    expect(screen.queryByText("SECRET EMPLOYEE REASON")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^(Approve|Reject)\b/i })).not.toBeInTheDocument();
-    expect(screen.queryByText(/does not guarantee/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "About these figures" }));
-    expect(await screen.findByText(/does not guarantee staffing coverage/)).toBeInTheDocument();
-  });
-
-  it("filters to approved or waiting and exports the rows shown", async () => {
-    renderPage();
-    const section = await teamSection();
-    fireEvent.click(screen.getByRole("button", { name: "Waiting" }));
-    expect(bars(section)).toHaveLength(1);
-    expect(within(section).queryByRole("button", { name: /not on leave/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Export CSV (1)" }));
-    expect(csvLines()).toHaveLength(2);
-    expect(csvLines()[1]).toContain("Arti Hoxha");
-    expect(csvLines()[1]).toContain("Pending Line Manager decision");
-
-    fireEvent.click(screen.getByRole("button", { name: "Approved" }));
-    expect(bars(section)).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Export CSV (2)" })).toBeInTheDocument();
-  });
-
-  it("exports formula-safe rows with working days and the range, managers first", async () => {
-    renderPage();
-    await teamSection();
-    fireEvent.click(screen.getByRole("button", { name: "Export CSV (3)" }));
-    const [header, ...rows] = csvLines();
-    expect(header).toContain("Working days in range");
-    expect(header).toContain("Line Manager,Date range");
-    expect(rows.map((row) => row.split(",")[1])).toEqual(["Bledi Kola", "'=SUM(A1)", "Arti Hoxha"]);
-    expect(rows[0]).toContain("2026-12-15 to 2026-12-28");
-  });
-
-  it("groups by client with its on-leave share, and reset goes back to managers", async () => {
-    renderPage();
-    await teamSection();
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Group availability by" }), {
-      key: "ArrowDown",
-    });
-    fireEvent.click(await screen.findByRole("option", { name: "Client" }));
-
-    const acme = await screen.findByRole("region", { name: "Acme availability" });
-    expect(acme).toHaveTextContent("2 of 3 on leave");
-    expect(within(acme).getByRole("button", { name: "+ 1 not on leave" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Beta availability" })).toHaveTextContent(
-      "2 of 2 on leave"
-    );
-    // One row per client a person works for, exactly as shown.
-    fireEvent.click(screen.getByRole("button", { name: "Export CSV (4)" }));
-    expect(
-      csvLines()
-        .slice(1)
-        .map((row) => row.split(",")[0])
-    ).toEqual(["Acme", "Acme", "Beta", "Beta"]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-    expect(await teamSection()).toBeInTheDocument();
-  });
-
-  it("searches rows without changing the team's own figures", async () => {
-    renderPage();
-    const section = await teamSection();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search team availability" }), {
-      target: { value: "arti" },
-    });
-    expect(bars(section)).toHaveLength(1);
-    expect(section).toHaveTextContent("of 4");
-    expect(screen.getByRole("button", { name: "Export CSV (1)" })).toBeInTheDocument();
-  });
-
-  it("applies presets and shows the range as dd/mm/yyyy", async () => {
-    renderPage();
-    await teamSection();
-    expect(screen.getByRole("button", { name: /^Date range/ })).toHaveTextContent(
-      "15/12/2026 - 28/12/2026"
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Month" }));
-    await waitFor(() =>
-      expect(pmWorkspaceService.getLeaveWindow).toHaveBeenLastCalledWith({
-        from: "2026-12-01",
-        to: "2026-12-31",
-      })
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Today" }));
-    await waitFor(() =>
-      expect(pmWorkspaceService.getLeaveWindow).toHaveBeenLastCalledWith({
-        from: "2026-12-15",
-        to: "2026-12-15",
-      })
-    );
-  });
-
-  it("test_annual_filtered_export_without_year_wide_grid", async () => {
-    mockLeave([leaveRows[0], leaveRows[1]]);
-    renderPage();
-    await teamSection();
-    // 93 and 400 days, both ends included.
-    for (const [from, to] of [
-      ["01/01/2026", "03/04/2026"],
-      ["01/01/2026", "04/02/2027"],
+    for (const [name, from, to] of [
+      ["This month", "2026-12-01", "2026-12-31"],
+      ["Today", "2026-12-15", "2026-12-15"],
+      ["Reset", "2026-12-15", "2026-12-28"],
     ]) {
-      pickRange(from, to);
-      const section = await teamSection();
+      fireEvent.click(screen.getByRole("button", { name }));
       await waitFor(() =>
         expect(
-          within(section).getByRole("list", { name: "Bledi Kola leave timeline" })
-        ).toHaveTextContent("18/12/2026 – 19/12/2026")
+          screen.getByRole("button", {
+            name: `Date range: ${from.split("-").reverse().join("/")} - ${to.split("-").reverse().join("/")}`,
+          })
+        ).toBeInTheDocument()
       );
-      expect(bars(section)).toHaveLength(0);
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      expect(screen.getByText(/more than 92 days are shown as a list/i)).toBeInTheDocument();
+      expect(pmWorkspaceService.getLeaveWindow).toHaveBeenCalledWith({ from, to });
     }
-    fireEvent.change(screen.getByLabelText("Search team availability"), {
-      target: { value: "Arti" },
-    });
-    fireEvent.click(await screen.findByRole("button", { name: "Export CSV (1)" }));
-    expect(csvLines()).toHaveLength(2);
-    expect(csvLines()[1]).toContain("Arti Hoxha");
   });
 
-  it("rejects ranges exceeding 400 days without showing zero absences", async () => {
+  describe("after midnight in Tirane", () => {
+    const name = (from: string, to: string) =>
+      `Date range: ${from.split("-").reverse().join("/")} - ${to.split("-").reverse().join("/")}`;
+    const nextMonth = () => vi.setSystemTime(new Date("2026-12-31T23:30:00Z")); // 00:30 on 1 January
+
+    it.each([
+      ["This month", "2027-01-01", "2027-01-31"],
+      ["Today", "2027-01-01", "2027-01-01"],
+      ["Reset", "2027-01-01", "2027-01-14"],
+    ])("%s starts from the new day", async (preset, from, to) => {
+      renderPage();
+      await results();
+      search("a");
+      nextMonth();
+      fireEvent.click(screen.getByRole("button", { name: preset }));
+      expect(await screen.findByRole("button", { name: name(from, to) })).toBeInTheDocument();
+      expect(pmWorkspaceService.getLeaveWindow).toHaveBeenLastCalledWith({ from, to });
+    });
+
+    it("moves a preset by itself, and leaves chosen dates alone", async () => {
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+      vi.setSystemTime(new Date("2026-12-15T09:00:00Z"));
+      renderPage();
+      await results();
+      nextMonth();
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(
+        await screen.findByRole("button", { name: name("2027-01-01", "2027-01-14") })
+      ).toBeInTheDocument();
+      await results();
+      pickRange("05/01/2027", "06/01/2027");
+      vi.setSystemTime(new Date("2027-01-02T09:00:00Z"));
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(
+        screen.getByRole("button", { name: name("2027-01-05", "2027-01-06") })
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe("when the pairings change", () => {
+    const pair = (...rows: PmLineManagerSummary[]) =>
+      vi
+        .mocked(pmWorkspaceService.getLineManagers)
+        .mockResolvedValue({ business_today: "2026-12-15", results: rows });
+    const DEA = {
+      ...leaveRows[1],
+      id: 4,
+      user_id: 24,
+      user_name: "Dea Muka",
+      line_manager_ids: [11],
+      clients: ["Omega"],
+    };
+    const refreshManagers = (client: QueryClient) =>
+      act(() => client.refetchQueries({ queryKey: ["pm", "workspace", "line-managers"] }));
+
+    it("exports nothing once nobody is paired", async () => {
+      const client = renderPage();
+      await results();
+      pair();
+      await refreshManagers(client);
+      expect(await screen.findByText("No Line Managers are paired with you.")).toBeInTheDocument();
+      expect(exportButton()).toBeDisabled();
+      expect(exportButton()).not.toHaveTextContent("3");
+    });
+
+    it("holds back the old list until the new team's leave is there", async () => {
+      pair(...lineManagers, secondManager);
+      mockLeave([...leaveRows, DEA]);
+      const client = renderPage();
+      await results();
+      expect(rowTexts()).toHaveLength(4);
+      vi.mocked(pmWorkspaceService.getLeaveWindow).mockReturnValue(new Promise(() => {}));
+      pair(...lineManagers);
+      await refreshManagers(client);
+      await waitFor(() => expect(screen.queryAllByText("Dea Muka")).toHaveLength(0));
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(exportButton()).toBeDisabled();
+    });
+
+    it("leaves out a request of nobody paired, its client too", async () => {
+      mockLeave([...leaveRows, DEA]);
+      renderPage();
+      await results();
+      expect(rowTexts()).toHaveLength(3);
+      expect(exportButton()).toHaveTextContent("(3)");
+      openFilters();
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Client" }), { key: "ArrowDown" });
+      await screen.findByRole("option", { name: "Acme" });
+      expect(screen.queryByRole("option", { name: "Omega" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("lists 400 days and refuses 401 without a request or old results", async () => {
     renderPage();
-    await teamSection();
+    await results();
+    pickRange("01/01/2026", "04/02/2027");
+    await results();
+    expect(pmWorkspaceService.getLeaveWindow).toHaveBeenLastCalledWith({
+      from: "2026-01-01",
+      to: "2027-02-04",
+    });
+    const calls = vi.mocked(pmWorkspaceService.getLeaveWindow).mock.calls.length;
     pickRange("01/01/2026", "05/02/2027");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Choose 400 days or fewer");
-    expect(screen.getByRole("button", { name: /Export CSV/i })).toBeDisabled();
-    expect(screen.queryByText("Out today")).not.toBeInTheDocument();
-    expect(screen.queryByText(/No recorded leave/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose 400 days or fewer.");
+    expect(pmWorkspaceService.getLeaveWindow).toHaveBeenCalledTimes(calls);
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText(/\d+ requests?/)).not.toBeInTheDocument();
+    expect(exportButton()).toBeDisabled();
   });
 
-  it("does not claim nobody is out today when today is outside the dates", async () => {
-    renderPage();
-    await teamSection();
-    pickRange("01/01/2027", "10/01/2027");
-    await waitFor(() => expect(figure("Out today")).toHaveTextContent("today is outside"));
-  });
-
-  it("shows explicit error state instead of zero absences when API fails", async () => {
-    vi.mocked(pmWorkspaceService.getLeaveWindow).mockRejectedValueOnce(new Error("network"));
-    renderPage();
-    expect(await screen.findByText("Could not load team availability")).toBeInTheDocument();
-    expect(screen.getByText(/Errors are never shown as zero absences/i)).toBeInTheDocument();
-  });
-
-  it("scopes roster errors to the affected Line Manager section", async () => {
-    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValueOnce({
+  it("exports the rows on screen, in the same order, formula-safe", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
       business_today: "2026-12-15",
-      results: [lineManagers[0], { ...lineManagers[0], id: 20, name: "Arben Duka" }],
+      results: [...lineManagers, secondManager],
     });
-    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockImplementation(async (lmId) => {
-      if (lmId === 20) throw new Error("roster down");
-      return { line_manager_id: 10, business_today: "2026-12-15", results: ROSTER };
-    });
+    mockLeave([leaveRows[2], leaveRows[1], { ...leaveRows[0], line_manager_ids: [10, 11] }]);
     renderPage();
-    expect(await screen.findByText("Could not load roster for Arben Duka")).toBeInTheDocument();
-    expect(await teamSection()).not.toHaveTextContent(/Could not load roster/i);
+    await results();
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV (3)" }));
+    const rows = csvLines().slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(
+      /^Bledi Kola; Arben Duka,'=SUM\(A1\),Employee,Alpha,"Acme, Beta",Leave,/
+    );
+    expect(rows[1]).toContain("Arti Hoxha");
+    expect(rows[2]).toContain("Bledi Kola,Bledi Kola,Line Manager");
+    expect(rows[0]).toContain("2026-12-15 to 2026-12-28");
+    expect(vi.mocked(triggerCsvDownload).mock.calls[0][0]).toBe(
+      "team-availability-2026-12-15-to-2026-12-28.csv"
+    );
+  });
+
+  it("links a Line Manager to their page and says the PM decides their request", async () => {
+    mockLeave([{ ...leaveRows[2], status: "pending" }]);
+    renderPage();
+    const table = await results();
+    expect(within(table).getByRole("link", { name: "Bledi Kola" })).toHaveAttribute(
+      "href",
+      "/pm/line-managers/10"
+    );
+    expect(rowTexts()[0]).toContain("Pending your decision");
   });
 
   it("opens the drawer from the name on the leave's own month", async () => {
@@ -381,135 +475,70 @@ describe("PmTeamAvailabilityPage", () => {
       { ...leaveRows[1], status: "approved", start_date: "2027-03-05", end_date: "2027-03-06" },
     ]);
     renderPage();
-    const section = await teamSection();
-    fireEvent.click(within(section).getByRole("button", { name: "Arti Hoxha" }));
+    fireEvent.click(within(await results()).getByRole("button", { name: "Arti Hoxha" }));
     const dialog = await screen.findByRole("dialog", { name: "Arti Hoxha" });
     expect((await within(dialog).findAllByText("05/03/2027 – 06/03/2027")).length).toBeGreaterThan(
       0
     );
   });
 
-  it("opens the details of a bar with a way into the drawer", async () => {
-    renderPage();
-    const section = await teamSection();
-    fireEvent.click(within(section).getByRole("button", { name: /Arti Hoxha, employee, pending/ }));
-    const details = within(section).getByRole("region", { name: "Selected leave event details" });
-    expect(details).toHaveTextContent("Pending Line Manager decision");
-    fireEvent.click(within(details).getByRole("button", { name: "Arti Hoxha" }));
-    expect(await screen.findByRole("dialog", { name: "Arti Hoxha" })).toBeInTheDocument();
-  });
-
-  it("says the Line Manager's own pending leave waits for the PM", async () => {
-    mockLeave([{ ...leaveRows[2], status: "pending" }]);
-    renderPage();
-    const section = await teamSection();
-    fireEvent.click(
-      within(section).getByRole("button", { name: /Bledi Kola, Line Manager, pending/ })
-    );
-    expect(section).toHaveTextContent("Pending your decision");
-    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
-    expect(csvLines()[1]).toContain("Pending your decision");
-  });
-
-  it("names the date button with the dates it shows", async () => {
-    renderPage();
-    await teamSection();
-    expect(
-      screen.getByRole("button", { name: "Date range: 15/12/2026 - 28/12/2026" })
-    ).toBeInTheDocument();
-  });
-
-  it("isolates one client in the groups, figures and CSV", async () => {
-    mockLeave([
-      leaveRows[0],
-      { ...leaveRows[1], status: "approved", start_date: "2026-12-15", end_date: "2026-12-15" },
-      leaveRows[2],
-    ]);
-    renderPage();
-    await teamSection();
-    expect(screen.queryByRole("combobox", { name: "Client" })).not.toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Group availability by" }), {
-      key: "ArrowDown",
-    });
-    fireEvent.click(await screen.findByRole("option", { name: "Client" }));
-    fireEvent.keyDown(await screen.findByRole("combobox", { name: "Client" }), {
-      key: "ArrowDown",
-    });
-    fireEvent.click(await screen.findByRole("option", { name: "Acme" }));
-
-    expect(screen.getByRole("region", { name: "Acme availability" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Beta availability" })).not.toBeInTheDocument();
-    expect(figure("Out today")).toHaveTextContent("1");
-    expect(figure("Out in period")).toHaveTextContent("2");
-    fireEvent.click(screen.getByRole("button", { name: "Export CSV (2)" }));
-    expect(
-      csvLines()
-        .slice(1)
-        .map((line) => line.split(",")[0])
-    ).toEqual(["Acme", "Acme"]);
-  });
-
-  it("offers a retry and no 'not on leave' list in client view when a roster failed", async () => {
+  it("keeps the list when a drawer cannot load its employee", async () => {
     vi.mocked(pmWorkspaceService.getLineManagerTeam).mockRejectedValue(new Error("down"));
     renderPage();
-    await teamSection();
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Group availability by" }), {
-      key: "ArrowDown",
-    });
-    fireEvent.click(await screen.findByRole("option", { name: "Client" }));
-    expect(await screen.findByText("Could not load some team rosters")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /not on leave/ })).not.toBeInTheDocument();
-    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockResolvedValue({
-      line_manager_id: 10,
+    fireEvent.click(within(await results()).getByRole("button", { name: "Arti Hoxha" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Employee unavailable")).toBeInTheDocument();
+    expect(screen.getByText("3 requests · 3 people")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn’t load leave.")).not.toBeInTheDocument();
+  });
+
+  it("says it is loading", async () => {
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect((await screen.findByText("Loading leave…")).closest("[aria-busy='true']")).toBeTruthy();
+    expect(exportButton()).toBeDisabled();
+  });
+
+  it("tells no pairing, an empty period and a failure apart", async () => {
+    mockLeave([]);
+    renderPage();
+    expect(await screen.findByText("No leave recorded for these dates.")).toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValueOnce({
       business_today: "2026-12-15",
-      results: ROSTER,
+      results: [],
     });
-    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
-    expect(await screen.findByRole("button", { name: "+ 1 not on leave" })).toBeInTheDocument();
-  });
-
-  it("shows team and Line Manager in the bar details", async () => {
     renderPage();
-    const section = await teamSection();
-    fireEvent.click(within(section).getByRole("button", { name: /Arti Hoxha, employee, pending/ }));
-    const details = within(section).getByRole("region", { name: "Selected leave event details" });
-    expect(details).toHaveTextContent("Team: Alpha");
-    expect(details).toHaveTextContent("Line Manager: Bledi Kola");
-    expect(details).toHaveTextContent("Seniority: Mid");
-  });
+    expect(await screen.findByText("No Line Managers are paired with you.")).toBeInTheDocument();
+    cleanup();
 
-  it("shows the leave rows before any roster arrives, with no team total", async () => {
-    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockReturnValue(new Promise(() => {}));
+    vi.mocked(pmWorkspaceService.getLeaveWindow).mockRejectedValueOnce(new Error("down"));
     renderPage();
-    const section = await teamSection();
-    expect(bars(section)).toHaveLength(3);
-    expect(section).toHaveTextContent("team size loading");
-    expect(section).not.toHaveTextContent(/ of \d/);
-    expect(within(section).queryByRole("button", { name: /not on leave/ })).not.toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t load leave.")).toBeInTheDocument();
+    expect(screen.queryByText(/\d+ requests?/)).not.toBeInTheDocument();
+    expect(exportButton()).toBeDisabled();
+    mockLeave(leaveRows);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(within(await results()).getAllByRole("row")).toHaveLength(4);
   });
 
-  it("drops a roster the viewer has lost access to", async () => {
-    const client = renderPage();
-    const section = await teamSection();
-    await waitFor(() => expect(section).toHaveTextContent("of 4"));
-    vi.mocked(pmWorkspaceService.getLineManagerTeam).mockRejectedValue({
-      response: { status: 403 },
-    });
-    await client.refetchQueries({ queryKey: ["pm", "workspace", "line-managers", 10, "team"] });
-    expect(await screen.findByText("Could not load roster for Bledi Kola")).toBeInTheDocument();
-    expect(section).not.toHaveTextContent("of 4");
-    expect(within(section).queryByRole("button", { name: /not on leave/ })).not.toBeInTheDocument();
-  });
-
-  it("does not recompute the team statistics while the viewer types", async () => {
-    renderPage();
-    const section = await teamSection();
-    await waitFor(() => expect(section).toHaveTextContent("of 4"));
-    const calls = vi.mocked(computeAvailabilityStats).mock.calls.length;
-    expect(calls).toBeGreaterThan(0);
-    const box = screen.getByRole("searchbox", { name: "Search team availability" });
-    for (const value of ["a", "ar", "arti"]) fireEvent.change(box, { target: { value } });
-    expect(bars(section)).toHaveLength(1);
-    expect(computeAvailabilityStats).toHaveBeenCalledTimes(calls);
-  });
+  it.each(["getLeaveWindow", "getLineManagers"] as const)(
+    "clears everything already shown once %s is refused",
+    async (method) => {
+      const client = renderPage();
+      await results();
+      vi.mocked(pmWorkspaceService[method]).mockRejectedValue(refuse(403));
+      await act(() => client.refetchQueries({ queryKey: ["pm", "workspace"] }));
+      expect(
+        await screen.findByText("You no longer have access to this page.")
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(screen.queryByText("Arti Hoxha")).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+ requests?/)).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Retry|Export|Filters/ })
+      ).not.toBeInTheDocument();
+    }
+  );
 });

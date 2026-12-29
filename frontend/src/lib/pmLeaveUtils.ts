@@ -1,5 +1,6 @@
 import { csvCell } from "@/lib/csvSafe";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
+import { downloadBlobResponse, downloadCsv } from "@/lib/download";
 import type {
   PmLineManagerSummary,
   PmOvertimeStandbyEntry,
@@ -527,26 +528,8 @@ export function buildTeamVacationsCsv(
   return lines.join("\r\n");
 }
 
-/** The leading UTF-8 mark makes Excel read ë and ç correctly. */
-export function triggerCsvDownload(filename: string, csvContent: string): void {
-  const blob = new Blob([`\ufeff${csvContent}`], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
-}
+export const triggerCsvDownload = downloadCsv;
 
 export function triggerBlobDownload(filename: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  downloadBlobResponse(blob, filename);
 }

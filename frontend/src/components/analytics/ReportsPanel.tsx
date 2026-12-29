@@ -13,6 +13,7 @@ import api from "@/lib/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { formatBytes, type ExportJob } from "@/lib/analyticsExports";
+import { downloadBlobResponse, exportErrorMessage } from "@/lib/download";
 
 interface ReportsPanelProps {
   /** Current filter state — used as the filter params for new export jobs. */
@@ -95,24 +96,18 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ currentFilters }) =>
     },
   });
 
-  const handleDownload = async (jobId: number) => {
+  const handleDownload = async (job: ExportJob) => {
     try {
-      const response = await api.get(`plugins/analytics/metrics/export-jobs/${jobId}/download/`, {
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute(
-        "download",
-        `analytics_export_${jobId}.${exportFormat === "excel" ? "xlsx" : "csv"}`
+      const response = await api.get(
+        `plugins/analytics/metrics/export-jobs/${job.job_id}/download/`,
+        { responseType: "blob" }
       );
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch {
-      toast.error("Download failed.");
+      downloadBlobResponse(
+        response.data,
+        `analytics_export_${job.job_id}.${job.format === "excel" ? "xlsx" : "csv"}`
+      );
+    } catch (error) {
+      toast.error(exportErrorMessage(error, "Download failed."));
     }
   };
 
@@ -161,7 +156,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ currentFilters }) =>
       </div>
 
       <p className="text-muted-foreground mt-2 text-xs">
-        Generate large reports in the background. The file will download automatically when ready.
+        Generate large reports in the background. Download the file from the list when it is ready.
       </p>
 
       {jobs.length > 0 && (
@@ -186,7 +181,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ currentFilters }) =>
                   size="sm"
                   variant="ghost"
                   className="h-7 gap-1 text-xs"
-                  onClick={() => handleDownload(job.job_id)}
+                  onClick={() => handleDownload(job)}
                 >
                   <Download className="h-3 w-3" />
                   Download

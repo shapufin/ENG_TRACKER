@@ -20,7 +20,10 @@ vi.mock("../pages/hooks/useMemberIdentity", () => ({
 vi.mock("../services/ticketKPIService", () => ({
   ticketKPIService: { getTickets: vi.fn(), exportTickets: vi.fn() },
 }));
-vi.mock("@/lib/download", () => ({ downloadBlobResponse: vi.fn() }));
+vi.mock("@/lib/download", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/download")>()),
+  downloadBlobResponse: vi.fn(),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 beforeAll(() => {
@@ -114,7 +117,7 @@ describe("MemberTicketRecordsTable export", () => {
   });
 
   it("shows an error toast when the export fails", async () => {
-    vi.mocked(ticketKPIService.exportTickets).mockRejectedValue(new Error("403"));
+    vi.mocked(ticketKPIService.exportTickets).mockRejectedValue({ response: { status: 403 } });
     renderTable();
     await screen.findByText("INC-42");
     fireEvent.click(exportButton()!);

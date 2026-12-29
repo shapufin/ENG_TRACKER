@@ -97,12 +97,12 @@ export function useActionItems(meeting: LiveMeeting) {
       setErrors((all) => ({
         ...without(all, id),
         [NEW_ITEM]:
-          "The action you were editing was closed or deleted somewhere else. Your words are here: add them as a new action or clear them.",
+          "The task you were editing was finished or deleted somewhere else. Your words are here: add them as a new task or clear them.",
       }));
       return false;
     }
     if (text === "") {
-      setErrors((all) => ({ ...all, [id]: "Write what has to be done, or delete the action." }));
+      setErrors((all) => ({ ...all, [id]: "Write what has to be done, or delete the task." }));
       return false;
     }
     if (text !== item.text && !(await update(id, { text }))) return false;

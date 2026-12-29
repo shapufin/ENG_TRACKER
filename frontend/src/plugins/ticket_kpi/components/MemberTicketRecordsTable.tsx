@@ -16,7 +16,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
-import { downloadBlobResponse } from "@/lib/download";
+import { downloadBlobResponse, exportErrorMessage } from "@/lib/download";
 import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/ui/DataTable";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
@@ -572,7 +572,7 @@ export const MemberTicketRecordsTable: React.FC<MemberTicketRecordsTableProps> =
     mutationFn: () =>
       ticketKPIService.exportTickets({ month, year, user_id: userId, filters, ordering }),
     onSuccess: (blob) => downloadBlobResponse(blob, `tickets-${month?.slice(0, 7) ?? year}.csv`),
-    onError: () => toast.error("Could not export tickets"),
+    onError: (error) => toast.error(exportErrorMessage(error, "Could not export tickets")),
   });
 
   const lastConsumed = useRef<TicketRecordsFilterRequest>(undefined);

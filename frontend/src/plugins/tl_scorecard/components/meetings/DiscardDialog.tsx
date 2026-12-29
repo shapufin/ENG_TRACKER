@@ -56,7 +56,7 @@ export const DiscardDialog: React.FC<DiscardDialogProps> = ({
       <div className="space-y-3">
         {preview.isPending && (
           <p aria-busy="true" className="text-muted-foreground text-sm">
-            Checking its action items…
+            Checking its tasks…
           </p>
         )}
         {preview.data?.reason && <ErrorText className="text-sm">{preview.data.reason}</ErrorText>}

@@ -76,6 +76,7 @@ vi.mock("../../services/tlScorecardService", () => ({
     decidePromotionFlag: vi.fn(),
     createIdleStatusUpdate: vi.fn(),
     getMyProjectManager: vi.fn(),
+    getMeetingReaders: vi.fn(),
   },
 }));
 
@@ -484,6 +485,58 @@ describe("RecordsTab state actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Share summary" }));
     await waitFor(() => expect(svc.shareMeeting).toHaveBeenCalledWith(1, "Agreed goals"));
     expect(toast.success).toHaveBeenCalledWith("Summary shared");
+  });
+
+  describe("an earlier squad meeting", () => {
+    const TITLE = "Squad meeting on 2026-09-02";
+    const readers = (project_manager: object | null) =>
+      svc.getMeetingReaders.mockResolvedValue({ data: { project_manager } });
+    const openShare = async (note = "Agreed goals") => {
+      svc.listMeetings.mockResolvedValue([
+        { ...MEETING, meeting_type: "team_meeting", counterparty: null, counterparty_name: null },
+      ]);
+      renderTab();
+      await screen.findAllByRole("button", { name: new RegExp(`${TITLE}$`) });
+      openAction(TITLE, "Share summary");
+      fireEvent.change(await screen.findByLabelText(/^Summary for the squad/), {
+        target: { value: note },
+      });
+    };
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: "Share summary" }));
+
+    it("names the Project Manager who will read it and confirms that person", async () => {
+      readers({ id: 9, name: "Piro", shared_at: null });
+      await openShare();
+      expect(await screen.findByText(/your Project Manager, Piro\./)).toBeInTheDocument();
+      submit();
+      await waitFor(() => expect(svc.shareMeeting).toHaveBeenCalledWith(1, "Agreed goals", 9));
+    });
+
+    it("confirms that nobody is paired", async () => {
+      readers(null);
+      await openShare();
+      expect(
+        await screen.findByText("Read by your members of this squad and your HR partner.")
+      ).toBeInTheDocument();
+      submit();
+      await waitFor(() => expect(svc.shareMeeting).toHaveBeenCalledWith(1, "Agreed goals", null));
+    });
+
+    it("shows the new Project Manager after a refusal and keeps the text", async () => {
+      readers(null);
+      await openShare();
+      await screen.findByText("Read by your members of this squad and your HR partner.");
+      svc.shareMeeting.mockRejectedValueOnce({
+        response: { status: 409, data: { detail: "Check who can read these minutes." } },
+      });
+      readers({ id: 11, name: "Nora", shared_at: null });
+      submit();
+      expect(await screen.findByText(/your Project Manager, Nora\./)).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith("Check who can read these minutes.");
+      expect(screen.getByLabelText(/^Summary for the squad/)).toHaveValue("Agreed goals");
+      submit();
+      await waitFor(() => expect(svc.shareMeeting).toHaveBeenLastCalledWith(1, "Agreed goals", 11));
+    });
   });
 
   it("resolves an idle flag", async () => {

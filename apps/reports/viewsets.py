@@ -1166,27 +1166,18 @@ class AuditLogViewSet(HbprBlockedMixin, TeamLeaderFilterMixin, viewsets.ReadOnly
         memory. Column shape is frozen and must match the frontend
         ``AuditLogsEnhancedPage`` export contract.
         """
-        import csv
-        import io
-        from django.http import StreamingHttpResponse
-        from core.utils.csv_safe import csv_safe
+        from core.utils.csv_safe import csv_response
 
         queryset = self.filter_queryset(self.get_queryset())
 
-        def csv_generator():
-            # UTF-8 BOM for Excel compatibility (non-ASCII usernames).
-            yield '\ufeff'
-            buffer = io.StringIO()
-            writer = csv.writer(buffer)
-            writer.writerow([
-                'User', 'Action', 'Model', 'Object ID', 'Object',
-                'Changes Summary', 'IP Address', 'Timestamp',
-            ])
-            yield buffer.getvalue()
-            buffer.seek(0)
-            buffer.truncate()
+        header = [
+            'User', 'Action', 'Model', 'Object ID', 'Object',
+            'Changes Summary', 'IP Address', 'Timestamp',
+        ]
+
+        def rows():
             for log in queryset.iterator(chunk_size=1000):
-                writer.writerow([csv_safe(v) for v in (
+                yield (
                     log.user.username if log.user else '',
                     log.get_action_display(),
                     log.get_model_name_display(),
@@ -1195,14 +1186,9 @@ class AuditLogViewSet(HbprBlockedMixin, TeamLeaderFilterMixin, viewsets.ReadOnly
                     log.changes_summary,
                     log.ip_address or '',
                     log.timestamp.isoformat() if log.timestamp else '',
-                )])
-                yield buffer.getvalue()
-                buffer.seek(0)
-                buffer.truncate()
+                )
 
-        response = StreamingHttpResponse(csv_generator(), content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="audit_logs.csv"'
-        return response
+        return csv_response('audit_logs.csv', header, rows())
 
     @action(detail=False, methods=['get'])
     def stats(self, request):

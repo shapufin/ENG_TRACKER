@@ -224,8 +224,9 @@ export const tlScorecardService = {
     api.patch(`${BASE}/${resource}/${id}/`, data),
   deleteRecord: (resource: RecordResource, id: number) => api.delete(`${BASE}/${resource}/${id}/`),
 
-  shareMeeting: (id: number, summary: string) =>
-    api.post(`${BASE}/meetings/${id}/share/`, { summary }),
+  /** `projectManager`, for squad minutes, is who the form named: null for nobody, undefined while unknown. */
+  shareMeeting: (id: number, summary: string, projectManager?: number | null) =>
+    api.post(`${BASE}/meetings/${id}/share/`, { summary, expected_reader_id: projectManager }),
   /** Organizer's own 1-on-1 only: who could read it, and who can now. */
   getMeetingReaders: (id: number) => api.get<MeetingReaders>(`${BASE}/meetings/${id}/readers/`),
   shareMeetingWith: (id: number, role: MeetingShareRole, expectedReaderId: number) =>

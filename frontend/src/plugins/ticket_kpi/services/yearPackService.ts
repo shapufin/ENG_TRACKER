@@ -28,7 +28,7 @@ function readResponse(error: unknown): ExportErrorResponse | undefined {
 }
 
 /** Return a useful message for refused, bounded and unauthenticated downloads. */
-export async function yearPackErrorMessage(error: unknown): Promise<string> {
+export function yearPackErrorMessage(error: unknown): string {
   const response = readResponse(error);
   if (response?.status === 502 || response?.status === 503 || response?.status === 504)
     return "PDF service is busy or unavailable, try again in a minute";
@@ -37,14 +37,7 @@ export async function yearPackErrorMessage(error: unknown): Promise<string> {
   if (response?.status === 403)
     return "You can export your own year pack or one of your team members.";
   if (response?.status === 400) {
-    let body = response.data;
-    if (body instanceof Blob) {
-      try {
-        body = JSON.parse(await body.text()) as unknown;
-      } catch {
-        body = undefined;
-      }
-    }
+    const body = response.data;
     if (typeof body === "object" && body !== null) {
       for (const value of Object.values(body)) {
         if (typeof value === "string") return value;

@@ -18,6 +18,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { downloadBlobResponse, exportErrorMessage } from "@/lib/download";
 import { ticketKPIService } from "../../services/ticketKPIService";
 import { formatHours, formatPct } from "../previewTable";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
@@ -65,17 +66,13 @@ export const ReportsSection: React.FC<ReportsSectionProps> = ({ year, onYearChan
   const handleDownloadReport = async () => {
     try {
       const blob = await ticketKPIService.downloadReport(year, reportFormat);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `ticket_kpi_report_${year}.${reportFormat === "excel" ? "xlsx" : "csv"}`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      downloadBlobResponse(
+        blob,
+        `ticket_kpi_report_${year}.${reportFormat === "excel" ? "xlsx" : "csv"}`
+      );
       toast.success("Report downloaded");
-    } catch {
-      toast.error("Download failed");
+    } catch (error) {
+      toast.error(exportErrorMessage(error, "Download failed"));
     }
   };
 

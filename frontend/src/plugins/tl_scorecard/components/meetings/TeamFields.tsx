@@ -1,5 +1,5 @@
-import React, { useId } from "react";
-import { Send } from "lucide-react";
+import React, { useId, useState } from "react";
+import { Plus, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { touchTarget } from "@/components/ui/controlSurface";
@@ -19,8 +19,15 @@ const TextField: React.FC<{
   label: string;
   field: `details.${string}`;
   placeholder?: string;
+  autoFocus?: boolean;
   props: FieldsProps;
-}> = ({ label, field, placeholder, props: { value, change, leave, refused, readOnly } }) => {
+}> = ({
+  label,
+  field,
+  placeholder,
+  autoFocus,
+  props: { value, change, leave, refused, readOnly },
+}) => {
   const id = useId();
   const error = refusedText(refused, field);
   return (
@@ -28,6 +35,7 @@ const TextField: React.FC<{
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
+        autoFocus={autoFocus}
         maxLength={255}
         readOnly={readOnly}
         aria-invalid={error ? true : undefined}
@@ -73,6 +81,81 @@ const Frequency: React.FC<{ readOnly: boolean }> = ({ readOnly }) => {
   );
 };
 
+/** As `_planned_topic()` on the server joins them; it counts characters, not UTF-16 units. */
+const tooLongTogether = (presenter: string, topic: string) =>
+  [...[presenter, topic].filter(Boolean).join(": ")].length > 255;
+
+/** A plan for the next squad meeting. Most have no presenter yet, so that box waits for a click. */
+const NextMeeting: React.FC<{ props: FieldsProps }> = ({ props }) => {
+  const { meeting, value, set, refused, readOnly } = props;
+  const id = useId();
+  const presenter = (value("details.next_presenter") as string | null) ?? "";
+  const topic = (value("details.next_topic") as string | null) ?? "";
+  const stored = (meeting.details as { next_presenter: string }).next_presenter;
+  const [added, setAdded] = useState(false);
+  // Once it was there it stays, also while it is cleared.
+  const [shown, setShown] = useState(false);
+  if (!shown && (added || presenter || stored || "details.next_presenter" in refused))
+    setShown(true);
+  return (
+    <section aria-labelledby={id} className="space-y-4 px-4 py-5 sm:px-6">
+      <div>
+        <h2 id={id} className="text-base font-semibold">
+          Next squad meeting (optional)
+        </h2>
+        <p className="text-muted-foreground mt-0.5 text-xs">
+          We’ll fill this in when you start the next squad meeting.
+        </p>
+      </div>
+      <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-3">
+          <TextField
+            label="Topic"
+            field="details.next_topic"
+            placeholder={readOnly ? undefined : "Example: How to restore a backup"}
+            props={props}
+          />
+          {shown ? (
+            <TextField
+              label="Presenter (optional)"
+              field="details.next_presenter"
+              autoFocus={added}
+              props={props}
+            />
+          ) : (
+            !readOnly && (
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                className={cn("h-auto px-0", touchTarget)}
+                onClick={() => setAdded(true)}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                Add presenter
+              </Button>
+            )
+          )}
+          {tooLongTogether(presenter.trim(), topic.trim()) && (
+            <p role="status" className="text-tone-warning-text text-xs">
+              Only the first 255 characters will carry over.
+            </p>
+          )}
+        </div>
+        <Choices readOnly={readOnly}>
+          <ChoiceField
+            label="Format"
+            options={TOPICS}
+            value={value("details.next_topic_type") as TopicType | ""}
+            onChange={(next) => set("details.next_topic_type", next)}
+            className={WRAP}
+          />
+        </Choices>
+      </div>
+    </section>
+  );
+};
+
 /** The minutes of a squad meeting. Both topics keep their own text when the type is switched. */
 export const TeamFields: React.FC<FieldsProps> = (props) => {
   const { meeting, value, set, readOnly } = props;
@@ -96,7 +179,7 @@ export const TeamFields: React.FC<FieldsProps> = (props) => {
         <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
           <Choices readOnly={readOnly} className="contents">
             <ChoiceField
-              label="Topic"
+              label="Format"
               options={TOPICS}
               value={topic}
               onChange={(next) => set("details.topic_type", next)}
@@ -109,48 +192,31 @@ export const TeamFields: React.FC<FieldsProps> = (props) => {
           editor(topicSection)
         ) : (
           <p className="text-muted-foreground text-sm">
-            {readOnly ? "No topic was chosen." : "Choose a topic to write its summary."}
+            {readOnly ? "No format was chosen." : "Choose a format to write the summary."}
           </p>
         )}
         <Choices readOnly={readOnly}>
           <ScoreField
-            label="Team pulse"
+            label="How is the team feeling today? (optional)"
+            hint="1 = very low · 5 = very good"
+            description="Ask the team in chat. Record one score together. It will appear in the minutes."
             value={value("details.team_pulse") as number | null}
             onChange={(next) => set("details.team_pulse", next)}
-            className="sm:max-w-sm"
+            className="sm:max-w-md"
           />
         </Choices>
       </section>
-      <section aria-labelledby="next-rotation" className="space-y-4 px-4 py-5 sm:px-6">
-        <div>
-          <h2 id="next-rotation" className="text-base font-semibold">
-            Next meeting
-          </h2>
-          <p className="text-muted-foreground mt-0.5 text-xs">
-            The next squad meeting starts with this topic.
-          </p>
-        </div>
-        <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
-          <Choices readOnly={readOnly} className="contents">
-            <ChoiceField
-              label="Next topic type"
-              options={TOPICS}
-              value={value("details.next_topic_type") as TopicType | ""}
-              onChange={(next) => set("details.next_topic_type", next)}
-              className={cn(WRAP, "lg:col-span-2 lg:max-w-md")}
-            />
-          </Choices>
-          <TextField label="Next presenter" field="details.next_presenter" props={props} />
-          <TextField label="Next topic" field="details.next_topic" props={props} />
-        </div>
-      </section>
+      <NextMeeting props={props} />
     </>
   );
 };
 
 /** Goes to the Project Manager when it is sent, never while it is being written. */
 export const PmNote: React.FC<{
-  name: string;
+  /** The Project Manager of today; null when nobody is paired. */
+  name: string | null;
+  /** Why they cannot read a note of this meeting, although they are paired; null when they can. */
+  unreadable: string | null;
   /** What the server has, so what they can read. */
   stored: string;
   draft: string;
@@ -159,7 +225,7 @@ export const PmNote: React.FC<{
   readOnly: boolean;
   /** What the server said when it did not take the note. */
   refused: string | null;
-}> = ({ name, stored, draft, onDraft, onSend, readOnly, refused }) => {
+}> = ({ name, unreadable, stored, draft, onDraft, onSend, readOnly, refused }) => {
   const id = useId();
   const changed = draft.trim() !== stored.trim();
   return (
@@ -168,7 +234,12 @@ export const PmNote: React.FC<{
         Note for your Project Manager
       </Label>
       <p id={`${id}-hint`} className="text-muted-foreground text-xs">
-        Not part of the minutes. {name} reads it only after you send it; the squad never does.
+        Send this separately. It stays out of the squad minutes.
+        {unreadable
+          ? ` ${unreadable}`
+          : name
+            ? ` ${name} reads it once you send it.`
+            : " No Project Manager is paired right now."}
       </p>
       <Textarea
         id={id}
@@ -186,20 +257,24 @@ export const PmNote: React.FC<{
           variant="outline"
           size="control-sm"
           className={touchTarget}
-          disabled={readOnly || !changed}
+          disabled={readOnly || !changed || (unreadable !== null && draft.trim() !== "")}
           onClick={onSend}
         >
           <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
           {stored && !draft.trim() ? "Remove note" : "Send note"}
         </Button>
         <span className="text-muted-foreground text-xs">
-          {changed
-            ? stored
-              ? `${name} still reads the earlier note.`
-              : "Not sent yet."
-            : stored
-              ? `${name} can read this note.`
-              : ""}
+          {unreadable
+            ? stored && "You can remove the note."
+            : changed
+              ? stored
+                ? `${name ?? "Your Project Manager"} still reads the earlier note.`
+                : "Not sent yet."
+              : stored
+                ? name
+                  ? `${name} can read this note.`
+                  : "Sent."
+                : ""}
         </span>
       </div>
     </section>

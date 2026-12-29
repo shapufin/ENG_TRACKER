@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Lock } from "lucide-react";
 import { toast } from "sonner";
+import { exportErrorMessage } from "@/lib/download";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DetailDrawerHero, DetailDrawerMetricCard } from "@/components/ui/DetailDrawer";
@@ -99,8 +100,10 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
         `pm-ot-standby-employee-${member.user_id}-${month}${isOpenMonth ? "-provisional" : ""}.xlsx`,
         workbook
       );
-    } catch {
-      toast.error("Could not export this employee's hours workbook. Please retry.");
+    } catch (error) {
+      toast.error(
+        exportErrorMessage(error, "Could not export this employee's hours workbook. Please retry.")
+      );
     } finally {
       setIsExporting(false);
     }

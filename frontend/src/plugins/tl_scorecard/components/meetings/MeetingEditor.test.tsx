@@ -28,7 +28,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return { ...actual, default: { get: vi.fn() } };
 });
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn() },
+}));
 const auth = vi.hoisted(() => ({
   user: { id: 1, username: "lira", full_name: "" },
   requestLogout: (_after: () => void) => {},
@@ -175,7 +177,7 @@ const user = {
   },
 };
 const box = (name: RegExp) => screen.getByRole("textbox", { name });
-const shareButton = (name = /^share with/i) => screen.getAllByRole("button", { name })[0];
+const shareButton = (name = /^share (with|minutes)/i) => screen.getAllByRole("button", { name })[0];
 
 /** Buttons that leave the way the command palette, the search, the menus and an alert do. */
 const Exits: React.FC = () => {
@@ -285,7 +287,7 @@ describe("one-on-one", () => {
   it("shares only after everything typed is saved", async () => {
     const user = await open(oneOnOne());
     await user.type(box(/^workload/i), "Last words");
-    await user.type(box(/new action/i), "Call the client");
+    await user.type(box(/new task/i), "Call the client");
     await user.click(shareButton());
     await user.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: /^share with/i })
@@ -384,20 +386,20 @@ describe("one-on-one", () => {
     // Nothing invites to write, save or share.
     expect(screen.queryByText(/saves as you type/i)).toBeNull();
     expect(screen.queryByText(/until you share again/i)).toBeNull();
-    expect(screen.queryByRole("textbox", { name: /new action/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /(close|delete) action/i })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /new task/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /(mark|delete) task/i })).toBeNull();
     expect(screen.getByRole("button", { name: "Share again" })).toBeDisabled();
     // The action is still read in full.
     const action = screen.getByText("Order laptop").closest("li")!;
-    expect(action).toHaveTextContent(/Ana Hoxha.*20\/12\/2026.*Open.*Escalated/);
+    expect(action).toHaveTextContent(/Ana Hoxha.*20\/12\/2026.*To do.*Flagged for PM/);
   });
 
-  it("offers the author by name as owner, also a Manager who is not the Line Manager", async () => {
+  it("offers the author as You with their name, also a Manager who is not the Line Manager", async () => {
     auth.user = { id: 1, username: "marco", full_name: "Marco Rossi" };
     Element.prototype.scrollIntoView = vi.fn();
     const user = await open(oneOnOne({ action_items: [actionItem()] }));
-    await user.click(screen.getByRole("combobox", { name: /owner/i }));
-    expect(await screen.findByRole("option", { name: "Marco Rossi" })).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Who will do it?" }));
+    expect(await screen.findByRole("option", { name: "You (Marco Rossi)" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Lira" })).toBeNull();
     auth.user = { id: 1, username: "lira", full_name: "" };
   });
@@ -411,15 +413,15 @@ describe("one-on-one", () => {
   it("draws again only the action that is typed in", async () => {
     const rows = [1, 2, 3].map((id) => actionItem({ id, text: `Action text ${id}` }));
     const user = await open(oneOnOne({ action_items: rows }));
-    const statuses = () => drawn.names.filter((name) => name.startsWith("Status of action"));
+    const statuses = () => drawn.names.filter((name) => name.startsWith("Status of task"));
     drawn.names.length = 0;
     await user.type(box(/^workload/i), "a");
     expect(drawn.names).toContain("Autonomy"); // the page itself was drawn
     expect(statuses()).toEqual([]);
-    await user.type(box(/^action 2$/i), "c");
-    expect(new Set(statuses())).toEqual(new Set(["Status of action 2"]));
+    await user.type(box(/^task 2$/i), "c");
+    expect(new Set(statuses())).toEqual(new Set(["Status of task 2"]));
     // An untouched row still acts on the newest words and revision.
-    await user.click(screen.getByRole("button", { name: "Close action 2" }));
+    await user.click(screen.getByRole("button", { name: "Mark done: task 2" }));
     await waitFor(() =>
       expect(row.action_items[1]).toMatchObject({ text: "Action text 2c", status: "closed" })
     );
@@ -578,19 +580,19 @@ describe("copy and PDF", () => {
 describe("action items", () => {
   it("adds, edits, closes, reopens", async () => {
     const user = await open(oneOnOne());
-    await user.type(box(/new action/i), "Order laptop{Enter}");
-    const text = await screen.findByRole("textbox", { name: "Action 1" });
+    await user.type(box(/new task/i), "Order laptop{Enter}");
+    const text = await screen.findByRole("textbox", { name: "Task 1" });
     expect(text).toHaveValue("Order laptop");
-    expect(box(/new action/i)).toHaveValue("");
+    expect(box(/new task/i)).toHaveValue("");
     await user.type(text, " today");
     await user.tab();
     await waitFor(() => expect(row.action_items[0].text).toBe("Order laptop today"));
-    await user.click(screen.getByRole("button", { name: /escalate to pm/i }));
+    await user.click(screen.getByRole("button", { name: "Flag for PM" }));
     await waitFor(() => expect(row.action_items[0].escalate).toBe(true));
-    await user.click(screen.getByRole("button", { name: /^close action/i }));
+    await user.click(screen.getByRole("button", { name: "Mark done: task 1" }));
     // The same place, so the keyboard does not start again at the top of the page.
-    expect(await screen.findByRole("button", { name: /^reopen action/i })).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: /^reopen action/i }));
+    expect(await screen.findByRole("button", { name: /^reopen task/i })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: /^reopen task/i }));
     await waitFor(() => expect(row.action_items[0].status).toBe("open"));
   });
 
@@ -602,30 +604,30 @@ describe("action items", () => {
     vi.mocked(meetingsService.deleteItem).mockRejectedValue(
       refusal(409, { detail: "Somebody may have read it. Close it instead." })
     );
-    await user.click(screen.getByRole("button", { name: /^delete action/i }));
+    await user.click(screen.getByRole("button", { name: /^delete task/i }));
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete action" })
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete task" })
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("Close it instead.");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Action 1" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Task 1" })).toBeInTheDocument();
   });
 
   it("asks before it deletes, naming the action, and keeps the keyboard in the list", async () => {
     const user = await open(oneOnOne({ action_items: [actionItem()] }));
-    await user.type(box(/^action 1/i), " today");
-    await user.click(screen.getByRole("button", { name: "Delete action 1" }));
-    const dialog = screen.getByRole("dialog", { name: /delete this action/i });
+    await user.type(box(/^task 1/i), " today");
+    await user.click(screen.getByRole("button", { name: "Delete task 1" }));
+    const dialog = screen.getByRole("dialog", { name: /delete this task/i });
     expect(dialog).toHaveTextContent("Order laptop today");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(meetingsService.deleteItem).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Delete action 1" })).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Delete action 1" }));
+    expect(screen.getByRole("button", { name: "Delete task 1" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Delete task 1" }));
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete action" })
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete task" })
     );
     await waitFor(() => expect(row.action_items).toEqual([]));
-    await waitFor(() => expect(box(/new action/i)).toHaveFocus());
+    await waitFor(() => expect(box(/new task/i)).toHaveFocus());
   });
 
   describe("an action whose answer was lost", () => {
@@ -643,11 +645,9 @@ describe("action items", () => {
     it("is found again, so the words do not go back to the box", async () => {
       const user = await open(oneOnOne());
       const create = loseTheAnswer();
-      await user.type(box(/new action/i), "Call the client{Enter}");
-      expect(await screen.findByRole("textbox", { name: "Action 1" })).toHaveValue(
-        "Call the client"
-      );
-      expect(box(/new action/i)).toHaveValue("");
+      await user.type(box(/new task/i), "Call the client{Enter}");
+      expect(await screen.findByRole("textbox", { name: "Task 1" })).toHaveValue("Call the client");
+      expect(box(/new task/i)).toHaveValue("");
       expect(screen.queryByRole("alert")).toBeNull();
       expect(create).toHaveBeenCalledTimes(1);
     });
@@ -656,12 +656,12 @@ describe("action items", () => {
       const user = await open(oneOnOne());
       const create = loseTheAnswer();
       vi.mocked(meetingsService.get).mockRejectedValue(new Error("Network Error"));
-      await user.type(box(/new action/i), "Call the client{Enter}");
+      await user.type(box(/new task/i), "Call the client{Enter}");
       expect(await screen.findByRole("alert")).toBeInTheDocument();
-      expect(box(/new action/i)).toHaveValue("Call the client");
+      expect(box(/new task/i)).toHaveValue("Call the client");
       vi.mocked(meetingsService.get).mockImplementation(async () => row);
-      await user.type(box(/new action/i), "{Enter}");
-      await waitFor(() => expect(box(/new action/i)).toHaveValue(""));
+      await user.type(box(/new task/i), "{Enter}");
+      await waitFor(() => expect(box(/new task/i)).toHaveValue(""));
       expect(create).toHaveBeenCalledTimes(1);
       expect(row.action_items).toHaveLength(1);
     });
@@ -669,18 +669,18 @@ describe("action items", () => {
     it("does not take an older action with the same words for the new one", async () => {
       const user = await open(oneOnOne({ action_items: [actionItem({ text: "Call" })] }));
       vi.mocked(meetingsService.createItem).mockRejectedValueOnce(new Error("Network Error"));
-      await user.type(box(/new action/i), "Call{Enter}");
+      await user.type(box(/new task/i), "Call{Enter}");
       expect(await screen.findByRole("alert")).toBeInTheDocument();
-      expect(box(/new action/i)).toHaveValue("Call");
+      expect(box(/new task/i)).toHaveValue("Call");
     });
   });
 
   it("keeps the words when they could not be saved", async () => {
     const user = await open(oneOnOne());
     vi.mocked(meetingsService.createItem).mockRejectedValue(new Error("offline"));
-    await user.type(box(/new action/i), "Important{Enter}");
+    await user.type(box(/new task/i), "Important{Enter}");
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(box(/new action/i)).toHaveValue("Important");
+    expect(box(/new task/i)).toHaveValue("Important");
   });
 });
 
@@ -689,7 +689,13 @@ describe("squad meeting", () => {
     const user = await open(squad());
     expect(box(/^rotating topic/i)).toHaveValue("Lesson");
     await user.click(
-      within(screen.getByRole("group", { name: "Topic" })).getByRole("button", { name: /^B/ })
+      within(
+        within(screen.getByRole("region", { name: "Topic of this meeting" })).getByRole("group", {
+          name: "Format",
+        })
+      ).getByRole("button", {
+        name: "Improvement",
+      })
     );
     expect(box(/^rotating topic/i)).toHaveValue("Runbook");
     await waitFor(() => expect(row.details).toMatchObject({ topic_type: "improvement" }));
@@ -810,19 +816,11 @@ describe("squad meeting", () => {
     const note = box(/note for your project manager/i);
     await user.type(note, "For Piro");
     await user.tab();
-    expect(screen.getByText(/not part of the minutes/i)).toBeInTheDocument();
+    expect(screen.getByText(/stays out of the squad minutes/i)).toBeInTheDocument();
     expect(spies().save).not.toHaveBeenCalled();
     expect(spies().share).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /send note/i }));
     await waitFor(() => expect(row.pm_note).toBe("For Piro"));
-  });
-
-  it("offers the minutes to the Project Manager only after the squad has them", async () => {
-    await open(squad());
-    const button = await screen.findByRole("button", { name: "Share with Project Manager" });
-    expect(button).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Share with HBPR" })).toBeNull();
-    expect(screen.getByText(/read the minutes once you share them/i)).toBeInTheDocument();
   });
 
   it("says that the squad can read shared minutes, not that it will", async () => {
@@ -898,8 +896,8 @@ describe("leaving the page", () => {
 
   it.each(exits)("%s saves an action that is still being typed", async (_name, exit) => {
     await openInBrowser(oneOnOne({ action_items: [actionItem()] }));
-    await user.type(box(/^action 1/i), " today");
-    await user.type(box(/new action/i), "Call the client");
+    await user.type(box(/^task 1/i), " today");
+    await user.type(box(/new task/i), "Call the client");
     await exit();
     expect(await screen.findByText("Another page")).toBeInTheDocument();
     expect(row.action_items.map((item) => item.text)).toEqual([
@@ -970,7 +968,7 @@ describe("an action that is still being created", () => {
     await openInBrowser(oneOnOne());
     const create = held<ActionItem>();
     vi.mocked(meetingsService.createItem).mockReturnValue(create.promise);
-    await user.type(box(/new action/i), "Important{Enter}");
+    await user.type(box(/new task/i), "Important{Enter}");
     const closing = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(closing);
     expect(closing.defaultPrevented).toBe(true);
@@ -978,14 +976,14 @@ describe("an action that is still being created", () => {
     expect(screen.queryByText("Another page")).toBeNull();
     await act(async () => create.reject(new Error("offline")));
     await user.click(within(await leaveQuestion()).getByRole("button", { name: "Cancel" }));
-    expect(box(/new action/i)).toHaveValue("Important");
+    expect(box(/new task/i)).toHaveValue("Important");
   });
 
   it("keeps Share waiting, and a failure stops it", async () => {
     await open(oneOnOne());
     const create = held<ActionItem>();
     vi.mocked(meetingsService.createItem).mockReturnValue(create.promise);
-    await user.type(box(/new action/i), "Important");
+    await user.type(box(/new task/i), "Important");
     await user.click(shareButton()); // leaves the box, which starts the create
     const dialog = screen.getByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: /^share with/i }));
@@ -994,7 +992,7 @@ describe("an action that is still being created", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/not saved/i);
     expect(spies().share).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(box(/new action/i)).toHaveValue("Important");
+    expect(box(/new task/i)).toHaveValue("Important");
   });
 });
 
@@ -1004,14 +1002,14 @@ describe("an action changed in another tab", () => {
     ["closed", () => [actionItem({ status: "closed", revision: 1 })]],
   ])("%s while it is edited here: the words move to the empty row", async (_what, theirs) => {
     const client = await openWithClient(oneOnOne({ action_items: [actionItem()] }));
-    await user.type(box(/^action 1/i), " today");
+    await user.type(box(/^task 1/i), " today");
     row = { ...row, action_items: theirs() } as LiveMeeting;
     await act(async () => client.invalidateQueries());
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Action 1" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Task 1" })).toBeNull());
     await user.click(screen.getByRole("link", { name: "Elsewhere" }));
     await user.click(within(await leaveQuestion()).getByRole("button", { name: "Cancel" }));
-    expect(box(/new action/i)).toHaveValue("Order laptop today");
-    expect(screen.getByRole("alert")).toHaveTextContent(/closed or deleted somewhere else/i);
+    expect(box(/new task/i)).toHaveValue("Order laptop today");
+    expect(screen.getByRole("alert")).toHaveTextContent(/finished or deleted somewhere else/i);
     // Nothing is stuck: the next try saves it as a new action.
     await user.click(screen.getByRole("link", { name: "Elsewhere" }));
     expect(await screen.findByText("Another page")).toBeInTheDocument();
@@ -1048,15 +1046,302 @@ describe("what the page says about the Project Manager", () => {
     expect(await screen.findByText("Piro still reads the earlier note.")).toBeInTheDocument();
   });
 
-  it("an escalation in a squad meeting promises the Project Manager only", async () => {
-    await open(squad({ action_items: [actionItem({ employee: null, team: 3 })] }));
-    expect(screen.getByRole("button", { name: "Escalate to PM" })).toBeInTheDocument();
-    expect(screen.getByText(/only in the version for your Project Manager\./)).toBeInTheDocument();
-  });
-
   it("sharing again says that whoever was given the minutes reads the new version", async () => {
     await open(oneOnOne({ shared_at: "2026-12-08T10:00:00Z", edited_since_share: true }));
     await user.click(screen.getByRole("button", { name: "Share again" }));
     expect(screen.getByRole("dialog")).toHaveTextContent(/already shared it with.*new version/i);
+  });
+});
+
+const readers = (project_manager: object | null) =>
+  vi
+    .mocked(tlScorecardService.getMeetingReaders)
+    .mockResolvedValue({ data: { project_manager } } as never);
+const PIRO = { id: 9, name: "Piro", shared_at: null };
+const SHARED_AT = "2026-12-08T10:00:00Z";
+
+describe("tasks", () => {
+  const task = actionItem({ employee: null, team: 3 });
+
+  it("says what a task is, and keeps the text apart from who, when and how far", async () => {
+    await open(squad({ action_items: [task, actionItem({ id: 2, status: "ongoing" })] }));
+    expect(screen.getByRole("heading", { name: "Tasks" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Add what someone agreed to do. Unfinished tasks come back at the next meeting."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 unfinished")).toBeInTheDocument();
+    expect(box(/new task/i)).toHaveAttribute("placeholder", "Add a task and press Enter");
+    expect(screen.getAllByRole("combobox", { name: "Who will do it?" })[0]).toHaveTextContent(
+      "Unassigned"
+    );
+    const status = screen.getByRole("group", { name: "Status of task 2" });
+    expect(within(status).getByRole("button", { name: "In progress" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+  });
+
+  it("shows the flag as a pressed button with its words, and stores the same field", async () => {
+    const user = await open(squad({ action_items: [task] }));
+    const flag = () => screen.getByRole("button", { name: "Flag for PM" });
+    expect(flag()).toHaveAttribute("aria-pressed", "false");
+    expect(within(flag()).getByText("Flag for PM")).not.toHaveClass("sr-only");
+    await user.click(flag());
+    await waitFor(() => expect(flag()).toHaveAttribute("aria-pressed", "true"));
+    expect(meetingsService.updateItem).toHaveBeenLastCalledWith(1, { revision: 0, escalate: true });
+  });
+
+  it.each([
+    ["squad", squad, PIRO, /only your project manager sees the flag in shared minutes\./i],
+    ["1-on-1", oneOnOne, PIRO, /only if you share the minutes with them\./i],
+    ["squad without a PM", squad, null, /^no project manager is paired right now\.$/i],
+  ])("explains the flag once for a %s", async (_name, make, pm, words) => {
+    readers(pm);
+    await open(make({ action_items: [task, actionItem({ id: 2 })] }));
+    expect(await screen.findAllByText(words)).toHaveLength(1);
+  });
+
+  it("explains no flag while there is no task", async () => {
+    await open(squad());
+    expect(screen.queryByText(/sees the flag/i)).toBeNull();
+  });
+
+  it("a finished task says Done and can be reopened", async () => {
+    await open(
+      squad({ action_items: [actionItem({ status: "closed", closed_on: "2026-12-08" })] })
+    );
+    expect(screen.getByText(/^Done 08\/12\/2026/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reopen task 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Flag for PM" })).toBeNull();
+  });
+});
+
+describe("next squad meeting", () => {
+  const region = () => screen.getByRole("region", { name: "Next squad meeting (optional)" });
+  const details = squad().details as Extract<
+    LiveMeeting,
+    { meeting_type: "team_meeting" }
+  >["details"];
+  const withNext = (extra: Partial<typeof details>, more: Partial<LiveMeeting> = {}) =>
+    squad({ details: { ...details, ...extra }, ...more } as Partial<LiveMeeting>);
+  const presenter = () => within(region()).queryByRole("textbox", { name: "Presenter (optional)" });
+
+  it("asks one topic, and a presenter only on request", async () => {
+    const user = await open(squad());
+    expect(within(region()).getByText(/fill this in when you start the next/i)).toBeInTheDocument();
+    const topic = within(region()).getByRole("textbox", { name: "Topic" });
+    expect(topic).toHaveAttribute("placeholder", "Example: How to restore a backup");
+    expect(presenter()).toBeNull();
+    await user.click(within(region()).getByRole("button", { name: "Add presenter" }));
+    expect(presenter()).toHaveFocus();
+    await user.type(topic, "Backups: part 2");
+    await user.type(presenter()!, "Ana");
+    await user.tab();
+    await waitFor(() =>
+      expect(row.details).toMatchObject({ next_topic: "Backups: part 2", next_presenter: "Ana" })
+    );
+  });
+
+  it("shows a stored presenter, and keeps the box while it is cleared", async () => {
+    const user = await open(withNext({ next_presenter: "Ben" }));
+    expect(presenter()).toHaveValue("Ben");
+    await act(async () => void fireEvent.change(presenter()!, { target: { value: "" } }));
+    await user.tab();
+    await waitFor(() => expect(row.details).toMatchObject({ next_presenter: "" }));
+    expect(presenter()).toHaveValue("");
+  });
+
+  it("shows the presenter when another tab wrote one", async () => {
+    const client = await openWithClient(squad());
+    row = withNext({ next_presenter: "Ben" }, { revision: 1 });
+    await act(async () => client.invalidateQueries());
+    await waitFor(() => expect(presenter()).toHaveValue("Ben"));
+  });
+
+  it("offers nothing to add in a closed year", async () => {
+    await open(squad({ read_only: "2026 is closed, so its meetings are read-only." }));
+    expect(screen.queryByRole("button", { name: "Add presenter" })).toBeNull();
+  });
+
+  it("has two clear formats that can be emptied", async () => {
+    const user = await open(squad());
+    const format = within(region()).getByRole("group", { name: "Format" });
+    const button = () => within(format).getByRole("button", { name: "Knowledge sharing" });
+    await user.click(button());
+    await waitFor(() => expect(row.details).toMatchObject({ next_topic_type: "knowledge" }));
+    await user.click(button());
+    await waitFor(() => expect(row.details).toMatchObject({ next_topic_type: "" }));
+  });
+
+  it("warns only when the two together do not fit the next meeting", async () => {
+    await open(withNext({ next_topic: "x".repeat(250), next_presenter: "Ana" }));
+    expect(screen.queryByText(/first 255 characters/i)).toBeNull();
+    fireEvent.change(presenter()!, { target: { value: "Ana Hoxha" } });
+    expect(screen.getByText("Only the first 255 characters will carry over.")).toBeInTheDocument();
+  });
+});
+
+describe("mood of the squad", () => {
+  it("asks one question, explains the scale and says where the score goes", async () => {
+    const user = await open(squad());
+    const mood = screen.getByRole("group", {
+      name: /^how is the team feeling today\? \(optional\)/i,
+    });
+    expect(screen.getByText("1 = very low · 5 = very good")).toBeInTheDocument();
+    expect(mood).toHaveAccessibleDescription(/one score together.*appear in the minutes/i);
+    await user.click(within(mood).getByRole("button", { name: "4" }));
+    await waitFor(() => expect(row.details).toMatchObject({ team_pulse: 4 }));
+    await user.click(within(mood).getByRole("button", { name: "4" }));
+    await waitFor(() => expect(row.details).toMatchObject({ team_pulse: null }));
+  });
+});
+
+describe("one Share for the squad minutes", () => {
+  const status = () => screen.getByRole("region", { name: "Who can read this squad meeting" });
+  const openShare = async (user: Awaited<ReturnType<typeof open>>, name = "Share minutes") => {
+    await user.click(screen.getByRole("button", { name }));
+    return screen.getByRole("dialog");
+  };
+  const hbpr = { user: 8, name: "Elira", role: "hrbp" as const };
+  const guests = [hbpr, { user: 9, name: "Piro", role: "project_manager" as const }];
+
+  it("names everybody who reads them, and shares with that Project Manager", async () => {
+    const user = await open(squad({ guests }));
+    expect(
+      await within(status()).findByText("Piro cannot read these minutes.")
+    ).toBeInTheDocument();
+    expect(within(status()).queryByRole("button")).toBeNull();
+    const dialog = await openShare(user);
+    expect(dialog).toHaveTextContent(
+      "Share these minutes with your squad, your assigned HBPR and your paired Project Manager, Piro?"
+    );
+    expect(dialog).toHaveTextContent(/your pm note is sent separately/i);
+    expect(dialog).toHaveTextContent(/can no longer be deleted/i);
+    readers({ ...PIRO, shared_at: SHARED_AT });
+    await user.click(within(dialog).getByRole("button", { name: "Share minutes" }));
+    expect(await within(status()).findByText("Shared with Piro.")).toBeInTheDocument();
+    expect(spies().share).toHaveBeenCalledWith(7, 0, 9);
+    expect(screen.getByRole("button", { name: "Shared" })).toBeDisabled();
+  });
+
+  it("stops the Project Manager's access after a confirmation, and Share again gives it back", async () => {
+    readers({ ...PIRO, shared_at: SHARED_AT });
+    const stop = vi
+      .mocked(tlScorecardService.stopSharingMeeting)
+      .mockResolvedValue({ data: { project_manager: PIRO } } as never);
+    const user = await open(squad({ shared_at: SHARED_AT, guests }));
+    await user.click(
+      await within(status()).findByRole("button", { name: "Stop sharing with Piro" })
+    );
+    const confirm = screen.getByRole("dialog", { name: "Stop sharing with Piro?" });
+    expect(confirm).toHaveTextContent(/the squad keeps the minutes/i);
+    expect(stop).not.toHaveBeenCalled();
+    readers(PIRO);
+    await user.click(within(confirm).getByRole("button", { name: "Stop sharing" }));
+    expect(
+      await within(status()).findByText("Piro cannot read these minutes.")
+    ).toBeInTheDocument();
+    expect(stop).toHaveBeenCalledWith(7, "project_manager");
+    expect(within(status()).queryByRole("button")).toBeNull();
+    const dialog = await openShare(user, "Share again");
+    expect(dialog).toHaveTextContent(/project manager, Piro\?/i);
+    readers({ ...PIRO, shared_at: SHARED_AT });
+    await user.click(within(dialog).getByRole("button", { name: "Share again" }));
+    expect(await within(status()).findByText("Shared with Piro.")).toBeInTheDocument();
+    expect(spies().share).toHaveBeenCalledWith(7, 0, 9);
+  });
+
+  it("leaves out who is not assigned, and the squad is not held back", async () => {
+    readers(null);
+    const user = await open(squad({ guests: [] }));
+    expect(await within(status()).findByText("No Project Manager paired.")).toBeInTheDocument();
+    const dialog = await openShare(user);
+    expect(dialog).toHaveTextContent("Share these minutes with your squad?");
+    expect(dialog).not.toHaveTextContent(/hbpr|project manager/i);
+    await user.click(within(dialog).getByRole("button", { name: "Share minutes" }));
+    await waitFor(() => expect(spies().share).toHaveBeenCalledWith(7, 0, null));
+  });
+
+  it("speaks of any Project Manager while it cannot tell which one", async () => {
+    vi.mocked(tlScorecardService.getMeetingReaders).mockRejectedValue(new Error("offline"));
+    const user = await open(squad({ guests }));
+    expect(await within(status()).findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    const dialog = await openShare(user);
+    expect(dialog).toHaveTextContent(
+      "Your squad and any assigned HBPR or paired Project Manager can read these minutes."
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Share minutes" }));
+    await waitFor(() => expect(spies().share).toHaveBeenCalledWith(7, 0, undefined));
+  });
+
+  it("asks again with the new name when the Project Manager changed meanwhile", async () => {
+    const user = await open(squad({ guests }));
+    await within(status()).findByText(/Piro cannot read/);
+    const dialog = await openShare(user);
+    spies().share.mockRejectedValueOnce(
+      refusal(409, { detail: "Your Project Manager has changed." })
+    );
+    readers({ id: 11, name: "Nora", shared_at: null });
+    await user.click(within(dialog).getByRole("button", { name: "Share minutes" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/has changed/);
+    await waitFor(() => expect(dialog).toHaveTextContent(/project manager, Nora\?/i));
+    await user.click(within(dialog).getByRole("button", { name: "Share minutes" }));
+    await waitFor(() => expect(spies().share).toHaveBeenLastCalledWith(7, 0, 11));
+  });
+
+  it("minutes from before a pairing are given only by an explicit Share again", async () => {
+    const user = await open(squad({ shared_at: SHARED_AT, guests }));
+    const again = await screen.findByRole("button", { name: "Share again" });
+    expect(again).toBeEnabled();
+    expect(spies().share).not.toHaveBeenCalled();
+    expect(await openShare(user, "Share again")).toHaveTextContent(/project manager, Piro\?/i);
+  });
+
+  it("the note goes to the current Project Manager, not to who sat in the meeting", async () => {
+    readers({ id: 11, name: "Nora", shared_at: null });
+    await open(squad({ guests: [] }));
+    expect(
+      await screen.findByText(/send this separately.*squad minutes.*Nora/i)
+    ).toBeInTheDocument();
+  });
+
+  describe("a Project Manager paired after the meeting", () => {
+    const ERROR =
+      "The Project Manager was paired after this meeting, so they could not read this note.";
+    const late = () =>
+      vi.mocked(tlScorecardService.getMeetingReaders).mockResolvedValue({
+        data: {
+          project_manager: { id: 11, name: "Nora", shared_at: SHARED_AT },
+          pm_note_error: ERROR,
+        },
+      } as never);
+
+    it("is not said to read an earlier note, which can still be removed", async () => {
+      late();
+      const user = await open(squad({ shared_at: SHARED_AT, pm_note: "Old", guests }));
+      expect(await screen.findByText(new RegExp(ERROR))).toBeInTheDocument();
+      expect(screen.queryByText(/Nora (can read|reads|still reads)/)).toBeNull();
+      const note = box(/note for your project manager/i);
+      await user.type(note, " and more");
+      expect(screen.queryByText(/Nora (can read|reads|still reads)/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Send note" })).toBeDisabled();
+      await act(async () => void fireEvent.change(note, { target: { value: "" } }));
+      await user.click(screen.getByRole("button", { name: "Remove note" }));
+      await waitFor(() => expect(row.pm_note).toBe(""));
+    });
+
+    it("reads the squad minutes all the same", async () => {
+      late();
+      await open(squad({ shared_at: SHARED_AT, guests }));
+      expect(await within(status()).findByText("Shared with Nora.")).toBeInTheDocument();
+    });
+  });
+
+  it("a 1-on-1 keeps its own share by hand", async () => {
+    await open(oneOnOne({ shared_at: SHARED_AT }));
+    expect(await screen.findByRole("button", { name: "Share with Project Manager" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Shared" })).toBeDisabled();
   });
 });

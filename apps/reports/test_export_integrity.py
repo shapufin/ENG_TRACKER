@@ -392,3 +392,19 @@ class AnalyticsExportIntegrityTests(ExportIntegrityBase):
         self.assertEqual(float(bora['overtime']['pending_hours']), 2.0)
         ana = by_user['ei_ana']
         self.assertEqual(float(ana['leave']['pending_days']), 2.0)
+
+
+class ControlCharacterExportTests(ExportIntegrityBase):
+    """Text pasted from Word carries 0x0B line breaks; one such row must not fail everybody's export."""
+
+    TEXT = 'first line\x0bsecond line'
+
+    def test_a_description_with_a_control_character_still_exports(self):
+        OvertimeLog.objects.filter(user=self.people['ana']).update(description=self.TEXT)
+        StandbyLog.objects.filter(user=self.people['ana']).update(description=self.TEXT)
+        response = self.api.get('/api/reports/export-ot-standby/', {'start_date': JUNE[0], 'end_date': JUNE[1]})
+        self.assertTrue(_sheet_rows(_workbook(response)))
+
+    def test_a_leave_reason_with_a_control_character_still_exports(self):
+        LeaveRequest.objects.filter(user=self.people['ana']).update(reason=self.TEXT)
+        self.assertTrue(_leave_rows(self.api, *JUNE))

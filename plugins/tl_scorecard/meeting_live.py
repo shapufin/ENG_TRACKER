@@ -19,7 +19,7 @@ from apps.users.services.pm_scope import current_pm_id, is_pm
 from apps.users.services.team_leaders import albanian_tl_user_ids
 from core.utils.timezone_local import business_tz
 
-from .meeting_access import pm_note_error
+from .meeting_access import give_squad_minutes, pm_note_error
 from .meeting_actions import meetings_listing, put_back
 from .meeting_deadline import minutes_due_at
 from .meeting_minutes import as_text, build_minutes, for_reader, own_audience
@@ -321,11 +321,13 @@ def update(meeting, changes) -> None:
         'sections', 'pm_note', 'onboarding_discussed', 'frequency', 'revision', 'updated_at'])
 
 
-def share(meeting) -> None:
-    """Give the readers the minutes as they are now. No text comes from the client."""
+def share(meeting, project_manager=None) -> None:
+    """Give the readers the minutes as they are now. No text comes from the client.
+
+    ``project_manager`` is who reads squad minutes with the squad, when one is paired."""
     minutes = build_minutes(meeting)
     if not any(section['bullets'] for section in minutes['sections']) and not minutes['action_items']:
-        raise ValidationError({'detail': 'There is nothing to share yet. Write a point or add an action item.'})
+        raise ValidationError({'detail': 'There is nothing to share yet. Write a point or add a task.'})
     now = timezone.now()
     meeting.published_minutes = minutes
     meeting.shared_summary = as_text(for_reader(minutes, own_audience(meeting)))
@@ -336,6 +338,8 @@ def share(meeting) -> None:
     meeting.save(update_fields=[
         'published_minutes', 'shared_summary', 'partner_summary', 'shared_at', 'first_shared_at', 'summary_open_to_participants',
         'updated_at'])
+    if definition_of(meeting.meeting_type).held_with == SQUAD:
+        give_squad_minutes(meeting, project_manager)
 
 
 def final_months(leader_id):

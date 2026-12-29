@@ -577,9 +577,7 @@ class AnalyticsReportGenerator:
         df = pd.DataFrame(cls._user_summary_rows(
             leave_data, overtime_data, standby_data,
             include_leave, include_overtime, include_standby, (start_date, end_date))).map(xlsx_safe)
-        output = io.StringIO()
-        df.to_csv(output, index=False)
-        return output.getvalue()
+        return df.to_csv(index=False).encode('utf-8-sig')  # the mark lets Excel read ë and ç
 
     @classmethod
     def generate_pdf_report(cls, scheduled_report_id):

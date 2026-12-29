@@ -11,6 +11,7 @@ import { RecordDetailModal } from "@/components/team/RecordDetailModal";
 import { usePhoneRecordDetail } from "@/components/team/usePhoneRecordDetail";
 import { useBulkOperations } from "@/hooks/useBulkOperations";
 import { toast } from "sonner";
+import { exportErrorMessage } from "@/lib/download";
 import { formatDateDDMMYYYY, isPastMonth } from "@/lib/date-format-utils";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useStandbyForm } from "./hooks/useStandbyForm";
@@ -295,8 +296,10 @@ export const StandbyPage: React.FC = () => {
     setIsExporting(true);
     void standbyService
       .exportSelectedCsv(selectedIds)
-      .catch(() => {
-        toast.error("Could not export selected standby entries. Please retry.");
+      .catch((error: unknown) => {
+        toast.error(
+          exportErrorMessage(error, "Could not export selected standby entries. Please retry.")
+        );
       })
       .finally(() => {
         setIsExporting(false);

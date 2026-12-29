@@ -162,6 +162,7 @@ beforeEach(() => {
     has_squad_members: true,
     final_months: ["2026-11-01"],
   });
+  vi.spyOn(meetingsService, "unfinishedTasks").mockResolvedValue({ people: {}, squad: 0 });
 });
 
 describe("MeetingsTab", () => {
@@ -215,6 +216,37 @@ describe("MeetingsTab", () => {
     fireEvent.click(await screen.findByRole("option", { name: /ana hoxha/i }));
     return dialog;
   };
+
+  it("says per person how many unfinished tasks come along", async () => {
+    vi.mocked(meetingsService.unfinishedTasks).mockResolvedValue({ people: { "5": 2 }, squad: 4 });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Start meeting" }));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(meetingsService.unfinishedTasks).toHaveBeenCalledWith(undefined));
+    fireEvent.click(within(dialog).getByRole("combobox"));
+    expect(
+      await screen.findByRole("option", { name: "Ana Hoxha · 2 unfinished tasks" })
+    ).toBeInTheDocument();
+    const others = screen.getAllByRole("option").filter((row) => !/Ana/.test(row.textContent!));
+    others.forEach((row) => expect(row).not.toHaveTextContent(/unfinished/));
+  });
+
+  it("counts for the chosen date of a past meeting, and shows nothing while it cannot tell", async () => {
+    vi.mocked(meetingsService.unfinishedTasks).mockImplementation(async (on) => {
+      if (on === "2026-12-01") throw new Error("offline");
+      return { people: { "5": 1 }, squad: 0 };
+    });
+    show();
+    const dialog = await enterPast();
+    const person = within(dialog).getByRole("combobox");
+    expect(meetingsService.unfinishedTasks).not.toHaveBeenCalled();
+    const date = within(dialog).getByLabelText(/^date/i);
+    fireEvent.change(date, { target: { value: "2026-12-08" } });
+    await waitFor(() => expect(person).toHaveTextContent("Ana Hoxha · 1 unfinished task"));
+    expect(meetingsService.unfinishedTasks).toHaveBeenLastCalledWith("2026-12-08");
+    fireEvent.change(date, { target: { value: "2026-12-01" } });
+    await waitFor(() => expect(person).not.toHaveTextContent(/unfinished/));
+  });
 
   it("enters a past 1-on-1 with its time in Tirane", async () => {
     show();
@@ -300,11 +332,13 @@ describe("MeetingsTab", () => {
   it("shows the figures, and per meeting its signals and open actions", async () => {
     show();
     const strip = await screen.findByRole("region", { name: "Meeting figures" });
-    expect(strip).toHaveTextContent(/Meetings held8Open actions7Minutes shared3Escalations2/);
+    expect(strip).toHaveTextContent(
+      /Meetings held8Unfinished tasks7Minutes shared3Flagged for PM2/
+    );
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     const ana = rows.find((row) => row.textContent?.includes("Ana Hoxha"))!;
     expect(ana).toHaveTextContent("W4");
-    expect(ana).toHaveTextContent("1 escalated");
+    expect(ana).toHaveTextContent("1 flagged");
     const unknown = rows.find((row) => row.textContent?.includes("Old Row"))!;
     expect(within(unknown).getAllByText("—")).toHaveLength(2);
   });

@@ -46,6 +46,8 @@ interface ChoiceFieldProps<T extends string> {
   onChange: (value: T | "") => void;
   /** What the ends of a scale mean. */
   hint?: string;
+  /** What to do, in a sentence below. */
+  description?: string;
   className?: string;
 }
 
@@ -56,21 +58,29 @@ export function ChoiceField<T extends string>({
   value,
   onChange,
   hint,
+  description,
   className,
 }: ChoiceFieldProps<T>) {
+  const id = useId();
   return (
     <div className={cn("min-w-0 space-y-1.5", className)}>
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-sm font-medium">{label}</span>
         {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
       </div>
       <SegmentedSwitch
         ariaLabel={hint ? `${label}, ${hint}` : label}
+        ariaDescribedBy={description && id}
         options={options}
         value={value || null}
         onChange={(next) => onChange(next === value ? "" : next)}
         className="flex w-full [&>button]:flex-1"
       />
+      {description && (
+        <p id={id} className="text-muted-foreground text-xs text-pretty">
+          {description}
+        </p>
+      )}
     </div>
   );
 }
@@ -82,6 +92,7 @@ export const ScoreField: React.FC<{
   value: number | null;
   onChange: (value: number | null) => void;
   hint?: string;
+  description?: string;
   className?: string;
 }> = ({ value, onChange, ...rest }) => (
   <ChoiceField

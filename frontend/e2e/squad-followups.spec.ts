@@ -77,18 +77,92 @@ test.describe("Squad Meeting follow-ups", () => {
     await expect(page.getByText("Followup filter task")).toHaveCount(0);
   });
 
-  test("a PM's team availability loads with team sizes and searches", async ({ page }) => {
-    await loginAsUser(page, PM);
-    await page.goto("/pm/team-availability");
-    const search = page
-      .getByRole("searchbox")
-      .or(page.getByPlaceholder(/search/i))
-      .first();
-    await expect(search).toBeVisible();
-    await expect(page.getByText("team size loading…")).toHaveCount(0);
-    await search.fill("nobody-of-this-name");
-    await expect(search).toHaveValue("nobody-of-this-name");
-    await search.fill("");
-    await expect(page.getByText(/could not load/i)).toHaveCount(0);
-  });
+  /** An approved and a pending leave of this month for the paired team; kept when they are there. */
+  const seedLeave = async (request: APIRequestContext) => {
+    const root = "http://127.0.0.1:8000/api";
+    const as = async (user: { username: string; password: string }) => ({
+      Authorization: `Bearer ${await fetchApiToken(user)}`,
+    });
+    const month = today().slice(0, 8);
+    const known = async () => {
+      const answer = await request.get(
+        `${root}/users/pm-workspace/leave/?from=${month}01&to=${month}28`,
+        { headers: await as(PM) }
+      );
+      const { results } = (await answer.json()) as { results: { status: string }[] };
+      return new Set(results.map(({ status }) => status));
+    };
+    const employee = await as(E2E_CREDENTIALS.employeeC);
+    for (let day = 1; day <= 28; day += 1) {
+      const have = await known();
+      if (have.has("approved") && have.has("pending")) return;
+      const date = `${month}${String(day).padStart(2, "0")}`;
+      const made = await request.post(`${root}/leave-management/requests/`, {
+        headers: employee,
+        data: { request_type: "sick", start_date: date, end_date: date, reason: "e2e" },
+      });
+      // A weekend, a holiday or a day already taken is refused: the next day is tried.
+      if (!made.ok() || have.has("approved")) continue;
+      const { id } = (await made.json()) as { id: number };
+      const approved = await request.post(`${root}/leave-management/requests/${id}/approve/`, {
+        headers: await as(LM),
+      });
+      expect(approved.ok(), await approved.text()).toBeTruthy();
+    }
+    throw new Error("No free day for the leave of this test");
+  };
+
+  for (const width of [1440, 390]) {
+    test(`a PM filters, opens and exports team availability at ${width} px`, async ({
+      page,
+      request,
+    }) => {
+      await seedLeave(request);
+      await page.setViewportSize({ width, height: 900 });
+      await loginAsUser(page, PM);
+      await page.goto("/pm/team-availability");
+      await page.getByRole("button", { name: "This month" }).click();
+      const count = page.getByText(/^\d+ requests? · \d+ (person|people)$/);
+      await expect(count).toBeVisible();
+      const total = await count.innerText();
+      const rows = page
+        .getByRole(width < 768 ? "listitem" : "row")
+        .filter({ hasText: /\d{2}\/\d{2}\/\d{4}/ });
+      const shown = await rows.count();
+      expect(total).toMatch(new RegExp(`^${shown} request`));
+
+      const search = page.getByRole("searchbox", { name: "Search team availability" });
+      await search.fill("nobody-of-this-name");
+      await expect(page.getByText("No leave matches your filters.")).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Export CSV/ })).toBeDisabled();
+      await search.fill("");
+      await expect(count).toHaveText(total);
+
+      await page.getByRole("button", { name: "Filters" }).click();
+      await page.getByRole("combobox", { name: "Status" }).click();
+      await page.getByRole("option", { name: "Approved" }).click();
+      await expect(rows.filter({ hasText: "Pending" })).toHaveCount(0);
+
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: /^Export CSV \([1-9]\d*\)$/ }).click(),
+      ]);
+      expect(download.suggestedFilename()).toMatch(/^team-availability-.*\.csv$/);
+      await page.getByRole("button", { name: "Reset" }).click();
+      await expect(page.getByRole("button", { name: "Reset" })).toHaveCount(0);
+
+      await page.getByRole("button", { name: "This month" }).click();
+      await rows.getByRole("button").first().click();
+      await expect(page.getByRole("dialog").getByRole("tab", { name: /leave/i })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+      await page.keyboard.press("Escape");
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        )
+      ).toBeLessThanOrEqual(0);
+    });
+  }
 });

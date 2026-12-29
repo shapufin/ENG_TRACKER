@@ -15,6 +15,7 @@ import type {
   SharedMinutesAnswer,
   StartMeetingOptions,
   StartMeetingPayload,
+  UnfinishedTasks,
   UpdateActionItemPayload,
 } from "../types/meetings";
 import { listAllPages } from "./tlScorecardService";
@@ -44,8 +45,11 @@ export const meetingsService = {
   get: (id: number) => api.get<LiveMeeting>(`${LIVE}${id}/`).then((r) => r.data),
   save: (id: number, payload: SaveMeetingPayload) =>
     api.patch<LiveMeeting>(`${LIVE}${id}/`, payload).then((r) => r.data),
-  share: (id: number, revision: number) =>
-    api.post<LiveMeeting>(`${LIVE}${id}/share/`, { revision }).then((r) => r.data),
+  /** `projectManager` is who the confirmation named: null for nobody, undefined while unknown. */
+  share: (id: number, revision: number, projectManager?: number | null) =>
+    api
+      .post<LiveMeeting>(`${LIVE}${id}/share/`, { revision, expected_reader_id: projectManager })
+      .then((r) => r.data),
   sharedMinutes: (id: number) =>
     api.get<SharedMinutesAnswer>(`${LIVE}${id}/minutes/`).then((r) => r.data),
   discardPreview: (id: number) =>
@@ -66,6 +70,9 @@ export const meetingsService = {
 
   /** Every item of the caller, also those whose person or squad is gone. */
   listItems: () => listAllPages<ActionItem>(ITEMS),
+  /** `on` is the date of a past meeting; today when left out. */
+  unfinishedTasks: (on?: string) =>
+    api.get<UnfinishedTasks>(`${ITEMS}unfinished/`, { params: { on } }).then((r) => r.data),
   createItem: (payload: CreateActionItemPayload) =>
     api.post<ActionItem>(ITEMS, payload).then((r) => r.data),
   updateItem: (id: number, payload: UpdateActionItemPayload) =>

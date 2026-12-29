@@ -60,7 +60,7 @@ function assignLanes(rows: PmWorkspaceLeaveRow[]) {
     });
 }
 
-export function TimelineLegend() {
+function TimelineLegend() {
   return (
     <div
       aria-label="Timeline legend"
