@@ -541,7 +541,7 @@ class EscalationCandidateSerializer(serializers.Serializer):
 class HbprGovernanceEvidenceSerializer(serializers.ModelSerializer):
     """Evidence of the HBPR↔Line Manager relationship. ``recorded_by``/``updated_by``
     are server-set (never taken from the payload); ``next_due_on`` and
-    ``cadence_status`` are computed from the owning assignment's cadence."""
+    ``cadence_status`` are computed from the assignment's squad meeting schedule."""
 
     kind_display = serializers.CharField(source='get_kind_display', read_only=True)
     recorded_by_name = serializers.SerializerMethodField()
