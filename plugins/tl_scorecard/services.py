@@ -70,8 +70,8 @@ def _month_bounds(month: date) -> tuple[date, date]:
 def _elapsed_working_days(first: date, last: date, holidays=frozenset()) -> int:
     """Mon-Fri days from ``first`` to ``last`` inclusive, minus global public holidays, minus one.
 
-    Never below 0, so a same-day decision is 0 days. Holidays are excluded from the
-    leave SLA only (owner ruling 2026-11-19); overtime keeps weekday counting.
+    Never below 0, so a same-day decision is 0 days. Leave and overtime turnaround
+    both pass the holidays in.
     """
     working = count_business_days(first, last) - sum(
         1 for day in holidays if first <= day <= last and day.weekday() < 5

@@ -342,7 +342,7 @@ export function PmLineManagerDetailPage() {
           {(sharedMeetingNotes.isError || sharedPipNotes.isError) && (
             <ErrorCard
               title="Latest shared note unavailable"
-              message="The latest published meeting or PIP summary could not be checked."
+              message="The latest shared meeting or PIP note could not be checked."
               onRetry={() => {
                 if (sharedMeetingNotes.isError) void sharedMeetingNotes.refetch();
                 if (sharedPipNotes.isError) void sharedPipNotes.refetch();

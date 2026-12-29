@@ -625,6 +625,16 @@ describe("PmLineManagerDetailPage", () => {
     vi.mocked(pmScorecardService.getRecords).mockRestore();
   });
 
+  it("says the shared notes could not be checked when they fail to load", async () => {
+    mockPairedTeam();
+    vi.spyOn(pmScorecardService, "getRecords").mockRejectedValue(new Error("down"));
+    renderAt("/pm/line-managers/3");
+    expect(
+      await screen.findByText("The latest shared meeting or PIP note could not be checked.")
+    ).toBeInTheDocument();
+    vi.mocked(pmScorecardService.getRecords).mockRestore();
+  });
+
   it("goes back to the PM Scorecard view it came from", async () => {
     mockPairedTeam();
     renderAt({
