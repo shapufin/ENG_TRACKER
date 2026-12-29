@@ -15,6 +15,7 @@ vi.mock("@/components/ui/dialog", () => ({
   DialogHeader: ({ children }: any) => <div>{children}</div>,
   DialogTitle: ({ children }: any) => <h2>{children}</h2>,
   DialogDescription: ({ children }: any) => <p>{children}</p>,
+  DialogBody: ({ children }: any) => <div data-testid="dialog-body">{children}</div>,
 }));
 
 vi.mock("./SkillsGapSummary", () => ({
@@ -138,6 +139,7 @@ describe("SkillsTeamFilters", () => {
     render(<SkillsTeamFilters {...baseProps} isMobile filtersOpen />);
 
     expect(screen.getByRole("heading", { name: "Team filters" })).toBeInTheDocument();
+    expect(screen.getByTestId("dialog-body")).toHaveTextContent("Minimum level");
     // Desktop and mobile both render these labels; assert presence via getAllByLabelText.
     expect(screen.getAllByLabelText("Minimum level").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByLabelText("Maximum level").length).toBeGreaterThanOrEqual(1);

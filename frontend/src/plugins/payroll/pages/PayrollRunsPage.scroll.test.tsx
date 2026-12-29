@@ -76,6 +76,7 @@ describe("PayrollRunsPage create dialog", () => {
     expect(dialog.className).toContain("flex-col");
     expect(dialog.className).toContain("overflow-hidden");
     expect(dialog.querySelector(".flex-1.overflow-y-auto")).not.toBeNull();
+    expect(dialog.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
     expect(within(dialog).getByLabelText("Year")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Month")).toBeInTheDocument();
   });

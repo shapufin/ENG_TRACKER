@@ -237,7 +237,8 @@ export function PmEmployeeDrawer({
               <TabsTrigger value="leave">Leave</TabsTrigger>
               <TabsTrigger value="skills">Skills</TabsTrigger>
             </TabsList>
-            <DialogBody>
+            {/* Keyed: a newly selected tab starts at the top. */}
+            <DialogBody key={tab}>
               <TabsContent value="overview" className="space-y-4 pt-3">
                 <div className="grid grid-cols-2 gap-2.5">
                   <DetailDrawerMetricCard

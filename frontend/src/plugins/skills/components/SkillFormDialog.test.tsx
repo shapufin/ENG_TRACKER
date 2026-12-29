@@ -56,6 +56,7 @@ describe("SkillFormDialog", () => {
     );
 
     expect(screen.getByText("name: This skill already exists.")).toBeInTheDocument();
+    expect(document.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
   });
 
   it("requires a category before submission", () => {

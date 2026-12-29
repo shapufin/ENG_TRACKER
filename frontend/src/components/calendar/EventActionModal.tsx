@@ -1,5 +1,11 @@
 import React, { useState } from "react";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogBody,
+} from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Trash2 } from "lucide-react";
 import type { CalendarEvent } from "./types";
@@ -44,9 +50,9 @@ export const EventActionModal: React.FC<EventActionModalProps> = ({
             <div className="shrink-0">
               <EventModalHeader event={event} onClose={() => onOpenChange(false)} />
             </div>
-            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
+            <DialogBody className="space-y-0 px-0 py-0">
               <EventInfoDisplay event={event} isEditing={isEditing} />
-            </div>
+            </DialogBody>
             <div className="shrink-0 pt-4">
               <EventActionButtons
                 event={event}

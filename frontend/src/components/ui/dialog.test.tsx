@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogTitle } from "./dialog";
+import { FormDialog } from "./FormDialog";
 
 const renderDialog = (content: React.ReactNode) =>
   render(
@@ -168,5 +169,80 @@ describe("DialogContent padding", () => {
       </DialogContent>
     );
     expect(screen.getByRole("dialog").className).toContain("sm:p-6");
+  });
+});
+
+describe("DialogBody keyboard and scrollbar", () => {
+  const openBody = () =>
+    renderDialog(
+      <DialogContent>
+        <DialogTitle>Read only</DialogTitle>
+        <DialogBody data-testid="body">
+          <p>Drawer text</p>
+        </DialogBody>
+      </DialogContent>
+    );
+
+  it("is the focusable ancestor of its text, so a click lets arrow and page keys scroll it", () => {
+    openBody();
+    // jsdom does not move focus on click; a browser focuses the nearest focusable ancestor.
+    const focusTarget = screen.getByText("Drawer text").closest<HTMLElement>("[tabindex]");
+    expect(focusTarget).toBe(screen.getByTestId("body"));
+    focusTarget!.focus();
+    expect(screen.getByTestId("body")).toHaveFocus();
+  });
+
+  it("wraps Tab to the first control when nothing after the body can take focus", () => {
+    renderDialog(
+      <DialogContent hideClose>
+        <DialogTitle>Read only</DialogTitle>
+        <button type="button">Dismiss</button>
+        <DialogBody data-testid="body">Text only</DialogBody>
+      </DialogContent>
+    );
+    screen.getByTestId("body").focus();
+    fireEvent.keyDown(screen.getByTestId("body"), { key: "Tab" });
+    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveFocus();
+  });
+
+  it("leaves Tab to the browser when a control follows the body", () => {
+    openBody();
+    screen.getByTestId("body").focus();
+    // fireEvent returns false only when the handler called preventDefault.
+    expect(fireEvent.keyDown(screen.getByTestId("body"), { key: "Tab" })).toBe(true);
+  });
+
+  it("shows a scrollbar and reserves its gutter", () => {
+    openBody();
+    const body = screen.getByTestId("body");
+    expect(body.className).not.toContain("no-scrollbar");
+    expect(body.className).toContain("[scrollbar-gutter:stable]");
+    expect(screen.getByRole("dialog").className).not.toContain("no-scrollbar");
+  });
+
+  it("does not take the initial focus from the first field of a form", () => {
+    render(
+      <FormDialog open onOpenChange={() => undefined} title="Form" onSubmit={() => undefined}>
+        <input aria-label="First field" />
+      </FormDialog>
+    );
+    expect(screen.getByLabelText("First field")).toHaveFocus();
+  });
+});
+
+describe("DialogFooter on phones", () => {
+  it("lays the actions in a wrapping row, not a stack", () => {
+    renderDialog(
+      <DialogContent>
+        <DialogTitle>Footer</DialogTitle>
+        <DialogFooter data-testid="footer">
+          <button type="button">OK</button>
+        </DialogFooter>
+      </DialogContent>
+    );
+    const cls = screen.getByTestId("footer").className;
+    expect(cls).toContain("flex-wrap");
+    expect(cls).not.toContain("flex-col");
+    expect(cls).toContain("[&>button]:min-h-11");
   });
 });

@@ -6,6 +6,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { PROFICIENCY_LEVELS, levelColor } from "../utils/proficiencyLevels";
@@ -39,7 +40,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
           <DialogDescription>Choose a proficiency level for this skill.</DialogDescription>
         </DialogHeader>
         {target && (
-          <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto">
+          <DialogBody className="space-y-3 px-0 py-0">
             <div>
               <p className="text-sm font-medium">{target.username}</p>
               <p className="text-muted-foreground text-xs">{target.skillName}</p>
@@ -127,7 +128,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
                 })}
               </div>
             </div>
-          </div>
+          </DialogBody>
         )}
       </DialogContent>
     </Dialog>

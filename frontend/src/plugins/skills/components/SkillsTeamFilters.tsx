@@ -18,6 +18,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { PROFICIENCY_LEVELS } from "../utils/proficiencyLevels";
 import { SkillsGapSummary } from "./SkillsGapSummary";
@@ -280,7 +281,7 @@ export const SkillsTeamFilters: React.FC<SkillsTeamFiltersProps> = ({
               <DialogTitle>Team filters</DialogTitle>
               <DialogDescription>Narrow the team view by proficiency level.</DialogDescription>
             </DialogHeader>
-            <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto">
+            <DialogBody className="px-0 py-0">
               <SkillsLevelLegend className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" />
               <div>
                 <Label htmlFor="team-mobile-min-level">Minimum level</Label>
@@ -327,7 +328,7 @@ export const SkillsTeamFilters: React.FC<SkillsTeamFiltersProps> = ({
               <Button type="button" className="min-h-11 w-full" onClick={resetFilters}>
                 Reset filters
               </Button>
-            </div>
+            </DialogBody>
           </DialogContent>
         </Dialog>
       )}

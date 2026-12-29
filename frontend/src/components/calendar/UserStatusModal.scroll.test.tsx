@@ -63,12 +63,13 @@ describe("UserStatusModal scroll contract", () => {
     expect(cls).not.toContain("max-w-4xl");
   });
 
-  it("matches the mockup surface: rounded-xl shell with a bar-free scroll body", () => {
+  it("matches the mockup surface: rounded-xl shell with a shared scroll body", () => {
     renderModal();
     const dlg = document.querySelector("[role='dialog']") as HTMLElement;
     expect(dlg.className).toContain("rounded-xl");
     const body = document.querySelector(".flex-1.overflow-y-auto") as HTMLElement;
-    expect(body.className).toContain("no-scrollbar");
+    expect(body.className).not.toContain("no-scrollbar");
+    expect(body).toHaveAttribute("tabindex", "-1");
   });
 
   it("has a shrink-0 header region and a flex-1 scrollable body region", () => {

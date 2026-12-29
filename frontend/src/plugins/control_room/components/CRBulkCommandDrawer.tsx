@@ -10,7 +10,7 @@
  * that CR admins cannot manage).
  */
 import React, { useState } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogBody } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -115,7 +115,7 @@ export const CRBulkCommandDrawer: React.FC<CRBulkCommandDrawerProps> = ({
         >
           <div className="shrink-0 px-1">
             {error && (
-              <div className="mb-4 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+              <div className="border-destructive/30 bg-destructive/5 text-destructive mb-4 flex items-start gap-2 rounded-md border p-3 text-sm">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -130,12 +130,12 @@ export const CRBulkCommandDrawer: React.FC<CRBulkCommandDrawerProps> = ({
             </TabsList>
           </div>
 
-          <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pt-4">
+          <DialogBody key={activeTab} className="pt-4 pb-0">
             <TabsContent value="scopes" className="mt-0 space-y-4">
               <div className="space-y-2" role="group" aria-labelledby="cr-scopes-label">
                 <Label id="cr-scopes-label">Replace Team Scopes</Label>
                 <TeamMultiSelect teams={teams} value={teamIds} onChange={setTeamIds} />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   Replaces all team scopes for every selected CR user. Empty scope means no
                   visibility (not global). Admin/staff always have global access.
                 </p>
@@ -166,19 +166,19 @@ export const CRBulkCommandDrawer: React.FC<CRBulkCommandDrawerProps> = ({
                         }`}
                       >
                         <span className="font-medium">{option.label}</span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
+                        <span className="text-muted-foreground mt-1 block text-xs">
                           Apply to every selected user
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   Toggles the is_active flag on every selected CR user's access record.
                 </p>
               </div>
             </TabsContent>
-          </div>
+          </DialogBody>
 
           <DialogFooter className="shrink-0 border-t pt-4">
             {activeTab === "scopes" ? (

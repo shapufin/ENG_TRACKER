@@ -65,14 +65,12 @@ const RULES = [
     why: "bg-card on modal surface; use default bg-popover (or record spec-win)",
   },
   { id: "raw-textarea", re: /<textarea[\s>]/, why: "raw <textarea>; use shared Textarea" },
-  // Visible scrollbars inside dialogs read as clutter (mockup: clean surfaces).
-  // Every overflow region in a dialog file hides its bar via .no-scrollbar
-  // (scroll function kept: wheel/touch/keyboard). Shared DataTable keeps its
-  // own styled viewport — only dialog-owned wrappers are flagged.
+  // A dialog's scrolling body is DialogBody (visible bar, keyboard scroll).
+  // no-scrollbar still exempts the older nested list regions.
   {
     id: "bare-dialog-scroll",
     re: /overflow-y-auto/,
-    why: "dialog scroll region without no-scrollbar",
+    why: "hand-written dialog scroll region; use DialogBody, which keeps the scrollbar visible",
   },
 ];
 

@@ -100,4 +100,17 @@ describe("SkillCategoryDialog", () => {
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ is_active: false }));
   });
+
+  it("uses the shared dialog body", () => {
+    render(
+      <SkillCategoryDialog
+        open
+        onClose={vi.fn()}
+        editing={null}
+        isSubmitting={false}
+        onSubmit={vi.fn()}
+      />
+    );
+    expect(document.querySelector(".flex-1.overflow-y-auto")).toHaveAttribute("tabindex", "-1");
+  });
 });

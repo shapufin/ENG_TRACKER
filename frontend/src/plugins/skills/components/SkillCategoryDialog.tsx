@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogBody,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,7 +57,7 @@ export const SkillCategoryDialog: React.FC<SkillCategoryDialogProps> = ({
               : "Create a new skill category to group related skills. The code is auto-generated from the name."}
           </DialogDescription>
         </DialogHeader>
-        <div className="no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto">
+        <DialogBody className="space-y-5 px-0 py-0">
           <FormErrorBanner message={errorMessage} />
           <div className="space-y-1.5">
             <Label htmlFor="cat-name">Name</Label>
@@ -90,7 +91,7 @@ export const SkillCategoryDialog: React.FC<SkillCategoryDialogProps> = ({
             </div>
             <Switch checked={isActive} onCheckedChange={setIsActive} aria-label="Category active" />
           </div>
-        </div>
+        </DialogBody>
         <DialogFooter className="shrink-0 border-t pt-4">
           <Button variant="outline" onClick={onClose}>
             Cancel

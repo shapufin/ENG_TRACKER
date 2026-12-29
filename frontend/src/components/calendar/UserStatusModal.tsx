@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogBody,
+} from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { CalendarDays, HeartPulse, Plane, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -146,7 +152,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
               </button>
             </div>
 
-            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <DialogBody key={activeTab} className="space-y-0 px-5">
               <div className="border-line-subtle bg-card flex items-center gap-3 rounded-xl border p-3">
                 <UserAvatar size="md" name={userName} email={user.email} colorSeed={user.id} />
                 <div className="min-w-0 flex-1">
@@ -387,7 +393,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                   </div>
                 </div>
               )}
-            </div>
+            </DialogBody>
           </div>
         </div>
       </DialogContent>
