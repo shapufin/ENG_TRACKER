@@ -72,21 +72,8 @@ atomically. Mid-year without `goal_titles` confirms the existing ≥5 set. Final
 Review rejects `goal_titles`, and standalone `epr-goals/` is read-only so goals can
 never bypass checkpoint locks.
 
-**The partnership meeting is the squad meeting (owner ruling 2026-12-27).** The schedule (`weekly`/`biweekly`/`monthly`)
-is the Line Manager's squad `MeetingPlan`; state and held rules are in `docs/lm-meetings.md` (a held meeting is a shared or released one; a template draft moves neither cadence nor compliance) and
-`plugins/tl_scorecard/squad_cadence.py`. `HbprAlbanianTlAssignment.cadence*` is written only when the assignment is
-ended or reassigned: it keeps the squad plan's schedule of that moment. The next slot is +7d / +14d / same day next month clamped to month end, from the last handled slot or the plan's start.
-**Off-plan meetings (2026-12-24):** with a planned weekday, a held meeting counts for the
-planned slot nearest to it and the next is one step after that slot, so a Tuesday meeting of a Monday
-plan is followed by the next Monday. A monthly plan counts it for the slot of its month, or for one at
-most 3 days away across a month change, so no month is skipped (2026-12-25); the dialogs preview the same date (`hbprAssignment.ts`).
-**Holidays (2026-11-11):** `next_due_slot()` returns `(due, moved_from)`; a due date on
-a global public holiday moves to the following slot of the same cadence (up to six times) and the
-UI says "Moved from <date> (public holiday)".
-
-**Cancelled slots.** A skip of the squad plan, or an earlier entry with status `cancelled`, moves the next due date on
-and is NOT counted as held: the year-end pack returns `cadence_held`, `cadence_cancelled` and `cancelled_meetings`
-separately and `coverage_pct` stays held/expected. Only the Line Manager reads the reason of a skip.
+**The partnership meeting is the squad meeting (owner ruling 2026-12-27).** Its schedule, slot, holiday, skip and
+held rules, the schedule API and the admin paths are in `docs/lm-meetings.md` §Cadences and KPIs.
 
 **Employee EPR attendance (2026-11-11).** `EPRStageRecord.hbpr_present` is set by ticking "HR
 business partner attended" when completing Mid-year or Final Review. That also creates the
@@ -94,26 +81,6 @@ Line Manager's `epr_mid_year` / `epr_year_end` partnership row (once per assignm
 recorded by whoever completed the stage), so those rows are not entered by hand any more.
 The year-end pack's `employee_epr` lists each scoreable employee's stage dates and attendance
 (no review text). Existing stages completed before the flag existed are not backfilled.
-**TL-editable schedule.** The assigned Line Manager (and staff) change the schedule with
-`POST /api/plugins/tl_scorecard/partnership/cadence/` (`{cadence, cadence_day_of_week, cadence_nth_week}`, a full
-replacement; `cadence` is required, the other two accept `null`). It writes the squad plan; `GET partnership/`
-returns a server-decided `can_edit_cadence` (assigned TL or staff, never the HBPR). The history is one `audit_log`
-`update` row on the assignment (old/new triple, best-effort). `CadenceScheduleFields` is core (`components/hbpr/`).
-
-**Admin paths.** Creating an assignment or reassigning with a cadence sets the squad plan only when there is none;
-reassign needs no cadence. An edit of an existing assignment ignores the
-schedule fields: it is read-only there. The admin list shows the plan for assignments not yet over and the stored
-original for ended ones.
-
-**Optional cadence.** Without a plan: `cadence_status` is `cadence_not_set`, `cadence_display` is "Not set",
-`next_due_on` is null, the reminder job skips the row and `cadence_missing` is true. Tests:
-`apps/users/tests_app/test_hbpr_assignments.py` (`OptionalCadenceTests`),
-`plugins/tl_scorecard/test_tl_scorecard_actions.py` (`NoCadenceAssignmentTests`),
-`plugins/tl_scorecard/test_squad_cadence.py`, `plugins/site_backup/tests/test_restore.py`
-(`HbprAssignmentNullCadenceRestoreTests`), `frontend/e2e/hbpr-optional-cadence.spec.ts`.
-
-**Employee 1-on-1 plans (2026-11-16).** A Line Manager's recurring 1-on-1 schedule per employee (Team tab, `OneOnOnePlan`) shares its schedule maths with the HBPR cadence (`core/utils/cadence.py`) but is a separate, leader-only record: it never creates a meeting, a skip is not a held meeting, and neither is ever visible to the HBPR (employee one-on-ones stay hidden through every door). Details and tests: `docs/workflow-invariants.md` item 84.
-
 ## Architecture guardrails (added by the 2026-10-02 hardening pass)
 
 - **Fail-closed scoping.** HBPR-readable scorecard viewsets subclass
@@ -269,8 +236,7 @@ Every scorecard metric that buckets a request by `submitted_at` (leave SLA, over
 - A closed year's EPR progress and a past month's export use the roster frozen in the final scorecard snapshot, not
   today's team (`epr_roster`, `frozen_member_ids` in `snapshots.py`).
 - The year-close company ZIP carries `scorecard/epr.xlsx` and `scorecard/leaders.xlsx`; a missing final December
-  snapshot blocks the close. The close first releases squad reports that are due, then builds the archive. Rules: `docs/workflow-invariants.md` items 74-75. Planned next (not built):
-  `docs/superpowers/plans/2026-11-12-closed-year-archive-and-retention.md`.
+  snapshot blocks the close. The close first releases squad reports that are due, then builds the archive. Rules: `docs/workflow-invariants.md` items 74-75. Retention and purge: item 77.
 
 ## Export evidence and labels (2026-11-13)
 
@@ -461,8 +427,7 @@ other workstreams added without manifest rows (`/hr/team-leaders`, `/hr/calendar
   `section: "leadership"` — without a `section` a slot item falls into the
   generic "Plugins" bucket, which is where the engagement link sat.
 
-- **2026-10-06, HBPR dashboard removed (plan
-  `.devin/plans/plan-hbpr-tables-buttons-dashboard-removal-2026-10-04.md` §3):**
+- **2026-10-06, HBPR dashboard removed:**
   the `hbpr-dashboard` injection slot + `HbprDashboardPage` widget are deleted —
   `/hbpr` (the management workspace) IS the HBPR home. `DashboardPage` redirects
   `isHBPROnly` → `/hbpr` guarded on the `/hbpr` route being registered (an
@@ -535,7 +500,7 @@ HBPR is no longer denied Organigrama. `tree_builder.build_hbpr_tree` prunes the 
 
 ## Line Manager KPI targets (2026-11-21)
 
-Owner rulings, implemented on `feat/line-manager-kpi-measurement` (rules: `docs/workflow-invariants.md` item 91; spec: `docs/line-manager-kpi-measurement.md`).
+Owner rulings, implemented on `feat/line-manager-kpi-measurement` (rules: `docs/workflow-invariants.md` item 91; calculation contract: `docs/line-manager-kpi-measurement.md`).
 
 | KPI                               | Target                              | How it is counted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | --------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -569,29 +534,7 @@ The year pack is downloaded from the Performance page (`GET /api/plugins/ticket_
 - **Visualize KPI container grid (`TLScorecardVisualizationPage.tsx`):** **This month at a glance** uses `<div className="@container">` with `@sm:grid-cols-2 @3xl:grid-cols-4` (both on the named `rem` scale — do not mix `@sm:` with arbitrary `@[px]:` variants) so the 700px Visualize dialog stays 2-column without `ProgressRing`/label overlap while wider mounts expand to 4 columns.
 - **Header & HBPR Well 3 (`TLScorecardHeader.tsx`, `HbprPartnershipSection.tsx`):** Header side padding relies on `AppShell` (`px-*` not duplicated), `Visualize` carries explicit `no-underline`, and Well 3 renders milestone `Badge`s without duplicate outer text labels.
 
-## Who reads what a Line Manager writes about a meeting (2026-12-22)
+## Meeting readers and recurring schedules
 
-| Text | Readers |
-| --- | --- |
-| `notes`, `reference_url` | organizer, staff (attending does not open them) |
-| `pm_note` ("Note for your Project Manager") | organizer, staff, the currently paired Project Manager (on a 1-on-1 only while it is shared with them) |
-| `shared_summary`, 1-on-1 | the employee (tasks only); the paired PM **only while the Line Manager shares it with them** |
-| `shared_summary`, Manager meeting (`tl_sync`) | the Manager (My Records), the assigned HBPR, the paired PM |
-| `shared_summary`, squad meeting (`team_meeting`) | those listed as members of the meeting who still report to that leader (old per-team meetings: members of that team led by them) on My Records (no absence reasons); the assigned HBPR and paired PM read the released copy from the deadline (`docs/lm-meetings.md`). Older meetings: the HBPR once shared, the PM paired at that Share (ruling 2026-12-28) |
-
-- `pm_note` on a squad or Manager meeting is shared by saving it; on a 1-on-1 saving shares nothing. It is refused while no PM is paired, blank in `MeetingSerializer` for everyone else (HBPR, attendees, CSV), and only privately searchable. A note-only edit alerts nobody.
-- No downloaded file carries `notes`: the meetings server CSV drops the column (`csv_exclude`) and the browser Records CSV uses `csvFocus`, the shared summary only (2026-12-24).
-- A meeting cannot be dated after the business day. An older future-dated row stays editable while its date is unchanged.
-- **Hand-shared 1-on-1s (2026-12-24).** The organizer shares one meeting with the PM only, never the HBPR (owner ruling 2026-12-27) (`MeetingShare`, `meetings/{id}/share-with/` and `stop-sharing/`), after the employee has the summary. Access holds while the share is active, that person is still the Line Manager's PM, and the employee is still in that Line Manager's team. Stopping removes it from their list, search, detail and export; downloads and sent alerts cannot be recalled. The rule: `plugins/tl_scorecard/meeting_access.py`, pinned by `test_meeting_visibility.py`.
-- **Release note:** Project Managers stop seeing earlier 1-on-1s, and the notes written for them on those, until the Line Manager shares each one. Nothing is deleted.
-- The PM sees a squad meeting when it has a `pm_note` (also after its team was deleted) or once its minutes reached them (released while eligible; older meetings: shared while paired); the note alone never opens the minutes (rulings 2026-12-22, 2026-12-28 and 2026-12-29).
-- `summary_open_to_participants` is set by the share action only. Squad and Manager summaries shared before 2026-12-22 stay closed until shared again, because nobody on the other side could read them then.
-- A Project Manager reads notes and shared minutes from the start of the pairing in effect only; a former one reads none (`docs/lm-meetings.md`, "When people or pairings change").
-
-## Recurring squad and Manager meetings (2026-12-23)
-
-`MeetingPlan` (`/api/plugins/tl_scorecard/meeting-plans/`, `meeting_plans.py`) schedules one squad meeting per leader (all direct reports; teams play no part, owner ruling 2026-12-27) or a Manager meeting per Manager: weekly, biweekly or monthly, with the shared maths of `core/utils/cadence.py`. The 1-on-1 plans are separate and unchanged.
-
-- A plan never creates a `Meeting`. The leader logs the meeting or skips a due slot with a reason (`MeetingPlanSkip`, kept when the plan, team or Manager goes). A template squad meeting moves the schedule only once shared or released. A skip is never a held meeting and changes no KPI or target (Manager syncs stay 26 / 45 a year).
-- The next slot moves past public holidays and the leader's own approved whole-day leave.
-- Plans are private to their leader. A leader with no direct report, or a departed Manager, makes a plan `inactive`: no due date, no reminder. Manager meetings: one reminder a week at most (`PlannedMeetingDue`). Squad meetings have their own due and overdue alerts, one per leader and slot (`reminders.py`). Pinned by `test_meeting_plans.py`.
+Who reads each meeting text (rulings from 2026-12-22 on), hand-shared 1-on-1s and the recurring squad, Manager and
+1-on-1 schedules are in `docs/lm-meetings.md` §Minutes and readers and §Cadences and KPIs.
