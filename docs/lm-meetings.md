@@ -92,7 +92,11 @@ Meetings are on the PM Meetings page only (`/pm/meetings`, `?manager=<id>` opens
 Scorecard's **Records & shared notes** tab keeps idle flags, absences, reviews, PIPs and promotions, its workbook and CSV
 the same, and the overview's record counts leave meetings out. The tab asks `pm/records/` with `meetings=false`; without
 it the endpoint still serves every kind, which the Meetings page and the latest shared note use. Meeting alerts to the PM
-open `/pm/meetings`.
+open `/pm/meetings`; share alerts stored before that page existed were moved to it (`notifications.0013`).
+
+"Export Excel" on PM Meetings gives the filtered list (`pm/records/export/?type=meeting`, same scope and row ceiling),
+with the notes written for the PM and the shared summaries. A pending leave request of a paired Line Manager that is
+deleted sends the PM `line_manager_leave_withdrawn`, without leave type or reason; a decided one sends nothing.
 
 ### Deadline, carried tasks and counting (2026-12-29)
 
@@ -105,7 +109,7 @@ it. `release_due_at` is what marks the new ones.
   The squad still gets it only on "Share", also after the lock, and gets the released copy. There is no hand share to
   the PM; "Stop sharing" is final. Whoever reads or changes first releases it; the hourly job is the catch-up, and the
   year close releases what is due before it archives. A closed year releases nothing and the report stays due until it
-  is reopened. A line typed under a rotating topic that is no longer chosen does not make a report complete. The
+  is reopened. A report released after its deadline reads "Released late", not overdue. A line typed under a rotating topic that is no longer chosen does not make a report complete. The
   HBPR history and the year archive read the released copy.
 - **Carried tasks** (`MeetingActionReview`): every new template meeting lists the tasks still open and each is checked
   there: Done, Still open (reason required) or Dropped (reason required). Sharing waits for all of them. A later

@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, ChevronRight, Lock } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Download, Lock } from "lucide-react";
+import { toast } from "sonner";
 import {
   MeetingKindLabel,
   MeetingSignals,
@@ -25,6 +26,8 @@ import {
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
+import { exportErrorMessage } from "@/lib/download";
+import { triggerBlobDownload } from "@/lib/pmLeaveUtils";
 import { pmScorecardService, type PmGovernanceRecord } from "@/services/pmScorecardService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { PmRecordDetailDrawer } from "./PmRecordDetailDrawer";
@@ -152,6 +155,26 @@ export function PmMeetingsPage() {
     placeholderData: keepPreviousData,
   });
 
+  const [exporting, setExporting] = useState(false);
+  const exportWorkbook = async () => {
+    setExporting(true);
+    try {
+      const filters = { ...params, page: undefined, page_size: undefined };
+      const { blob, filename } = await pmScorecardService.exportRecords(filters);
+      triggerBlobDownload(filename, blob);
+    } catch (error) {
+      toast.error(exportErrorMessage(error, "Could not export meetings. Please retry."));
+    } finally {
+      setExporting(false);
+    }
+  };
+  const exportDisabled =
+    exporting ||
+    !records.data?.count ||
+    records.isError ||
+    records.isPlaceholderData ||
+    search.trim() !== debounced;
+
   const figure = (value: number | undefined) => (value === undefined ? "—" : String(value));
   const restart =
     <T,>(set: (value: T) => void) =>
@@ -169,17 +192,29 @@ export function PmMeetingsPage() {
             Minutes and notes your paired Line Managers shared with you.
           </p>
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/pm/scorecard?tab=records">
-            Open scorecard records
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={exportDisabled}
+            onClick={() => void exportWorkbook()}
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {exporting ? "Exporting…" : "Export Excel"}
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/pm/scorecard?tab=records">
+              Open scorecard records
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
       </header>
 
       <p className="border-border bg-muted/40 text-muted-foreground flex items-start gap-2 rounded-lg border px-4 py-2.5 text-xs">
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        Read-only. Private notes are never shown.
+        Read-only. Private notes are never shown. The Excel export includes the notes written for
+        you.
       </p>
 
       <KpiStrip

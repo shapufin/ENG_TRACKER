@@ -1050,7 +1050,8 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             output.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
-        filename = f'pm-scorecard-records-{business_today().isoformat()}.xlsx'
+        name = 'pm-meetings' if request.query_params.get('type') == 'meeting' else 'pm-scorecard-records'
+        filename = f'{name}-{business_today().isoformat()}.xlsx'
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
 

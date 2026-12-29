@@ -21,7 +21,7 @@ export const MinutesDeadline: React.FC<{ row: OverviewRow }> = ({ row }) => {
   );
   const due = currentBusinessDateISO(new Date(row.minutes_due_at));
   const label =
-    row.first_shared_at || tone === "success"
+    row.first_shared_at || row.finalised_at || tone === "success"
       ? tone === "success"
         ? "On time"
         : "Late"

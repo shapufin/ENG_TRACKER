@@ -423,6 +423,12 @@ for (const scheme of ["light", "dark"] as const) {
       await pm.page.getByText("Inspect").locator("visible=true").first().click();
       await expect(pm.page.getByRole("dialog")).toContainText(`${mark} migration`);
       await pm.look("pm-squad-minutes");
+      await pm.page.keyboard.press("Escape");
+      const [workbook] = await Promise.all([
+        pm.page.waitForEvent("download"),
+        pm.page.getByRole("button", { name: "Export Excel" }).click(),
+      ]);
+      expect(workbook.suggestedFilename()).toMatch(/^pm-meetings-.*\.xlsx$/);
 
       const hbpr = await page.request.get(`${API}/meetings/?page_size=100`, {
         headers: { Authorization: `Bearer ${await fetchApiToken(HBPR)}` },
@@ -1036,6 +1042,8 @@ for (const scheme of ["light", "dark"] as const) {
       for (const cadence of ["Biweekly", "Monthly", "Weekly"]) {
         await page
           .getByRole("button", { name: `Change the 1-on-1 schedule of ${person.full_name}` })
+          // Seeded people can share a full name; either row proves the change.
+          .first()
           .click();
         const dialog = page.getByRole("dialog");
         await dialog.getByRole("combobox").first().click();

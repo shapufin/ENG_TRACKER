@@ -55,6 +55,12 @@ class PmRecordsExportTests(_Base):
         self.assertTrue(note.startswith("'="))
         self.assertIn('pm-scorecard-records-2026-12-15.xlsx', response['Content-Disposition'])
 
+    def test_a_meetings_only_export_is_named_for_meetings(self):
+        response = self.api.get(URL, {'type': 'meeting'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('pm-meetings-', response['Content-Disposition'])
+
     def test_too_many_rows_is_refused_never_cut_short(self):
         with patch('plugins.tl_scorecard.viewsets_pm.EXPORT_MAX_ROWS', 2):
             for params in ({}, {'search': 'pms'}):

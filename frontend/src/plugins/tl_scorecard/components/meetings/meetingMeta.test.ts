@@ -15,6 +15,18 @@ describe("deadlineOf", () => {
     expect(at("2026-12-09T13:00:01Z").label).toMatch(/^Minutes overdue/);
   });
 
+  it("says a report released after its deadline was released late, not that it is owed", () => {
+    const state = deadlineOf(
+      {
+        minutes_due_at: "2026-12-09T13:00:00Z",
+        first_shared_at: null,
+        finalised_at: "2026-12-10T08:00:00Z",
+      },
+      new Date("2026-12-11T08:00:00Z")
+    );
+    expect(state).toEqual({ tone: "warning", label: "Released late" });
+  });
+
   it("the first share decides, however late it is now", () => {
     expect(at("2027-01-01T00:00:00Z", DUE)).toEqual({ tone: "success", label: "Shared on time" });
     expect(at("2027-01-01T00:00:00Z", "2026-12-09T13:00:01Z")).toEqual({

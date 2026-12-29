@@ -178,6 +178,8 @@ export function deadlineOf(
       ? { tone: "success", label: "Shared on time" }
       : { tone: "warning", label: "Shared late" };
   }
+  // The automatic release ran after the deadline: nothing is owed any more.
+  if (meeting.finalised_at) return { tone: "warning", label: "Released late" };
   const when = formatWhen(meeting.minutes_due_at);
   if (now.getTime() > due) return { tone: "danger", label: `Minutes overdue since ${when}` };
   const soon = due - now.getTime() < SOON_MS;

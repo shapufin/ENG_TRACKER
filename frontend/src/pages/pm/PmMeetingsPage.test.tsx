@@ -9,7 +9,12 @@ import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 
 vi.mock("@/services/pmScorecardService", () => ({
   PM_RECORD_TYPE_LABELS: { meeting: "Meeting" },
-  pmScorecardService: { getRecords: vi.fn(), getMeetingTotals: vi.fn(), getRecordDetail: vi.fn() },
+  pmScorecardService: {
+    getRecords: vi.fn(),
+    getMeetingTotals: vi.fn(),
+    getRecordDetail: vi.fn(),
+    exportRecords: vi.fn(),
+  },
 }));
 vi.mock("@/services/pmWorkspaceService", () => ({
   pmWorkspaceService: { getLineManagers: vi.fn() },
@@ -131,6 +136,35 @@ describe("PmMeetingsPage", () => {
         expect.objectContaining({ search: "arben" })
       )
     );
+  });
+
+  it("exports exactly the filtered meetings to Excel", async () => {
+    vi.mocked(pmScorecardService.exportRecords).mockRejectedValue(new Error("boom"));
+    renderPage("/pm/meetings?manager=3");
+    await screen.findByText("Arben Krasniqi");
+    fireEvent.click(screen.getByRole("button", { name: "Squad" }));
+    const button = screen.getByRole("button", { name: "Export Excel" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(pmScorecardService.exportRecords).toHaveBeenCalledWith({
+        type: "meeting",
+        subtype: "team_meeting",
+        line_manager_id: 3,
+      })
+    );
+  });
+
+  it("offers no export when nothing matches", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
+      count: 0,
+      page: 1,
+      page_size: 10,
+      results: [],
+    });
+    renderPage();
+    await screen.findByText("Nothing has been shared with you yet");
+    expect(screen.getByRole("button", { name: "Export Excel" })).toBeDisabled();
   });
 
   it("says so when the list cannot be loaded", async () => {
