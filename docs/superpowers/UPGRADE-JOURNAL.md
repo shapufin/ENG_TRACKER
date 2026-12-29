@@ -544,7 +544,7 @@ click-test).
 ## Phase 5: Frontend test toolchain + framer-motion — 2026-09-28
 
 Spec: `docs/superpowers/specs/2026-09-28-test-toolchain-upgrade-design.md`
-Plan: `docs/superpowers/plans/2026-09-28-test-toolchain-upgrade.md`
+Plan (removed in `c7b471d5`): `docs/superpowers/plans/2026-09-28-test-toolchain-upgrade.md`
 
 Planned five packages, shipped four:
 
@@ -641,7 +641,7 @@ sniffing. Other residual items carried forward unchanged from Phases 1-4.
 ## Phase 6: @tanstack/react-table — 2026-09-30
 
 Spec: `docs/superpowers/specs/2026-09-30-react-table-upgrade-design.md`
-Plan: `docs/superpowers/plans/2026-09-30-react-table-upgrade.md`
+Plan (removed in `c7b471d5`): `docs/superpowers/plans/2026-09-30-react-table-upgrade.md`
 
 `@tanstack/react-table` 8.21.3 -> **9.2.4** (npm `latest`). Native v9 API, not
 the `useLegacyTable` bridge (which subscribes to full table state and would have
@@ -1026,7 +1026,7 @@ known drf-spectacular warnings.
 
 ## Role-workflow simulation (live stack, browser + API) — 2026-09-30
 
-Plan: `docs/superpowers/plans/2026-09-30-role-workflow-simulation.md`. Purpose: prove
+Plan (removed in `c7b471d5`): `docs/superpowers/plans/2026-09-30-role-workflow-simulation.md`. Purpose: prove
 after the whole series that every role can still do its work and cannot do anyone
 else's, on the real upgraded stack (Django 6.1 + Vite 8 + real Chromium), not just
 unit tests. Spec: `frontend/e2e/role-workflows.spec.ts`.
@@ -1229,4 +1229,4 @@ Found on the first production load: every `/assets/files/*.woff2` returned 404. 
 
 ## Passkeys dependency pin - 2026-11-18
 
-`webauthn==3.0.1` (py_webauthn) with `cbor2==6.3.0`, `pyasn1==0.6.5`, `pyasn1_modules==0.4.2`, `pyOpenSSL==26.4.0` were added for passkey verification (owner-approved; `docs/superpowers/plans/2026-11-18-passkeys.md`). On each Django or `cryptography` upgrade re-run `apps.users.tests_app.test_webauthn_*`: they verify real ES256 signatures, and `test_counter_regression_is_rejected_and_audited` pins the library's "sign count" error wording that the clone audit relies on. The API used: keyword-only `generate_*_options` and `verify_*_response` (`require_user_verification` defaults to False, so it is always passed as True).
+`webauthn==3.0.1` (py_webauthn) with `cbor2==6.3.0`, `pyasn1==0.6.5`, `pyasn1_modules==0.4.2`, `pyOpenSSL==26.4.0` were added for passkey verification (owner-approved; `docs/superpowers/plans/2026-11-18-passkeys.md`, removed in `c7b471d5`). On each Django or `cryptography` upgrade re-run `apps.users.tests_app.test_webauthn_*`: they verify real ES256 signatures, and `test_counter_regression_is_rejected_and_audited` pins the library's "sign count" error wording that the clone audit relies on. The API used: keyword-only `generate_*_options` and `verify_*_response` (`require_user_verification` defaults to False, so it is always passed as True).

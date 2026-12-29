@@ -1,7 +1,7 @@
 # Production runbook
 
 Everything below matches `docker-compose.yml`, `Dockerfile` and `docker/entrypoint.sh`
-as of the 2026-10-20 launch review (`docs/reviews/2026-10-20-launch-review.md`), plus the
+as of the 2026-10-20 launch review (`docs/reviews/2026-10-20-launch-review.md`, removed in `c7b471d5`), plus the
 2026-10-26 scheduler foundation (`scheduler` service, `export_files` / `snapshot_files`
 volumes, nginx-served signed downloads).
 Written for a single-host Docker Compose deployment behind your own TLS proxy.
@@ -337,7 +337,7 @@ Analytics export files in `media/analytics_exports/` have no retention job yet (
 
 ### 5.5 Ingress and real-client-IP checklist (before go-live)
 
-From `docs/reviews/2026-10-15-perf-optimization-review.md`, M1. The `/api/` rate limit
+From `docs/reviews/2026-10-15-perf-optimization-review.md` (removed in `c7b471d5`), M1. The `/api/` rate limit
 (20 r/s, burst 40) and the login limit are keyed on the client address nginx sees.
 
 1. The proxy terminates TLS and sends `X-Forwarded-Proto: https`.
