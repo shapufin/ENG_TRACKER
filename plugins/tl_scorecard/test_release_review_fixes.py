@@ -1,5 +1,7 @@
 """Defects found in the review of the release and carried-task work (2026-12-29)."""
 from datetime import date
+from io import BytesIO
+from zipfile import ZipFile
 
 from apps.users.services.approval_periods import clear_closed_year_cache, close_year, reopen_year
 from core.utils.clock_testing import pin_clock
@@ -120,3 +122,14 @@ class ArchiveTests(ReleaseBase):
         self._after_deadline()
         meeting_release.release_due()
         self.assertIn('FINAL-WORD', str(_record_rows(2026)))
+
+
+class ReleasedDownloadTests(ReleaseBase):
+    def test_the_pm_downloads_word_for_a_released_report_that_was_never_shared(self):
+        self._write('FINAL-WORD')
+        self._after_deadline()
+        meeting_release.release_due()
+        response = self._call(self.pm, 'get', f'{API}meeting-word/{self.meeting.pk}/')
+        self.assertEqual(response.status_code, 200, getattr(response, 'data', None))
+        with ZipFile(BytesIO(response.content)) as archive:
+            self.assertIn('FINAL-WORD', archive.read('word/document.xml').decode())
