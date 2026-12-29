@@ -19,7 +19,7 @@ from apps.users.services.team_leaders import albanian_tl_user_ids, italian_tl_us
 from core.utils.cadence import next_due_slot, schedule_errors
 from core.utils.timezone_local import business_today
 
-from .models import HbprGovernanceEvidence, Meeting, MeetingPlan, MeetingPlanSkip
+from .models import MEETING_HELD, HbprGovernanceEvidence, Meeting, MeetingPlan, MeetingPlanSkip
 from .names import display_name
 from .one_on_one import LOOKAHEAD_DAYS, MAX_SKIP_ALL, Slot, StaleSlot, _expand, cadence_label, past_closed_years
 
@@ -126,7 +126,7 @@ def squad_history(leader_ids) -> tuple:
             target[leader_id] = max(target.get(leader_id, latest), latest)
 
     remember(held, Meeting.objects.filter(
-        meeting_type='team_meeting', organizer_id__in=leader_ids, shared_at__isnull=False,
+        MEETING_HELD, meeting_type='team_meeting', organizer_id__in=leader_ids,
     ).order_by().values_list('organizer_id').annotate(latest=Max('occurred_on')))
     old = HbprGovernanceEvidence.objects.filter(
         kind='cadence_meeting', assignment__albanian_tl_id__in=leader_ids,

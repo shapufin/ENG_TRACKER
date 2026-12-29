@@ -12,6 +12,8 @@ class TlScorecardPlugin(BasePlugin):
     def get_scheduled_jobs(self):
         # Hourly and cheap: returns before touching a leader once the latest frozen month is done.
         return [
+            # Before the reminders and the freeze, which count what has been released.
+            ('release_squad_minutes', 3600, 'plugins.tl_scorecard.meeting_release.release_due'),
             ('freeze_scorecard_months', 3600, 'plugins.tl_scorecard.snapshots.process_freeze_scorecards'),
             ('cadence_reminders', 3600, 'plugins.tl_scorecard.reminders.process_cadence_reminders_tick'),
             ('one_on_one_reminders', 3600, 'plugins.tl_scorecard.one_on_one.process_one_on_one_reminders_tick'),

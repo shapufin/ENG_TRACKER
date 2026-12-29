@@ -22,7 +22,7 @@ PRIVATE = ('SECRET-MARK', 'PMNOTE-MARK', 'published_minutes', 'revision')
 
 @override_settings(PDF_RENDER_ORIGIN='http://print.internal:8080')
 class MinutesDoorsBase(ActionItemBase):
-    def _held(self, meeting_type='one_on_one', day=8):
+    def _held(self, meeting_type='one_on_one', day=8, release=True):
         """A meeting with everything in it, given to the employee or the squad."""
         meeting = self._on(day, meeting_type)
         url = f'{self.LIVE}{meeting.pk}/'
@@ -36,6 +36,8 @@ class MinutesDoorsBase(ActionItemBase):
         self.assertEqual(self._patch({'revision': 0, **body}, url=url).status_code, 200)
         self._add(meeting, escalate=True, due_date='2026-12-20', owner=self.lm.pk)
         self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 1, 'expected_reader_id': self.pm.pk}).status_code, 200)
+        if meeting_type == 'team_meeting' and release:
+            self._release(meeting)
         return Meeting.objects.get(pk=meeting.pk)
 
     def _share_with(self, meeting, role, stop=False):
@@ -205,8 +207,11 @@ class MinutesPdfTests(MinutesDoorsBase):
         self._share_with(squad, 'project_manager', stop=True)
         self.assertEqual(self._pdf(self.pm, squad)[0], 403)
         self.assertEqual(len(self._call(self.employee, 'get', f'{API}my-records/').data['team_meetings']), 2)
-        self._share_with(squad, 'project_manager')
-        self.assertEqual(self._pdf(self.pm, squad)[0], 200)
+        again = self._call(
+            self.lm, 'post', f'{API}meetings/{squad.pk}/share-with/',
+            {'role': 'project_manager', 'expected_reader_id': self.pm.pk})
+        self.assertEqual(again.status_code, 400)  # a released report is not granted by hand
+        self.assertEqual(self._pdf(self.pm, squad)[0], 403)
         # The PM page is their door, also now: My Records stays closed.
         self.assertEqual(self._call(self.pm, 'get', f'{API}my-records/').data['team_meetings'], [])
 

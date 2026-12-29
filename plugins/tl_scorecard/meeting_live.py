@@ -21,6 +21,7 @@ from apps.users.services.pm_scope import current_pm_id, is_pm
 from apps.users.services.team_leaders import albanian_tl_user_ids
 from core.utils.timezone_local import business_today, business_tz
 
+from . import meeting_release
 from .meeting_access import give_squad_minutes, pm_note_error
 from .meeting_actions import carry, meetings_listing, put_back, unreviewed
 from .meeting_deadline import minutes_due_at
@@ -29,6 +30,7 @@ from .meeting_plans import squad_member_ids
 from .meeting_template import clean_sections, newest, section_keys
 from .meeting_types import EMPLOYEE, SQUAD, definition_of
 from .models import (
+    MEETING_HELD,
     Meeting,
     MeetingActionItem,
     MeetingAttendee,
@@ -346,9 +348,16 @@ def share(meeting, project_manager=None) -> None:
     """Give the readers the minutes as they are now. No text comes from the client.
 
     ``project_manager`` is who reads squad minutes with the squad, when one is paired."""
-    if unreviewed(meeting).exists():
-        raise ValidationError({'detail': 'Review every carried task before sharing.'})
-    minutes = build_minutes(meeting)
+    frozen = meeting_release.locked(meeting)
+    if frozen:
+        # The released copy, never one built again from tasks and names that have moved on.
+        minutes = meeting.release_minutes if meeting.finalised_at else None
+        if not minutes:
+            raise ValidationError({'detail': f'{meeting_release.LOCKED} It was not complete, so it was not released.'})
+    else:
+        if unreviewed(meeting).exists():
+            raise ValidationError({'detail': 'Review every carried task before sharing.'})
+        minutes = build_minutes(meeting)
     if not any(section['bullets'] for section in minutes['sections']) and not minutes['action_items']:
         raise ValidationError({'detail': 'There is nothing to share yet. Write a point or add a task.'})
     now = timezone.now()
@@ -361,7 +370,8 @@ def share(meeting, project_manager=None) -> None:
     meeting.save(update_fields=[
         'published_minutes', 'shared_summary', 'partner_summary', 'shared_at', 'first_shared_at', 'summary_open_to_participants',
         'updated_at'])
-    if definition_of(meeting.meeting_type).held_with == SQUAD:
+    meeting_release.refresh(meeting)
+    if definition_of(meeting.meeting_type).held_with == SQUAD and not meeting_release.enrolled(meeting):
         give_squad_minutes(meeting, project_manager)
 
 
@@ -380,7 +390,7 @@ def start_options(leader) -> dict:
 
 def discard_error(meeting) -> str | None:
     """Why this meeting, old or template, can no longer be deleted; None when it can."""
-    if meeting.shared_at:
+    if meeting.shared_at or meeting.finalised_at:
         return 'This meeting was shared, so it can no longer be deleted.'
     month = meeting.occurred_on.replace(day=1)
     if final_months(meeting.organizer_id).filter(month=month).exists():
@@ -399,7 +409,7 @@ def same_target(meeting):
 def _keepers(meeting, item):
     """The other meetings that list ``item`` when one of them was shared, so it must stay; else None."""
     others = meetings_listing(item).exclude(pk=meeting.pk)
-    return others if others.filter(shared_at__isnull=False).exists() else None
+    return others if others.filter(MEETING_HELD).exists() else None
 
 
 def discard_preview(meeting) -> dict:

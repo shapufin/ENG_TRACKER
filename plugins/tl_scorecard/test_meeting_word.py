@@ -205,7 +205,7 @@ class FrequencyTests(WordBase):
         return self._document(self.employee, meeting)[1][0][1][1]
 
     def test_frequency_frozen_until_reshare(self):
-        meeting = self._held('team_meeting')
+        meeting = self._held('team_meeting', release=False)  # still before its deadline
         url = f'{self.LIVE}{meeting.pk}/'
         self.assertEqual(self._patch({'revision': 1, 'frequency': 'weekly'}, url=url).status_code, 200)
         self.assertEqual(self._call(self.lm, 'post', f'{url}share/', {'revision': 2, 'expected_reader_id': self.pm.pk}).status_code, 200)

@@ -57,6 +57,14 @@ class MeetingTemplateText(models.Model):
         ]
 
 
+# Held: somebody was given the report, by a share or by the deadline.
+MEETING_HELD = models.Q(shared_at__isnull=False) | models.Q(finalised_at__isnull=False)
+# What the Project Manager and HBPR may read. A squad report released by time is theirs only
+# from its deadline, whatever the squad was given before.
+PARTNER_SHARED = (
+    models.Q(release_due_at__isnull=True, shared_at__isnull=False) | models.Q(finalised_at__isnull=False))
+
+
 class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     """Covers three KPIs at once (gap-audit findings #12/#13):
     1-on-1 compliance (meeting_type=one_on_one, counterparty=team member),
@@ -69,7 +77,8 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     after `minutes_due_at`. Older rows (`template_version` 0) keep their rule:
     any `hrbp` attendee, and notes_published_at - created_at within 24 hours."""
     tracked_fields = (
-        'occurred_on', 'shared_summary', 'shared_at', 'summary_open_to_participants', 'first_shared_at')
+        'occurred_on', 'shared_summary', 'shared_at', 'summary_open_to_participants', 'first_shared_at',
+        'finalised_at')
     MEETING_TYPE_CHOICES = [
         ('one_on_one', '1-on-1'),
         ('tl_sync', 'Manager meeting'),

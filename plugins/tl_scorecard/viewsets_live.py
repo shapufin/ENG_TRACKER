@@ -12,7 +12,7 @@ from core.mixins.permissions import PluginPermissionMixin
 from core.utils.row_lock import lock_person
 from core.utils.timezone_local import business_today
 
-from . import meeting_actions, meeting_live
+from . import meeting_actions, meeting_live, meeting_release
 from .meeting_access import confirmed_reader
 from .meeting_minutes import live_facts, own_audience, shared_text, shared_view
 from .meeting_types import SQUAD, definition_of
@@ -94,6 +94,10 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
     serializer_class = LiveMeetingSerializer
     lookup_value_regex = r'\d+'
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        meeting_release.release_due([request.user.pk])
+
     def get_queryset(self):
         return _own_meetings(self.request.user)
 
@@ -132,12 +136,14 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
     def partial_update(self, request, pk=None):
         """Save only the fields sent. A stale ``revision`` saves nothing."""
         meeting = self._locked()
+        meeting_release.refuse_locked(meeting)
         serializer = UpdateMeetingSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         changes = dict(serializer.validated_data)
         if changes.pop('revision') != meeting.revision:
             return _stale(LiveMeetingSerializer(meeting).data)
         meeting_live.update(meeting, changes)
+        meeting_release.refresh(meeting)
         return Response(LiveMeetingSerializer(meeting).data)
 
     @extend_schema(
@@ -147,6 +153,7 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
     def review(self, request, pk=None, item_id=None):
         """What this meeting found about a task carried into it."""
         meeting = self._locked()
+        meeting_release.refuse_locked(meeting)
         row = get_object_or_404(meeting.action_reviews, item_key=item_id, item__isnull=False)
         # The meeting before the item, as in a close and a discard.
         item = get_object_or_404(
@@ -157,6 +164,7 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         if data['revision'] != meeting.revision or data['item_revision'] != item.revision:
             return _stale(LiveMeetingSerializer(meeting).data)
         meeting_actions.review(meeting, row, item, data['outcome'], data['reason'])
+        meeting_release.refresh(meeting)
         return Response(LiveMeetingSerializer(meeting).data)
 
     @extend_schema(responses={204: None, 409: ErrorSerializer})
@@ -191,7 +199,9 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         if serializer.validated_data['revision'] != meeting.revision:
             return _stale(LiveMeetingSerializer(meeting).data)
-        is_squad = definition_of(meeting.meeting_type).held_with == SQUAD
+        # A report released by time reaches the Project Manager at its deadline, not with the squad.
+        is_squad = (definition_of(meeting.meeting_type).held_with == SQUAD
+                    and not meeting_release.enrolled(meeting))
         reader = confirmed_reader(meeting, serializer.validated_data.get('expected_reader_id')) if is_squad else None
         meeting_live.share(meeting, reader)
         return Response(LiveMeetingSerializer(meeting).data)
@@ -255,10 +265,16 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
         """Lock the item, refuse a stale ``revision``, then ``save(item, changes)``."""
         # No join here: PostgreSQL cannot lock the empty side of one.
         items = MeetingActionItem.objects.filter(leader=self.request.user).select_for_update()
+        found = get_object_or_404(MeetingActionItem.objects.filter(leader=self.request.user), pk=self.kwargs['pk'])
+        # The meetings before the item, as in a delete: a release cannot run between the two.
+        listing = list(Meeting.objects.select_for_update().filter(
+            pk__in=meeting_release.listing_ids(found)).order_by('pk'))
         item = get_object_or_404(items, pk=self.kwargs['pk'])
         if changes.pop('revision') != item.revision:
             return _stale(ActionItemSerializer(item).data)
         save(item, changes)
+        for meeting in listing:
+            meeting_release.refresh(meeting)
         return Response(ActionItemSerializer(item).data)
 
     @extend_schema(parameters=[UnfinishedQuerySerializer], responses=UnfinishedCountsSerializer)
@@ -275,7 +291,9 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
     def create(self, request):
         changes = self._changes(CreateActionItemSerializer)
         meeting = _locked_meeting(request.user, changes.pop('meeting'))
+        meeting_release.refuse_locked(meeting)
         item = meeting_actions.create(meeting, changes)
+        meeting_release.refresh(meeting)
         return Response(ActionItemSerializer(item).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -296,7 +314,10 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
         error = meeting_actions.delete_error(item)
         if error:
             return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
+        listing = list(Meeting.objects.filter(pk__in=meeting_release.listing_ids(item)))
         item.delete()
+        for meeting in listing:
+            meeting_release.refresh(meeting)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
@@ -307,6 +328,8 @@ class ActionItemViewSet(PluginPermissionMixin, mixins.ListModelMixin, viewsets.G
         changes = self._changes(CloseActionItemSerializer)
         # The meeting before the item, as in a discard: two requests cannot block each other.
         meeting = None if changes['meeting'] is None else _locked_meeting(request.user, changes['meeting'])
+        if meeting:
+            meeting_release.refuse_locked(meeting)
         return self._write(changes, lambda item, _changes: meeting_actions.close(item, meeting))
 
     @extend_schema(

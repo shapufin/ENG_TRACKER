@@ -18,7 +18,7 @@ from apps.users.models import ClosedYear, Team, TeamMembership
 from apps.users.services.approval_periods import clear_closed_year_cache
 from plugins.audit_log.models import AuditLog
 from plugins.notifications.models import Notification
-from plugins.tl_scorecard import meeting_live, signals
+from plugins.tl_scorecard import meeting_live, meeting_release, signals
 from plugins.tl_scorecard.meeting_deadline import minutes_due_at
 from plugins.tl_scorecard.meeting_minutes import as_text, build_minutes, for_reader
 from plugins.tl_scorecard.meeting_template import (
@@ -336,6 +336,12 @@ class LiveBase(MeetingReadersBase):
 
     def _start_squad(self, **body):
         return self._start(**{'meeting_type': 'team_meeting', **body})
+
+    def _release(self, meeting):
+        """As if the deadline of this squad report had just passed."""
+        Meeting.objects.filter(pk=meeting.pk).update(release_due_at=timezone.now())
+        with self.captureOnCommitCallbacks(execute=True):
+            meeting_release.release(meeting.pk)
 
     def _allow_old_entries(self):
         """For tests of something else that need a history longer than the entry limit."""
@@ -1427,6 +1433,7 @@ class LiveShareTests(ActionItemBase):
         self.assertEqual(self._share(meeting, 1).status_code, 200)
         text = self._summary(self.employee, 'team_meetings')
         self.assertIn('Migration', text)
+        self._release(meeting)
         hbpr = self._call(self.hbpr, 'get', f'{API}meetings/{meeting.pk}/')
         self.assertEqual(hbpr.data['shared_summary'], text)
         for word in ('escalat', 'TYPED', 'published_minutes', 'partner_summary', 'for PM'):
@@ -1454,8 +1461,10 @@ class LiveShareTests(ActionItemBase):
             self._call(self.pm, 'get', f'{API}pm/records/?search=migration'))
         share_with = lambda: self._call(  # noqa: E731
             self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': 'project_manager', 'expected_reader_id': self.pm.pk})
-        self.assertEqual(share_with().status_code, 409)  # the squad first
+        self.assertEqual(share_with().status_code, 400)  # never by hand
         self._share(meeting, 1)
+        self.assertEqual(doors()[0].status_code, 404)  # not before the deadline
+        self._release(meeting)
         detail, search = doors()
         self.assertEqual(search.data['results'][0]['shared_summary'], detail.data['shared_summary'])
         self.assertIn('Order laptop', detail.data['shared_summary'])
@@ -1534,8 +1543,10 @@ class LiveShareTests(ActionItemBase):
         one_on_one = self._on(8)
         self._write(one_on_one, 0, workload=['Text'])
         self.assertEqual(Notification.objects.count(), 0)
-        self._share(meeting, 1)  # the squad, its HBPR and the paired Project Manager
+        self._share(meeting, 1)  # the squad only
         told = lambda: sorted(Notification.objects.values_list('user__username', flat=True))  # noqa: E731
+        self.assertEqual(told(), ['mv_employee'])
+        self._release(meeting)  # the HBPR and the paired Project Manager, at the deadline
         self.assertEqual(told(), ['mv_employee', 'mv_hbpr', 'mv_pm'])
         self._write(meeting, 1, priorities=['Other'])
         self._share(meeting, 2)

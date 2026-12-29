@@ -121,7 +121,8 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         model = Meeting
         fields = [
             'id', 'meeting_type', 'template_version', 'revision', 'counterparty', 'team', 'occurred_on',
-            'started_at', 'minutes_due_at', 'first_shared_at', 'shared_at', 'edited_since_share',
+            'started_at', 'minutes_due_at', 'release_due_at', 'finalised_at', 'first_shared_at', 'shared_at',
+            'edited_since_share',
             'frequency', 'header', 'template', 'sections', 'details', 'attendees', 'guests', 'action_items', 'pm_note',
             'onboarding_discussed', 'read_only',
         ]
@@ -140,8 +141,9 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
     def get_read_only(self, obj) -> str | None:
         """Why nothing here can be changed any more, or None."""
         from .meeting_live import closed_year_error
+        from .meeting_release import LOCKED, locked
 
-        return closed_year_error(obj.occurred_on)
+        return closed_year_error(obj.occurred_on) or (LOCKED if locked(obj) else None)
 
     def get_guests(self, obj) -> list:
         """The HBPR and Project Manager who may be added to a squad meeting."""

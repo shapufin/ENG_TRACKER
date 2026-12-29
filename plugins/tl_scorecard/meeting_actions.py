@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from core.utils.timezone_local import business_today
 
 from .meeting_types import SQUAD, definition_of
-from .models import Meeting, MeetingActionItem, MeetingActionReview
+from .models import MEETING_HELD, Meeting, MeetingActionItem, MeetingActionReview
 
 
 def _is_squad(meeting_type) -> bool:
@@ -192,6 +192,6 @@ def delete_error(item) -> str | None:
         return 'This item is closed, so it can no longer be deleted.'
     if item.opened_in is None or (item.employee_id is None and not item.for_squad):
         return 'The meeting, person or squad of this item no longer exists. Close the item instead.'
-    if meetings_listing(item).filter(shared_at__isnull=False).exists():
+    if meetings_listing(item).filter(MEETING_HELD).exists():
         return 'A meeting that lists this item was shared. Close the item instead.'
     return closed_year_error(item.opened_in.occurred_on)

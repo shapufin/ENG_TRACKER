@@ -540,7 +540,7 @@ class HbprMeetingChanged(NotificationType):
     @staticmethod
     def _squad_shared(context):
         meeting = context['instance']
-        return meeting.meeting_type == 'team_meeting' and meeting.shared_at is not None
+        return meeting.meeting_type == 'team_meeting' and (meeting.shared_at or meeting.finalised_at) is not None
 
     def title(self, context):
         if self._squad_shared(context):

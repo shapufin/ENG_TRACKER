@@ -21,6 +21,8 @@ class SquadShareTests(SquadBase):
     def setUp(self):
         super().setUp()
         self.meeting = self._squad_meeting()
+        # A meeting started before squad reports were released by time: still shared by hand.
+        Meeting.objects.filter(pk=self.meeting.pk).update(release_due_at=None)
         self.url = f'{self.LIVE}{self.meeting.pk}/'
         self.revision = 0
         self._write('Migration')

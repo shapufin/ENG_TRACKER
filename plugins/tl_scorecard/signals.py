@@ -52,7 +52,9 @@ def _on_meeting_saved(sender, instance, created, **kwargs):
     old = _old(instance)
     if instance.template_version:
         # Starting and autosaving say nothing: there is something to read at the first share.
-        tell_hbpr = instance.first_shared_at is not None and old.get('first_shared_at') is None
+        # A report released by time reaches the HBPR at its deadline, not when the squad gets it.
+        told = 'finalised_at' if instance.release_due_at else 'first_shared_at'
+        tell_hbpr = getattr(instance, told) is not None and old.get(told) is None
     else:
         tell_hbpr = created or _changed(instance, 'occurred_on', 'shared_summary')
     if tell_hbpr and instance.meeting_type != 'one_on_one':

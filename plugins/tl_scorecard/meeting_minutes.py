@@ -218,6 +218,14 @@ def _holder(meeting) -> dict:
     return {'manager' if held_as_manager else 'line_manager': name}
 
 
+def copy_for(meeting, audience):
+    """The stored copy ``audience`` reads. A partner of a squad report released by time gets the
+    released one, and nothing before the deadline."""
+    if audience == 'partner' and meeting.release_due_at:
+        return meeting.release_minutes if meeting.finalised_at else None
+    return meeting.published_minutes
+
+
 def shared_view(meeting, audience, reasons=False):
     """The shared minutes in words, for a page, a copy or a PDF; None for an old or unshared meeting.
 
@@ -225,9 +233,10 @@ def shared_view(meeting, audience, reasons=False):
     never builds minutes from the live text. ``audience`` as in ``for_reader``. ``reasons`` adds why a
     task is unfinished, which only the Project Manager's pages ask for.
     """
-    if not meeting.published_minutes:
+    stored_copy = copy_for(meeting, audience)
+    if not stored_copy:
         return None
-    minutes = for_reader(meeting.published_minutes, audience)
+    minutes = for_reader(stored_copy, audience)
     return {
         'meeting_type': minutes['meeting_type'],
         'date': minutes['date'],
@@ -241,7 +250,7 @@ def shared_view(meeting, audience, reasons=False):
         'action_items': [
             {**item, 'status': _item_status(item),
              **({'reason': stored['reason']} if reasons and stored.get('reason') else {})}
-            for item, stored in zip(minutes['action_items'], meeting.published_minutes.get('action_items', []))],
+            for item, stored in zip(minutes['action_items'], stored_copy.get('action_items', []))],
         **({'tasks_only': True} if minutes.get('tasks_only') else {}),
     }
 
@@ -249,9 +258,12 @@ def shared_view(meeting, audience, reasons=False):
 def shared_text(meeting, stored, audience) -> str:
     """The text a reader gets for ``stored``, one of the two text columns. A template meeting's is made
     again from its stored copy, so a field retired since the share is not in it. Nothing is written."""
-    if not (stored and meeting.published_minutes):
+    if not stored:
         return stored
-    return as_text(for_reader(meeting.published_minutes, audience))
+    stored_copy = copy_for(meeting, audience)
+    if stored_copy:
+        return as_text(for_reader(stored_copy, audience))
+    return '' if audience == 'partner' and meeting.release_due_at else stored
 
 
 def own_audience(meeting) -> str:

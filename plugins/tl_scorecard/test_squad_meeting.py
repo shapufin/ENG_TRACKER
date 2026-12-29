@@ -197,6 +197,9 @@ class SquadReaderTests(SquadItemBase):
             self.assertEqual(self._records(user), [])
         for user in (joined, later):
             self.assertIsNone(minutes_audience(user, meeting))
+        self.assertIsNone(minutes_audience(self.pm, meeting))  # not before the deadline
+        self._release(meeting)
+        meeting.refresh_from_db()
         self.assertEqual(minutes_audience(self.pm, meeting), 'partner')
 
     def test_who_left_the_leader_reads_no_more(self):

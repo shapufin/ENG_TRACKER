@@ -21,9 +21,9 @@ from apps.users.services.pm_scope import current_pm_id, current_pm_since, get_pm
 from core.mixins.permissions import is_hbpr_only, is_hr_only
 from core.utils.timezone_local import business_tz
 
-from .meeting_minutes import member_audience, own_audience
+from .meeting_minutes import copy_for, member_audience, own_audience
 from .meeting_types import EMPLOYEE, MEETING_TYPES, SQUAD, definition_of
-from .models import Meeting, MeetingAttendee, MeetingShare
+from .models import PARTNER_SHARED, Meeting, MeetingAttendee, MeetingShare
 
 
 class RecipientChanged(APIException):
@@ -70,7 +70,7 @@ def pm_share_ids(scope):
 
 def _shared_with(user, meeting_type):
     return Meeting.objects.filter(
-        meeting_type=meeting_type, shared_at__isnull=False, pk__in=pm_share_ids(get_pm_scope(user)))
+        PARTNER_SHARED, meeting_type=meeting_type, pk__in=pm_share_ids(get_pm_scope(user)))
 
 
 def covers_meeting(user, meeting, role) -> bool:
@@ -170,13 +170,11 @@ def own_squad_meetings(user):
 def minutes_audience(user, meeting):
     """Which version of the shared minutes ``user`` may print, or None. The same rules as the pages:
     the live page of its author, My Records, and the Project Manager's shares. Staff have no such page."""
-    if not meeting.published_minutes:
-        return None
     if meeting.organizer_id == user.pk:
-        return own_audience(meeting)
+        return own_audience(meeting) if meeting.published_minutes else None
     # My Records is closed for these two.
-    if not (is_hr_only(user) or is_hbpr_only(user)) and (
+    if meeting.published_minutes and not (is_hr_only(user) or is_hbpr_only(user)) and (
             own_one_on_ones(user).filter(pk=meeting.pk).exists()
             or own_squad_meetings(user).filter(pk=meeting.pk).exists()):
         return member_audience(meeting)
-    return 'partner' if can_read_shared_meeting(user, meeting) else None
+    return 'partner' if copy_for(meeting, 'partner') and can_read_shared_meeting(user, meeting) else None

@@ -275,11 +275,11 @@ def purge_ended_assignments(*, on_date: date | None = None) -> int:
         effective_to__isnull=False, effective_to__lt=cutoff
     )
     if apps.is_installed("plugins.tl_scorecard"):
-        from plugins.tl_scorecard.models import Meeting
+        from plugins.tl_scorecard.models import MEETING_HELD, Meeting
 
         qs = qs.filter(governance_evidence__isnull=True).exclude(Exists(Meeting.objects.filter(
             within_dates_q(OuterRef("effective_from"), OuterRef("effective_to")),
-            meeting_type="team_meeting", shared_at__isnull=False, organizer=OuterRef("albanian_tl"),
+            MEETING_HELD, meeting_type="team_meeting", organizer=OuterRef("albanian_tl"),
         )))
     deleted, _ = qs.delete()
     return deleted

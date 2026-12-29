@@ -9,7 +9,8 @@ from django.db.models import Q
 from apps.users.services.hbpr_assignments import within_dates_q
 from core.mixins.permissions import is_staff_user
 
-from .models import Meeting, MeetingPlanSkip
+from . import meeting_release
+from .models import MEETING_HELD, Meeting, MeetingPlanSkip
 from .names import display_name
 from .viewsets.records import MeetingViewSet
 
@@ -25,7 +26,7 @@ def viewing_as(view_class, user):
 def squad_meetings(user):
     """Shared squad meetings ``user`` may read."""
     return viewing_as(MeetingViewSet, user).get_queryset().filter(
-        meeting_type='team_meeting', shared_at__isnull=False)
+        MEETING_HELD, meeting_type='team_meeting')
 
 
 def squad_skips(user):
@@ -49,14 +50,22 @@ def _entry(source, pk, day, name, summary='', reason=''):
     }
 
 
+def _summary_for(viewer, meeting) -> str:
+    """The released report for a partner of a report released by time; else the stored text."""
+    if meeting.release_due_at and viewer.pk != meeting.organizer_id and not is_staff_user(viewer):
+        return meeting.final_summary
+    return meeting.shared_summary
+
+
 def pack_entries(leader_id, viewer, windows=None) -> tuple:
     """``(held, skipped)`` of one leader within ``windows`` of ``(first, last)`` days.
 
     Every meeting counts; its summary is filled only for a viewer who may read it. The
     reason of a skip is the leader's alone.
     """
+    meeting_release.release_due([leader_id])
     meetings = Meeting.objects.filter(
-        meeting_type='team_meeting', organizer_id=leader_id, shared_at__isnull=False,
+        MEETING_HELD, meeting_type='team_meeting', organizer_id=leader_id,
     ).select_related('organizer')
     skips = MeetingPlanSkip.objects.filter(
         meeting_type='team_meeting', leader_id=leader_id).select_related('leader')
@@ -66,7 +75,7 @@ def pack_entries(leader_id, viewer, windows=None) -> tuple:
     readable = set(squad_meetings(viewer).filter(organizer_id=leader_id).values_list('pk', flat=True))
     held = [
         _entry('meeting', m.pk, m.occurred_on, display_name(m.organizer),
-               summary=m.shared_summary if m.pk in readable else '')
+               summary=_summary_for(viewer, m) if m.pk in readable else '')
         for m in meetings.order_by('occurred_on', 'pk')
     ]
     skipped = [

@@ -46,9 +46,10 @@ from core.mixins.permissions import PluginEnabledMixin
 from core.utils.csv_safe import xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
+from . import meeting_release
 from .meeting_access import pm_share_ids
-from .meeting_minutes import for_reader, shared_text, shared_view
-from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
+from .meeting_minutes import copy_for, for_reader, shared_text, shared_view
+from .models import PARTNER_SHARED, Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
 from .names import display_name
 
 User = get_user_model()
@@ -161,8 +162,12 @@ def _matches_filters(item: dict, *, lm_id: int | None, kind: str | None, status_
     return True
 
 
+# What `copy_for` reads.
+_COPY_FIELDS = ('published_minutes', 'release_due_at', 'release_minutes', 'finalised_at')
+
+
 def _shared_squad_minutes(scope):
-    return Q(shared_at__isnull=False, pk__in=pm_share_ids(scope))
+    return PARTNER_SHARED & Q(pk__in=pm_share_ids(scope))
 
 
 def _note_in_reach(scope):
@@ -179,6 +184,8 @@ def _meeting_minutes(scope):
 
     Partner text, else the text of an old row, as in ``SharedOneOnOneSerializer.get_summary``."""
     return Case(
+        When(Q(release_due_at__isnull=False) & _shared_squad_minutes(scope), then=F('final_partner_summary')),
+        When(release_due_at__isnull=False, then=Value('')),
         When(shared_at__isnull=True, then=Value('')),
         When(Q(meeting_type='team_meeting') & ~_shared_squad_minutes(scope), then=Value('')),
         When(~Q(partner_summary=''), then=F('partner_summary')),
@@ -197,14 +204,14 @@ def _attach_meeting_facts(rows: list[dict]) -> None:
     A row without ``shared_summary`` is one whose minutes this PM may not read, so it has none."""
     meeting_rows = [row for row in rows if row['kind'] == 'meeting']
     readable = [row['record_id'] for row in meeting_rows if row['shared_summary']]
-    meetings = Meeting.objects.only('id', 'template_version', 'published_minutes').in_bulk(readable)
+    meetings = Meeting.objects.only('id', 'template_version', *_COPY_FIELDS).in_bulk(readable)
     for row in meeting_rows:
         meeting = meetings.get(row['record_id'])
         view = shared_view(meeting, 'partner', reasons=True) if meeting else None
         if view is None:
             row['facts'] = None
             continue
-        open_items = _open_items(for_reader(meeting.published_minutes, 'partner'))
+        open_items = _open_items(for_reader(copy_for(meeting, 'partner'), 'partner'))
         row['facts'] = {
             'template_version': meeting.template_version,
             'signals': view['summary'],
@@ -223,6 +230,7 @@ def _meeting_totals(scope, *, lm_filter: int | None = None) -> dict:
         .annotate(
             _pm_readable=Case(When(_pm_minutes='', then=Value(False)), default=Value(True)),
             _pm_published=Case(
+                When(finalised_at__isnull=False, then=Value(True)),
                 When(Q(published_minutes__isnull=False) & ~Q(published_minutes={}), then=Value(True)),
                 default=Value(False)),
         )
@@ -244,8 +252,8 @@ def _meeting_totals(scope, *, lm_filter: int | None = None) -> dict:
         if published and thread not in seen and (leader, kind, None) not in seen:
             seen.add(thread)
             latest.append(pk)
-    for snapshot in Meeting.objects.filter(pk__in=latest).values_list('published_minutes', flat=True):
-        open_items = _open_items(for_reader(snapshot, 'partner'))
+    for meeting in Meeting.objects.filter(pk__in=latest).only('id', *_COPY_FIELDS):
+        open_items = _open_items(for_reader(copy_for(meeting, 'partner'), 'partner'))
         totals['open_actions'] += len(open_items)
         totals['escalations'] += sum(1 for item in open_items if item.get('escalate'))
     return totals
@@ -335,7 +343,9 @@ def _record_key_querysets(
         if kind == 'meeting':
             effective_status = Case(
                 When(~Q(_pm_note=''), then=Value('shared')),
-                When(Q(shared_at__isnull=False) & ~Q(shared_summary=''), then=Value('shared')),
+                When(Q(release_due_at__isnull=True, shared_at__isnull=False) & ~Q(shared_summary=''),
+                     then=Value('shared')),
+                When(finalised_at__isnull=False, then=Value('shared')),
                 default=Value('restricted'), output_field=CharField(),
             )
         elif kind == 'absence':
@@ -488,7 +498,7 @@ def _record_from_projection(row, scope):
 def _with_current_text(rows):
     """Replace the stored minutes of template meetings in projected rows (see ``shared_text``)."""
     readable = [row for row in rows if row['_pm_kind'] == 'meeting' and row['_pm_summary']]
-    meetings = Meeting.objects.only('id', 'published_minutes').in_bulk([row['_pm_id'] for row in readable])
+    meetings = Meeting.objects.only('id', *_COPY_FIELDS).in_bulk([row['_pm_id'] for row in readable])
     for row in readable:
         row['_pm_summary'] = shared_text(meetings[row['_pm_id']], row['_pm_summary'], 'partner')
     return rows
@@ -562,7 +572,7 @@ def _serialize_records_for_scope(
         querysets['meeting']
         .select_related('organizer', 'counterparty', 'team')
         .only('id', 'meeting_type', 'organizer_id', 'counterparty_id', 'team_id', 'team__name', 'occurred_on',
-              'published_minutes',
+              *_COPY_FIELDS,
               *_name_fields('organizer'), *_name_fields('counterparty'))
         .annotate(_pm_minutes=_meeting_minutes(scope))
         .distinct()
@@ -816,6 +826,11 @@ def _load_lm_users(lm_ids: set[int]) -> dict[int, User]:
 class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated, IsProjectManager]
     throttle_scope = None  # only the workbook action sets one
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if kwargs.get('kind', 'meeting') == 'meeting':
+            meeting_release.release_due()
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=['get'], url_path='overview')
