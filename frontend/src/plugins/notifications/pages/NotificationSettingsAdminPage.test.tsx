@@ -85,6 +85,17 @@ describe("NotificationSettingsAdminPage", () => {
     });
   });
 
+  it("lists the Project Manager and HR types, so they can be switched off", async () => {
+    vi.mocked(notificationService.getEventTypeConfig).mockResolvedValue([
+      row({ key: "pm_leave", label: "Line Manager leave to review", audience: "pm" }),
+      row({ key: "hr_month", label: "Month ready to close", audience: "hr" }),
+    ]);
+    renderPage();
+    expect(await screen.findByText("Line Manager leave to review")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Project Managers" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "HR" })).toBeInTheDocument();
+  });
+
   it("renders the three audience groups with their types", async () => {
     renderPage();
     expect(await screen.findByText("Everyone (own requests)")).toBeInTheDocument();

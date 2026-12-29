@@ -27,7 +27,7 @@ export interface NotificationTypeConfig {
   key: string;
   label: string;
   description: string;
-  audience: "own" | "team" | "oversight";
+  audience: "own" | "team" | "oversight" | "hr" | "pm";
   user_configurable: boolean;
   event_types: string[];
   enabled: boolean;

@@ -584,7 +584,8 @@ class OneOnOneSharedWithPm(_OneOnOneShared):
     event_type = 'scorecard_one_on_one_shared_pm'
     label = 'Meeting minutes were shared with me'
     description = (
-        'Sent to a Project Manager when a paired Line Manager shares the minutes of a 1-on-1 or squad meeting with them.')
+        'Sent to a Project Manager when a paired Line Manager shares a 1-on-1 with them, or a squad report '
+        'reaches them at its deadline.')
     category = 'pm'
     link = '/pm/meetings'
 

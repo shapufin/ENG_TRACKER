@@ -31,6 +31,8 @@ const AUDIENCES: { value: Audience; chip: string; title: string }[] = [
   { value: "own", chip: "Everyone", title: "Everyone (own requests)" },
   { value: "team", chip: "Team leaders", title: "Team leaders" },
   { value: "oversight", chip: "Oversight", title: "HR business partners" },
+  { value: "hr", chip: "HR", title: "HR" },
+  { value: "pm", chip: "Project Managers", title: "Project Managers" },
 ];
 
 const STATUS_CHIPS: { value: StatusFilter; label: string }[] = [
