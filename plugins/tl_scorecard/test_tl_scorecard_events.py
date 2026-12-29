@@ -2,6 +2,8 @@
 ReviewDelivery, EngagementSurveyResponse."""
 from datetime import date
 
+from unittest.mock import patch
+
 from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
@@ -27,6 +29,10 @@ def _assign_tl_role(user, code='italian_tl'):
 
 class MeetingAPITests(TestCase):
     def setUp(self):
+        # These tests post fixed dates; the entry limit has its own tests.
+        patcher = patch('plugins.tl_scorecard.meeting_live.PAST_ENTRY_DAYS', 10000)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.factory = APIRequestFactory()
         call_command('seed_plugin_permissions')
         self.leader = _make_user('leader_m')

@@ -14,7 +14,7 @@ from core.utils.cadence import schedule_errors
 from core.utils.timezone_local import business_today
 
 from .meeting_plans import next_slots, set_plan, squad_history, squad_member_ids
-from .models import HbprGovernanceEvidence, Meeting, MeetingPlan
+from .models import MEETING_HELD, HbprGovernanceEvidence, Meeting, MeetingPlan
 from .one_on_one import cadence_label
 
 
@@ -86,7 +86,7 @@ def held_by_assignment(assignments) -> dict:
             remember(assignment_id, day)
     meetings = {}
     for organizer_id, day in Meeting.objects.filter(
-            meeting_type='team_meeting', shared_at__isnull=False,
+            MEETING_HELD, meeting_type='team_meeting',
             organizer_id__in={a.albanian_tl_id for a in assignments},
     ).values_list('organizer_id', 'occurred_on'):
         meetings.setdefault(organizer_id, []).append(day)
@@ -141,8 +141,8 @@ def first_recorded_day(assignment) -> date | None:
     days = [
         assignment.governance_evidence.order_by('occurred_on').values_list('occurred_on', flat=True).first(),
         Meeting.objects.filter(
-            within_dates_q(assignment.effective_from, assignment.effective_to),
-            meeting_type='team_meeting', shared_at__isnull=False, organizer_id=assignment.albanian_tl_id,
+            MEETING_HELD, within_dates_q(assignment.effective_from, assignment.effective_to),
+            meeting_type='team_meeting', organizer_id=assignment.albanian_tl_id,
         ).order_by('occurred_on').values_list('occurred_on', flat=True).first(),
     ]
     return min((day for day in days if day), default=None)

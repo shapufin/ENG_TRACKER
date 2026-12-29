@@ -24,5 +24,7 @@ export interface SharedMinutes {
     status: string;
     /** Only in the version for the Project Manager and the HBPR. */
     escalate?: boolean;
+    /** Why it was not done, for the readers the server gives it to. */
+    reason?: string;
   }[];
 }

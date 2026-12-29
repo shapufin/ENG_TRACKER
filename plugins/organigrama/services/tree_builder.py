@@ -27,13 +27,14 @@ the overtime/standby/analytics permission model.
 """
 from apps.permissions.services.role_service import users_with_role_q
 import logging
-from typing import Dict, List, Any, Set
+from typing import Optional, Dict, List, Any, Set
 
 from django.contrib.auth.models import User
 from django.db.models import Q
 
 from apps.users.models.core import Tech, UserProfile
 from apps.users.services.hbpr_scope import get_hbpr_scope, is_hbpr
+from apps.users.services.pm_scope import get_pm_scope
 from apps.users.services.tech_assignments import format_assignments
 
 logger = logging.getLogger(__name__)
@@ -390,6 +391,7 @@ def build_subtree(user: User) -> Dict[str, Any]:
             .order_by("username")
         )
         al_id_set = {al.id for al in albanian_tls}
+        project_managers = _project_managers_by_line_manager(al_id_set)
 
         employees = list(
             UserProfile.objects.filter(
@@ -423,7 +425,7 @@ def build_subtree(user: User) -> Dict[str, Any]:
         it_node = _person_node(user, profile)
         total_nodes += 1
         for al_user in albanian_tls:
-            al_node = _person_node(al_user, al_user.profile)
+            al_node = _line_manager_node(al_user, project_managers)
             total_nodes += 1
             total_nodes += _attach_members(al_node, by_al.get(al_user.id, []))
             it_node["children"].append(al_node)
@@ -457,6 +459,7 @@ def build_subtree(user: User) -> Dict[str, Any]:
         )
 
         own_it_tl_id = profile.italian_tl_id
+        project_managers = _project_managers_by_line_manager({user.id})
         by_italian: Dict[int, List[UserProfile]] = {}
         unresolved: List[UserProfile] = []
         for emp_profile in employees:
@@ -479,7 +482,7 @@ def build_subtree(user: User) -> Dict[str, Any]:
             it_tl_user = italian_tls_by_id[it_id]
             it_node = _person_node(it_tl_user, it_tl_user.profile)
             total_nodes += 1
-            al_branch = _person_node(user, profile)
+            al_branch = _line_manager_node(user, project_managers)
             total_nodes += 1
             total_nodes += _attach_members(al_branch, by_italian[it_id])
             it_node["children"].append(al_branch)
@@ -497,7 +500,7 @@ def build_subtree(user: User) -> Dict[str, Any]:
             # manager either), or the Line Manager currently has no
             # employees under any Manager at all — fall back to the
             # Line Manager as root rather than showing an empty tree.
-            al_node = _person_node(user, profile)
+            al_node = _line_manager_node(user, project_managers)
             total_nodes += 1
             total_nodes += _attach_members(al_node, unresolved)
             roots.append(al_node)
@@ -580,6 +583,7 @@ def build_chain(user: User) -> Dict[str, Any]:
     roots: List[Dict[str, Any]] = []
 
     al_tl = profile.albanian_tl
+    project_managers = _project_managers_by_line_manager({al_tl.id} if al_tl else set())
     # Get Manager: prefer employee's own FK, fall back to Line Manager's FK
     it_tl = profile.italian_tl
     if not it_tl and al_tl:
@@ -591,7 +595,7 @@ def build_chain(user: User) -> Dict[str, Any]:
         total_nodes += 1
 
         if al_tl and al_tl != it_tl:
-            al_node = _person_node(al_tl, al_tl.profile)
+            al_node = _line_manager_node(al_tl, project_managers)
             total_nodes += 1
 
             tech_nodes = _build_chain_tech_siblings(profile, al_tl)
@@ -615,7 +619,7 @@ def build_chain(user: User) -> Dict[str, Any]:
         roots.append(it_node)
     elif al_tl:
         # No Manager, but has Line Manager
-        al_node = _person_node(al_tl, al_tl.profile)
+        al_node = _line_manager_node(al_tl, project_managers)
         total_nodes += 1
 
         tech_nodes = _build_chain_tech_siblings(profile, al_tl)
@@ -638,19 +642,26 @@ def build_chain(user: User) -> Dict[str, Any]:
     return {"roots": roots, "scope": "chain", "total_nodes": total_nodes}
 
 
-def hbpr_visible_user_ids(user: User) -> set:
-    """Users an HBPR may see: assigned Line Managers, their teams, and the
-    Manager above each (shown so the chart keeps its root)."""
-    scope = get_hbpr_scope(user)
-    ids = set(scope.user_ids)
-    ids.update(
-        UserProfile.objects.filter(user_id__in=scope.tl_ids, italian_tl__isnull=False)
-        .values_list("italian_tl_id", flat=True)
-    )
-    ids.update(
-        UserProfile.objects.filter(user_id__in=scope.member_ids, italian_tl__isnull=False)
-        .values_list("italian_tl_id", flat=True)
-    )
+def narrowed_visible_user_ids(user: User) -> Optional[set]:
+    """Who an HBPR or a paired Project Manager sees: their Line Managers, those teams and
+    the Manager above each (kept so the chart has its root). None for anyone else."""
+    scopes = []
+    if is_hbpr(user):
+        scope = get_hbpr_scope(user)
+        scopes.append((scope.tl_ids, scope.member_ids, scope.user_ids))
+    if 'project_manager' in (user.profile.role_codes or []):
+        pm = get_pm_scope(user)
+        if pm.line_manager_ids:
+            scopes.append((pm.line_manager_ids, pm.member_ids, pm.line_manager_ids | pm.member_ids))
+    if not scopes:
+        return None
+    ids: set = set()
+    for tl_ids, member_ids, user_ids in scopes:
+        ids.update(user_ids)
+        ids.update(
+            UserProfile.objects.filter(user_id__in=set(tl_ids) | set(member_ids), italian_tl__isnull=False)
+            .values_list("italian_tl_id", flat=True)
+        )
     return ids
 
 
@@ -668,9 +679,9 @@ def _count_nodes(nodes: List[Dict[str, Any]]) -> int:
     return sum(1 + _count_nodes(n["children"]) for n in nodes)
 
 
-def build_hbpr_tree(user: User) -> Dict[str, Any]:
-    """The company tree narrowed to an HBPR's assigned Line Managers."""
-    roots = _prune_to_ids(build_full_tree()["roots"], hbpr_visible_user_ids(user))
+def build_narrowed_tree(allowed: set) -> Dict[str, Any]:
+    """The company tree narrowed to the people in ``allowed``."""
+    roots = _prune_to_ids(build_full_tree()["roots"], allowed)
     return {"roots": roots, "scope": "subtree", "total_nodes": _count_nodes(roots)}
 
 
@@ -680,6 +691,7 @@ def build_scoped_tree(user: User) -> Dict[str, Any]:
 
     - Admin/superuser/HR → full tree
     - Manager / Line Manager → own subtree
+    - HBPR / paired Project Manager → their Line Managers' teams
     - Employee → own chain to root
     """
     if not hasattr(user, "profile"):
@@ -690,7 +702,5 @@ def build_scoped_tree(user: User) -> Dict[str, Any]:
         return build_full_tree()
     elif profile.is_italian_tl or profile.is_albanian_tl:
         return build_subtree(user)
-    elif is_hbpr(user):
-        return build_hbpr_tree(user)
-    else:
-        return build_chain(user)
+    allowed = narrowed_visible_user_ids(user)
+    return build_chain(user) if allowed is None else build_narrowed_tree(allowed)

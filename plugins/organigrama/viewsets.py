@@ -65,9 +65,10 @@ from .services.tree_builder import (
     role_badge,
     _has_role_q,
     _profile_has_role_q,
-    hbpr_visible_user_ids,
+    narrowed_visible_user_ids,
+    _line_manager_node,
+    _project_managers_by_line_manager,
 )
-from apps.users.services.hbpr_scope import is_hbpr
 
 logger = logging.getLogger(__name__)
 
@@ -159,8 +160,9 @@ class OrganigramaViewSet(PluginPermissionMixin, APIView):
             ids = profile.get_team_member_ids()
             ids.add(user.id)
             return ids
-        if is_hbpr(user):
-            return hbpr_visible_user_ids(user)
+        allowed = narrowed_visible_user_ids(user)
+        if allowed is not None:
+            return allowed
         ids = {user.id}
         al_tl = profile.albanian_tl
         if al_tl and hasattr(al_tl, "profile"):
@@ -229,10 +231,11 @@ class OrganigramaViewSet(PluginPermissionMixin, APIView):
                 .distinct()
                 .order_by("username")
             )
+            project_managers = _project_managers_by_line_manager({al.id for al in albanian_tls})
             for al in albanian_tls:
                 if visible_ids is not None and al.id not in visible_ids:
                     continue
-                children.append(_person_node(al, al.profile))
+                children.append(_line_manager_node(al, project_managers))
         elif badge == "albanian_tl":
             managed_ids = profile.get_team_member_ids()
             employees = list(

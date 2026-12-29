@@ -10,7 +10,7 @@ Frozen evidence for a finished year. Rules: `docs/workflow-invariants.md` items 
 | Lock service | `apps/users/services/approval_periods.py` | `is_year_closed`, `assert_year_open`, `close_year`, `reopen_year` |
 | Readiness | `plugins/year_close/services/readiness.py` | blockers vs warnings; cross-plugin checks guarded |
 | Build | `plugins/year_close/services/builder.py` | disjoint bundles, per-pair ZIP, company ZIP, MANIFEST + sha256 |
-| Orchestration | `plugins/year_close/services/closer.py` | lock, idempotent, retry-only-failed |
+| Orchestration | `plugins/year_close/services/closer.py` | lock, idempotent, retry-only-failed; releases due squad reports before readiness and the build |
 | CLI | `manage.py close_year [--year] [--retry]`, `manage.py reopen_year --year --reason` | closing is automatic; reopening is audited |
 | API | `plugins/year_close/viewsets.py` | read-only, superuser-only, signed single-use downloads |
 | UI | `/admin/archives` | superuser self-check; no delete anywhere |
@@ -41,4 +41,5 @@ cd frontend; npx playwright test e2e/archives.spec.ts --project=chromium
 - Bundles: leaders from `leader_user_ids()`; payslips `payslips/<user>/<year>-<month>.pdf`; colliding names get ids (`assign_filenames`); `_count_drift` before the freeze.
 - Notices: `YearCloseAttentionNotice` (`year_close_attention`) once per change of reasons.
 - Purge: count check (`live_count`), `confirm_snapshot` / `POST archives/confirm-set/` for a rebuilt set, `payroll_hold` for overtime/standby.
+- Meetings: the archive holds the released text, else the participant text; long text goes on in "continued" rows. A closed year releases nothing: due reports wait until it is reopened.
 - Dress rehearsal: `test_year_close.py::YearCloseDressRehearsalTests`.

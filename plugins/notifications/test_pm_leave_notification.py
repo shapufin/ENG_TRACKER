@@ -110,6 +110,35 @@ class PmLeaveNotificationTests(TestCase):
         post_save.send(sender=LeaveRequest, instance=leave, created=True, raw=True)
         self.assertFalse(self._pm_notes().exists())
 
+    def _withdraw(self, leave_id, actor=None):
+        self.api.force_authenticate(user=actor or self.lm)
+        response = self.api.delete(f'{URL}{leave_id}/')
+        self.assertEqual(response.status_code, 204, getattr(response, 'data', None))
+
+    def test_withdrawing_a_pending_request_tells_the_pm_without_type_or_reason(self):
+        self._withdraw(self._submit(self.lm))
+        note = self._pm_notes().get(title='Line Manager leave withdrawn')
+        self.assertEqual(note.link, '/pm/leave')
+        self.assertIn('Pmn_Lm', note.message)
+        self.assertNotIn('vacation', note.message.lower())
+
+    def test_deleting_a_decided_request_tells_the_pm_nothing_more(self):
+        leave_id = self._submit(self.lm)
+        self.api.force_authenticate(user=self.pm)
+        self.api.post(f'{URL}{leave_id}/approve/', {}, format='json')
+        self._withdraw(leave_id, actor=self.admin)
+        self.assertFalse(self._pm_notes().filter(title='Line Manager leave withdrawn').exists())
+
+    def test_an_employee_withdrawal_never_reaches_the_pm(self):
+        self._withdraw(self._submit(self.emp), actor=self.emp)
+        self.assertFalse(self._pm_notes().exists())
+
+    def test_a_delete_marked_silent_sends_nothing(self):
+        leave = LeaveRequest.objects.get(pk=self._submit(self.lm))
+        leave._skip_notifications = True
+        leave.delete()
+        self.assertFalse(self._pm_notes().filter(title='Line Manager leave withdrawn').exists())
+
     def test_preferences_offer_the_pm_category_only_to_pms(self):
         def keys(person):
             self.api.force_authenticate(user=person)
@@ -119,5 +148,6 @@ class PmLeaveNotificationTests(TestCase):
             return {row['event_type'] for row in rows}
 
         self.assertIn(EVENT, keys(self.pm))
+        self.assertIn('line_manager_leave_withdrawn', keys(self.pm))
         self.assertNotIn(EVENT, keys(self.lm))
         self.assertNotIn(EVENT, keys(self.emp))

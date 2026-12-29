@@ -109,6 +109,7 @@ export const SquadHistory: React.FC<SquadHistoryProps> = ({ leaderId, year, evid
       (row) =>
         row.meeting_type === "team_meeting" &&
         !row.shared_at &&
+        !row.finalised_at && // released: it is in the history
         row.organizer === leaderId &&
         row.occurred_on.startsWith(`${year}-`)
     )

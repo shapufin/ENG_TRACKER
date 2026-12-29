@@ -251,14 +251,14 @@ describe("MeetingsTab", () => {
   it("enters a past 1-on-1 with its time in Tirane", async () => {
     show();
     const dialog = await enterPast();
-    fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: "2026-12-08" } });
+    fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: "2026-12-18" } });
     fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "14:30" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /open meeting/i }));
     await waitFor(() =>
       expect(meetingsService.start).toHaveBeenCalledWith({
         meeting_type: "one_on_one",
         counterparty: 5,
-        started_at: "2026-12-08T14:30:00+01:00",
+        started_at: "2026-12-18T14:30:00+01:00",
       })
     );
   });
@@ -333,7 +333,7 @@ describe("MeetingsTab", () => {
     show();
     const strip = await screen.findByRole("region", { name: "Meeting figures" });
     expect(strip).toHaveTextContent(
-      /Meetings held8Unfinished tasks7Minutes shared3Flagged for PM2/
+      /Meetings held9Unfinished tasks7Minutes shared3Flagged for PM2/
     );
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     const ana = rows.find((row) => row.textContent?.includes("Ana Hoxha"))!;

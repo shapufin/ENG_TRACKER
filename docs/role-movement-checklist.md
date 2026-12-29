@@ -25,8 +25,8 @@ checklist and the map.
 | Year-close bundles | `plugins/year_close/services/builder.py` |
 | Notifications (overtime/standby) | `plugins/notifications/signals.py::_team_recipients(owner_only=True)` |
 | Notifications (leave) | same function, `owner_only=False`: both links |
-| Leave, payroll scope, calendar, skills, KPI, org chart | live links via `get_team_member_ids()` / `get_calendar_member_ids()` |
-| Project Manager ↔ Line Manager pairing | `apps/users/services/pm_scope.py` (dated `PmLineManagerAssignment`, never a leader link; item 93) |
+| Leave, payroll scope, calendar, skills, KPI, org chart | live links via `get_team_member_ids()` / `get_calendar_member_ids()`; the org chart for HBPR and paired PM uses their own scope (`narrowed_visible_user_ids`) |
+| Project Manager ↔ Line Manager pairing | `apps/users/services/pm_scope.py` (dated `PmLineManagerAssignment`, never a leader link; item 103) |
 
 ## 3. Rules for new code
 0. Never write a leader link, role flag or team membership outside the guarded paths: use `leader_link_error` + `record_leader_link_change` (`user_creation.py`), `change_user_teams`, and the user edit/bulk/set-leader/importer paths. Profile PATCH is read-only for these fields.
@@ -54,9 +54,10 @@ Then check by hand, for the employee, the old leader and the new leader:
 - [ ] Payroll: one line per user, closure by one closer, finalized runs unchanged, `PayrollRunEntry` guard intact.
 - [ ] Scorecard, engagement, year-close: counted once, frozen months untouched, Unassigned warning clean.
 - [ ] Notifications reach only leaders who can act; deactivated leaders are skipped.
-- [ ] Calendar, org chart, skills, Ticket KPI, control room follow live links; no archived-team leaks.
+- [ ] Calendar, org chart, skills, Ticket KPI, control room follow live links; no archived-team leaks. Check the PM and HBPR chart scope apart from the leader links.
+- [ ] An ended or changed PM pairing closes access to meeting shares made under it.
 - [ ] A leader-performed action on a member's data (Ticket KPI import on a member's behalf) re-checks the leader's current roster on every request and records the actor in its own column; the owner never changes.
-- [ ] HBPR: read-only, never one-on-ones (none can be shared with them), scope by stored assignment, records of a moved employee understood (open ruling).
+- [ ] HBPR: read-only, never one-on-ones (none can be shared with them), scope by stored assignment (governance records stay with their author and follow today's assignment), records of a moved employee understood (open ruling).
 - [ ] Team confidentiality: employees see only themselves (plus the team vacation calendar).
 - [ ] Backup/restore: a new field or model is covered by `plugins/site_backup/tests/test_backup_coverage_guard.py`; signal receivers handle `raw=True`.
 - [ ] Closed years and monthly locks still refuse writes for everyone.

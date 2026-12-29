@@ -64,7 +64,7 @@ function resolvePeriodRange(
   };
 }
 
-const TYPES = ["meeting", "idle", "absence", "review", "pip", "promotion"] as const;
+const TYPES = ["idle", "absence", "review", "pip", "promotion"] as const;
 const PERIODS = [
   "all_time",
   "this_month",
@@ -231,6 +231,7 @@ export function PmScorecardPage() {
 
   const recordFilterParams = useMemo<Omit<PmGovernanceRecordsParams, "page" | "page_size">>(
     () => ({
+      meetings: false,
       ...(managerFilter !== "all" ? { line_manager_id: Number(managerFilter) } : {}),
       ...(typeFilter !== "all" ? { type: typeFilter } : {}),
       ...(statusFilter !== "all" ? { status: statusFilter } : {}),

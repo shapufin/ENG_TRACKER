@@ -22,9 +22,4 @@ export const PM_SCORECARD_STATUS_OPTIONS: Partial<
     { value: "unaddressed", label: "Unaddressed" },
     { value: "addressed", label: "Addressed" },
   ],
-  meeting: [
-    { value: "all", label: "All meetings" },
-    { value: "one_on_one", label: "1-on-1 meetings" },
-    { value: "team_meeting", label: "Team / ops meetings" },
-  ],
 };

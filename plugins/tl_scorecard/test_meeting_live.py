@@ -18,7 +18,7 @@ from apps.users.models import ClosedYear, Team, TeamMembership
 from apps.users.services.approval_periods import clear_closed_year_cache
 from plugins.audit_log.models import AuditLog
 from plugins.notifications.models import Notification
-from plugins.tl_scorecard import meeting_live, signals
+from plugins.tl_scorecard import meeting_live, meeting_release, signals
 from plugins.tl_scorecard.meeting_deadline import minutes_due_at
 from plugins.tl_scorecard.meeting_minutes import as_text, build_minutes, for_reader
 from plugins.tl_scorecard.meeting_template import (
@@ -337,6 +337,18 @@ class LiveBase(MeetingReadersBase):
     def _start_squad(self, **body):
         return self._start(**{'meeting_type': 'team_meeting', **body})
 
+    def _release(self, meeting):
+        """As if the deadline of this squad report had just passed."""
+        Meeting.objects.filter(pk=meeting.pk).update(release_due_at=timezone.now())
+        with self.captureOnCommitCallbacks(execute=True):
+            meeting_release.release(meeting.pk)
+
+    def _allow_old_entries(self):
+        """For tests of something else that need a history longer than the entry limit."""
+        patcher = patch.object(meeting_live, 'PAST_ENTRY_DAYS', 800)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def _strangers(self):
         """Everybody but the author, with a superuser and the PM and HBPR of the Line Manager."""
         root = type(self.staff).objects.create_superuser(username='mv_root', password='pw')
@@ -413,6 +425,7 @@ class LiveStartTests(LiveBase):
         return details['topic_type'], details['topic_title']
 
     def test_the_planned_topic_is_carried_forward(self):
+        self._allow_old_entries()
         plan = {'next_topic_type': 'knowledge', 'next_presenter': 'Ana', 'next_topic': 'Backups'}
         self.assertEqual(self._planned(8, **plan), ('', ''))  # the first meeting
         self.assertEqual(self._planned(2, next_topic='Older plan'), ('', ''))  # entered later: nothing newer
@@ -489,6 +502,7 @@ class LiveStartTests(LiveBase):
         self.assertEqual(Meeting.objects.count(), 0)
 
     def test_what_the_start_dialog_offers(self):
+        self._allow_old_entries()
         for leader, month in ((self.lm, 11), (self.other_lm, 10)):
             ScorecardMonthSnapshot.objects.create(
                 leader=leader, month=date(2026, month, 1), computed_at=timezone.now())
@@ -956,6 +970,10 @@ class LiveConfidentialTests(LiveEditBase):
 class ActionItemBase(LiveEditBase):
     ITEMS = f'{API}action-items/'
 
+    def setUp(self):
+        super().setUp()
+        self._allow_old_entries()
+
     def _on(self, day, meeting_type='one_on_one'):
         started_at = datetime(2026, 12, day, 10, tzinfo=TIRANE).isoformat()
         if meeting_type == 'one_on_one':
@@ -1415,6 +1433,7 @@ class LiveShareTests(ActionItemBase):
         self.assertEqual(self._share(meeting, 1).status_code, 200)
         text = self._summary(self.employee, 'team_meetings')
         self.assertIn('Migration', text)
+        self._release(meeting)
         hbpr = self._call(self.hbpr, 'get', f'{API}meetings/{meeting.pk}/')
         self.assertEqual(hbpr.data['shared_summary'], text)
         for word in ('escalat', 'TYPED', 'published_minutes', 'partner_summary', 'for PM'):
@@ -1442,8 +1461,10 @@ class LiveShareTests(ActionItemBase):
             self._call(self.pm, 'get', f'{API}pm/records/?search=migration'))
         share_with = lambda: self._call(  # noqa: E731
             self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': 'project_manager', 'expected_reader_id': self.pm.pk})
-        self.assertEqual(share_with().status_code, 409)  # the squad first
+        self.assertEqual(share_with().status_code, 400)  # never by hand
         self._share(meeting, 1)
+        self.assertEqual(doors()[0].status_code, 404)  # not before the deadline
+        self._release(meeting)
         detail, search = doors()
         self.assertEqual(search.data['results'][0]['shared_summary'], detail.data['shared_summary'])
         self.assertIn('Order laptop', detail.data['shared_summary'])
@@ -1499,6 +1520,7 @@ class LiveShareTests(ActionItemBase):
             self.assertIn('NEW HEADING', as_text(build_minutes(meeting)))
 
     def test_sharing_again_keeps_an_item_closed_in_a_later_meeting(self):
+        self._allow_old_entries()
         first, second = self._on(1), self._on(8)
         item = self._add(first).data['id']
         self._share(first, 0)
@@ -1521,8 +1543,10 @@ class LiveShareTests(ActionItemBase):
         one_on_one = self._on(8)
         self._write(one_on_one, 0, workload=['Text'])
         self.assertEqual(Notification.objects.count(), 0)
-        self._share(meeting, 1)  # the squad, its HBPR and the paired Project Manager
+        self._share(meeting, 1)  # the squad only
         told = lambda: sorted(Notification.objects.values_list('user__username', flat=True))  # noqa: E731
+        self.assertEqual(told(), ['mv_employee'])
+        self._release(meeting)  # the HBPR and the paired Project Manager, at the deadline
         self.assertEqual(told(), ['mv_employee', 'mv_hbpr', 'mv_pm'])
         self._write(meeting, 1, priorities=['Other'])
         self._share(meeting, 2)

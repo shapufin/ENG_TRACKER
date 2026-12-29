@@ -2,7 +2,8 @@
 
 Current design as of 2026-10-02 (all ten phases of the HBPR megaplan landed). This
 file is **git-tracked** and is the durable source of truth for operators and for every
-AI/agent working here. Meetings and minutes: `docs/lm-meetings.md`. The one-paragraph rule summary lives in `CLAUDE.md`
+AI/agent working here. This is the HBPR governance and scorecard reference. For any meeting, minutes or cadence rule
+read `docs/lm-meetings.md` first. The one-paragraph rule summary lives in `CLAUDE.md`
 (HBPR hot invariant). Read this before touching anything HBPR, scorecard, evidence,
 cadence, or the governance notifications.
 
@@ -14,7 +15,7 @@ is not a team leader and not HR, and has no overtime, standby, payroll or report
 
 | Area                 | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Scope                | **Stored, not computed.** `HbprAlbanianTlAssignment` (`apps/users/models/hbpr.py`): one open row per Line Manager (partial-unique on `effective_to IS NULL`), dated history kept; evidence holds a PROTECT FK, so evidence-bearing rows are never deleted — evidence-free ended rows older than 6 months are purged by `purge_ended_assignments` (the scheduler does not own this: the staff-only admin list sweeps on read, and `purge_hbpr_archive` runs in the entrypoint reconcile chain). `hbpr_scope.py` returns the assigned Line Managers plus their `get_team_member_ids()` union (active only, viewer excluded); an unassigned HBPR gets an empty scope, not `None`. Scope resolution is batched via `managed_member_ids_bulk(active_only=True)` so query count does not scale with the number of assignments (`HbprScopeQueryBudgetTests`, 2026-11-21). Superusers have full access across all open assignments via `full_scope()`, so `/hbpr` workspace overview, people, and records do not 403 them. |
+| Scope                | **Stored, not computed.** `HbprAlbanianTlAssignment` (`apps/users/models/hbpr.py`): one open row per Line Manager (partial-unique on `effective_to IS NULL`), dated history kept; evidence holds a PROTECT FK, so evidence-bearing rows are never deleted — ended rows older than 6 months with no evidence and no shared or released squad meeting within their dates are purged by `purge_ended_assignments` (the scheduler does not own this: the staff-only admin list sweeps on read, and `purge_hbpr_archive` runs in the entrypoint reconcile chain). `hbpr_scope.py` returns the assigned Line Managers plus their `get_team_member_ids()` union (active only, viewer excluded); an unassigned HBPR gets an empty scope, not `None`. Scope resolution is batched via `managed_member_ids_bulk(active_only=True)` so query count does not scale with the number of assignments (`HbprScopeQueryBudgetTests`, 2026-11-21). Superusers have full access across all open assignments via `full_scope()`, so `/hbpr` workspace overview, people, and records do not 403 them. |
 | Writes               | All through `apps/users/services/hbpr_assignments.py` (overlap rejected under `select_for_update`; `reassign` is end+create atomically). Admin API `/api/users/hbpr-assignments/` is staff-only: `end` and `reassign` actions, no delete (the retention purge is a service, not an API action), identity/range immutable via PATCH.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Reads                | Line Manager governance records via `HbprReadScopeMixin`: **safe methods only**, owner Line Manager in scope (ruling 2026-11-13: the subject's CURRENT membership is not re-checked, so a Line Manager's records about an employee who later moved, was deactivated or promoted stay visible to their HBPR; `tl_sync` meetings with the Manager are visible; one-on-ones stay excluded from every record read; a model with no owner field keeps the population check). HBPR never approves a PIP or decides a promotion (HR/staff do). Private TL `notes` stay redacted.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Employee one-on-ones | Never reachable through **any** door (owner ruling 2026-12-27; the hand share with the HBPR is gone): the meeting list/detail, the scorecard aggregate (`_mask_one_on_one` nulls `one_on_one_compliance_pct`, `one_on_one_compliant` and `one_on_one_eligible` for anyone who is neither the leader nor staff), exports, and notifications. A guessed id must 404.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -33,7 +34,7 @@ assignments **they** own (a successor never receives a predecessor's evidence). 
 
 **Year-end evidence pack** — `GET .../hbpr-evidence/year-end-pack/?assignment=&year=`
 returns the packaged summary the Line Manager hands to their manager at year-end review:
-squad meetings held (shared meetings and earlier held entries within the assignment's dates) vs **expected** (computed from the assignment's active window
+squad meetings held (shared or released meetings and earlier held entries within the assignment's dates) vs **expected** (computed from the assignment's active window
 inside the year — `max(effective_from, Jan 1)` → `min(effective_to, Dec 31, today)`;
 weekly→⌈days/7⌉, biweekly→⌈days/14⌉, monthly→months touched; held counts distinct dates; the squad plan for a current assignment, the stored
 cadence for an ended one, copied from the plan when it was ended), coverage %, the meeting rows (each with `source`), skipped or cancelled slots, and both EPR participations. Readable by the assigned Line Manager, the owning HBPR and
@@ -72,7 +73,7 @@ Review rejects `goal_titles`, and standalone `epr-goals/` is read-only so goals 
 never bypass checkpoint locks.
 
 **The partnership meeting is the squad meeting (owner ruling 2026-12-27).** The schedule (`weekly`/`biweekly`/`monthly`)
-is the Line Manager's squad `MeetingPlan`; state and held rules are in `docs/lm-meetings.md` and
+is the Line Manager's squad `MeetingPlan`; state and held rules are in `docs/lm-meetings.md` (a held meeting is a shared or released one; a template draft moves neither cadence nor compliance) and
 `plugins/tl_scorecard/squad_cadence.py`. `HbprAlbanianTlAssignment.cadence*` is written only when the assignment is
 ended or reassigned: it keeps the squad plan's schedule of that moment. The next slot is +7d / +14d / same day next month clamped to month end, from the last handled slot or the plan's start.
 **Off-plan meetings (2026-12-24):** with a planned weekday, a held meeting counts for the
@@ -151,8 +152,8 @@ assignment, never a global fan-out; generic copy; one-on-ones never notify, exce
 - epr: EPR participation recorded/edited; a team member's EPR stage completed;
 - pip/promotion: PIP awaiting approval, PIP closed, promotion nominated;
 - team risks: idle/absence raised **or resolved/addressed**;
-- record updates: review delivered; non-one-on-one meeting created/rescheduled.
-- a 1-on-1 shared by hand: the Project Manager only (link `/pm/scorecard?tab=records`); no name or text.
+- record updates: review delivered; meetings: a new squad meeting at its release, an older template meeting at its first share, an old-form Manager meeting when created or its date or shared summary changes.
+- a 1-on-1 shared by hand: the Project Manager only (link `/pm/meetings`); no name or text. The HBPR is never told of a 1-on-1.
 
 "Edited" means a meaningful field changed (`signals._tracker`/`_changed`); an
 `updated_by`-only re-save never notifies, and an edit's dedupe key carries `updated_at`.
@@ -198,13 +199,14 @@ assignment, never a global fan-out; generic copy; one-on-ones never notify, exce
   (Goal Setting → Mid-year → Final Review): `complete_stage` returns 400 while an
   earlier stage is open, and the UI disables the later buttons. One repair exception: a legacy cycle with Goal Setting still open after a later stage was completed may confirm its goals through `complete_stage`/`parse_goal_pdf` with `goal_titles` (UI: "Repair goals"); Mid-year/Final keep the order guard.
 - **HBPR workspace look (2026-12-27):** header with underline tabs `?view=` `overview` / `leaders` / `records` / `shared` / `evidence`, flat cards and tables as on the PM pages. Overview signals are `components/ui/AttentionCard` tiles (also used by the PM Scorecard); the whole tile is the action. Presentation only: who reads what did not change.
-- The HBPR `/hbpr?view=evidence` view ("Squad Meeting") lists the squad meeting history (`squad-meetings/?leader=&year=`: shared meetings, earlier entries, skips), then EPR participation, server-paged, filtered through `?evidence_kind=` (sent to the API as `?kind=`, which takes a comma list; resets to page 1).
+- The HBPR `/hbpr?view=evidence` view ("Squad Meeting") lists the squad meeting history (`squad-meetings/?leader=&year=`: new meetings once released, older ones once shared, earlier entries, skips; attendance and text come from the same released or shared copy), then EPR participation, server-paged, filtered through `?evidence_kind=` (sent to the API as `?kind=`, which takes a comma list; resets to page 1).
 - `/tl-scorecard?tab=records` — the TL's record table (`components/records/*`). Row
   click / Enter / the row's eye button opens `RecordDetailDialog` (`DialogContent
 size="lg"`): every serialized field of that record, full untruncated text, and a
   privacy chip per free-text block ("Private — only you and staff" vs "Shared with …").
   It also surfaces what the table never showed and **no extra request is needed** — the
-  list serializers already embed it: `attendees` on meetings (name + Member/HRBP/Observer
+  list serializers already embed it: `attendees` on meetings (from the released or shared copy for anyone but the author; `MeetingAttendee.notes` aside:
+  name + Member/HRBP/Observer
   role only; `MeetingAttendee.notes` is never serialized) and `status_updates` on idle flags (the weekly log). Open idle flags the viewer
   manages offer **Log weekly update** → `LogIdleStatusUpdateDialog` →
   `POST .../idle-status-updates/` (one entry per flag per week, server-enforced; the 400
@@ -223,8 +225,8 @@ size="lg"`): every serialized field of that record, full untruncated text, and a
   The table splits into **Active** (`is_current` — no end date or end date not
   yet passed, the same split as `?current=`/`unfinished_q`) and **Archive**
   (ended, read-only) tabs with counts; an Evidence column shows each row's
-  `evidence_count`, which is also why an archived row can outlive the 6-month
-  purge. The viewset annotates `last_meeting_on`/`evidence_count` from the
+  `evidence_count`, which (like a shared or released squad meeting within its dates) is also why an archived row can
+  outlive the 6-month purge. The viewset annotates `last_meeting_on`/`evidence_count` from the
   plugin's `governance_evidence` table, guarded on `apps.is_installed` (a
   removed plugin leaves no reverse accessor; the serializer falls back to
   `None`/`0`).
@@ -243,7 +245,8 @@ size="lg"`): every serialized field of that record, full untruncated text, and a
   and Squad Meetings and EPR participation (only when there are entries). Both formats are
   built from the same `build_scorecard` and `governance_records` data. A caller who is
   neither the leader nor staff gets only the governance, squad meeting and EPR rows of their own
-  assignments (HBPR scope), and one-on-one compliance stays masked.
+  assignments (HBPR scope), and one-on-one compliance stays masked. Only held meetings count, and minutes text is the
+  copy that viewer may read.
 - **Visualize** (`/tl-scorecard/visualize`, `TLScorecardVisualizationPage`): governance
   charts for the last six months: "This month at a glance" KPIs, Meeting cadence,
   1:1 compliance, Meeting notes within 24h, Review deliveries vs target, Team risk
@@ -266,7 +269,7 @@ Every scorecard metric that buckets a request by `submitted_at` (leave SLA, over
 - A closed year's EPR progress and a past month's export use the roster frozen in the final scorecard snapshot, not
   today's team (`epr_roster`, `frozen_member_ids` in `snapshots.py`).
 - The year-close company ZIP carries `scorecard/epr.xlsx` and `scorecard/leaders.xlsx`; a missing final December
-  snapshot blocks the close. Rules: `docs/workflow-invariants.md` items 74-75. Planned next (not built):
+  snapshot blocks the close. The close first releases squad reports that are due, then builds the archive. Rules: `docs/workflow-invariants.md` items 74-75. Planned next (not built):
   `docs/superpowers/plans/2026-11-12-closed-year-archive-and-retention.md`.
 
 ## Export evidence and labels (2026-11-13)
@@ -275,7 +278,7 @@ Open PIP `shared_notes` appear in the Excel and PDF Governance sections for ever
 
 ## Reminders and backfill (2026-11-11)
 
-The hourly job `cadence_reminders` (`reminders.py`) notifies the Line Manager on the day the next
+The hourly job `release_squad_minutes` is listed before the reminders and the freeze. The hourly job `cadence_reminders` (`reminders.py`) notifies the Line Manager on the day the next
 Squad Meeting is due, and the Line Manager and today's HBPR once it is overdue, once per leader and
 due date. The EPR cycles card
 shows each stage's due date and an overdue count over the whole scoreable team, for the current year
@@ -284,7 +287,7 @@ HBPR attended before the rows were automatic.
 
 ## Evidence exports (2026-11-11)
 
-The scorecard export (`export?file_format=xlsx|pdf`) is the evidence handed over, so it carries the
+The scorecard export (`export?file_format=xlsx|pdf`) is the evidence handed over (fourth sheet: **Squad Meetings and EPR**), so it carries the
 dates, not only Done/Pending: the Governance sheet lists each employee's Goal setting, Mid-year
 and Final review **completion dates**, HBPR attendance at Mid-year and Final, the goal count and
 titles, plus an "EPR stage evidence" table (stage, completed on, recorded by, HBPR present,
@@ -301,7 +304,8 @@ recorded by. Tested by `EprEvidenceExportTests`.
 it from `engagement`), then `purge_hbpr_archive` (deletes ended, evidence-free
 assignments older than 6 months); all run on every start. Migrations in this
 release: `users` 0019, `plugins` 0009/0010, `permissions` 0007 (dependency pinned to
-`plugins.0007_plugin_permission_system`), `tl_scorecard` 0004, `notifications` 0010.
+`plugins.0007_plugin_permission_system`), `tl_scorecard` 0004, `notifications` 0010. Later meeting releases add
+`tl_scorecard` 0028-0029 and `notifications` 0013.
 
 **Assigning:** Admin → Users → HBPR switch, then Admin → HBPR assignments.
 
@@ -537,7 +541,7 @@ Owner rulings, implemented on `feat/line-manager-kpi-measurement` (rules: `docs/
 | --------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OT decided within 2 working days  | 100%                                | Share of decided overtime rows at or under 2 business days, public holidays excluded. The average turnaround stays as context, not judged. Engagement's overtime deadline is 2 too; standby stays 5.                                                                                                                                                                                                                                                                                                                                                                              |
 | Manager syncs                     | 26 a year (biweekly) or 45 (weekly) | Year-to-date pace uses 26; 45 is shown, never paced.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Onboarding 1-on-1s within 14 days | 100%                                | Tick **Onboarding conversation** on a 1-on-1. A joiner is due 14 calendar days after `hire_date` (or `date_joined`), counted in the month the due date falls in, from `ONBOARDING_TRACKING_START` (2026-01-01, owner ruling 2026-11-26: one Line Manager until the November split, so 2026 joiners count; it relies on real `hire_date` values, a profile backfilled with `hire_date = date_joined` in 2026 counts as a joiner). Any onboarding 1-on-1 with that person on or before the due date counts, whoever logged it. A leaver still counts. No joiners shows the em dash. |
+| Onboarding 1-on-1s within 14 days | 100%                                | Tick **Onboarding conversation** on a 1-on-1 (a template meeting counts only once held, by the due date). A joiner is due 14 calendar days after `hire_date` (or `date_joined`), counted in the month the due date falls in, from `ONBOARDING_TRACKING_START` (2026-01-01, owner ruling 2026-11-26: one Line Manager until the November split, so 2026 joiners count; it relies on real `hire_date` values, a profile backfilled with `hire_date = date_joined` in 2026 counts as a joiner). Any onboarding 1-on-1 with that person on or before the due date counts, whoever logged it. A leaver still counts. No joiners shows the em dash. |
 | Promotion rate                    | 3% a year                           | Members promoted this year (`PromotionFlag` `status='promoted'`, `decided_on` in the year) over team size. Owner ruling 2026-11-26: a person the leader **nominated** who was promoted and then left the team (the November split) still counts for that leader, once, and is added to the team size (`promotion_ratio(team_member_ids, year, leader)`); another leader's nominee outside the team does not.                                                                                                                                                                      |
 
 HBPR: one-on-ones stay invisible, so the onboarding values are nulled in the API and absent from the HBPR Excel and PDF (row, Trend column, Governance section, cover sentence); the HBPR export also never names the overtime target. Exports for the Line Manager and staff carry the Summary rows, the Trend column, a Governance section listing each joiner (onboarding date, held by), the PDF Meetings series and column, and the "Onboarding discussed" column in both CSVs.
@@ -548,7 +552,7 @@ The scorecard header's **How the scorecard is measured** guide (`ScorecardGuideD
 
 - **Cumulative YTD reviews (`plugins/tl_scorecard/services.py`):** `build_scorecard` caches `ReviewDelivery.delivered_on` dates once per year in `year_metrics` (preserving the 26-query trend budget) and computes `review_deliveries_ytd` via `bisect_left(review_dates, month_end)` so historical trend months reflect month-by-month progress instead of repeating the full-year total. `review_delivery_count(..., before=)` adds an optional cutoff parameter.
 - **PDF:** rendered in the browser from a React print route and Gotenberg (`docs/workflow-invariants.md` item 101, `apps/reports/export_registry.py`); the former ReportLab builder `plugins/tl_scorecard/pdf_export.py` was removed.
-- **Excel (`plugins/tl_scorecard/excel_export.py`):** Preserves the 4 sheet names (`Summary`, `Trend`, `Governance`, `HBPR partnership log`), appends the optional `EPR progress` table below `Summary` KPI rows, unifies title/subtitle banners and `freeze_panes(4, 0)` on `Trend` and `HBPR partnership log`, adds `Team meetings held` + `Pro-rata target` columns and two linear (`smooth: False`) charts on `Trend`, and widens `Governance` columns `H`/`I`.
+- **Excel (`plugins/tl_scorecard/excel_export.py`):** Preserves the 4 sheet names (`Summary`, `Trend`, `Governance`, `HBPR partnership log`, since renamed `Squad Meetings and EPR`), appends the optional `EPR progress` table below `Summary` KPI rows, unifies title/subtitle banners and `freeze_panes(4, 0)` on `Trend` and `HBPR partnership log`, adds `Team meetings held` + `Pro-rata target` columns and two linear (`smooth: False`) charts on `Trend`, and widens `Governance` columns `H`/`I`.
 - **Visualization UI (`TLScorecardVisualizationPage.tsx`, `ChartSection.tsx`):** Switched compliance and review splines to `type="linear"` with `80%` Watch / `100%` Target lines, replaced the mixed bar+spline `Meeting notes within 24h` chart with stacked bars (`Notes within 24h` + `Late / missing notes`), added bar-end value labels on `Team risk snapshot`, and added `pdfSpan="half"` layout hints.
 
 ## Year pack (2026-12-04)
@@ -571,16 +575,16 @@ The year pack is downloaded from the Performance page (`GET /api/plugins/ticket_
 | --- | --- |
 | `notes`, `reference_url` | organizer, staff (attending does not open them) |
 | `pm_note` ("Note for your Project Manager") | organizer, staff, the currently paired Project Manager (on a 1-on-1 only while it is shared with them) |
-| `shared_summary`, 1-on-1 | the employee; the paired PM **only while the Line Manager shares it with them** |
+| `shared_summary`, 1-on-1 | the employee (tasks only); the paired PM **only while the Line Manager shares it with them** |
 | `shared_summary`, Manager meeting (`tl_sync`) | the Manager (My Records), the assigned HBPR, the paired PM |
-| `shared_summary`, squad meeting (`team_meeting`) | those listed as members of the meeting who still report to that leader (old per-team meetings: members of that team led by them) on My Records, the assigned HBPR; the PM paired when it was shared, with the same Share (ruling 2026-12-28) |
+| `shared_summary`, squad meeting (`team_meeting`) | those listed as members of the meeting who still report to that leader (old per-team meetings: members of that team led by them) on My Records (no absence reasons); the assigned HBPR and paired PM read the released copy from the deadline (`docs/lm-meetings.md`). Older meetings: the HBPR once shared, the PM paired at that Share (ruling 2026-12-28) |
 
 - `pm_note` on a squad or Manager meeting is shared by saving it; on a 1-on-1 saving shares nothing. It is refused while no PM is paired, blank in `MeetingSerializer` for everyone else (HBPR, attendees, CSV), and only privately searchable. A note-only edit alerts nobody.
 - No downloaded file carries `notes`: the meetings server CSV drops the column (`csv_exclude`) and the browser Records CSV uses `csvFocus`, the shared summary only (2026-12-24).
 - A meeting cannot be dated after the business day. An older future-dated row stays editable while its date is unchanged.
 - **Hand-shared 1-on-1s (2026-12-24).** The organizer shares one meeting with the PM only, never the HBPR (owner ruling 2026-12-27) (`MeetingShare`, `meetings/{id}/share-with/` and `stop-sharing/`), after the employee has the summary. Access holds while the share is active, that person is still the Line Manager's PM, and the employee is still in that Line Manager's team. Stopping removes it from their list, search, detail and export; downloads and sent alerts cannot be recalled. The rule: `plugins/tl_scorecard/meeting_access.py`, pinned by `test_meeting_visibility.py`.
 - **Release note:** Project Managers stop seeing earlier 1-on-1s, and the notes written for them on those, until the Line Manager shares each one. Nothing is deleted.
-- The PM sees a squad meeting when it has a `pm_note` (also after its team was deleted) or once its minutes were shared while they are paired; the note alone never opens the minutes (rulings 2026-12-22 and 2026-12-28).
+- The PM sees a squad meeting when it has a `pm_note` (also after its team was deleted) or once its minutes reached them (released while eligible; older meetings: shared while paired); the note alone never opens the minutes (rulings 2026-12-22, 2026-12-28 and 2026-12-29).
 - `summary_open_to_participants` is set by the share action only. Squad and Manager summaries shared before 2026-12-22 stay closed until shared again, because nobody on the other side could read them then.
 - A Project Manager reads notes and shared minutes from the start of the pairing in effect only; a former one reads none (`docs/lm-meetings.md`, "When people or pairings change").
 
@@ -588,6 +592,6 @@ The year pack is downloaded from the Performance page (`GET /api/plugins/ticket_
 
 `MeetingPlan` (`/api/plugins/tl_scorecard/meeting-plans/`, `meeting_plans.py`) schedules one squad meeting per leader (all direct reports; teams play no part, owner ruling 2026-12-27) or a Manager meeting per Manager: weekly, biweekly or monthly, with the shared maths of `core/utils/cadence.py`. The 1-on-1 plans are separate and unchanged.
 
-- A plan never creates a `Meeting`. The leader logs the meeting or skips a due slot with a reason (`MeetingPlanSkip`, kept when the plan, team or Manager goes). A skip is never a held meeting and changes no KPI or target (Manager syncs stay 26 / 45 a year).
+- A plan never creates a `Meeting`. The leader logs the meeting or skips a due slot with a reason (`MeetingPlanSkip`, kept when the plan, team or Manager goes). A template squad meeting moves the schedule only once shared or released. A skip is never a held meeting and changes no KPI or target (Manager syncs stay 26 / 45 a year).
 - The next slot moves past public holidays and the leader's own approved whole-day leave.
-- Plans are private to their leader. A leader with no direct report, or a departed Manager, makes a plan `inactive`: no due date, no reminder. One reminder a week at most (`PlannedMeetingDue`). Pinned by `test_meeting_plans.py`.
+- Plans are private to their leader. A leader with no direct report, or a departed Manager, makes a plan `inactive`: no due date, no reminder. Manager meetings: one reminder a week at most (`PlannedMeetingDue`). Squad meetings have their own due and overdue alerts, one per leader and slot (`reminders.py`). Pinned by `test_meeting_plans.py`.

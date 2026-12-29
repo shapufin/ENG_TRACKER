@@ -10,7 +10,7 @@ from datetime import date
 from .meeting_actions import items_for
 from .meeting_template import texts_of
 from .meeting_types import EMPLOYEE, SQUAD, definition_of
-from .models import FREQUENCY_CHOICES, MeetingActionItem, MeetingAttendee
+from .models import FREQUENCY_CHOICES, MeetingActionItem, MeetingActionReview, MeetingAttendee
 from .names import display_name
 
 # The employee of a 1-on-1 reads only its tasks (owner ruling 2026-12-29). `EMPLOYEE` stays the
@@ -38,6 +38,29 @@ def _sections(meeting, detail) -> list:
         if not (key := section['key']).startswith('topic_') or key == chosen]
 
 
+def _action_items(meeting) -> list:
+    """The tasks as this meeting left them. For a carried one that is its review, not the task today."""
+    reviews = {row.item_key: row for row in meeting.action_reviews.exclude(outcome='pending')}
+    listed = list(items_for(meeting))
+    # Closed since, by dropping it: an earlier meeting must not hand it out as done.
+    dropped = set(MeetingActionReview.objects.filter(
+        item_key__in=[item.pk for item in listed if item.status == 'closed'], outcome='dropped',
+    ).values_list('item_key', flat=True))
+    items = []
+    for item in listed:
+        row = reviews.get(item.pk)
+        status = 'dropped' if item.pk in dropped else item.status
+        if row:
+            status = {'done': 'closed', 'still_open': row.status, 'dropped': 'dropped'}[row.outcome]
+        items.append({
+            'text': item.text, 'owner': display_name(item.owner),
+            'due_date': item.due_date.isoformat() if item.due_date else None,
+            'status': status, 'escalate': item.escalate,
+            **({'reason': row.reason} if row and row.reason else {}),
+        })
+    return items
+
+
 def build_minutes(meeting) -> dict:
     """Plain JSON with everything the minutes show. Holds the escalation flag."""
     definition = definition_of(meeting.meeting_type)
@@ -58,14 +81,7 @@ def build_minutes(meeting) -> dict:
             for attendee in meeting.attendees.select_related('user').order_by('id')
         ],
         'sections': _sections(meeting, detail),
-        'action_items': [
-            {
-                'text': item.text, 'owner': display_name(item.owner),
-                'due_date': item.due_date.isoformat() if item.due_date else None,
-                'status': item.status, 'escalate': item.escalate,
-            }
-            for item in items_for(meeting)
-        ],
+        'action_items': _action_items(meeting),
         'revision': meeting.revision,
     }
 
@@ -93,7 +109,8 @@ def for_reader(minutes, audience) -> dict:
             'header': {key: value for key, value in minutes.get('header', {}).items() if key == 'employee'},
             'detail': {}, 'attendance': [], 'sections': [],
             'action_items': [
-                {key: item[key] for key in _ITEM_KEYS if key in item} for item in minutes.get('action_items', [])],
+                {key: item[key] for key in _ITEM_KEYS if key in item} for item in minutes.get('action_items', [])
+                if item['status'] != 'dropped'],
         }
     item_keys = (*_ITEM_KEYS, 'escalate') if audience == 'partner' else _ITEM_KEYS
     version = {key: minutes[key] for key in _READER_KEYS if key in minutes}
@@ -142,7 +159,7 @@ def _attendance_line(row) -> str:
 
 
 def _item_status(item):
-    return dict(MeetingActionItem.STATUS_CHOICES).get(item['status'])
+    return {**dict(MeetingActionItem.STATUS_CHOICES), 'dropped': 'Dropped'}.get(item['status'])
 
 
 def _item_line(item) -> str:
@@ -206,15 +223,25 @@ def _holder(meeting) -> dict:
     return {'manager' if held_as_manager else 'line_manager': name}
 
 
-def shared_view(meeting, audience):
+def copy_for(meeting, audience):
+    """The stored copy ``audience`` reads. A partner of a squad report released by time gets the
+    released one, and nothing before the deadline."""
+    if audience == 'partner' and meeting.release_due_at:
+        return meeting.release_minutes if meeting.finalised_at else None
+    return meeting.published_minutes
+
+
+def shared_view(meeting, audience, reasons=False):
     """The shared minutes in words, for a page, a copy or a PDF; None for an old or unshared meeting.
 
     Every door that shows minutes answers with this, so the browser needs no labels of its own and
-    never builds minutes from the live text. ``audience`` as in ``for_reader``.
+    never builds minutes from the live text. ``audience`` as in ``for_reader``. ``reasons`` adds why a
+    task is unfinished, which only the Project Manager's pages ask for.
     """
-    if not meeting.published_minutes:
+    stored_copy = copy_for(meeting, audience)
+    if not stored_copy:
         return None
-    minutes = for_reader(meeting.published_minutes, audience)
+    minutes = for_reader(stored_copy, audience)
     return {
         'meeting_type': minutes['meeting_type'],
         'date': minutes['date'],
@@ -225,7 +252,10 @@ def shared_view(meeting, audience):
             {'name': row['name'], 'role': _role(row), 'status': _sentence(_presence(row))}
             for row in minutes['attendance']],
         'sections': [section for section in minutes['sections'] if section['bullets']],
-        'action_items': [{**item, 'status': _item_status(item)} for item in minutes['action_items']],
+        'action_items': [
+            {**item, 'status': _item_status(item),
+             **({'reason': stored['reason']} if reasons and stored.get('reason') else {})}
+            for item, stored in zip(minutes['action_items'], stored_copy.get('action_items', []))],
         **({'tasks_only': True} if minutes.get('tasks_only') else {}),
     }
 
@@ -233,9 +263,12 @@ def shared_view(meeting, audience):
 def shared_text(meeting, stored, audience) -> str:
     """The text a reader gets for ``stored``, one of the two text columns. A template meeting's is made
     again from its stored copy, so a field retired since the share is not in it. Nothing is written."""
-    if not (stored and meeting.published_minutes):
+    if not stored:
         return stored
-    return as_text(for_reader(meeting.published_minutes, audience))
+    stored_copy = copy_for(meeting, audience)
+    if stored_copy:
+        return as_text(for_reader(stored_copy, audience))
+    return '' if audience == 'partner' and meeting.release_due_at else stored
 
 
 def own_audience(meeting) -> str:

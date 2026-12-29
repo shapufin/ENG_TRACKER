@@ -3,13 +3,14 @@
 An item is one row however many meetings list it, and belongs to the Line Manager who
 wrote it. The caller locks the rows and checks the revision (``viewsets_live.py``).
 """
+from django.utils import timezone
 from django.db.models import Count, Q
 from rest_framework.exceptions import ValidationError
 
 from core.utils.timezone_local import business_today
 
 from .meeting_types import SQUAD, definition_of
-from .models import Meeting, MeetingActionItem
+from .models import MEETING_HELD, Meeting, MeetingActionItem, MeetingActionReview
 
 
 def _is_squad(meeting_type) -> bool:
@@ -58,6 +59,41 @@ def items_for(meeting):
         | Q(closed_in__isnull=True, closed_on__gte=day),
         leader_id=meeting.organizer_id, **target,
     ).select_related('owner', 'opened_in')
+
+
+def carry(meeting) -> None:
+    """Fix, at the start, the tasks this meeting has to check: those still open before it."""
+    MeetingActionReview.objects.bulk_create(
+        [_review_row(meeting, item) for item in items_for(meeting).exclude(status='closed')])
+
+
+def _review_row(meeting, item) -> MeetingActionReview:
+    return MeetingActionReview(
+        meeting=meeting, item=item, item_key=item.pk, text=item.text, status=item.status,
+        item_revision=item.revision)
+
+
+def unreviewed(meeting):
+    """The carried tasks still to be checked. A deleted task needs no answer."""
+    return meeting.action_reviews.filter(outcome='pending', item__in=items_for(meeting).values('pk'))
+
+
+def review(meeting, row, item, outcome, reason) -> None:
+    """Keep what ``meeting`` found about a carried task and move the task with it.
+
+    A task decided since then, by a later meeting or outside this one, is left as it is."""
+    superseded = (
+        item.status == 'closed' and item.closed_in_id != meeting.pk
+    ) or item.reviews.filter(meeting__occurred_on__gt=meeting.occurred_on).exclude(outcome='pending').exists()
+    if not superseded:
+        closes = outcome != 'still_open'
+        if closes and item.status != 'closed':
+            item.status, item.closed_in, item.closed_on = 'closed', meeting, business_today()
+        elif not closes and item.status == 'closed':
+            item.status, item.closed_in, item.closed_on = row.status, None, None
+    _save(item)  # every decision moves the revision, so a second tab cannot write over it unseen
+    row.outcome, row.reason, row.item_revision = outcome, reason, item.revision
+    row.save()
 
 
 def meetings_listing(item):
@@ -110,12 +146,26 @@ def create(meeting, changes) -> MeetingActionItem:
         item.employee = meeting.counterparty
     _apply(item, changes)
     item.save()
+    _ask_later(item)
     return item
+
+
+def _ask_later(item) -> None:
+    """An open task is checked by every later meeting that can still be edited, also one that was
+    started before the task was added or while it was closed."""
+    if item.status == 'closed' or item.opened_in is None:
+        return
+    later = meetings_listing(item).filter(
+        Q(release_due_at__gt=timezone.now()) | (Q(release_due_at__isnull=True) & ~MEETING_HELD),
+        occurred_on__gt=item.opened_in.occurred_on, followup_version__gte=1,
+    ).exclude(action_reviews__item_key=item.pk)
+    MeetingActionReview.objects.bulk_create([_review_row(meeting, item) for meeting in later])
 
 
 def _save(item) -> None:
     item.revision += 1
     item.save()
+    _ask_later(item)
 
 
 def update(item, changes) -> None:
@@ -157,6 +207,6 @@ def delete_error(item) -> str | None:
         return 'This item is closed, so it can no longer be deleted.'
     if item.opened_in is None or (item.employee_id is None and not item.for_squad):
         return 'The meeting, person or squad of this item no longer exists. Close the item instead.'
-    if meetings_listing(item).filter(shared_at__isnull=False).exists():
+    if meetings_listing(item).filter(MEETING_HELD).exists():
         return 'A meeting that lists this item was shared. Close the item instead.'
     return closed_year_error(item.opened_in.occurred_on)

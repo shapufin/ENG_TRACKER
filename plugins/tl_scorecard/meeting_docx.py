@@ -87,7 +87,12 @@ def _names(header) -> str:
 def _action_rows(items, *, escalation) -> list:
     rows = []
     for item in items:
-        row = [item['text'], item['owner'] or '—', _day(item['due_date']), item['status'] or '—']
+        text = item['text']
+        if item.get('reason'):
+            text = f"{text} (Reason: {item['reason']})"
+        if not escalation and item.get('escalate'):  # the 1-on-1 template has no column for it
+            text = f'{text} (Flagged for PM)'
+        row = [text, item['owner'] or '—', _day(item['due_date']), item['status'] or '—']
         if escalation:
             # Only the partner version says what is escalated; for others the cell stays empty.
             row.append(('Yes' if item['escalate'] else 'No') if 'escalate' in item else '')
@@ -150,7 +155,7 @@ def _attendees(rows) -> str:
 def _squad(meeting, minutes, texts) -> list:
     facts = {row['label']: row['value'] for row in minutes['summary']}
     bullets = {section['key']: section['bullets'] for section in minutes['sections']}
-    topic_type = (meeting.published_minutes.get('detail') or {}).get('topic_type')
+    topic_type = next((key for key, label in TeamMeetingDetail.TOPIC_CHOICES if label == facts.get('Topic type')), None)
     topics = [section for section in texts if section['key'].startswith('topic_')]
     chosen = [section for section in topics if section['key'] == f'topic_{topic_type}']
     agenda = [section for section in texts if section not in topics] + (chosen or topics[:1])

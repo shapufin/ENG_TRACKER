@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.users.models import Team
 
 from .meeting_actions import items_for
-from .meeting_minutes import build_minutes, without_retired
+from .meeting_minutes import build_minutes, shared_view, without_retired
 from .meeting_template import texts_of
 from .meeting_types import MEETING_TYPES, definition_of
 from .models import (
@@ -18,6 +18,7 @@ from .models import (
     MeetingConfidential,
     OneOnOneDetail,
     TeamMeetingDetail,
+    MeetingActionReview,
 )
 from .names import display_name
 
@@ -75,6 +76,17 @@ class LiveAttendeeSerializer(serializers.ModelSerializer):
         return display_name(obj.user)
 
 
+class ReviewActionItemSerializer(serializers.Serializer):
+    revision = serializers.IntegerField(min_value=0, help_text='Of the task, as for its other writes.')
+    outcome = serializers.ChoiceField(choices=['done', 'still_open', 'dropped'])
+    reason = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+
+    def validate(self, attrs):
+        if attrs['outcome'] in MeetingActionReview.NEEDS_REASON and not attrs['reason']:
+            raise serializers.ValidationError({'reason': 'Say why this task is not done.'})
+        return attrs
+
+
 class ActionItemSerializer(serializers.ModelSerializer):
     owner_name = serializers.SerializerMethodField()
     opened_on = serializers.SerializerMethodField()
@@ -103,14 +115,18 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
     edited_since_share = serializers.SerializerMethodField()
     template = serializers.SerializerMethodField()
     read_only = serializers.SerializerMethodField()
+    can_share = serializers.SerializerMethodField()
+    released = serializers.SerializerMethodField()
 
     class Meta:
         model = Meeting
         fields = [
             'id', 'meeting_type', 'template_version', 'revision', 'counterparty', 'team', 'occurred_on',
-            'started_at', 'minutes_due_at', 'first_shared_at', 'shared_at', 'edited_since_share',
+            'started_at', 'minutes_due_at', 'release_due_at', 'finalised_at', 'first_shared_at', 'shared_at',
+            'edited_since_share',
             'frequency', 'header', 'template', 'sections', 'details', 'attendees', 'guests', 'action_items', 'pm_note',
             'onboarding_discussed', 'read_only',
+            'can_share', 'released',
         ]
         read_only_fields = fields
 
@@ -127,8 +143,20 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
     def get_read_only(self, obj) -> str | None:
         """Why nothing here can be changed any more, or None."""
         from .meeting_live import closed_year_error
+        from .meeting_release import LOCKED, locked
 
-        return closed_year_error(obj.occurred_on)
+        return closed_year_error(obj.occurred_on) or (LOCKED if locked(obj) else None)
+
+    def get_can_share(self, obj) -> bool:
+        """A locked report can still be shared with the squad, once it was released."""
+        from .meeting_live import closed_year_error
+        from .meeting_release import locked
+
+        return not closed_year_error(obj.occurred_on) and (not locked(obj) or obj.finalised_at is not None)
+
+    def get_released(self, obj) -> dict | None:
+        """The report as it was released: the page shows its tasks as they stand today."""
+        return shared_view(obj, 'partner', reasons=True) if obj.release_due_at and obj.finalised_at else None
 
     def get_guests(self, obj) -> list:
         """The HBPR and Project Manager who may be added to a squad meeting."""
@@ -137,14 +165,29 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         return guests(obj)
 
     def get_action_items(self, obj) -> list:
-        return ActionItemSerializer(items_for(obj), many=True).data
+        items = ActionItemSerializer(items_for(obj), many=True).data
+        reviews = {row.item_key: row for row in obj.action_reviews.all()}
+        history = {}
+        for row in MeetingActionReview.objects.filter(
+                item_key__in=reviews, meeting__organizer=obj.organizer_id,
+                meeting__occurred_on__lt=obj.occurred_on).exclude(outcome='pending').select_related(
+                    'meeting').order_by('meeting__occurred_on', 'meeting_id'):
+            history.setdefault(row.item_key, []).append(
+                {'date': row.meeting.occurred_on.isoformat(), 'outcome': row.outcome, 'reason': row.reason})
+        for item in items:
+            row = reviews.get(item['id'])
+            if row:
+                item['review'] = {'outcome': row.outcome, 'reason': row.reason}
+                item['history'] = history.get(item['id'], [])
+        return items
 
     def get_edited_since_share(self, obj) -> bool:
         """Whether the readers have an older text than the author. False before the first share."""
         if not obj.published_minutes:
             return False
         published = without_retired(obj.published_minutes)
-        live = without_retired(build_minutes(obj))
+        # After the release the squad can only be given the released copy, whatever the tasks do since.
+        live = without_retired(obj.release_minutes if obj.finalised_at else build_minutes(obj))
         if 'frequency' not in published:  # not kept by an older copy
             del live['frequency']
         return {**live, 'revision': None} != {**published, 'revision': None}

@@ -2,6 +2,9 @@ import { downloadBlobResponse } from "@/lib/download";
 import { exportService } from "@/services/exportService";
 import type { OrgChartNode, OrgChartEdge, TreeNode } from "../types";
 
+/** Width of a chart node: the card is drawn at it and the layout spaces by it. */
+export const NODE_WIDTH = 220;
+
 /**
  * Build a parent-to-child mapping from explicit hierarchy edges and group containment.
  * Explicit hierarchy edges take precedence over visual group membership.

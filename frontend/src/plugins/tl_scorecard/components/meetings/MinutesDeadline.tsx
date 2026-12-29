@@ -12,17 +12,22 @@ type OverviewRow = MeetingOverview["meetings"][string];
 export const MinutesDeadline: React.FC<{ row: OverviewRow }> = ({ row }) => {
   if (!row.minutes_due_at) return null;
   const { tone } = deadlineOf(
-    { minutes_due_at: row.minutes_due_at, first_shared_at: row.first_shared_at },
+    {
+      minutes_due_at: row.minutes_due_at,
+      first_shared_at: row.first_shared_at,
+      finalised_at: row.finalised_at,
+    },
     new Date()
   );
   const due = currentBusinessDateISO(new Date(row.minutes_due_at));
-  const label = row.first_shared_at
-    ? tone === "success"
-      ? "On time"
-      : "Late"
-    : tone === "danger"
-      ? "Overdue"
-      : `Due ${formatDateDDMMYYYY(due)}`;
+  const label =
+    row.first_shared_at || row.finalised_at || tone === "success"
+      ? tone === "success"
+        ? "On time"
+        : "Late"
+      : tone === "danger"
+        ? "Overdue"
+        : `Due ${formatDateDDMMYYYY(due)}`;
   return (
     <Badge variant="outline" className={cn("whitespace-nowrap", toneSurfaceClass[tone])}>
       {label}

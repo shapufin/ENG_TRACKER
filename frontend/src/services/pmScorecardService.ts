@@ -89,6 +89,8 @@ export interface PmGovernanceRecordsParams {
   line_manager_id?: number;
   type?: PmGovernanceKind;
   subtype?: "one_on_one" | "team_meeting" | "tl_sync";
+  /** false leaves meetings out: they have their own page. */
+  meetings?: boolean;
   status?: string;
   from?: string;
   to?: string;

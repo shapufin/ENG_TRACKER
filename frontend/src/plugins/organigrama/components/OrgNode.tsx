@@ -4,7 +4,7 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { ChevronRight, ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RoleBadge } from "../types";
-import { getInitials } from "./viewerHelpers";
+import { getInitials, NODE_WIDTH } from "./viewerHelpers";
 
 export interface OrgNodeData extends Record<string, unknown> {
   nodeType: "person" | "tech";
@@ -59,6 +59,7 @@ export const OrgNode: React.FC<NodeProps> = React.memo(function OrgNode({ data }
           : "border-border bg-card shadow-primary/10 hover:shadow-primary/20 shadow-md hover:shadow-lg",
         highlighted && "ring-2 ring-yellow-400 ring-offset-1"
       )}
+      style={{ width: NODE_WIDTH }}
       role="treeitem"
       aria-expanded={hasChildren ? !collapsed : undefined}
       aria-label={`${nodeData.label}${nodeData.roleBadge ? `, ${ROLE_BADGE_LABELS[nodeData.roleBadge]}` : ""}${nodeData.techLevels?.length ? `, ${nodeData.techLevels.join(", ")}` : ""}${nodeData.subtitle ? `, ${nodeData.subtitle}` : ""}`}
@@ -84,10 +85,12 @@ export const OrgNode: React.FC<NodeProps> = React.memo(function OrgNode({ data }
               {getInitials(nodeData.label)}
             </div>
           )}
-          <span className="text-sm font-medium">{nodeData.label}</span>
+          <span className="min-w-0 text-sm font-medium break-words">{nodeData.label}</span>
         </div>
         {nodeData.subtitle && (
-          <span className="text-muted-foreground text-xs">{nodeData.subtitle}</span>
+          <span className="text-muted-foreground text-center text-xs break-words">
+            {nodeData.subtitle}
+          </span>
         )}
         {nodeData.techLevels && nodeData.techLevels.length > 0 && (
           <div className="flex max-w-[180px] flex-wrap justify-center gap-1">

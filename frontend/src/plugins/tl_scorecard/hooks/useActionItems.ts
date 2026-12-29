@@ -4,9 +4,18 @@ import { getErrorStatus } from "@/lib/api";
 import { errorMessage } from "../components/records/errorMessage";
 import { meetingKey } from "../components/meetings/meetingMeta";
 import { meetingsService, staleRow } from "../services/meetingsService";
-import type { ActionItem, LiveMeeting, UpdateActionItemPayload } from "../types/meetings";
+import type {
+  ActionItem,
+  LiveMeeting,
+  ReviewOutcome,
+  UpdateActionItemPayload,
+} from "../types/meetings";
 
 type Changes = Omit<UpdateActionItemPayload, "revision">;
+export interface ReviewDraft {
+  outcome: ReviewOutcome;
+  reason: string;
+}
 /** The key of the empty row in `errors`. */
 export const NEW_ITEM = 0;
 
@@ -24,6 +33,8 @@ export function useActionItems(meeting: LiveMeeting) {
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [newText, setNewText] = useState("");
+  /** A review chosen that still needs its reason saved. */
+  const [reviews, setReviews] = useState<Record<number, ReviewDraft>>({});
   /** A new action sent without an answer, so perhaps stored, and the actions there before it. */
   const unanswered = useRef<{ text: string; known: Set<number> } | null>(null);
 
@@ -39,7 +50,8 @@ export function useActionItems(meeting: LiveMeeting) {
     );
   };
   const replace = (row: ActionItem) =>
-    store((items) => items.map((item) => (item.id === row.id ? row : item)));
+    // A task write does not repeat what the meeting found about the task.
+    store((items) => items.map((item) => (item.id === row.id ? { ...item, ...row } : item)));
 
   /** One write at a time. False when it was refused; the reason is then in `errors`. */
   const write = (id: number, send: () => Promise<void>): Promise<boolean> => {
@@ -111,6 +123,23 @@ export function useActionItems(meeting: LiveMeeting) {
     return true;
   };
 
+  const review = async (id: number, outcome: ReviewOutcome, reason = ""): Promise<boolean> => {
+    if (outcome !== "done" && !reason.trim()) {
+      setReviews((all) => ({ ...all, [id]: { outcome, reason } }));
+      return false;
+    }
+    const saved = await write(id, async () => {
+      const row = await meetingsService.reviewItem(meeting.id, id, {
+        revision: newest(id).revision,
+        outcome,
+        reason: reason.trim(),
+      });
+      await store(() => row.action_items);
+    });
+    if (saved) setReviews((all) => without(all, id));
+    return saved;
+  };
+
   const list = (row: ActionItem) =>
     store((items) => [...items.filter((item) => item.id !== row.id), row]);
 
@@ -154,6 +183,9 @@ export function useActionItems(meeting: LiveMeeting) {
   };
 
   const actions = {
+    review,
+    draftReview: (id: number, draft: ReviewDraft | null) =>
+      setReviews((all) => (draft ? { ...all, [id]: draft } : without(all, id))),
     update,
     saveText,
     setText: (id: number, text: string) => setDrafts((all) => ({ ...all, [id]: text })),
@@ -172,6 +204,8 @@ export function useActionItems(meeting: LiveMeeting) {
   });
   /** The same functions at every render, so typing in one place does not draw every row again. */
   const [rowActions] = useState<typeof actions>(() => ({
+    review: (...args) => latest.current.review(...args),
+    draftReview: (...args) => latest.current.draftReview(...args),
     update: (...args) => latest.current.update(...args),
     saveText: (...args) => latest.current.saveText(...args),
     setText: (...args) => latest.current.setText(...args),
@@ -185,6 +219,7 @@ export function useActionItems(meeting: LiveMeeting) {
     setNewText,
     add,
     rowActions,
+    reviews,
     textOf: (item: ActionItem) => drafts[item.id] ?? item.text,
     remove: async (id: number) => {
       const removed = await write(id, async () => {
@@ -195,11 +230,21 @@ export function useActionItems(meeting: LiveMeeting) {
       return removed;
     },
     /** Words on the page that are not on the server. */
-    unsaved: newText.trim() !== "" || Object.keys(drafts).length > 0 || waiting > 0,
+    unsaved:
+      newText.trim() !== "" ||
+      Object.keys(drafts).length > 0 ||
+      Object.keys(reviews).length > 0 ||
+      waiting > 0,
     /** Save every word and wait for the writes under way. False when one of them failed. */
     flush: async (): Promise<boolean> => {
       const before = [...underWay.current];
-      const typed = [...Object.keys(drafts).map(Number).map(saveText), add()];
+      const typed = [
+        ...Object.keys(drafts).map(Number).map(saveText),
+        ...Object.entries(reviews).map(([id, draft]) =>
+          review(Number(id), draft.outcome, draft.reason)
+        ),
+        add(),
+      ];
       const saved = await Promise.all([...before, ...typed]);
       return saved.every(Boolean);
     },

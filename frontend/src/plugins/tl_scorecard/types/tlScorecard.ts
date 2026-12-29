@@ -207,6 +207,8 @@ export interface Meeting {
   notes: string;
   shared_summary: string;
   shared_at: string | null;
+  /** Set when a squad report was released at its deadline. */
+  finalised_at?: string | null;
   /** Note for the paired Project Manager; blank for everyone but the organizer and staff. */
   pm_note?: string;
   attendees?: MeetingAttendee[];

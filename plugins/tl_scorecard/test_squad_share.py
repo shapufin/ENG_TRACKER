@@ -21,6 +21,8 @@ class SquadShareTests(SquadBase):
     def setUp(self):
         super().setUp()
         self.meeting = self._squad_meeting()
+        # A meeting started before squad reports were released by time: still shared by hand.
+        Meeting.objects.filter(pk=self.meeting.pk).update(release_due_at=None)
         self.url = f'{self.LIVE}{self.meeting.pk}/'
         self.revision = 0
         self._write('Migration')
@@ -54,7 +56,7 @@ class SquadShareTests(SquadBase):
         return newer
 
     def _alerts(self, user):
-        return Notification.objects.filter(user=user, link='/pm/scorecard?tab=records').count()
+        return Notification.objects.filter(user=user, link='/pm/meetings').count()
 
     def test_the_first_share_opens_the_minutes_for_the_squad_the_hbpr_and_the_pm(self):
         self._shared()
@@ -170,7 +172,7 @@ class SquadShareTests(SquadBase):
     def test_the_share_waits_for_a_pairing_being_written(self):
         order = []
         found = meeting_access.paired_reader
-        with patch('plugins.tl_scorecard.viewsets_live.lock_person', side_effect=lambda pk: order.append(pk)), \
+        with patch('plugins.tl_scorecard.meeting_release.lock_person', side_effect=lambda pk: order.append(pk)), \
                 patch.object(meeting_access, 'paired_reader', side_effect=lambda m: order.append('reader') or found(m)):
             self._shared()
         self.assertEqual(order, [self.lm.pk, 'reader'])

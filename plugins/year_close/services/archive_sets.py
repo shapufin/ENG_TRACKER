@@ -13,13 +13,12 @@ from io import BytesIO
 
 from openpyxl import Workbook
 
-from core.utils.csv_safe import xlsx_safe_row
+from core.utils.csv_safe import CELL_LIMIT, xlsx_safe_row
 from core.utils.metrics_freeze import freeze_at
 from core.utils.sheet_titles import safe_sheet_title
 
 from .readiness import plugin_available
 
-CELL_LIMIT = 32000  # Excel refuses a cell above 32767 characters
 CONTINUED = ', continued'
 
 
@@ -190,10 +189,11 @@ def _record_rows(year: int, leader_id=None) -> list[list]:
                         'organizer_id').select_related('organizer', 'counterparty', 'team'):
         kind = f'Meeting ({obj.get_meeting_type_display()})'
         # The purge deletes the original, so what one cell cannot hold goes on in the next row.
-        for start in range(0, max(len(obj.shared_summary), 1), CELL_LIMIT):
+        text = obj.final_summary or obj.shared_summary  # the released report is the record
+        for start in range(0, max(len(text), 1), CELL_LIMIT):
             rows.append([kind + (CONTINUED if start else ''), _name(obj.organizer),
                          _name(obj.counterparty), obj.occurred_on.isoformat(), '',
-                         obj.shared_summary[start:start + CELL_LIMIT], obj.team.name if obj.team else ''])
+                         text[start:start + CELL_LIMIT], obj.team.name if obj.team else ''])
     for obj in authored(PromotionFlag.objects.filter(nominated_on__year=year, is_deleted=False),
                         'nominated_by_id').select_related('nominated_by', 'employee'):
         rows.append(['Promotion nomination', _name(obj.nominated_by), _name(obj.employee),

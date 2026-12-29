@@ -86,7 +86,13 @@ export interface ActionItem {
   due_date: string | null;
   status: ActionItemStatus;
   escalate: boolean;
+  /** Only on a task carried into the meeting shown: what that meeting found. */
+  review?: { outcome: ReviewOutcome | "pending"; reason: string };
+  /** What earlier meetings found, oldest first. */
+  history?: { date: string; outcome: ReviewOutcome; reason: string }[];
 }
+
+export type ReviewOutcome = "done" | "still_open" | "dropped";
 
 interface LiveMeetingBase {
   id: number;
@@ -99,6 +105,11 @@ interface LiveMeetingBase {
   minutes_due_at: string;
   first_shared_at: string | null;
   shared_at: string | null;
+  /** Squad meetings only: when the report locks, and when it was released. */
+  release_due_at: string | null;
+  finalised_at: string | null;
+  /** False in a closed year, and for a locked report that was never released. */
+  can_share: boolean;
   edited_since_share: boolean;
   frequency: MeetingFrequency | "";
   header: MeetingHeader;
@@ -112,6 +123,8 @@ interface LiveMeetingBase {
   onboarding_discussed: boolean;
   /** Why nothing can be changed any more (closed year), or null. */
   read_only: string | null;
+  /** Squad meetings once released: what went out, whatever the tasks did since. */
+  released: SharedMinutes | null;
 }
 
 /** What the employee or the squad reads. `minutes` is null and `summary` empty before the first share. */
@@ -201,6 +214,7 @@ export interface MeetingOverview {
       escalations: number;
       minutes_due_at: string | null;
       first_shared_at: string | null;
+      finalised_at?: string | null;
     }
   >;
 }

@@ -114,7 +114,6 @@ class MeetingReadersPinTests(MeetingReadersBase):
         'pm_search':     (None,          None,    None,                                     None, PM,   None),
         'pm_detail':     (None,          None,    None,                                     None, PM,   None),
         'pm_export':     (None,          None,    None,                                     None, PM,   None),
-        'pm_overview':   (None,          None,    None,                                     None, 2,    None),
     }
 
     def setUp(self):
@@ -218,10 +217,6 @@ class MeetingReadersPinTests(MeetingReadersBase):
         sheet = load_workbook(io.BytesIO(response.content)).active
         return self._cell(list(sheet.iter_rows(min_row=2, values_only=True)))
 
-    def door_pm_overview(self, user):
-        response = self._open(user, f'{API}pm/overview/')
-        return None if response.status_code == 403 else response.data['total_records']
-
     def test_every_reader_gets_exactly_these_texts_through_every_door(self):
         for door, cells in self.TABLE.items():
             for reader, expected in zip(self.READERS, cells, strict=True):
@@ -234,7 +229,6 @@ class MeetingReadersPinTests(MeetingReadersBase):
         for door in self.PM_DOORS:
             with self.subTest(door=door):
                 self.assertEqual(getattr(self, f'door_{door}')(self.pm), expected)
-        self.assertEqual(self.door_pm_overview(self.pm), len(expected))
 
     def test_the_pm_reads_a_one_on_one_only_while_it_is_shared(self):
         share = MeetingShare.objects.create(

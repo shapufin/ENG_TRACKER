@@ -290,7 +290,7 @@ class TLScorecardServiceTests(TestCase):
             meeting = Meeting.objects.create(
                 meeting_type='team_meeting', organizer=self.leader, team=team, template_version=1,
                 occurred_on=self.month_start.date().replace(day=day), minutes_due_at=due,
-                first_shared_at=first_shared_at,
+                first_shared_at=first_shared_at, shared_at=first_shared_at,  # None: still a draft
                 notes_published_at=timezone.now())  # the old clock says nothing about a template row
             MeetingAttendee.objects.create(meeting=meeting, user=hbpr, role='hrbp', attended=attended)
         old = Meeting.objects.create(
@@ -300,7 +300,7 @@ class TLScorecardServiceTests(TestCase):
         result = meeting_compliance_metrics(self.leader, {self.member.id}, self.month_start)
         self.assertEqual(
             (result['team_meetings_held'], result['team_meetings_with_hrbp'], result['team_meeting_notes_within_24h']),
-            (5, 3, 3))
+            (4, 3, 3))  # the draft was never held
         month = self.month_start.date()
         point = scorecard_trend(self.leader, 1, month)[-1]
         self.assertEqual({key: point['meetings'][key] for key in result}, result)

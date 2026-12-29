@@ -66,6 +66,23 @@ describe("MeetingMinutes", () => {
     expect(screen.getByText("No notes to show for this meeting.")).toBeInTheDocument();
   });
 
+  it("says why a task was not done, where the server sends the reason", () => {
+    show(
+      sharedMinutes({
+        action_items: [
+          {
+            text: "Order laptop",
+            owner: "Ana",
+            due_date: null,
+            status: "Dropped",
+            reason: "No budget",
+          },
+        ],
+      })
+    );
+    expect(screen.getByText("Reason: No budget")).toBeInTheDocument();
+  });
+
   it("shows the parts of the minutes", () => {
     show(
       sharedMinutes({

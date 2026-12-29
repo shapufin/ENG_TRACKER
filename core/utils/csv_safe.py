@@ -23,6 +23,9 @@ def csv_safe(value):
     return value
 
 
+CELL_LIMIT = 32000  # Excel refuses a cell above 32767 characters
+
+
 def xlsx_safe(value):
     """Like ``csv_safe`` for a spreadsheet cell, but ``None`` stays ``None``.
 

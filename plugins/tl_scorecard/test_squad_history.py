@@ -69,6 +69,8 @@ class PublishedAttendanceTests(_Base):
         self.live = f'{API}live-meetings/{response.data["id"]}/'
         self.pk = response.data['id']
         self.revision = response.data['revision']
+        # A meeting started before squad reports were released by time: the HBPR reads each share.
+        Meeting.objects.filter(pk=self.pk).update(release_due_at=None)
 
     def _save(self, **changes):
         response = self._api(self.lm).patch(self.live, {'revision': self.revision, **changes}, format='json')

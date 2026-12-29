@@ -36,3 +36,26 @@ class LineManagerLeaveSubmittedNotification(NotificationType):
         leave = context['instance']
         verb = 'resubmitted after editing' if context.get('resubmitted') else 'submitted'
         return f'{leave.user.get_full_name()} {verb} a leave request for {leave.start_date}.'
+
+
+class LineManagerLeaveWithdrawnNotification(LineManagerLeaveSubmittedNotification):
+    """A pending request left the PM's queue. No leave type or reason: the alert only clears it up."""
+
+    event_type = 'line_manager_leave_withdrawn'
+    preference_key = 'line_manager_leave_withdrawn'
+    label = 'Line Manager leave withdrawn'
+    description = (
+        'Sent to a Project Manager when a pending leave request of a Line Manager '
+        'paired with them is deleted, so they know why it left their queue.'
+    )
+    notification_type = 'info'
+
+    def title(self, context):
+        return 'Line Manager leave withdrawn'
+
+    def message(self, context):
+        leave = context['instance']
+        return (
+            f'The pending leave request of {leave.user.get_full_name()} for {leave.start_date} '
+            'was withdrawn. There is nothing to review.'
+        )

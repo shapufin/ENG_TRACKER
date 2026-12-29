@@ -5,7 +5,7 @@ from datetime import date
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Avg, Case, Count, F, Q, Sum, TextField, When
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -39,6 +39,7 @@ from ..models import (
     ReviewDelivery,
     ScorecardMonthSnapshot,
 )
+from .. import meeting_release
 from ..serializers import (
     AbsenceSerializer,
     EngagementSurveyResponseSerializer,
@@ -73,17 +74,27 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
     # Employee one-on-ones are never part of the HBPR slice. The exclusion applies
     # to the HBPR branch only, so a TL who is also an HBPR still reads their own
     # one-on-ones via `own_q`.
-    hbpr_exclude = ~Q(meeting_type='one_on_one')
+    # Nor is a squad report before its deadline released it.
+    hbpr_exclude = ~Q(meeting_type='one_on_one') & ~Q(release_due_at__isnull=False, finalised_at__isnull=True)
 
     search_fields = (
-        'counterparty__first_name', 'counterparty__last_name', 'shared_summary',
+        'counterparty__first_name', 'counterparty__last_name', 'readable_summary',
     )
     private_search_fields = ('notes', 'pm_note')
 
     def base_queryset(self):
+        meeting_release.release_due()
         meetings = Meeting.objects.select_related(
             'organizer', 'counterparty', 'recorded_by', 'team',
         ).prefetch_related('attendees__user')
+        # What a search may match: nobody finds words in a copy they are not given.
+        user = self.request.user
+        readable = F('shared_summary')
+        if not is_staff_user(user):
+            readable = Case(
+                When(Q(release_due_at__isnull=True) | Q(organizer=user), then=F('shared_summary')),
+                default=F('final_summary'), output_field=TextField())
+        meetings = meetings.annotate(readable_summary=readable)
         if self.action == 'list':
             # Large texts that MeetingSerializer never reads.
             meetings = meetings.defer('header', 'sections', 'published_minutes', 'partner_summary')
@@ -137,39 +148,41 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
             extra['notes_published_at'] = timezone.now()
         serializer.save(**extra)
 
-    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
-        meeting = self._locked(self.get_object())
-        error = discard_error(meeting)
-        if error:
-            return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
-        meeting.delete()
+        # Read outside the transaction: reading releases what is due, which locks its leader.
+        found = self.get_object()
+        with transaction.atomic():
+            meeting = self._locked(found)
+            error = discard_error(meeting)
+            if error:
+                return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
+            meeting.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])
-    @transaction.atomic
     def share(self, request, pk=None):
         """Publish a summary for the other side: the employee, the Manager or the squad.
 
         `notes` and `pm_note` are never part of it. Squad minutes also reach the paired
         Project Manager, whom `expected_reader_id` must name (owner ruling, 2026-12-28)."""
-        meeting = self.get_object()
-        lock_person(meeting.organizer_id)  # their pairing stays as it is until this is saved
-        meeting = self._locked(meeting)
-        refuse_closed_year(meeting.occurred_on)
-        summary = (request.data.get('summary') or '').strip()
-        if not summary:
-            raise ValidationError({'summary': 'A summary is required.'})
-        # Squad minutes reach the Project Manager with the squad; only who held them decides that.
-        decides = meeting.meeting_type == 'team_meeting' and meeting.organizer_id == request.user.id
-        reader = confirmed_reader(meeting, request.data.get('expected_reader_id')) if decides else None
-        meeting.shared_summary = summary
-        meeting.shared_at = timezone.now()
-        meeting.summary_open_to_participants = True
-        meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
-        if decides:
-            give_squad_minutes(meeting, reader)
-        return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
+        meeting = self.get_object()  # outside the transaction, as in `destroy`
+        with transaction.atomic():
+            lock_person(meeting.organizer_id)  # their pairing stays as it is until this is saved
+            meeting = self._locked(meeting)
+            refuse_closed_year(meeting.occurred_on)
+            summary = (request.data.get('summary') or '').strip()
+            if not summary:
+                raise ValidationError({'summary': 'A summary is required.'})
+            # Squad minutes reach the Project Manager with the squad; only who held them decides that.
+            decides = meeting.meeting_type == 'team_meeting' and meeting.organizer_id == request.user.id
+            reader = confirmed_reader(meeting, request.data.get('expected_reader_id')) if decides else None
+            meeting.shared_summary = summary
+            meeting.shared_at = timezone.now()
+            meeting.summary_open_to_participants = True
+            meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
+            if decides:
+                give_squad_minutes(meeting, reader)
+            return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
 
     # --- Who reads the minutes, and sharing with the Project Manager by hand or stopping it ---
 
@@ -234,6 +247,8 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
         if role not in definition_of(meeting.meeting_type).hand_share_roles:
             # 'hbpr' stays a valid role only so that an old share can be stopped.
             raise ValidationError({'role': 'These minutes are shared with the Project Manager only.'})
+        if meeting.release_due_at:
+            raise ValidationError({'role': 'These minutes reach the Project Manager at their deadline.'})
         with transaction.atomic():
             lock_person(meeting.organizer_id)  # no pairing is written until the share is
             meeting = self._locked(meeting)

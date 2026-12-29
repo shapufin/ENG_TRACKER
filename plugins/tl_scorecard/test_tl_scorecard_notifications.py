@@ -557,7 +557,7 @@ class MeetingShareNotificationTests(TestCase):
     def test_the_pm_gets_one_alert_with_their_link(self):
         self._share()
         note = Notification.objects.get()
-        self.assertEqual((note.user_id, note.link), (self.pm.pk, '/pm/scorecard?tab=records'))
+        self.assertEqual((note.user_id, note.link), (self.pm.pk, '/pm/meetings'))
         for secret in ('SECRET', 'Giulia', 'Rossi', 'Arta', 'Leader'):
             self.assertNotIn(secret, note.title + note.message)
 

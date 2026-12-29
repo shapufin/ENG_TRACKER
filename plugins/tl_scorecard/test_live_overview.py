@@ -32,7 +32,7 @@ class LiveOverviewTests(MeetingReadersBase):
         response = self.api.get(URL)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            response.data['totals'], {'meetings': 1, 'shared': 0, 'open_actions': 1, 'escalations': 1})
+            response.data['totals'], {'meetings': 0, 'shared': 0, 'open_actions': 1, 'escalations': 1})
         row = response.data['meetings'][str(meeting.pk)]
         self.assertEqual([signal['label'] for signal in row['signals']], ['Workload pulse'])
         self.assertEqual(row['open_actions'], 1)

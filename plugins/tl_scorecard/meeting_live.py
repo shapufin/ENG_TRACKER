@@ -3,6 +3,8 @@
 The viewset parses and answers; everything that decides or writes is here. The caller is
 always the Line Manager, or the Manager with direct reports, who holds the meeting (``viewsets_live.py``).
 """
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -17,16 +19,19 @@ from apps.users.services.approval_periods import is_year_closed
 from apps.users.services.hbpr_scope import hbpr_user_ids_for
 from apps.users.services.pm_scope import current_pm_id, is_pm
 from apps.users.services.team_leaders import albanian_tl_user_ids
-from core.utils.timezone_local import business_tz
+from core.utils.row_lock import lock_person
+from core.utils.timezone_local import business_today, business_tz
 
+from . import meeting_release
 from .meeting_access import give_squad_minutes, pm_note_error
-from .meeting_actions import meetings_listing, put_back
+from .meeting_actions import carry, meetings_listing, put_back, unreviewed
 from .meeting_deadline import minutes_due_at
 from .meeting_minutes import as_text, build_minutes, for_reader, own_audience
 from .meeting_plans import squad_member_ids
 from .meeting_template import clean_sections, newest, section_keys
 from .meeting_types import EMPLOYEE, SQUAD, definition_of
 from .models import (
+    MEETING_HELD,
     Meeting,
     MeetingActionItem,
     MeetingAttendee,
@@ -52,6 +57,16 @@ def refuse_closed_year(day) -> None:
     error = closed_year_error(day)
     if error:
         raise ValidationError({'detail': error})
+
+
+# A meeting that was held but not entered in the app can still be entered this long.
+PAST_ENTRY_DAYS = 7
+
+
+def past_entry_error(day) -> str | None:
+    if day < business_today() - timedelta(days=PAST_ENTRY_DAYS):
+        return f'A past meeting can be entered up to {PAST_ENTRY_DAYS} days after it was held.'
+    return None
 
 
 def squad_members(leader, team=None):
@@ -189,6 +204,7 @@ def _create(draft, members) -> None:
     definition = definition_of(draft.meeting_type)
     planned = _planned_topic(draft) if definition.detail_model is TeamMeetingDetail else {}
     definition.detail_model.objects.create(meeting=draft, **planned)
+    carry(draft)
     if not definition.has_attendance:
         return
     # Only "Leave", never which kind (owner ruling Q3).
@@ -216,6 +232,7 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
     """``(meeting, created)``. Starting twice on one day opens the meeting already started."""
     if not (_is_line_manager(leader) or _is_manager_with_reports(leader, meeting_type)):
         raise PermissionDenied('Only a Line Manager, or a Manager with direct reports, can start this meeting.')
+    lock_person(leader.pk)  # a task added meanwhile must be asked about
     now = timezone.now()
     started_at = started_at or now
     if started_at > now:
@@ -223,6 +240,9 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
     _check_target(leader, meeting_type, employee, team)
     occurred_on = started_at.astimezone(business_tz()).date()
     refuse_closed_year(occurred_on)
+    too_old = past_entry_error(occurred_on)
+    if too_old:
+        raise ValidationError({'started_at': too_old})
     draft = Meeting(
         meeting_type=meeting_type, organizer=leader, recorded_by=leader, counterparty=employee, team=team,
         occurred_on=occurred_on, template_version=TEMPLATE_VERSION, started_at=started_at)
@@ -231,6 +251,11 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
         return existing, False
     members = list(squad_members(leader)) if definition_of(meeting_type).has_attendance else []
     draft.minutes_due_at = minutes_due_at(started_at)
+    draft.followup_version = 1
+    if meeting_type == 'team_meeting':
+        # Entered after its deadline: one more working day to write it. The KPI keeps the first.
+        draft.release_due_at = (
+            draft.minutes_due_at if draft.minutes_due_at > now else minutes_due_at(now))
     draft.frequency = frequency or _planned_frequency(leader, employee)
     draft.header = _header(leader, employee, team, members)
     draft.sections = {key: [] for key in section_keys(meeting_type)}
@@ -321,11 +346,20 @@ def update(meeting, changes) -> None:
         'sections', 'pm_note', 'onboarding_discussed', 'frequency', 'revision', 'updated_at'])
 
 
-def share(meeting, project_manager=None) -> None:
+def share(meeting, project_manager=None, at=None) -> None:
     """Give the readers the minutes as they are now. No text comes from the client.
 
     ``project_manager`` is who reads squad minutes with the squad, when one is paired."""
-    minutes = build_minutes(meeting)
+    frozen = meeting_release.locked(meeting, at)
+    if frozen:
+        # The released copy, never one built again from tasks and names that have moved on.
+        minutes = meeting.release_minutes if meeting.finalised_at else None
+        if not minutes:
+            raise ValidationError({'detail': f'{meeting_release.LOCKED} It was not complete, so it was not released.'})
+    else:
+        if unreviewed(meeting).exists():
+            raise ValidationError({'detail': 'Review every carried task before sharing.'})
+        minutes = build_minutes(meeting)
     if not any(section['bullets'] for section in minutes['sections']) and not minutes['action_items']:
         raise ValidationError({'detail': 'There is nothing to share yet. Write a point or add a task.'})
     now = timezone.now()
@@ -338,7 +372,8 @@ def share(meeting, project_manager=None) -> None:
     meeting.save(update_fields=[
         'published_minutes', 'shared_summary', 'partner_summary', 'shared_at', 'first_shared_at', 'summary_open_to_participants',
         'updated_at'])
-    if definition_of(meeting.meeting_type).held_with == SQUAD:
+    meeting_release.refresh(meeting, at)
+    if definition_of(meeting.meeting_type).held_with == SQUAD and not meeting_release.enrolled(meeting):
         give_squad_minutes(meeting, project_manager)
 
 
@@ -357,7 +392,7 @@ def start_options(leader) -> dict:
 
 def discard_error(meeting) -> str | None:
     """Why this meeting, old or template, can no longer be deleted; None when it can."""
-    if meeting.shared_at:
+    if meeting.shared_at or meeting.finalised_at:
         return 'This meeting was shared, so it can no longer be deleted.'
     month = meeting.occurred_on.replace(day=1)
     if final_months(meeting.organizer_id).filter(month=month).exists():
@@ -376,7 +411,7 @@ def same_target(meeting):
 def _keepers(meeting, item):
     """The other meetings that list ``item`` when one of them was shared, so it must stay; else None."""
     others = meetings_listing(item).exclude(pk=meeting.pk)
-    return others if others.filter(shared_at__isnull=False).exists() else None
+    return others if others.filter(MEETING_HELD).exists() else None
 
 
 def discard_preview(meeting) -> dict:

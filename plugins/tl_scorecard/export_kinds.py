@@ -10,6 +10,7 @@ from apps.users.services.pm_scope import is_pm
 from core.mixins.permissions import is_hbpr_only
 from core.utils.timezone_local import business_today
 
+from . import meeting_release
 from .meeting_access import minutes_audience
 from .meeting_minutes import shared_view
 from .models import Meeting
@@ -93,6 +94,9 @@ def _check_evidence(user, params):
 def _minutes(user, params):
     """The meeting and the version ``user`` reads on their own page; both None without access."""
     meeting = Meeting.objects.filter(pk=params['meeting']).first()
+    if meeting and meeting_release.locked(meeting) and not meeting.release_processed_at:
+        meeting_release.release(meeting.pk)  # the first reader after the deadline releases it
+        meeting.refresh_from_db()
     audience = meeting and minutes_audience(user, meeting)
     if not audience:
         return None, None
@@ -168,7 +172,8 @@ def _open_minutes(user, params):
 
 def _minutes_payload(user, params):
     meeting, audience = _open_minutes(user, params)
-    minutes = shared_view(meeting, audience)
+    # As on the PM's page: why a task was not done is for them, not for the squad or the employee.
+    minutes = shared_view(meeting, audience, reasons=audience == 'partner' and meeting.organizer_id != user.pk)
     names = minutes['header']
     unnamed = 'Squad meeting' if meeting.meeting_type == 'team_meeting' else ''
     subject = names.get('employee') or names.get('team') or unnamed

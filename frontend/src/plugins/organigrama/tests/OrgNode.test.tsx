@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ReactFlowProvider, type NodeProps } from "@xyflow/react";
 import { OrgNode, type OrgNodeData } from "../components/OrgNode";
+import { NODE_WIDTH } from "../components/viewerHelpers";
 
 const nodeProps = (data: OrgNodeData): NodeProps =>
   ({
@@ -64,5 +65,18 @@ describe("OrgNode elevation", () => {
     const node = container.firstElementChild as HTMLElement;
     expect(node.className).toContain("bg-muted/50");
     expect(node.className).toContain("shadow-sm");
+  });
+
+  it("is exactly as wide as the layout assumes, so long names cannot overlap the next node", () => {
+    const { container } = render(
+      <ReactFlowProvider>
+        <OrgNode
+          {...nodeProps({ nodeType: "person", label: "Alessandra Ferrari-Montanari della Rovere" })}
+        />
+      </ReactFlowProvider>
+    );
+    expect(container.querySelector<HTMLElement>('[role="treeitem"]')?.style.width).toBe(
+      `${NODE_WIDTH}px`
+    );
   });
 });

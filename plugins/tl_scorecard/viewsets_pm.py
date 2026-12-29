@@ -43,12 +43,13 @@ from apps.users.pm_permissions import IsProjectManager
 from apps.users.services.pm_scope import get_pm_scope
 from apps.users.services.team_leaders import italian_tl_user_ids
 from core.mixins.permissions import PluginEnabledMixin
-from core.utils.csv_safe import xlsx_safe_row
+from core.utils.csv_safe import CELL_LIMIT, xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
+from . import meeting_release
 from .meeting_access import pm_share_ids
-from .meeting_minutes import for_reader, shared_text, shared_view
-from .models import Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
+from .meeting_minutes import copy_for, for_reader, shared_text, shared_view
+from .models import PARTNER_SHARED, Absence, IdleFlag, Meeting, PIPRecord, PromotionFlag, ReviewDelivery
 from .names import display_name
 
 User = get_user_model()
@@ -161,8 +162,12 @@ def _matches_filters(item: dict, *, lm_id: int | None, kind: str | None, status_
     return True
 
 
+# What `copy_for` reads.
+_COPY_FIELDS = ('published_minutes', 'release_due_at', 'release_minutes', 'finalised_at')
+
+
 def _shared_squad_minutes(scope):
-    return Q(shared_at__isnull=False, pk__in=pm_share_ids(scope))
+    return PARTNER_SHARED & Q(pk__in=pm_share_ids(scope))
 
 
 def _note_in_reach(scope):
@@ -179,6 +184,8 @@ def _meeting_minutes(scope):
 
     Partner text, else the text of an old row, as in ``SharedOneOnOneSerializer.get_summary``."""
     return Case(
+        When(Q(release_due_at__isnull=False) & _shared_squad_minutes(scope), then=F('final_partner_summary')),
+        When(release_due_at__isnull=False, then=Value('')),
         When(shared_at__isnull=True, then=Value('')),
         When(Q(meeting_type='team_meeting') & ~_shared_squad_minutes(scope), then=Value('')),
         When(~Q(partner_summary=''), then=F('partner_summary')),
@@ -188,7 +195,7 @@ def _meeting_minutes(scope):
 
 def _open_items(minutes) -> list:
     """Items of a reader's version that were not closed when the minutes were shared."""
-    return [item for item in minutes['action_items'] if item.get('status') != 'closed']
+    return [item for item in minutes['action_items'] if item.get('status') not in ('closed', 'dropped')]
 
 
 def _attach_meeting_facts(rows: list[dict]) -> None:
@@ -197,14 +204,14 @@ def _attach_meeting_facts(rows: list[dict]) -> None:
     A row without ``shared_summary`` is one whose minutes this PM may not read, so it has none."""
     meeting_rows = [row for row in rows if row['kind'] == 'meeting']
     readable = [row['record_id'] for row in meeting_rows if row['shared_summary']]
-    meetings = Meeting.objects.only('id', 'template_version', 'published_minutes').in_bulk(readable)
+    meetings = Meeting.objects.only('id', 'template_version', *_COPY_FIELDS).in_bulk(readable)
     for row in meeting_rows:
         meeting = meetings.get(row['record_id'])
-        view = shared_view(meeting, 'partner') if meeting else None
+        view = shared_view(meeting, 'partner', reasons=True) if meeting else None
         if view is None:
             row['facts'] = None
             continue
-        open_items = _open_items(for_reader(meeting.published_minutes, 'partner'))
+        open_items = _open_items(for_reader(copy_for(meeting, 'partner'), 'partner'))
         row['facts'] = {
             'template_version': meeting.template_version,
             'signals': view['summary'],
@@ -223,6 +230,7 @@ def _meeting_totals(scope, *, lm_filter: int | None = None) -> dict:
         .annotate(
             _pm_readable=Case(When(_pm_minutes='', then=Value(False)), default=Value(True)),
             _pm_published=Case(
+                When(finalised_at__isnull=False, then=Value(True)),
                 When(Q(published_minutes__isnull=False) & ~Q(published_minutes={}), then=Value(True)),
                 default=Value(False)),
         )
@@ -244,8 +252,8 @@ def _meeting_totals(scope, *, lm_filter: int | None = None) -> dict:
         if published and thread not in seen and (leader, kind, None) not in seen:
             seen.add(thread)
             latest.append(pk)
-    for snapshot in Meeting.objects.filter(pk__in=latest).values_list('published_minutes', flat=True):
-        open_items = _open_items(for_reader(snapshot, 'partner'))
+    for meeting in Meeting.objects.filter(pk__in=latest).only('id', *_COPY_FIELDS):
+        open_items = _open_items(for_reader(copy_for(meeting, 'partner'), 'partner'))
         totals['open_actions'] += len(open_items)
         totals['escalations'] += sum(1 for item in open_items if item.get('escalate'))
     return totals
@@ -316,6 +324,7 @@ def _record_lm_value(owner_field, lm_users, getter):
 
 def _record_key_querysets(
     scope, lm_users, *, lm_filter, kind_filter, status_filter, date_from, date_to, search, subtype_filter=None,
+    meetings=True,
 ):
     """Filter and project only the sortable keys needed for a records page."""
     scoped = _scoped_record_querysets(scope, lm_filter=lm_filter)
@@ -327,6 +336,8 @@ def _record_key_querysets(
     for kind, queryset in scoped.items():
         if kind_filter is not None and kind != kind_filter:
             continue
+        if kind == 'meeting' and not meetings:
+            continue
         if date_from:
             queryset = queryset.filter(**{f'{dates[kind]}__gte': date_from})
         if date_to:
@@ -335,7 +346,9 @@ def _record_key_querysets(
         if kind == 'meeting':
             effective_status = Case(
                 When(~Q(_pm_note=''), then=Value('shared')),
-                When(Q(shared_at__isnull=False) & ~Q(shared_summary=''), then=Value('shared')),
+                When(Q(release_due_at__isnull=True, shared_at__isnull=False) & ~Q(shared_summary=''),
+                     then=Value('shared')),
+                When(finalised_at__isnull=False, then=Value('shared')),
                 default=Value('restricted'), output_field=CharField(),
             )
         elif kind == 'absence':
@@ -488,7 +501,7 @@ def _record_from_projection(row, scope):
 def _with_current_text(rows):
     """Replace the stored minutes of template meetings in projected rows (see ``shared_text``)."""
     readable = [row for row in rows if row['_pm_kind'] == 'meeting' and row['_pm_summary']]
-    meetings = Meeting.objects.only('id', 'published_minutes').in_bulk([row['_pm_id'] for row in readable])
+    meetings = Meeting.objects.only('id', *_COPY_FIELDS).in_bulk([row['_pm_id'] for row in readable])
     for row in readable:
         row['_pm_summary'] = shared_text(meetings[row['_pm_id']], row['_pm_summary'], 'partner')
     return rows
@@ -562,7 +575,7 @@ def _serialize_records_for_scope(
         querysets['meeting']
         .select_related('organizer', 'counterparty', 'team')
         .only('id', 'meeting_type', 'organizer_id', 'counterparty_id', 'team_id', 'team__name', 'occurred_on',
-              'published_minutes',
+              *_COPY_FIELDS,
               *_name_fields('organizer'), *_name_fields('counterparty'))
         .annotate(_pm_minutes=_meeting_minutes(scope))
         .distinct()
@@ -817,6 +830,11 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated, IsProjectManager]
     throttle_scope = None  # only the workbook action sets one
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if kwargs.get('kind', 'meeting') == 'meeting':
+            meeting_release.release_due()
+
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=['get'], url_path='overview')
     def overview(self, request):
@@ -828,7 +846,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         summary = {lm_id: {'record_count': 0, 'open_idle_count': 0, 'unaddressed_absence_count': 0,
                            'active_pip_count': 0, 'awaiting_pip_count': 0} for lm_id in scope.line_manager_ids}
         signals = {'pips_awaiting_approval': 0, 'unaddressed_absences': 0, 'idle_this_month': 0}
-        owners = {'meeting': 'organizer_id', 'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
+        owners = {'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
                   'review': 'leader_id', 'pip': 'tl_id', 'promotion': 'nominated_by_id'}
         awaiting = Q(approved_at__isnull=True, status__in=('draft', 'active'))
         for kind, queryset in querysets.items():
@@ -844,6 +862,8 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             elif kind == 'pip':
                 aggregates.update(awaiting=Count('pk', filter=awaiting),
                                   active=Count('pk', filter=Q(status='active', approved_at__isnull=False)))
+            if kind == 'meeting':  # not on the Records tab this count opens
+                continue
             for counts in queryset.order_by().values(owners[kind]).annotate(**aggregates):
                 leader_id = counts[owners[kind]]
                 summary[leader_id]['record_count'] += counts['total']
@@ -918,6 +938,8 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         key_queries = _record_key_querysets(
             scope, lm_users, lm_filter=lm_id, kind_filter=kind, status_filter=status_filter,
             date_from=date_from, date_to=date_to, search=search, subtype_filter=subtype,
+            # The Records tab: meetings have their own page.
+            meetings=request.query_params.get('meetings') != 'false',
         )
         return scope, lm_users, lm_id, search, key_queries
 
@@ -930,6 +952,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             OpenApiParameter('to', OpenApiTypes.DATE, required=False),
             OpenApiParameter('search', OpenApiTypes.STR, required=False),
             OpenApiParameter('subtype', OpenApiTypes.STR, required=False),
+            OpenApiParameter('meetings', OpenApiTypes.BOOL, required=False),
             OpenApiParameter('page', OpenApiTypes.INT, required=False),
             OpenApiParameter('page_size', OpenApiTypes.INT, required=False),
         ],
@@ -1012,11 +1035,16 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             'Decision Owner', 'Note for PM', 'Shared Summary',
         ])
         for row in rows:
-            sheet.append(xlsx_safe_row([
-                row['recorded_date'], KIND_LABELS[row['kind']], '1-on-1' if row['is_one_on_one'] else '',
-                row['line_manager_name'], row['team_name'] or '', row['person_name'], row['title'],
-                row['status_label'], row['decision_owner'] or '', row['pm_note'] or '', row['shared_summary'] or '',
-            ]))
+            summary = row['shared_summary'] or ''
+            # A cell that is too long is cut without a word, so the rest goes on in the next row.
+            for start in range(0, max(len(summary), 1), CELL_LIMIT):
+                sheet.append(xlsx_safe_row([
+                    row['recorded_date'], KIND_LABELS[row['kind']], '1-on-1' if row['is_one_on_one'] else '',
+                    row['line_manager_name'], row['team_name'] or '', row['person_name'],
+                    row['title'] + (', continued' if start else ''), row['status_label'],
+                    row['decision_owner'] or '', '' if start else row['pm_note'] or '',
+                    summary[start:start + CELL_LIMIT],
+                ]))
         sheet.freeze_panes = 'A2'
         sheet.auto_filter.ref = sheet.dimensions
         for column, width in zip('ABCDEFGHIJK', (12, 12, 10, 26, 24, 26, 36, 20, 16, 50, 50)):
@@ -1027,7 +1055,8 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             output.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
-        filename = f'pm-scorecard-records-{business_today().isoformat()}.xlsx'
+        name = 'pm-meetings' if request.query_params.get('type') == 'meeting' else 'pm-scorecard-records'
+        filename = f'{name}-{business_today().isoformat()}.xlsx'
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
 
@@ -1046,6 +1075,6 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
                 if kind_lower == 'meeting':
                     # The text is there only while this PM may read the minutes, so the parts follow it.
                     item['minutes'] = (
-                        shared_view(Meeting.objects.get(pk=target_id), 'partner') if item['shared_summary'] else None)
+                        shared_view(Meeting.objects.get(pk=target_id), 'partner', reasons=True) if item['shared_summary'] else None)
                 return Response(item)
         raise NotFound('Governance record not found.')

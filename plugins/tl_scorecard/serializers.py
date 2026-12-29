@@ -10,6 +10,7 @@ from .meeting_minutes import own_audience, shared_text
 from .names import display_name
 from .scope import scoreable_member_ids
 from . import squad_cadence
+from . import meeting_release
 from .models import (
     Absence,
     EngagementSurveyResponse,
@@ -220,12 +221,12 @@ class MeetingSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'meeting_type', 'organizer', 'organizer_name', 'counterparty', 'counterparty_name',
             'team', 'team_name', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
-            'shared_summary', 'shared_at',
+            'shared_summary', 'shared_at', 'finalised_at',
             'recorded_by', 'recorded_by_name', 'recorded_at', 'attendees',
             'onboarding_discussed', 'pm_note', 'template_version',
         ]
         read_only_fields = [
-            'id', 'organizer', 'recorded_by', 'recorded_at', 'shared_summary', 'shared_at',
+            'id', 'organizer', 'recorded_by', 'recorded_at', 'shared_summary', 'shared_at', 'finalised_at',
             'notes_published_at',  # the 24h KPI clock: stamped by the server only
             'template_version',
         ]
@@ -239,6 +240,12 @@ class MeetingSerializer(serializers.ModelSerializer):
         if occurred_on and occurred_on > business_today() and (
                 instance is None or occurred_on != instance.occurred_on):
             raise serializers.ValidationError({'occurred_on': 'A meeting cannot be dated in the future.'})
+        if occurred_on and (instance is None or occurred_on != instance.occurred_on):
+            from .meeting_live import past_entry_error
+
+            too_old = past_entry_error(occurred_on)
+            if too_old:
+                raise serializers.ValidationError({'occurred_on': too_old})
         meeting_type = attrs.get('meeting_type', instance.meeting_type if instance else None)
         flag = attrs.get('onboarding_discussed', instance.onboarding_discussed if instance else False)
         if flag and meeting_type != 'one_on_one':
@@ -258,8 +265,9 @@ class MeetingSerializer(serializers.ModelSerializer):
         return attrs
 
     def to_representation(self, instance):
-        data = super().to_representation(instance)
         viewer = _viewer(self)
+        meeting_release.as_released(instance, viewer)
+        data = super().to_representation(instance)
         # The organizer's private fields: attending the meeting does not open them.
         # Blanked, not removed, because the CSV download takes its columns from the first row.
         if not (_is_staff(viewer) or (viewer is not None and viewer.id == instance.organizer_id)):

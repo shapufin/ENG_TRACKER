@@ -215,7 +215,11 @@ def leave_request_notification(sender, instance, created, **kwargs):
 
 @receiver(post_delete, sender=LeaveRequest, dispatch_uid='notifications.leave_request_deleted')
 def leave_request_deleted(sender, instance, **kwargs):
+    if getattr(instance, '_skip_notifications', False):
+        return
     team.TeamLeaveDeletedNotification().dispatch({'instance': instance})
+    if instance.status == 'pending':
+        pm.LineManagerLeaveWithdrawnNotification().dispatch({'instance': instance})
 
 
 # ============================================================================

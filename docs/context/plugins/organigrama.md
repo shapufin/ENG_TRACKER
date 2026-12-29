@@ -4,8 +4,9 @@
 
 People-centric, read-only; hierarchy from `italian_tl`/`albanian_tl`, Techs
 provide secondary grouping. Team membership is only a TL-scope source. All
-scoping reuses `get_team_member_ids()` (admin/HR=full, TL=subtree,
-employee=chain + Tech siblings, HBPR=the slice of their assigned Line Managers). Employees without Tech remain under their
+leader scoping reuses `get_team_member_ids()` (staff/HR=full, else TL=subtree,
+else HBPR or paired PM=their Line Managers' teams with the Manager above, else chain + Tech siblings; see
+"Scope by reader"). Employees without Tech remain under their
 Line Manager; only shared active Techs render. Plugin view permission is public. Frontend entry:
 `frontend/src/plugins/organigrama/`; React Flow/Dagre for desktop graphs,
 semantic mobile list <768px.
@@ -116,3 +117,9 @@ and existing groups.
   delegates to it.
 - `list_visible_chart_ids()` = 3 constant queries at 200 charts. Parity
   with `user_can_view_chart()` is test-locked. No rewrite warranted.
+
+## Scope by reader (2026-12-29)
+
+`build_scoped_tree`: staff/HR full tree; Manager/Line Manager subtree; HBPR and paired Project Manager the company tree
+narrowed by `narrowed_visible_user_ids` (also the lazy `subtree/` scope); everyone else their chain. Every Line Manager
+node carries `project_manager`. Chart cards are `NODE_WIDTH` wide, the same figure the dagre layout spaces by.

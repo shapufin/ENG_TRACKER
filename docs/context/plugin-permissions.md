@@ -36,8 +36,7 @@ exactly this order:
 5. an `allowed_groups` match → allow;
 6. otherwise deny.
 
-Denial therefore **beats `is_public`** — that is the whole point: Organigrama,
-Skills and Ticket KPI stay public for ordinary employees while an HBPR-only user
+Denial therefore **beats `is_public`** — that is the whole point: Skills and Ticket KPI stay public for ordinary employees while an HBPR-only user
 is refused. An elevated role listed in `denial_override_roles` restores access,
 so a multi-role HBPR+HR/TL/CR-admin keeps the other role's access. **Never list
 `employee` as a denial override** — it would silently cancel every denial.
