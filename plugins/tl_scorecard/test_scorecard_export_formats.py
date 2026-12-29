@@ -628,7 +628,9 @@ class PipSharedNotesAndPdfEvidenceTests(HbprScorecardBase):
         trend_ws = wb['Trend']
         self.assertEqual(len(trend_ws._charts), 2)
         headers = [cell.value for cell in trend_ws[4]]
-        self.assertIn('Team meetings held', headers)
+        self.assertIn('Squad meetings held', headers)
+        self.assertIn('Manager meetings', headers)
+        self.assertIn('Squad meetings with HBPR', headers)
         self.assertIn('Pro-rata target', headers)
 
     def test_pdf_payload_feeds_the_redesigned_charts(self):

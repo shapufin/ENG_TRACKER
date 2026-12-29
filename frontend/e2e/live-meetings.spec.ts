@@ -220,9 +220,12 @@ for (const scheme of ["light", "dark"] as const) {
       await employee.page.getByRole("tab", { name: "1-on-1 feedback" }).click();
       const minutes = employee.page
         .locator("li:has(time)")
-        .filter({ hasText: `${mark} first point` });
-      await expect(minutes).toContainText(/Workload pulse\s*4\/5 \(5 = too much\)/);
-      await expect(minutes).not.toContainText(/idle|allocation|Flagged for|SECRET/i);
+        .filter({ hasText: `${mark} call the client` });
+      // Tasks only (2026-12-29): no discussion, pulse or load.
+      await expect(minutes).toContainText("Next action points");
+      await expect(minutes).not.toContainText(
+        /first point|pulse|idle|allocation|Flagged for|SECRET/i
+      );
       await minutes.scrollIntoViewIfNeeded();
       await employee.look("employee-minutes");
 
@@ -818,9 +821,9 @@ for (const scheme of ["light", "dark"] as const) {
       await employee.page.goto("/my-records");
       await employee.page.getByRole("tab", { name: "1-on-1 feedback" }).click();
       const mine = employee.page
-        .locator("li")
-        .filter({ hasText: `${mark} point 1 ` })
-        .first();
+        .locator("li:has(time)")
+        .filter({ hasText: `${mark} call the client` });
+      await expect(mine).not.toContainText(`${mark} point 1 `);
       await pdf(
         employee.page,
         () => mine.getByRole("button", { name: "Download PDF" }).click(),
@@ -1238,8 +1241,10 @@ for (const scheme of ["light", "dark"] as const) {
       const employee = await signIn(browser, info, EMPLOYEE);
       await employee.page.goto("/my-records");
       await employee.page.getByRole("tab", { name: "1-on-1 feedback" }).click();
-      const row = employee.page.locator("li:has(time)").filter({ hasText: `${mark} old summary` });
-      await expect(row).toBeVisible();
+      // An old free-text summary cannot be cut to tasks, so the employee gets the date only.
+      const row = employee.page.locator("li:has(time)").filter({ hasText: "06/10/2026" }).first();
+      await expect(row).toContainText("No notes to show for this meeting.");
+      await expect(row).not.toContainText(`${mark} old summary`);
       await expect(row.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
 
       for (const { errors } of [lm, employee]) expect(errors).toEqual([]);
@@ -1317,7 +1322,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("option")).toHaveCount(2);
       // Not the first: one-on-one-plan.spec.ts needs a backlog for them.
       const person = page.getByRole("option").last();
-      const name = (await person.textContent())!.trim();
+      const name = (await person.textContent())!.split(" · ")[0].trim();
       await person.click();
       await shell.getByRole("button", { name: "Start meeting" }).click();
       await page.waitForURL(/\/tl-scorecard\/meetings\/\d+$/);
@@ -1326,6 +1331,13 @@ for (const scheme of ["light", "dark"] as const) {
       await page.getByRole("textbox", { name: /^Workload/ }).fill(`${mark} public`);
       await page.getByRole("textbox", { name: "Key signals" }).fill(`${mark} private`);
       await page.keyboard.press("Tab");
+      // The employee reads tasks only, so this is what reaches them.
+      const task = page.getByRole("textbox", { name: "New task" });
+      await task.fill(`${mark} public task`);
+      await task.press("Enter");
+      await expect(page.getByRole("textbox", { name: /^Task \d+$/ }).last()).toHaveValue(
+        `${mark} public task`
+      );
       await expect(page.getByText(/^Saved/).first()).toBeVisible();
       await look("manager-one-on-one");
       await page.getByRole("button", { name: /^Share (again|with (?!Project|HBPR))/ }).click();

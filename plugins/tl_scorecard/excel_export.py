@@ -171,8 +171,8 @@ def _build_trend_sheet(wb, fmt, trend, include_restricted=True):
     ws.hide_gridlines(2)
     _print_setup(ws, (3, 3))
     headers = [
-        "Month", "1-on-1 compliance", "Team meetings held", "Manager syncs",
-        "Team meetings with HRBP", "Management reviews (YTD)", "Pro-rata target",
+        "Month", "1-on-1 compliance", "Squad meetings held", "Manager meetings",
+        "Squad meetings with HBPR", "Management reviews (YTD)", "Pro-rata target",
         "Promotion ratio",
     ]
     if include_restricted:

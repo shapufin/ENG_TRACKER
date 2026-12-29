@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -19,24 +20,45 @@ const EMPTY_STATES = {
   no_one_below: "No one below this grade",
 } as const;
 
-function Target({ target }: { target: TeamReadinessTarget }) {
+// One row per grade, so L1 to L3 compare at a glance. The standard is named once when none exists.
+function Grade({
+  target,
+  quiet,
+}: {
+  target: TeamReadinessTarget;
+  /** No grade has a standard: the panel already says so. */
+  quiet: boolean;
+}) {
   return (
-    <li className="border-border space-y-1 border-t py-3">
-      <h4 className="text-sm font-semibold">{target.name}</h4>
-      {target.state !== "ok" ? (
-        <p className="text-muted-foreground text-sm">{EMPTY_STATES[target.state]}</p>
-      ) : (
-        <>
-          <p className="font-mono text-lg font-bold tabular-nums">
+    <li className="border-border grid gap-x-4 gap-y-1 border-t py-3 sm:grid-cols-[8rem_1fr]">
+      <div>
+        <h3 className="text-sm font-semibold break-words">{target.name}</h3>
+        <p className="text-muted-foreground text-xs tabular-nums">
+          {target.held_count} at this grade
+        </p>
+      </div>
+      {target.state === "ok" ? (
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-sm font-semibold tabular-nums">
             {target.bench_ready_count} of {target.bench_denominator} ready ({target.bench_pct}%)
           </p>
+          <Progress
+            value={target.bench_pct ?? 0}
+            className="h-1.5"
+            indicatorClassName="bg-primary"
+            aria-label={`${target.name} bench ready`}
+          />
           <p className="text-muted-foreground text-xs">
             Verified {target.verified_cell_count} of {target.eligible_cell_count} required ratings ·
             Rated {target.rated_cell_count} of {target.eligible_cell_count} · Stale confirmations{" "}
             {target.verification_stale_count} · Stale ratings {target.rating_stale_count} · Unknown
             rating age {target.rating_unknown_age_count}
           </p>
-        </>
+        </div>
+      ) : (
+        !quiet && (
+          <p className="text-muted-foreground self-center text-sm">{EMPTY_STATES[target.state]}</p>
+        )
       )}
     </li>
   );
@@ -57,21 +79,15 @@ export function TeamReadinessPanel({ scope = "matrix" }: { scope?: TeamReadiness
   const failed = fields.isError ? fields : team.isError ? team : null;
   const status = (failed?.error as { response?: { status?: number } } | null)?.response?.status;
   if (status === 403) return null;
+  const noStandard =
+    !!team.data?.levels.length && team.data.levels.every((level) => level.state === "no_standard");
 
   return (
     <GlassCard className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">Bench readiness</h2>
-          <p className="text-muted-foreground text-xs">
-            {COHORTS[scope]} Bench counts people below each grade, and needs critical skills
-            confirmed within 180 days.
-          </p>
-          {scope === "scorecard" && team.data && (
-            <p className="text-muted-foreground text-xs">
-              Live as of {formatDateDDMMYYYY(team.data.as_of_date)}
-            </p>
-          )}
+          <p className="text-muted-foreground text-sm">Who is ready for the next grade</p>
         </div>
         {!!fields.data?.length && (
           <Select value={String(fieldId)} onValueChange={(value) => setChosen(Number(value))}>
@@ -105,22 +121,45 @@ export function TeamReadinessPanel({ scope = "matrix" }: { scope?: TeamReadiness
       )}
       {!failed && team.data && (
         <>
-          <ul aria-label="Grade distribution" className="flex flex-wrap gap-x-4 text-sm">
-            {team.data.grade_distribution.map((grade) => (
-              <li key={grade.id}>
-                {grade.name}
-                {grade.is_active ? "" : " (inactive)"}: {grade.held_count}
-              </li>
+          {noStandard && (
+            <div className="bg-surface-sunken rounded-lg border p-3">
+              <p className="text-sm font-semibold">
+                No standard published for {team.data.field.name}
+              </p>
+              <p className="text-muted-foreground text-sm">
+                Readiness appears once a grade has its critical skills published.
+              </p>
+            </div>
+          )}
+          <ul aria-label="Grades">
+            {team.data.levels.map((target) => (
+              <Grade key={target.level_id} target={target} quiet={noStandard} />
             ))}
+          </ul>
+          <ul
+            aria-label="Not counted in a grade above"
+            className="text-muted-foreground border-border flex flex-wrap gap-x-4 border-t pt-3 text-xs"
+          >
+            {team.data.grade_distribution
+              .filter((grade) => !grade.is_active)
+              .map((grade) => (
+                <li key={grade.id}>
+                  {grade.name} (inactive): {grade.held_count}
+                </li>
+              ))}
             <li>Unassigned grade: {team.data.unassigned_grade_count}</li>
             <li>Without this Field: {team.data.not_assigned_count}</li>
           </ul>
-          <ul>
-            {team.data.levels.map((target) => (
-              <Target key={target.level_id} target={target} />
-            ))}
-          </ul>
         </>
+      )}
+      <p className="text-muted-foreground text-xs">
+        {COHORTS[scope]} Bench counts people below each grade, and needs critical skills confirmed
+        within 180 days.
+      </p>
+      {scope === "scorecard" && team.data && (
+        <p className="text-muted-foreground text-xs">
+          Live as of {formatDateDDMMYYYY(team.data.as_of_date)}
+        </p>
       )}
     </GlassCard>
   );

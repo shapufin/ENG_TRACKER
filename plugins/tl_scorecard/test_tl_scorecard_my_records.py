@@ -89,7 +89,7 @@ class MyRecordsTests(TestCase):
         data = self._get(self.emp).data
         self.assertEqual(len(data['one_on_ones']), 1)
         row = data['one_on_ones'][0]
-        self.assertEqual(row['summary'], 'Agreed to pair on reviews')
+        self.assertEqual(row['summary'], '')  # old free text cannot be cut to tasks
         self.assertEqual(set(row), {'id', 'occurred_on', 'with_name', 'summary', 'minutes'})
         self.assertEqual(row['with_name'], 'Tina Lead')
 

@@ -39,7 +39,7 @@ export const ScorecardGuideDialog: React.FC<ScorecardGuideDialogProps> = ({
 
   const managerSyncsText =
     tlSyncFullYear != null
-      ? `${tlSyncPerYear} a year (every two weeks) or ${tlSyncFullYear} (weekly): either is on track. The year-to-date pace is checked against ${tlSyncPerYear}.`
+      ? `${tlSyncPerYear} a year (every two weeks) is judged. ${tlSyncFullYear} (weekly) is for reference. The year-to-date pace is checked against ${tlSyncPerYear}.`
       : `${tlSyncPerYear} a year. The year-to-date pace is checked against ${tlSyncPerYear}.`;
 
   return (
@@ -96,7 +96,7 @@ export const ScorecardGuideDialog: React.FC<ScorecardGuideDialogProps> = ({
           </section>
 
           <section className="space-y-2">
-            <Heading>Manager syncs</Heading>
+            <Heading>Manager meetings</Heading>
             <p className="text-muted-foreground">{managerSyncsText}</p>
           </section>
 

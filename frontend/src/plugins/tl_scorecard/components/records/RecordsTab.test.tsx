@@ -427,7 +427,7 @@ describe("RecordsTab panels", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search records or members" }), {
       target: { value: "jane" },
     });
-    expect(await screen.findByText("Jane")).toBeInTheDocument();
+    expect(await screen.findByText("Jane", { ignore: "[role=option]" })).toBeInTheDocument();
   });
 
   it("shows a no-access message, not an empty list, on 403", async () => {
@@ -725,8 +725,8 @@ describe("RecordsTab scope", () => {
       { ...MEETING, id: 2, organizer: 10, counterparty_name: "Someone Else" },
     ]);
     renderTab();
-    expect(await screen.findByText("Jane")).toBeInTheDocument();
-    expect(screen.getByText("Someone Else")).toBeInTheDocument();
+    expect(await screen.findByText("Jane", { ignore: "[role=option]" })).toBeInTheDocument();
+    expect(screen.getByText("Someone Else", { ignore: "[role=option]" })).toBeInTheDocument();
   });
 });
 
@@ -753,5 +753,51 @@ describe("RecordsTab filtered to one member", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove member filter: Jane" }));
     expect((await screen.findAllByText(/Docs/)).length).toBeGreaterThan(0);
     expect(screen.getByTestId("where")).not.toHaveTextContent("member=");
+  });
+});
+
+describe("RecordsTab meeting filters", () => {
+  const rows = [
+    MEETING,
+    {
+      ...MEETING,
+      id: 2,
+      meeting_type: "team_meeting",
+      counterparty: null,
+      counterparty_name: null,
+    },
+    { ...MEETING, id: 3, counterparty: 21, counterparty_name: "Arben", shared_at: "2026-09-03" },
+  ];
+
+  beforeEach(() => svc.listMeetings.mockResolvedValue(rows));
+
+  const shown = () => screen.findByText(/^Showing \d+ of \d+ records$/);
+
+  it("narrows by meeting type and keeps it in the URL", async () => {
+    renderTab("?tab=records");
+    fireEvent.click(await screen.findByRole("option", { name: "Squad meeting" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("type=team_meeting"));
+    expect(await shown()).toHaveTextContent("Showing 1 of 1 records");
+  });
+
+  it("narrows by person", async () => {
+    renderTab("?tab=records");
+    fireEvent.click(await screen.findByRole("option", { name: "Arben" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("member=21"));
+    expect(await shown()).toHaveTextContent("Showing 1 of 1 records");
+  });
+
+  it("names the meeting states by what they are", async () => {
+    renderTab("?tab=records");
+    fireEvent.click(await screen.findByRole("button", { name: "Not shared (2)" }));
+    expect(await shown()).toHaveTextContent("Showing 2 of 2 records");
+    fireEvent.click(screen.getByRole("button", { name: "Shared" }));
+    expect(await shown()).toHaveTextContent("Showing 1 of 1 records");
+  });
+
+  it("drops the meeting type when another category is opened", async () => {
+    renderTab("?tab=records&type=team_meeting");
+    fireEvent.click(await screen.findByRole("option", { name: "Idle flags" }));
+    await waitFor(() => expect(screen.getByTestId("where")).not.toHaveTextContent("type="));
   });
 });

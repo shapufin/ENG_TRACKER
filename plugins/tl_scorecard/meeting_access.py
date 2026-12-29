@@ -21,7 +21,7 @@ from apps.users.services.pm_scope import current_pm_id, current_pm_since, get_pm
 from core.mixins.permissions import is_hbpr_only, is_hr_only
 from core.utils.timezone_local import business_tz
 
-from .meeting_minutes import own_audience
+from .meeting_minutes import member_audience, own_audience
 from .meeting_types import EMPLOYEE, MEETING_TYPES, SQUAD, definition_of
 from .models import Meeting, MeetingAttendee, MeetingShare
 
@@ -178,5 +178,5 @@ def minutes_audience(user, meeting):
     if not (is_hr_only(user) or is_hbpr_only(user)) and (
             own_one_on_ones(user).filter(pk=meeting.pk).exists()
             or own_squad_meetings(user).filter(pk=meeting.pk).exists()):
-        return own_audience(meeting)
+        return member_audience(meeting)
     return 'partner' if can_read_shared_meeting(user, meeting) else None

@@ -84,11 +84,19 @@ describe("TeamGovernanceSection (Manager syncs footer & pace)", () => {
     );
   });
 
-  it("renders the dual target footer when tl_sync_full_year is present", () => {
+  it("renders the judged-target caption when tl_sync_full_year is present", () => {
     renderSection(BASE_SCORECARD);
     expect(
-      screen.getByText("Target 26 (biweekly) or 45 (weekly) — either counts")
+      screen.getByText("Judged against 26 (biweekly). 45 is the weekly figure, for reference.")
     ).toBeInTheDocument();
+  });
+
+  it("names the band, the card and the period of the month count", () => {
+    renderSection(BASE_SCORECARD);
+    expect(screen.getByText("Meetings and reviews")).toBeInTheDocument();
+    expect(screen.getByText("Manager meetings")).toBeInTheDocument();
+    expect(screen.getAllByText("this month")).toHaveLength(2);
+    expect(screen.getByText("Squad meetings with HBPR")).toBeInTheDocument();
   });
 
   it("renders the fallback annual target footer when tl_sync_full_year is absent (e.g. frozen months)", () => {
@@ -108,7 +116,7 @@ describe("TeamGovernanceSection (Manager syncs footer & pace)", () => {
 
   it("renders YTD pace trend line computed from tl_sync_per_year when on pace", () => {
     renderSection(BASE_SCORECARD);
-    expect(screen.getByText("7 of 26 YTD · on pace")).toBeInTheDocument();
+    expect(screen.getByText("7 this year · target 26 · on pace")).toBeInTheDocument();
   });
 
   it("renders YTD pace trend line showing needed count when behind pace", () => {
@@ -118,7 +126,7 @@ describe("TeamGovernanceSection (Manager syncs footer & pace)", () => {
       tl_sync_expected_ytd: 7,
     };
     renderSection(scorecard);
-    expect(screen.getByText("5 of 26 YTD · 7 needed by now")).toBeInTheDocument();
+    expect(screen.getByText("5 this year · target 26 · 7 needed by now")).toBeInTheDocument();
   });
 });
 

@@ -327,14 +327,22 @@ export const HbprRecordExplorer: React.FC<HbprRecordExplorerProps> = ({
               value={filters.status === "" ? ALL : filters.status}
               onValueChange={(v) => onFilterChange("status", v === ALL ? "" : v)}
             >
-              <SelectTrigger controlSize="sm" aria-label="Status" className="w-full sm:w-auto">
+              <SelectTrigger
+                controlSize="sm"
+                aria-label={isMeetings ? "Meeting type" : "Status"}
+                className="w-full sm:w-auto"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All statuses</SelectItem>
+                <SelectItem value={ALL}>
+                  {isMeetings ? "All meeting types" : "All statuses"}
+                </SelectItem>
                 {statuses.map((status) => (
                   <SelectItem key={status} value={status}>
-                    {status.replace(/_/g, " ")}
+                    {isMeetings
+                      ? hbprRecordState("meetings", status).label
+                      : status.replace(/_/g, " ")}
                   </SelectItem>
                 ))}
               </SelectContent>

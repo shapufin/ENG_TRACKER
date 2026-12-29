@@ -59,9 +59,9 @@ import { tlScorecardService } from "../services/tlScorecardService";
 const REVIEW_TARGET_YEAR = 12;
 
 const meetingCadenceConfig: ChartConfig = {
-  team_meetings_held: { label: "Team meetings held", color: "hsl(var(--chart-1))" },
-  team_meetings_with_hrbp: { label: "With HRBP", color: "hsl(var(--chart-2))" },
-  tl_sync_count: { label: "Manager syncs", color: "hsl(var(--chart-5))" },
+  team_meetings_held: { label: "Squad meetings held", color: "hsl(var(--chart-1))" },
+  team_meetings_with_hrbp: { label: "With HBPR", color: "hsl(var(--chart-2))" },
+  tl_sync_count: { label: "Manager meetings", color: "hsl(var(--chart-5))" },
 };
 
 const oneOnOneConfig: ChartConfig = {
@@ -250,11 +250,11 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
               />
             )}
             <MetricTile
-              label="Team meetings held"
+              label="Squad meetings held"
               value={latest.meetings.team_meetings_held}
               tone="accent"
               icon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
-              subtext={`${latest.meetings.team_meetings_with_hrbp} with HRBP`}
+              subtext={`${latest.meetings.team_meetings_with_hrbp} with HBPR`}
             />
             <MetricTile
               label="Reviews delivered YTD"
@@ -287,7 +287,7 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
       <ChartSection
         id="viz-meeting-cadence"
         title="Meeting cadence"
-        description="Team meetings held, of which with HRBP, and Manager syncs, per month"
+        description="Squad meetings held, of which with HBPR, and Manager meetings, per month"
       >
         <ChartContainer config={meetingCadenceConfig} className={CHART_CLASS}>
           <BarChart data={cadenceData} margin={CHART_MARGIN}>

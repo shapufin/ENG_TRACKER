@@ -83,7 +83,9 @@ class StructuredMinutesTests(MinutesDoorsBase):
 
     def test_the_version_of_each_reader_of_a_one_on_one(self):
         meeting = self._held()
-        for summary, minutes in (self._mine(self.employee, meeting), self._author(meeting)):
+        self.assertEqual(self._mine(self.employee, meeting)[1]['action_items'], [
+            {'text': 'Order laptop', 'owner': 'mv_lm', 'due_date': '2026-12-20', 'status': 'Open'}])
+        for summary, minutes in (self._author(meeting),):
             self.assertEqual(summary, meeting.shared_summary)
             self.assertEqual(self._partner(minutes), (False, None))
             self.assertNotIn('escalate', minutes['action_items'][0])
@@ -112,19 +114,19 @@ class StructuredMinutesTests(MinutesDoorsBase):
     def test_the_words_are_ready_to_show(self):
         minutes = self._mine(self.employee, self._held('team_meeting'))[1]
         self.assertEqual(minutes['attendance'], [
-            {'name': 'mv_employee', 'role': None, 'status': 'Absent (Shift or standby)'},
+            {'name': 'mv_employee', 'role': None, 'status': 'Absent'},
             {'name': 'mv_hbpr', 'role': 'HBPR', 'status': None},
             {'name': 'mv_pm', 'role': 'Project Manager', 'status': None}])
         self.assertEqual(minutes['action_items'], [
             {'text': 'Order laptop', 'owner': 'mv_lm', 'due_date': '2026-12-20', 'status': 'Open'}])
         self.assertEqual((minutes['meeting_type'], minutes['date']), ('team_meeting', '2026-12-08'))
         self.assertIsNone(minutes['header']['team'])
-        one_on_one = self._mine(self.employee, self._held())[1]
+        one_on_one = self._author(self._held())[1]
         self.assertEqual(one_on_one['summary'], [{'label': 'Workload pulse', 'value': '5/5 (5 = too much)'}])
 
     def test_the_text_and_the_view_say_the_same(self):
         for kind in ('one_on_one', 'team_meeting'):
-            summary, minutes = self._mine(self.employee, self._held(kind))
+            summary, minutes = self._author(self._held(kind))
             words = [f"{fact['label']}: {fact['value']}" for fact in minutes['summary']]
             words += [part for row in minutes['sections'] for part in (row['heading'], *row['bullets'])]
             words += [person['name'] for person in minutes['attendance']]
@@ -136,14 +138,14 @@ class StructuredMinutesTests(MinutesDoorsBase):
     def test_never_the_live_text(self):
         meeting = self._held()
         self._patch({'revision': 1, 'sections': {'workload': ['Unshared edit']}}, url=f'{self.LIVE}{meeting.pk}/')
-        for _summary, minutes in (self._mine(self.employee, meeting), self._author(meeting)):
+        for _summary, minutes in (self._author(meeting),):
             self.assertIn('Too many calls', str(minutes))
             self.assertNotIn('Unshared edit', str(minutes))
 
     def test_old_rows_and_unshared_meetings_have_none(self):
         old = self._meeting()
         summary, minutes = self._mine(self.employee, old)
-        self.assertEqual((summary, minutes), (old.shared_summary, None))
+        self.assertEqual((summary, minutes), ('', None))  # free text cannot be cut to tasks
         self._share_with(old, 'project_manager')
         self.assertEqual(self._pm_detail(old), (old.shared_summary, None))
         unshared = self._on(3)

@@ -61,7 +61,7 @@ const pctTone = (pct: number | null | undefined, target = 100): Tone => {
 
 /**
  * Bands 2–4 of the TL Scorecard Overview:
- * - Band 2: Cadence & Team Syncs
+ * - Band 2: Meetings and reviews
  * - Band 3: Risk & Flagging Radar
  * - Band 4: Action Queues (Escalations, PIPs, EPR Cycles)
  */
@@ -118,8 +118,8 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
       {/* BAND 2: CADENCE & TEAM SYNCS */}
       <SectionBand
         divider
-        title="Cadence & Team Syncs"
-        description="Onboarding touchpoints, manager syncs, HRBP meetings, and monthly reviews to Ops/GM"
+        title="Meetings and reviews"
+        description="Onboarding 1-on-1s, Manager meetings, squad meetings and monthly reviews to Ops/GM"
         actions={
           <>
             <Button variant="outline" size="control-xs" onClick={onLogMeeting}>
@@ -159,31 +159,35 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
           />
 
           <MetricTile
-            label="Manager syncs"
+            label="Manager meetings"
             value={notStarted ? "—" : meetings.tl_sync_count}
+            badge={notStarted ? undefined : "this month"}
             tone="info"
             icon={<PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />}
             subtext={
               notStarted
                 ? NOT_STARTED
                 : syncYtd != null && syncExpected != null && syncTarget != null
-                  ? `${syncYtd} of ${syncTarget} YTD · ${
+                  ? `${syncYtd} this year · target ${syncTarget} · ${
                       syncYtd >= syncExpected ? "on pace" : `${syncExpected} needed by now`
                     }`
-                  : "This month"
+                  : syncYtd != null
+                    ? `${syncYtd} this year`
+                    : undefined
             }
             caption={
               syncTarget != null
                 ? syncFullTarget != null
-                  ? `Target ${syncTarget} (biweekly) or ${syncFullTarget} (weekly) — either counts`
+                  ? `Judged against ${syncTarget} (biweekly). ${syncFullTarget} is the weekly figure, for reference.`
                   : `Annual target ${syncTarget} · about ${Math.round(syncTarget / 12)} a month`
                 : undefined
             }
           />
 
           <MetricTile
-            label="Team meetings with HRBP"
+            label="Squad meetings with HBPR"
             value={`${meetings.team_meetings_with_hrbp}/${meetings.team_meetings_held}`}
+            badge="this month"
             tone="accent"
             icon={<UsersRound className="h-3.5 w-3.5" aria-hidden="true" />}
             subtext={`Minutes within 24 working-day hours: ${meetings.team_meeting_notes_within_24h}`}

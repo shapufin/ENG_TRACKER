@@ -95,6 +95,10 @@ export interface KindConfig<T extends RecordRow> {
   /** Small type chip ("1-on-1", "Absence", the review period, ...). */
   typeChip: (r: T) => string;
   state: (r: T) => RecordState;
+  /** A second filter beside the state, for a category that holds several types. */
+  types?: { label: string; options: { value: string; label: string }[]; of: (r: T) => string };
+  /** The state chips in the category's own words. */
+  stateLabels?: { attention: string; done: string };
   actions: (r: T, viewer: Viewer) => RecordActionId[];
 }
 
@@ -162,6 +166,16 @@ export const RECORD_CONFIGS: KindConfig<RecordRow>[] = [
     fetch: () => tlScorecardService.listMeetings(),
     ownerId: (r) => r.organizer,
     memberId: (r) => r.counterparty,
+    types: {
+      label: "Meeting type",
+      options: [
+        { value: "one_on_one", label: "1-on-1" },
+        { value: "team_meeting", label: "Squad meeting" },
+        { value: "tl_sync", label: "Manager meeting" },
+      ],
+      of: (r) => r.meeting_type,
+    },
+    stateLabels: { attention: "Not shared", done: "Shared" },
     date: (r) => r.occurred_on,
     title: (r) => `${MEETING_LABELS[r.meeting_type]} on ${r.occurred_on}`,
     person: (r) => r.counterparty_name ?? r.team_name ?? "Whole team",

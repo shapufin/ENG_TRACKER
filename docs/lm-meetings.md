@@ -16,7 +16,7 @@ Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/pl
 
 | Meeting (code) | Held by | With | Who else attends | Who reads the minutes, and when |
 | - | - | - | - | - |
-| 1-on-1 (`one_on_one`) | LM; Manager with direct reports | One active direct report | Nobody | The employee, on "Share". PM only while the LM shares that one by hand; the HBPR never |
+| 1-on-1 (`one_on_one`) | LM; Manager with direct reports | One active direct report | Nobody | The employee (tasks only), on "Share". PM only while the LM shares that one by hand; the HBPR never |
 | Squad (`team_meeting`) | LM; Manager with direct reports | All their direct reports, whatever team | The paired PM and HBPR, listed at the start with attendance not recorded | Listed members who still report to the leader, the LM's HBPR and the PM paired at that moment, on the one "Share" (ruling 2026-12-28) |
 | Manager meeting (`tl_sync`) | LM, old simple form (a Manager can log one with another Manager) | An active Manager | Nobody | That Manager, the LM's HBPR and PM, on "Share"; no hand share |
 | Squad Meeting (earlier entry), old HBPR cadence rows | The assigned LM recorded it | Their HBPR | Nobody | That HBPR and staff, once recorded. **Not a `Meeting`:** `HbprGovernanceEvidence`, `docs/hbpr-and-scorecard.md` |
@@ -78,6 +78,13 @@ Final unless the owner changes them. A change needs a new dated line here and th
   paired ends an earlier PM grant: it was not given for the new text. While the PM can read them, the author has a
   quiet "Stop sharing with <name>" (`stop-sharing/`, confirmed first); after it only an explicit Share again opens them. A 1-on-1 still reaches the PM only by hand, and the note for the PM is still sent apart. Staff can read
   that note, so the screen never says only the PM does. Tests: `TS/test_squad_share.py`.
+
+- **The employee reads tasks only (2026-12-29):** on My Records, the PDF and the Word file, a 1-on-1 gives the employee
+  the done tasks and the next action points, with the date and the leader's name. No sections, pulses, load or
+  attendance. The author's copy and the Project Manager's version do not change. An old free-text summary cannot be cut
+  to tasks, so the employee sees no text for it. Tests: `TS/test_employee_minutes.py`.
+- **Absence reasons (2026-12-29):** squad colleagues read present or absent, not why. This replaces the general reasons
+  of 2026-12-24 for them only; the author and the HBPR still read them.
 
 ## When people or pairings change
 
@@ -258,8 +265,9 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
 
 | Reader | Page | Version |
 | - | - | - |
-| Employee; squad member listed in the meeting and still the leader's report | My Records | Own |
-| Author | `live-meetings/{id}/minutes/` (copy), PDF | Own, never the partner version |
+| Employee of a 1-on-1 | My Records, PDF, Word | Tasks only |
+| Squad member listed in the meeting and still the leader's report | My Records, PDF, Word | Own, without absence reasons |
+| Author | `live-meetings/{id}/minutes/` (copy), PDF, Word | Everything but the partner fields |
 | PM, while the share is active and they are paired, shared since the pairing began | PM record detail | Partner |
 | PM, the same rows | PM Meetings page (`/pm/meetings`): list signals, open and escalated actions, totals | Partner |
 

@@ -33,6 +33,39 @@ const pdf = () => screen.getByRole("button", { name: /PDF/ });
 describe("MeetingMinutes", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("shows an employee only done tasks and next action points", () => {
+    show(
+      sharedMinutes({
+        tasks_only: true,
+        summary: [],
+        attendance: [],
+        sections: [],
+        action_items: [
+          { text: "Renew certificate", owner: "Ana", due_date: null, status: "Closed" },
+          { text: "Order laptop", owner: "Ana", due_date: null, status: "Open" },
+        ],
+      })
+    );
+    const done = screen.getByRole("list", { name: "Done" });
+    const next = screen.getByRole("list", { name: "Next action points" });
+    expect(within(done).getByText("Renew certificate")).toBeInTheDocument();
+    expect(within(next).getByText("Order laptop")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Tasks" })).not.toBeInTheDocument();
+    expect(pdf()).toBeInTheDocument();
+  });
+
+  it("says when an employee has no tasks, and when an old meeting has no text", () => {
+    show(sharedMinutes({ tasks_only: true, summary: [], sections: [], action_items: [] }));
+    expect(screen.getByText("No tasks were recorded.")).toBeInTheDocument();
+    cleanup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MeetingMinutes meetingId={7} minutes={null} text="" />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText("No notes to show for this meeting.")).toBeInTheDocument();
+  });
+
   it("shows the parts of the minutes", () => {
     show(
       sharedMinutes({

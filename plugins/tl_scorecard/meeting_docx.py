@@ -11,6 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from core.utils.timezone_local import business_tz
 
+from .meeting_minutes import split_tasks
 from .meeting_template import texts_of
 from .models import TeamMeetingDetail
 
@@ -195,6 +196,24 @@ def _squad(meeting, minutes, texts) -> list:
     ]
 
 
+def _tasks(meeting, minutes) -> list:
+    """The employee's copy of a 1-on-1: what was done and what comes next."""
+    parts = [
+        _paragraph('1-on-1', 'Title'),
+        _paragraph(' · '.join(
+            f'{label}: {minutes["header"][key]}'
+            for label, key in (('Manager', 'manager'), ('Line Manager', 'line_manager'))
+            if minutes['header'].get(key))),
+        _paragraph(_day(minutes['date'])),
+    ]
+    for heading, items in zip(('Done', 'Next action points'), split_tasks(minutes['action_items'])):
+        parts.append(_paragraph(heading, 'Heading2'))
+        parts.append(_table(
+            (4560, 2000, 1500, 1300), ['Action Item', 'Owner', 'Due Date', 'Status'],
+            _action_rows(items, escalation=False)) if items else _paragraph('None.'))
+    return parts
+
+
 def _private(confidential) -> list:
     risk = confidential and confidential.attrition_risk and confidential.get_attrition_risk_display()
     escalation = 'No'
@@ -241,8 +260,11 @@ def _styles(meeting_type) -> str:
 
 def build_docx(meeting, minutes, *, private=False, confidential=None) -> bytes:
     """``minutes`` is the reader's ``shared_view``. ``private`` adds Block 2 of a 1-on-1."""
-    layout = {'one_on_one': _one_on_one, 'team_meeting': _squad}[minutes['meeting_type']]
-    parts = layout(meeting, minutes, texts_of(meeting)['sections'])
+    if minutes.get('tasks_only'):
+        parts = _tasks(meeting, minutes)
+    else:
+        layout = {'one_on_one': _one_on_one, 'team_meeting': _squad}[minutes['meeting_type']]
+        parts = layout(meeting, minutes, texts_of(meeting)['sections'])
     if private:
         parts += _private(confidential)
     files = {

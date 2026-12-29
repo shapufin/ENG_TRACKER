@@ -1,4 +1,4 @@
-import { headerRows } from "@/components/meetings/minutesFacts";
+import { headerRows, taskGroups } from "@/components/meetings/minutesFacts";
 import { PrintCover } from "@/export/components/PrintCover";
 import { PrintTable } from "@/export/components/PrintTable";
 import type { PrintBodyProps } from "@/export/printBodies";
@@ -73,11 +73,12 @@ export default function MeetingMinutesPrint({ payload }: PrintBodyProps) {
           </ul>
         </section>
       ))}
-      {action_items.length > 0 && (
-        <section className="print-minutes-part">
-          <h2>Action items</h2>
+      {minutes.tasks_only && action_items.length === 0 && <p>No tasks were recorded.</p>}
+      {taskGroups(minutes).map(({ title, items }) => (
+        <section key={title} className="print-minutes-part">
+          <h2>{title === "Tasks" ? "Action items" : title}</h2>
           <PrintTable
-            rows={action_items.map((item, index) => ({ ...item, index }))}
+            rows={items.map((item, index) => ({ ...item, index }))}
             rowKey={(item) => item.index}
             columns={[
               { id: "action", label: "Action", width: "44%", cell: (item) => item.text },
@@ -100,7 +101,7 @@ export default function MeetingMinutesPrint({ payload }: PrintBodyProps) {
             ]}
           />
         </section>
-      )}
+      ))}
     </>
   );
 }

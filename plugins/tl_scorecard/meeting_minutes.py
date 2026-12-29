@@ -13,7 +13,12 @@ from .meeting_types import EMPLOYEE, SQUAD, definition_of
 from .models import FREQUENCY_CHOICES, MeetingActionItem, MeetingAttendee
 from .names import display_name
 
-AUDIENCES = (EMPLOYEE, SQUAD, 'partner')
+# The employee of a 1-on-1 reads only its tasks (owner ruling 2026-12-29). `EMPLOYEE` stays the
+# author's copy of it.
+TASKS = 'tasks'
+# Squad colleagues learn that someone was away, never why; the author and the HBPR still do.
+MEMBERS = 'members'
+AUDIENCES = (EMPLOYEE, SQUAD, 'partner', TASKS, MEMBERS)
 # A whitelist: something added to the stored copy later reaches a reader only by a decision here.
 _READER_KEYS = (
     'version', 'meeting_type', 'date', 'frequency', 'header', 'detail', 'attendance', 'sections', 'action_items',
@@ -82,9 +87,20 @@ def for_reader(minutes, audience) -> dict:
     the typed fields that are not ``public`` in ``meeting_types.py``, such as the allocation."""
     if audience not in AUDIENCES:
         raise ValueError(f'Unknown audience: {audience!r}')
+    if audience == TASKS:
+        return {
+            'tasks_only': True, 'meeting_type': minutes['meeting_type'], 'date': minutes['date'], 'frequency': '',
+            'header': {key: value for key, value in minutes.get('header', {}).items() if key == 'employee'},
+            'detail': {}, 'attendance': [], 'sections': [],
+            'action_items': [
+                {key: item[key] for key in _ITEM_KEYS if key in item} for item in minutes.get('action_items', [])],
+        }
     item_keys = (*_ITEM_KEYS, 'escalate') if audience == 'partner' else _ITEM_KEYS
     version = {key: minutes[key] for key in _READER_KEYS if key in minutes}
     version['attendance'] = _attendance(minutes)
+    if audience == MEMBERS:
+        for row in version['attendance']:
+            row.pop('absence_reason', None)
     version['action_items'] = [
         {key: item[key] for key in item_keys if key in item} for item in minutes.get('action_items', [])]
     readable = {
@@ -112,7 +128,7 @@ def _presence(row):
         return None
     if row['attended']:
         return 'present'
-    reason = dict(MeetingAttendee.ABSENCE_REASON_CHOICES).get(row['absence_reason'])
+    reason = dict(MeetingAttendee.ABSENCE_REASON_CHOICES).get(row.get('absence_reason'))
     return 'absent' + (f' ({reason})' if reason else '')
 
 
@@ -140,6 +156,10 @@ def _item_line(item) -> str:
 def as_text(minutes) -> str:
     """Headings and lines. My Records, the PM, the HBPR and the year archive read only this text, so
     it also holds the pulse and load. Give it a ``for_reader`` version: it prints what it gets."""
+    if minutes.get('tasks_only'):
+        return _blocks_text([
+            (heading, [_item_line(item) for item in items])
+            for heading, items in zip(('Done', 'Next action points'), split_tasks(minutes['action_items']))])
     blocks = [
         ('Summary', [f'{label}: {value}' for label, value in _facts(minutes)]),
         ('Attendance', [_attendance_line(row) for row in minutes['attendance']]),
@@ -147,6 +167,16 @@ def as_text(minutes) -> str:
     blocks += [
         (section['heading'], [f'- {bullet}' for bullet in section['bullets']]) for section in minutes['sections']]
     blocks.append(('Action items', [_item_line(item) for item in minutes['action_items']]))
+    return _blocks_text(blocks)
+
+
+def split_tasks(items) -> tuple:
+    """(done, still to do), for the stored status codes and for their words."""
+    done = ('closed', 'Closed')
+    return ([i for i in items if i['status'] in done], [i for i in items if i['status'] not in done])
+
+
+def _blocks_text(blocks) -> str:
     return '\n\n'.join('\n'.join([heading, *lines]) for heading, lines in blocks if lines)
 
 
@@ -165,7 +195,15 @@ def _frequency(minutes):
     # A copy shared before this was kept does not know it; the meeting's live value may have changed since.
     if 'frequency' not in minutes:
         return 'Not recorded'
-    return dict(FREQUENCY_CHOICES).get(minutes['frequency'])
+    return dict(FREQUENCY_CHOICES).get(minutes['frequency'], '')
+
+
+def _holder(meeting) -> dict:
+    """The leader who held it and nobody else, under the title the stored header gave them."""
+    name = display_name(meeting.organizer)
+    stored = (meeting.published_minutes or {}).get('header', {})
+    held_as_manager = stored.get('manager') == name and stored.get('line_manager') != name
+    return {'manager' if held_as_manager else 'line_manager': name}
 
 
 def shared_view(meeting, audience):
@@ -181,13 +219,14 @@ def shared_view(meeting, audience):
         'meeting_type': minutes['meeting_type'],
         'date': minutes['date'],
         'frequency': _frequency(minutes),
-        'header': minutes['header'],
+        'header': {**minutes['header'], **_holder(meeting)} if minutes.get('tasks_only') else minutes['header'],
         'summary': [{'label': label, 'value': value} for label, value in _facts(minutes)],
         'attendance': [
             {'name': row['name'], 'role': _role(row), 'status': _sentence(_presence(row))}
             for row in minutes['attendance']],
         'sections': [section for section in minutes['sections'] if section['bullets']],
         'action_items': [{**item, 'status': _item_status(item)} for item in minutes['action_items']],
+        **({'tasks_only': True} if minutes.get('tasks_only') else {}),
     }
 
 
@@ -202,3 +241,9 @@ def shared_text(meeting, stored, audience) -> str:
 def own_audience(meeting) -> str:
     """The version for the people the meeting was held with. Its author reads, copies and prints it too."""
     return definition_of(meeting.meeting_type).held_with
+
+
+def member_audience(meeting) -> str:
+    """The version for the people the meeting was held with, on their own pages."""
+    held_with = own_audience(meeting)
+    return TASKS if held_with == EMPLOYEE else MEMBERS

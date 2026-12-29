@@ -63,7 +63,7 @@ class WordBase(MinutesDoorsBase):
 class LayoutTests(WordBase):
     def test_a_one_on_one_has_the_tables_of_the_template(self):
         meeting = self._held()
-        response = self._word(self.employee, meeting)
+        response = self._word(self.lm, meeting)
         self.assertEqual(response['Content-Type'], DOCX)
         self.assertEqual(response['Cache-Control'], 'no-store')
         self.assertEqual(
@@ -95,7 +95,7 @@ class LayoutTests(WordBase):
 
     def test_a_squad_meeting_has_the_tables_of_the_template(self):
         meeting = self._held('team_meeting')
-        paragraphs, tables, text = self._document(self.employee, meeting)
+        paragraphs, tables, text = self._document(self.lm, meeting)
         headings = [
             'Team Meeting (30 min)', '1. Meeting Details',
             '2. Operational Agenda (30 min — No individual "what I did yesterday" round-robins)',

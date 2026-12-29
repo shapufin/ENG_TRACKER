@@ -61,10 +61,10 @@ describe("ScorecardGuideDialog", () => {
       )
     ).toBeInTheDocument();
 
-    expect(screen.getByRole("heading", { name: "Manager syncs" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Manager meetings" })).toBeInTheDocument();
     expect(
       screen.getByText(
-        "26 a year (every two weeks) or 45 (weekly): either is on track. The year-to-date pace is checked against 26."
+        "26 a year (every two weeks) is judged. 45 (weekly) is for reference. The year-to-date pace is checked against 26."
       )
     ).toBeInTheDocument();
 
@@ -111,7 +111,7 @@ describe("ScorecardGuideDialog", () => {
       <ScorecardGuideDialog open={true} onOpenChange={vi.fn()} targets={targetsWithoutOptionals} />
     );
 
-    // Manager syncs without tl_sync_full_year drops the weekly phrase
+    // Manager meetings without tl_sync_full_year drops the weekly phrase
     expect(
       screen.getByText("26 a year. The year-to-date pace is checked against 26.")
     ).toBeInTheDocument();
