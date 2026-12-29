@@ -191,6 +191,11 @@ def _round(value: Decimal, mode: str, precision: int) -> Decimal:
     return value.quantize(quant, rounding=rounding)
 
 
+def clock_text(value: Optional[time]) -> Optional[str]:
+    """A clock time as stored in ``entry_details``."""
+    return value.isoformat() if value else None
+
+
 def _is_weekend(d: date) -> bool:
     """Return whether a date uses the company's weekend rate.
 
@@ -430,6 +435,10 @@ def calculate_payroll(inp: PayrollCalculationInput) -> PayrollCalculationResult:
             'amount': str(amount),
             'category': category,
         }
+        if kind == 'overtime':
+            # The price depends on them: finalize compares them with the entry (item 23).
+            detail['start_time'] = clock_text(entry.start_time)
+            detail['end_time'] = clock_text(entry.end_time)
         if slices is not None:
             detail['slices'] = slices
         entry_details.append(detail)
