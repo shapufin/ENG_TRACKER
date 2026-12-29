@@ -51,7 +51,11 @@ Code: `plugins/tl_scorecard/services.py` (`build_scorecard`, `SCORECARD_TARGETS_
 | EPR stages on time (`epr.stages[].pct_on_time`) | By stage due date | 31 March / 30 September / 31 December |
 | Members with 5+ EPR goals, EPR stages with evidence (`epr`) | Counts | None |
 | Junior/senior mix (`seniority`) | Counts | None defined |
-| Team engagement (`EngagementSurveyResponse` average) | Hidden below 3 responses | None |
+| Team engagement (`EngagementSurveyResponse` average) | Monthly and annual privacy rules below | None |
+
+Monthly engagement averages require at least three responses. Annual averages additionally require a frozen December
+roster matching today's authorized roster and every contributing month's frozen roster, with at least three responses in
+each contributing month. Otherwise the annual result and its count are suppressed.
 
 ## Locked decisions
 
@@ -81,7 +85,7 @@ Code: `plugins/tl_scorecard/services.py` (`build_scorecard`, `SCORECARD_TARGETS_
 - Never anchor eligibility on today (a miss would disappear) and never add `meeting_type='onboarding'` (two records for one
   conversation, and it would stop counting toward 1-on-1 compliance).
 - `onboarding_discussed` is not in `tracked_fields`: a toggle notifies nobody.
-- The joiner list (names, due, met on, held by) feeds only the Excel Governance sheet and is not part of the snapshot.
+- The joiner list (names, due, met on, held by) feeds the Excel Governance sheet and the report PDF and is computed separately from the frozen aggregate.
 - The trend reads hire dates and onboarding meetings once (`TrendWindow`), separately from its organizer-filtered meetings.
 
 ## Overtime
@@ -103,7 +107,10 @@ Code: `plugins/tl_scorecard/services.py` (`build_scorecard`, `SCORECARD_TARGETS_
   holds HR or a leader role must not see it.
 - Leader and staff exports carry the Summary rows, the Trend column, the Governance section, the PDF Meetings series and
   column, and "Onboarding discussed" in both CSVs (server: serializer keys; browser: `records/recordsCsv.ts`).
-- The XLSX Trend has onboarding as a table column only, not in its chart, which plots counts.
+- Owner and staff exports include the onboarding aggregate. Excel Governance lists employee, meeting date and organizer.
+  The report PDF lists employee, due date and completion date. Excel Trend includes onboarding as a percentage column and
+  a percentage-chart series when the trend has at least two points and non-null onboarding data. The visual PDF includes
+  the series when data exists.
 - Run `plugins/tl_scorecard/test_hbpr_invariants.py` after any change here.
 
 ## Screen rules

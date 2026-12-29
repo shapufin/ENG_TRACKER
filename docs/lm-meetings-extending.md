@@ -1,6 +1,6 @@
 # Meetings: developer extension recipes
 
-Companion to `docs/lm-meetings.md`. The rulings, reader matrix and lifecycle stay there; the owner decides fields, readers and KPI before any step here. Moved unchanged from that file on 2026-12-29.
+Companion to `docs/lm-meetings.md`. The rulings, reader matrix and lifecycle stay there; the owner decides fields, readers and KPI before any step here. Moved from that file on 2026-12-29. `TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/plugins/tl_scorecard/`.
 
 ## Adding or changing a meeting template or cadence
 
@@ -74,4 +74,4 @@ type up with `definition_of()` or `meetingType()`: both raise on an unknown one.
 
 Tests to extend: `apps/permissions/test_row_ownership_matrix.py`, `TS/test_meeting_visibility.py` (every type, as a reader and as
 a refused role), a role test like `apps/permissions/test_project_manager_role.py`, `seed_e2e_data.py` with
-`frontend/e2e/role-workflows.spec.ts`. Then add the role to the two tables at the top.
+`frontend/e2e/role-workflows.spec.ts`. Then add the role to both tables in [Who does what](lm-meetings.md#who-does-what).

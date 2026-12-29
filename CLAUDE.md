@@ -92,7 +92,7 @@ Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item
 | Line Manager dashboard | WI 93 |
 | admin dashboard, this month | WI 39 |
 | engagement, SLA, TTA, breach | `docs/engagement-metrics.md`; WI 41 |
-| Manager wording, rosters | WI 15, 40, 49, 52; `apps/permissions/display_names.py` |
+| Manager wording, rosters | WI §Plugin audit checklist item 15, WI 40, 49, 52; `apps/permissions/display_names.py` |
 | data import, importer | `CTX/plugins/data-import.md` |
 | backup, restore | `docs/site-backup-and-restore.md`; code: `CTX/plugins/backup-restore.md` |
 | maintenance mode | WI 37; `CTX/maintenance.md` |
