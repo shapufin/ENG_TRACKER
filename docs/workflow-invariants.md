@@ -92,8 +92,11 @@ row stored on the year before, an expired carry counting 0. `spendable_balances_
 (`services/carry_over.py`) is the one filter for it (approver's Balance Left, admin summaries, PM
 workspace, HR Personnel report, scorecard Team "Available"); never filter `year=current` alone. Only vacation moves a balance (`move_request_days`).
 
-Closed year (2026-12-29): a request of ANY type cannot be created in a year whose rollover has run
-(`_ensure_year_open`), the same rule edits already had.
+Closed year (2026-12-29, owner ruling 2026-12-30): a request of ANY type cannot be created or moved
+in a year whose rollover has run (`_ensure_year_open`), and a rejected one cannot be re-approved.
+One exemption: staff and superusers may create, and re-approve, **sick** leave there
+(`_may_record_in_closed_year`); it moves no balance. Vacation and recovery leave are blocked for
+everyone. HR-only accounts are view-only for leave, so they have no route.
 
 Taken leave (owner ruling 2026-12-29): the owner cannot edit, reject or delete their own approved
 leave once its start date is today or earlier (403; `failed_ids` in bulk delete). Their leader (bulk delete), staff and

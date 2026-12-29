@@ -90,6 +90,46 @@ class ClosedYearTests(LeaveRuleTestCase):
                 self.assertIn('2025 is closed', str(response.data))
         self.assertFalse(LeaveRequest.objects.exists())
 
+    def test_no_rejected_request_of_a_closed_year_can_be_approved_again(self):
+        self.client.force_authenticate(self.leader)
+        for request_type, day in (('vacation', 1), ('sick', 3), ('recovery_holiday', 5)):
+            row = LeaveRequest.objects.create(
+                user=self.employee, request_type=request_type, status='rejected',
+                start_date=date(2025, 12, day), end_date=date(2025, 12, day),
+            )
+            with self.subTest(request_type=request_type):
+                response = self.client.post(f'{REQ}{row.pk}/approve/', {}, format='json')
+                self.assertEqual(response.status_code, 400, response.data)
+                row.refresh_from_db()
+                self.assertEqual(row.status, 'rejected')
+
+    def _as_staff(self):
+        staff = User.objects.create_user(username='lrr_admin', password='x', is_staff=True)
+        self.client.force_authenticate(staff)
+
+    def test_staff_can_record_sick_leave_in_a_closed_year(self):
+        closed = self.make_balance(self.employee, year=2025, used_days=4)
+        self._as_staff()
+        response = self.post(
+            request_type='sick', user=self.employee.pk, start_date='2025-12-01', end_date='2025-12-02')
+        self.assertEqual(response.status_code, 201, response.data)
+        row = LeaveRequest.objects.get(pk=response.data['id'])
+        self.assertEqual(row.user, self.employee)
+        closed.refresh_from_db()
+        self.assertEqual((closed.used_days, closed.pending_days), (4, 0))
+        LeaveRequest.objects.filter(pk=row.pk).update(status='rejected')
+        approved = self.client.post(f'{REQ}{row.pk}/approve/', {}, format='json')
+        self.assertEqual(approved.status_code, 200, approved.data)
+
+    def test_the_closed_year_exemption_covers_sick_leave_only(self):
+        self._as_staff()
+        for request_type in ('vacation', 'recovery_holiday'):
+            with self.subTest(request_type=request_type):
+                response = self.post(
+                    request_type=request_type, user=self.employee.pk,
+                    start_date='2025-12-01', end_date='2025-12-02')
+                self.assertEqual(response.status_code, 400, response.data)
+
     def test_sick_leave_in_the_open_year_is_accepted(self):
         response = self.post(request_type='sick', start_date='2026-03-09', end_date='2026-03-10')
         self.assertEqual(response.status_code, 201, response.data)
