@@ -43,6 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const RECORDS_PAGE_SIZE = 8;
+const ALL = "all";
 
 type StateFilter = "all" | "attention" | "done";
 
@@ -81,6 +82,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
   // Exact user id: an unknown or malformed one matches no record.
   const member = params.get("member");
   const stateFilter = parseStateFilter(params.get("state"));
+  const type = params.get("type");
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
 
   const resolvedFrom = dateFrom || (month ? `${month.slice(0, 7)}-01` : "");
@@ -95,6 +97,19 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
         if (value) next.set(key, value);
         else next.delete(key);
         if (!keepPage) next.delete("page");
+        return next;
+      },
+      { replace: true }
+    );
+
+  // A type belongs to one category, so it goes when another is opened.
+  const openKind = (value: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("kind", value);
+        next.delete("type");
+        next.delete("page");
         return next;
       },
       { replace: true }
@@ -141,10 +156,19 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
     return haystack.includes(search);
   };
 
-  /** Range, member and search only: stable counts for badges and pills. */
+  const isType = (index: number, row: RecordRow): boolean => {
+    const types = RECORD_CONFIGS[index].types;
+    return !type || !types || types.of(row) === type;
+  };
+
+  /** Range, type, person and search: stable counts for badges and pills. */
   const baseRows = (index: number): RecordRow[] | undefined =>
     results[index].data?.filter(
-      (row) => inRange(index, row) && isMember(index, row) && matchesSearch(index, row)
+      (row) =>
+        inRange(index, row) &&
+        isType(index, row) &&
+        isMember(index, row) &&
+        matchesSearch(index, row)
     );
 
   const inState = (index: number, row: RecordRow): boolean => {
@@ -158,7 +182,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
     const base = baseRows(activeIndex);
     return base?.filter((row) => inState(activeIndex, row));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results, activeIndex, resolvedFrom, resolvedTo, member, search, stateFilter]);
+  }, [results, activeIndex, resolvedFrom, resolvedTo, type, member, search, stateFilter]);
   const totalCount = results[activeIndex].data?.length ?? 0;
   const rangeCount = baseRows(activeIndex)?.length ?? 0;
 
@@ -168,7 +192,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
         toneForState(RECORD_CONFIGS[activeIndex].state(row).tone)
       ).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [results, activeIndex, resolvedFrom, resolvedTo, member, search]
+    [results, activeIndex, resolvedFrom, resolvedTo, type, member, search]
   );
 
   const summary = useMemo(() => {
@@ -219,13 +243,28 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
     return "unknown";
   };
 
+  const activeConfig = RECORD_CONFIGS[activeIndex];
+  const stateLabels = activeConfig.stateLabels ?? {
+    attention: "Needs attention",
+    done: "Completed",
+  };
+  const people = [
+    ...new Map(
+      (results[activeIndex].data ?? []).flatMap((row) => {
+        const id = activeConfig.memberId(row);
+        return id === null ? [] : [[id, activeConfig.person(row)] as const];
+      })
+    ),
+  ].sort(([, a], [, b]) => a.localeCompare(b));
+
   const pills: { value: StateFilter; label: string }[] = [
     { value: "all", label: "All" },
     {
       value: "attention",
-      label: attentionCount > 0 ? `Needs attention (${attentionCount})` : "Needs attention",
+      label:
+        attentionCount > 0 ? `${stateLabels.attention} (${attentionCount})` : stateLabels.attention,
     },
-    { value: "done", label: "Completed" },
+    { value: "done", label: stateLabels.done },
   ];
 
   const filterToolbarCard = (
@@ -327,6 +366,46 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
               </Button>
             )}
           </div>
+          {activeConfig.types && (
+            <Select
+              value={type ?? ALL}
+              onValueChange={(value) => setParam("type", value === ALL ? null : value)}
+            >
+              <SelectTrigger
+                controlSize="sm"
+                className="w-full sm:w-auto"
+                aria-label={activeConfig.types.label}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All meeting types</SelectItem>
+                {activeConfig.types.options.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {member === null && people.length > 0 && (
+            <Select
+              value={ALL}
+              onValueChange={(value) => setParam("member", value === ALL ? null : value)}
+            >
+              <SelectTrigger controlSize="sm" className="w-full sm:w-auto" aria-label="Person">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Everyone</SelectItem>
+                {people.map(([id, label]) => (
+                  <SelectItem key={id} value={String(id)}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <FilterToolbar.Group className="flex-wrap gap-1.5" role="group" aria-label="State filter">
             {member !== null && (
               <Chip
@@ -356,12 +435,12 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
   return (
     <div className="space-y-6">
       {/* Master-detail */}
-      <Tabs value={kind} onValueChange={(value) => setParam("kind", value as RecordKind)}>
+      <Tabs value={kind} onValueChange={openKind}>
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[216px_minmax(0,1fr)]">
           <div>
             <div className="lg:hidden">
               <Label htmlFor="records-kind">Record type</Label>
-              <Select value={kind} onValueChange={(value) => setParam("kind", value as RecordKind)}>
+              <Select value={kind} onValueChange={openKind}>
                 <SelectTrigger id="records-kind" className="mt-1.5 w-full">
                   <SelectValue />
                 </SelectTrigger>

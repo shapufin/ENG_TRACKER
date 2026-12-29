@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from core.mixins.permissions import HbprBlockedMixin, HrOnlyBlockedMixin, PluginEnabledMixin
 
 from .meeting_access import current_leader_ids, own_one_on_ones, own_squad_meetings
-from .meeting_minutes import shared_text, shared_view
+from .meeting_minutes import MEMBERS, TASKS, shared_text, shared_view
 from .models import EPRCycle, Meeting, OneOnOnePlan, PIPRecord
 from .names import display_name
 from .one_on_one import cadence_label, next_slot
@@ -29,8 +29,9 @@ def _one_on_ones(user):
             'id': m.id,
             'occurred_on': m.occurred_on,
             'with_name': _name(m.organizer),
-            'summary': shared_text(m, m.shared_summary, 'employee'),
-            'minutes': shared_view(m, 'employee'),
+            # An old free-text summary cannot be cut down to its tasks, so it is not given.
+            'summary': shared_text(m, m.shared_summary, TASKS) if m.published_minutes else '',
+            'minutes': shared_view(m, TASKS),
         }
         for m in meetings
     ]
@@ -41,7 +42,8 @@ def _team_meetings(user):
     return [
         {
             'id': m.id, 'occurred_on': m.occurred_on, 'with_name': _name(m.organizer),
-            'team_name': m.team.name if m.team else '', 'summary': m.shared_summary, 'minutes': shared_view(m, 'squad'),
+            'team_name': m.team.name if m.team else '', 'summary': shared_text(m, m.shared_summary, MEMBERS),
+            'minutes': shared_view(m, MEMBERS),
         }
         for m in meetings
     ]

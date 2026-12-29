@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { touchTarget } from "@/components/ui/controlSurface";
 import type { SharedMinutes } from "@/types/meetingMinutes";
-import { actionFacts } from "./minutesFacts";
+import { actionFacts, taskGroups } from "./minutesFacts";
 import { useMinutesPdf } from "./useMinutesPdf";
 import { useMinutesWord } from "./useMinutesWord";
 
@@ -41,8 +41,13 @@ export const MeetingMinutes: React.FC<{
 }> = ({ meetingId, minutes, text, headingLevel = 3 }) => {
   const pdf = useMinutesPdf();
   const word = useMinutesWord();
-  if (!minutes) return <p className="text-sm break-words whitespace-pre-wrap">{text}</p>;
-  const { summary, attendance, sections, action_items } = minutes;
+  if (!minutes)
+    return text ? (
+      <p className="text-sm break-words whitespace-pre-wrap">{text}</p>
+    ) : (
+      <p className="text-muted-foreground text-sm">No notes to show for this meeting.</p>
+    );
+  const { summary, attendance, sections, action_items, tasks_only } = minutes;
   return (
     <div className="space-y-4 text-sm">
       {summary.length > 0 && (
@@ -79,10 +84,13 @@ export const MeetingMinutes: React.FC<{
           </ul>
         </Part>
       ))}
-      {action_items.length > 0 && (
-        <Part title="Tasks" level={headingLevel}>
-          <ul aria-label="Tasks" className="divide-line-subtle divide-y">
-            {action_items.map((item, index) => (
+      {tasks_only && action_items.length === 0 && (
+        <p className="text-muted-foreground">No tasks were recorded.</p>
+      )}
+      {taskGroups(minutes).map(({ title, items }) => (
+        <Part key={title} title={title} level={headingLevel}>
+          <ul aria-label={title} className="divide-line-subtle divide-y">
+            {items.map((item, index) => (
               <li key={index} className="py-2 first:pt-0 last:pb-0">
                 <p className="break-words">{item.text}</p>
                 <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -103,7 +111,7 @@ export const MeetingMinutes: React.FC<{
             ))}
           </ul>
         </Part>
-      )}
+      ))}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"

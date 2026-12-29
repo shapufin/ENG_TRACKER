@@ -20,3 +20,19 @@ export const actionFacts = ({
   [owner, due_date && `due ${formatDateDDMMYYYY(due_date)}`, status].filter(
     (fact): fact is string => Boolean(fact)
   );
+
+type Item = SharedMinutes["action_items"][number];
+
+/** The tasks under their headings: one list, or for an employee's copy what is done and what is next. */
+export const taskGroups = ({ tasks_only, action_items }: SharedMinutes) =>
+  tasks_only
+    ? [
+        { title: "Done", items: action_items.filter((item: Item) => item.status === "Closed") },
+        {
+          title: "Next action points",
+          items: action_items.filter((item: Item) => item.status !== "Closed"),
+        },
+      ].filter((group) => group.items.length > 0)
+    : action_items.length > 0
+      ? [{ title: "Tasks", items: action_items }]
+      : [];

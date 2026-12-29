@@ -1388,8 +1388,8 @@ class LiveShareTests(ActionItemBase):
         self.assertEqual(meeting.published_minutes, build_minutes(meeting))
         self.assertTrue(meeting.summary_open_to_participants)
         text = self._summary(self.employee, 'one_on_ones')
-        for part in ('Too many calls', 'Order laptop'):
-            self.assertIn(part, text)
+        self.assertIn('Order laptop', text)
+        self.assertNotIn('Too many calls', text)  # tasks only (2026-12-29)
         for role, reader, expected in (('project_manager', self.pm, 200), ('hbpr', self.hbpr, 400)):
             response = self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': role, 'expected_reader_id': reader.pk})
             self.assertEqual(response.status_code, expected, response.data)
@@ -1400,10 +1400,13 @@ class LiveShareTests(ActionItemBase):
         self.assertNotIn('for PM', text)
         texts = template_texts('one_on_one')
         for response in (pm, self._call(self.employee, 'get', f'{API}my-records/')):
-            self.assertIn('Too many calls', response.content.decode())
+            self.assertIn('Order laptop', response.content.decode())
             for word in (texts['sections'][0]['hint'], texts['guide']['core'][0], 'SECRET-MARK', 'TYPED', 'published_minutes'):
                 self.assertNotIn(word, response.content.decode())
-        self.assertNotIn('escalat', self._call(self.employee, 'get', f'{API}my-records/').content.decode())
+        own = self._call(self.employee, 'get', f'{API}my-records/').content.decode()
+        self.assertNotIn('escalat', own)
+        self.assertNotIn('Too many calls', own)
+        self.assertIn('Too many calls', pm.content.decode())
 
     def test_the_readers_of_a_squad_meeting(self):
         meeting = self._on(8, 'team_meeting')
@@ -1424,9 +1427,8 @@ class LiveShareTests(ActionItemBase):
         self._patch({'revision': 1, 'details': {'allocation_status': 'idle_risk', 'pulse_workload': 5}},
                     url=f'{self.LIVE}{meeting.pk}/')
         self._share(meeting, 2)
-        text = self._summary(self.employee, 'one_on_ones')
-        self.assertIn('Workload pulse: 5/5 (5 = too much)', text)  # owner ruling Q4
-        self.assertNotRegex(self._call(self.employee, 'get', f'{API}my-records/').content.decode(), r'(?i)idle|allocation')
+        # Tasks only since 2026-12-29: no pulse either.
+        self.assertNotRegex(self._call(self.employee, 'get', f'{API}my-records/').content.decode(), r'(?i)idle|allocation|pulse')
         self._call(self.lm, 'post', f'{API}meetings/{meeting.pk}/share-with/', {'role': 'project_manager', 'expected_reader_id': self.pm.pk})
         pm = self._call(self.pm, 'get', f'{API}pm/records/meeting/{meeting.pk}/')
         self.assertIn('Allocation: IDLE risk', pm.data['shared_summary'])
@@ -1457,14 +1459,14 @@ class LiveShareTests(ActionItemBase):
         meeting = self._on(8)
         self._write(meeting, 0, workload=['First text'])
         first = self._share(meeting, 1).data
-        text = self._summary(self.employee, 'one_on_ones')
+        text = self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/minutes/').data['summary']
         self.assertTrue(self._write(meeting, 1, workload=['Second text'])['edited_since_share'])
-        self.assertEqual(self._summary(self.employee, 'one_on_ones'), text)
+        self.assertEqual(self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/minutes/').data['summary'], text)
         self.assertFalse(self._write(meeting, 2, workload=['First text'])['edited_since_share'])
         self._write(meeting, 3, workload=['Second text'])
         with patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(hours=1)):
             second = self._share(meeting, 4).data
-        self.assertIn('Second text', self._summary(self.employee, 'one_on_ones'))
+        self.assertIn('Second text', self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/minutes/').data['summary'])
         self.assertFalse(second['edited_since_share'])
         self.assertEqual(second['first_shared_at'], first['first_shared_at'])
         self.assertGreater(second['shared_at'], first['shared_at'])
@@ -1503,7 +1505,7 @@ class LiveShareTests(ActionItemBase):
         self._item_call(item, {'revision': 0, 'meeting': second.pk}, 'close/')
         self._write(first, 0, workload=['Added later'])
         self.assertEqual(self._share(first, 1).status_code, 200)
-        text = self._summary(self.employee, 'one_on_ones')
+        text = self._call(self.lm, 'get', f'{self.LIVE}{first.pk}/minutes/').data['summary']
         self.assertIn('Added later', text)
         self.assertIn('- Order laptop | Closed', text)
 

@@ -2,6 +2,8 @@
 export interface SharedMinutes {
   meeting_type: "one_on_one" | "team_meeting";
   date: string;
+  /** An employee's copy of a 1-on-1: its tasks and nothing else. */
+  tasks_only?: boolean;
   /** Names as they were when the meeting started. */
   header: {
     employee?: string | null;

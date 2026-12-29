@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { skillReadinessService } from "../services/skillsService";
 import type { TeamReadiness, TeamReadinessTarget } from "../types/skills";
@@ -50,9 +50,12 @@ const team: TeamReadiness = {
   ],
 };
 
-function open(fields = [{ id: 2, name: "Infrastructure", code: "INFRA", assigned_count: 5 }]) {
+function open(
+  fields = [{ id: 2, name: "Infrastructure", code: "INFRA", assigned_count: 5 }],
+  data: TeamReadiness = team
+) {
   vi.spyOn(skillReadinessService, "teamFields").mockResolvedValue(fields);
-  vi.spyOn(skillReadinessService, "team").mockResolvedValue(team);
+  vi.spyOn(skillReadinessService, "team").mockResolvedValue(data);
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -78,7 +81,8 @@ describe("TeamReadinessPanel", () => {
     expect(skillReadinessService.team).toHaveBeenCalledWith(2, "matrix", expect.anything());
     expect(screen.getByText("No one below this grade")).toBeInTheDocument();
     expect(screen.getByText("No standard published")).toBeInTheDocument();
-    expect(screen.getByText("Senior: 1")).toBeInTheDocument();
+    const grades = screen.getByRole("list", { name: "Grades" });
+    expect(within(grades).getByText("Senior").closest("li")).toHaveTextContent("1 at this grade");
     expect(screen.getByText("Unassigned grade: 1")).toBeInTheDocument();
   });
 
@@ -89,6 +93,25 @@ describe("TeamReadinessPanel", () => {
     expect(screen.getByText(/Verified 3 of 6 required ratings/)).toBeInTheDocument();
     expect(screen.getByText(/Stale ratings 0/)).toBeInTheDocument();
     expect(screen.getByText("Retired (inactive): 2")).toBeInTheDocument();
+  });
+
+  it("says once, with what to do, when no grade has a standard", async () => {
+    open(undefined, {
+      ...team,
+      levels: ["L1", "L2", "L3"].map((name, i) => ({
+        ...target,
+        level_id: i + 1,
+        name,
+        state: "no_standard" as const,
+        bench_pct: null,
+      })),
+    });
+    expect(await screen.findByText("No standard published for Infrastructure")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Readiness appears once a grade has its critical skills/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No standard published")).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Grades" })).toHaveTextContent("L1");
   });
 
   it("says when nobody in scope has a Field", async () => {

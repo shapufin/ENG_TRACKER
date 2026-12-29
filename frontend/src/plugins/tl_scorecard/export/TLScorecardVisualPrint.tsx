@@ -99,7 +99,7 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
         integer
         series={[
           { key: "team_meetings_held", label: "Squad meetings held", color: 1, bar: true },
-          { key: "team_meetings_with_hrbp", label: "With HRBP", color: 2, bar: true },
+          { key: "team_meetings_with_hrbp", label: "With HBPR", color: 2, bar: true },
           { key: "tl_sync_count", label: "Manager meetings", color: 5, bar: true },
         ]}
       />

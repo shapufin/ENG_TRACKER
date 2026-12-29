@@ -108,7 +108,7 @@ class MeetingReadersPinTests(MeetingReadersBase):
         'detail':        (ALL,           {},      None,                                     HBPR, None, ALL),
         'q':             (ALL,           {},      None,                                     HBPR, None, ALL),
         'csv':           (ALL_BUT_NOTES, {},      None,                                     HBPR, None, ALL_BUT_NOTES),
-        'my_records':    ({},            {},      {'one_on_one': 'S', 'team_meeting': 'S'}, None, {},   {}),
+        'my_records':    ({},            {},      {'one_on_one': '', 'team_meeting': 'S'}, None, {},   {}),  # an old 1-on-1 gives the employee no text (2026-12-29)
         'hbpr_records':  (None,          None,    None,                                     HBPR, None, None),
         'pm_records':    (None,          None,    None,                                     None, PM,   None),
         'pm_search':     (None,          None,    None,                                     None, PM,   None),
@@ -300,7 +300,6 @@ class RetiredFieldTextTests(MeetingReadersBase):
             'detail': self._get(self.lm, f'{MEETINGS}{meeting.pk}/').data,
             'csv': self._get(self.lm, MEETINGS, file_format='csv').content.decode('utf-8-sig'),
             'author': self._get(self.lm, f'{API}live-meetings/{meeting.pk}/minutes/').data,
-            'my_records': self._get(self.employee, f'{API}my-records/').data,
             'pm_list': self._get(self.pm, f'{API}pm/records/').data,
             'pm_search': self._get(self.pm, f'{API}pm/records/', search='typed by').data,
             'pm_detail': self._get(self.pm, f'{API}pm/records/meeting/{meeting.pk}/').data,
@@ -309,6 +308,9 @@ class RetiredFieldTextTests(MeetingReadersBase):
         for door, body in texts.items():
             self.assertIn(self.TYPED, str(body), door)
             self.assertNotIn(self.RETIRED, str(body), door)
+        own = str(self._get(self.employee, f'{API}my-records/').data)
+        self.assertNotIn(self.TYPED, own)
+        self.assertNotIn(self.RETIRED, own)
         found = self._get(self.pm, f'{API}pm/records/', search='number of calls: 7')
         self.assertEqual(found.data['count'], 0)
         meeting.refresh_from_db()

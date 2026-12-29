@@ -74,7 +74,7 @@ export const FlagIdleDialog: React.FC<FlagIdleDialogProps> = ({
       open={open}
       onOpenChange={onOpenChange}
       title={isEdit ? "Edit idle flag" : "Flag an idle risk"}
-      description="Flags a member without enough assigned work — notes go to HRBP / NS Demand; the employee never sees the flag."
+      description="Flags a member without enough assigned work — notes go to HBPR / NS Demand; the employee never sees the flag."
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
       submitLabel={isEdit ? "Save changes" : "Flag idle risk"}
@@ -126,7 +126,7 @@ export const FlagIdleDialog: React.FC<FlagIdleDialogProps> = ({
         </div>
 
         <div className="space-y-2">
-          <FieldLabel htmlFor="idle-notes">Notes (for HRBP / NS Demand)</FieldLabel>
+          <FieldLabel htmlFor="idle-notes">Notes (for HBPR / NS Demand)</FieldLabel>
           <Textarea
             id="idle-notes"
             value={notes}
