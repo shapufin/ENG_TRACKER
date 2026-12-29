@@ -69,6 +69,8 @@ class SquadReleaseTests(ReleaseBase):
         self.assertEqual(refused.status_code, 409)
         self.meeting.refresh_from_db()
         self.assertEqual(self._add(self.meeting).status_code, 409)
+        page = self._call(self.lm, 'get', f'{self.LIVE}{self.meeting.pk}/').data
+        self.assertEqual((bool(page['read_only']), page['can_share']), (True, True))
         self.assertEqual(self._share().status_code, 200)
         meeting = self._released()
         self.assertIn('FINAL-WORD', meeting.shared_summary)

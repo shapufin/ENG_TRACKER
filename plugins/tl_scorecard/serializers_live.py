@@ -77,8 +77,7 @@ class LiveAttendeeSerializer(serializers.ModelSerializer):
 
 
 class ReviewActionItemSerializer(serializers.Serializer):
-    revision = serializers.IntegerField(min_value=0)
-    item_revision = serializers.IntegerField(min_value=0)
+    revision = serializers.IntegerField(min_value=0, help_text='Of the task, as for its other writes.')
     outcome = serializers.ChoiceField(choices=['done', 'still_open', 'dropped'])
     reason = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
 
@@ -116,6 +115,7 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
     edited_since_share = serializers.SerializerMethodField()
     template = serializers.SerializerMethodField()
     read_only = serializers.SerializerMethodField()
+    can_share = serializers.SerializerMethodField()
 
     class Meta:
         model = Meeting
@@ -125,6 +125,7 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
             'edited_since_share',
             'frequency', 'header', 'template', 'sections', 'details', 'attendees', 'guests', 'action_items', 'pm_note',
             'onboarding_discussed', 'read_only',
+            'can_share',
         ]
         read_only_fields = fields
 
@@ -144,6 +145,13 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         from .meeting_release import LOCKED, locked
 
         return closed_year_error(obj.occurred_on) or (LOCKED if locked(obj) else None)
+
+    def get_can_share(self, obj) -> bool:
+        """A locked report can still be shared with the squad, once it was released."""
+        from .meeting_live import closed_year_error
+        from .meeting_release import locked
+
+        return not closed_year_error(obj.occurred_on) and (not locked(obj) or obj.finalised_at is not None)
 
     def get_guests(self, obj) -> list:
         """The HBPR and Project Manager who may be added to a squad meeting."""
@@ -173,7 +181,8 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         if not obj.published_minutes:
             return False
         published = without_retired(obj.published_minutes)
-        live = without_retired(build_minutes(obj))
+        # After the release the squad can only be given the released copy, whatever the tasks do since.
+        live = without_retired(obj.release_minutes if obj.finalised_at else build_minutes(obj))
         if 'frequency' not in published:  # not kept by an older copy
             del live['frequency']
         return {**live, 'revision': None} != {**published, 'revision': None}

@@ -69,6 +69,7 @@ def _overview(user) -> dict:
             'escalations': sum(1 for item in listed if item[4]),
             'minutes_due_at': meeting.minutes_due_at,
             'first_shared_at': meeting.first_shared_at,
+            'finalised_at': meeting.finalised_at,
         }
     return {
         'totals': {
@@ -147,7 +148,7 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         return Response(LiveMeetingSerializer(meeting).data)
 
     @extend_schema(
-        request=ReviewActionItemSerializer, responses={200: LiveMeetingSerializer, 409: StaleMeetingSerializer})
+        request=ReviewActionItemSerializer, responses={200: LiveMeetingSerializer, 409: StaleActionItemSerializer})
     @action(detail=True, methods=['patch'], url_path=r'reviews/(?P<item_id>[0-9]+)')
     @transaction.atomic
     def review(self, request, pk=None, item_id=None):
@@ -161,8 +162,8 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         serializer = ReviewActionItemSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        if data['revision'] != meeting.revision or data['item_revision'] != item.revision:
-            return _stale(LiveMeetingSerializer(meeting).data)
+        if data['revision'] != item.revision:
+            return _stale(ActionItemSerializer(item).data)
         meeting_actions.review(meeting, row, item, data['outcome'], data['reason'])
         meeting_release.refresh(meeting)
         return Response(LiveMeetingSerializer(meeting).data)

@@ -13,10 +13,8 @@ class ReviewBase(ActionItemBase):
 
     def _review(self, outcome, reason='', meeting=None, user=None, **extra):
         meeting = meeting or self.second
-        meeting.refresh_from_db()
         self.item.refresh_from_db()
-        body = {'revision': meeting.revision, 'item_revision': self.item.revision,
-                'outcome': outcome, 'reason': reason, **extra}
+        body = {'revision': self.item.revision, 'outcome': outcome, 'reason': reason, **extra}
         return self._call(
             user or self.lm, 'patch', f'{self.LIVE}{meeting.pk}/reviews/{self.item.pk}/', body)
 
@@ -79,7 +77,6 @@ class CarriedTaskTests(ReviewBase):
         for user in (self.other_lm, self.employee, self.pm, self.staff):
             self.assertIn(self._review('done', user=user).status_code, (403, 404))
         self.assertEqual(self._review('done', revision=999).status_code, 409)
-        self.assertEqual(self._review('done', item_revision=999).status_code, 409)
         self.assertEqual(self._review('done', meeting=self.first).status_code, 404)
         self.assertEqual(MeetingActionReview.objects.get(meeting=self.second).outcome, 'pending')
 

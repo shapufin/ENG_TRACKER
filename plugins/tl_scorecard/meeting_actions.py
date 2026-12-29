@@ -91,8 +91,6 @@ def review(meeting, row, item, outcome, reason) -> None:
             _save(item)
     row.outcome, row.reason, row.item_revision = outcome, reason, item.revision
     row.save()
-    meeting.revision += 1
-    meeting.save(update_fields=['revision', 'updated_at'])
 
 
 def meetings_listing(item):

@@ -220,12 +220,12 @@ class MeetingSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'meeting_type', 'organizer', 'organizer_name', 'counterparty', 'counterparty_name',
             'team', 'team_name', 'occurred_on', 'notes', 'notes_published_at', 'reference_url',
-            'shared_summary', 'shared_at',
+            'shared_summary', 'shared_at', 'finalised_at',
             'recorded_by', 'recorded_by_name', 'recorded_at', 'attendees',
             'onboarding_discussed', 'pm_note', 'template_version',
         ]
         read_only_fields = [
-            'id', 'organizer', 'recorded_by', 'recorded_at', 'shared_summary', 'shared_at',
+            'id', 'organizer', 'recorded_by', 'recorded_at', 'shared_summary', 'shared_at', 'finalised_at',
             'notes_published_at',  # the 24h KPI clock: stamped by the server only
             'template_version',
         ]
