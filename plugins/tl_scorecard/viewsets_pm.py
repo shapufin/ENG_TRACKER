@@ -324,6 +324,7 @@ def _record_lm_value(owner_field, lm_users, getter):
 
 def _record_key_querysets(
     scope, lm_users, *, lm_filter, kind_filter, status_filter, date_from, date_to, search, subtype_filter=None,
+    meetings=True,
 ):
     """Filter and project only the sortable keys needed for a records page."""
     scoped = _scoped_record_querysets(scope, lm_filter=lm_filter)
@@ -334,6 +335,8 @@ def _record_key_querysets(
     result = []
     for kind, queryset in scoped.items():
         if kind_filter is not None and kind != kind_filter:
+            continue
+        if kind == 'meeting' and not meetings:
             continue
         if date_from:
             queryset = queryset.filter(**{f'{dates[kind]}__gte': date_from})
@@ -843,7 +846,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         summary = {lm_id: {'record_count': 0, 'open_idle_count': 0, 'unaddressed_absence_count': 0,
                            'active_pip_count': 0, 'awaiting_pip_count': 0} for lm_id in scope.line_manager_ids}
         signals = {'pips_awaiting_approval': 0, 'unaddressed_absences': 0, 'idle_this_month': 0}
-        owners = {'meeting': 'organizer_id', 'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
+        owners = {'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
                   'review': 'leader_id', 'pip': 'tl_id', 'promotion': 'nominated_by_id'}
         awaiting = Q(approved_at__isnull=True, status__in=('draft', 'active'))
         for kind, queryset in querysets.items():
@@ -859,6 +862,8 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             elif kind == 'pip':
                 aggregates.update(awaiting=Count('pk', filter=awaiting),
                                   active=Count('pk', filter=Q(status='active', approved_at__isnull=False)))
+            if kind == 'meeting':  # not on the Records tab this count opens
+                continue
             for counts in queryset.order_by().values(owners[kind]).annotate(**aggregates):
                 leader_id = counts[owners[kind]]
                 summary[leader_id]['record_count'] += counts['total']
@@ -933,6 +938,8 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         key_queries = _record_key_querysets(
             scope, lm_users, lm_filter=lm_id, kind_filter=kind, status_filter=status_filter,
             date_from=date_from, date_to=date_to, search=search, subtype_filter=subtype,
+            # The Records tab: meetings have their own page.
+            meetings=request.query_params.get('meetings') != 'false',
         )
         return scope, lm_users, lm_id, search, key_queries
 
@@ -945,6 +952,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             OpenApiParameter('to', OpenApiTypes.DATE, required=False),
             OpenApiParameter('search', OpenApiTypes.STR, required=False),
             OpenApiParameter('subtype', OpenApiTypes.STR, required=False),
+            OpenApiParameter('meetings', OpenApiTypes.BOOL, required=False),
             OpenApiParameter('page', OpenApiTypes.INT, required=False),
             OpenApiParameter('page_size', OpenApiTypes.INT, required=False),
         ],

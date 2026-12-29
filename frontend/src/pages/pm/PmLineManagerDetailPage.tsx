@@ -377,10 +377,16 @@ export function PmLineManagerDetailPage() {
                 </div>
               </div>
               <Link
-                to={`/pm/scorecard?tab=records&manager=${id}`}
+                to={
+                  latestSharedNote.kind === "meeting"
+                    ? `/pm/meetings?manager=${id}`
+                    : `/pm/scorecard?tab=records&manager=${id}`
+                }
                 className="text-primary inline-flex shrink-0 items-center gap-1 text-xs font-medium hover:underline"
               >
-                See all records in PM Scorecard
+                {latestSharedNote.kind === "meeting"
+                  ? "See all meetings"
+                  : "See all records in PM Scorecard"}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </section>

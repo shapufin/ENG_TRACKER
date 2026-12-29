@@ -602,6 +602,29 @@ describe("PmLineManagerDetailPage", () => {
     vi.mocked(pmScorecardService.getRecords).mockRestore();
   });
 
+  it("links a shared meeting note to this manager's meetings", async () => {
+    mockPairedTeam();
+    vi.spyOn(pmScorecardService, "getRecords").mockResolvedValue({
+      count: 1,
+      page: 1,
+      page_size: 100,
+      results: [
+        {
+          kind: "meeting",
+          shared_summary: "Published note",
+          title: "Sync",
+          recorded_date: "2026-12-10",
+        },
+      ],
+    } as never);
+    renderAt("/pm/line-managers/3");
+    expect(await screen.findByRole("link", { name: /See all meetings/ })).toHaveAttribute(
+      "href",
+      "/pm/meetings?manager=3"
+    );
+    vi.mocked(pmScorecardService.getRecords).mockRestore();
+  });
+
   it("goes back to the PM Scorecard view it came from", async () => {
     mockPairedTeam();
     renderAt({

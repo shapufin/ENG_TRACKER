@@ -206,7 +206,6 @@ export function PmScorecardRecords({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="meeting">Meeting</SelectItem>
               <SelectItem value="idle">Idle</SelectItem>
               <SelectItem value="absence">Absence</SelectItem>
               <SelectItem value="review">Review</SelectItem>
@@ -342,11 +341,6 @@ export function PmScorecardRecords({
             <p className="text-foreground text-sm font-medium">
               No governance records match the active filters.
             </p>
-            {typeFilter === "meeting" && statusFilter === "one_on_one" && (
-              <p className="text-muted-foreground text-sm">
-                A 1-on-1 appears here when the Line Manager shares it with you.
-              </p>
-            )}
             {activeFilterParts.length > 0 && (
               <Button type="button" size="sm" variant="outline" onClick={onClearFilters}>
                 Clear filters

@@ -586,7 +586,7 @@ class OneOnOneSharedWithPm(_OneOnOneShared):
     description = (
         'Sent to a Project Manager when a paired Line Manager shares the minutes of a 1-on-1 or squad meeting with them.')
     category = 'pm'
-    link = '/pm/scorecard?tab=records'
+    link = '/pm/meetings'
 
 
 class OneOnOneDue(NotificationType):

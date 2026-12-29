@@ -43,11 +43,11 @@ const row = {
   },
 } as unknown as PmGovernanceRecord;
 
-function renderPage() {
+function renderPage(url = "/pm/meetings") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <PmMeetingsPage />
       </MemoryRouter>
     </QueryClientProvider>
@@ -98,6 +98,15 @@ describe("PmMeetingsPage", () => {
     } finally {
       window.matchMedia = original;
     }
+  });
+
+  it("opens on the Line Manager named in the address", async () => {
+    renderPage("/pm/meetings?manager=3");
+    await waitFor(() =>
+      expect(pmScorecardService.getRecords).toHaveBeenCalledWith(
+        expect.objectContaining({ line_manager_id: 3 })
+      )
+    );
   });
 
   it("asks the server for one kind of meeting", async () => {

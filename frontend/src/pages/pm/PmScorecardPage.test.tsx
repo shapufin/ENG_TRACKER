@@ -270,31 +270,13 @@ describe("PmScorecardPage", () => {
     expect(links[0]).toHaveAttribute("href", "/ticket-kpi/team?line_manager_id=9");
   });
 
-  it("says when a 1-on-1 appears if the 1-on-1 filter is empty", async () => {
-    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
-      count: 0,
-      page: 1,
-      page_size: 8,
-      results: [],
-    });
-    renderPage("/pm/scorecard?tab=records&type=meeting&status=one_on_one");
-    expect(
-      await screen.findByText("A 1-on-1 appears here when the Line Manager shares it with you.")
-    ).toBeInTheDocument();
-  });
-
-  it("keeps the generic empty text for other filters", async () => {
-    vi.mocked(pmScorecardService.getRecords).mockResolvedValue({
-      count: 0,
-      page: 1,
-      page_size: 8,
-      results: [],
-    });
-    renderPage("/pm/scorecard?tab=records&type=meeting&status=team_meeting");
-    expect(
-      await screen.findByText("No governance records match the active filters.")
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/A 1-on-1 appears here/)).not.toBeInTheDocument();
+  it("leaves meetings to the Meetings page", async () => {
+    renderPage("/pm/scorecard?tab=records&type=meeting");
+    await waitFor(() => expect(pmScorecardService.getRecords).toHaveBeenCalled());
+    expect(vi.mocked(pmScorecardService.getRecords).mock.lastCall?.[0]).toEqual(
+      expect.objectContaining({ meetings: false })
+    );
+    expect(vi.mocked(pmScorecardService.getRecords).mock.lastCall?.[0]).not.toHaveProperty("type");
   });
 
   it("shows No shared content for an unshared Manager meeting and restores focus after closing the drawer", async () => {
@@ -1196,6 +1178,7 @@ describe("PmScorecardPage", () => {
     expect(vi.mocked(pmScorecardService.getRecords).mock.calls[0][0]).toEqual({
       page: 1,
       page_size: 8,
+      meetings: false,
     });
   });
 
@@ -1214,6 +1197,7 @@ describe("PmScorecardPage", () => {
     expect(vi.mocked(pmScorecardService.getRecords).mock.calls.at(-1)?.[0]).toEqual({
       page: 2,
       page_size: 8,
+      meetings: false,
       line_manager_id: 9,
       type: "pip",
       status: "awaiting_approval",

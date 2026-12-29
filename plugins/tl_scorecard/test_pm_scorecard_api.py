@@ -550,6 +550,20 @@ class PmScorecardApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([row['id'] for row in response.data['results']], [f'pip-{active.id}'])
 
+    def test_records_tab_and_its_workbook_leave_meetings_to_the_meetings_page(self):
+        self.api.force_authenticate(self.pm)
+        url = '/api/plugins/tl_scorecard/pm/records/'
+        everything = self.api.get(url, {'page_size': 100}).data
+        tab = self.api.get(url, {'page_size': 100, 'meetings': 'false'}).data
+        meetings = [row for row in everything['results'] if row['kind'] == 'meeting']
+        self.assertTrue(meetings)
+        self.assertNotIn('meeting', {row['kind'] for row in tab['results']})
+        self.assertEqual(tab['count'], everything['count'] - len(meetings))
+        searched = self.api.get(url, {'meetings': 'false', 'search': 'a'}).data
+        self.assertNotIn('meeting', {row['kind'] for row in searched['results']})
+        sheet = load_workbook(BytesIO(self.api.get(f'{url}export/', {'meetings': 'false'}).content)).active
+        self.assertEqual(sheet.max_row - 1, tab['count'])
+
     def test_overview_aggregates_without_fetching_governance_notes(self):
         self.api.force_authenticate(self.pm)
         with CaptureQueriesContext(connection) as queries:
@@ -566,8 +580,8 @@ class PmScorecardApiTests(TestCase):
         response = self.api.get('/api/plugins/tl_scorecard/pm/overview/')
         self.assertEqual(response.status_code, 200)
         by_id = {row['id']: row for row in response.data['line_managers']}
-        self.assertEqual(response.data['total_records'], 8)
-        self.assertEqual(by_id[self.lm.id]['record_count'], 7)
+        self.assertEqual(response.data['total_records'], 6)
+        self.assertEqual(by_id[self.lm.id]['record_count'], 5)
         self.assertEqual(by_id[self.other_lm.id]['record_count'], 1)
         self.assertEqual(response.data['signals']['pips_awaiting_approval'], 1)
 

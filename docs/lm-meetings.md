@@ -86,6 +86,14 @@ Final unless the owner changes them. A change needs a new dated line here and th
 - **Absence reasons (2026-12-29):** squad colleagues read present or absent, not why. This replaces the general reasons
   of 2026-12-24 for them only; the author and the HBPR still read them.
 
+### The Project Manager's two pages (2026-12-29)
+
+Meetings are on the PM Meetings page only (`/pm/meetings`, `?manager=<id>` opens it on one Line Manager). The PM
+Scorecard's **Records & shared notes** tab keeps idle flags, absences, reviews, PIPs and promotions, its workbook and CSV
+the same, and the overview's record counts leave meetings out. The tab asks `pm/records/` with `meetings=false`; without
+it the endpoint still serves every kind, which the Meetings page and the latest shared note use. Meeting alerts to the PM
+open `/pm/meetings`.
+
 ### Deadline, carried tasks and counting (2026-12-29)
 
 These replace "One Share for squad minutes" (2026-12-28) for squad meetings started from now on. Older squad rows keep

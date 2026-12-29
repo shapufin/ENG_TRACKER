@@ -1,7 +1,7 @@
 /** Every meeting a paired Line Manager shared with this PM. Read-only. */
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, ChevronRight, Lock } from "lucide-react";
 import {
   MeetingKindLabel,
@@ -112,7 +112,8 @@ const columns: AppColumnDef<PmGovernanceRecord>[] = [
 
 export function PmMeetingsPage() {
   const [subtype, setSubtype] = useState<Subtype>("all");
-  const [manager, setManager] = useState("all");
+  const [address] = useSearchParams();
+  const [manager, setManager] = useState(() => address.get("manager") ?? "all");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(1);
