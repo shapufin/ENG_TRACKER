@@ -7,6 +7,7 @@
 // WARN-ONLY by default (exit 0): Phase 5 migrates the remaining call sites. `--strict` exits 1; `--exclude=<dir>` skips a directory.
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { checkDrift } from "./class-rules-lib.mjs";
 import { findViolations, isExcluded } from "./control-audit-lib.mjs";
 
 const strict = process.argv.includes("--strict");
@@ -18,6 +19,11 @@ const files = execSync("git ls-files -co --exclude-standard -- src", { encoding:
   .filter((f) => /\.(tsx|jsx)$/.test(f))
   .filter((f) => !/\.(test|spec)\./.test(f))
   .filter((f) => !isExcluded(f, excludes));
+
+// Drift rule (class-rules-lib.mjs): fails above audit-baseline.json, with or without --strict.
+const drift = checkDrift(["RAW-LABEL"], files, {
+  update: process.argv.includes("--update-baseline"),
+});
 
 const byRule = {};
 let bad = 0;
@@ -40,4 +46,4 @@ console.log(
     ? `CONTROL-AUDIT ${strict ? "FAIL" : "WARN"}: ${bad} violation(s) across ${files.length} files`
     : `CONTROL-AUDIT PASS: 0 violations across ${files.length} files`
 );
-process.exit(bad && strict ? 1 : 0);
+process.exit(!drift || (bad && strict) ? 1 : 0);

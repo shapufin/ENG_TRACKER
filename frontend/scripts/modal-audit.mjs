@@ -3,6 +3,7 @@
 // Exit 0 + "MODAL-AUDIT PASS" when clean; exit 1 with file:line list on hits.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { checkDrift } from "./class-rules-lib.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "src");
 
@@ -86,6 +87,13 @@ function* walk(dir) {
   }
 }
 
+// Drift rule (class-rules-lib.mjs): fails above audit-baseline.json.
+const drift = checkDrift(
+  ["DIALOG-SCROLL"],
+  [...walk(ROOT)].map((f) => relative(process.cwd(), f).replace(/\\/g, "/")),
+  { update: process.argv.includes("--update-baseline") }
+);
+
 const hits = [];
 for (const f of walk(ROOT)) {
   if (PRIMITIVE_RE.test(f)) continue;
@@ -109,4 +117,5 @@ if (hits.length) {
   console.log(`MODAL-AUDIT FAIL — ${hits.length} hits:\n` + hits.join("\n"));
   process.exit(1);
 }
+if (!drift) process.exit(1);
 console.log("MODAL-AUDIT PASS");

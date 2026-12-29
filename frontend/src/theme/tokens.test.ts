@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
+const css = readFileSync(resolve(process.cwd(), "src/theme/tokens.css"), "utf8");
+const indexCss = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 
 // Strip CSS comments before locating the blocks. A comment anywhere above the
 // dark block that happens to contain `.dark` (or a `}`) would otherwise move
@@ -15,7 +16,7 @@ const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
 // mention of `.dark` inside a comment or a string cannot be mistaken for it.
 const darkMatch = cssNoComments.match(/(?:^|[\r\n])[ \t]*\.dark[ \t]*\{/);
 if (!darkMatch || darkMatch.index === undefined) {
-  throw new Error("index.css is missing the .dark block");
+  throw new Error("tokens.css is missing the .dark block");
 }
 const darkStart = darkMatch.index + darkMatch[0].indexOf(".dark");
 const lightBlock = cssNoComments.slice(0, darkStart);
@@ -388,5 +389,22 @@ describe("shadow tokens", () => {
     const count = (s: string) => s.split("--shadow-card:").length - 1;
     expect(count(lightBlock)).toBe(1);
     expect(count(darkBlock)).toBe(1);
+  });
+});
+
+describe("token file boundary", () => {
+  const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("is imported by index.css before the config", () => {
+    expect(indexCss).toMatch(/@import "\.\/theme\/tokens\.css";\s*@config/);
+  });
+
+  it("leaves no token or colour value in index.css", () => {
+    expect(code(indexCss)).not.toMatch(/(?<![\w-])--[\w-]+\s*:/);
+    expect(code(indexCss)).not.toMatch(/(?:rgb|hsl)a?\(\s*[\d.]|#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it("holds values only: no imports or font faces", () => {
+    expect(code(css)).not.toMatch(/@import|@font-face/);
   });
 });
