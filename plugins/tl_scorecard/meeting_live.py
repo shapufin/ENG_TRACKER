@@ -3,6 +3,8 @@
 The viewset parses and answers; everything that decides or writes is here. The caller is
 always the Line Manager, or the Manager with direct reports, who holds the meeting (``viewsets_live.py``).
 """
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -17,7 +19,7 @@ from apps.users.services.approval_periods import is_year_closed
 from apps.users.services.hbpr_scope import hbpr_user_ids_for
 from apps.users.services.pm_scope import current_pm_id, is_pm
 from apps.users.services.team_leaders import albanian_tl_user_ids
-from core.utils.timezone_local import business_tz
+from core.utils.timezone_local import business_today, business_tz
 
 from .meeting_access import give_squad_minutes, pm_note_error
 from .meeting_actions import meetings_listing, put_back
@@ -52,6 +54,16 @@ def refuse_closed_year(day) -> None:
     error = closed_year_error(day)
     if error:
         raise ValidationError({'detail': error})
+
+
+# A meeting that was held but not entered in the app can still be entered this long.
+PAST_ENTRY_DAYS = 7
+
+
+def past_entry_error(day) -> str | None:
+    if day < business_today() - timedelta(days=PAST_ENTRY_DAYS):
+        return f'A past meeting can be entered up to {PAST_ENTRY_DAYS} days after it was held.'
+    return None
 
 
 def squad_members(leader, team=None):
@@ -223,6 +235,9 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
     _check_target(leader, meeting_type, employee, team)
     occurred_on = started_at.astimezone(business_tz()).date()
     refuse_closed_year(occurred_on)
+    too_old = past_entry_error(occurred_on)
+    if too_old:
+        raise ValidationError({'started_at': too_old})
     draft = Meeting(
         meeting_type=meeting_type, organizer=leader, recorded_by=leader, counterparty=employee, team=team,
         occurred_on=occurred_on, template_version=TEMPLATE_VERSION, started_at=started_at)
@@ -231,6 +246,11 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
         return existing, False
     members = list(squad_members(leader)) if definition_of(meeting_type).has_attendance else []
     draft.minutes_due_at = minutes_due_at(started_at)
+    if meeting_type == 'team_meeting':
+        draft.followup_version = 1
+        # Entered after its deadline: one more working day to write it. The KPI keeps the first.
+        draft.release_due_at = (
+            draft.minutes_due_at if draft.minutes_due_at > now else minutes_due_at(now))
     draft.frequency = frequency or _planned_frequency(leader, employee)
     draft.header = _header(leader, employee, team, members)
     draft.sections = {key: [] for key in section_keys(meeting_type)}

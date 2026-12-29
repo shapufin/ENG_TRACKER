@@ -121,12 +121,25 @@ class Meeting(TrackedFieldsMixin, BaseModel, DocumentedEventMixin):
     # what is escalated. Written by a share only; empty for older rows. Never return it elsewhere.
     partner_summary = models.TextField(blank=True, default='', db_default='')
 
+    # 1 = a squad meeting released and locked by time. Older rows stay shared by hand.
+    followup_version = models.PositiveSmallIntegerField(default=0, db_default=0)
+    release_due_at = models.DateTimeField(null=True, blank=True)
+    # What would be released now: the last complete saved report. Never searched or listed.
+    release_minutes = models.JSONField(null=True, blank=True)
+    finalised_at = models.DateTimeField(null=True, blank=True)
+    release_processed_at = models.DateTimeField(null=True, blank=True)
+    final_summary = models.TextField(blank=True, default='', db_default='')
+    final_partner_summary = models.TextField(blank=True, default='', db_default='')
+
     class Meta:
         db_table = 'tl_scorecard_meetings'
         ordering = ['-occurred_on']
         indexes = [
             models.Index(fields=['organizer', 'meeting_type', 'occurred_on']),
             models.Index(fields=['counterparty', 'occurred_on']),
+            models.Index(
+                fields=['release_due_at'], name='tl_meeting_release_pending',
+                condition=models.Q(release_due_at__isnull=False, release_processed_at__isnull=True)),
         ]
         # A double "Start meeting" must not make two rows. Legacy rows are exempt.
         constraints = [
@@ -308,6 +321,43 @@ class MeetingActionItem(models.Model):
         db_table = 'tl_scorecard_meeting_action_items'
         ordering = ['id']
         indexes = [models.Index(fields=['leader', 'status'])]
+
+
+class MeetingActionReview(models.Model):
+    """What one meeting found about a task carried into it.
+
+    The task fields are copied: a later change or a purge of the task does not rewrite
+    what was reviewed. ``item_key`` is the task id, kept after the task is gone.
+    """
+    OUTCOME_CHOICES = [
+        ('pending', 'Not reviewed'), ('done', 'Done'), ('still_open', 'Still open'), ('dropped', 'Dropped'),
+    ]
+    NEEDS_REASON = ('still_open', 'dropped')
+
+    meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name='action_reviews')
+    item = models.ForeignKey(
+        MeetingActionItem, null=True, blank=True, on_delete=models.SET_NULL, related_name='reviews')
+    item_key = models.PositiveIntegerField(db_index=True)
+    text = models.TextField()
+    status = models.CharField(max_length=20, choices=MeetingActionItem.STATUS_CHOICES, default='open')
+    owner = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    due_date = models.DateField(null=True, blank=True)
+    escalate = models.BooleanField(default=False)
+    outcome = models.CharField(max_length=20, choices=OUTCOME_CHOICES, default='pending')
+    reason = models.CharField(max_length=500, blank=True, default='')
+    item_revision = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'tl_scorecard_meeting_action_reviews'
+        ordering = ['item_key']
+        constraints = [
+            models.UniqueConstraint(fields=['meeting', 'item_key'], name='unique_meeting_action_review'),
+            models.CheckConstraint(
+                condition=~models.Q(outcome__in=['still_open', 'dropped']) | ~models.Q(reason=''),
+                name='meeting_action_review_reason',
+            ),
+        ]
 
 
 class MeetingShare(BaseModel):

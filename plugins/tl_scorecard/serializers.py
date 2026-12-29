@@ -239,6 +239,12 @@ class MeetingSerializer(serializers.ModelSerializer):
         if occurred_on and occurred_on > business_today() and (
                 instance is None or occurred_on != instance.occurred_on):
             raise serializers.ValidationError({'occurred_on': 'A meeting cannot be dated in the future.'})
+        if occurred_on and (instance is None or occurred_on != instance.occurred_on):
+            from .meeting_live import past_entry_error
+
+            too_old = past_entry_error(occurred_on)
+            if too_old:
+                raise serializers.ValidationError({'occurred_on': too_old})
         meeting_type = attrs.get('meeting_type', instance.meeting_type if instance else None)
         flag = attrs.get('onboarding_discussed', instance.onboarding_discussed if instance else False)
         if flag and meeting_type != 'one_on_one':

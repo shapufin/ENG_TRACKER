@@ -143,6 +143,7 @@ class StructuredMinutesTests(MinutesDoorsBase):
             self.assertNotIn('Unshared edit', str(minutes))
 
     def test_old_rows_and_unshared_meetings_have_none(self):
+        self._allow_old_entries()
         old = self._meeting()
         summary, minutes = self._mine(self.employee, old)
         self.assertEqual((summary, minutes), ('', None))  # free text cannot be cut to tasks
@@ -257,6 +258,7 @@ class MinutesPdfTests(MinutesDoorsBase):
             self.assertEqual(self._pdf(self.employee, meeting)[0], 403)
 
     def test_what_has_no_minutes_has_no_pdf(self):
+        self._allow_old_entries()
         unshared, old = self._on(3), self._meeting()
         for user, meeting in ((self.lm, unshared), (self.lm, old), (self.employee, old)):
             self.assertEqual(self._pdf(user, meeting)[0], 403)

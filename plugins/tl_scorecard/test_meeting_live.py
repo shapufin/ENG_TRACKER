@@ -337,6 +337,12 @@ class LiveBase(MeetingReadersBase):
     def _start_squad(self, **body):
         return self._start(**{'meeting_type': 'team_meeting', **body})
 
+    def _allow_old_entries(self):
+        """For tests of something else that need a history longer than the entry limit."""
+        patcher = patch.object(meeting_live, 'PAST_ENTRY_DAYS', 800)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def _strangers(self):
         """Everybody but the author, with a superuser and the PM and HBPR of the Line Manager."""
         root = type(self.staff).objects.create_superuser(username='mv_root', password='pw')
@@ -413,6 +419,7 @@ class LiveStartTests(LiveBase):
         return details['topic_type'], details['topic_title']
 
     def test_the_planned_topic_is_carried_forward(self):
+        self._allow_old_entries()
         plan = {'next_topic_type': 'knowledge', 'next_presenter': 'Ana', 'next_topic': 'Backups'}
         self.assertEqual(self._planned(8, **plan), ('', ''))  # the first meeting
         self.assertEqual(self._planned(2, next_topic='Older plan'), ('', ''))  # entered later: nothing newer
@@ -489,6 +496,7 @@ class LiveStartTests(LiveBase):
         self.assertEqual(Meeting.objects.count(), 0)
 
     def test_what_the_start_dialog_offers(self):
+        self._allow_old_entries()
         for leader, month in ((self.lm, 11), (self.other_lm, 10)):
             ScorecardMonthSnapshot.objects.create(
                 leader=leader, month=date(2026, month, 1), computed_at=timezone.now())
@@ -955,6 +963,10 @@ class LiveConfidentialTests(LiveEditBase):
 
 class ActionItemBase(LiveEditBase):
     ITEMS = f'{API}action-items/'
+
+    def setUp(self):
+        super().setUp()
+        self._allow_old_entries()
 
     def _on(self, day, meeting_type='one_on_one'):
         started_at = datetime(2026, 12, day, 10, tzinfo=TIRANE).isoformat()
@@ -1499,6 +1511,7 @@ class LiveShareTests(ActionItemBase):
             self.assertIn('NEW HEADING', as_text(build_minutes(meeting)))
 
     def test_sharing_again_keeps_an_item_closed_in_a_later_meeting(self):
+        self._allow_old_entries()
         first, second = self._on(1), self._on(8)
         item = self._add(first).data['id']
         self._share(first, 0)
