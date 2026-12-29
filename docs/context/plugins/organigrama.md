@@ -116,3 +116,9 @@ and existing groups.
   delegates to it.
 - `list_visible_chart_ids()` = 3 constant queries at 200 charts. Parity
   with `user_can_view_chart()` is test-locked. No rewrite warranted.
+
+## Scope by reader (2026-12-29)
+
+`build_scoped_tree`: staff/HR full tree; Manager/Line Manager subtree; HBPR and paired Project Manager the company tree
+narrowed by `narrowed_visible_user_ids` (also the lazy `subtree/` scope); everyone else their chain. Every Line Manager
+node carries `project_manager`. Chart cards are `NODE_WIDTH` wide, the same figure the dagre layout spaces by.

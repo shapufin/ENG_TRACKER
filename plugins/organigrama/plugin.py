@@ -45,7 +45,7 @@ class OrganigramaPlugin(BasePlugin):
             "view": {
                 "roles": ["employee", "italian_tl", "albanian_tl", "hr", "cr_admin"],
                 # HBPR users get the org chart, narrowed to their assigned
-                # Line Managers by tree_builder.build_hbpr_tree.
+                # Line Managers by tree_builder.build_narrowed_tree.
                 # Public=True so the sidebar link and tree API are visible to
                 # ALL authenticated users, including those without UserRole rows.
                 # The org chart is read-only and scoped by get_team_member_ids(),

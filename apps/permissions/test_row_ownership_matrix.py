@@ -125,8 +125,11 @@ WIDENED_ROUTES = {
         "a user's own alerts: the PM's 'Line Manager leave to review' names the paired "
         'Line Manager whose leave it must decide (PR3); the list is self-only'),
     '/api/plugins/organigrama/tree/': (
-        'owner ruling R7 (2026-11-24): a Line Manager node carries "PM: name" on the full and '
-        "HBPR trees; a leader's name is not confidential, like the TL names"),
+        'owner ruling R7 (2026-11-24, widened 2026-12-29): a Line Manager node carries "PM: name" '
+        "on every tree; a leader's name is not confidential, like the TL names. A paired Project "
+        "Manager's tree is their Line Managers' teams (2026-12-29)"),
+    '/api/plugins/organigrama/subtree/': (
+        "the lazy children of the Project Manager's tree: the paired Line Managers' teams (2026-12-29)"),
     '/api/leave-management/requests/pm_requests/': (
         "a Project Manager's queue: the leave of the Line Managers paired with them today "
         '(owner ruling R5, PR3); everyone else gets 403'),
@@ -192,7 +195,9 @@ COMPANY_WIDE_REFERENCE = {
 # read there. '*' means every user, 'team_b' that the response may name team B. Anything else still fails.
 WIDENED_EXTRA = {
     '/api/plugins/notifications/notifications/': {'PM': ('tl_a',)},
-    '/api/plugins/organigrama/tree/': {'HBPR': ('pm',)},
+    '/api/plugins/organigrama/tree/': {
+        'HBPR': ('pm',), 'A1': ('pm',), 'TL_A': ('pm',), 'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/organigrama/subtree/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/leave-management/requests/pm_requests/': {'PM': ('tl_a',)},
     '/api/users/pm-workspace/line-managers/': {'PM': ('tl_a',)},
     '/api/users/pm-workspace/leave/': {'PM': ('tl_a', 'a1', 'a2')},
