@@ -191,22 +191,9 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
 
     @staticmethod
     def _ensure_untimed_day_cap(user_id, date, hours, exclude_pk=None):
-        """Entries without times skip the overlap rule, so cap their hours per user and day at 24."""
-        from django.db.models import Sum
-        from rest_framework.exceptions import ValidationError
+        from core.utils.time_overlap import ensure_untimed_day_cap
 
-        others = (
-            StandbyLog.objects.filter(user_id=user_id, date=date, start_time__isnull=True)
-            .exclude(status='rejected')
-            .exclude(pk=exclude_pk)
-            .aggregate(total=Sum('hours'))['total']
-            or 0
-        )
-        if others + hours > 24:
-            raise ValidationError(
-                {'hours': f'Standby entries without times cannot exceed 24 hours on {date} '
-                          f'({others} already recorded).'}
-            )
+        ensure_untimed_day_cap(StandbyLog.objects.all(), 'Standby', user_id, date, hours, exclude_pk)
 
     @staticmethod
     def _ensure_pattern_belongs_to(pattern, user_id):
@@ -614,7 +601,8 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
         queryset = self.get_queryset()
 
         summary = {
-            'total_hours': queryset.aggregate(total=Sum('hours'))['total'] or 0,
+            # Rejected hours are never worked time (item 87); they have their own figure.
+            'total_hours': queryset.exclude(status='rejected').aggregate(total=Sum('hours'))['total'] or 0,
             'total_entries': queryset.count(),
             'approved_hours': queryset.filter(status='approved').aggregate(total=Sum('hours'))['total'] or 0,
             'pending_hours': queryset.filter(status='pending').aggregate(total=Sum('hours'))['total'] or 0,
