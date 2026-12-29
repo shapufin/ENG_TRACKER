@@ -1,6 +1,6 @@
 # Release note: Line Manager meetings
 
-> **Superseded 2026-12-29:** this earlier release note is kept as history; current release, sharing and counting rules are in [docs/lm-meetings.md](../../lm-meetings.md).
+> **Superseded 2026-12-29:** this earlier release note is kept as history; read the [current release note](release-note-current.md); full rules are in [docs/lm-meetings.md](../../lm-meetings.md).
 
 **Line Managers**
 - 1-on-1s and squad meetings are held on a live page (TL Scorecard, tab Meetings): start, write, share. A past meeting is
