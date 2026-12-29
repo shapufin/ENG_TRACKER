@@ -1,7 +1,7 @@
 # Production runbook
 
 Everything below matches `docker-compose.yml`, `Dockerfile` and `docker/entrypoint.sh`
-as of the 2026-10-20 launch review (`docs/reviews/2026-10-20-launch-review.md`), plus the
+as of the 2026-10-20 launch review (`docs/reviews/2026-10-20-launch-review.md`, removed in `c7b471d5`), plus the
 2026-10-26 scheduler foundation (`scheduler` service, `export_files` / `snapshot_files`
 volumes, nginx-served signed downloads).
 Written for a single-host Docker Compose deployment behind your own TLS proxy.
@@ -302,7 +302,7 @@ Jobs it owns (the table is the output of every plugin's `get_scheduled_jobs()` p
 | `lifecycle` | payroll | hourly | Month-end draft, urgent reminders, early and cutoff finalize. |
 | `year_start` | payroll | daily | From 1 November, a weekly notice to HR and administrators while next year lacks holidays, a work calendar or a rule set. |
 | `release_squad_minutes` | tl_scorecard | hourly | Releases squad reports whose deadline passed; listed before the freeze and the reminders. |
-| `freeze_scorecard_months` | tl_scorecard | hourly | Freezes finished scorecard months. |
+| `freeze_scorecard_months` | tl_scorecard | hourly | Snapshots each TL's month blocks once the month is past the freeze; no-op when done. One-off: `manage.py freeze_scorecard_months [--month YYYY-MM-01]`. |
 | `cadence_reminders` | tl_scorecard | hourly | Squad meeting due and overdue reminders. |
 | `one_on_one_reminders` | tl_scorecard | hourly | Recurring 1-on-1 reminders. |
 | `meeting_plan_reminders` | tl_scorecard | hourly | Manager meeting reminders, at most one a week. |
@@ -322,7 +322,6 @@ cron with `docker compose exec -T backend python manage.py <command>`:
 | Cancelled payroll run leftovers (one time) | `purge_cancelled_run_leftovers` | once after deploying 2026-11-04 | Deletes lines and draft entries kept by runs cancelled before `cancel_run` cleaned up after itself. Idempotent; nothing to schedule. |
 | Analytics retention | `purge_analytics_data` | daily | Snapshots and metric points older than `data_retention_days` (default 365). Not run at boot, so it needs the cron. |
 | Engagement freeze backfill | `finalize_frozen_metrics` | once after deploying the metrics freeze (optional daily) | Gives every snapshot past its freeze one final recompute; idempotent. Reads do it lazily, this is the bulk path. `docs/team-lifecycle.md` section 4. |
-| Scorecard month freeze | scheduler job `freeze_scorecard_months` | hourly (scheduler service) | Snapshots each TL's month blocks once the month is past the freeze; no-op when done. Needs the `scheduler` service; one-off: `manage.py freeze_scorecard_months [--month YYYY-MM-01]`. |
 | Archived data notice and purge | scheduler job `retention_notices` (daily, notices only) and `purge_expired_years` (manual: dry run first, `--apply --confirm PURGE-ARCHIVED-YEARS`) | notices daily, purge by a superuser | Notices go to superusers 90 and 30 days before a closed year's removal date (3 years; payroll 5). A purge removes database rows of one archived category after the gates in `docs/workflow-invariants.md` item 77 pass; the archive ZIP then becomes the only copy, so back up `SNAPSHOT_ROOT` first. Also available as the Archives page button. |
 | Archived team purge | `purge_archived_teams` | monthly (try `--dry-run` first) | Purges teams archived 365+ days with nothing depending on them and a closed archive year, plus detached calendar workspaces older than 365 days. Opt-in, not run at boot. `docs/team-lifecycle.md`. |
 | HBPR assignment archive | `purge_hbpr_archive` | optional | Runs at boot and lazily on the staff-only assignments list. Keeps an assignment with evidence or a shared or released squad meeting within its dates. |
@@ -338,7 +337,7 @@ Analytics export files in `media/analytics_exports/` have no retention job yet (
 
 ### 5.5 Ingress and real-client-IP checklist (before go-live)
 
-From `docs/reviews/2026-10-15-perf-optimization-review.md`, M1. The `/api/` rate limit
+From `docs/reviews/2026-10-15-perf-optimization-review.md` (removed in `c7b471d5`), M1. The `/api/` rate limit
 (20 r/s, burst 40) and the login limit are keyed on the client address nginx sees.
 
 1. The proxy terminates TLS and sends `X-Forwarded-Proto: https`.

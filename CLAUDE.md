@@ -79,7 +79,7 @@ Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item
 | client archive, delete, purge | WI 30 |
 | confidentiality, employee scope | WI §Team confidentiality |
 | payroll, wage, payslip | `docs/payroll.md` |
-| PM workspace pages, pairing | WI 103; `docs/handover/PM-INTEGRATION-TRACKER.md`; meetings and alerts: `docs/lm-meetings.md` |
+| PM workspace pages, pairing, PM scope and exports | WI 103; `docs/handover/PM-INTEGRATION-TRACKER.md`; meetings and alerts: `docs/lm-meetings.md` |
 | bundle/group rows, selection, bulk actions, list export | WI §Change-class checklists + §Frontend gate |
 | overtime bands, pricing, overnight, holiday rate | `docs/payroll.md` §4; WI 62-63 |
 | month cutoff, finalize_period | WI §Payroll and TL closure, 56 |
@@ -92,7 +92,7 @@ Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item
 | Line Manager dashboard | WI 93 |
 | admin dashboard, this month | WI 39 |
 | engagement, SLA, TTA, breach | `docs/engagement-metrics.md`; WI 41 |
-| Manager wording, rosters | WI 15, 40, 49, 52; `apps/permissions/display_names.py` |
+| Manager wording, rosters | WI §Plugin audit checklist item 15, WI 40, 49, 52; `apps/permissions/display_names.py` |
 | data import, importer | `CTX/plugins/data-import.md` |
 | backup, restore | `docs/site-backup-and-restore.md`; code: `CTX/plugins/backup-restore.md` |
 | maintenance mode | WI 37; `CTX/maintenance.md` |

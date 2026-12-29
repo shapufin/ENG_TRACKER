@@ -3,13 +3,24 @@
 ## Live Chart (read-only)
 
 People-centric, read-only; hierarchy from `italian_tl`/`albanian_tl`, Techs
-provide secondary grouping. Team membership is only a TL-scope source. All
-leader scoping reuses `get_team_member_ids()` (staff/HR=full, else TL=subtree,
-else HBPR or paired PM=their Line Managers' teams with the Manager above, else chain + Tech siblings; see
-"Scope by reader"). Employees without Tech remain under their
+provide secondary grouping. Team membership is only a TL-scope source. Who sees
+what: "Scope by reader" below. Employees without Tech remain under their
 Line Manager; only shared active Techs render. Plugin view permission is public. Frontend entry:
 `frontend/src/plugins/organigrama/`; React Flow/Dagre for desktop graphs,
 semantic mobile list <768px.
+
+### Scope by reader (2026-12-29)
+
+`build_scoped_tree`, first match wins:
+
+- staff, superuser, HR: full tree;
+- Manager / Line Manager: own subtree (`get_team_member_ids()`);
+- HBPR and paired Project Manager: the company tree narrowed by `narrowed_visible_user_ids` (their Line Managers,
+  those teams and the Manager above each); also the lazy `subtree/` scope;
+- everyone else, an unpaired PM included: their own chain plus Tech siblings.
+
+Every Line Manager node carries `project_manager`. Chart cards are `NODE_WIDTH` wide, the same figure the dagre layout
+spaces by. Custom charts have their own audience rules (below).
 
 ### Backend invariants
 
@@ -117,9 +128,3 @@ and existing groups.
   delegates to it.
 - `list_visible_chart_ids()` = 3 constant queries at 200 charts. Parity
   with `user_can_view_chart()` is test-locked. No rewrite warranted.
-
-## Scope by reader (2026-12-29)
-
-`build_scoped_tree`: staff/HR full tree; Manager/Line Manager subtree; HBPR and paired Project Manager the company tree
-narrowed by `narrowed_visible_user_ids` (also the lazy `subtree/` scope); everyone else their chain. Every Line Manager
-node carries `project_manager`. Chart cards are `NODE_WIDTH` wide, the same figure the dagre layout spaces by.

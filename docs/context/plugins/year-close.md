@@ -41,5 +41,5 @@ cd frontend; npx playwright test e2e/archives.spec.ts --project=chromium
 - Bundles: leaders from `leader_user_ids()`; payslips `payslips/<user>/<year>-<month>.pdf`; colliding names get ids (`assign_filenames`); `_count_drift` before the freeze.
 - Notices: `YearCloseAttentionNotice` (`year_close_attention`) once per change of reasons.
 - Purge: count check (`live_count`), `confirm_snapshot` / `POST archives/confirm-set/` for a rebuilt set, `payroll_hold` for overtime/standby.
-- Meetings: the archive holds the released text, else the participant text; long text goes on in "continued" rows. A closed year releases nothing: due reports wait until it is reopened.
+- Meetings: the archive holds the released text, else the participant text; long text goes on in "continued" rows; a draft is listed with an empty text, and the purge removes it with the year's other meetings. A closed year releases nothing: due reports wait until it is reopened.
 - Dress rehearsal: `test_year_close.py::YearCloseDressRehearsalTests`.
