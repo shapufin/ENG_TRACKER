@@ -1,5 +1,7 @@
 # CLAUDE.md Full Hot Invariants Archive
 
+> **Superseded 2026-12-29:** the HBPR, cadence and live-scorecard rules in this archive are earlier versions; current rules are in [docs/lm-meetings.md](../lm-meetings.md).
+
 Archived from `CLAUDE.md` on 2026-12-02 to reduce per-turn token overhead (~36k -> ~5k tokens).
 All rules remain active; `CLAUDE.md` holds concise summaries + pointers here and to `docs/workflow-invariants.md`.
 

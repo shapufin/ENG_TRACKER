@@ -1,5 +1,7 @@
 # PM Full Mockup Parity Implementation Plan
 
+> **Superseded 2026-12-29:** the note-only squad rule below is no longer current; see [docs/lm-meetings.md](../../lm-meetings.md). Kept as implementation history.
+
 > For agentic workers: use superpowers:executing-plans. One phase = one tested local commit on `feat/PM-INTEGRATION`; never push.
 
 **Goal:** every PM view, number and export in `PM_MOCKUP/DESIGN.md` works on real data, and meeting notes reach the people they are for.
