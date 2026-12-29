@@ -25,6 +25,7 @@ from .serializers_live import (
     DiscardPreviewSerializer,
     ErrorSerializer,
     LiveMeetingSerializer,
+    ReviewActionItemSerializer,
     RevisionSerializer,
     SharedMinutesSerializer,
     ShareMeetingSerializer,
@@ -137,6 +138,25 @@ class LiveMeetingViewSet(PluginPermissionMixin, viewsets.GenericViewSet):
         if changes.pop('revision') != meeting.revision:
             return _stale(LiveMeetingSerializer(meeting).data)
         meeting_live.update(meeting, changes)
+        return Response(LiveMeetingSerializer(meeting).data)
+
+    @extend_schema(
+        request=ReviewActionItemSerializer, responses={200: LiveMeetingSerializer, 409: StaleMeetingSerializer})
+    @action(detail=True, methods=['patch'], url_path=r'reviews/(?P<item_id>[0-9]+)')
+    @transaction.atomic
+    def review(self, request, pk=None, item_id=None):
+        """What this meeting found about a task carried into it."""
+        meeting = self._locked()
+        row = get_object_or_404(meeting.action_reviews, item_key=item_id, item__isnull=False)
+        # The meeting before the item, as in a close and a discard.
+        item = get_object_or_404(
+            MeetingActionItem.objects.select_for_update(), pk=row.item_id, leader=request.user)
+        serializer = ReviewActionItemSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data['revision'] != meeting.revision or data['item_revision'] != item.revision:
+            return _stale(LiveMeetingSerializer(meeting).data)
+        meeting_actions.review(meeting, row, item, data['outcome'], data['reason'])
         return Response(LiveMeetingSerializer(meeting).data)
 
     @extend_schema(responses={204: None, 409: ErrorSerializer})

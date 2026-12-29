@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from core.utils.timezone_local import business_today
 
 from .meeting_types import SQUAD, definition_of
-from .models import Meeting, MeetingActionItem
+from .models import Meeting, MeetingActionItem, MeetingActionReview
 
 
 def _is_squad(meeting_type) -> bool:
@@ -58,6 +58,41 @@ def items_for(meeting):
         | Q(closed_in__isnull=True, closed_on__gte=day),
         leader_id=meeting.organizer_id, **target,
     ).select_related('owner', 'opened_in')
+
+
+def carry(meeting) -> None:
+    """Fix, at the start, the tasks this meeting has to check: those still open before it."""
+    MeetingActionReview.objects.bulk_create([
+        MeetingActionReview(
+            meeting=meeting, item=item, item_key=item.pk, text=item.text, status=item.status,
+            owner_id=item.owner_id, due_date=item.due_date, escalate=item.escalate, item_revision=item.revision)
+        for item in items_for(meeting).exclude(status='closed')])
+
+
+def unreviewed(meeting):
+    """The carried tasks still to be checked. A deleted task needs no answer."""
+    return meeting.action_reviews.filter(outcome='pending', item__isnull=False)
+
+
+def review(meeting, row, item, outcome, reason) -> None:
+    """Keep what ``meeting`` found about a carried task and move the task with it.
+
+    A task decided since then, by a later meeting or outside this one, is left as it is."""
+    superseded = (
+        item.status == 'closed' and item.closed_in_id != meeting.pk
+    ) or item.reviews.filter(meeting__occurred_on__gt=meeting.occurred_on).exclude(outcome='pending').exists()
+    if not superseded:
+        closes = outcome != 'still_open'
+        if closes and item.status != 'closed':
+            item.status, item.closed_in, item.closed_on = 'closed', meeting, business_today()
+            _save(item)
+        elif not closes and item.status == 'closed':
+            item.status, item.closed_in, item.closed_on = row.status, None, None
+            _save(item)
+    row.outcome, row.reason, row.item_revision = outcome, reason, item.revision
+    row.save()
+    meeting.revision += 1
+    meeting.save(update_fields=['revision', 'updated_at'])
 
 
 def meetings_listing(item):

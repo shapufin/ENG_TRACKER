@@ -18,6 +18,7 @@ from .models import (
     MeetingConfidential,
     OneOnOneDetail,
     TeamMeetingDetail,
+    MeetingActionReview,
 )
 from .names import display_name
 
@@ -73,6 +74,18 @@ class LiveAttendeeSerializer(serializers.ModelSerializer):
 
     def get_name(self, obj) -> str:
         return display_name(obj.user)
+
+
+class ReviewActionItemSerializer(serializers.Serializer):
+    revision = serializers.IntegerField(min_value=0)
+    item_revision = serializers.IntegerField(min_value=0)
+    outcome = serializers.ChoiceField(choices=['done', 'still_open', 'dropped'])
+    reason = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+
+    def validate(self, attrs):
+        if attrs['outcome'] in MeetingActionReview.NEEDS_REASON and not attrs['reason']:
+            raise serializers.ValidationError({'reason': 'Say why this task is not done.'})
+        return attrs
 
 
 class ActionItemSerializer(serializers.ModelSerializer):
@@ -137,7 +150,21 @@ class LiveMeetingSerializer(serializers.ModelSerializer):
         return guests(obj)
 
     def get_action_items(self, obj) -> list:
-        return ActionItemSerializer(items_for(obj), many=True).data
+        items = ActionItemSerializer(items_for(obj), many=True).data
+        reviews = {row.item_key: row for row in obj.action_reviews.all()}
+        history = {}
+        for row in MeetingActionReview.objects.filter(
+                item_key__in=reviews, meeting__organizer=obj.organizer_id,
+                meeting__occurred_on__lt=obj.occurred_on).exclude(outcome='pending').select_related(
+                    'meeting').order_by('meeting__occurred_on', 'meeting_id'):
+            history.setdefault(row.item_key, []).append(
+                {'date': row.meeting.occurred_on.isoformat(), 'outcome': row.outcome, 'reason': row.reason})
+        for item in items:
+            row = reviews.get(item['id'])
+            if row:
+                item['review'] = {'outcome': row.outcome, 'reason': row.reason}
+                item['history'] = history.get(item['id'], [])
+        return items
 
     def get_edited_since_share(self, obj) -> bool:
         """Whether the readers have an older text than the author. False before the first share."""

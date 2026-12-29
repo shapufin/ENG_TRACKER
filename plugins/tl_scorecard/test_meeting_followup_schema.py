@@ -47,7 +47,7 @@ class PastEntryTests(LiveBase):
         squad = Meeting.objects.get(pk=self._start_squad().data['id'])
         self.assertEqual(squad.release_due_at, minutes_due_at(squad.started_at))
         one = Meeting.objects.get(pk=self._start().data['id'])
-        self.assertEqual((one.followup_version, one.release_due_at), (0, None))
+        self.assertEqual((one.followup_version, one.release_due_at), (1, None))
 
 
 class ActionReviewStorageTests(LiveBase):

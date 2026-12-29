@@ -200,7 +200,7 @@ def _attach_meeting_facts(rows: list[dict]) -> None:
     meetings = Meeting.objects.only('id', 'template_version', 'published_minutes').in_bulk(readable)
     for row in meeting_rows:
         meeting = meetings.get(row['record_id'])
-        view = shared_view(meeting, 'partner') if meeting else None
+        view = shared_view(meeting, 'partner', reasons=True) if meeting else None
         if view is None:
             row['facts'] = None
             continue
@@ -1046,6 +1046,6 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
                 if kind_lower == 'meeting':
                     # The text is there only while this PM may read the minutes, so the parts follow it.
                     item['minutes'] = (
-                        shared_view(Meeting.objects.get(pk=target_id), 'partner') if item['shared_summary'] else None)
+                        shared_view(Meeting.objects.get(pk=target_id), 'partner', reasons=True) if item['shared_summary'] else None)
                 return Response(item)
         raise NotFound('Governance record not found.')

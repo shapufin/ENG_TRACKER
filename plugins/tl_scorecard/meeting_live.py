@@ -22,7 +22,7 @@ from apps.users.services.team_leaders import albanian_tl_user_ids
 from core.utils.timezone_local import business_today, business_tz
 
 from .meeting_access import give_squad_minutes, pm_note_error
-from .meeting_actions import meetings_listing, put_back
+from .meeting_actions import carry, meetings_listing, put_back, unreviewed
 from .meeting_deadline import minutes_due_at
 from .meeting_minutes import as_text, build_minutes, for_reader, own_audience
 from .meeting_plans import squad_member_ids
@@ -201,6 +201,7 @@ def _create(draft, members) -> None:
     definition = definition_of(draft.meeting_type)
     planned = _planned_topic(draft) if definition.detail_model is TeamMeetingDetail else {}
     definition.detail_model.objects.create(meeting=draft, **planned)
+    carry(draft)
     if not definition.has_attendance:
         return
     # Only "Leave", never which kind (owner ruling Q3).
@@ -246,8 +247,8 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
         return existing, False
     members = list(squad_members(leader)) if definition_of(meeting_type).has_attendance else []
     draft.minutes_due_at = minutes_due_at(started_at)
+    draft.followup_version = 1
     if meeting_type == 'team_meeting':
-        draft.followup_version = 1
         # Entered after its deadline: one more working day to write it. The KPI keeps the first.
         draft.release_due_at = (
             draft.minutes_due_at if draft.minutes_due_at > now else minutes_due_at(now))
@@ -345,6 +346,8 @@ def share(meeting, project_manager=None) -> None:
     """Give the readers the minutes as they are now. No text comes from the client.
 
     ``project_manager`` is who reads squad minutes with the squad, when one is paired."""
+    if unreviewed(meeting).exists():
+        raise ValidationError({'detail': 'Review every carried task before sharing.'})
     minutes = build_minutes(meeting)
     if not any(section['bullets'] for section in minutes['sections']) and not minutes['action_items']:
         raise ValidationError({'detail': 'There is nothing to share yet. Write a point or add a task.'})
