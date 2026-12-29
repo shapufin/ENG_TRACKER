@@ -17,12 +17,16 @@ import dagre from "@dagrejs/dagre";
 import type { TreeNode } from "../types";
 import { OrgNode, type OrgNodeData } from "./OrgNode";
 import { OrgChartToolbar } from "./OrgChartToolbar";
-import { chartExportErrorMessage, downloadChartExport, pmSubtitle } from "./viewerHelpers";
+import {
+  chartExportErrorMessage,
+  downloadChartExport,
+  NODE_WIDTH,
+  pmSubtitle,
+} from "./viewerHelpers";
 import { cn } from "@/lib/utils";
 
 const nodeTypes: NodeTypes = { orgNode: OrgNode };
 
-const NODE_WIDTH = 180;
 const NODE_HEIGHT = 80;
 
 /** Check if a node matches the search query (case-insensitive). */
