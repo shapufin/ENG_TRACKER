@@ -169,24 +169,32 @@ DialogHeader.displayName = "DialogHeader";
 const TABBABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
+const canTakeFocus = (control: HTMLElement) => {
+  if (control.tabIndex < 0 || getComputedStyle(control).visibility === "hidden") return false;
+  for (let node: HTMLElement | null = control; node; node = node.parentElement) {
+    if (node.hidden || getComputedStyle(node).display === "none") return false;
+  }
+  return true;
+};
+
 /**
- * Radix only loops Tab at the dialog's first and last control. A focused body
- * with nothing after it would leave the dialog and be pulled straight back.
+ * Radix only loops Tab at the dialog's first and last control. A focused body with nothing
+ * after it (or, for Shift+Tab, before it) would leave the dialog and be pulled straight back.
  */
 const wrapTabFromBody = (event: React.KeyboardEvent<HTMLDivElement>) => {
   const body = event.currentTarget;
-  if (event.key !== "Tab" || event.shiftKey || event.target !== body) return;
+  if (event.key !== "Tab" || event.target !== body) return;
   const controls = Array.from(
     body
       .closest('[role="dialog"], [role="alertdialog"]')
       ?.querySelectorAll<HTMLElement>(TABBABLE) ?? []
-  );
-  const hasNext = controls.some(
-    (control) => body.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING
-  );
-  if (hasNext || !controls[0]) return;
+  ).filter(canTakeFocus);
+  const side = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+  if (controls.some((control) => body.compareDocumentPosition(control) & side)) return;
+  const target = controls[event.shiftKey ? controls.length - 1 : 0];
+  if (!target) return;
   event.preventDefault();
-  controls[0].focus();
+  target.focus();
 };
 
 const DialogBody = ({ className, onKeyDown, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

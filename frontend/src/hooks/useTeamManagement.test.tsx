@@ -32,6 +32,19 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 describe("useTeamManagement", () => {
+  it("asks the server for nothing when the viewer cannot manage a team", () => {
+    renderHook(() => useTeamManagement(false), { wrapper });
+    for (const query of [
+      overtimeService.getTeamLogs,
+      standbyService.getTeamLogs,
+      leaveService.getTeamLogs,
+      leaveService.getTeamBalances,
+      userService.getMyTeamMembers,
+    ]) {
+      expect(query).not.toHaveBeenCalled();
+    }
+  });
+
   it("loads data and exposes mutations", async () => {
     vi.mocked(overtimeService.getTeamLogs).mockResolvedValue({ results: [{ id: 1 }] } as any);
     vi.mocked(standbyService.getTeamLogs).mockResolvedValue({ results: [{ id: 2 }] } as any);

@@ -17,16 +17,16 @@ const displayName = (person: { first_name: string; last_name: string; username: 
  */
 export const useMemberIdentity = (memberId: number | undefined) => {
   const { user } = useAuth();
-  const { isProjectManager, isTeamLeader, isHR } = computePermissions(user);
+  const { isTeamLeader } = computePermissions(user);
   const isAdmin = Boolean(user?.is_staff || user?.is_superuser);
-  // A Project Manager has no squad to ask for (403); the page they came from passes the name.
-  const isPmOnly = isProjectManager && !isTeamLeader && !isHR;
+  // Only a leader has a squad to ask for (403 otherwise). For anyone else, such as a Project
+  // Manager, the page they came from passes the name.
   const passedName = (useLocation().state as { memberName?: string } | null)?.memberName;
 
   const { data: squad } = useQuery({
     queryKey: ["ticket_kpi", "squad_profiles"],
     queryFn: () => userService.getMyTeamMembers({ excludeManagers: true }),
-    enabled: Boolean(memberId) && !isAdmin && !isPmOnly,
+    enabled: Boolean(memberId) && !isAdmin && isTeamLeader,
   });
   const { data: detail } = useQuery({
     queryKey: ["users", "detail", memberId],

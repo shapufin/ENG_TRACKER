@@ -38,4 +38,28 @@ describe("useMemberIdentity", () => {
     const { result } = renderHook(() => useMemberIdentity(9), { wrapper });
     await waitFor(() => expect(result.current.name).toBe("Real Name"));
   });
+
+  it.each([
+    ["employee", { roles: ["employee"] }],
+    ["HR", { roles: ["hr"] }],
+    ["PM who is also HR", { roles: ["project_manager", "hr"] }],
+  ])("asks for no squad as %s", (_label, roles) => {
+    user = { id: 1, ...roles };
+    renderHook(() => useMemberIdentity(9), { wrapper });
+    expect(userService.getMyTeamMembers).not.toHaveBeenCalled();
+    expect(userService.getUser).not.toHaveBeenCalled();
+  });
+
+  it("reads the user directly as an admin", async () => {
+    user = { id: 1, is_staff: true };
+    vi.mocked(userService.getUser).mockResolvedValue({
+      id: 9,
+      first_name: "Ada",
+      last_name: "Min",
+      username: "a",
+    } as never);
+    const { result } = renderHook(() => useMemberIdentity(9), { wrapper });
+    await waitFor(() => expect(result.current.name).toBe("Ada Min"));
+    expect(userService.getMyTeamMembers).not.toHaveBeenCalled();
+  });
 });

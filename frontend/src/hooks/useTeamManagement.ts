@@ -37,7 +37,7 @@ async function fetchAllTeamPages<T>(
  *
  * Extracted from TeamManagementPage to reduce complexity.
  */
-export const useTeamManagement = () => {
+export const useTeamManagement = (enabled = true) => {
   const qc = useQueryClient();
   const invalidateVacationData = useInvalidateVacationData();
 
@@ -47,6 +47,7 @@ export const useTeamManagement = () => {
     queryFn: () => fetchAllTeamPages(overtimeService.getTeamLogs),
     staleTime: TEAM_STALE_MS,
     refetchOnWindowFocus: false,
+    enabled,
   });
 
   // Standby data
@@ -55,6 +56,7 @@ export const useTeamManagement = () => {
     queryFn: () => fetchAllTeamPages(standbyService.getTeamLogs),
     staleTime: TEAM_STALE_MS,
     refetchOnWindowFocus: false,
+    enabled,
   });
 
   // Leave data
@@ -63,6 +65,7 @@ export const useTeamManagement = () => {
     queryFn: () => fetchAllTeamPages(leaveService.getTeamLogs),
     staleTime: TEAM_STALE_MS,
     refetchOnWindowFocus: false,
+    enabled,
   });
 
   // Team members data
@@ -71,6 +74,7 @@ export const useTeamManagement = () => {
     queryFn: () => userService.getMyTeamMembers(),
     staleTime: TEAM_STALE_MS,
     refetchOnWindowFocus: false,
+    enabled,
   });
 
   // Team balances data
@@ -79,6 +83,7 @@ export const useTeamManagement = () => {
     queryFn: () => leaveService.getTeamBalances(),
     staleTime: TEAM_STALE_MS,
     refetchOnWindowFocus: false,
+    enabled,
   });
 
   // Mutations for overtime

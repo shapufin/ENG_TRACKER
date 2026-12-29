@@ -1,6 +1,8 @@
 /**
- * Screenshots every non-admin route per role, at 1440 and 390, light and dark, and writes
- * report.json with table row counts, error boundaries and failed API calls.
+ * Screenshots every non-admin route per role, at 1440 (desktop) and 390 (phone: mobile and touch
+ * emulation), light and dark, and writes report.json with table row counts, error boundaries and
+ * failed API calls. A phone page gets a fixed-viewport shot and a `.full` one of the whole page.
+ * Exits non-zero when a route cannot be resolved or a page does not finish loading.
  *
  * Needs the e2e servers (Django with config.settings_e2e, Vite on 5173) and
  * `python scripts/seed_ui_demo_data.py`. Not part of CI.
@@ -105,15 +107,49 @@ async function signIn(page, username) {
   });
 }
 
+/** Waits for the page to finish loading and gives back what never did. */
 async function settle(page) {
-  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  const late = [];
   await page
-    .waitForFunction(() => !document.querySelector(".animate-pulse, .animate-spin"), null, {
-      timeout: 8_000,
-    })
-    .catch(() => {});
+    .waitForLoadState("networkidle", { timeout: 15_000 })
+    .catch(() => late.push("timeout: network never idle"));
+  await page
+    .waitForFunction(
+      () =>
+        // A status dot pulses for ever; only something bigger is a skeleton or a spinner.
+        [...document.querySelectorAll(".animate-pulse, .animate-spin")].every(
+          (el) => el.getBoundingClientRect().width <= 8
+        ),
+      null,
+      { timeout: 8_000 }
+    )
+    .catch(() => late.push("timeout: still loading"));
   await page.waitForTimeout(400);
+  return late;
 }
+
+/** The app scrolls inside its own container, so grow the window to get the whole page in one shot. */
+async function shootWholePage(page, { width, height }, path) {
+  const extra = await page.evaluate(() =>
+    Math.max(
+      0,
+      ...[...document.querySelectorAll("body, body *")]
+        .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY))
+        .filter((el) => el.clientHeight > window.innerHeight / 2)
+        .map((el) => el.scrollHeight - el.clientHeight),
+      document.documentElement.scrollHeight - window.innerHeight
+    )
+  );
+  await page.setViewportSize({ width, height: Math.min(height + extra, 6000) });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path });
+  await page.setViewportSize({ width, height });
+}
+
+const DEVICES = [
+  { viewport: { width: 1440, height: 900 } },
+  { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+];
 
 /** Opens the list page that shows the record and follows it: meetings and runs have no fixed id. */
 async function resolveRoute(username, route) {
@@ -141,58 +177,48 @@ const browser = await chromium.launch();
 for (const [role, [username, routes]] of Object.entries(ROLES)) {
   if (only && !only.includes(role)) continue;
   mkdirSync(join(out, role), { recursive: true });
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    reducedMotion: "reduce",
-    serviceWorkers: "block",
-  });
-  const page = await context.newPage();
-  let failed = [];
-  let errors = [];
-  page.on("response", (response) => {
-    const url = new URL(response.url());
-    if (url.pathname.startsWith("/api/") && response.status() >= 400)
-      failed.push(`${response.status()} ${url.pathname}`);
-  });
-  page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
-  if (username) await signIn(page, username);
-  else await page.goto(`${ORIGIN}/login`);
+  for (const device of DEVICES) {
+    const { width } = device.viewport;
+    const context = await browser.newContext({
+      ...device,
+      reducedMotion: "reduce",
+      serviceWorkers: "block",
+    });
+    const page = await context.newPage();
+    let failed = [];
+    let errors = [];
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith("/api/") && response.status() >= 400)
+        failed.push(`${response.status()} ${url.pathname}`);
+    });
+    page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
+    if (username) await signIn(page, username);
+    else await page.goto(`${ORIGIN}/login`);
 
-  for (const theme of ["light", "dark"]) {
-    await page.evaluate((value) => localStorage.setItem("theme", value), theme);
-    for (const template of routes) {
-      const route = await resolveRoute(username, template);
-      if (!route) {
-        report.push({ role, theme, route: template, problem: "no record to open" });
-        continue;
-      }
-      failed = [];
-      errors = [];
-      const name = template
-        .slice(1)
-        .replace(/\/:?/g, "_")
-        .replace(/_0{8}.*$/, "");
-      for (const [width, height] of [
-        [1440, 900],
-        [390, 844],
-      ]) {
-        await page.setViewportSize({ width, height });
-        if (width === 1440) await page.goto(ORIGIN + route);
-        await settle(page);
-        // The app scrolls inside its own container, so grow the window to get the whole page in one shot.
-        const extra = await page.evaluate(() =>
-          Math.max(
-            0,
-            ...[...document.querySelectorAll("body, body *")]
-              .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY))
-              .filter((el) => el.clientHeight > window.innerHeight / 2)
-              .map((el) => el.scrollHeight - el.clientHeight),
-            document.documentElement.scrollHeight - window.innerHeight
-          )
-        );
-        await page.setViewportSize({ width, height: Math.min(height + extra, 6000) });
-        await page.waitForTimeout(250);
-        await page.screenshot({ path: join(out, role, `${name}.${width}.${theme}.png`) });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => localStorage.setItem("theme", value), theme);
+      for (const template of routes) {
+        const route = await resolveRoute(username, template);
+        if (!route) {
+          report.push({ role, theme, width, route: template, problem: "no record to open" });
+          continue;
+        }
+        failed = [];
+        errors = [];
+        const name = template
+          .slice(1)
+          .replace(/\/:?/g, "_")
+          .replace(/_0{8}.*$/, "");
+        const file = join(out, role, `${name}.${width}.${theme}`);
+        await page.goto(ORIGIN + route);
+        const late = await settle(page);
+        if (device.isMobile) {
+          await page.screenshot({ path: `${file}.png` });
+          await shootWholePage(page, device.viewport, `${file}.full.png`);
+        } else {
+          await shootWholePage(page, device.viewport, `${file}.png`);
+        }
         const state = await page.evaluate(() => ({
           path: location.pathname,
           tables: [...document.querySelectorAll("table")].map(
@@ -208,13 +234,14 @@ for (const [role, [username, routes]] of Object.entries(ROLES)) {
           width,
           route: template,
           ...state,
+          problem: late.join(", ") || undefined,
           failed: [...new Set(failed)],
           errors: [...new Set(errors)],
         });
       }
     }
+    await context.close();
   }
-  await context.close();
   console.log(`${role}: done`);
 }
 await browser.close();
@@ -223,7 +250,7 @@ writeFileSync(
   JSON.stringify(report, null, 1)
 );
 
-for (const row of report.filter((r) => r.theme === "light" && r.width !== 390)) {
+for (const row of report) {
   const flags = [
     row.problem,
     row.path && !row.route.includes(":") && row.path !== row.route && `redirected to ${row.path}`,
@@ -231,5 +258,8 @@ for (const row of report.filter((r) => r.theme === "light" && r.width !== 390)) 
     row.failed?.length && row.failed.join(", "),
     row.errors?.length && row.errors.join(" | "),
   ].filter(Boolean);
-  console.log(`${row.role} ${row.route} rows=[${row.tables ?? ""}] ${flags.join("; ")}`);
+  console.log(
+    `${row.role} ${row.width} ${row.theme} ${row.route} rows=[${row.tables ?? ""}] ${flags.join("; ")}`
+  );
 }
+if (report.some((row) => row.problem)) process.exitCode = 1;
