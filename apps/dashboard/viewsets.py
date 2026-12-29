@@ -2,6 +2,8 @@
 Dashboard app viewsets.
 """
 
+from datetime import datetime, time
+
 from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -287,21 +289,29 @@ class DashboardWidgetViewSet(viewsets.ReadOnlyModelViewSet):
         if error == 'team_not_found':
             return Response({'error': 'Team not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        # 3 aggregate queries instead of 9 sequential COUNT queries
+        today = business_today()
+        decided_this_month = Q(
+            status='approved',
+            approved_at__gte=datetime.combine(today.replace(day=1), time.min, tzinfo=business_tz()),
+        )
+        # 3 aggregate queries instead of 12 sequential COUNT queries
         ot_rows, sb_rows, lv_rows = self._queue_rows(request.user, team_member_ids)
         ot_stats = ot_rows.aggregate(
             pending=Count('id', filter=Q(status='pending')),
             approved=Count('id', filter=Q(status='approved')),
+            approved_month=Count('id', filter=decided_this_month),
             rejected=Count('id', filter=Q(status='rejected')),
         )
         sb_stats = sb_rows.aggregate(
             pending=Count('id', filter=Q(status='pending')),
             approved=Count('id', filter=Q(status='approved')),
+            approved_month=Count('id', filter=decided_this_month),
             rejected=Count('id', filter=Q(status='rejected')),
         )
         lv_stats = lv_rows.aggregate(
             pending=Count('id', filter=Q(status='pending')),
             approved=Count('id', filter=Q(status='approved')),
+            approved_month=Count('id', filter=decided_this_month),
             rejected=Count('id', filter=Q(status='rejected')),
         )
 
@@ -310,11 +320,12 @@ class DashboardWidgetViewSet(viewsets.ReadOnlyModelViewSet):
         pending_leaves = lv_stats['pending']
         team_size = len(team_member_ids)
 
-        approved_count = ot_stats['approved'] + sb_stats['approved'] + lv_stats['approved']
+        # "Approved MTD" counts decisions of the current business month; the total stays all-time.
+        approved_count = ot_stats['approved_month'] + sb_stats['approved_month'] + lv_stats['approved_month']
+        approved_total = ot_stats['approved'] + sb_stats['approved'] + lv_stats['approved']
         rejected_count = ot_stats['rejected'] + sb_stats['rejected'] + lv_stats['rejected']
-        total_count = pending_overtime + pending_standby + pending_leaves + approved_count + rejected_count
+        total_count = pending_overtime + pending_standby + pending_leaves + approved_total + rejected_count
 
-        today = business_today()
         on_leave_ids = set(LeaveRequest.objects.filter(
             user_id__in=team_member_ids,
             status='approved',
