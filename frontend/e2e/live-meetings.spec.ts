@@ -12,6 +12,9 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { execFileSync } from "child_process";
+import { dirname, resolve } from "path";
+import { fileURLToPath } from "url";
 import { E2E_CREDENTIALS, fetchApiToken, loginAsUser } from "./helpers";
 
 const API = "http://127.0.0.1:8000/api/plugins/tl_scorecard";
@@ -24,6 +27,27 @@ const PM = { username: "e2e_pm", password: LM.password };
 const SHOTS = process.env.SHOTS;
 
 test.describe.configure({ timeout: 90_000 });
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+/** Runs Django code on the e2e database and gives back what it printed. */
+const django = (code: string) => {
+  const [python, ...version] = process.platform === "win32" ? ["py", "-3.14"] : ["python"];
+  return execFileSync(
+    python,
+    [...version, "manage.py", "shell", "--settings=config.settings_e2e", "-c", code],
+    { cwd: ROOT, stdio: "pipe", encoding: "utf8" }
+  );
+};
+
+// Only the last 7 days can be entered, and a later meeting asks about earlier open tasks: each
+// test starts with none of this Line Manager's meetings.
+test.beforeEach(() =>
+  django(
+    "from plugins.tl_scorecard.models import Meeting, MeetingActionItem as Item;" +
+      `Item.objects.filter(leader__username='${LM.username}').delete();` +
+      `Meeting.objects.filter(organizer__username='${LM.username}').delete()`
+  )
+);
 
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`live meetings, ${scheme}`, () => {
@@ -79,6 +103,17 @@ for (const scheme of ["light", "dark"] as const) {
         await page.screenshot({ path: `${SHOTS}/${info.project.name}-${scheme}-${name}.png` });
       };
       return { page, context, errors, look, phone };
+    };
+
+    /** The PM's Meetings page, with the drawer of the one meeting that matches ``mark``. */
+    const openForPm = async (page: Page, mark: string) => {
+      await page.goto("/pm/meetings");
+      await page.getByPlaceholder("Search meetings or people...").fill(mark);
+      // A row on a desktop, a card on a phone: either one opens the drawer.
+      const inspect = page.getByText("Inspect", { exact: true }).locator("visible=true");
+      await expect(inspect).toHaveCount(1);
+      await inspect.click();
+      return page.getByRole("dialog");
     };
 
     /** Enters a past meeting on a free day and waits for its page. */
@@ -243,22 +278,13 @@ for (const scheme of ["light", "dark"] as const) {
         page.getByRole("button", { name: "Stop sharing with Project Manager" })
       ).toBeVisible();
       expect(await pmRead()).toBe(1);
-      await pm.page.goto(`/pm/scorecard?tab=records&q=${mark}`);
-      await pm.page.getByRole("button", { name: /^View/ }).locator("visible=true").first().click();
+      await openForPm(pm.page, mark);
       // The PM reads what the employee does not: the allocation and what is escalated.
       const read = pm.page.getByRole("dialog");
       await expect(read).toContainText(/Allocation\s*IDLE risk/);
       await expect(read).toContainText("Flagged for you");
       await expect(read).not.toContainText("SECRET");
       await pm.look("pm-records");
-      // The same meeting on the PM's own Meetings page.
-      await pm.page.goto("/pm/meetings");
-      await pm.page.getByPlaceholder("Search meetings or people...").fill(mark);
-      // A row on a desktop, a card on a phone: either one opens the drawer.
-      const inspect = pm.page.getByText("Inspect", { exact: true }).locator("visible=true");
-      await expect(inspect).toHaveCount(1);
-      await inspect.click();
-      await expect(pm.page.getByRole("dialog")).toContainText("Flagged for you");
       await pm.page.keyboard.press("Escape");
       await expect(pm.page.getByRole("dialog")).toHaveCount(0);
       await pm.look("pm-meetings");
@@ -295,7 +321,7 @@ for (const scheme of ["light", "dark"] as const) {
       for (const { context } of [lm, employee, pm]) await context.close();
     });
 
-    test("squad: attendance, topics, note, one Share for the squad, the HBPR and the PM", async ({
+    test("squad: attendance, topics, note, Share for the squad, the PM and HBPR at the deadline", async ({
       browser,
     }, info) => {
       const mark = `S${Date.now()}`;
@@ -372,18 +398,29 @@ for (const scheme of ["light", "dark"] as const) {
       await expect.poll(async () => (await pmRows())[0]?.pm_note).toBe(`${mark} note`);
       expect((await pmRows())[0].shared_summary).toBeNull();
 
-      // One Share for all three readers (ruling 2026-12-28).
+      // Share is for the squad; the PM and HBPR get the report at its deadline (ruling 2026-12-29).
       await expect(page.getByRole("button", { name: /Project Manager$/ })).toHaveCount(0);
       await page.getByRole("button", { name: "Share minutes" }).click();
       await look("squad-share");
       await page.getByRole("dialog").getByRole("button", { name: "Share minutes" }).click();
       await isShared(lm);
+      expect((await pmRows())[0].shared_summary).toBeNull();
+
+      const id = Number(page.url().split("/").pop());
+      django(
+        "from django.utils import timezone; from plugins.tl_scorecard.models import Meeting;" +
+          `Meeting.objects.filter(pk=${id}).update(release_due_at=timezone.now())`
+      );
+      await expect
+        .poll(async () => (await pmRows())[0]?.shared_summary)
+        .toContain(`${mark} migration`);
+      await page.reload();
       await expect(page.getByText("Shared with E2E ProjectManager.")).toBeVisible();
-      expect((await pmRows())[0].shared_summary).toContain(`${mark} migration`);
+      await look("squad-locked");
 
       const pm = await signIn(browser, info, PM);
-      await pm.page.goto(`/pm/scorecard?tab=records&type=meeting&status=team_meeting&q=${mark}`);
-      await pm.page.getByRole("button", { name: /^View/ }).locator("visible=true").first().click();
+      await pm.page.goto("/pm/meetings");
+      await pm.page.getByText("Inspect").locator("visible=true").first().click();
       await expect(pm.page.getByRole("dialog")).toContainText(`${mark} migration`);
       await pm.look("pm-squad-minutes");
 
@@ -403,7 +440,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(minutes).not.toContainText(/Runbook B|Flagged for|note/);
       await employee.look("employee-squad");
 
-      // The Project Manager's part can be stopped alone, and only an explicit share gives it back.
+      // The Project Manager's part can be stopped alone, and for a released report that is final.
       await look("squad-shared-status");
       await page.getByRole("button", { name: "Stop sharing with E2E ProjectManager" }).click();
       const stop = page.getByRole("dialog", { name: "Stop sharing with E2E ProjectManager?" });
@@ -415,12 +452,44 @@ for (const scheme of ["light", "dark"] as const) {
       await employee.page.getByRole("tab", { name: "Squad meetings" }).click();
       await expect(minutes).toContainText("Lesson A");
       await look("squad-stopped");
-      await page.getByRole("button", { name: "Share again" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Share again" }).click();
-      await expect(page.getByText("Shared with E2E ProjectManager.")).toBeVisible();
-      expect((await pmRows())[0].shared_summary).toContain(`${mark} migration`);
       for (const { errors } of [lm, employee, pm]) expect(errors).toEqual([]);
       for (const { context } of [lm, employee, pm]) await context.close();
+    });
+
+    test("a carried task is checked, with a reason when not done, before sharing", async ({
+      browser,
+    }, info) => {
+      const mark = `C${Date.now()}`;
+      const lm = await signIn(browser, info, LM, /400/);
+      const { page, look } = lm;
+      await enterPast(page, "1-on-1");
+      const add = page.getByRole("textbox", { name: "New task" });
+      await add.fill(`${mark} order the laptop`);
+      await add.press("Enter");
+      await expect(page.getByRole("textbox", { name: "Task 1" })).toBeVisible();
+
+      await page.goto("/tl-scorecard?tab=meetings");
+      await page.getByRole("button", { name: "Start meeting" }).click();
+      await page.getByRole("dialog").getByRole("combobox").click();
+      await page.getByRole("option").first().click();
+      await page.getByRole("dialog").getByRole("button", { name: "Start meeting" }).click();
+      await page.waitForURL(/\/tl-scorecard\/meetings\/\d+$/);
+      const check = page.getByRole("group", { name: "Check of task 1" });
+      await expect(check).toContainText("Check before sharing:");
+      await check.getByRole("button", { name: "Still open" }).click();
+      const why = page.getByRole("textbox", { name: "Why is task 1 not done?" });
+      await why.fill(`${mark} waiting for the supplier`);
+      await look("task-reason");
+      await page.getByRole("button", { name: "Save reason" }).click();
+      await expect(check).toContainText("Checked:");
+      await page.reload();
+      await expect(why).toHaveValue(`${mark} waiting for the supplier`);
+      await check.getByRole("button", { name: "Done" }).click();
+      await expect(why).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Mark done: task 1" })).toHaveCount(0);
+      await look("task-done");
+      expect(lm.errors).toEqual([]);
+      await lm.context.close();
     });
 
     test("two tabs, offline private notes, discard", async ({ browser }, info) => {
@@ -855,9 +924,7 @@ for (const scheme of ["light", "dark"] as const) {
       expect(direct.status()).toBe(404);
 
       const pm = await signIn(browser, info, PM, /403|404/);
-      await pm.page.goto(`/pm/scorecard?tab=records&q=${mark}`);
-      await pm.page.getByRole("button", { name: /^View/ }).locator("visible=true").first().click();
-      const read = pm.page.getByRole("dialog");
+      const read = await openForPm(pm.page, mark);
       await expect(read).toContainText(/Allocation\s*IDLE risk/);
       await expect(read).toContainText(`${mark} point 1`);
       await expect(read).not.toContainText(/SECRET|NOT SHARED|private/i);
@@ -1212,16 +1279,14 @@ for (const scheme of ["light", "dark"] as const) {
 
       // An old 1-on-1 stays readable, editable and shareable.
       const people = await (await page.request.get(`${API}/team-members/`, { headers })).json();
-      const old = await page.request.post(`${API}/meetings/`, {
-        headers,
-        data: {
-          meeting_type: "one_on_one",
-          counterparty: people[0].id,
-          occurred_on: "2026-10-06",
-          notes: `${mark} old notes`,
-        },
-      });
-      expect(old.status()).toBe(201);
+      // Written straight to the database: the form no longer takes a day this old.
+      const seeded = django(
+        "from django.contrib.auth.models import User; from plugins.tl_scorecard.models import Meeting;" +
+          `lm = User.objects.get(username='${LM.username}');` +
+          `row = Meeting.objects.create(meeting_type='one_on_one', organizer=lm, recorded_by=lm, ` +
+          `counterparty_id=${people[0].id}, occurred_on='2026-10-06', notes='${mark} old notes');` +
+          "print('ID', row.pk)"
+      );
       await page.goto("/tl-scorecard?tab=records&kind=meetings&from=2026-10-06&to=2026-10-06");
       await page
         .getByRole("tabpanel")
@@ -1231,7 +1296,7 @@ for (const scheme of ["light", "dark"] as const) {
         .click();
       await expect(shell).toContainText(/K\d+ old notes/);
       await look("old-record");
-      const oldId = ((await old.json()) as { id: number }).id;
+      const oldId = Number(/ID (\d+)/.exec(seeded)![1]);
       await page.keyboard.press("Escape");
       const share = await page.request.post(`${API}/meetings/${oldId}/share/`, {
         headers,
