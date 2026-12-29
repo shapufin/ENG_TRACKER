@@ -44,6 +44,7 @@ from .services.carry_over import (
     move_request_days,
     plan_vacation_split,
     reserve_vacation_days,
+    spendable_balances_q,
 )
 from .filters import LeaveRequestFilter
 from .services.pm_privacy import leave_visibility
@@ -554,8 +555,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         return queryset.prefetch_related(self._current_balances_prefetch())
 
     def _current_balances_prefetch(self, *, all_types=False):
-        """Current-year balances of each row's user, read by the serializer in one query."""
-        balances = LeaveBalance.objects.filter(year=timezone.now().year)
+        """Spendable balances of each row's user, read by the serializer in one query."""
+        balances = LeaveBalance.objects.filter(spendable_balances_q(business_today().year))
         if not all_types:
             balances = balances.filter(leave_type='vacation')
         return Prefetch(
@@ -709,8 +710,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 target_user, start_date, end_date,
                 is_half_day=is_half_day, half_day_period=serializer.validated_data.get('half_day_period'),
             )
+            self._ensure_year_open(start_date)
             if request_type == 'vacation':
-                self._ensure_year_open(start_date)
                 self._validate_vacation_request(target_user, start_date, end_date, is_half_day)
             obj = serializer.save(user=target_user)
             if request_type == 'vacation':
@@ -833,9 +834,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
     @staticmethod
     def _populate_admin_user_summaries(summaries, queryset, window):
-        current_year = business_today().year
-        balances = LeaveBalance.objects.filter(leave_type='vacation').filter(
-            Q(year=current_year, is_carry_over=False) | Q(year=current_year - 1, is_carry_over=True),
+        balances = LeaveBalance.objects.filter(
+            spendable_balances_q(business_today().year), leave_type='vacation',
         )
         users = get_user_model().objects.filter(pk__in=summaries).select_related('profile').prefetch_related(
             'profile__team_memberships__team', Prefetch('leave_balances', queryset=balances, to_attr='vacation_balances'),
@@ -879,6 +879,22 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 summary[field] += counted_days(row, holidays)
             if window:
                 summary['days_in_window'] += _admin_leave_days_in_window(row, *window, holidays)
+
+    @staticmethod
+    def _is_own_taken_leave(user, obj):
+        """Approved leave that has started is a record: its owner cannot delete it (ruling 2026-12-29)."""
+        return (
+            obj.user_id == user.id and not (user.is_staff or user.is_superuser)
+            and obj.status == 'approved' and obj.start_date <= business_today()
+        )
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if self.action == 'destroy' and self._is_own_taken_leave(request.user, obj):
+            raise PermissionDenied('Approved leave that has started cannot be deleted. Ask your leader to remove it.')
+
+    def _can_delete(self, user, obj):
+        return super()._can_delete(user, obj) and not self._is_own_taken_leave(user, obj)
 
     def perform_destroy(self, instance):
         with transaction.atomic():
