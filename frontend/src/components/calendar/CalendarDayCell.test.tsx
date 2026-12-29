@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { CalendarDayCell } from "./CalendarDayCell";
+import { businessToday } from "@/lib/date-format-utils";
 
 vi.mock("./EventTooltip", () => ({ EventTooltip: ({ children }: any) => children }));
 vi.mock("./EventCard", () => ({
@@ -77,13 +78,18 @@ describe("CalendarDayCell", () => {
 
   it("today cell: glow class, info border, Today tag, info date badge", () => {
     render(
-      <CalendarDayCell date={new Date()} events={[]} isCurrentMonth={true} onSelect={vi.fn()} />
+      <CalendarDayCell
+        date={businessToday()}
+        events={[]}
+        isCurrentMonth={true}
+        onSelect={vi.fn()}
+      />
     );
     const cell = screen.getByRole("gridcell");
     expect(cell.className).toContain("calendar-today-glow");
     expect(cell.className).toContain("border-info/40");
     expect(screen.getByText("Today")).toBeInTheDocument();
-    expect(screen.getByText(String(new Date().getDate())).className).toContain("bg-info");
+    expect(screen.getByText(String(businessToday().getDate())).className).toContain("bg-info");
   });
 
   it("plain current-month cell shows + Book affordance (decorative)", () => {
@@ -95,7 +101,12 @@ describe("CalendarDayCell", () => {
 
   it("today cell does not show + Book", () => {
     render(
-      <CalendarDayCell date={new Date()} events={[]} isCurrentMonth={true} onSelect={vi.fn()} />
+      <CalendarDayCell
+        date={businessToday()}
+        events={[]}
+        isCurrentMonth={true}
+        onSelect={vi.fn()}
+      />
     );
     expect(screen.queryByText("+ Book")).not.toBeInTheDocument();
   });
