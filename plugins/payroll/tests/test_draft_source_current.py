@@ -71,3 +71,9 @@ class DraftSourceTests(TestCase):
         run = self._draft()
         self.assertFalse(run.source_entries.exists())
         self.assertEqual(run.lines.get().overtime_amount, 0)
+
+    def test_an_entry_deleted_after_the_draft_blocks_finalize(self):
+        run = self._draft()
+        OvertimeLog.objects.filter(pk=self.entry.pk).update(is_deleted=True)
+        with self.assertRaisesMessage(ValidationError, 'was deleted'):
+            finalize_run(run, self.admin)

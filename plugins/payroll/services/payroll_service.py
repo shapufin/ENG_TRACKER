@@ -810,6 +810,11 @@ def _finalize_run_entries(locked_run: PayrollRun) -> None:
     for entry in entries:
         source_model = OvertimeLog if entry.source_kind == 'overtime' else StandbyLog
         source = source_model.objects.select_for_update().get(pk=entry.source_id)
+        if source.is_deleted:
+            raise ValidationError(
+                f'{entry.source_kind.title()} entry {entry.source_id} was deleted after this draft was '
+                'generated. Regenerate the payroll run before finalizing.'
+            )
         if source.status != 'approved':
             raise ValidationError(
                 f'{entry.source_kind.title()} entry {entry.source_id} is not approved.'
