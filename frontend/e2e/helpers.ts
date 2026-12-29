@@ -8,7 +8,22 @@
  * already unit-tested in Vitest; the E2E suite validates the integration
  * (login → queue → flush → backend persistence).
  */
+import { execFileSync } from "child_process";
+import { dirname, resolve } from "path";
+import { fileURLToPath } from "url";
 import { request, type Page, type Request } from "@playwright/test";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** Runs Django code on the e2e database and gives back what it printed. */
+export const django = (code: string) => {
+  const [python, ...version] = process.platform === "win32" ? ["py", "-3.14"] : ["python"];
+  return execFileSync(
+    python,
+    [...version, "manage.py", "shell", "--settings=config.settings_e2e", "-c", code],
+    { cwd: ROOT, stdio: "pipe", encoding: "utf8" }
+  );
+};
 
 const E2E_PASSWORD = "e2e_pass_2026";
 

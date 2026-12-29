@@ -12,10 +12,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-import { execFileSync } from "child_process";
-import { dirname, resolve } from "path";
-import { fileURLToPath } from "url";
-import { E2E_CREDENTIALS, fetchApiToken, loginAsUser } from "./helpers";
+import { E2E_CREDENTIALS, fetchApiToken, loginAsUser, django } from "./helpers";
 
 const API = "http://127.0.0.1:8000/api/plugins/tl_scorecard";
 const LM = E2E_CREDENTIALS.albanianTeamLeader;
@@ -27,17 +24,6 @@ const PM = { username: "e2e_pm", password: LM.password };
 const SHOTS = process.env.SHOTS;
 
 test.describe.configure({ timeout: 90_000 });
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-/** Runs Django code on the e2e database and gives back what it printed. */
-const django = (code: string) => {
-  const [python, ...version] = process.platform === "win32" ? ["py", "-3.14"] : ["python"];
-  return execFileSync(
-    python,
-    [...version, "manage.py", "shell", "--settings=config.settings_e2e", "-c", code],
-    { cwd: ROOT, stdio: "pipe", encoding: "utf8" }
-  );
-};
 
 // Only the last 7 days can be entered, and a later meeting asks about earlier open tasks: each
 // test starts with none of this Line Manager's meetings.

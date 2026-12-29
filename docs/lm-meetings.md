@@ -26,7 +26,7 @@ Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/pl
 | LM | 1-on-1, squad, Manager meeting | Their own, all of it; as an employee, what their Manager shared | Another LM's |
 | Manager | 1-on-1, squad | Their own; Manager meetings shared with them | An LM's 1-on-1s or private notes |
 | PM | Nothing | "Note for your Project Manager" once sent; squad minutes a paired LM shared; 1-on-1 minutes shared by hand | A 1-on-1 because they are paired or were invited |
-| HBPR | Nothing | Shared squad and Manager meetings of assigned LMs | Any 1-on-1, its figures or lists |
+| HBPR | Nothing | Released squad reports (older ones once shared) and shared Manager meetings of assigned LMs | Any 1-on-1, its figures or lists |
 | Employee | Nothing | Their own 1-on-1s and the minutes of squad meetings they were listed in, on My Records | Allocation, escalations, that private notes exist |
 | Staff | Nothing on the live page | Old-style text through `meetings/` | Private notes, the structured minutes, the PDF |
 | HR | Nothing | Nothing by default (no plugin grant; My Records is closed) | |

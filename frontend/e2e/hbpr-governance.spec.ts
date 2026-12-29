@@ -12,7 +12,7 @@
  * API must refuse regardless of what the browser renders.
  */
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { E2E_CREDENTIALS, fetchApiToken, loginAsUser } from "./helpers";
+import { django, E2E_CREDENTIALS, fetchApiToken, loginAsUser } from "./helpers";
 
 const API = "http://127.0.0.1:8000";
 
@@ -455,7 +455,9 @@ test.describe("Squad meeting as the partnership meeting", () => {
     await expect(page.getByText(reason).first()).toBeVisible();
   });
 
-  test("the HBPR reads the squad minutes only once they are shared", async ({ request }) => {
+  test("the HBPR reads the squad minutes only once their deadline releases them", async ({
+    request,
+  }) => {
     const auth = { Authorization: `Bearer ${await fetchApiToken(pairing.lm)}` };
     const hbprToken = await fetchApiToken(pairing.hbpr);
     const live = `${API}/api/plugins/tl_scorecard/live-meetings/`;
@@ -502,6 +504,12 @@ test.describe("Squad meeting as the partnership meeting", () => {
       },
     });
     expect(shared.status()).toBe(200);
+    expect(await history(), "a share is for the squad alone").not.toContain(mark);
+
+    django(
+      "from django.utils import timezone; from plugins.tl_scorecard.models import Meeting;" +
+        `Meeting.objects.filter(pk=${id}).update(release_due_at=timezone.now())`
+    );
     expect(await history()).toContain(mark);
   });
 });
