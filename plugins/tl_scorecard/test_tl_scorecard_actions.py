@@ -7,6 +7,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 from core.utils import timezone_local
+from core.utils.clock_testing import pin_clock
 from core.utils.timezone_local import business_today
 from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
@@ -525,6 +526,8 @@ class NoCadenceAssignmentTests(ActionsBase):
         return TLScorecardViewSet.as_view({'post': 'change_cadence'})(request)
 
     def setUp(self):
+        # A Monday: a schedule set for a later weekday is not yet due on the day it is set.
+        self.addCleanup(pin_clock(date(2026, 12, 14)))
         super().setUp()
         HbprAlbanianTlAssignment.objects.filter(albanian_tl=self.tl).update(cadence=None)
         MeetingPlan.objects.all().delete()
