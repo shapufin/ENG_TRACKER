@@ -31,8 +31,9 @@ DAY = date(2026, 12, 15)
 BLOCKED = 1.0  # seconds after which the other side counts as waiting
 
 
-@skipUnless(connection.vendor == 'postgresql', 'row locks are only real on PostgreSQL')
-class SharePairingRaceTests(TransactionTestCase):
+class RaceBase(TransactionTestCase):
+    """A paired Line Manager with one employee, and requests that run in their own threads."""
+
     def setUp(self):
         cache.clear()
         # An earlier TransactionTestCase flush removes the roles and permissions seeded by migrations.
@@ -63,6 +64,26 @@ class SharePairingRaceTests(TransactionTestCase):
         api.force_authenticate(User.objects.get(pk=self.lm.pk))
         return api.post(f'{API}{path}', body, format='json')
 
+    def _thread(self, work):
+        """``work`` in a thread with its own connection; (thread, finished, what it answered)."""
+        finished, answer = threading.Event(), {}
+
+        def run():
+            try:
+                answer['value'] = work()
+            except Exception as error:  # shown by the assertion of the test
+                answer['error'] = repr(error)
+            finally:
+                connections.close_all()
+                finished.set()
+        thread = threading.Thread(target=run)
+        thread.start()
+        self.addCleanup(thread.join, 10)
+        return thread, finished, answer
+
+
+@skipUnless(connection.vendor == 'postgresql', 'row locks are only real on PostgreSQL')
+class SharePairingRaceTests(RaceBase):
     def _squad(self):
         meeting = Meeting.objects.create(
             meeting_type='team_meeting', organizer=self.lm, occurred_on=DAY, template_version=1,
@@ -80,23 +101,6 @@ class SharePairingRaceTests(TransactionTestCase):
 
     def _pair(self):
         assign_pm(project_manager=self.new_pm, line_manager=self.lm, effective_from=DAY, actor=self.staff)
-
-    def _thread(self, work):
-        """``work`` in a thread with its own connection; (thread, finished, what it answered)."""
-        finished, answer = threading.Event(), {}
-
-        def run():
-            try:
-                answer['value'] = work()
-            except Exception as error:  # shown by the assertion of the test
-                answer['error'] = repr(error)
-            finally:
-                connections.close_all()
-                finished.set()
-        thread = threading.Thread(target=run)
-        thread.start()
-        self.addCleanup(thread.join, 10)
-        return thread, finished, answer
 
     def _pairing_waits(self, make):
         meeting, share = make()

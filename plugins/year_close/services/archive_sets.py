@@ -13,13 +13,12 @@ from io import BytesIO
 
 from openpyxl import Workbook
 
-from core.utils.csv_safe import xlsx_safe_row
+from core.utils.csv_safe import CELL_LIMIT, xlsx_safe_row
 from core.utils.metrics_freeze import freeze_at
 from core.utils.sheet_titles import safe_sheet_title
 
 from .readiness import plugin_available
 
-CELL_LIMIT = 32000  # Excel refuses a cell above 32767 characters
 CONTINUED = ', continued'
 
 

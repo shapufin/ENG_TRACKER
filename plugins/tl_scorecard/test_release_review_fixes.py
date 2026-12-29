@@ -1,11 +1,14 @@
 """Defects found in the review of the release and carried-task work (2026-12-29)."""
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
+from unittest.mock import patch
 from zipfile import ZipFile
+
+from django.utils import timezone
 
 from apps.users.services.approval_periods import clear_closed_year_cache, close_year, reopen_year
 from core.utils.clock_testing import pin_clock
-from plugins.tl_scorecard import meeting_release
+from plugins.tl_scorecard import meeting_live, meeting_release
 from plugins.tl_scorecard.export_kinds import _minutes_payload
 from plugins.tl_scorecard.models import Meeting, MeetingActionItem, MeetingShare
 from plugins.tl_scorecard.test_meeting_action_reviews import ReviewBase
@@ -57,6 +60,23 @@ class ReleasedCopyTests(ReleaseBase):
         meeting_release.release_due()
         reopen_year(2026, reason='test')
         self.assertIn('FINAL-WORD', self._released().final_summary)
+
+
+class DeadlineDuringAWriteTests(ReleaseBase):
+    def test_a_save_accepted_before_the_deadline_is_in_the_released_report(self):
+        self._write('OLD-WORD')
+        real = meeting_live.update
+
+        def slow(meeting, changes):
+            real(meeting, changes)
+            meeting.release_due_at = timezone.now()  # the deadline passes before the save is done
+            Meeting.objects.filter(pk=meeting.pk).update(release_due_at=meeting.release_due_at)
+
+        with patch.object(meeting_live, 'update', slow):
+            self.assertEqual(self._write('NEW-WORD').status_code, 200)
+        released = self._released().final_summary
+        self.assertIn('NEW-WORD', released)
+        self.assertNotIn('OLD-WORD', released)
 
 
 class AuthorReleasedCopyTests(ReleaseBase):
@@ -115,6 +135,8 @@ class CarriedTaskFixTests(ReviewBase):
         squad = self._start_squad().data
         meeting = Meeting.objects.get(pk=squad['id'])
         draft = self._add(meeting, text='GONE-TASK').data
+        # Well ahead: the next pinned day is the deadline's own, and the draft must still be one.
+        Meeting.objects.filter(pk=meeting.pk).update(release_due_at=timezone.now() + timedelta(days=5))
         self.addCleanup(pin_clock(date(2026, 12, 16)))
         later = Meeting.objects.get(pk=self._start_squad().data['id'])
         self.item = MeetingActionItem.objects.get(pk=draft['id'])
@@ -124,6 +146,20 @@ class CarriedTaskFixTests(ReviewBase):
         self.assertEqual(discarded.status_code, 204, getattr(discarded, 'data', None))
         later.refresh_from_db()
         self.assertNotIn('GONE', str(later.release_minutes))
+
+
+class EmptiedReportTests(ReviewBase):
+    def test_a_checked_task_that_left_the_meeting_does_not_make_an_empty_report_complete(self):
+        self.assertEqual(self._review('still_open', 'Waiting').status_code, 200)
+        self.item.refresh_from_db()
+        closed = self._item_call(self.item.pk, {'revision': self.item.revision, 'meeting': self.first.pk}, 'close/')
+        self.assertEqual(closed.status_code, 200, closed.data)
+        self.second.refresh_from_db()
+        self.assertEqual(self._page(self.second), [])
+        self.assertFalse(meeting_release.ready(self.second))
+
+    def _page(self, meeting):
+        return self._call(self.lm, 'get', f'{self.LIVE}{meeting.pk}/').data['action_items']
 
 
 class OverviewCountTests(ReviewBase):

@@ -61,6 +61,15 @@ class PmRecordsExportTests(_Base):
         self.assertEqual(response.status_code, 200)
         self.assertIn('pm-meetings-', response['Content-Disposition'])
 
+    def test_a_summary_longer_than_a_cell_goes_on_in_the_next_row(self):
+        text = 'x' * 40000 + 'THE-END'
+        Meeting.objects.filter(pk=self.shared_meeting.pk).update(shared_summary=text)
+
+        rows = [row for row in self._rows(type='meeting') if (row['Shared Summary'] or '').startswith('x')]
+
+        self.assertEqual(''.join(row['Shared Summary'] for row in rows), text)
+        self.assertTrue(rows[1]['Record'].endswith(', continued'))
+
     def test_too_many_rows_is_refused_never_cut_short(self):
         with patch('plugins.tl_scorecard.viewsets_pm.EXPORT_MAX_ROWS', 2):
             for params in ({}, {'search': 'pms'}):

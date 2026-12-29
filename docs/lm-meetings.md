@@ -124,7 +124,8 @@ it. `release_due_at` is what marks the new ones.
   one more working day to edit but keeps its first deadline for the KPI.
 
 Tests: `TS/test_squad_release.py`, `test_meeting_action_reviews.py`, `test_meeting_counting.py`,
-`test_meeting_followup_schema.py`, `test_release_review_fixes.py`.
+`test_meeting_followup_schema.py`, `test_release_review_fixes.py`, `test_release_race.py` (PostgreSQL only).
+Every write of meetings or tasks takes `lock_person(leader)` first: one write changes several meetings.
 
 ## When people or pairings change
 

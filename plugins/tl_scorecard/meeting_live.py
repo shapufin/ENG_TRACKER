@@ -19,6 +19,7 @@ from apps.users.services.approval_periods import is_year_closed
 from apps.users.services.hbpr_scope import hbpr_user_ids_for
 from apps.users.services.pm_scope import current_pm_id, is_pm
 from apps.users.services.team_leaders import albanian_tl_user_ids
+from core.utils.row_lock import lock_person
 from core.utils.timezone_local import business_today, business_tz
 
 from . import meeting_release
@@ -231,6 +232,7 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
     """``(meeting, created)``. Starting twice on one day opens the meeting already started."""
     if not (_is_line_manager(leader) or _is_manager_with_reports(leader, meeting_type)):
         raise PermissionDenied('Only a Line Manager, or a Manager with direct reports, can start this meeting.')
+    lock_person(leader.pk)  # a task added meanwhile must be asked about
     now = timezone.now()
     started_at = started_at or now
     if started_at > now:

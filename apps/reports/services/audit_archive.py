@@ -129,7 +129,7 @@ def archive_month(month_str: str | None = None, delete_after: bool = True) -> di
     core_qs = AuditLog.objects.filter(
         timestamp__gte=start_dt,
         timestamp__lt=end_dt,
-    ).select_related('user').order_by('timestamp')
+    ).select_related('user').order_by('timestamp', 'pk')
 
     plugin_qs = None
     try:
@@ -137,7 +137,7 @@ def archive_month(month_str: str | None = None, delete_after: bool = True) -> di
         plugin_qs = PluginAuditLog.objects.filter(
             timestamp__gte=start_dt,
             timestamp__lt=end_dt,
-        ).select_related('user').order_by('timestamp')
+        ).select_related('user').order_by('timestamp', 'pk')
     except Exception:
         pass
 

@@ -172,7 +172,7 @@ class SquadShareTests(SquadBase):
     def test_the_share_waits_for_a_pairing_being_written(self):
         order = []
         found = meeting_access.paired_reader
-        with patch('plugins.tl_scorecard.viewsets_live.lock_person', side_effect=lambda pk: order.append(pk)), \
+        with patch('plugins.tl_scorecard.meeting_release.lock_person', side_effect=lambda pk: order.append(pk)), \
                 patch.object(meeting_access, 'paired_reader', side_effect=lambda m: order.append('reader') or found(m)):
             self._shared()
         self.assertEqual(order, [self.lm.pk, 'reader'])

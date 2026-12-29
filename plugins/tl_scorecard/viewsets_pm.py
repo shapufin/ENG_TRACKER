@@ -43,7 +43,7 @@ from apps.users.pm_permissions import IsProjectManager
 from apps.users.services.pm_scope import get_pm_scope
 from apps.users.services.team_leaders import italian_tl_user_ids
 from core.mixins.permissions import PluginEnabledMixin
-from core.utils.csv_safe import xlsx_safe_row
+from core.utils.csv_safe import CELL_LIMIT, xlsx_safe_row
 from core.utils.timezone_local import business_today, business_tz
 
 from . import meeting_release
@@ -1035,11 +1035,16 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             'Decision Owner', 'Note for PM', 'Shared Summary',
         ])
         for row in rows:
-            sheet.append(xlsx_safe_row([
-                row['recorded_date'], KIND_LABELS[row['kind']], '1-on-1' if row['is_one_on_one'] else '',
-                row['line_manager_name'], row['team_name'] or '', row['person_name'], row['title'],
-                row['status_label'], row['decision_owner'] or '', row['pm_note'] or '', row['shared_summary'] or '',
-            ]))
+            summary = row['shared_summary'] or ''
+            # A cell that is too long is cut without a word, so the rest goes on in the next row.
+            for start in range(0, max(len(summary), 1), CELL_LIMIT):
+                sheet.append(xlsx_safe_row([
+                    row['recorded_date'], KIND_LABELS[row['kind']], '1-on-1' if row['is_one_on_one'] else '',
+                    row['line_manager_name'], row['team_name'] or '', row['person_name'],
+                    row['title'] + (', continued' if start else ''), row['status_label'],
+                    row['decision_owner'] or '', '' if start else row['pm_note'] or '',
+                    summary[start:start + CELL_LIMIT],
+                ]))
         sheet.freeze_panes = 'A2'
         sheet.auto_filter.ref = sheet.dimensions
         for column, width in zip('ABCDEFGHIJK', (12, 12, 10, 26, 24, 26, 36, 20, 16, 50, 50)):

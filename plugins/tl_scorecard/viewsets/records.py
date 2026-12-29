@@ -148,39 +148,41 @@ class MeetingViewSet(CsvExportMixin, HbprScopedQuerysetMixin, PluginPermissionMi
             extra['notes_published_at'] = timezone.now()
         serializer.save(**extra)
 
-    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
-        meeting = self._locked(self.get_object())
-        error = discard_error(meeting)
-        if error:
-            return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
-        meeting.delete()
+        # Read outside the transaction: reading releases what is due, which locks its leader.
+        found = self.get_object()
+        with transaction.atomic():
+            meeting = self._locked(found)
+            error = discard_error(meeting)
+            if error:
+                return Response({'detail': error}, status=status.HTTP_409_CONFLICT)
+            meeting.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])
-    @transaction.atomic
     def share(self, request, pk=None):
         """Publish a summary for the other side: the employee, the Manager or the squad.
 
         `notes` and `pm_note` are never part of it. Squad minutes also reach the paired
         Project Manager, whom `expected_reader_id` must name (owner ruling, 2026-12-28)."""
-        meeting = self.get_object()
-        lock_person(meeting.organizer_id)  # their pairing stays as it is until this is saved
-        meeting = self._locked(meeting)
-        refuse_closed_year(meeting.occurred_on)
-        summary = (request.data.get('summary') or '').strip()
-        if not summary:
-            raise ValidationError({'summary': 'A summary is required.'})
-        # Squad minutes reach the Project Manager with the squad; only who held them decides that.
-        decides = meeting.meeting_type == 'team_meeting' and meeting.organizer_id == request.user.id
-        reader = confirmed_reader(meeting, request.data.get('expected_reader_id')) if decides else None
-        meeting.shared_summary = summary
-        meeting.shared_at = timezone.now()
-        meeting.summary_open_to_participants = True
-        meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
-        if decides:
-            give_squad_minutes(meeting, reader)
-        return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
+        meeting = self.get_object()  # outside the transaction, as in `destroy`
+        with transaction.atomic():
+            lock_person(meeting.organizer_id)  # their pairing stays as it is until this is saved
+            meeting = self._locked(meeting)
+            refuse_closed_year(meeting.occurred_on)
+            summary = (request.data.get('summary') or '').strip()
+            if not summary:
+                raise ValidationError({'summary': 'A summary is required.'})
+            # Squad minutes reach the Project Manager with the squad; only who held them decides that.
+            decides = meeting.meeting_type == 'team_meeting' and meeting.organizer_id == request.user.id
+            reader = confirmed_reader(meeting, request.data.get('expected_reader_id')) if decides else None
+            meeting.shared_summary = summary
+            meeting.shared_at = timezone.now()
+            meeting.summary_open_to_participants = True
+            meeting.save(update_fields=['shared_summary', 'shared_at', 'summary_open_to_participants'])
+            if decides:
+                give_squad_minutes(meeting, reader)
+            return Response(MeetingSerializer(meeting, context=self.get_serializer_context()).data)
 
     # --- Who reads the minutes, and sharing with the Project Manager by hand or stopping it ---
 

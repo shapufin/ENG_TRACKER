@@ -17,7 +17,7 @@ from core.utils.row_lock import lock_person
 from core.utils.timezone_local import business_tz
 
 from .meeting_access import paired_reader
-from .meeting_actions import meetings_listing, unreviewed
+from .meeting_actions import items_for, meetings_listing, unreviewed
 from .meeting_minutes import as_text, build_minutes, for_reader
 from .models import Meeting, MeetingShare
 
@@ -34,8 +34,15 @@ def enrolled(meeting) -> bool:
     return meeting.release_due_at is not None
 
 
-def locked(meeting) -> bool:
-    return enrolled(meeting) and timezone.now() >= meeting.release_due_at
+def write_lock(user_id):
+    """Take the leader's lock and say when. A write is judged by that moment from start to end,
+    so a deadline that passes while it runs does not leave it half in the report."""
+    lock_person(user_id)
+    return timezone.now()
+
+
+def locked(meeting, at=None) -> bool:
+    return enrolled(meeting) and (at or timezone.now()) >= meeting.release_due_at
 
 
 def as_released(meeting, viewer) -> None:
@@ -45,8 +52,8 @@ def as_released(meeting, viewer) -> None:
         meeting.shared_summary, meeting.shared_at = meeting.final_summary, meeting.finalised_at
 
 
-def refuse_locked(meeting) -> None:
-    if locked(meeting):
+def refuse_locked(meeting, at=None) -> None:
+    if locked(meeting, at):
         raise ReportLocked()
 
 
@@ -57,12 +64,13 @@ def ready(meeting) -> bool:
     return (
         any(str(bullet).strip() for section in build_minutes(meeting)['sections'] for bullet in section['bullets'])
         or meeting.items_opened.exists()
-        or meeting.action_reviews.filter(item__isnull=False).exclude(outcome='pending').exists())
+        # Only a task the report still lists, as for `unreviewed`.
+        or meeting.action_reviews.filter(item__in=items_for(meeting)).exclude(outcome='pending').exists())
 
 
-def refresh(meeting) -> None:
+def refresh(meeting, at=None) -> None:
     """Keep what would be released in step with what was just saved. Call it with the meeting locked."""
-    if not enrolled(meeting) or locked(meeting):
+    if not enrolled(meeting) or locked(meeting, at):
         return
     meeting.release_minutes = build_minutes(meeting) if ready(meeting) else None
     Meeting.objects.filter(pk=meeting.pk).update(release_minutes=meeting.release_minutes)
