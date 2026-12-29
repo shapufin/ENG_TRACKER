@@ -1,6 +1,6 @@
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
-from rest_framework import viewsets, permissions, serializers, status
+from rest_framework import mixins, viewsets, permissions, serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
@@ -78,7 +78,12 @@ class NotificationPagination(PageNumberPagination):
     max_page_size = 200
 
 
-class NotificationViewSet(PluginEnabledMixin, viewsets.ModelViewSet):
+class NotificationViewSet(
+    PluginEnabledMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """A user's own notifications. Only the system writes them, so there is no create or update."""
+
     queryset = Notification.objects.all()
     serializer_class = NotificationSerializer
     permission_classes = [permissions.IsAuthenticated]
