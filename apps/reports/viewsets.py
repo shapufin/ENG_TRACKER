@@ -358,10 +358,12 @@ class DetailedReportView(HbprBlockedMixin, APIView):
             elif v['status'] == 'pending':
                 leave_pending[uid] = leave_pending.get(uid, 0) + days
 
-        from apps.leave_management.services.carry_over import ensure_year_end_rollover
+        from apps.leave_management.services.carry_over import ensure_year_end_rollover, spendable_balances_q
         ensure_year_end_rollover()
         current_year = params['start_date'].year if params['start_date'] else business_today().year
-        balances = {b.user_id: b.get_effective_available_days() for b in LeaveBalance.objects.filter(year=current_year, leave_type='vacation', is_carry_over=False)}
+        balances = {}
+        for row in LeaveBalance.objects.filter(spendable_balances_q(current_year), leave_type='vacation'):
+            balances[row.user_id] = balances.get(row.user_id, 0) + row.get_effective_available_days()
         # A row can stay visible after its owner moved away (owner rule); their balance does not.
         in_scope = set(UnifiedReportFilter(params, user=viewer).scope_people(UserProfile.objects.all())
                        .values_list('user_id', flat=True))

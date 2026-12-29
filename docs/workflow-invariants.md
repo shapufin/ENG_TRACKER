@@ -90,7 +90,7 @@ year's carry row. Pinned by `test_carry_over.py` and, for cost, `test_carry_over
 Balance left (2026-12-29): "what this person can still spend" is this year's allowance plus the carry
 row stored on the year before, an expired carry counting 0. `spendable_balances_q(year)`
 (`services/carry_over.py`) is the one filter for it (approver's Balance Left, admin summaries, PM
-workspace); never filter `year=current` alone. Only vacation moves a balance (`move_request_days`).
+workspace, HR Personnel report, scorecard Team "Available"); never filter `year=current` alone. Only vacation moves a balance (`move_request_days`).
 
 Closed year (2026-12-29): a request of ANY type cannot be created in a year whose rollover has run
 (`_ensure_year_open`), the same rule edits already had.

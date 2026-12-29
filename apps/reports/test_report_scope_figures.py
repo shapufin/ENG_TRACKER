@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import openpyxl
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APITestCase
@@ -142,3 +143,31 @@ class ReportScopeFigureTests(APITestCase):
         self.assertEqual(usernames['No Manager'], ['sf_mate'])
         self.assertEqual(sorted(name for names in usernames.values() for name in names),
                          ['sf_mate', 'sf_worker0', 'sf_worker1', 'sf_worker2', 'sf_worker3'])
+
+
+class ReportBalanceCarryTests(APITestCase):
+    def test_balance_left_includes_carried_days_until_they_expire(self):
+        self.addCleanup(pin_clock(date(2026, 3, 11)))
+        hr = make_user('sfc_hr', 'hr')
+        member = make_user('sfc_member')
+        client = Client.objects.create(name='Carry', code='CRY')
+        OvertimeLog.objects.create(
+            user=member, client=client, date=date(2026, 3, 9), hours=1, description='x', status='approved')
+        LeaveBalance.objects.update_or_create(
+            user=member, leave_type='vacation', year=2026, is_carry_over=False,
+            defaults={'total_days': Decimal('20')})
+        carry = LeaveBalance.objects.create(
+            user=member, leave_type='vacation', year=2025, is_carry_over=True,
+            total_days=Decimal('3'), expires_at=date(2026, 3, 31))
+        self.client.force_authenticate(hr)
+
+        def balance():
+            cache.clear()
+            response = self.client.get('/api/reports/detailed/', {
+                'report_type': 'combined', 'group_by': 'user', 'start_date': '2026-03-01', 'end_date': '2026-03-31'})
+            self.assertEqual(response.status_code, 200, response.data)
+            return next(r for r in response.data['users'] if r['user_id'] == member.id)['leave_balance']
+
+        self.assertEqual(balance(), 23.0)
+        LeaveBalance.objects.filter(pk=carry.pk).update(expires_at=date(2026, 3, 1))
+        self.assertEqual(balance(), 20.0)
