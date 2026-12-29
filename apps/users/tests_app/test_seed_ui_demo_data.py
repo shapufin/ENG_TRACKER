@@ -1,8 +1,11 @@
 """The dummy data behind the UI baseline screenshots: e2e database only, repeatable."""
+from unittest import skipUnless
+
 from django.apps import apps as django_apps
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import connection
 from django.test import TestCase, override_settings
 
 from scripts.seed_ui_demo_data import Command
@@ -30,6 +33,7 @@ class SeedUiDemoDataGuardTests(TestCase):
             self.assert_refused()
 
 
+@skipUnless(connection.vendor == "sqlite", "the script refuses any database but the e2e SQLite one")
 @override_settings(SETTINGS_MODULE=E2E)
 class SeedUiDemoDataTests(TestCase):
     @classmethod
