@@ -17,7 +17,7 @@ Plugin `tl_scorecard` (`TS/` = `plugins/tl_scorecard/`, `FE/` = `frontend/src/pl
 | Meeting (code) | Held by | With | Who else attends | Who reads the minutes, and when |
 | - | - | - | - | - |
 | 1-on-1 (`one_on_one`) | LM; Manager with direct reports | One active direct report | Nobody | The employee (tasks only), on "Share". PM only while the LM shares that one by hand; the HBPR never |
-| Squad (`team_meeting`) | LM; Manager with direct reports | All their direct reports, whatever team | The paired PM and HBPR, listed at the start with attendance not recorded | Listed members who still report to the leader, the LM's HBPR and the PM paired at that moment, on the one "Share" (ruling 2026-12-28) |
+| Squad (`team_meeting`) | LM; Manager with direct reports | All their direct reports, whatever team | The paired PM and HBPR, listed at the start with attendance not recorded | Listed members who still report to the leader, squad members on "Share"; the LM's HBPR and the paired PM at the 24-hour deadline (2026-12-29) |
 | Manager meeting (`tl_sync`) | LM, old simple form (a Manager can log one with another Manager) | An active Manager | Nobody | That Manager, the LM's HBPR and PM, on "Share"; no hand share |
 | Squad Meeting (earlier entry), old HBPR cadence rows | The assigned LM recorded it | Their HBPR | Nobody | That HBPR and staff, once recorded. **Not a `Meeting`:** `HbprGovernanceEvidence`, `docs/hbpr-and-scorecard.md` |
 
@@ -39,7 +39,7 @@ Final unless the owner changes them. A change needs a new dated line here and th
   was replaced on 2026-12-27, its squad part on 2026-12-28.)
 - **Private notes (2026-12-24):** only the author reads them. No role, staff included, is an exception.
 - **Squad (2026-12-24):** sees general absence reasons and no escalation flag.
-- **24 hours (2026-12-24):** skips weekends and public holidays. Starting counts as held; discard until shared.
+- **24 hours (2026-12-24):** skips weekends and public holidays. A meeting is held only once shared or released (2026-12-29); discard until then.
 - **Workload (2026-12-24):** 5 means "too much". The employee never reads the allocation.
 - **Monthly (2026-12-25):** a meeting counts for its own month; one at most 3 days from a slot across a month change
   counts for that slot. A late one no longer skips the next month.
@@ -85,6 +85,30 @@ Final unless the owner changes them. A change needs a new dated line here and th
   to tasks, so the employee sees no text for it. Tests: `TS/test_employee_minutes.py`.
 - **Absence reasons (2026-12-29):** squad colleagues read present or absent, not why. This replaces the general reasons
   of 2026-12-24 for them only; the author and the HBPR still read them.
+
+### Deadline, carried tasks and counting (2026-12-29)
+
+These replace "One Share for squad minutes" (2026-12-28) for squad meetings started from now on. Older squad rows keep
+it. `release_due_at` is what marks the new ones.
+
+- **Release and lock** (`TS/meeting_release.py`): at the deadline the last complete saved report goes to the HBPR and to
+  the PM paired by then, and can no longer be edited. Complete = a bullet, a new task or a checked carried task, and no
+  carried task left unchecked. Saved incomplete after an early share: the shared version goes. Otherwise nobody gets it.
+  The squad still gets it only on "Share", also after the lock, and gets the released copy. There is no hand share to
+  the PM; "Stop sharing" is final. Whoever reads first releases it; the hourly job is the catch-up. A closed year
+  releases nothing.
+- **Carried tasks** (`MeetingActionReview`): every new template meeting lists the tasks still open and each is checked
+  there: Done, Still open (reason required) or Dropped (reason required). Sharing waits for all of them. A later
+  decision is never undone by an older meeting. Reasons are read by the author and the PM only; a dropped task is never
+  "Done" and is left out of the employee's copy.
+- **Held = shared or released.** Drafts count for nothing (compliance, onboarding, Manager syncs, last 1-on-1, cadences).
+  Records typed in the old form (`template_version` 0) count as before. Frozen months and closed years do not change. A
+  report released at its deadline counts as on time.
+- **Past meetings** can be entered up to 7 days back (`PAST_ENTRY_DAYS`). A squad report entered after its deadline gets
+  one more working day to edit but keeps its first deadline for the KPI.
+
+Tests: `TS/test_squad_release.py`, `test_meeting_action_reviews.py`, `test_meeting_counting.py`,
+`test_meeting_followup_schema.py`.
 
 ## When people or pairings change
 
@@ -136,7 +160,7 @@ Tests: `TS/test_pairing_changes.py`, `TS/test_squad_review_fixes.py`.
 - A skip from the app sends the date it shows (`due_on`); when another slot is due by then the answer is 409 and
   nothing is skipped. A caller without `due_on` skips the slot now due. "All overdue" starts at that date. The same
   holds for squad, Manager and 1-on-1 skips.
-- A squad slot moves on only after a shared meeting, an old held or cancelled entry, or a skip. A meeting that is only
+- A squad slot moves on only after a shared or released meeting, an old held or cancelled entry, or a skip. A meeting that is only
   started does not count. For one assignment (its "last held"): the LM's shared meetings
   and old held entries within its dates, both ends included.
 - `sync_squad_schedules [--dry-run]` repeats the data step of migration 0026 (only adds missing plans), for restored
@@ -196,7 +220,7 @@ Tests: `TS/test_pairing_changes.py`, `TS/test_squad_review_fixes.py`.
 | - | - | - |
 | `Meeting` | One meeting | [Who does what](#who-does-what) |
 | `MeetingAttendee` | Role, `attended` (empty = not recorded), general absence reason (sick leave is "Leave") | With the meeting |
-| `MeetingShare` | Minutes the PM was given: a 1-on-1 by hand, a squad meeting by its Share | `meeting_access.py` decides |
+| `MeetingShare` | Minutes the PM was given: a 1-on-1 by hand, a squad meeting at its deadline | `meeting_access.py` decides |
 | `OneOnOneDetail`, `TeamMeetingDetail` | Typed fields: allocation, pulses, load; topic, team pulse, next rotation | The author; readers through the minutes |
 | `MeetingConfidential` | Attrition risk, key signals, escalation | **Only the LM who wrote it**: not staff, HBPR, PM, Manager or a new LM |
 | `MeetingActionItem` | One row per item, however many meetings list it; `for_squad` marks squad items | The LM who wrote it; readers through the minutes |
@@ -261,7 +285,7 @@ change only headings (80), hints (200) and the question guide (8 per group, 300)
   `shared_view(meeting, audience)`: the shared copy in words, so the browser has no labels and never builds
   minutes from live text. Doors answer it as `minutes` beside the text; null for an old row.
 - Both shares confirm the displayed recipient (`expected_reader_id`). If the pairing changes, the organizer must review the updated recipient before sharing again.
-- **Nothing reaches the PM by itself:** the note waits for "Send note", squad minutes for "Share", a 1-on-1 for "Share with Project Manager".
+- **Nothing reaches the PM by itself:** the note waits for "Send note", squad minutes for their deadline (older rows: "Share"), a 1-on-1 for "Share with Project Manager".
 
 | Reader | Page | Version |
 | - | - | - |
@@ -336,7 +360,7 @@ HBPRs can open the full published summary of a squad or Manager meeting for an a
 
 ## Alerts (no name, no text)
 
-First share: the employee, or the squad members who may read it (the same set as My Records) and the HBPR. The PM: when
+First share: the employee, or the squad members who may read it (the same set as My Records). The HBPR: at the first share, or at the release of a squad report. The PM: when
 a 1-on-1 or squad minutes are first opened to them. Manager meeting: the Manager when shared, the HBPR when logged or changed.
 Start, autosave, share again to the same people: nobody.
 Squad meeting due: the LM. Overdue: the LM and today's HBPR. One per leader and slot (`reminders.py`).
@@ -479,5 +503,7 @@ backup and one rotating topic", no round of "what I did yesterday".
 | A second "past meeting" on a day opens the first and drops the typed time | `start()`, `useStartMeeting.ts` |
 | A guest added by mistake can only be marked absent | `AttendanceField.tsx` |
 | Dropping `MeetingAttendee.notes` and the role `observer` needs production counts (plan 0.1, 5.7) | `TS/models.py` |
-| Row locks and two real requests at once were never tried on PostgreSQL | `TS/meeting_live.py` |
+| Row locks and two real requests at once were never tried on PostgreSQL, the release included | `TS/meeting_live.py`, `meeting_release.py` |
+| Year close does not release due squad reports before it archives; the hourly job normally has | `plugins/year_close/services/closer.py` |
+| The author's locked page shows tasks as they are now, not as released | `serializers_live.py` |
 | Outside the plan: sending mail, a "request access" button, one schedule engine | |

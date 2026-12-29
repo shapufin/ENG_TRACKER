@@ -17,6 +17,7 @@ import type {
   StartMeetingPayload,
   UnfinishedTasks,
   UpdateActionItemPayload,
+  ReviewOutcome,
 } from "../types/meetings";
 import { listAllPages } from "./tlScorecardService";
 
@@ -45,6 +46,12 @@ export const meetingsService = {
   get: (id: number) => api.get<LiveMeeting>(`${LIVE}${id}/`).then((r) => r.data),
   save: (id: number, payload: SaveMeetingPayload) =>
     api.patch<LiveMeeting>(`${LIVE}${id}/`, payload).then((r) => r.data),
+  /** What this meeting found about a carried task. `revision` is the task's. */
+  reviewItem: (
+    meeting: number,
+    item: number,
+    payload: { revision: number; outcome: ReviewOutcome; reason: string }
+  ) => api.patch<LiveMeeting>(`${LIVE}${meeting}/reviews/${item}/`, payload).then((r) => r.data),
   /** `projectManager` is who the confirmation named: null for nobody, undefined while unknown. */
   share: (id: number, revision: number, projectManager?: number | null) =>
     api

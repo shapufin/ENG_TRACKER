@@ -90,7 +90,13 @@ const NOT_SAVED =
   "Something is not saved yet, so nothing was shared. Check the page and try again.";
 
 /** The question before squad minutes are shared, naming only who is really there to read them. */
-const squadShareText = (projectManager: MeetingReader | null | undefined, hasHbpr: boolean) => {
+const squadShareText = (
+  projectManager: MeetingReader | null | undefined,
+  hasHbpr: boolean,
+  byDeadline: boolean
+) => {
+  if (byDeadline)
+    return "Share these minutes with your squad? Your paired Project Manager and assigned HBPR get the report at its deadline, and it locks then. Your PM note is sent separately.";
   if (projectManager === undefined)
     return "Your squad and any assigned HBPR or paired Project Manager can read these minutes. Your PM note is sent separately.";
   const others = [
@@ -257,7 +263,9 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
 
   const shareLabel = type.shareLabel(name);
   // A Project Manager paired since, or stopped, gets squad minutes only with another share.
-  const waiting = type.heldWith === "squad" && projectManager && !projectManager.shared_at;
+  const byDeadline = meeting.release_due_at !== null;
+  const waiting =
+    type.heldWith === "squad" && !byDeadline && projectManager && !projectManager.shared_at;
   const upToDate = meeting.shared_at !== null && !meeting.edited_since_share && !waiting;
   const primary = (
     <Button
@@ -265,7 +273,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
       size="control"
       className={cn("shrink-0", isMobile && "w-full")}
       variant={upToDate ? "outline" : "default"}
-      disabled={readOnly || upToDate || share.isPending}
+      disabled={!meeting.can_share || upToDate || share.isPending}
       onClick={(event) => {
         focusAfterRef.current = event.currentTarget;
         share.reset();
@@ -523,7 +531,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
         }
         description={[
           type.heldWith === "squad"
-            ? squadShareText(projectManager, hasHbpr)
+            ? squadShareText(projectManager, hasHbpr, byDeadline)
             : `${name} can read the minutes at once${meeting.shared_at ? "." : " and gets an alert."}`,
           meeting.shared_at
             ? meeting.edited_since_share && "The new text replaces the earlier one."

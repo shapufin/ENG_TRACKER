@@ -361,6 +361,7 @@ describe("one-on-one", () => {
     await open(
       oneOnOne({
         read_only: "2026 is closed, so its meetings are read-only.",
+        can_share: false,
         shared_at: "2026-12-08T10:00:00Z",
         edited_since_share: true,
         sections: { workload: ["Too many calls"], blockers: [] },

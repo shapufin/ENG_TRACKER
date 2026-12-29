@@ -21,6 +21,7 @@ import { NEW_ITEM, type ActionItemsState } from "../../hooks/useActionItems";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import type { ActionItem, LiveMeeting } from "../../types/meetings";
 import { ErrorText, OptionalDate } from "./fields";
+import { TaskReview } from "./TaskReview";
 
 interface ActionItemsProps {
   meeting: LiveMeeting;
@@ -43,6 +44,8 @@ interface ItemRowProps extends Pick<ActionItemsProps, "owners"> {
   /** The words in the box, perhaps not saved yet. */
   text: string;
   error?: string;
+  /** A review of a carried task that is not saved yet. */
+  draft?: ActionItemsState["reviews"][number];
   actions: ActionItemsState["rowActions"];
   meetingId: number;
   readOnly: boolean;
@@ -55,6 +58,7 @@ const ItemRow = memo(function ItemRow({
   number,
   text,
   error,
+  draft,
   owners,
   actions,
   meetingId,
@@ -104,6 +108,15 @@ const ItemRow = memo(function ItemRow({
             <CornerDownRight className="h-3.5 w-3.5" aria-hidden="true" />
             Carried over from {formatDateDDMMYYYY(item.opened_on)}
           </p>
+        )}
+        {item.review && (
+          <TaskReview
+            item={item}
+            number={number}
+            draft={draft}
+            actions={actions}
+            readOnly={readOnly}
+          />
         )}
         <div className="flex flex-wrap items-end gap-x-3 gap-y-2.5">
           {!fixed && (
@@ -169,7 +182,7 @@ const ItemRow = memo(function ItemRow({
               {item.escalate && " · Flagged for PM"}
             </p>
           )}
-          {closed && (
+          {closed && item.review?.outcome !== "dropped" && (
             <span className="text-tone-success-text inline-flex items-center gap-1.5 text-xs font-medium">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               Done{item.closed_on ? ` ${formatDateDDMMYYYY(item.closed_on)}` : ""}
@@ -179,24 +192,27 @@ const ItemRow = memo(function ItemRow({
           {!readOnly && (
             <div className="ml-auto flex items-center gap-1">
               {/* One button with two meanings, so the keyboard stays on it. */}
-              <Button
-                type="button"
-                variant={closed ? "ghost" : "outline"}
-                size="control-sm"
-                className={touchTarget}
-                aria-label={closed ? `Reopen task ${number}` : `Mark done: task ${number}`}
-                onClick={async () => {
-                  if (closed) await actions.reopen(item.id);
-                  else if (await actions.saveText(item.id)) await actions.close(item.id);
-                }}
-              >
-                {closed ? (
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                {closed ? "Reopen" : "Mark done"}
-              </Button>
+              {/* A carried task is finished by its check above. */}
+              {!item.review && (
+                <Button
+                  type="button"
+                  variant={closed ? "ghost" : "outline"}
+                  size="control-sm"
+                  className={touchTarget}
+                  aria-label={closed ? `Reopen task ${number}` : `Mark done: task ${number}`}
+                  onClick={async () => {
+                    if (closed) await actions.reopen(item.id);
+                    else if (await actions.saveText(item.id)) await actions.close(item.id);
+                  }}
+                >
+                  {closed ? (
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {closed ? "Reopen" : "Mark done"}
+                </Button>
+              )}
               {!closed && (
                 <Button
                   type="button"
@@ -269,6 +285,7 @@ export const ActionItems: React.FC<ActionItemsProps> = (props) => {
               number={index + 1}
               text={state.textOf(item)}
               error={state.errors[item.id]}
+              draft={state.reviews[item.id]}
               owners={owners}
               actions={state.rowActions}
               meetingId={meeting.id}

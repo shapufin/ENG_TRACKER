@@ -163,10 +163,16 @@ const SOON_MS = 4 * 3_600_000;
 
 /** The first share decides whether the minutes were on time; until then, the clock does. */
 export function deadlineOf(
-  meeting: Pick<LiveMeeting, "minutes_due_at" | "first_shared_at">,
+  meeting: Pick<LiveMeeting, "minutes_due_at" | "first_shared_at"> & {
+    finalised_at?: string | null;
+  },
   now: Date
 ): { tone: Tone; label: string } {
   const due = new Date(meeting.minutes_due_at).getTime();
+  // A report released at its deadline was in time, whether or not the squad has it yet.
+  if (meeting.finalised_at && new Date(meeting.finalised_at).getTime() <= due) {
+    return { tone: "success", label: "Released on time" };
+  }
   if (meeting.first_shared_at) {
     return new Date(meeting.first_shared_at).getTime() <= due
       ? { tone: "success", label: "Shared on time" }

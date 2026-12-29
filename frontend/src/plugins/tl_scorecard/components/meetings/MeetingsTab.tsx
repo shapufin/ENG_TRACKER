@@ -233,7 +233,9 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
     return {
       ...overview.data.totals,
       meetings: overview.data.totals.meetings - squads.length,
-      shared: overview.data.totals.shared - squads.filter((row) => row.shared_at).length,
+      shared:
+        overview.data.totals.shared -
+        squads.filter((row) => row.shared_at || row.finalised_at).length,
     };
   }, [overview.data, meetings.data]);
 

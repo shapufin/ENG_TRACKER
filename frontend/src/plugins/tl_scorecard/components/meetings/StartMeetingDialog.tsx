@@ -21,6 +21,14 @@ import { useStartMeeting } from "./useStartMeeting";
 const monthName = (month: string) =>
   new Date(`${month}T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
+/** How long a meeting that was not entered can still be entered; the server refuses older. */
+const PAST_ENTRY_DAYS = 7;
+
+const daysBefore = (iso: string, days: number) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10);
+};
+
 const unfinished = (count: number) => `${count} unfinished ${count === 1 ? "task" : "tasks"}`;
 
 /** Who the meeting is with and, for one already held, when. Mount it only while open. */
@@ -74,7 +82,7 @@ export const StartMeetingDialog: React.FC<{
       }
       description={
         past
-          ? "The minutes are due within 24 working-day hours of the time it started."
+          ? `For a meeting of the last ${PAST_ENTRY_DAYS} days. The minutes are due within 24 working-day hours of the time it started.`
           : "It counts as held from now, and its page opens at once. Nobody is told until you share the minutes."
       }
       submitLabel={past ? "Open meeting" : "Start meeting"}
@@ -139,6 +147,7 @@ export const StartMeetingDialog: React.FC<{
               <Input
                 id="start-date"
                 type="date"
+                min={daysBefore(currentBusinessDateISO(), PAST_ENTRY_DAYS)}
                 max={currentBusinessDateISO()}
                 value={date}
                 onChange={(event) => setDate(event.target.value)}

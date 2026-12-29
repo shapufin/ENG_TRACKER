@@ -251,14 +251,14 @@ describe("MeetingsTab", () => {
   it("enters a past 1-on-1 with its time in Tirane", async () => {
     show();
     const dialog = await enterPast();
-    fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: "2026-12-08" } });
+    fireEvent.change(within(dialog).getByLabelText(/^date/i), { target: { value: "2026-12-18" } });
     fireEvent.change(within(dialog).getByLabelText(/time/i), { target: { value: "14:30" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /open meeting/i }));
     await waitFor(() =>
       expect(meetingsService.start).toHaveBeenCalledWith({
         meeting_type: "one_on_one",
         counterparty: 5,
-        started_at: "2026-12-08T14:30:00+01:00",
+        started_at: "2026-12-18T14:30:00+01:00",
       })
     );
   });
