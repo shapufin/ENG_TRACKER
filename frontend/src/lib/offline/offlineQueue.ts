@@ -24,6 +24,12 @@ export interface QueuedMutation {
   idempotencyKey?: string;
 }
 
+export interface RejectedMutation {
+  item: QueuedMutation;
+  /** The error body the server answered with, if it was JSON. */
+  data: unknown;
+}
+
 function getUserScope(): string {
   try {
     const stored = localStorage.getItem("user");
@@ -197,26 +203,28 @@ export function isOnline(): boolean {
 /**
  * Flush the queue: replay each mutation in order.
  * Stops on first failure (so remaining items stay queued for next attempt).
- * Returns the number of successfully flushed items.
+ * An entry the server refuses (400) would never pass, so it leaves the queue and is
+ * returned in `rejected`: the caller must tell the user.
  */
 export async function flushQueue(
   fetchFn: (url: string, options: RequestInit) => Promise<Response>
-): Promise<{ flushed: number; failed: QueuedMutation | null }> {
+): Promise<{ flushed: number; failed: QueuedMutation | null; rejected: RejectedMutation[] }> {
   const userId = getUserScope();
   const lockKey = `${QUEUE_KEY_PREFIX}${userId}:flush-lock`;
   const existingLock = Number(localStorage.getItem(lockKey) || 0);
   if (existingLock && Date.now() - existingLock < FLUSH_LOCK_TTL) {
-    return { flushed: 0, failed: null };
+    return { flushed: 0, failed: null, rejected: [] };
   }
   localStorage.setItem(lockKey, String(Date.now()));
 
   const queue = getQueue(userId);
   if (queue.length === 0) {
     localStorage.removeItem(lockKey);
-    return { flushed: 0, failed: null };
+    return { flushed: 0, failed: null, rejected: [] };
   }
 
   let flushed = 0;
+  const rejected: RejectedMutation[] = [];
   try {
     for (const item of queue) {
       try {
@@ -231,20 +239,21 @@ export async function flushQueue(
         });
 
         if (!response.ok && (response.status === 401 || response.status === 403)) {
-          return { flushed, failed: item };
+          return { flushed, failed: item, rejected };
         }
-        if (!response.ok && response.status >= 500) {
-          return { flushed, failed: item };
+        if (!response.ok && (response.status >= 500 || response.status === 429)) {
+          return { flushed, failed: item, rejected };
         }
 
         dequeue(item.id, item.userId);
-        flushed++;
+        if (response.ok) flushed++;
+        else rejected.push({ item, data: await response.json().catch(() => null) });
       } catch {
-        return { flushed, failed: item };
+        return { flushed, failed: item, rejected };
       }
     }
 
-    return { flushed, failed: null };
+    return { flushed, failed: null, rejected };
   } finally {
     localStorage.removeItem(lockKey);
   }

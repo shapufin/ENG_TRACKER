@@ -244,8 +244,23 @@ describe("offlineQueue", () => {
       const mockFetch = vi.fn().mockResolvedValue(new Response("Bad request", { status: 400 }));
 
       const result = await flushQueue(mockFetch);
-      expect(result.flushed).toBe(1);
+      expect(result.flushed).toBe(0);
+      expect(result.rejected).toHaveLength(1);
       expect(getQueue()).toHaveLength(0);
+    });
+
+    it("keeps an item the server was only too busy to take", async () => {
+      enqueue({
+        url: "/api/test/",
+        method: "POST",
+        body: {},
+        headers: {},
+        description: "Test",
+      });
+
+      const result = await flushQueue(async () => new Response("Slow down", { status: 429 }));
+      expect(result.failed).not.toBeNull();
+      expect(getQueue()).toHaveLength(1);
     });
   });
 
