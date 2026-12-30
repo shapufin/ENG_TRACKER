@@ -10,6 +10,7 @@ import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import { HoursLogWorkspaceToolbar, type FacetOption } from "./HoursLogWorkspaceToolbar";
 import {
+  countedHours,
   formatHoursValue,
   type HoursLogPayrollFilter,
   type HoursLogStatusFilter,
@@ -79,10 +80,16 @@ export const HoursLogDataTable = <
 }: HoursLogDataTableProps<T>) => {
   const isGrouped = workspaceToolbar?.viewMode === "grouped";
 
-  const totalHours = React.useMemo(
-    () => Math.round(data.reduce((sum, row) => sum + (Number(row.hours) || 0), 0) * 100) / 100,
-    [data]
+  const statusFilter = workspaceToolbar?.status ?? null;
+  const sumHours = React.useCallback(
+    (rows: T[]) =>
+      Math.round(
+        rows.reduce((sum, r) => sum + countedHours(Number(r.hours), r.status, statusFilter), 0) *
+          100
+      ) / 100,
+    [statusFilter]
   );
+  const totalHours = React.useMemo(() => sumHours(data), [sumHours, data]);
 
   const groupedConfig = React.useMemo(() => {
     if (!isGrouped) return undefined;
@@ -109,8 +116,7 @@ export const HoursLogDataTable = <
         checkboxCell: React.ReactNode;
       }) => {
         const items = groupRows.map((r) => r.original);
-        const groupHours =
-          Math.round(items.reduce((s, r) => s + (Number(r.hours) || 0), 0) * 100) / 100;
+        const groupHours = sumHours(items);
         const statuses = new Set(items.map((r) => r.status).filter(Boolean));
         const onlyStatus = statuses.size === 1 ? Array.from(statuses)[0] : null;
         const dateLabel = formatDateDDMMYYYY(items[0].date);
@@ -174,7 +180,7 @@ export const HoursLogDataTable = <
         );
       },
     };
-  }, [isGrouped, getGroupKey, renderGroupActions]);
+  }, [isGrouped, getGroupKey, renderGroupActions, sumHours]);
 
   const totalCols = columns.length + 1;
 

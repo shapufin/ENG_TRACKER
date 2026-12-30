@@ -124,7 +124,7 @@ describe("useHoursLogWorkspace", () => {
     expect(result.current.kpis.rejectedHours).toBe(1);
     expect(result.current.kpis.approvedPercent).toBe(79);
 
-    // Top 3 (SIAE 4.5, PIAGGIO 3, MSC 2.5) + Other (TIM 2 + ENEL 1 = 3)
+    // Top 3 (SIAE 4.5, PIAGGIO 3, MSC 2.5) + Other (TIM 2; ENEL is only a rejected hour)
     expect(result.current.kpis.mixSegments.map((s) => s.label)).toEqual([
       "SIAE",
       "PIAGGIO",
@@ -132,7 +132,7 @@ describe("useHoursLogWorkspace", () => {
       "Other",
     ]);
     const other = result.current.kpis.mixSegments[3];
-    expect(other.hours).toBe(3);
+    expect(other.hours).toBe(2);
     expect(other.targetKeys.sort()).toEqual(["c4", "c5"]);
   });
 
@@ -161,5 +161,31 @@ describe("useHoursLogWorkspace", () => {
     expect(onScopeReset).toHaveBeenCalledTimes(3);
     expect(result.current.filteredLogs).toHaveLength(8);
     expect(result.current.activeFilterCount).toBe(0);
+  });
+
+  it("leaves rejected hours out of the filtered total and client mix unless Rejected is selected", () => {
+    const { result } = renderHook(() =>
+      useHoursLogWorkspace<MockLog>({
+        logs: EIGHT_LOGS,
+        getHours: (r) => Number(r.hours),
+        getDate: (r) => r.date,
+        getStatus: (r) => r.status,
+        getPayrollCode: (r) => r.payroll,
+        getFacetKey: (r) => r.clientKey,
+        getFacetLabel: (_k, r) => r?.clientLabel ?? "",
+        matchesSearch: () => true,
+      })
+    );
+    const sum = (rows: MockLog[]) => rows.reduce((a, r) => a + Number(r.hours), 0);
+    const counted = sum(EIGHT_LOGS.filter((r) => r.status !== "rejected"));
+    const rejected = sum(EIGHT_LOGS.filter((r) => r.status === "rejected"));
+    const mix = () => result.current.kpis.mixSegments.reduce((a, s) => a + s.hours, 0);
+
+    expect(result.current.filteredStats.hours).toBe(counted);
+    expect(mix()).toBe(counted);
+
+    act(() => result.current.setStatus("rejected"));
+    expect(result.current.filteredStats.hours).toBe(rejected);
+    expect(mix()).toBe(counted + rejected);
   });
 });

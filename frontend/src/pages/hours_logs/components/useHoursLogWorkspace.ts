@@ -38,6 +38,13 @@ export interface UseHoursLogWorkspaceOptions<T> {
   onScopeReset?: () => void;
 }
 
+/** Rejected hours are never worked time: they add up only while Rejected is selected. */
+export const countedHours = (
+  hours: number,
+  rowStatus: string | undefined,
+  filter: HoursLogStatusFilter
+) => (Number.isFinite(hours) && (rowStatus !== "rejected" || filter === "rejected") ? hours : 0);
+
 function roundHours(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -164,12 +171,12 @@ export function useHoursLogWorkspace<T>({
       const fKey = getFacetKey(row);
       const existing = bucketMap.get(fKey);
       if (existing) {
-        existing.hours += safeHours;
+        existing.hours += countedHours(h, rowStatus, status);
         existing.count += 1;
       } else {
         bucketMap.set(fKey, {
           label: getFacetLabel(fKey, row),
-          hours: safeHours,
+          hours: countedHours(h, rowStatus, status),
           count: 1,
         });
       }
@@ -218,7 +225,7 @@ export function useHoursLogWorkspace<T>({
       rejectedCount,
       mixSegments,
     };
-  }, [logs, getHours, getStatus, getFacetKey, getFacetLabel]);
+  }, [logs, status, getHours, getStatus, getFacetKey, getFacetLabel]);
 
   const statusCounts = useMemo(() => {
     let pending = 0;
@@ -258,8 +265,7 @@ export function useHoursLogWorkspace<T>({
     let hours = 0;
     const dates = new Set<string>();
     for (const row of filteredLogs) {
-      const h = getHours(row);
-      if (Number.isFinite(h)) hours += h;
+      hours += countedHours(getHours(row), getStatus(row), status);
       const d = getDate(row);
       if (d) dates.add(d);
     }
@@ -268,7 +274,7 @@ export function useHoursLogWorkspace<T>({
       blocks: filteredLogs.length,
       days: dates.size,
     };
-  }, [filteredLogs, getHours, getDate]);
+  }, [filteredLogs, status, getHours, getStatus, getDate]);
 
   const activeFilterCount =
     (search.trim() ? 1 : 0) + (status ? 1 : 0) + (payroll ? 1 : 0) + (facetKeys.length > 0 ? 1 : 0);
