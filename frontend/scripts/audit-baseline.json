@@ -17,18 +17,6 @@
     "src/pages/admin/components/AdminDashboardWidgets.tsx": {
       "className=\"border-border bg-card h-full min-h-24 animate-pulse rounded-xl border\"": 1
     },
-    "src/pages/admin/components/LeaveBalanceAuditDialog.tsx": {
-      "className=\"border-border bg-card flex items-center justify-between rounded-xl border p-3.5\"": 1
-    },
-    "src/pages/admin/components/LeaveKpiStrip.tsx": {
-      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
-    },
-    "src/pages/admin/components/LeaveRequestsTable.tsx": {
-      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
-    },
-    "src/pages/admin/components/LeaveUserGroupedTable.tsx": {
-      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
-    },
     "src/pages/admin/components/UserStatsStrip.tsx": {
       "className=\"border-border bg-card shadow-card flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-3 py-2\"": 1
     },
@@ -108,21 +96,6 @@
     },
     "src/pages/admin/ReportsPage.tsx": {
       "data-[state=active]:shadow-sm": 2
-    },
-    "src/pages/admin/components/LeaveFilterBar.tsx": {
-      "shadow-xs": 1
-    },
-    "src/pages/admin/components/LeaveKpiStrip.tsx": {
-      "shadow-xs": 1
-    },
-    "src/pages/admin/components/LeaveRequestsTable.tsx": {
-      "shadow-xs": 1
-    },
-    "src/pages/admin/components/LeaveUserGroupedTable.tsx": {
-      "shadow-xs": 1
-    },
-    "src/pages/admin/components/UserLeaveRequestsModal.tsx": {
-      "shadow-xs": 1
     },
     "src/pages/calendar/components/CalendarPageShell.tsx": {
       "shadow-xl": 1
@@ -234,13 +207,7 @@
     "src/pages/admin/components/GroupRenameDialog.tsx": {
       "overflow-y-auto": 1
     },
-    "src/pages/admin/components/LeaveBalanceAuditDialog.tsx": {
-      "overflow-y-auto": 1
-    },
     "src/pages/admin/components/ManageTeamsDialog.tsx": {
-      "overflow-y-auto": 1
-    },
-    "src/pages/admin/components/RejectionReasonDialog.tsx": {
       "overflow-y-auto": 1
     },
     "src/pages/admin/components/ResourceAccessMemberDialog.tsx": {

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  DialogBody,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -43,7 +44,7 @@ export const RejectionReasonDialog: React.FC<RejectionReasonDialogProps> = ({
           <DialogTitle>Reject Entry</DialogTitle>
           <DialogDescription>Please provide a reason for rejection</DialogDescription>
         </DialogHeader>
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 py-1">
+        <DialogBody>
           <div className="space-y-2">
             <Label
               htmlFor="rejection-reason"
@@ -60,7 +61,7 @@ export const RejectionReasonDialog: React.FC<RejectionReasonDialogProps> = ({
               required
             />
           </div>
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={handleClose}>
             Cancel

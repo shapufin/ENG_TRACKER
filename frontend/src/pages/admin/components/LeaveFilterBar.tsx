@@ -49,6 +49,8 @@ export interface LeaveWorkspaceToolbarProps {
   hasUserFilter?: boolean;
   onClearLowBalance: () => void;
   onResetFilters: () => void;
+  /** The table's Columns menu, shown at the end of the filter row. */
+  columnsMenu?: React.ReactNode;
 }
 
 const LEAVE_TYPE_LABELS: Record<Exclude<LeaveFilterType, "all">, string> = {
@@ -121,6 +123,7 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
   hasUserFilter = false,
   onClearLowBalance,
   onResetFilters,
+  columnsMenu,
 }) => {
   const datePresets = useMemo(() => buildDatePresets(), []);
 
@@ -179,7 +182,7 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
                 className={cn(
                   "flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors",
                   isActive
-                    ? "bg-card text-foreground ring-border shadow-xs ring-1"
+                    ? "bg-card text-foreground ring-border ring-1"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -218,9 +221,9 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
         </div>
       </div>
 
-      {/* Tier 2: Single Non-Wrapping Desktop Filter Row */}
+      {/* Tier 2: filters, then the table's Columns menu; wraps when the row is full. */}
       <div className="px-4 py-3 sm:px-5">
-        <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:flex-nowrap lg:items-center">
+        <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
           {/* Search */}
           <div className="col-span-2 lg:min-w-[200px] lg:flex-1">
             <SearchField
@@ -419,6 +422,7 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
               </div>
             </PopoverContent>
           </Popover>
+          {columnsMenu}
         </div>
 
         {/* Progressive-Disclosure Active Filter Strip */}

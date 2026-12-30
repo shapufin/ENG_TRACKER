@@ -220,20 +220,18 @@ describe("LeaveRequestsTable day labels", () => {
 });
 
 describe("LeaveRequestsTable toolbar", () => {
-  it("renders the page's filters in the same toolbar row as Columns", () => {
+  it("hands the Columns menu to the page's filter row, with no second toolbar", () => {
     render(
       <LeaveRequestsTable
         server={server}
         requests={[request]}
         onApprove={vi.fn()}
         onReject={vi.fn()}
-        toolbar={<span>page filters</span>}
-        header={<span>status chips</span>}
+        header={(columns) => <div data-testid="filters">page filters{columns}</div>}
       />
     );
-    const toolbar = document.querySelector("[data-filter-toolbar]") as HTMLElement;
-    expect(within(toolbar).getByText("page filters")).toBeInTheDocument();
-    expect(within(toolbar).getByRole("button", { name: /columns/i })).toBeInTheDocument();
-    expect(toolbar.contains(screen.getByText("status chips"))).toBe(false);
+    const filters = screen.getByTestId("filters");
+    expect(within(filters).getByRole("button", { name: /columns/i })).toBeInTheDocument();
+    expect(document.querySelector("[data-filter-toolbar]")).toBeNull();
   });
 });

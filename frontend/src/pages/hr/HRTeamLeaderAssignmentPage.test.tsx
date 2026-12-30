@@ -92,7 +92,8 @@ describe("HRTeamLeaderAssignmentPage", () => {
         <HRTeamLeaderAssignmentPage />
       </MemoryRouter>
     );
-    const card = (label: string) => screen.getByText(label).parentElement?.textContent;
+    const card = (label: string) =>
+      screen.getByText(label).parentElement?.parentElement?.textContent;
     expect(card("Assignable Employees")).toBe("Assignable Employees4");
     expect(card("With a Manager")).toBe("With a Manager2");
     expect(card("With a Line Manager")).toBe("With a Line Manager2");
@@ -222,5 +223,16 @@ describe("HRTeamLeaderAssignmentPage", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(setTeamLeaderBulkAsync).not.toHaveBeenCalled();
+  });
+
+  it("shows the assignment counts as one strip, two across on a phone", () => {
+    useHRTeamLeaderAssignmentMock.mockReturnValue(defaultHookReturn);
+    render(
+      <MemoryRouter>
+        <HRTeamLeaderAssignmentPage />
+      </MemoryRouter>
+    );
+    const strip = screen.getByRole("region", { name: "Assignment summary" });
+    expect(strip.firstElementChild).toHaveClass("grid-cols-2", "divide-x");
   });
 });

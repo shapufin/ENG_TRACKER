@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PayrollWagesPage } from "./PayrollWagesPage";
@@ -283,5 +283,16 @@ describe("PayrollWagesPage", () => {
     expect(screen.queryByText("Assign Wage")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Edit wage for/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Download CSV")).not.toBeInTheDocument();
+  });
+
+  it("filters the list from the summary strip", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Alice Smith")).toBeInTheDocument());
+    const strip = screen.getByRole("region", { name: "Wage summary" });
+    expect(strip.firstElementChild).toHaveClass("grid-cols-3");
+    const assigned = within(strip).getByRole("button", { name: /Wages Assigned/ });
+    fireEvent.click(assigned);
+    expect(assigned).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Alice Smith")).not.toBeInTheDocument();
   });
 });

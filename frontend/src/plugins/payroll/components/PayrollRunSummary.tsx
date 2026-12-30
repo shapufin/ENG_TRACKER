@@ -1,8 +1,8 @@
 /**
- * PayrollRunSummary — summary cards for a single payroll run.
+ * PayrollRunSummary — the four totals of a single payroll run.
  */
 import React from "react";
-import { GlassCard } from "@/components/ui/GlassCard";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 
 interface PayrollRunSummaryProps {
   totals: {
@@ -16,23 +16,15 @@ interface PayrollRunSummaryProps {
 export const PayrollRunSummary: React.FC<PayrollRunSummaryProps> = ({ totals }) => {
   const lek = (value: string | number | undefined) => `${Number(value ?? 0).toLocaleString()} Lek`;
   return (
-    <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
-      <GlassCard className="p-4" glow="primary">
-        <p className="text-muted-foreground text-sm">Total Gross</p>
-        <p className="text-xl font-bold sm:text-2xl">{lek(totals.total_gross)}</p>
-      </GlassCard>
-      <GlassCard className="p-4" glow="destructive">
-        <p className="text-muted-foreground text-sm">Total Deductions</p>
-        <p className="text-xl font-bold sm:text-2xl">{lek(totals.total_deductions)}</p>
-      </GlassCard>
-      <GlassCard className="p-4" glow="success">
-        <p className="text-muted-foreground text-sm">Total Net Pay</p>
-        <p className="text-xl font-bold sm:text-2xl">{lek(totals.total_net)}</p>
-      </GlassCard>
-      <GlassCard className="p-4" glow="warning">
-        <p className="text-muted-foreground text-sm">Employer Cost</p>
-        <p className="text-xl font-bold sm:text-2xl">{lek(totals.total_employer_cost)}</p>
-      </GlassCard>
-    </div>
+    <KpiStrip
+      ariaLabel="Run totals"
+      className="mb-6"
+      items={[
+        { id: "gross", label: "Total Gross", value: lek(totals.total_gross) },
+        { id: "deductions", label: "Total Deductions", value: lek(totals.total_deductions) },
+        { id: "net", label: "Total Net Pay", value: lek(totals.total_net) },
+        { id: "employer", label: "Employer Cost", value: lek(totals.total_employer_cost) },
+      ]}
+    />
   );
 };
