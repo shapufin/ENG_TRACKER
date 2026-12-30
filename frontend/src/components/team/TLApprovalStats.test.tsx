@@ -135,4 +135,17 @@ describe("TLApprovalStats", () => {
     expect(onCardClick).toHaveBeenCalledTimes(1);
     expect(onCardClick).toHaveBeenCalledWith("overtime");
   });
+
+  it("is one strip, three across on a phone", () => {
+    render(
+      <TLApprovalStats
+        overtimeCount={1}
+        standbyCount={1}
+        leaveCount={1}
+        isLoading={{ overtime: false, standby: false, leave: false }}
+      />
+    );
+    const strip = screen.getByRole("region", { name: "Pending approvals" });
+    expect(strip.firstElementChild).toHaveClass("grid-cols-3", "lg:grid-cols-3");
+  });
 });

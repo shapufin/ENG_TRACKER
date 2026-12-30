@@ -31,7 +31,7 @@ const BarChart: React.FC<{
           className="bg-primary/20 relative flex w-24 items-end overflow-hidden rounded-t-xl"
           style={{ height: `${currHeight}px` }}
         >
-          <div className="from-primary to-primary/60 h-full w-full rounded-t-xl bg-linear-to-t shadow-[0_0_40px_hsl(var(--primary)/0.45)]" />
+          <div className="from-primary to-primary/60 h-full w-full rounded-t-xl bg-linear-to-t" />
         </div>
         <span className="text-base font-semibold tabular-nums">{current}</span>
         <span className="text-muted-foreground">{currentLabel}</span>
@@ -88,7 +88,7 @@ export const MonthlyComparisonCard: React.FC<MonthlyComparisonCardProps> = ({
         previousLabel={data?.previous_month.month_name}
       />
       <div className="grid grid-cols-2 gap-3">
-        <div className="border-border bg-card rounded-xl border p-4">
+        <div className="bg-muted/40 rounded-lg p-4">
           <p className="text-muted-foreground text-sm">
             {data?.previous_month.month_name ?? "Prev"} daily avg
           </p>
@@ -96,7 +96,7 @@ export const MonthlyComparisonCard: React.FC<MonthlyComparisonCardProps> = ({
             {data?.previous_month.daily_average ?? 0}
           </div>
         </div>
-        <div className="border-primary/10 bg-primary/[0.04] rounded-xl border p-4">
+        <div className="bg-primary/[0.04] rounded-lg p-4">
           <p className="text-muted-foreground text-sm">
             {data?.current_month.month_name ?? "Curr"} daily avg
           </p>

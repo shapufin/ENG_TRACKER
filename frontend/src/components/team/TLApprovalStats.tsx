@@ -1,7 +1,5 @@
 import React from "react";
-import { Clock, Users, Calendar, type LucideIcon } from "lucide-react";
-import { StatCard } from "@/components/ui/StatCard";
-import type { Tone } from "@/components/ui/tone";
+import { KpiStrip, type KpiStripItem } from "@/components/ui/KpiStrip";
 
 export type PendingStatType = "overtime" | "standby" | "leave";
 
@@ -32,38 +30,38 @@ export const TLApprovalStats: React.FC<TLApprovalStatsProps> = ({
   pendingMonths,
   onCardClick,
 }) => {
-  const renderCard = (
+  const figure = (
     type: PendingStatType,
     count: number,
     loading: boolean,
-    icon: LucideIcon,
-    label: string,
-    iconTone: Tone
-  ) => {
+    label: string
+  ): KpiStripItem => {
     const hasPendingMonths = (pendingMonths?.[type]?.length ?? 0) > 0;
     const isClickable = !!onCardClick && hasPendingMonths && !loading;
-    return (
-      <StatCard
-        label={label}
-        value={loading ? "..." : String(count)}
-        icon={icon}
-        iconTone={iconTone}
-        trend={
-          <>
-            Pending
-            {hasPendingMonths && <span className="max-sm:hidden"> · click to jump</span>}
-          </>
-        }
-        onClick={isClickable ? () => onCardClick!(type) : undefined}
-      />
-    );
+    return {
+      id: type,
+      label,
+      value: loading ? "..." : String(count),
+      ariaLabel: `${label}: ${count} pending`,
+      subtext: (
+        <>
+          Pending
+          {hasPendingMonths && <span className="max-sm:hidden"> · click to jump</span>}
+        </>
+      ),
+      onClick: isClickable ? () => onCardClick!(type) : undefined,
+    };
   };
 
   return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {renderCard("overtime", overtimeCount, isLoading.overtime, Clock, "Overtime", "info")}
-      {renderCard("standby", standbyCount, isLoading.standby, Users, "Standby", "accent")}
-      {renderCard("leave", leaveCount, isLoading.leave, Calendar, "Leave", "success")}
-    </div>
+    <KpiStrip
+      ariaLabel="Pending approvals"
+      phoneColumns={3}
+      items={[
+        figure("overtime", overtimeCount, isLoading.overtime, "Overtime"),
+        figure("standby", standbyCount, isLoading.standby, "Standby"),
+        figure("leave", leaveCount, isLoading.leave, "Leave"),
+      ]}
+    />
   );
 };

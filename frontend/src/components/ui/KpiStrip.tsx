@@ -10,7 +10,9 @@ export interface KpiStripItem {
   label: string;
   value: string;
   unit?: string;
-  subtext?: string;
+  subtext?: React.ReactNode;
+  /** Accessible name of a clickable figure, when the visible text is not enough. */
+  ariaLabel?: string;
   tone?: "default" | "success" | "warning" | "danger";
   active?: boolean;
   activeTag?: string;
@@ -36,7 +38,7 @@ export interface KpiStripCustomItem {
 export interface KpiStripProps {
   items: Array<KpiStripItem | KpiStripCustomItem>;
   /** 1 by default; 2 keeps four figures compact on a phone. */
-  phoneColumns?: 1 | 2;
+  phoneColumns?: 1 | 2 | 3;
   /** Sits at the top of another card: no frame, subtext beside the figure. */
   embedded?: boolean;
   ariaLabel?: string;
@@ -68,7 +70,11 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
         className={cn(
           "divide-line-subtle grid divide-y lg:divide-x lg:divide-y-0",
           items.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4",
-          phoneColumns === 2 ? "grid-cols-2 divide-x" : "grid-cols-1 sm:grid-cols-2 sm:divide-y-0"
+          phoneColumns === 3
+            ? "grid-cols-3 divide-x [&>*]:px-3 sm:[&>*]:px-5"
+            : phoneColumns === 2
+              ? "grid-cols-2 divide-x"
+              : "grid-cols-1 sm:grid-cols-2 sm:divide-y-0"
         )}
       >
         {items.map((item) => {
@@ -160,6 +166,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
                 type="button"
                 onClick={item.onClick}
                 aria-pressed={item.active}
+                aria-label={item.ariaLabel}
                 className={itemClasses}
               >
                 {content}

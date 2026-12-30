@@ -6,6 +6,7 @@ import { UserAvatar } from "./UserAvatar";
 import { userDisplayName } from "./calendarSidebarUtils";
 import type { VacationBalanceBreakdown } from "@/lib/vacation-balance";
 import type { User } from "@/types";
+import { Card } from "@/components/ui/card";
 
 interface CollapsedCalendarSidebarProps {
   users: User[];
@@ -24,7 +25,7 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
   snapshotSummary,
   onShowSnapshotModal,
 }) => (
-  <aside className="border-border bg-card/60 text-foreground flex h-full min-h-0 flex-col items-center gap-3 rounded-xl border p-2">
+  <Card role="complementary" className="flex h-full min-h-0 flex-col items-center gap-3 p-2">
     <Button
       type="button"
       size="icon"
@@ -72,5 +73,5 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
       })}
     </div>
     <div className="text-muted-foreground text-xs">Team</div>
-  </aside>
+  </Card>
 );

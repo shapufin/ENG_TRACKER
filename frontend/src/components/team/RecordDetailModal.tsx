@@ -268,10 +268,8 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
             <div className="flex items-center gap-3">
               <div
                 className={cn(
-                  "flex h-12 w-12 items-center justify-center rounded-xl",
-                  "border-primary/20 border",
-                  "bg-primary/10 backdrop-blur-xl",
-                  "shadow-primary/25 shadow-sm"
+                  "flex h-10 w-10 items-center justify-center rounded-lg",
+                  "border-primary/20 bg-primary/10 border"
                 )}
               >
                 {React.createElement(recordIcon, { className: "h-6 w-6 text-primary" })}
@@ -289,8 +287,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
               <div
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1",
-                  "text-xs font-medium capitalize backdrop-blur-xl",
-                  "shadow-sm",
+                  "text-xs font-medium capitalize",
                   getStatusStyles(record.status)
                 )}
               >
@@ -311,7 +308,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
           {/* Content */}
           <DialogBody className="flex flex-col gap-3 space-y-0 px-0 py-0 pr-1 *:shrink-0">
             {/* Dedicated Description / Reason Spotlight Card */}
-            <div className="border-border bg-muted/40 group hover:border-primary/30 hover:bg-accent/30 relative overflow-hidden rounded-xl border p-4 transition-colors duration-200">
+            <div className="border-line-subtle border-b pb-4">
               <div className="mb-2 flex items-center gap-2">
                 <div className="border-primary/20 bg-primary/10 flex h-7 w-7 items-center justify-center rounded-lg border">
                   <FileText className="text-primary h-4 w-4" />
@@ -329,14 +326,13 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                   </span>
                 )}
               </p>
-              <div className="bg-primary absolute inset-y-0 left-0 w-[2.5px]" />
             </div>
 
             {/* Grid of metadata fields */}
             <div
               className={cn(
-                "grid auto-rows-min grid-cols-1 gap-2",
-                layout !== "panel" && "sm:grid-cols-2"
+                "bg-line-subtle border-line-subtle grid auto-rows-min grid-cols-1 gap-px overflow-hidden rounded-lg border",
+                layout !== "panel" && "sm:grid-cols-2 sm:[&>:last-child:nth-child(odd)]:col-span-2"
               )}
             >
               {fields.map((field, index) => {
@@ -344,24 +340,12 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                 const isLongText = LONG_TEXT_FIELD_LABELS.has(field.label);
 
                 return (
-                  <div
-                    key={index}
-                    className={cn(
-                      "group relative overflow-hidden rounded-xl",
-                      "border-border border",
-                      "bg-muted/40",
-                      "transition-colors duration-200",
-                      "hover:border-primary/30 hover:bg-accent"
-                    )}
-                  >
+                  <div key={index} className="bg-card">
                     <div className="flex items-center gap-3 p-3">
                       <div
                         className={cn(
                           "flex h-8 w-8 items-center justify-center rounded-lg",
-                          "border-primary/10 border",
-                          "bg-primary/10",
-                          "transition-colors duration-200",
-                          "group-hover:bg-primary/15"
+                          "border-primary/10 bg-primary/10 border"
                         )}
                       >
                         <Icon className="text-primary h-4 w-4" />
@@ -383,17 +367,13 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                         </p>
                       </div>
                     </div>
-
-                    <div className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                      <div className="bg-primary absolute inset-y-0 left-0 w-[1.5px]" />
-                    </div>
                   </div>
                 );
               })}
             </div>
 
             {siblings && siblings.items.length > 0 && (
-              <div className="border-border bg-muted/40 rounded-xl border p-4">
+              <div className="border-line-subtle border-t pt-3">
                 <p className="text-muted-foreground mb-2.5 text-xs font-semibold">
                   {siblings.title}
                 </p>
