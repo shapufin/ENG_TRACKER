@@ -12,6 +12,7 @@ import { requestWithOfflineQueue } from "@/lib/offline/offlineQueue";
 
 export const standbyService = {
   async getLogs(params?: {
+    user?: number;
     workspace_ids?: string;
     calendar?: boolean;
     date_from?: string;
@@ -28,8 +29,8 @@ export const standbyService = {
   /** Server-side aggregate over the caller's own standby logs (unpaginated —
    * unlike getLogs(), never truncated by page_size). See apps/standby/
    * viewsets.py StandbyLogViewSet.summary. */
-  async getSummary(): Promise<StandbySummary> {
-    const { data } = await api.get<StandbySummary>("/standby/logs/summary/");
+  async getSummary(params?: { user?: number }): Promise<StandbySummary> {
+    const { data } = await api.get<StandbySummary>("/standby/logs/summary/", { params });
     return data;
   },
 

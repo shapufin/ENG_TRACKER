@@ -60,7 +60,7 @@ describe("overtimeService URL contracts", () => {
   it("getSummary calls /overtime/logs/summary/", async () => {
     vi.mocked(api.get).mockResolvedValue({ data: {} } as any);
     await overtimeService.getSummary();
-    expect(api.get).toHaveBeenCalledWith("/overtime/logs/summary/");
+    expect(api.get).toHaveBeenCalledWith("/overtime/logs/summary/", { params: undefined });
   });
 
   it("never uses /api/ prefix", async () => {
