@@ -1,11 +1,12 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { surface } from "@/components/ui/surface";
 
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("bg-card text-card-foreground shadow-card rounded-xl border", className)}
+      className={cn(surface.card, "text-card-foreground shadow-card", className)}
       {...props}
     />
   )

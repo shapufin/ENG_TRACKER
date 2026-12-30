@@ -2,6 +2,7 @@ import React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { fadeSlideUp, DURATION, EASE } from "@/lib/motion";
+import { surface } from "@/components/ui/surface";
 
 interface GlassCardProps extends React.ComponentPropsWithoutRef<typeof motion.div> {
   /** Hover lift + border change. Only for cards that are actually clickable. */
@@ -51,12 +52,12 @@ const GlassCardComponent = React.forwardRef<HTMLDivElement, GlassCardProps>(
             : { duration: DURATION.base, delay, ease: EASE.inOut }
         }
         className={cn(
-          "bg-card relative overflow-hidden rounded-xl border",
-          variant === "flat" ? "border-line-subtle" : "border-border shadow-card",
+          surface.card,
+          "relative overflow-hidden",
+          variant === "flat" ? surface.cardFlat : surface.cardRaised,
           "before:absolute before:inset-x-0 before:top-0 before:h-px before:content-['']",
           glowMap[glow],
-          interactive &&
-            "surface-lift cursor-pointer",
+          interactive && "surface-lift cursor-pointer",
           className
         )}
         {...props}

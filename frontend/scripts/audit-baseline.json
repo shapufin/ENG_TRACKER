@@ -1,0 +1,996 @@
+{
+  "EDGE-ALPHA": {
+    "src/components/admin/CustomizeDashboardModal.tsx": {
+      "border-border/60": 1
+    },
+    "src/components/admin/TeamsTable.tsx": {
+      "divide-border/50": 1
+    },
+    "src/components/admin/TeamsTableFooter.tsx": {
+      "border-border/50": 1
+    },
+    "src/components/admin/TeamsTableToolbar.tsx": {
+      "border-border/50": 1
+    },
+    "src/components/admin/TechLevelEditor.tsx": {
+      "border-border/70": 1
+    },
+    "src/components/admin/UserBulkCommandDrawer.tsx": {
+      "border-border/60": 4,
+      "border-border/70": 1
+    },
+    "src/components/admin/UserDetailPanel.tsx": {
+      "border-border/40": 5,
+      "border-border/50": 1
+    },
+    "src/components/analytics/AnalyticsMetrics.tsx": {
+      "border-border/70": 1
+    },
+    "src/components/auth/MfaPromptModal.tsx": {
+      "border-border/60": 1
+    },
+    "src/components/calendar/CalendarSidebar.tsx": {
+      "border-border/60": 1
+    },
+    "src/components/calendar/CalendarSidebarFacets.tsx": {
+      "border-border/40": 1,
+      "border-border/60": 1
+    },
+    "src/components/calendar/CalendarSidebarFooter.tsx": {
+      "border-border/60": 1
+    },
+    "src/components/calendar/CalendarSidebarHeader.tsx": {
+      "border-border/60": 2
+    },
+    "src/components/calendar/CalendarSidebarLayers.tsx": {
+      "border-border/60": 2
+    },
+    "src/components/calendar/CalendarSidebarUserList.tsx": {
+      "border-border/40": 1,
+      "border-border/60": 1,
+      "border-border/80": 1
+    },
+    "src/components/calendar/CalendarSnapshotCard.tsx": {
+      "border-border/40": 1,
+      "border-border/60": 1
+    },
+    "src/components/calendar/CollapsedCalendarSidebar.tsx": {
+      "border-border/60": 1,
+      "border-border/70": 2,
+      "hover:border-border/80": 1
+    },
+    "src/components/calendar/ListView.tsx": {
+      "border-border/70": 1
+    },
+    "src/components/calendar/ListViewAgenda.tsx": {
+      "border-border/50": 1,
+      "divide-border/50": 1
+    },
+    "src/components/calendar/ListViewHeader.tsx": {
+      "border-border/70": 1
+    },
+    "src/components/calendar/ListViewRow.tsx": {
+      "border-border/50": 2
+    },
+    "src/components/calendar/MonthGrid.tsx": {
+      "border-border/50": 1,
+      "divide-border/50": 1
+    },
+    "src/components/calendar/TimelineView.tsx": {
+      "border-border/40": 3,
+      "border-border/60": 2,
+      "border-border/70": 2,
+      "divide-border/50": 1
+    },
+    "src/components/calendar/UpcomingHolidays.tsx": {
+      "divide-border/50": 1
+    },
+    "src/components/calendar/UserStatusModal.tsx": {
+      "border-border/60": 2
+    },
+    "src/components/calendar/WeekViewDayHeader.tsx": {
+      "border-border/60": 2,
+      "border-border/70": 1
+    },
+    "src/components/calendar/WeekViewHeader.tsx": {
+      "border-border/70": 3
+    },
+    "src/components/calendar/WeekViewUserRow.tsx": {
+      "border-border/50": 1,
+      "border-border/60": 2
+    },
+    "src/components/calendar/WorkspaceDropdown.tsx": {
+      "border-border/50": 1,
+      "border-border/60": 1
+    },
+    "src/components/calendar/WorkspaceSelector.tsx": {
+      "border-border/60": 1
+    },
+    "src/components/calendar/calendarStyles.ts": {
+      "border-border/60": 1,
+      "border-border/70": 1
+    },
+    "src/components/common/forms/SwitchField.tsx": {
+      "border-border/70": 1
+    },
+    "src/components/dashboard/ActivityTimeline.tsx": {
+      "border-border/60": 1
+    },
+    "src/components/dashboard/StatusRow.tsx": {
+      "border-border/70": 1
+    },
+    "src/components/layout/AdminShell.tsx": {
+      "border-border/30": 1
+    },
+    "src/components/layout/AdminSidebar.tsx": {
+      "border-border/30": 1,
+      "border-border/70": 1
+    },
+    "src/components/layout/AppShell.tsx": {
+      "border-border/30": 1,
+      "border-border/60": 1
+    },
+    "src/components/layout/CustomizeTabsSheet.tsx": {
+      "divide-border/50": 1
+    },
+    "src/components/layout/MobileBottomNav.tsx": {
+      "border-border/70": 1
+    },
+    "src/components/layout/Sidebar.tsx": {
+      "border-border/30": 1,
+      "border-border/70": 1
+    },
+    "src/components/layout/SidebarNav.tsx": {
+      "border-border/50": 1
+    },
+    "src/components/layout/SidebarNavGroup.tsx": {
+      "border-border/50": 2,
+      "border-border/70": 1
+    },
+    "src/components/layout/SidebarProfileMenu.tsx": {
+      "border-border/50": 1
+    },
+    "src/components/layout/SidebarSection.tsx": {
+      "border-border/50": 2
+    },
+    "src/components/layout/TeamContextPill.tsx": {
+      "border-border/60": 1
+    },
+    "src/components/standby/StandbyDayCells.tsx": {
+      "border-border/60": 1
+    },
+    "src/components/team/RecordDetailModal.tsx": {
+      "border-border/60": 2,
+      "border-border/80": 2
+    },
+    "src/components/ui/DataTable.tsx": {
+      "border-border/70": 3,
+      "divide-border/50": 1
+    },
+    "src/components/ui/DataTableCards.tsx": {
+      "border-border/50": 1,
+      "divide-border/50": 1
+    },
+    "src/components/ui/DetailDrawer.tsx": {
+      "border-border/40": 1,
+      "border-border/60": 2
+    },
+    "src/components/ui/KpiStrip.tsx": {
+      "divide-border/70": 1
+    },
+    "src/components/ui/button.tsx": {
+      "border-border/80": 1
+    },
+    "src/components/ui/popover.tsx": {
+      "border-border/80": 1
+    },
+    "src/components/ui/select.tsx": {
+      "border-border/80": 1
+    },
+    "src/components/ui/tableStyles.ts": {
+      "border-border/70": 2,
+      "divide-border/50": 1
+    },
+    "src/components/visualization/chart.tsx": {
+      "border-border/50": 1
+    },
+    "src/pages/admin/DataCheckPage.tsx": {
+      "divide-border/60": 1
+    },
+    "src/pages/admin/GlobalSettingsPage.tsx": {
+      "border-border/50": 3,
+      "border-border/60": 5,
+      "border-border/80": 2
+    },
+    "src/pages/admin/ResourceAccessPage.tsx": {
+      "border-border/60": 3,
+      "divide-border/40": 1,
+      "divide-border/60": 1
+    },
+    "src/pages/admin/TechsPage.tsx": {
+      "divide-border/70": 1
+    },
+    "src/pages/admin/components/ResourceAccessMemberDialog.tsx": {
+      "border-border/60": 1
+    },
+    "src/pages/admin/components/ResourceAccessMemberList.tsx": {
+      "border-border/60": 1,
+      "divide-border/40": 1
+    },
+    "src/pages/admin/components/SuggestedTeamMoves.tsx": {
+      "border-border/40": 1,
+      "border-border/60": 1,
+      "divide-border/60": 1
+    },
+    "src/pages/admin/components/UserStatsStrip.tsx": {
+      "border-border/70": 1
+    },
+    "src/pages/admin/components/dashboard-widgets/ApproverSlaBody.tsx": {
+      "border-border/50": 1
+    },
+    "src/pages/admin/components/dashboard-widgets/KpiStripWidget.tsx": {
+      "divide-border/60": 1
+    },
+    "src/pages/admin/components/dashboard-widgets/TeamComparisonWidget.tsx": {
+      "border-border/50": 1
+    },
+    "src/pages/calendar/components/CalendarBottomCards.tsx": {
+      "border-border/60": 2
+    },
+    "src/pages/calendar/components/CalendarHeader.tsx": {
+      "border-border/60": 1
+    },
+    "src/pages/calendar/components/CalendarPageShell.tsx": {
+      "border-border/60": 3
+    },
+    "src/pages/dashboard/components/DashboardQuickActions.tsx": {
+      "border-border/70": 1
+    },
+    "src/pages/dashboard/components/HRDashboardCharts.tsx": {
+      "border-border/60": 2
+    },
+    "src/pages/dashboard/components/HRDashboardPendingLeave.tsx": {
+      "border-border/70": 1
+    },
+    "src/pages/dashboard/components/MonthlyComparisonCard.tsx": {
+      "border-border/60": 1
+    },
+    "src/pages/hours_logs/components/HoursLogDataTable.tsx": {
+      "border-border/70": 1
+    },
+    "src/pages/hours_logs/components/HoursLogKpiStrip.tsx": {
+      "divide-border/70": 1
+    },
+    "src/pages/hr/HRTeamLeaderAssignmentPage.tsx": {
+      "border-border/40": 1
+    },
+    "src/pages/hr/components/HRInsightsCard.tsx": {
+      "divide-border/60": 1
+    },
+    "src/pages/hr/components/HRLeaveTable.tsx": {
+      "border-border/60": 1
+    },
+    "src/pages/hr/components/HRPersonnelTable.tsx": {
+      "border-border/60": 3
+    },
+    "src/pages/hr/components/HRReportResults.tsx": {
+      "divide-border/60": 1
+    },
+    "src/pages/overtime/components/OvertimeFormDialog.tsx": {
+      "border-border/70": 1
+    },
+    "src/pages/overtime/components/OvertimeSummaryCards.tsx": {
+      "border-border/80": 1
+    },
+    "src/pages/pm/PmAvailabilityResults.tsx": {
+      "divide-border/50": 1
+    },
+    "src/pages/pm/PmDecisionTable.tsx": {
+      "border-border/60": 1,
+      "border-border/70": 1,
+      "divide-border/50": 1
+    },
+    "src/pages/pm/PmLeaveQueuePage.tsx": {
+      "divide-border/50": 1
+    },
+    "src/pages/pm/PmLineManagerDetailPage.tsx": {
+      "border-border/70": 1,
+      "divide-border/50": 2
+    },
+    "src/pages/pm/PmLineManagerLeaveDrawer.tsx": {
+      "border-border/60": 1
+    },
+    "src/pages/pm/PmLineManagersPage.tsx": {
+      "divide-border/50": 1
+    },
+    "src/pages/pm/PmOvertimeStandbyTab.tsx": {
+      "border-border/70": 1
+    },
+    "src/pages/pm/PmScorecardOverview.tsx": {
+      "border-border/50": 2,
+      "divide-border/50": 1
+    },
+    "src/pages/pm/PmScorecardRecords.tsx": {
+      "divide-border/50": 1
+    },
+    "src/pages/pm/PmSkillsTab.tsx": {
+      "divide-border/50": 1
+    },
+    "src/pages/pm/PmTeamLeaveTimeline.tsx": {
+      "divide-border/60": 2
+    },
+    "src/pages/pm/PmUpcomingApprovedLeave.tsx": {
+      "divide-border/60": 1
+    },
+    "src/pages/settings/components/ClientAssignmentSection.tsx": {
+      "divide-border/50": 1
+    },
+    "src/pages/settings/components/NotificationPreferencesSection.tsx": {
+      "border-border/70": 1,
+      "divide-border/40": 1
+    },
+    "src/pages/standby/components/StandbyFormDialog.tsx": {
+      "border-border/70": 1
+    },
+    "src/pages/team/components/TeamOvertimeBlockRows.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/control_room/components/CRBulkCommandDrawer.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/control_room/components/CRByDayView.tsx": {
+      "border-border/30": 1,
+      "border-border/40": 1,
+      "border-border/50": 1
+    },
+    "src/plugins/control_room/components/CRByTeamView.tsx": {
+      "border-border/40": 1,
+      "divide-border/40": 1
+    },
+    "src/plugins/control_room/components/CRWeekView.tsx": {
+      "border-border/30": 3,
+      "border-border/40": 1
+    },
+    "src/plugins/data_import/components/ImportHistoryTab.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/data_import/components/ImportOptionsPanel.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/notifications/pages/NotificationSettingsAdminPage.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/onboarding/components/DetailPanel.tsx": {
+      "divide-border/50": 1
+    },
+    "src/plugins/payroll/components/PayrollConfigurationForm.tsx": {
+      "border-border/50": 1
+    },
+    "src/plugins/payroll/components/PayrollRuleSetEditorDialog.tsx": {
+      "border-border/60": 3
+    },
+    "src/plugins/payroll/pages/PayrollCalendarPage.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/payroll/pages/PayrollRunDetailPage.tsx": {
+      "border-border/50": 1
+    },
+    "src/plugins/payroll/pages/PayrollRunsPage.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/skills/components/AddSkillDialog.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/skills/components/BulkSkillAddDialog.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/skills/components/RateSkillDialog.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/skills/components/SkillCategoryDialog.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/skills/components/SkillFormDialog.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/skills/components/SkillsCatalogWorkspace.tsx": {
+      "border-border/70": 3
+    },
+    "src/plugins/skills/components/SkillsDenseMatrix.tsx": {
+      "border-border/40": 2,
+      "border-border/70": 1
+    },
+    "src/plugins/skills/components/SkillsHeatmapGrid.tsx": {
+      "border-border/40": 2,
+      "border-border/50": 1
+    },
+    "src/plugins/skills/components/SkillsLevelLegend.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/skills/components/SkillsMatrixTable.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/skills/components/SkillsMemberColumn.tsx": {
+      "border-border/40": 1
+    },
+    "src/plugins/skills/components/SkillsMemberDetail.tsx": {
+      "divide-border/70": 1
+    },
+    "src/plugins/skills/components/SkillsMemberList.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/ticket_kpi/components/MemberTicketRecordsTable.tsx": {
+      "divide-border/30": 1
+    },
+    "src/plugins/tl_scorecard/components/EPRSection.tsx": {
+      "divide-border/50": 1
+    },
+    "src/plugins/tl_scorecard/components/EscalationsPanel.tsx": {
+      "divide-border/50": 1
+    },
+    "src/plugins/tl_scorecard/components/PIPListPanel.tsx": {
+      "divide-border/50": 1
+    },
+    "src/plugins/tl_scorecard/components/hbpr/HbprEvidenceTimeline.tsx": {
+      "border-border/70": 1
+    },
+    "src/plugins/tl_scorecard/components/records/RecordsTab.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/tl_scorecard/components/records/recordDetails.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/tl_scorecard/components/scorecard/EvidencePackDialog.tsx": {
+      "divide-border/50": 1
+    },
+    "src/plugins/tl_scorecard/components/team/TeamMemberDetailPanel.tsx": {
+      "border-border/40": 2,
+      "border-border/50": 1,
+      "border-border/60": 1
+    },
+    "src/plugins/year_close/components/ArchiveContents.tsx": {
+      "border-border/60": 1
+    },
+    "src/plugins/year_close/components/LeaderHistoryTab.tsx": {
+      "border-border/60": 1
+    }
+  },
+  "CARD-SHELL": {
+    "src/components/analytics/AnalyticsMetrics.tsx": {
+      "className=\"h-24 animate-pulse rounded-xl border border-border/70 bg-card\"": 1
+    },
+    "src/components/calendar/CollapsedCalendarSidebar.tsx": {
+      "className=\"border-border/70 bg-card/60 text-foreground flex h-full min-h-0 flex-col items-center gap-3 rounded-xl border p-2\"": 1
+    },
+    "src/components/calendar/ListViewAgenda.tsx": {
+      "className=\"divide-border/50 border-border/50 bg-card divide-y rounded-xl border\"": 1
+    },
+    "src/components/calendar/StatCard.tsx": {
+      "className=\"border-line-subtle bg-card rounded-xl border p-4\"": 1
+    },
+    "src/components/calendar/UpcomingHolidays.tsx": {
+      "className=\"border-line-subtle bg-card mt-3 rounded-xl border p-4\"": 1
+    },
+    "src/components/calendar/UserStatusModal.tsx": {
+      "className=\"border-line-subtle bg-card flex items-center gap-3 rounded-xl border p-3\"": 1,
+      "className=\"border-line-subtle bg-card flex items-start justify-between gap-3 rounded-xl border p-3\"": 1,
+      "className=\"border-line-subtle bg-card mt-3 rounded-xl border p-4\"": 1,
+      "className=\"border-line-subtle bg-card rounded-xl border p-4\"": 2
+    },
+    "src/components/calendar/calendarStyles.ts": {
+      "\"rounded-xl border border-border/70 bg-card/95 text-card-foreground backdrop-blur-xl\"": 1
+    },
+    "src/components/dashboard/StatusRow.tsx": {
+      "className=\"flex items-center justify-between rounded-xl border border-border/70 bg-card/40 px-4 py-3 transition-colors hover:bg-card/70\"": 1
+    },
+    "src/components/offline/InstallAppNotice.tsx": {
+      "className=\"border-primary/30 bg-card fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,var(--safe-area-bottom))+0.75rem+var(--bulk-bar-h,0px))] z-40 rounded-xl border px-4 pb-3 shadow-lg md:right-4 md:bottom-[calc(1rem+var(--bulk-bar-h,0px))] md:left-auto md:mb-[var(--safe-area-bottom)] md:w-96\"": 1
+    },
+    "src/pages/admin/GlobalSettingsPage.tsx": {
+      "className=\"border-border bg-card space-y-2 rounded-xl border p-3 shadow-sm\"": 1,
+      "className=\"border-border bg-card space-y-3 rounded-xl border p-4 shadow-sm\"": 1
+    },
+    "src/pages/admin/components/AdminDashboardWidgets.tsx": {
+      "className=\"border-border bg-card h-full min-h-24 animate-pulse rounded-xl border\"": 1
+    },
+    "src/pages/admin/components/LeaveBalanceAuditDialog.tsx": {
+      "className=\"border-border bg-card flex items-center justify-between rounded-xl border p-3.5\"": 1
+    },
+    "src/pages/admin/components/LeaveKpiStrip.tsx": {
+      "className=\"border-line-subtle bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
+    },
+    "src/pages/admin/components/LeaveRequestsTable.tsx": {
+      "className=\"border-line-subtle bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
+    },
+    "src/pages/admin/components/LeaveUserGroupedTable.tsx": {
+      "className=\"border-line-subtle bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
+    },
+    "src/pages/admin/components/UserStatsStrip.tsx": {
+      "className=\"border-border/70 bg-card shadow-card flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-3 py-2\"": 1
+    },
+    "src/pages/admin/components/dashboard-widgets/OverviewWidgets.tsx": {
+      "className=\"border-border bg-card h-24 animate-pulse rounded-xl border motion-reduce:animate-none\"": 1
+    },
+    "src/pages/dashboard/components/DashboardQuickActions.tsx": {
+      "className=\"border-border/70 bg-card hover:bg-muted focus-visible:ring-focus flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-hidden\"": 1
+    },
+    "src/pages/dashboard/components/HRDashboardPendingLeave.tsx": {
+      "className=\"group border-border/70 bg-card hover:bg-muted/50 flex items-center justify-between rounded-xl border p-5 transition-colors motion-reduce:transition-none\"": 1
+    },
+    "src/pages/dashboard/components/MonthlyComparisonCard.tsx": {
+      "className=\"border-border bg-card rounded-xl border p-4\"": 1
+    },
+    "src/pages/dashboard/components/PersonalDashboardProgressCard.tsx": {
+      "className=\"border-border bg-card flex flex-col justify-between rounded-xl border p-3.5 lg:col-span-5\"": 1,
+      "className=\"border-border bg-card hover:border-border-focus/60 flex flex-col justify-between rounded-xl border p-3.5 transition-colors\"": 1
+    },
+    "src/pages/hours_logs/components/HoursLogKpiStrip.tsx": {
+      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-2xs\"": 1
+    },
+    "src/pages/overtime/components/OvertimeSummaryCards.tsx": {
+      "className=\"border-border/80 bg-card/60 rounded-xl border px-4 py-2.5\"": 1
+    },
+    "src/pages/pm/PmAvailabilityResults.tsx": {
+      "className=\"border-border bg-card overflow-hidden rounded-xl border\"": 1
+    },
+    "src/pages/pm/PmDecisionTable.tsx": {
+      "className=\"border-border bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs\"": 1
+    },
+    "src/pages/pm/PmLeaveQueuePage.tsx": {
+      "className=\"border-border bg-card grid gap-3 rounded-xl border p-4 shadow-xs sm:grid-cols-3\"": 1,
+      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
+    },
+    "src/pages/pm/PmLineManagerDetailPage.tsx": {
+      "className=\"border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 shadow-xs\"": 1,
+      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 2,
+      "className=\"border-border bg-card space-y-3 rounded-xl border p-4\"": 1
+    },
+    "src/pages/pm/PmLineManagersPage.tsx": {
+      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
+    },
+    "src/pages/pm/PmOvertimeStandbyTab.tsx": {
+      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
+    },
+    "src/pages/pm/PmScorecardOverview.tsx": {
+      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1,
+      "className=\"border-border bg-card space-y-3 rounded-xl border p-4 shadow-xs\"": 1
+    },
+    "src/pages/pm/PmScorecardRecords.tsx": {
+      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1,
+      "className=\"border-border bg-card space-y-3 rounded-xl border p-4 shadow-xs\"": 1
+    },
+    "src/pages/pm/PmSkillsTab.tsx": {
+      "className=\"border-border bg-card divide-border/50 divide-y overflow-hidden rounded-xl border lg:hidden\"": 1,
+      "className=\"border-border bg-card hidden overflow-x-auto rounded-xl border lg:block\"": 1,
+      "className=\"border-border bg-card overflow-x-auto rounded-xl border\"": 1,
+      "className=\"border-border bg-card space-y-4 rounded-xl border p-4 shadow-xs\"": 1,
+      "className={cn(\"rounded-xl border p-3 shadow-xs\", card.covered ? \"border-border bg-card\" : \"border-tone-warning-border bg-tone-warning-surface\")}": 1
+    },
+    "src/pages/pm/PmSlaChartCard.tsx": {
+      "className=\"border-border bg-card overflow-hidden rounded-xl border shadow-xs\"": 1
+    },
+    "src/pages/pm/PmTeamAvailabilityPage.tsx": {
+      "className=\"border-border bg-card flex flex-col items-center gap-3 rounded-xl border p-10 text-center\"": 1
+    },
+    "src/plugins/control_room/components/CRWeekView.tsx": {
+      "className={cn(\"flex min-h-[280px] flex-col rounded-xl border p-3 transition-colors\", day.isToday ? \"border-primary/60 bg-primary/5\" : day.isWeekend ? \"border-border/30 bg-muted/20\" : \"border-border/40 bg-card/40\")}": 1
+    },
+    "src/plugins/engagement/pages/EngagementVisualizationPage.tsx": {
+      "className=\"border-border bg-card text-muted-foreground hover:text-foreground inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors\"": 1
+    },
+    "src/plugins/skills/components/ProgressionCard.tsx": {
+      "className=\"border-line-subtle bg-card text-card-foreground overflow-hidden rounded-xl border shadow-[var(--shadow-card)]\"": 1
+    },
+    "src/plugins/skills/components/RateSkillDialog.tsx": {
+      "className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border p-3 text-left transition-all ${selected ? \"border-primary/60 bg-card text-foreground ring-primary/20 shadow-sm ring-2\" : \"border-border bg-surface-sunken text-muted-foreground hover:text-foreground\"}`}": 1
+    },
+    "src/plugins/tlScorecardRoute.tsx": {
+      "className=\"border-line-subtle bg-card text-card-foreground flex flex-col items-start gap-2 rounded-xl border p-4 shadow-[var(--shadow-card)]\"": 1
+    },
+    "src/plugins/tl_scorecard/components/hbpr/HbprAttentionSummary.tsx": {
+      "className=\"border-border bg-card space-y-3 rounded-xl border p-4 shadow-xs\"": 1
+    },
+    "src/plugins/tl_scorecard/components/scorecard/primitives/IconWell.tsx": {
+      "\"rounded-xl border border-line-subtle bg-card text-card-foreground shadow-[var(--shadow-card)]\"": 1
+    },
+    "src/plugins/tl_scorecard/components/squad/EprParticipationSection.tsx": {
+      "listClassName=\"border-line-subtle bg-card divide-line-subtle divide-y overflow-hidden rounded-xl border shadow-[var(--shadow-card)]\"": 1
+    }
+  },
+  "RAW-SHADOW": {
+    "src/components/admin/UserBulkCommandDrawer.tsx": {
+      "shadow-2xs": 1
+    },
+    "src/components/calendar/CalendarSidebarFacets.tsx": {
+      "shadow-2xs": 1
+    },
+    "src/components/calendar/CalendarSidebarUserList.tsx": {
+      "shadow-2xs": 1
+    },
+    "src/components/calendar/EventCard.tsx": {
+      "hover:shadow-2xs": 2
+    },
+    "src/components/calendar/TimelineView.tsx": {
+      "shadow-xs": 1
+    },
+    "src/components/calendar/UserAvatar.tsx": {
+      "shadow-sm": 1
+    },
+    "src/components/calendar/UserStatusModal.tsx": {
+      "shadow-xs": 1
+    },
+    "src/components/calendar/WeekViewUserRow.tsx": {
+      "shadow-sm": 1
+    },
+    "src/components/calendar/WorkspaceDropdown.tsx": {
+      "shadow-2xs": 1
+    },
+    "src/components/layout/AdminSidebar.tsx": {
+      "shadow-md": 2
+    },
+    "src/components/layout/Sidebar.tsx": {
+      "shadow-md": 2
+    },
+    "src/components/layout/SidebarNavGroup.tsx": {
+      "shadow-xl": 1
+    },
+    "src/components/leave/LeaveDurationPicker.tsx": {
+      "shadow-sm": 1
+    },
+    "src/components/maintenance/MaintenancePage.tsx": {
+      "shadow-md": 1
+    },
+    "src/components/offline/InstallAppNotice.tsx": {
+      "shadow-lg": 1
+    },
+    "src/components/team/RecordDetailModal.tsx": {
+      "shadow-sm": 2
+    },
+    "src/components/visualization/chart.tsx": {
+      "shadow-xl": 1
+    },
+    "src/pages/LoginPage.tsx": {
+      "shadow-md": 1
+    },
+    "src/pages/admin/GlobalSettingsPage.tsx": {
+      "shadow-sm": 2
+    },
+    "src/pages/admin/ReportsPage.tsx": {
+      "data-[state=active]:shadow-sm": 2
+    },
+    "src/pages/admin/components/LeaveFilterBar.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/admin/components/LeaveKpiStrip.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/admin/components/LeaveRequestsTable.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/admin/components/LeaveUserGroupedTable.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/admin/components/UserLeaveRequestsModal.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/calendar/components/CalendarHeader.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/calendar/components/CalendarPageShell.tsx": {
+      "shadow-xl": 1
+    },
+    "src/pages/dashboard/components/MonthlyComparisonCard.tsx": {
+      "shadow-[0_0_40px_hsl(var(--primary)/0.45)]": 1
+    },
+    "src/pages/dashboard/components/PhoneDashboardHero.tsx": {
+      "shadow-lg": 1
+    },
+    "src/pages/hours_logs/components/HoursLogKpiStrip.tsx": {
+      "shadow-2xs": 1
+    },
+    "src/pages/hours_logs/components/HoursLogWorkspaceToolbar.tsx": {
+      "shadow-2xs": 2
+    },
+    "src/pages/leave_management/components/LeaveRequestForm.tsx": {
+      "shadow-sm": 1
+    },
+    "src/pages/pm/PmDecisionTable.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/pm/PmLeaveQueuePage.tsx": {
+      "shadow-xs": 2
+    },
+    "src/pages/pm/PmLineManagerDetailPage.tsx": {
+      "shadow-xs": 3
+    },
+    "src/pages/pm/PmLineManagersPage.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/pm/PmOvertimeStandbyTab.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/pm/PmScorecardOverview.tsx": {
+      "shadow-xs": 2
+    },
+    "src/pages/pm/PmScorecardRecords.tsx": {
+      "shadow-xs": 2
+    },
+    "src/pages/pm/PmSkillsTab.tsx": {
+      "shadow-xs": 2
+    },
+    "src/pages/pm/PmSlaChartCard.tsx": {
+      "shadow-xs": 1
+    },
+    "src/pages/team/TeamManagementPage.tsx": {
+      "shadow-[inset_3px_0_0_hsl(var(--tone-info-text))]": 1
+    },
+    "src/pages/team/components/TeamGroupControl.tsx": {
+      "shadow-2xs": 1
+    },
+    "src/plugins/engagement/pages/EngagementVisualizationPage.tsx": {
+      "shadow-[0_0_24px_-6px_hsl(var(--primary))]": 1
+    },
+    "src/plugins/organigrama/components/BuilderNode.tsx": {
+      "shadow-md": 2,
+      "shadow-xs": 2
+    },
+    "src/plugins/organigrama/components/CustomChartViewer.tsx": {
+      "shadow-xs": 2
+    },
+    "src/plugins/organigrama/components/OrgChartToolbar.tsx": {
+      "shadow-sm": 1,
+      "shadow-xs": 1
+    },
+    "src/plugins/organigrama/components/OrgNode.tsx": {
+      "hover:shadow-lg": 1,
+      "hover:shadow-md": 1,
+      "shadow-md": 1,
+      "shadow-sm": 1
+    },
+    "src/plugins/organigrama/components/viewerHelpers.ts": {
+      "shadow-lg": 1
+    },
+    "src/plugins/organigrama/pages/OrganigramaBuilderPage.tsx": {
+      "!shadow-sm": 1,
+      "shadow-md": 1
+    },
+    "src/plugins/skills/components/ProgressionCard.tsx": {
+      "shadow-[var(--shadow-card)]": 1
+    },
+    "src/plugins/skills/components/RateSkillDialog.tsx": {
+      "shadow-sm": 1
+    },
+    "src/plugins/skills/components/SkillsDenseMatrix.tsx": {
+      "shadow-sm": 1
+    },
+    "src/plugins/skills/components/SkillsHeatmapGrid.tsx": {
+      "shadow-sm": 1
+    },
+    "src/plugins/skills/components/SkillsMatrixTable.tsx": {
+      "shadow-sm": 1
+    },
+    "src/plugins/skills/components/SkillsMemberCell.tsx": {
+      "shadow-sm": 1
+    },
+    "src/plugins/tlScorecardRoute.tsx": {
+      "shadow-[var(--shadow-card)]": 1
+    },
+    "src/plugins/tl_scorecard/components/hbpr/AssignedLeadersTable.tsx": {
+      "shadow-sm": 1
+    },
+    "src/plugins/tl_scorecard/components/hbpr/HbprAttentionSummary.tsx": {
+      "shadow-xs": 1
+    },
+    "src/plugins/tl_scorecard/components/meetings/MeetingEditor.tsx": {
+      "shadow-[var(--shadow-card)]": 1
+    },
+    "src/plugins/tl_scorecard/components/records/RecordsTab.tsx": {
+      "data-[state=active]:shadow-sm": 1
+    },
+    "src/plugins/tl_scorecard/components/scorecard/ReportingMonthSelect.tsx": {
+      "shadow-2xs": 1
+    },
+    "src/plugins/tl_scorecard/components/scorecard/ReportingYearSelect.tsx": {
+      "shadow-2xs": 1
+    },
+    "src/plugins/tl_scorecard/components/scorecard/TLScorecardHeader.tsx": {
+      "shadow-[var(--shadow-card)]": 1
+    },
+    "src/plugins/tl_scorecard/components/scorecard/primitives/IconWell.tsx": {
+      "shadow-[var(--shadow-card)]": 1
+    },
+    "src/plugins/tl_scorecard/components/squad/EprParticipationSection.tsx": {
+      "shadow-[var(--shadow-card)]": 1
+    }
+  },
+  "RAW-LABEL": {
+    "src/components/admin/PluginConfigPermissions.tsx": {
+      "className=\"text-xs\"": 1
+    },
+    "src/components/admin/TechLevelEditor.tsx": {
+      "className=\"text-xs\"": 2
+    },
+    "src/components/admin/UserBulkCommandDrawer.tsx": {
+      "className=\"cursor-pointer text-sm font-semibold\"": 1,
+      "className=\"text-xs\"": 1
+    },
+    "src/components/analytics/AnalyticsConfigModal.tsx": {
+      "className=\"text-xs\"": 5
+    },
+    "src/components/analytics/AnalyticsFilters.tsx": {
+      "className=\"text-muted-foreground text-xs font-semibold\"": 4
+    },
+    "src/components/analytics/ScheduledReportsPanel.tsx": {
+      "className=\"text-xs\"": 4
+    },
+    "src/components/auth/BackupCodesPanel.tsx": {
+      "className=\"text-sm leading-snug font-normal\"": 1
+    },
+    "src/components/common/forms/SwitchField.tsx": {
+      "className=\"text-sm font-medium\"": 1
+    },
+    "src/components/common/forms/UserSelectField.tsx": {
+      "className=\"text-muted-foreground text-xs font-semibold\"": 1
+    },
+    "src/components/hbpr/CadenceScheduleFields.tsx": {
+      "className=\"text-muted-foreground text-xs font-semibold\"": 1,
+      "className=\"text-xs\"": 2
+    },
+    "src/components/ui/ColumnToggleMenu.tsx": {
+      "className=\"cursor-pointer truncate text-sm\"": 1
+    },
+    "src/pages/admin/GlobalSettingsPage.tsx": {
+      "className=\"text-sm font-semibold\"": 1
+    },
+    "src/pages/admin/components/MaintenanceControlCard.tsx": {
+      "className=\"text-sm font-semibold\"": 1
+    },
+    "src/pages/admin/components/ReportFilterPanel.tsx": {
+      "className=\"text-muted-foreground flex items-center gap-2 text-xs font-bold\"": 3
+    },
+    "src/pages/admin/components/TeamEditDialog.tsx": {
+      "className=\"text-muted-foreground text-xs font-semibold\"": 2
+    },
+    "src/pages/admin/components/TwoFactorPolicyCard.tsx": {
+      "className=\"text-sm font-semibold\"": 1
+    },
+    "src/pages/calendar/components/CalendarFormDialog.tsx": {
+      "className=\"text-xs font-medium\"": 3
+    },
+    "src/pages/hr/components/FilterSelect.tsx": {
+      "className=\"text-muted-foreground flex items-center gap-1.5 text-xs font-medium\"": 1
+    },
+    "src/pages/hr/components/HRReportFilters.tsx": {
+      "className=\"text-muted-foreground text-xs font-medium\"": 1
+    },
+    "src/pages/leave_management/components/LeaveRequestForm.tsx": {
+      "className=\"text-xs font-medium\"": 3
+    },
+    "src/pages/pm/PmDecisionTable.tsx": {
+      "className=\"text-xs font-medium\"": 1
+    },
+    "src/pages/pm/PmLeaveQueuePage.tsx": {
+      "className=\"text-muted-foreground text-xs\"": 3
+    },
+    "src/pages/pm/PmScorecardRecords.tsx": {
+      "className=\"text-muted-foreground text-xs\"": 2
+    },
+    "src/pages/settings/SettingsPage.tsx": {
+      "className=\"text-muted-foreground text-xs\"": 5
+    },
+    "src/pages/standby/components/StandbyFormDialog.tsx": {
+      "className=\"text-sm\"": 1
+    },
+    "src/pages/standby/components/WeeklyGeneratorDialog.tsx": {
+      "className=\"cursor-pointer text-sm font-normal\"": 1,
+      "className=\"text-muted-foreground text-xs font-semibold\"": 1
+    },
+    "src/plugins/control_room/components/ControlRoomFilters.tsx": {
+      "className=\"text-muted-foreground text-xs\"": 3
+    },
+    "src/plugins/control_room/components/EditCRUserDialog.tsx": {
+      "className=\"text-sm\"": 1
+    },
+    "src/plugins/data_import/components/ColumnMappingForm.tsx": {
+      "className=\"text-muted-foreground text-xs\"": 2
+    },
+    "src/plugins/data_import/components/ValueTransformPanel.tsx": {
+      "className=\"text-base\"": 1
+    },
+    "src/plugins/organigrama/components/BuilderCanvasInspector.tsx": {
+      "className=\"text-xs\"": 13
+    },
+    "src/plugins/organigrama/components/OrganigramaPublishAudienceCard.tsx": {
+      "className=\"text-sm font-normal\"": 2
+    },
+    "src/plugins/ticket_kpi/components/ClientSelector.tsx": {
+      "className=\"cursor-pointer text-xs\"": 1
+    },
+    "src/plugins/ticket_kpi/components/FieldMappingGrid.tsx": {
+      "className=\"text-xs\"": 1
+    },
+    "src/plugins/ticket_kpi/components/UploadPreviewPanel.tsx": {
+      "className=\"text-xs font-normal\"": 1
+    },
+    "src/plugins/ticket_kpi/components/admin/ProfileAutoDetectSection.tsx": {
+      "className=\"text-sm font-medium\"": 1
+    },
+    "src/plugins/ticket_kpi/components/admin/ProfileClientAssignment.tsx": {
+      "className=\"cursor-pointer text-xs\"": 1
+    },
+    "src/plugins/ticket_kpi/components/admin/ProfileDialog.tsx": {
+      "className=\"text-sm\"": 2
+    },
+    "src/plugins/tl_scorecard/components/meetings/ActionItems.tsx": {
+      "className=\"text-muted-foreground text-xs\"": 1
+    },
+    "src/plugins/tl_scorecard/components/meetings/TaskReview.tsx": {
+      "className=\"text-muted-foreground text-xs\"": 1
+    },
+    "src/plugins/tl_scorecard/components/meetings/TeamFields.tsx": {
+      "className=\"text-base font-semibold\"": 1
+    },
+    "src/plugins/tl_scorecard/components/meetings/fields.tsx": {
+      "className=\"text-base font-semibold\"": 1
+    },
+    "src/plugins/tl_scorecard/components/records/RecordsTab.tsx": {
+      "className=\"text-muted-foreground text-xs font-semibold\"": 1
+    },
+    "src/plugins/year_close/components/LeaderHistoryTab.tsx": {
+      "className=\"text-xs\"": 1
+    }
+  },
+  "DIALOG-SCROLL": {
+    "src/components/admin/CustomizeDashboardModal.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/components/admin/PluginConfigDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/components/admin/TechMembersDialog.tsx": {
+      "overflow-y-auto": 2
+    },
+    "src/components/admin/UserBulkCommandDrawer.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/pages/admin/components/AuditLogDetailDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/pages/admin/components/GroupRenameDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/pages/admin/components/LeaveBalanceAuditDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/pages/admin/components/ManageTeamsDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/pages/admin/components/RejectionReasonDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/pages/admin/components/ResourceAccessGroupDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/pages/admin/components/ResourceAccessMemberDialog.tsx": {
+      "overflow-y-auto": 2
+    },
+    "src/pages/standby/components/StandbyFormDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/pages/standby/components/WeeklyGeneratorDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/plugins/data_import/components/ImportCredentialsDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/plugins/skills/components/AddSkillDialog.tsx": {
+      "overflow-y-auto": 2
+    },
+    "src/plugins/ticket_kpi/components/admin/ProfileDialog.tsx": {
+      "overflow-y-auto": 1
+    },
+    "src/plugins/tl_scorecard/components/team/OneOnOnePlanDialog.tsx": {
+      "overflow-y-auto": 1
+    }
+  }
+}

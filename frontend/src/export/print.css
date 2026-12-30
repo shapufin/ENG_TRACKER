@@ -22,7 +22,7 @@
 }
 
 .print-doc {
-  /* Light values from src/index.css, pinned independently of the app theme. */
+  /* Light values from src/theme/tokens.css, pinned independently of the app theme. */
   --background: 210 40% 96.1%;
   --foreground: 222 47% 11%;
   --card: 0 0% 100%;

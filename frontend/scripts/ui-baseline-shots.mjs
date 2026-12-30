@@ -7,6 +7,9 @@
  * Needs the e2e servers (Django with config.settings_e2e, Vite on 5173) and
  * `python scripts/seed_ui_demo_data.py`. Not part of CI.
  *
+ * To compare two runs pixel by pixel: restore the same database before each, and set
+ * UI_FIXED_TIME (ISO date-time) so the browser clock reads the same in both.
+ *
  *   node scripts/ui-baseline-shots.mjs <output-dir> [role,...]
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -84,6 +87,19 @@ const ROLES = {
     ],
   ],
   "control-room": ["e2e_cr", ["/control-room/dashboard", "/control-room/access"]],
+  admin: ["e2e_admin", ["/admin", "/admin/users", "/admin/leave-requests"]],
+};
+
+/** Open dialogs and drawers, per role: name, route, and the button that opens it. */
+const DIALOGS = {
+  employee: [
+    ["overtime-new", "/overtime", /^Add Entry$/],
+    ["overtime-view", "/overtime", /^View \d+$/],
+    ["leave-new", "/leave-management", /^New Request$/],
+  ],
+  "line-manager": [["team-view", "/team", /^View \d+$/]],
+  pm: [["employee-drawer", "/pm/team-availability", /^E2E EmployeeC$/]],
+  admin: [["user-create", "/admin/users", /^Create User$/]],
 };
 
 /** The ids behind the `:name` parts of a route, read with the signed-in role's own API access. */
@@ -142,7 +158,7 @@ async function shootWholePage(page, { width, height }, path) {
   );
   await page.setViewportSize({ width, height: Math.min(height + extra, 6000) });
   await page.waitForTimeout(250);
-  await page.screenshot({ path });
+  await page.screenshot({ path, animations: "disabled" });
   await page.setViewportSize({ width, height });
 }
 
@@ -184,6 +200,8 @@ for (const [role, [username, routes]] of Object.entries(ROLES)) {
       reducedMotion: "reduce",
       serviceWorkers: "block",
     });
+    if (process.env.UI_FIXED_TIME)
+      await context.clock.setFixedTime(new Date(process.env.UI_FIXED_TIME));
     const page = await context.newPage();
     let failed = [];
     let errors = [];
@@ -214,7 +232,7 @@ for (const [role, [username, routes]] of Object.entries(ROLES)) {
         await page.goto(ORIGIN + route);
         const late = await settle(page);
         if (device.isMobile) {
-          await page.screenshot({ path: `${file}.png` });
+          await page.screenshot({ path: `${file}.png`, animations: "disabled" });
           await shootWholePage(page, device.viewport, `${file}.full.png`);
         } else {
           await shootWholePage(page, device.viewport, `${file}.png`);
@@ -235,6 +253,36 @@ for (const [role, [username, routes]] of Object.entries(ROLES)) {
           route: template,
           ...state,
           problem: late.join(", ") || undefined,
+          failed: [...new Set(failed)],
+          errors: [...new Set(errors)],
+        });
+      }
+      for (const [dialog, route, button] of DIALOGS[role] ?? []) {
+        failed = [];
+        errors = [];
+        await page.goto(ORIGIN + route);
+        const late = await settle(page);
+        const opened = await page
+          .getByRole("button", { name: button })
+          .first()
+          .click({ timeout: 5_000 })
+          .then(() => page.getByRole("dialog").first().waitFor({ timeout: 5_000 }))
+          .then(() => true)
+          .catch(() => false);
+        late.push(...(await settle(page)));
+        await page.mouse.move(0, 0);
+        if (opened)
+          await page.screenshot({
+            path: join(out, role, `dialog-${dialog}.${width}.${theme}.png`),
+            animations: "disabled",
+          });
+        report.push({
+          role,
+          theme,
+          width,
+          route: `dialog:${dialog}`,
+          problem:
+            [...late, opened ? "" : "dialog did not open"].filter(Boolean).join(", ") || undefined,
           failed: [...new Set(failed)],
           errors: [...new Set(errors)],
         });

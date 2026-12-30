@@ -82,7 +82,7 @@ jobs:
       - name: Control kit contract
         run: node --test scripts/control-audit.test.mjs && node scripts/control-audit.mjs --strict
       - name: Surface contract
-        run: node --test scripts/surface-audit.test.mjs && node scripts/surface-audit.mjs --strict
+        run: node --test scripts/surface-audit.test.mjs scripts/class-rules.test.mjs && node scripts/surface-audit.mjs --strict
       # Static source scans (no browser, no server). Phase 8.1 / CI-03.
       - name: Modal contract
         run: node scripts/modal-audit.mjs && node scripts/modal-visual-audit.mjs
