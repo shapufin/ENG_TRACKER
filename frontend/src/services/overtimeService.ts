@@ -113,6 +113,7 @@ export const overtimeService = {
   },
 
   async getLogs(params?: {
+    user?: number;
     workspace_ids?: string;
     calendar?: boolean;
     date_from?: string;
@@ -267,8 +268,8 @@ export const overtimeService = {
     return data;
   },
 
-  async getSummary(): Promise<OvertimeSummary> {
-    const { data } = await api.get<OvertimeSummary>("/overtime/logs/summary/");
+  async getSummary(params?: { user?: number }): Promise<OvertimeSummary> {
+    const { data } = await api.get<OvertimeSummary>("/overtime/logs/summary/", { params });
     return data;
   },
 

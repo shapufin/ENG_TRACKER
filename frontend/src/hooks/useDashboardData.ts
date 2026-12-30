@@ -73,6 +73,7 @@ export const useDashboardData = ({
     queryKey: ["overtime", userId ?? "anonymous", "dashboard", selectedDashboard],
     queryFn: () =>
       overtimeService.getLogs({
+        user: userId,
         page_size: dashboardPageSize,
         ignore_date_filter: "true",
       }),
@@ -86,6 +87,7 @@ export const useDashboardData = ({
     queryKey: ["standby", userId ?? "anonymous", "dashboard", selectedDashboard],
     queryFn: () =>
       standbyService.getLogs({
+        user: userId,
         page_size: dashboardPageSize,
         ignore_date_filter: "true",
       }),
@@ -102,8 +104,8 @@ export const useDashboardData = ({
   // size. These hit the same server-side Sum('hours') the logs pages use,
   // unpaginated.
   const { data: overtimeSummary } = useQuery({
-    queryKey: ["overtime", userId ?? "anonymous", "summary"],
-    queryFn: () => overtimeService.getSummary(),
+    queryKey: ["overtime", userId ?? "anonymous", "dashboard", "summary"],
+    queryFn: () => overtimeService.getSummary({ user: userId }),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: false,
@@ -111,8 +113,8 @@ export const useDashboardData = ({
   });
 
   const { data: standbySummary } = useQuery({
-    queryKey: ["standby", userId ?? "anonymous", "summary"],
-    queryFn: () => standbyService.getSummary(),
+    queryKey: ["standby", userId ?? "anonymous", "dashboard", "summary"],
+    queryFn: () => standbyService.getSummary({ user: userId }),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: false,
@@ -171,7 +173,12 @@ export const useDashboardData = ({
   const { data: weeklyOvertimeData } = useQuery({
     queryKey: ["overtime", userId ?? "anonymous", "weekly", weekStart],
     queryFn: () =>
-      overtimeService.getLogs({ date_from: weekStart, date_to: weekEnd, page_size: 100 }),
+      overtimeService.getLogs({
+        user: userId,
+        date_from: weekStart,
+        date_to: weekEnd,
+        page_size: 100,
+      }),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: false,
@@ -183,7 +190,12 @@ export const useDashboardData = ({
   const { data: weeklyStandbyData } = useQuery({
     queryKey: ["standby", userId ?? "anonymous", "weekly", weekStart],
     queryFn: () =>
-      standbyService.getLogs({ date_from: weekStart, date_to: weekEnd, page_size: 100 }),
+      standbyService.getLogs({
+        user: userId,
+        date_from: weekStart,
+        date_to: weekEnd,
+        page_size: 100,
+      }),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: false,

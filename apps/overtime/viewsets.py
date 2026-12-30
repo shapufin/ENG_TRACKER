@@ -6,6 +6,7 @@ from rest_framework import viewsets, filters, status, permissions
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db import transaction
 from core.utils import parse_restore_user_ids
@@ -526,6 +527,9 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
         ).exclude(status='rejected')
         return carried.aggregate(total=Sum('hours'))['total'] or 0
 
+    @extend_schema(parameters=[OpenApiParameter(
+        'user', int, description="Only this person's entries, within what the caller may see.",
+    )])
     @action(detail=False, methods=['get'])
     def summary(self, request):
         """
@@ -533,7 +537,7 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
         """
         from django.db.models import Sum
 
-        queryset = self.get_queryset()
+        queryset = self.filter_queryset(self.get_queryset())
 
         summary = {
             # Rejected hours are never worked time (item 87); they have their own figure.

@@ -627,4 +627,32 @@ describe("useDashboardData", () => {
     await waitFor(() => expect(leaveService.getRequests).toHaveBeenCalled());
     expect(leaveService.getRequests).toHaveBeenCalledWith(expect.objectContaining({ user: 7 }));
   });
+
+  it("asks only for the viewer's own overtime and standby", async () => {
+    const empty = { count: 0, next: null, previous: null, results: [] } as never;
+    const spies = [
+      vi.mocked(overtimeService.getLogs),
+      vi.mocked(standbyService.getLogs),
+      vi.mocked(overtimeService.getSummary),
+      vi.mocked(standbyService.getSummary),
+    ];
+    spies.forEach((spy) => spy.mockClear().mockResolvedValue(empty));
+    vi.mocked(leaveService.getRequests).mockResolvedValue(empty);
+    vi.mocked(leaveService.getUserBalanceSummary).mockResolvedValue({} as never);
+
+    const queryClient = new QueryClient();
+    renderHook(
+      () =>
+        useDashboardData({ userId: 7, isAdmin: true, isHR: false, selectedDashboard: "employee" }),
+      { wrapper: createWrapper(queryClient) }
+    );
+
+    // Recent list and weekly chart for both, plus one summary each.
+    await waitFor(() => expect(spies.map((s) => s.mock.calls.length)).toEqual([2, 2, 1, 1]));
+    spies
+      .flatMap((s) => s.mock.calls)
+      .forEach(([params]) => expect(params).toMatchObject({ user: 7 }));
+    // The overtime page caches its own, unfiltered summary under ["overtime", id, "summary"].
+    expect(queryClient.getQueryData(["overtime", 7, "summary"])).toBeUndefined();
+  });
 });

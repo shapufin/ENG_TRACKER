@@ -1168,3 +1168,67 @@ class OvertimePatchAndInputHardeningTests(TestCase):
             r = self.client.get('/api/overtime/logs/')
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertEqual(len(r.data['results']), 1)
+
+
+class OwnHoursSummaryScopeTests(TestCase):
+    """`?user=` on the overtime and standby summaries only narrows the caller's scope."""
+
+    def setUp(self):
+        from apps.standby.models import StandbyLog
+
+        self.addCleanup(pin_clock(CLOCK_TODAY))
+        self.client = APIClient()
+        make = User.objects.create_user
+        self.member = make(username='own_member', password='x')
+        self.employee = make(username='own_employee', password='x')
+        self.leader = make(username='own_leader', password='x')
+        self.hr = make(username='own_hr', password='x')
+        self.staff = make(username='own_staff', password='x', is_staff=True)
+        self.superuser = User.objects.create_superuser(username='own_super', password='x')
+        assign_role(self.leader, 'albanian_tl')
+        assign_role(self.hr, 'hr')
+        self.hr_leader = make(username='own_hr_leader', password='x')
+        assign_role(self.hr_leader, 'hr')
+        assign_role(self.hr_leader, 'albanian_tl')
+        team = Team.objects.create(name='Own hours team')
+        TeamMembership.objects.create(user_profile=self.leader.profile, team=team)
+        TeamMembership.objects.create(user_profile=self.member.profile, team=team)
+        client = Client.objects.create(name='Own Client', code='OWN1')
+        people = [self.member, self.employee, self.leader, self.hr, self.hr_leader, self.staff,
+                  self.superuser]
+        for person in people:
+            OvertimeLog.objects.create(user=person, client=client, date=CLOCK_TODAY, hours=2)
+            StandbyLog.objects.create(user=person, date=CLOCK_TODAY, hours=3)
+
+    def _hours(self, actor, target):
+        self.client.force_authenticate(user=actor)
+        result = []
+        for url in ('/api/overtime/logs/summary/', '/api/standby/logs/summary/'):
+            response = self.client.get(url, {'user': target.pk})
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            result.append(float(response.data['total_hours']))
+        return result
+
+    def test_every_role_gets_its_own_hours(self):
+        for actor in (self.employee, self.leader, self.hr_leader, self.staff, self.superuser):
+            with self.subTest(actor=actor.username):
+                self.assertEqual(self._hours(actor, actor), [2.0, 3.0])
+
+    def test_user_filter_never_widens(self):
+        for actor in (self.employee, self.leader, self.hr_leader, self.staff):
+            with self.subTest(actor=actor.username):
+                self.assertEqual(self._hours(actor, self.member), [0.0, 0.0])
+
+    def test_pure_hr_stays_refused(self):
+        self.client.force_authenticate(user=self.hr)
+        for url in ('/api/overtime/logs/summary/', '/api/standby/logs/summary/'):
+            response = self.client.get(url, {'user': self.hr.pk})
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_superuser_can_narrow_to_one_person(self):
+        self.assertEqual(self._hours(self.superuser, self.member), [2.0, 3.0])
+
+    def test_without_the_filter_the_scope_is_unchanged(self):
+        self.client.force_authenticate(user=self.superuser)
+        response = self.client.get('/api/overtime/logs/summary/')
+        self.assertEqual(float(response.data['total_hours']), 14.0)

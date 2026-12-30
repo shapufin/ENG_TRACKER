@@ -2,6 +2,7 @@ from rest_framework import viewsets, filters, status, permissions
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db.models import Count
 from django.utils import timezone
@@ -591,6 +592,9 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
         serializer = self.get_serializer(log)
         return Response(serializer.data)
     
+    @extend_schema(parameters=[OpenApiParameter(
+        'user', int, description="Only this person's entries, within what the caller may see.",
+    )])
     @action(detail=False, methods=['get'])
     def summary(self, request):
         """
@@ -598,7 +602,7 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
         """
         from django.db.models import Sum
 
-        queryset = self.get_queryset()
+        queryset = self.filter_queryset(self.get_queryset())
 
         summary = {
             # Rejected hours are never worked time (item 87); they have their own figure.
