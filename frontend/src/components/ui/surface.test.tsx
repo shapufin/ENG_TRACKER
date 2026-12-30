@@ -16,7 +16,7 @@ describe("surface recipes", () => {
       card: "bg-card rounded-xl border",
       cardRaised: "border-border shadow-card",
       cardFlat: "border-border",
-      band: "border-border bg-muted/50",
+      band: "border-border bg-band",
     });
   });
 

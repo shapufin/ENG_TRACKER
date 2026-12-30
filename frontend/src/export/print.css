@@ -22,7 +22,9 @@
 }
 
 .print-doc {
-  /* Light values from src/theme/tokens.css, pinned independently of the app theme. */
+  /* Light values from src/theme/tokens.css, pinned independently of the app theme.
+     Deliberately NOT the screen edges: pale hairlines print badly, so --border, --line-subtle,
+     --control-edge and --radius keep their stronger, older values (theme/tokens.test.ts). */
   --background: 210 40% 96.1%;
   --foreground: 222 47% 11%;
   --card: 0 0% 100%;
@@ -36,7 +38,7 @@
   --secondary: 210 40% 96.1%;
   --secondary-foreground: 222 47% 11%;
   --muted: 212 36% 94%;
-  --muted-foreground: 220 10% 34%;
+  --muted-foreground: 215 16% 42%;
   --accent: 214 32% 93%;
   --accent-foreground: 222 47% 11%;
   --destructive: 0 72% 51%;
@@ -51,6 +53,7 @@
   --card-raised: 0 0% 100%;
   --surface-sunken: 212 36% 94%;
   --line-subtle: 214 32% 91%;
+  --band: 210 40% 98%;
   --table-hover: 214 100% 97%;
   --input-bg: 0 0% 100%;
   --border-focus: 221 83% 70%;
@@ -73,6 +76,7 @@
   --accent-violet: 262 83% 58%;
   --accent-violet-hover: 262 83% 52%;
   --accent-emerald: 150 60% 45%;
+  --radius: 0.625rem;
   --radius-control: 0.5rem;
   --radius-surface: 0.75rem;
   --radius-dialog: 0.75rem;

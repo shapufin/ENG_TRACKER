@@ -8,5 +8,5 @@ export const surface = {
   cardRaised: "border-border shadow-card",
   cardFlat: "border-border",
   /** Add `border-b` (header) or `border-t` (footer). */
-  band: "border-border bg-muted/50",
+  band: "border-border bg-band",
 } as const;

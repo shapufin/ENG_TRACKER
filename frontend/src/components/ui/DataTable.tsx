@@ -875,14 +875,14 @@ export const DataTable = function DataTable<TData extends RowData>({
                   )}
                 </tbody>
                 {rows.length > 0 && tableFooter && (
-                  <tfoot className="border-border bg-muted/30 border-t">{tableFooter}</tfoot>
+                  <tfoot className="border-border bg-band border-t">{tableFooter}</tfoot>
                 )}
               </table>
             </div>
           </div>
         )}
 
-        <div className="border-border bg-muted/30 flex items-center justify-between gap-2 border-t px-4 py-2">
+        <div className="border-border bg-band flex items-center justify-between gap-2 border-t px-4 py-2">
           <p className="text-muted-foreground text-xs">
             {totalRows} result
             {totalRows !== 1 ? "s" : ""}

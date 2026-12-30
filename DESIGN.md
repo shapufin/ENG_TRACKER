@@ -34,10 +34,16 @@ off-direction — including anything copied from the AdminGUI mockup, which is a
 ## Tokens (light values re-measured 2026-12-23)
 
 - **Neutrals (light)**: page `210 40% 96.1%`, muted/sunken `212 36% 94%`,
-  accent `214 32% 93%`, border `214 32% 81%` (contrast floor 1.6:1, darker than
-  the mockup's slate-200), control edge `215 22% 72%` (2:1), line-subtle
-  `214 32% 91%`, muted text `220 10% 34%` (4.5:1 on a card even at `/80`; no slate-400 captions). Light tone
+  accent `214 32% 93%`, border and control edge `214 32% 91%` (slate-200, the
+  mockup's pale edge, 2026-12-29; the old 1.6:1 / 2:1 floor is gone), line-subtle
+  `214 32% 94%` (row dividers on white only: on the canvas or a tinted fill use
+  `border`), band `210 40% 98%` (card header, table head, footer), muted text
+  `215 16% 42%` (AA at full strength only: never add an alpha step). Light tone
   surfaces/borders are opaque 50/200 pairs.
+- **Edges**: no alpha steps on `border`/`divide` (audit EDGE-ALPHA, strict outside
+  admin). `prefers-contrast: more` restores the strong card edge and gives field
+  edges, dividers and checkboxes 3:1 in both themes. `export/print.css` keeps the
+  stronger edges and the old radius on purpose.
 - **Shadows**: `--shadow-card` one hairline layer; `--shadow-pop`/`--shadow-lift`
   soft slate. **Tooltip**: `--tooltip*` ink surface; `.bg-tooltip` remaps the
   text and tone tokens so rich content stays readable.
@@ -57,7 +63,7 @@ off-direction — including anything copied from the AdminGUI mockup, which is a
   16 / 20 / 24. Arbitrary `text-[10px]`/`text-[11px]` is gated by
   `modal-audit.mjs` inside dialogs; outside dialogs it still exists in a few
   places (see findings).
-- **Radius**: `--radius-control` (8px, buttons/inputs/tabs/chips; matches the mockup, 2026-11-29), `--radius-surface`
+- **Radius**: `--radius` 8px (`rounded-lg`; `md` 6px, `sm` 4px), `--radius-control` (8px, buttons/inputs/tabs/chips; matches the mockup, 2026-11-29), `--radius-surface`
   (12px), `--radius-dialog` (12px, modals).
 - **Tone scale** (`components/ui/tone.ts`): `success|warning|danger|info|accent|neutral`,
   `toneSurfaceClass`/`toneTextClass`. Used for full tinted surfaces (badges,

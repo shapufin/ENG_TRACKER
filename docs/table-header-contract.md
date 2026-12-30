@@ -17,7 +17,7 @@ Single source of truth: `frontend/src/components/ui/tableStyles.ts`.
 
 | Constant | Use |
 |---|---|
-| `TABLE_HEAD_ROW_CLASS` | header row: `bg-muted/40` tint and bottom border |
+| `TABLE_HEAD_ROW_CLASS` | header row: `bg-band` fill and bottom border |
 | `TABLE_HEAD_CELL_CLASS` | header cell: `text-muted-foreground px-3 py-2 text-left text-micro-lg font-bold whitespace-nowrap` (~33px); type alone is `TABLE_HEAD_TEXT_CLASS`, for sticky and div grids |
 | `TABLE_HEAD_CELL_CHECKBOX_CLASS` | the selection cell: `w-10 px-3 py-2 text-left font-medium` plus `TABLE_CHECKBOX_HIT_CLASS` |
 | `TABLE_CHECKBOX_HIT_CLASS` | 44px checkbox hit area on coarse pointers; put it on a body checkbox cell |
