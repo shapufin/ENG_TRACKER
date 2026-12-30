@@ -51,7 +51,8 @@ export const DashboardPage: React.FC = () => {
     overtimeData: dashboardData.overtimeData,
     standbyData: dashboardData.standbyData,
     leaveData: dashboardData.leaveData,
-    approvedLeaveDays: dashboardData.approvedLeaveDays,
+    leaveUsedDays: dashboardData.leaveUsedDays,
+    leaveAvailableDays: dashboardData.leaveAvailableDays,
     recentActivity: dashboardData.recentActivity,
   });
 
