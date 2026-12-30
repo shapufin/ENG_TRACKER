@@ -113,7 +113,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
               <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
                 <span
                   className={cn(
-                    "text-kpi font-mono font-bold tracking-tight tabular-nums",
+                    "text-kpi min-w-0 font-mono font-bold tracking-tight wrap-anywhere tabular-nums",
                     valueToneClass
                   )}
                 >
