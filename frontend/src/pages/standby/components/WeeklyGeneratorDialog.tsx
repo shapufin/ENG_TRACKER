@@ -145,8 +145,12 @@ export const WeeklyGeneratorDialog: React.FC<WeeklyGeneratorDialogProps> = ({
         )}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label required>Start Date</Label>
+            <Label htmlFor="weekly-start-date" required>
+              Start Date
+            </Label>
             <DatePicker
+              id="weekly-start-date"
+              required
               value={weeklyForm.start_date}
               onChange={(v) => onPatchWeeklyForm({ start_date: v })}
               placeholder="DD/MM/YYYY"

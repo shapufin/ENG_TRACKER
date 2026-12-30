@@ -20,6 +20,7 @@ interface DatePickerProps {
   className?: string;
   disabled?: boolean;
   id?: string;
+  required?: boolean;
 }
 
 export const DatePicker: React.FC<DatePickerProps> = ({
@@ -29,6 +30,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   className = "",
   disabled = false,
   id,
+  required,
 }) => {
   const [open, setOpen] = useState(false);
   const [draftValue, setDraftValue] = useState("");
@@ -91,6 +93,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       <div className="relative inline-flex w-full">
         <Input
           id={id}
+          required={required}
           type="text"
           value={displayValue}
           onChange={handleInputChange}
