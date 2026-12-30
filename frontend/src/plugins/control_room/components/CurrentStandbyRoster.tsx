@@ -29,7 +29,7 @@ export const CurrentStandbyRoster: React.FC<Props> = ({ roster }) => {
   if (aggregated.length === 0) {
     return (
       <GlassCard delay={0}>
-        <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+        <div className="text-muted-foreground flex h-32 items-center justify-center text-sm">
           No standby entries for the selected period.
         </div>
       </GlassCard>
@@ -37,8 +37,9 @@ export const CurrentStandbyRoster: React.FC<Props> = ({ roster }) => {
   }
 
   return (
-    <GlassCard delay={0} className="p-4">
+    <GlassCard delay={0} className="overflow-hidden p-0">
       <DataTable
+        embedded
         columns={rosterColumns}
         data={aggregated}
         enableColumnVisibility

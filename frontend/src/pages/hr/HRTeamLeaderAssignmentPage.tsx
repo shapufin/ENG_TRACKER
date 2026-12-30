@@ -195,8 +195,8 @@ export const HRTeamLeaderAssignmentPage: React.FC = () => {
               glow="warning"
             />
           </div>
-          <GlassCard delay={0} className="space-y-4 p-5">
-            <div className="border-border border-b pb-4">
+          <GlassCard delay={0} className="overflow-hidden p-0">
+            <div className="border-border border-b p-4">
               <TechFacetFilter
                 facets={techFacets}
                 noTechCount={noTechCount}
@@ -208,38 +208,41 @@ export const HRTeamLeaderAssignmentPage: React.FC = () => {
                 onNoTechOnlyChange={setNoTechOnly}
               />
             </div>
-            <BulkActionBar
-              selectedCount={selectedProfileIds.length}
-              onClear={() => setRowSelection({})}
-              entityName="users"
-              actions={[]}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="w-48">
-                  <TeamLeaderSelect
-                    ariaLabel="Bulk set Manager"
-                    value={null}
-                    options={italianTLs}
-                    disabled={isBulkApplying}
-                    onChange={(teamLeaderUserId) =>
-                      setPendingBulk({ role: "italian_tl", teamLeaderUserId })
-                    }
-                  />
+            <div className="px-4 pt-3 empty:hidden">
+              <BulkActionBar
+                selectedCount={selectedProfileIds.length}
+                onClear={() => setRowSelection({})}
+                entityName="users"
+                actions={[]}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="w-48">
+                    <TeamLeaderSelect
+                      ariaLabel="Bulk set Manager"
+                      value={null}
+                      options={italianTLs}
+                      disabled={isBulkApplying}
+                      onChange={(teamLeaderUserId) =>
+                        setPendingBulk({ role: "italian_tl", teamLeaderUserId })
+                      }
+                    />
+                  </div>
+                  <div className="w-48">
+                    <TeamLeaderSelect
+                      ariaLabel="Bulk set Line Manager"
+                      value={null}
+                      options={albanianTLs}
+                      disabled={isBulkApplying}
+                      onChange={(teamLeaderUserId) =>
+                        setPendingBulk({ role: "albanian_tl", teamLeaderUserId })
+                      }
+                    />
+                  </div>
                 </div>
-                <div className="w-48">
-                  <TeamLeaderSelect
-                    ariaLabel="Bulk set Line Manager"
-                    value={null}
-                    options={albanianTLs}
-                    disabled={isBulkApplying}
-                    onChange={(teamLeaderUserId) =>
-                      setPendingBulk({ role: "albanian_tl", teamLeaderUserId })
-                    }
-                  />
-                </div>
-              </div>
-            </BulkActionBar>
+              </BulkActionBar>
+            </div>
             <DataTable
+              embedded
               columns={columns}
               data={profiles}
               searchColumn="user.username"

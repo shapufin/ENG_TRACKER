@@ -721,11 +721,12 @@ export const DataTable = function DataTable<TData extends RowData>({
   };
 
   return (
-    <div className="space-y-4">
+    // Flush in a card, the toolbar's own border separates it from the head; no gap.
+    <div className={embedded ? undefined : "space-y-4"}>
       {renderToolbar
         ? renderToolbar(columnsMenuNode)
         : (searchPaths.length > 0 || showColumnsMenu || toolbarActions) && (
-            <FilterToolbar className={cn("pb-1", embedded && "px-4 pt-3")}>
+            <FilterToolbar className={embedded ? "border-line-subtle border-b px-4 py-3" : "pb-1"}>
               {searchPaths.length > 0 && (
                 <FilterToolbar.Search>
                   <SearchField
@@ -774,7 +775,14 @@ export const DataTable = function DataTable<TData extends RowData>({
               {/* `table-auto` (no `min-w-max`): every cell keeps its min-content, so
               nothing spills; the table scrolls only when that truly exceeds the
               container. Column `size` stays a width hint on the cells. */}
-              <table className="w-full text-xs">
+              <table
+                className={cn(
+                  "w-full text-xs",
+                  // The card's 16px gutter; an actions pill has a zero-width cell to leave alone.
+                  embedded && "[&_tr>*:first-child]:pl-4",
+                  embedded && !actionsInPill && "[&_tr>*:last-child]:pr-4"
+                )}
+              >
                 <thead>
                   <tr className={TABLE_HEAD_ROW_CLASS}>
                     {enableRowSelection && (

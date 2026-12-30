@@ -37,7 +37,8 @@ type ArchivesTab = "years" | "leaders";
 
 const showVerifyResult = (result: VerifyResult) => {
   if (result === "ok") toast.success("The file matches its sealed checksum.");
-  else if (result === "mismatch") toast.error("The file does not match its checksum. Do not rely on it.");
+  else if (result === "mismatch")
+    toast.error("The file does not match its checksum. Do not rely on it.");
   else toast.error("The file is missing from the archive volume.");
 };
 
@@ -209,8 +210,9 @@ const ArchivesContent: React.FC = () => {
               description="A year closes by itself once it is ready, from 1 February of the following year."
             />
           ) : (
-            <GlassCard delay={0} className="p-4">
+            <GlassCard delay={0} className="overflow-hidden p-0">
               <DataTable
+                embedded
                 columns={snapshotColumns}
                 data={rows}
                 storageKey="table-visibility-archives"
@@ -245,8 +247,8 @@ const ArchivesContent: React.FC = () => {
               <h3 className="mb-1 text-sm font-medium">Confirm the rebuilt {entry.year} archive</h3>
               <p className="text-muted-foreground mb-3 text-sm">
                 This archive (version {entry.version}) was rebuilt after the year was reopened.
-                Download and check it, then confirm it. Nothing of {entry.year} can be removed
-                until it is confirmed.
+                Download and check it, then confirm it. Nothing of {entry.year} can be removed until
+                it is confirmed.
               </p>
               <Button variant="outline" size="control-sm" onClick={() => setConfirmingSet(true)}>
                 Confirm rebuilt archive

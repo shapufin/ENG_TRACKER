@@ -188,8 +188,9 @@ export const LeavePage: React.FC = () => {
             isLoading={requestsLoading || balancesLoading}
             isTeamLeader={canApprove}
           />
-          <GlassCard delay={0} className="p-4">
+          <GlassCard delay={0} className="overflow-hidden p-0">
             <DataTable
+              embedded
               data={requests}
               enableColumnVisibility
               storageKey="table-visibility-vacations-page"

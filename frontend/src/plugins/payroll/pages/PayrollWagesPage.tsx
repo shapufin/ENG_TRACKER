@@ -357,8 +357,8 @@ export const PayrollWagesPage: React.FC = () => {
         />
       </div>
 
-      <GlassCard className="space-y-4 p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <GlassCard className="overflow-hidden p-0">
+        <div className="border-line-subtle flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <FilterChipRow
             label="Filter"
             options={filterOptions}
@@ -367,6 +367,7 @@ export const PayrollWagesPage: React.FC = () => {
           />
         </div>
         <DataTable
+          embedded
           columns={columns}
           data={filteredRows}
           searchColumn="full_name"
