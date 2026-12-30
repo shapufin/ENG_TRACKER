@@ -110,6 +110,17 @@ describe("FolderBrowser", () => {
     );
   });
 
+  it("gives a file name room: it wraps, and the buttons move below it when tight", async () => {
+    (onboardingService.getFolders as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    (onboardingService.getDocuments as ReturnType<typeof vi.fn>).mockResolvedValue([doc()]);
+    renderBrowser();
+    const name = await screen.findByText("invoice.pdf");
+    expect(name).toHaveClass("line-clamp-2", "wrap-anywhere");
+    expect(name).toHaveAttribute("title", "invoice.pdf");
+    expect(name.parentElement).toHaveClass("min-w-32");
+    expect(name.parentElement!.parentElement).toHaveClass("flex-wrap");
+  });
+
   it("offers no way to change an archived client's files when read-only", async () => {
     (onboardingService.getFolders as ReturnType<typeof vi.fn>).mockResolvedValue([folder()]);
     (onboardingService.getDocuments as ReturnType<typeof vi.fn>).mockResolvedValue([doc()]);
