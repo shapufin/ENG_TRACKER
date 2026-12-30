@@ -301,7 +301,6 @@ export const OvertimePage: React.FC = () => {
           <HoursLogExportButtons
             logs={logs}
             filename="overtime-logs"
-            variant="menu"
             onFetchAll={async () => {
               const all = await overtimeService.downloadAllLogs(dateParams);
               return userId ? all.filter((l) => l.user === userId) : all;

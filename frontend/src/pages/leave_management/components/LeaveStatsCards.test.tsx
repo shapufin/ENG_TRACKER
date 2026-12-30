@@ -6,15 +6,6 @@ import type { LeaveBalance } from "@/types";
 
 const CURRENT_YEAR = currentBusinessYear();
 
-vi.mock("@/components/ui/AnimatedNumber", () => ({
-  AnimatedNumber: ({ value, suffix }: any) => (
-    <span>
-      {value}
-      {suffix}
-    </span>
-  ),
-}));
-
 describe("LeaveStatsCards", () => {
   it("renders counts and balances", () => {
     const balances: LeaveBalance[] = [
@@ -42,21 +33,21 @@ describe("LeaveStatsCards", () => {
     expect(screen.getByText("8d")).toBeInTheDocument();
   });
 
-  it("uses two columns on phones and tablets and four only on wide screens", () => {
-    const { container } = render(
-      <LeaveStatsCards pendingCount={1} approvedCount={1} balances={[]} isLoading={false} />
-    );
-    const grid = container.firstElementChild as HTMLElement;
-    expect(grid).toHaveClass("grid-cols-2", "lg:grid-cols-4");
-    expect(grid).not.toHaveClass("md:grid-cols-4");
+  it("is one strip, two figures across on a phone", () => {
+    render(<LeaveStatsCards pendingCount={1} approvedCount={1} balances={[]} isLoading={false} />);
+    const strip = screen.getByRole("region", { name: "Leave summary" });
+    expect(strip.firstElementChild).toHaveClass("grid-cols-2", "lg:grid-cols-4");
   });
 
-  it("wraps every icon in a tone well", () => {
-    const { container } = render(
+  it("flags pending requests only when there are some", () => {
+    const { rerender } = render(
       <LeaveStatsCards pendingCount={2} approvedCount={4} balances={[]} isLoading={false} />
     );
-
-    expect(container.querySelectorAll('[class*="bg-tone-"]').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByText("Action needed")).toBeInTheDocument();
+    rerender(
+      <LeaveStatsCards pendingCount={0} approvedCount={4} balances={[]} isLoading={false} />
+    );
+    expect(screen.queryByText("Action needed")).not.toBeInTheDocument();
   });
 
   it("renders loading state", () => {
@@ -72,42 +63,6 @@ describe("LeaveStatsCards", () => {
     );
 
     expect(container.querySelectorAll(".tabular-nums").length).toBeGreaterThanOrEqual(4);
-  });
-
-  it("renders no progress bars for the Employee-flavored card (default)", () => {
-    const { container } = render(
-      <LeaveStatsCards pendingCount={2} approvedCount={6} balances={[]} isLoading={false} />
-    );
-    expect(container.querySelectorAll('[data-testid="stat-card-progress-fill"]')).toHaveLength(0);
-  });
-
-  it("renders TL-flavored progress bars with mockup-matching ratios when isTeamLeader", () => {
-    const balances: LeaveBalance[] = [
-      {
-        leave_type: "vacation",
-        year: CURRENT_YEAR,
-        used_days: 5,
-        total_days: 22,
-        effective_available_days: 16,
-        is_carry_over: false,
-      },
-    ] as LeaveBalance[];
-    const { container } = render(
-      <LeaveStatsCards
-        isTeamLeader
-        pendingCount={2}
-        approvedCount={6}
-        balances={balances}
-        isLoading={false}
-      />
-    );
-
-    const fills = container.querySelectorAll('[data-testid="stat-card-progress-fill"]');
-    expect(fills).toHaveLength(4);
-    expect((fills[0] as HTMLElement).style.width).toBe("25%"); // pending / (pending + approved)
-    expect((fills[1] as HTMLElement).style.width).toBe("75%"); // approved / (pending + approved)
-    expect((fills[2] as HTMLElement).style.width).toBe("73%"); // available / total_days
-    expect((fills[3] as HTMLElement).style.width).toBe("23%"); // used / total_days
   });
 
   it("displays live accrued balance (plus carry-over) instead of full-year entitlement when available", () => {

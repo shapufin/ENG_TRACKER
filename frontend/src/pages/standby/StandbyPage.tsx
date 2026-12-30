@@ -420,7 +420,6 @@ export const StandbyPage: React.FC = () => {
           <HoursLogExportButtons
             logs={logs}
             filename="standby-logs"
-            variant="menu"
             onFetchAll={async () => {
               const all = await standbyService.downloadAllLogs(dateParams);
               return userId ? all.filter((l) => l.user === userId) : all;

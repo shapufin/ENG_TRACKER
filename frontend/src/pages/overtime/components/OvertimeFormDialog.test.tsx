@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within, fireEvent } from "@testing-library/react";
 import { OvertimeFormDialog } from "./OvertimeFormDialog";
 
 vi.mock("@/components/ui/FormDialog", () => ({
@@ -104,5 +104,17 @@ describe("OvertimeFormDialog", () => {
       />
     );
     expect(screen.getAllByText("Active Co")).toHaveLength(1);
+  });
+
+  it("picks the evidence type from segments", () => {
+    const onFormChange = vi.fn();
+    render(<OvertimeFormDialog {...baseProps} onFormChange={onFormChange} />);
+    const group = screen.getByRole("group", { name: "Evidence type" });
+    expect(within(group).getByRole("button", { name: "Other" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    fireEvent.click(within(group).getByRole("button", { name: "Email" }));
+    expect(onFormChange).toHaveBeenCalledWith(expect.objectContaining({ evidence_type: "email" }));
   });
 });

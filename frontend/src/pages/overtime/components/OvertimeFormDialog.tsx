@@ -1,3 +1,4 @@
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import React, { useMemo, useState } from "react";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,13 @@ import { usePlugins } from "@/context/PluginContext";
 import { usePluginPermissions } from "@/hooks/usePluginPermissions";
 import { getPluginComponent } from "@/plugins";
 import type { OvertimeLog } from "@/types";
+
+const EVIDENCE_TYPES = [
+  { value: "ticket", label: "Ticket" },
+  { value: "email", label: "Email" },
+  { value: "call", label: "Call" },
+  { value: "other", label: "Other" },
+] as const;
 
 interface OvertimeFormDialogProps {
   open: boolean;
@@ -249,22 +257,14 @@ export const OvertimeFormDialog: React.FC<OvertimeFormDialogProps> = ({
       <ModalSection title="Evidence & notes" columns={1}>
         <div className="space-y-2">
           <Label>Evidence type</Label>
-          <Select
+          <SegmentedSwitch
+            ariaLabel="Evidence type"
+            tone="view"
+            className="flex w-fit"
+            options={EVIDENCE_TYPES}
             value={form.evidence_type}
-            onValueChange={(v) =>
-              updateField("evidence_type", v as "ticket" | "email" | "call" | "other")
-            }
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select evidence type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ticket">Ticket</SelectItem>
-              <SelectItem value="email">Email</SelectItem>
-              <SelectItem value="call">Call</SelectItem>
-              <SelectItem value="other">Other</SelectItem>
-            </SelectContent>
-          </Select>
+            onChange={(v) => updateField("evidence_type", v)}
+          />
         </div>
         {form.evidence_type === "ticket" && (
           <div className="space-y-2">
