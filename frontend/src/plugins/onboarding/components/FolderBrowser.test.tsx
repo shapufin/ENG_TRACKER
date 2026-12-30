@@ -100,6 +100,16 @@ describe("FolderBrowser", () => {
     expect(screen.queryByText("This folder is empty")).not.toBeInTheDocument();
   });
 
+  it("sizes tile columns to the space left, so the details panel cannot crush them", async () => {
+    (onboardingService.getFolders as ReturnType<typeof vi.fn>).mockResolvedValue([folder()]);
+    (onboardingService.getDocuments as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    renderBrowser();
+    const tile = await screen.findByText("Contracts");
+    expect(tile.closest(".grid")).toHaveClass(
+      "grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]"
+    );
+  });
+
   it("offers no way to change an archived client's files when read-only", async () => {
     (onboardingService.getFolders as ReturnType<typeof vi.fn>).mockResolvedValue([folder()]);
     (onboardingService.getDocuments as ReturnType<typeof vi.fn>).mockResolvedValue([doc()]);

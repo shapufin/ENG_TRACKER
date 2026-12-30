@@ -180,6 +180,20 @@ describe("PayrollRunDetailPage", () => {
     });
   });
 
+  it("gives the run actions their own row under the title", async () => {
+    vi.spyOn(payrollService.payrollService, "getRun").mockResolvedValue(mockRun);
+    vi.spyOn(payrollService.payrollService, "getRunLines").mockResolvedValue(mockLines);
+    render(
+      <MemoryRouter>
+        <PayrollRunDetailPage />
+      </MemoryRouter>,
+      { wrapper }
+    );
+    const heading = await screen.findByRole("heading", { level: 1 });
+    const headerRow = heading.parentElement!.parentElement!.parentElement!;
+    expect(headerRow).not.toContainElement(screen.getByRole("button", { name: "Back" }));
+  });
+
   it("renders draft run with generate and finalize buttons", async () => {
     vi.spyOn(payrollService.payrollService, "getRun").mockResolvedValue(mockRun);
     vi.spyOn(payrollService.payrollService, "getRunLines").mockResolvedValue(mockLines);

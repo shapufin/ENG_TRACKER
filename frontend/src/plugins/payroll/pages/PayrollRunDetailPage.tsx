@@ -186,27 +186,27 @@ export const PayrollRunDetailPage: React.FC = () => {
     <PageShell
       title={`Payroll Run ${run.year}-${String(run.month).padStart(2, "0")}`}
       subtitle={`Rule set: ${run.rule_set_name}`}
-      actions={
-        <PayrollRunActions
-          onBack={() => navigate(runsListPath)}
-          isDraft={isDraft}
-          lineCount={run.line_count}
-          canManage={canManagePayroll}
-          canExport={canExportPayroll}
-          closureStatus={closureStatus}
-          ruleSetId={run.rule_set}
-          onGenerate={() => generateMutation.mutate()}
-          onFinalize={() => finalizeMutation.mutate()}
-          onDelete={() => deleteMutation.mutate()}
-          onExport={() => exportMutation.mutate()}
-          onExportPdf={() => exportPdfMutation.mutate()}
-          generateLoading={generateMutation.isPending}
-          deleteLoading={deleteMutation.isPending}
-          exportLoading={exportMutation.isPending}
-          exportPdfLoading={exportPdfMutation.isPending}
-        />
-      }
     >
+      {/* Their own row: beside the title, seven actions wrap one orphan below the rest. */}
+      <PayrollRunActions
+        onBack={() => navigate(runsListPath)}
+        isDraft={isDraft}
+        lineCount={run.line_count}
+        canManage={canManagePayroll}
+        canExport={canExportPayroll}
+        closureStatus={closureStatus}
+        ruleSetId={run.rule_set}
+        onGenerate={() => generateMutation.mutate()}
+        onFinalize={() => finalizeMutation.mutate()}
+        onDelete={() => deleteMutation.mutate()}
+        onExport={() => exportMutation.mutate()}
+        onExportPdf={() => exportPdfMutation.mutate()}
+        generateLoading={generateMutation.isPending}
+        deleteLoading={deleteMutation.isPending}
+        exportLoading={exportMutation.isPending}
+        exportPdfLoading={exportPdfMutation.isPending}
+      />
+
       <div className="mb-4">
         <Badge className={STATUS_COLORS[run.status] ?? ""}>{run.status}</Badge>
       </div>

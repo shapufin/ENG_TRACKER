@@ -25,7 +25,7 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
   snapshotSummary,
   onShowSnapshotModal,
 }) => (
-  <Card role="complementary" className="flex h-full min-h-0 flex-col items-center gap-3 p-2">
+  <Card role="complementary" className="flex h-full min-h-0 flex-col items-center gap-3 px-1 py-2">
     <Button
       type="button"
       size="icon"
@@ -52,7 +52,7 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
           </button>
         );
       })()}
-    <div className="flex w-full flex-1 flex-col items-center gap-2 overflow-auto pb-4">
+    <div className="flex w-full flex-1 flex-col items-center gap-2 overflow-auto py-1 pb-4">
       {users.map((user) => {
         const name = userDisplayName(user);
         const isVisible = visibleUsers.has(user.id);
