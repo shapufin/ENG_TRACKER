@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { PickList } from "@/components/ui/PickList";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -193,7 +194,7 @@ export const StandbyFormDialog: React.FC<StandbyFormDialogProps> = ({
       <ModalSection title="Coverage & notes" columns={1}>
         <div className="space-y-2">
           <Label>Clients (optional — select all clients covered by this standby)</Label>
-          <div className="no-scrollbar max-h-32 space-y-2 overflow-y-auto rounded-xl border p-2.5">
+          <PickList className="no-scrollbar space-y-2 rounded-xl border p-2.5">
             {clientOptions.length ? (
               clientOptions.map((c) => (
                 <div key={c.id} className="flex items-center gap-2">
@@ -208,7 +209,7 @@ export const StandbyFormDialog: React.FC<StandbyFormDialogProps> = ({
             ) : (
               <p className="text-muted-foreground text-xs">No clients available.</p>
             )}
-          </div>
+          </PickList>
         </div>
         <div className="space-y-2">
           <Label htmlFor="standby-description">Description</Label>

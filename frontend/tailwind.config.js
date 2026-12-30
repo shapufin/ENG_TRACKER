@@ -165,6 +165,8 @@ export default {
         pop: "var(--shadow-pop)",
         "glass-lg": "0 8px 32px -8px rgb(0 0 0 / 0.25)",
         lift: "var(--shadow-lift)",
+        node: "var(--shadow-node)",
+        "node-hover": "var(--shadow-node-hover)",
       },
       backgroundImage: {
         glass: "linear-gradient(180deg, hsl(var(--glass-bg)) 0%, hsl(var(--glass-bg)) 100%)",

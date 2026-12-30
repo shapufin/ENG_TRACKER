@@ -702,7 +702,7 @@ const BuilderCanvas: React.FC = () => {
               <MiniMap
                 zoomable
                 pannable
-                className="!bg-background/80 !border-border !rounded-lg !border !shadow-sm"
+                className="!bg-background/80 !border-border !shadow-card !rounded-lg !border"
                 nodeColor={(n) => {
                   const d = n.data as unknown as BuilderNodeData;
                   if (d?.shape_type === "person") return themeColor("--chart-1");
@@ -719,7 +719,7 @@ const BuilderCanvas: React.FC = () => {
 
           {contextMenu && (
             <div
-              className="bg-popover fixed z-50 min-w-[10rem] rounded-md border p-1 shadow-md"
+              className="bg-popover shadow-pop fixed z-50 min-w-[10rem] rounded-md border p-1"
               style={{ top: contextMenu.y, left: contextMenu.x }}
               onClick={(e) => e.stopPropagation()}
             >

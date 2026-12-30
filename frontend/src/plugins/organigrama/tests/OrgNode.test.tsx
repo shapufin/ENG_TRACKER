@@ -41,7 +41,7 @@ describe("OrgNode role badges", () => {
 });
 
 // Elevation contract: person nodes sit on the dark dotted canvas and need
-// visible elevation (shadow-md + a subtle brand-tinted ambient shadow) so a
+// visible elevation (the brand-tinted `shadow-node` token) so a
 // lone root node doesn't read as flat (screenshot review 2026-09-07).
 describe("OrgNode elevation", () => {
   it("gives person nodes elevated shadows with a subtle brand tint", () => {
@@ -51,9 +51,7 @@ describe("OrgNode elevation", () => {
       </ReactFlowProvider>
     );
     const node = container.firstElementChild as HTMLElement;
-    expect(node.className).toContain("shadow-md");
-    expect(node.className).toContain("shadow-primary/10");
-    expect(node.className).toContain("hover:shadow-lg");
+    expect(node).toHaveClass("shadow-node", "hover:shadow-node-hover");
   });
 
   it("keeps tech nodes visually secondary (muted surface, lighter shadow)", () => {
@@ -64,7 +62,7 @@ describe("OrgNode elevation", () => {
     );
     const node = container.firstElementChild as HTMLElement;
     expect(node.className).toContain("bg-muted/50");
-    expect(node.className).toContain("shadow-sm");
+    expect(node).toHaveClass("shadow-card");
   });
 
   it("is exactly as wide as the layout assumes, so long names cannot overlap the next node", () => {

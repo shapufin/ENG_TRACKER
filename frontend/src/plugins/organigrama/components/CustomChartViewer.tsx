@@ -157,7 +157,7 @@ const ViewerNode: React.FC<NodeProps> = ({ data }) => {
   return (
     <div
       className={cn(
-        "relative border shadow-xs transition-shadow",
+        "shadow-card relative border transition-shadow",
         geometryClass,
         borderStyleClass,
         isContainer
@@ -187,7 +187,7 @@ const ViewerNode: React.FC<NodeProps> = ({ data }) => {
         <div className="flex h-full w-full items-center gap-2.5 px-3 py-1.5">
           {["person", "position", "vacant", "external"].includes(nodeData.shape_type) ? (
             <div className="relative shrink-0">
-              <div className="bg-primary/10 text-primary flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold shadow-xs">
+              <div className="bg-primary/10 text-primary flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold">
                 {getInitials(nodeData.display_name)}
               </div>
             </div>

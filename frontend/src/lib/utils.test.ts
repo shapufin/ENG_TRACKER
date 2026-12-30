@@ -18,3 +18,10 @@ describe("cn utility", () => {
     expect(cn("px-2 py-1", "px-4")).toBe("py-1 px-4");
   });
 });
+
+describe("cn shadows", () => {
+  it("lets a later elevation replace an earlier shadow", () => {
+    expect(cn("shadow-xs", "shadow-card")).toBe("shadow-card");
+    expect(cn("shadow-card", "hover:shadow-lift shadow-pop")).toBe("hover:shadow-lift shadow-pop");
+  });
+});

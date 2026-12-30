@@ -79,11 +79,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <img
               src={branding.logo_url}
               alt=""
-              className="shadow-primary/30 h-7 w-7 rounded-lg object-contain shadow-md"
+              className="shadow-card h-7 w-7 rounded-lg object-contain"
               onError={() => setFailedLogoUrl(branding?.logo_url ?? null)}
             />
           ) : (
-            <div className="from-primary to-info shadow-primary/30 flex h-7 w-7 items-center justify-center rounded-lg bg-linear-to-tr text-white shadow-md">
+            <div className="from-primary to-info shadow-card flex h-7 w-7 items-center justify-center rounded-lg bg-linear-to-tr text-white">
               <Clock className="h-4 w-4" />
             </div>
           )}

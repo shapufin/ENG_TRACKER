@@ -47,7 +47,7 @@ const WeekEventPill = React.forwardRef<
     }}
     onMouseDown={(e) => e.stopPropagation()}
     className={cn(
-      "focus-visible:ring-ring/60 cursor-pointer rounded-xl border px-2 py-1.5 text-xs font-medium shadow-sm transition hover:scale-[1.02] focus-visible:ring-2 focus-visible:outline-hidden",
+      "focus-visible:ring-ring/60 shadow-card cursor-pointer rounded-xl border px-2 py-1.5 text-xs font-medium transition hover:scale-[1.02] focus-visible:ring-2 focus-visible:outline-hidden",
       eventColors[event.type]
     )}
   >

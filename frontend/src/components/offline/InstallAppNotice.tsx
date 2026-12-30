@@ -1,3 +1,5 @@
+import { surface } from "@/components/ui/surface";
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Download, Share, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +14,10 @@ export function InstallAppNotice() {
 
   return (
     <aside
-      className="border-primary/30 bg-card fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,var(--safe-area-bottom))+0.75rem+var(--bulk-bar-h,0px))] z-40 rounded-xl border px-4 pb-3 shadow-lg md:right-4 md:bottom-[calc(1rem+var(--bulk-bar-h,0px))] md:left-auto md:mb-[var(--safe-area-bottom)] md:w-96"
+      className={cn(
+        surface.card,
+        "border-primary/30 shadow-pop fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,var(--safe-area-bottom))+0.75rem+var(--bulk-bar-h,0px))] z-40 px-4 pb-3 md:right-4 md:bottom-[calc(1rem+var(--bulk-bar-h,0px))] md:left-auto md:mb-[var(--safe-area-bottom)] md:w-96"
+      )}
       role="status"
       aria-live="polite"
     >

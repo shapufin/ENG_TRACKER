@@ -1,5 +1,6 @@
 /** Dialog for adding skills from the admin-managed catalog. */
 import React, { useEffect, useMemo, useState } from "react";
+import { PickList } from "@/components/ui/PickList";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/SearchField";
 import { Textarea } from "@/components/ui/textarea";
@@ -209,8 +210,8 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
               </p>
             )}
             {!skillsLoading && !skillsError && availableSkills.length > 0 && (
-              <div
-                className="no-scrollbar border-border max-h-64 overflow-y-auto rounded-lg border"
+              <PickList
+                className="no-scrollbar border-border max-h-64 rounded-lg border"
                 aria-label="Available skills"
               >
                 {visibleSkills.map((skill) => {
@@ -240,7 +241,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
                     </button>
                   );
                 })}
-              </div>
+              </PickList>
             )}
             {!skillsLoading && !skillsError && availableSkills.length > MAX_VISIBLE_RESULTS && (
               <p className="text-muted-foreground text-xs">
@@ -283,7 +284,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
                       Selected skill: <span className="font-medium">{selectedSkills[0].name}</span>
                     </p>
                   )}
-                  <div className="no-scrollbar mt-2 max-h-32 space-y-1 overflow-y-auto">
+                  <PickList className="no-scrollbar mt-2 space-y-1">
                     {selectedSkills.map((skill) => (
                       <div
                         key={skill.id}
@@ -302,7 +303,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
                         </button>
                       </div>
                     ))}
-                  </div>
+                  </PickList>
                 </>
               )}
             </div>

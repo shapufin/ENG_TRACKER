@@ -7,7 +7,7 @@
 //   DIALOG-SCROLL  a hand-written scroll class inside a dialog or sheet, outside components/ui/
 //   RAW-LABEL      a size class on <Label>
 //
-// EDGE-ALPHA and RAW-LABEL are strict outside admin: any hit fails.
+// Every rule is strict outside admin: any hit fails. Admin hits are counted in the baseline.
 // audit-baseline.json counts what is known, per rule, file and matched token (the whole expression for
 // CARD-SHELL and RAW-LABEL). The audit fails above it (new drift) and below it (stale). `--update-baseline`
 // only lowers or removes entries; `--force-baseline` records whatever is there.
@@ -17,10 +17,17 @@ import ts from "typescript";
 export const BASELINE_PATH = new URL("./audit-baseline.json", import.meta.url);
 
 // No baseline entry allows these outside admin paths.
-const STRICT_RULES = new Set(["EDGE-ALPHA", "RAW-LABEL"]);
+const STRICT_RULES = new Set([
+  "EDGE-ALPHA",
+  "CARD-SHELL",
+  "RAW-SHADOW",
+  "DIALOG-SCROLL",
+  "RAW-LABEL",
+]);
 const CLASS_CALLS = new Set(["cn", "clsx", "cva", "twMerge"]);
 const EDGE_ALPHA = /^(?:border(?:-[trblxyse])?|divide)-border\/(?:\d+|\[.+\])$/;
-const RAW_SHADOW = /^shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|\[.+\]))?$/;
+// An inset arbitrary shadow is a stripe, not elevation.
+const RAW_SHADOW = /^shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|\[(?!inset).+\]))?$/;
 const SCROLL = /^overflow(?:-y)?-(?:auto|scroll)$/;
 const DIALOG_TAGS = new Set(["DialogContent", "SheetContent", "AlertDialogContent", "FormDialog"]);
 const LABEL_SIZE = /^text-(?:xs|sm|base|lg|\d?xl|micro(?:-lg)?|dense|\[[\d.]+(?:px|rem)\])$/;

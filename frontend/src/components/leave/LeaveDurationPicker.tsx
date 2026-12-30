@@ -64,7 +64,7 @@ export const LeaveDurationPicker: React.FC<LeaveDurationPickerProps> = ({
               className={cn(
                 "focus-visible:ring-focus flex min-h-11 touch-manipulation items-center justify-center rounded-xl border px-3 text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:outline-hidden motion-reduce:transition-none sm:min-h-9",
                 selected
-                  ? "border-primary/60 bg-primary/10 text-foreground ring-primary/20 shadow-sm ring-2"
+                  ? "border-primary/60 bg-primary/10 text-foreground ring-primary/20 shadow-card ring-2"
                   : "border-border bg-surface-sunken text-muted-foreground hover:text-foreground"
               )}
             >

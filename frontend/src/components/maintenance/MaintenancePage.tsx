@@ -73,7 +73,7 @@ export const MaintenancePage: React.FC<MaintenancePageProps> = ({
               <img
                 src={status.logo_url}
                 alt=""
-                className="mb-4 h-12 w-12 rounded-xl object-contain shadow-md"
+                className="mb-4 h-12 w-12 rounded-xl object-contain"
                 onError={() => setLogoFailed(true)}
               />
             ) : (

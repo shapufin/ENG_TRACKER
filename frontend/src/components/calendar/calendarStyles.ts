@@ -1,7 +1,8 @@
+import { surface } from "@/components/ui/surface";
+
 import type { CalendarEvent } from "./types";
 
-export const calendarSurface =
-  "rounded-xl border border-border bg-card/95 text-card-foreground backdrop-blur-xl";
+export const calendarSurface = `${surface.card} ${surface.cardRaised} text-card-foreground`;
 
 export const calendarGridHeader = "border-b border-border bg-card";
 

@@ -3,6 +3,7 @@ import { Download, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -51,9 +52,9 @@ export const ImportCredentialsDialog: React.FC<ImportCredentialsDialogProps> = (
           </DialogDescription>
         </DialogHeader>
 
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 py-1">
+        <DialogBody className="py-1">
           <DataTable columns={columns} data={credentials} pageSize={10} />
-        </div>
+        </DialogBody>
 
         <DialogFooter className="flex-col gap-2 sm:flex-row">
           <Button variant="outline" onClick={downloadCSV}>

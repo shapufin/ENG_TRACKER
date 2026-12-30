@@ -211,7 +211,7 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
           createPortal(
             <div
               ref={flyoutRef}
-              className="border-border bg-popover/95 fixed z-[100] min-w-56 rounded-lg border p-2 shadow-xl backdrop-blur-xl"
+              className="border-border bg-popover/95 shadow-pop fixed z-[100] min-w-56 rounded-lg border p-2 backdrop-blur-xl"
               style={{ top: flyoutPos.top, left: flyoutPos.left, width: FLYOUT_WIDTH }}
               onMouseEnter={openFlyout}
               onMouseLeave={scheduleClose}

@@ -55,8 +55,8 @@ export const OrgNode: React.FC<NodeProps> = React.memo(function OrgNode({ data }
       className={cn(
         "cursor-pointer rounded-lg border px-4 py-2 transition-shadow",
         isTech
-          ? "border-muted-foreground/40 bg-muted/50 border-dashed shadow-sm hover:shadow-md"
-          : "border-border bg-card shadow-primary/10 hover:shadow-primary/20 shadow-md hover:shadow-lg",
+          ? "border-muted-foreground/40 bg-muted/50 shadow-card hover:shadow-pop border-dashed"
+          : "border-border bg-card shadow-node hover:shadow-node-hover",
         highlighted && "ring-2 ring-yellow-400 ring-offset-1"
       )}
       style={{ width: NODE_WIDTH }}

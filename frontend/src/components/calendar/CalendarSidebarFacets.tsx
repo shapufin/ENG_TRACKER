@@ -103,7 +103,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
                       className={cn(
                         "inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium transition",
                         active
-                          ? "border-border bg-card text-foreground font-semibold shadow-2xs"
+                          ? "border-border bg-card text-foreground shadow-card font-semibold"
                           : "border-border text-muted-foreground hover:text-foreground"
                       )}
                     >
