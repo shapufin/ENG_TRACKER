@@ -95,9 +95,10 @@ describe("PmOvertimeStandbyTab export", () => {
   it("downloads the full scoped month workbook", async () => {
     const workbook = new Blob(["workbook"]);
     mockOvertimeStandby();
-    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue(
-      workbook
-    );
+    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue({
+      blob: workbook,
+      filename: "pm-ot-standby-lm-3-2026-12-provisional.xlsx",
+    });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -112,7 +113,7 @@ describe("PmOvertimeStandbyTab export", () => {
       )
     );
     expect(vi.mocked(triggerBlobDownload)).toHaveBeenCalledWith(
-      "pm-ot-standby-manager-3-2026-12-provisional.xlsx",
+      "pm-ot-standby-lm-3-2026-12-provisional.xlsx",
       workbook
     );
   });
@@ -336,9 +337,12 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
 
   it("exports only the selected employee workbook from the ledger drawer", async () => {
     const workbook = new Blob(["employee workbook"]);
-    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue(
-      workbook
-    );
+    // This person's month is still open although the team's is closed: the server's name wins.
+    const filename = "pm-ot-standby-employee-1-2026-12-provisional.xlsx";
+    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue({
+      blob: workbook,
+      filename,
+    });
     renderTab();
     const row = await screen.findByRole("row", { name: /avery example/i });
     fireEvent.click(within(row).getByRole("button", { name: "View Avery Example entries" }));
@@ -352,10 +356,7 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
         1
       )
     );
-    expect(triggerBlobDownload).toHaveBeenCalledWith(
-      "pm-ot-standby-employee-1-2026-12.xlsx",
-      workbook
-    );
+    expect(triggerBlobDownload).toHaveBeenCalledWith(filename, workbook);
   });
 
   it("combines the category, client and search filters and exports the matching employee entries", async () => {
@@ -678,9 +679,10 @@ describe("PmOvertimeStandbyDrawer exports", () => {
 
   it("exports one employee's Excel workbook beside their CSV", async () => {
     const workbook = new Blob(["employee workbook"]);
-    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue(
-      workbook
-    );
+    vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue({
+      blob: workbook,
+      filename: "pm-ot-standby-employee-1-2026-12-provisional.xlsx",
+    });
     renderTab();
     const row = await screen.findByRole("row", { name: /avery example/i });
     fireEvent.click(within(row).getByRole("button", { name: "Export Excel for Avery Example" }));
@@ -692,7 +694,7 @@ describe("PmOvertimeStandbyDrawer exports", () => {
       )
     );
     expect(triggerBlobDownload).toHaveBeenCalledWith(
-      "pm-ot-standby-avery-example-1-2026-12.xlsx",
+      "pm-ot-standby-avery-example-1-2026-12-provisional.xlsx",
       workbook
     );
   });

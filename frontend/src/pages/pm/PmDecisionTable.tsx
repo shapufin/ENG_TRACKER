@@ -51,6 +51,8 @@ import { CardHeaderBand } from "@/components/ui/CardBands";
 interface PmDecisionTableProps {
   requests: LeaveRequest[];
   totalCount: number;
+  /** Rows on earlier server pages. */
+  offset?: number;
   lineManagers: PmLineManagerSummary[];
   windowRows: PmWorkspaceLeaveRow[];
   todayIso: string;
@@ -91,6 +93,7 @@ const formatDays = (days: number): string => `${days}d`;
 export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
   requests,
   totalCount,
+  offset = 0,
   lineManagers,
   windowRows,
   todayIso,
@@ -768,7 +771,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
 
           <div className="border-border text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5">
             <span className="font-mono tabular-nums">
-              Showing 1–{visibleRows.length} of {totalCount}
+              Showing {offset + 1}–{offset + visibleRows.length} of {totalCount}
             </span>
             <span>Click overlap or details to inspect reason &amp; team leave</span>
           </div>

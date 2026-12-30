@@ -151,7 +151,7 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
     team_id = serializers.SerializerMethodField()
     team_name = serializers.SerializerMethodField()
     
-    balance_id = serializers.IntegerField(source='balance.id', read_only=True, allow_null=True)
+    balance_id = serializers.IntegerField(read_only=True, allow_null=True)
     user_leave_balance = serializers.SerializerMethodField()
 
     class Meta:

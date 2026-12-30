@@ -296,6 +296,12 @@ class PmWorkspaceApiTests(TestCase):
             400,
         )
 
+    def test_leave_window_limit_counts_both_ends(self):
+        self.api.force_authenticate(self.pm)
+        window = '/api/users/pm-workspace/leave/?from=2025-01-01&to='
+        self.assertEqual(self.api.get(f'{window}2026-02-04').status_code, 200)  # 400 days
+        self.assertEqual(self.api.get(f'{window}2026-02-05').status_code, 400)  # 401 days
+
     def test_line_managers_includes_real_sla_and_waiting_on_him_metrics(self):
         client = Client.objects.create(name='AlbaBank', code='ABK')
         OvertimeLog.objects.create(

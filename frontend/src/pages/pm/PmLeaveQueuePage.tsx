@@ -308,6 +308,7 @@ export const PmLeaveQueuePage: React.FC = () => {
         body={isPending ? undefined : history}
         requests={pendingRows}
         totalCount={totalCount}
+        offset={(page - 1) * PAGE_SIZE}
         lineManagers={lmQuery.data?.results ?? []}
         windowRows={leaveWindowQuery.data?.results ?? []}
         overlapWindow={leaveWindowQuery.data}

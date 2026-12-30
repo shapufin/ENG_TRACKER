@@ -194,6 +194,14 @@ describe("PmLeaveQueuePage", () => {
     expect(screen.queryByText("Could not load pending leave decisions")).not.toBeInTheDocument();
   });
 
+  it("counts the rows from where the page starts", async () => {
+    renderPage();
+    const queue = await screen.findByRole("region", { name: "Waiting for your decision" });
+    expect(await within(queue).findByText("Showing 1–1 of 25")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await within(queue).findByText("Showing 21–21 of 25")).toBeInTheDocument();
+  });
+
   it("renders pending queue with approve action and pagination", async () => {
     vi.mocked(leaveService.approve).mockResolvedValue(makeReq({ id: 1, status: "approved" }));
     renderPage();

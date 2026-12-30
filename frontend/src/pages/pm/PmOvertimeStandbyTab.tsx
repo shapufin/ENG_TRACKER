@@ -256,9 +256,11 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
         member.user_id
       );
       const name = exportSlug(member.user_name) || "employee";
+      // This person's month can still be open when the team's is closed.
+      const suffix = workbook.filename.includes("-provisional") ? "-provisional" : "";
       triggerBlobDownload(
-        `pm-ot-standby-${name}-${member.user_id}-${monthKey}${fileSuffix}.xlsx`,
-        workbook
+        `pm-ot-standby-${name}-${member.user_id}-${monthKey}${suffix}.xlsx`,
+        workbook.blob
       );
     } catch (error) {
       toast.error(
@@ -274,10 +276,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
         managerId,
         monthKey
       );
-      triggerBlobDownload(
-        `pm-ot-standby-manager-${managerId}-${monthKey}${fileSuffix}.xlsx`,
-        workbook
-      );
+      triggerBlobDownload(workbook.filename, workbook.blob);
     } catch (error) {
       toast.error(
         exportErrorMessage(error, "Could not export the team hours workbook. Please retry.")

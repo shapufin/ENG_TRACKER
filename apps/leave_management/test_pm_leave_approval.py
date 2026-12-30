@@ -10,6 +10,7 @@ from unittest import mock, skipUnless
 from django.contrib.auth import get_user_model
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -201,6 +202,28 @@ class PmRequestsQueueTests(PmLeaveTestBase):
     """Task 3: ``GET pm_requests/`` lists the paired Line Managers' requests only."""
 
     QUEUE = f'{URL}pm_requests/'
+
+    def test_pm_queue_query_count_does_not_grow_with_the_rows(self):
+        def request(day):
+            LeaveRequest.objects.create(
+                user=self.lm, request_type='vacation', status='pending',
+                start_date=date(2026, 12, day), end_date=date(2026, 12, day),
+                balance=self._balance(self.lm),
+            )
+
+        def queries():
+            self.api.force_authenticate(user=User.objects.get(pk=self.pm.pk))
+            with CaptureQueriesContext(connection) as captured:
+                response = self.api.get(self.QUEUE)
+            self.assertEqual(response.status_code, 200)
+            return len(captured)
+
+        request(7)
+        queries()  # warm per-process caches
+        one = queries()
+        for day in (8, 9, 10):
+            request(day)
+        self.assertEqual(queries(), one)
 
     def test_pm_queue_search_does_not_match_hidden_sick_notes(self):
         LeaveRequest.objects.create(
