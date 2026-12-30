@@ -51,7 +51,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
                 setOpen(false);
               }
             }}
-            className="border-border bg-muted/50 focus:border-border-focus focus:bg-card h-9 w-full rounded-full border pr-3 pl-9 text-xs outline-hidden transition-colors"
+            className="border-control-edge bg-muted/50 focus:border-border-focus focus:bg-card h-9 w-full rounded-full border pr-3 pl-9 text-xs outline-hidden transition-colors"
           />
         </div>
       </PopoverAnchor>

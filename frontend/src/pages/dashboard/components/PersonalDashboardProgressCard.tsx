@@ -66,7 +66,7 @@ const MetricTile: React.FC<{
 
 const MagnitudeBar: React.FC<{ percent: number; caption: string }> = ({ percent, caption }) => (
   <div>
-    <div className="bg-line-subtle h-1.5 w-full overflow-hidden rounded-full">
+    <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
       <div
         data-testid="metric-tile-progress-fill"
         className="bg-primary h-full rounded-full"
@@ -92,7 +92,7 @@ const LeaveGauge: React.FC<{ progress: number }> = ({ progress }) => {
           cy="50"
           r={RING_RADIUS}
           fill="transparent"
-          stroke="hsl(var(--line-subtle))"
+          stroke="hsl(var(--muted))"
           strokeWidth="9"
         />
         <circle

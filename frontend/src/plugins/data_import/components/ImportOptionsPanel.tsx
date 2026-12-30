@@ -107,7 +107,7 @@ export const ImportOptionsPanel: React.FC<ImportOptionsPanelProps> = ({
                           "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors",
                           checked
                             ? "border-primary/40 bg-primary/[0.04]"
-                            : "border-border bg-background/40 hover:border-border"
+                            : "border-border bg-background/40 hover:border-control-edge-hover"
                         )}
                       >
                         <input

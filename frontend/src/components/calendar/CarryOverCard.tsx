@@ -45,7 +45,7 @@ export const CarryOverCard: React.FC<CarryOverCardProps> = ({
           </span>
         </p>
       </div>
-      <Progress value={carryOverProgress} className="bg-line-subtle mt-3 h-1.5" />
+      <Progress value={carryOverProgress} className="bg-muted mt-3 h-1.5" />
     </div>
   );
 };

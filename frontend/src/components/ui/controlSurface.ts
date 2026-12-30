@@ -5,7 +5,8 @@ import { cva, type VariantProps } from "class-variance-authority";
  * text, placeholder, focus ring). Input, Textarea, SelectTrigger, SearchField
  * and the toolbar Button sizes all consume it; pages compose, never restyle.
  * Height/edge come from the `--control-*` tokens in theme/tokens.css (density and
- * touch-target size are decided there). Decision D1: soft edge; on focus the
+ * touch-target size are decided there). Decision D1: pale edge (`--control-edge`, 3:1
+ * only under prefers-contrast: more, so pages must not override it); on focus the
  * border turns `--ring` (that border is the 3:1 indicator) and a soft
  * `ring-ring/20` halo sits outside it — no opaque ring, no ring-offset jump.
  * Keep a real `border` (forced-colors safe).

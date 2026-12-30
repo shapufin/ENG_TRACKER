@@ -35,6 +35,8 @@ describe("CalendarHeader", () => {
     render(<CalendarHeader {...baseProps} />);
 
     expect(screen.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+    // Same selected treatment as SegmentedSwitch, so it does not read by weight alone.
+    expect(screen.getByRole("button", { name: "Month" })).toHaveClass("bg-foreground");
     expect(screen.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "false");
   });

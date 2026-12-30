@@ -70,8 +70,7 @@ export const CalendarSidebarLayers: React.FC<CalendarSidebarLayersProps> = ({
               aria-pressed={layer.active}
               title={layer.code ? `${layer.name} (${layer.code})` : layer.name}
               className={cn(
-                "hover:bg-card focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs transition focus-visible:ring-1 focus-visible:outline-hidden",
-                !layer.active && "opacity-60"
+                "hover:bg-card focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs transition focus-visible:ring-1 focus-visible:outline-hidden"
               )}
             >
               <span
@@ -92,7 +91,12 @@ export const CalendarSidebarLayers: React.FC<CalendarSidebarLayersProps> = ({
                 )}
                 aria-hidden="true"
               />
-              <span className="text-foreground min-w-0 flex-1 truncate text-xs font-medium">
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate text-xs font-medium",
+                  layer.active ? "text-foreground" : "text-muted-foreground"
+                )}
+              >
                 {layer.name}
               </span>
               {layer.count !== undefined && (

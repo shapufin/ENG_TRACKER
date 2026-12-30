@@ -33,7 +33,7 @@ const UserRow: React.FC<{
     <div
       className={cn(
         "flex w-full items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 transition-all",
-        isVisible ? "border-border bg-card shadow-2xs" : "border-border bg-muted/20 opacity-60"
+        isVisible ? "border-border bg-card shadow-2xs" : "border-border bg-muted/40"
       )}
     >
       <button
@@ -48,10 +48,16 @@ const UserRow: React.FC<{
           name={name}
           email={user.email}
           colorSeed={user.id}
-          className="h-6 w-6 shrink-0 rounded-md text-xs"
+          className={cn("h-6 w-6 shrink-0 rounded-md text-xs", !isVisible && "opacity-60")}
         />
         <div className="min-w-0 flex-1">
-          <div className="text-foreground truncate text-xs font-bold" title={name}>
+          <div
+            className={cn(
+              "truncate text-xs font-bold",
+              isVisible ? "text-foreground" : "text-muted-foreground"
+            )}
+            title={name}
+          >
             {name}
           </div>
           {team && (

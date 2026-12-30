@@ -156,7 +156,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               <div
                 key={day.dayNum}
                 className={cn(
-                  "border-line-subtle flex flex-col items-center justify-center border-r py-1.5",
+                  "border-border flex flex-col items-center justify-center border-r py-1.5",
                   day.isToday
                     ? "bg-primary text-primary-foreground font-bold shadow-xs"
                     : day.isWeekend

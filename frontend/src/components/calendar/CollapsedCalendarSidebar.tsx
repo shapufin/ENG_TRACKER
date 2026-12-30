@@ -62,7 +62,7 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
             onClick={() => onToggleUser(user.id)}
             className={cn(
               "relative flex items-center justify-center rounded-full border p-0.5 transition",
-              isVisible ? "border-primary/80" : "border-border hover:border-border"
+              isVisible ? "border-primary/80" : "border-border hover:border-control-edge-hover"
             )}
             title={name}
           >

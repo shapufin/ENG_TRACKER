@@ -328,6 +328,25 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     }
   });
 
+  it("keeps day cell text AA on the holiday tint, over whatever backs the grid", () => {
+    const source = (file: string) =>
+      readFileSync(resolve(process.cwd(), "src/components/calendar", file), "utf8");
+    const [, light, dark] = source("CalendarDayCell.tsx").match(
+      /hasHoliday && "bg-info\/(\d+) dark:bg-info\/(\d+)"/
+    )!;
+    const backing = source("MonthGrid.tsx").includes("bg-border") ? "--border" : "--card";
+    for (const [block, alpha] of [
+      [lightBlock, Number(light) / 100],
+      [darkBlock, Number(dark) / 100],
+    ] as const) {
+      const under = rgbOf(block, backing);
+      const tint = rgbOf(block, "--info").map((v, i) => alpha * v + (1 - alpha) * under[i]);
+      for (const token of ["--muted-foreground", "--foreground"]) {
+        expect(contrast(relative(rgbOf(block, token)), relative(tint))).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("keeps text on a solid destructive fill AA in both themes", () => {
     for (const block of [lightBlock, darkBlock]) {
       const text = relative(rgbOf(block, "--destructive-foreground"));

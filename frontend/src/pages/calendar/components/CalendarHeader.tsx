@@ -166,7 +166,7 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
               className={cn(
                 "rounded-md px-2 py-1 text-xs font-medium transition",
                 viewMode === view.value
-                  ? "bg-background text-foreground font-semibold shadow-xs"
+                  ? "bg-foreground text-background font-semibold shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >

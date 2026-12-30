@@ -371,7 +371,7 @@ const ControlRoomAccessPageContent: React.FC = () => {
                 rowSelection={state.rowSelection}
                 onRowSelectionChange={state.setRowSelection}
                 getRowId={(access) => String(access.id)}
-                getRowClassName={(access) => (!access.is_active ? "opacity-70" : "")}
+                getRowClassName={(access) => (!access.is_active ? "bg-muted/40" : "")}
                 pageSize={25}
                 emptyMessage="No access records found."
                 mobileCard={ACCESS_CARD}

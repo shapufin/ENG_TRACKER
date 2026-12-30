@@ -226,7 +226,7 @@ function TrendCell({ points }: { points: PmSlaDayPoint[] }) {
                 ? "bg-tone-danger-text"
                 : point.pending_count > 0
                   ? "bg-muted-foreground/55"
-                  : "bg-border"
+                  : "bg-muted-foreground/30"
             )}
             style={{ height: `${Math.max(8, (point.pending_count / max) * 100)}%` }}
           />
