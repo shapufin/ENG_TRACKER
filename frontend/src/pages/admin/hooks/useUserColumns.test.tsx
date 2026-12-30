@@ -178,7 +178,7 @@ describe("useUserColumns", () => {
     render(<>{cell({ row: { original: profile() } })}</>);
 
     expect(screen.getByText("alice")).toBeInTheDocument();
-    expect(screen.getByText("A")).toBeInTheDocument();
+    expect(screen.getByText("AL")).toBeInTheDocument();
     expect(screen.getAllByText("alice@example.com").length).toBeGreaterThan(0);
   });
 

@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Lock } from "lucide-react";
@@ -14,7 +15,6 @@ import {
   TABLE_ROW_HOVER_CLASS,
 } from "@/components/ui/tableStyles";
 import { cn } from "@/lib/utils";
-import { getInitials } from "@/lib/pmLeaveUtils";
 import { matrixService } from "@/plugins/skills/services/skillsService";
 import type { TeamMatrixRow } from "@/plugins/skills/types/skills";
 import type { PmTeamMember } from "@/services/pmWorkspaceService";
@@ -263,12 +263,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                   <div key={member.id} className="space-y-2 p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                        >
-                          {getInitials(member.name)}
-                        </span>
+                        <InitialsAvatar name={member.name} />
                         <div className="min-w-0">
                           <p className="text-foreground truncate text-sm font-medium">
                             {member.name}
@@ -348,12 +343,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                         <tr className={TABLE_ROW_HOVER_CLASS}>
                           <td className={TABLE_BODY_CELL_CLASS}>
                             <div className="flex items-center gap-2.5">
-                              <span
-                                aria-hidden="true"
-                                className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                              >
-                                {getInitials(member.name)}
-                              </span>
+                              <InitialsAvatar name={member.name} />
                               <div className="min-w-0">
                                 <p className="text-foreground truncate font-medium">
                                   {member.name}
@@ -539,12 +529,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                           role="cell"
                           className="bg-card group-hover:bg-table-hover sticky left-0 z-10 flex items-center gap-2.5"
                         >
-                          <span
-                            aria-hidden="true"
-                            className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                          >
-                            {getInitials(member.name)}
-                          </span>
+                          <InitialsAvatar name={member.name} />
                           <div className="min-w-0">
                             <p className="text-foreground truncate font-medium">{member.name}</p>
                             <p className="text-muted-foreground truncate text-xs">

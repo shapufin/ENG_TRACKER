@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import React from "react";
 import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Button } from "@/components/ui/button";
@@ -48,12 +49,6 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
   const memberIndex = members?.findIndex((member) => member.id === memberId) ?? -1;
   const previous = members?.[memberIndex - 1];
   const next = members?.[memberIndex + 1];
-  const initials = memberName
-    ?.split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("");
   const currentYear = currentBusinessYear();
   const years = [
     ...new Set([selectedYear, ...Array.from({ length: 6 }, (_, i) => currentYear - i)]),
@@ -66,14 +61,7 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
           <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" /> {backLabel}
         </Button>
       )}
-      {isFilteredView && initials && (
-        <span
-          aria-hidden="true"
-          className="bg-muted text-foreground flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-        >
-          {initials}
-        </span>
-      )}
+      {isFilteredView && memberName && <InitialsAvatar name={memberName} />}
       {isFilteredView && memberName && !(members && memberIndex >= 0 && onMemberChange) && (
         <span className="text-foreground text-sm font-semibold">{memberName}</span>
       )}

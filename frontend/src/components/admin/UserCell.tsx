@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import React from "react";
 
 interface UserCellProps {
@@ -10,21 +11,12 @@ interface UserCellProps {
 }
 
 export const UserCell: React.FC<UserCellProps> = ({ name, techLevels, subtitle }) => {
-  const initials =
-    name
-      ?.split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase() || "?";
-
   return (
     <div className="flex items-center gap-2">
-      <div className="bg-primary/10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-medium">
-        {initials}
-      </div>
+      <InitialsAvatar name={name} size="md" />
       <div className="min-w-0">
         <span
-          className="block truncate max-md:break-words max-md:whitespace-normal"
+          className="block truncate font-semibold max-md:break-words max-md:whitespace-normal"
           title={name ?? "Unknown"}
         >
           {name || "Unknown"}

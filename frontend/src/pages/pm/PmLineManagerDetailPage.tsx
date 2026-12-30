@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -39,7 +40,6 @@ import {
   buildTeamVacationsCsv,
   formatLeaveTypeLabel,
   formatShortDateRange,
-  getInitials,
   getMonthRangeIso,
   shiftYearMonth,
   triggerCsvDownload,
@@ -289,12 +289,7 @@ export function PmLineManagerDetailPage() {
           </div>
           {validId && !managers.isError && manager && (
             <header className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="bg-primary/10 text-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-              >
-                {getInitials(manager.name)}
-              </span>
+              <InitialsAvatar name={manager.name} size="xl" />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                   <h1 className="text-foreground text-page-title font-bold tracking-tight">
@@ -515,12 +510,7 @@ export function PmLineManagerDetailPage() {
                                   <tr key={member.id} className={TABLE_ROW_HOVER_CLASS}>
                                     <td className={TABLE_BODY_CELL_CLASS}>
                                       <div className="flex items-center gap-2.5">
-                                        <span
-                                          aria-hidden="true"
-                                          className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                                        >
-                                          {getInitials(member.name)}
-                                        </span>
+                                        <InitialsAvatar name={member.name} />
                                         <div className="min-w-0">
                                           <p className="text-foreground truncate font-medium">
                                             {member.name}
@@ -886,12 +876,7 @@ export function PmLineManagerDetailPage() {
                                   <tr key={row.id} className={TABLE_ROW_HOVER_CLASS}>
                                     <td className={TABLE_BODY_CELL_CLASS}>
                                       <div className="flex items-center gap-2.5">
-                                        <span
-                                          aria-hidden="true"
-                                          className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                                        >
-                                          {getInitials(row.user_name)}
-                                        </span>
+                                        <InitialsAvatar name={row.user_name} />
                                         <div className="min-w-0">
                                           <p className="text-foreground truncate font-medium">
                                             {row.user_name}
