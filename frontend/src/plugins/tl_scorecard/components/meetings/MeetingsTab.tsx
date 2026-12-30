@@ -316,7 +316,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
         {meetings.isError ? (
           <ErrorCard title="Could not load your meetings" onRetry={() => void meetings.refetch()} />
         ) : meetings.data ? (
-          <div className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0 md:p-4")}>
+          <div className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0")}>
             <DataTable
               embedded
               columns={columns}

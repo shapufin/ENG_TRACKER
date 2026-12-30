@@ -76,17 +76,15 @@ export const TLApprovalTabPanel: React.FC<TLApprovalTabPanelProps> = ({
     <GlassCard delay={0.2} className="overflow-hidden">
       <div>
         {header && <div className="border-line-subtle border-b p-4">{header}</div>}
-        <div className="px-4 pt-3 empty:hidden">
-          <TLBulkActions
-            type={type}
-            entityLabel={label}
-            selectedCount={selectedCount}
-            onClear={onClearSelection}
-            onApprove={onBulkApprove}
-            onReject={onBulkReject}
-            isPending={isBulkPending}
-          />
-        </div>
+        <TLBulkActions
+          type={type}
+          entityLabel={label}
+          selectedCount={selectedCount}
+          onClear={onClearSelection}
+          onApprove={onBulkApprove}
+          onReject={onBulkReject}
+          isPending={isBulkPending}
+        />
         {error ? (
           <div className="p-4">
             <ErrorCard message={error.message || `Failed to load ${label}`} onRetry={onRefetch} />
