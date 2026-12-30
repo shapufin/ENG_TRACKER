@@ -70,7 +70,7 @@ describe("approvals queue, bundled standby days", () => {
 
   it("a selected bundled row stands for every pending shift of the day", () => {
     const { result } = setup();
-    act(() => result.current.handleRowSelectionChange("standby")({ "0": true }));
+    act(() => result.current.handleRowSelectionChange("standby")({ "2": true }));
     expect(result.current.getSelectedIds("standby", result.current.tabData.standby)).toEqual([
       2, 3,
     ]);
@@ -95,7 +95,7 @@ describe("approvals queue, bundled standby days", () => {
     act(() => result.current.handleReject(2, "standby"));
     act(() => result.current.setRejectReason("no"));
     act(() => result.current.confirmReject());
-    expect(bulkReject).toHaveBeenCalledWith({ type: "standby", ids: [2, 3], reason: "no" });
+    expect(bulkReject.mock.lastCall?.[0]).toEqual({ type: "standby", ids: [2, 3], reason: "no" });
     expect(reject).not.toHaveBeenCalled();
   });
 });

@@ -27,7 +27,7 @@ Last verified: 2026-11-04
 ## Change-class checklists (read the one that matches before editing)
 
 **A. You change which rows a list shows (collapse, bundle, group, filter, re-sort, paginate differently).** Row identity leaks into more places than the cells. Walk this list and tick each one in the PR text:
-1. **Selection keys.** `rowSelection` keys are whatever the table's `getRowId` returns: the **record id** on tables that set `getRowId` (`HoursLogDataTable`, `TeamGroupedTables`, `HoursLogsTable`, `LeaveRequestsTable`, `UsersPageTable`, `HR*` tables), the **position in the table's displayed `data`** on tables that do not (Pending Approvals, `TLApprovalTabPanel`, whose displayed standby list is `tabData.standby`, not the raw query). Never index a list with a key; map keys to rows by id (`selectedRecordIds`). `src/lib/selectionKeyContract.test.ts` fails on a position lookup outside its documented allow-list.
+1. **Selection keys.** `rowSelection` keys are whatever the table's `getRowId` returns: the **record id** on tables that set `getRowId` (`HoursLogDataTable`, `TeamGroupedTables`, `HoursLogsTable`, `LeaveRequestsTable`, `UsersPageTable`, `HR*` tables, Pending Approvals), the **position in the table's displayed `data`** on tables that do not. A selection is also dropped when its page, filters or month change (`useScopedRowSelection`), and cleared only after the server accepts the bulk action. Never index a list with a key; map keys to rows by id (`selectedRecordIds`). `src/lib/selectionKeyContract.test.ts` fails on a position lookup outside its documented allow-list.
 2. **Row actions and bulk actions** (approve, reject, delete, edit): each must reach every record the row stands for, say so on failure (toast, never a silent `.then` with no `.catch`), and refetch. Overtime and Standby page workspaces must load every API page (`downloadAllLogs`) before deriving local filters, totals, or rows; if the pagination safety cap is reached, fail visibly instead of presenting partial data. Bulk endpoints can return HTTP 200 with `failed_ids`; show a partial-failure warning with succeeded/failed counts and refetch. Keep both contracts covered by tests.
 3. **Detail views and edit forms** that read the row: a merged row carries the first record's fields, so an edit form needs a choice of record (`StandbySegmentPicker`).
 4. **Counts and badges** (tab counts, "N results", dashboard cards, sidebar badge) still count records, not display rows.
@@ -38,7 +38,7 @@ Last verified: 2026-11-04
 
 **B. You change a backend rule that existing production rows may break** (overlap rules, caps, required fields). Run the matching management command or a query against a copy of the real data shape first, list the rows it would reject, and ship the repair path (dry run, backup, restore) in the same change. Production data predates the rule.
 
-**C. You add a table whose rows are selectable.** Set `getRowId` to the record id and write handlers against ids. Do not copy the position style from Pending Approvals.
+**C. You add a table whose rows are selectable.** Set `getRowId` to the record id and write handlers against ids.
 
 *Source: the 2026-11-16 bulk-delete incident (a bulk handler read record-id selection keys as list positions; see the selection rule in item 63).* The router row in `CLAUDE.md` sends agents here on the words "bundle", "group rows", "selection", "bulk", "export".
 

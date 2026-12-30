@@ -4,6 +4,7 @@ import type { RowSelectionState } from "@tanstack/react-table";
 import { useApprovalMutations } from "@/hooks/useApprovalMutations";
 import { useTeamPendingQueries } from "@/hooks/useTeamPendingQueries";
 import { usePendingMonths } from "@/hooks/usePendingMonths";
+import { useScopedRowSelection } from "@/pages/admin/hooks/useScopedRowSelection";
 import { useTLBulkMutations } from "./useTLBulkMutations";
 import { useInvalidateVacationData } from "@/hooks/useInvalidateVacationData";
 import { userService } from "@/services/userService";
@@ -22,11 +23,18 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
 
   const [dateFrom, setDateFrom] = useState(initialDateRange.from);
   const [dateTo, setDateTo] = useState(initialDateRange.to);
-  const [rowSelection, setRowSelection] = useState<Record<Tab, RowSelectionState>>({
-    overtime: {},
-    standby: {},
-    leave: {},
-  });
+  // Keys are record ids; a tick never outlives the date range it was made in.
+  const selectionScope = `${dateFrom}|${dateTo}`;
+  const selections = {
+    overtime: useScopedRowSelection(selectionScope),
+    standby: useScopedRowSelection(selectionScope),
+    leave: useScopedRowSelection(selectionScope),
+  };
+  const rowSelection: Record<Tab, RowSelectionState> = {
+    overtime: selections.overtime.rowSelection,
+    standby: selections.standby.rowSelection,
+    leave: selections.leave.rowSelection,
+  };
   const [selectedRecord, setSelectedRecord] = useState<
     OvertimeLog | StandbyLog | LeaveRequest | null
   >(null);
@@ -94,31 +102,16 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const getSelectedIds = (type: Tab, data: any[]) => {
     const selection = rowSelection[type];
-    return Object.keys(selection)
-      .filter((key) => selection[key])
-      .flatMap((idx) => {
-        const row = data[parseInt(idx)];
-        if (!row) return [];
-        return type === "standby" ? pendingIdsOf(row as DayGroupedStandbyLog) : [row.id];
-      })
-      .filter(Boolean);
+    return data
+      .filter((row) => selection[String(row.id)])
+      .flatMap((row) =>
+        type === "standby" ? pendingIdsOf(row as DayGroupedStandbyLog) : [row.id]
+      );
   };
 
-  const clearSelection = (type: Tab) => {
-    setRowSelection((prev) => ({ ...prev, [type]: {} }));
-  };
+  const clearSelection = (type: Tab) => selections[type].clear();
 
-  const handleRowSelectionChange =
-    (type: Tab) =>
-    (updaterOrValue: RowSelectionState | ((old: RowSelectionState) => RowSelectionState)) => {
-      setRowSelection((prev) => ({
-        ...prev,
-        [type]:
-          typeof updaterOrValue === "function"
-            ? (updaterOrValue as (old: RowSelectionState) => RowSelectionState)(prev[type])
-            : updaterOrValue,
-      }));
-    };
+  const handleRowSelectionChange = (type: Tab) => selections[type].setRowSelection;
 
   const handleApprove = (type: Tab, id: number) => {
     const day = type === "standby" ? standbyRows.find((row) => row.id === id) : undefined;
@@ -139,8 +132,7 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
   const handleBulkApprove = (type: Tab, data: any[]) => {
     const ids = getSelectedIds(type, data);
     if (ids.length === 0) return;
-    bulkApproveMutation.mutate({ type, ids });
-    clearSelection(type);
+    bulkApproveMutation.mutate({ type, ids }, { onSuccess: () => clearSelection(type) });
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -151,36 +143,33 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
     setRejectOpen(true);
   };
 
+  const closeRejectDialog = (open: boolean) => {
+    setRejectOpen(open);
+    if (!open) {
+      setRejectingRecord(null);
+      setRejectReason("");
+    }
+  };
+
   // fallow-ignore-next-line complexity
   const confirmReject = () => {
     if (!rejectingRecord) return;
     const { id, type } = rejectingRecord;
-    if (id === 0) {
-      const data =
-        type === "overtime"
-          ? queries.overtime.data
-          : type === "standby"
-            ? standbyRows
-            : queries.leave.data;
-      const ids = getSelectedIds(type, data || []);
-      if (ids.length > 0) bulkRejectMutation.mutate({ type, ids, reason: rejectReason });
-    } else {
-      const day = type === "standby" ? standbyRows.find((row) => row.id === id) : undefined;
-      if (day?.segments && day.segments.length > 1) {
-        const ids = pendingIdsOf(day);
-        if (ids.length > 0) bulkRejectMutation.mutate({ type, ids, reason: rejectReason });
-      } else {
-        rejectMutation.mutate({ type, id, reason: rejectReason });
-      }
+    // The dialog and the typed reason stay until the server accepts the decision.
+    const onSuccess = () => {
+      closeRejectDialog(false);
+      if (id === 0) clearSelection(type);
+    };
+    const day = type === "standby" ? standbyRows.find((row) => row.id === id) : undefined;
+    if (id !== 0 && !(day?.segments && day.segments.length > 1)) {
+      rejectMutation.mutate({ type, id, reason: rejectReason }, { onSuccess });
+      return;
     }
-    setRejectReason("");
-    setRejectOpen(false);
-    setRejectingRecord(null);
-  };
-
-  const closeRejectDialog = (open: boolean) => {
-    setRejectOpen(open);
-    if (!open) setRejectingRecord(null);
+    const rows = type === "standby" ? standbyRows : queries[type].data;
+    const ids = day ? pendingIdsOf(day) : getSelectedIds(type, rows ?? []);
+    if (ids.length > 0)
+      bulkRejectMutation.mutate({ type, ids, reason: rejectReason }, { onSuccess });
+    else closeRejectDialog(false);
   };
 
   /**

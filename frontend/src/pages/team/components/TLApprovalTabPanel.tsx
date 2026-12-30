@@ -93,6 +93,7 @@ export const TLApprovalTabPanel: React.FC<TLApprovalTabPanelProps> = ({
           <DataTable
             data={data}
             columns={columns}
+            getRowId={(row) => String(row.id)}
             enableRowSelection
             rowSelection={rowSelection}
             onRowSelectionChange={onRowSelectionChange}
