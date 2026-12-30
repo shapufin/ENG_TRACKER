@@ -144,4 +144,28 @@ describe("HoursLogDataTable", () => {
     fireEvent.click(screen.getByText("2026-11-14"));
     expect(onRowClick).toHaveBeenCalledWith(data[2]);
   });
+
+  it("leaves rejected hours out of day sums and the filtered total unless Rejected is selected", () => {
+    const rows: Row[] = [
+      { id: 1, date: "2026-11-15", user: 1, status: "approved", hours: 2 },
+      { id: 2, date: "2026-11-15", user: 1, status: "rejected", hours: 3 },
+    ];
+    const table = (status: "rejected" | null, shown: Row[]) => (
+      <HoursLogDataTable
+        columns={columns}
+        data={shown}
+        rowSelection={{}}
+        onRowSelectionChange={vi.fn()}
+        storageKey="test-hours-rejected"
+        workspaceToolbar={{ ...baseToolbar, status }}
+      />
+    );
+    const { rerender } = render(table(null, rows));
+    expect(screen.getByText("2h total")).toBeInTheDocument();
+    expect(screen.getByText(/Filtered total/).parentElement).toHaveTextContent(/2h$/);
+
+    rerender(table("rejected", [rows[1], { ...rows[1], id: 3 }]));
+    expect(screen.getByText("6h total")).toBeInTheDocument();
+    expect(screen.getByText(/Filtered total/).parentElement).toHaveTextContent(/6h$/);
+  });
 });

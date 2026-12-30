@@ -69,6 +69,7 @@ const TeamLeaderDashboard: React.FC<TeamLeaderDashboardProps> = ({
     userId,
     shouldQueryTeamData,
     comparisonGranularity,
+    highlightFilter,
   });
   const { pendingCounts, queueSegments, highlightTypeCounts, filteredSortedHighlights } =
     useTeamLeaderDashboardUI(dashboardData, { highlightFilter, highlightSort });

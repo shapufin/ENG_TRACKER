@@ -244,12 +244,49 @@ describe("offlineQueue", () => {
       const mockFetch = vi.fn().mockResolvedValue(new Response("Bad request", { status: 400 }));
 
       const result = await flushQueue(mockFetch);
-      expect(result.flushed).toBe(1);
+      expect(result.flushed).toBe(0);
+      expect(result.rejected).toHaveLength(1);
       expect(getQueue()).toHaveLength(0);
+    });
+
+    it("keeps an item the server was only too busy to take", async () => {
+      enqueue({
+        url: "/api/test/",
+        method: "POST",
+        body: {},
+        headers: {},
+        description: "Test",
+      });
+
+      const result = await flushQueue(async () => new Response("Slow down", { status: 429 }));
+      expect(result.failed).not.toBeNull();
+      expect(getQueue()).toHaveLength(1);
     });
   });
 
   describe("requestWithOfflineQueue", () => {
+    it("queues a lost-reply submission under the key the first attempt already sent", async () => {
+      Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+      let sent: string | undefined;
+      const request = vi.fn(async (key: string) => {
+        sent = key;
+        throw Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" });
+      });
+
+      await expect(
+        requestWithOfflineQueue(request, {
+          url: "/overtime/logs/",
+          method: "POST",
+          body: { hours: 2 },
+          headers: {},
+          description: "Overtime submission",
+        })
+      ).rejects.toThrow(OfflineQueuedError);
+
+      expect(sent).toBeTruthy();
+      expect(getQueue()[0].idempotencyKey).toBe(sent);
+    });
+
     it("returns the request result when online", async () => {
       const result = await requestWithOfflineQueue(async () => "created", {
         url: "/overtime/logs/",

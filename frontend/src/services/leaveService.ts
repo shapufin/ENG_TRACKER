@@ -46,6 +46,7 @@ export const leaveService = {
   },
 
   async getRequests(params?: {
+    user?: number;
     workspace_ids?: string;
     calendar?: boolean;
     status?: string;
@@ -91,8 +92,10 @@ export const leaveService = {
     half_day_period?: "morning" | "afternoon" | null;
   }): Promise<LeaveRequest> {
     return requestWithOfflineQueue(
-      async () => {
-        const { data } = await api.post<LeaveRequest>("/leave-management/requests/", payload);
+      async (key) => {
+        const { data } = await api.post<LeaveRequest>("/leave-management/requests/", payload, {
+          headers: { "Idempotency-Key": key },
+        });
         return data;
       },
       {

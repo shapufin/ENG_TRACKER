@@ -71,15 +71,9 @@ export const useTeamLeaderDashboardUI = (
     }));
   }, [dashboardData.queueHighlights]);
 
-  const highlightTypeCounts = useMemo(() => {
-    const pending = uiQueueHighlights.filter((item) => item.status === "pending");
-    return {
-      all: pending.length,
-      overtime: pending.filter((item) => item.type === "overtime").length,
-      standby: pending.filter((item) => item.type === "standby").length,
-      leave: pending.filter((item) => item.type === "leave").length,
-    };
-  }, [uiQueueHighlights]);
+  // From the team stats: the highlights list is cut to a few rows, so it cannot be counted.
+  const { total: all, ...pendingByType } = pendingCounts;
+  const highlightTypeCounts = { all, ...pendingByType };
 
   const filteredSortedHighlights = useMemo(() => {
     const filtered =

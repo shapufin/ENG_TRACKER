@@ -49,6 +49,7 @@ const renderTable = (
     const columns = useLeaveColumns(
       props.canApprove,
       props.onEdit,
+      () => true,
       props.onDelete,
       props.canDelete,
       props.onApprove,

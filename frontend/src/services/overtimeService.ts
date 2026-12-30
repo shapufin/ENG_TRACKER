@@ -206,8 +206,10 @@ export const overtimeService = {
     reference_code?: string;
   }): Promise<OvertimeLog> {
     return requestWithOfflineQueue(
-      async () => {
-        const { data } = await api.post<OvertimeLog>("/overtime/logs/", payload);
+      async (key) => {
+        const { data } = await api.post<OvertimeLog>("/overtime/logs/", payload, {
+          headers: { "Idempotency-Key": key },
+        });
         return data;
       },
       {

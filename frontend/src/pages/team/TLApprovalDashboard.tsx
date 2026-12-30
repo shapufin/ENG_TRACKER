@@ -68,6 +68,7 @@ export const TLApprovalDashboard: React.FC = () => {
   const currentMonthKey = currentBusinessMonthKey();
   const selectedMonthKey = dateFrom ? dateFrom.slice(0, 7) : "";
   const isPastMonth = selectedMonthKey < currentMonthKey;
+  const isFutureMonth = selectedMonthKey > currentMonthKey;
   const isFinalized = periodStatus?.status === "finalized";
 
   if (!canManageTeam) {
@@ -101,7 +102,12 @@ export const TLApprovalDashboard: React.FC = () => {
           <Button
             variant="outline"
             size="control"
-            disabled={periodStatusLoading || isFinalized}
+            disabled={periodStatusLoading || isFinalized || isFutureMonth}
+            title={
+              isFutureMonth
+                ? `${selectedMonthLabel} has not started, so it cannot be finalized yet.`
+                : undefined
+            }
             onClick={() => setFinalizeOpen(true)}
           >
             {isFinalized ? "Period Finalized" : `Finalize ${selectedMonthLabel}`}
@@ -210,16 +216,16 @@ export const TLApprovalDashboard: React.FC = () => {
             <strong>{selectedMonthLabel}</strong> will be processed in the next payroll period.
             Existing work dates will not change.
           </p>
-          {isPastMonth && (
-            <div className="border-warning/40 bg-warning/5 flex items-start gap-2 rounded-md border p-3">
-              <AlertTriangle className="text-warning mt-0.5 h-4 w-4 shrink-0" />
-              <p className="text-warning text-sm">
-                <strong>This is a past month.</strong> Only finalize if you want late-submitted
-                entries with work dates in {selectedMonthLabel} to carry over to the next processing
-                period. This action is irreversible.
-              </p>
-            </div>
-          )}
+          <div className="border-warning/40 bg-warning/5 flex items-start gap-2 rounded-md border p-3">
+            <AlertTriangle className="text-warning mt-0.5 h-4 w-4 shrink-0" />
+            <p className="text-warning text-sm">
+              <strong>
+                {isPastMonth ? "This is a past month." : "This month is still running."}
+              </strong>{" "}
+              Only finalize if you want later entries with work dates in {selectedMonthLabel} to
+              carry over to the next processing period. This action is irreversible.
+            </p>
+          </div>
         </div>
       </ConfirmDialog>
 

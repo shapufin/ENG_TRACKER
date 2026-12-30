@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useClosedYearLeave } from "@/hooks/useClosedYearLeave";
+import { isOwnTakenLeave } from "@/lib/leaveRules";
 import { useLeaveQueries } from "@/hooks/useLeaveQueries";
 import { useAuth } from "@/context/AuthContext";
 import { Plus, X } from "lucide-react";
@@ -36,7 +38,12 @@ export const LeavePage: React.FC = () => {
   const { user } = useAuth();
   const { isAdmin, isHR, isTeamLeader } = usePermissions();
   const canApprove = isAdmin || isHR || isTeamLeader;
-  const canDelete = (request: LeaveRequest) => isAdmin || request.user === user?.id;
+  const closedYearError = useClosedYearLeave();
+  // The server refuses every edit in a closed year. "vacation" has no role exception there.
+  const canEdit = (request: LeaveRequest) =>
+    !isOwnTakenLeave(user, request) && !closedYearError("vacation", request.start_date);
+  const canDelete = (request: LeaveRequest) =>
+    !isOwnTakenLeave(user, request) && (isAdmin || request.user === user?.id);
   const userId = user?.id ?? "anonymous";
 
   const {
@@ -99,6 +106,11 @@ export const LeavePage: React.FC = () => {
         data: formData as unknown as Record<string, unknown>,
       });
     } else {
+      const closed = closedYearError(formData.request_type, formData.start_date);
+      if (closed) {
+        setFormErrors({ start_date: closed });
+        return;
+      }
       createMutation.mutate(formData);
     }
   };
@@ -120,6 +132,7 @@ export const LeavePage: React.FC = () => {
   const columns = useLeaveColumns(
     canApprove,
     openEdit,
+    canEdit,
     (id) => deleteMutation.mutate(id),
     canDelete,
     (id) => approveMutation.mutate(id),

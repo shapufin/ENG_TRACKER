@@ -18,7 +18,7 @@ interface EventActionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   event: CalendarEvent | null;
-  currentUser: { id: number } | null;
+  currentUser: { id: number; is_staff?: boolean; is_superuser?: boolean } | null;
   canViewTeamData: boolean;
 }
 

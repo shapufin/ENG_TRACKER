@@ -99,8 +99,10 @@ export const standbyService = {
     evidence?: string;
   }): Promise<StandbyLog> {
     return requestWithOfflineQueue(
-      async () => {
-        const { data } = await api.post<StandbyLog>("/standby/logs/", payload);
+      async (key) => {
+        const { data } = await api.post<StandbyLog>("/standby/logs/", payload, {
+          headers: { "Idempotency-Key": key },
+        });
         return data;
       },
       {

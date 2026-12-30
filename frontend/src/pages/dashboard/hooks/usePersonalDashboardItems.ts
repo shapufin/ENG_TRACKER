@@ -1,13 +1,13 @@
 import { useMemo } from "react";
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import type { OvertimeLog, StandbyLog, LeaveRequest } from "@/types";
-
-const PERSONAL_LEAVE_TARGET = 20;
 
 interface DashboardData {
   overtimeData?: { results?: OvertimeLog[] };
   standbyData?: { results?: StandbyLog[] };
   leaveData?: { results?: LeaveRequest[] };
-  approvedLeaveDays: number;
+  leaveUsedDays: number;
+  leaveAvailableDays: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   recentActivity: any[];
 }
@@ -16,20 +16,22 @@ export const usePersonalDashboardItems = ({
   overtimeData,
   standbyData,
   leaveData,
-  approvedLeaveDays,
+  leaveUsedDays,
+  leaveAvailableDays,
   recentActivity,
 }: DashboardData) => {
-  const leaveGoalProgress = (approvedLeaveDays / PERSONAL_LEAVE_TARGET) * 100;
+  const allowance = leaveUsedDays + leaveAvailableDays;
+  const leaveGoalProgress = allowance > 0 ? (leaveUsedDays / allowance) * 100 : 0;
 
   const personalTimelineItems = useMemo(() => recentActivity.slice(0, 5), [recentActivity]);
 
-  const upcomingLeaves = useMemo(
-    () =>
-      (leaveData?.results ?? [])
-        .filter((r: LeaveRequest) => r.status === "approved" || r.status === "pending")
-        .slice(0, 3),
-    [leaveData]
-  );
+  const upcomingLeaves = useMemo(() => {
+    const today = currentBusinessDateISO();
+    return (leaveData?.results ?? [])
+      .filter((r) => (r.status === "approved" || r.status === "pending") && r.end_date >= today)
+      .sort((a, b) => a.start_date.localeCompare(b.start_date))
+      .slice(0, 3);
+  }, [leaveData]);
 
   const personalPendingItems = useMemo(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

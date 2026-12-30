@@ -4,6 +4,7 @@ import { dashboardService } from "@/services/dashboardService";
 import { overtimeService } from "@/services/overtimeService";
 import { standbyService } from "@/services/standbyService";
 import { leaveService } from "@/services/leaveService";
+import { withoutRejected } from "@/lib/dashboardCalculations";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { deriveVacationBalanceFromSummary } from "@/lib/vacation-balance";
 import { useDashboardCalculations } from "./useDashboardCalculations";
@@ -120,7 +121,9 @@ export const useDashboardData = ({
 
   const { data: leaveData, isLoading: leaveLoading } = useQuery({
     queryKey: ["leaves", userId ?? "anonymous", "dashboard", selectedDashboard],
-    queryFn: () => leaveService.getRequests({ page_size: dashboardPageSize }),
+    // All of the viewer's requests, not the recent page: the server sorts by newest start
+    // and has no "upcoming" filter, so a short page can leave out the nearest leave.
+    queryFn: () => leaveService.getRequests({ user: userId, page_size: 1000 }),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: false,
@@ -269,8 +272,8 @@ export const useDashboardData = ({
     vacationBalanceDays: liveVacationDays ?? calculations.approvedLeaveDays,
     leaveUsedDays: leaveBalanceSummary?.vacation?.total_used ?? 0,
     leaveAvailableDays: liveVacationDays ?? 0,
-    weekOvertimeLogs: weeklyOvertimeData?.results ?? [],
-    weekStandbyLogs: weeklyStandbyData?.results ?? [],
+    weekOvertimeLogs: withoutRejected(weeklyOvertimeData?.results),
+    weekStandbyLogs: withoutRejected(weeklyStandbyData?.results),
     /** ISO end date of the selected rolling window; the chart buckets from it. */
     weekReferenceDate: weekEnd,
   };

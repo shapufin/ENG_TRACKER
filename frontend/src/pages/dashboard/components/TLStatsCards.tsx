@@ -134,12 +134,12 @@ export const TLStatsCards: React.FC<TLStatsCardsProps> = ({
           approvedCount + pendingTotal > 0 ? (
             <>
               <span className={`font-semibold ${toneTextClass.success}`}>
-                {Math.round(approvedPercent)}% of all requests
+                {pendingTotal} still pending
               </span>
-              <span className="text-muted-foreground max-sm:hidden">Recently approved</span>
+              <span className="text-muted-foreground max-sm:hidden">Approved this month</span>
             </>
           ) : (
-            <span className="text-muted-foreground">Recently approved</span>
+            <span className="text-muted-foreground">Approved this month</span>
           )
         }
       />

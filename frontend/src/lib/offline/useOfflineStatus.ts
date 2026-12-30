@@ -19,6 +19,8 @@ import {
   flushQueue,
   migrateLegacyQueue,
 } from "./offlineQueue";
+import { toast } from "sonner";
+import { extractApiErrorMessage } from "@/lib/apiFormError";
 import { hasStaleOfflineData } from "./offlineApiCache";
 import { API_BASE_URL } from "@/lib/constants";
 import { getFreshAccessToken } from "@/lib/api";
@@ -36,6 +38,21 @@ export async function fetchQueuedMutation(url: string, options: RequestInit): Pr
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+}
+
+/** Replays the queue; an entry the server refused is gone from it, so say which one and why. */
+async function flushAndReport(): Promise<void> {
+  const { rejected } = await flushQueue(fetchQueuedMutation);
+  for (const { item, data } of rejected) {
+    const body = item.body as { date?: string; start_date?: string } | null;
+    const day = body?.date ?? body?.start_date;
+    const reason = extractApiErrorMessage({ response: { data } }, "The server refused it.");
+    toast.error(`${item.description}${day ? ` for ${day}` : ""} was not saved`, {
+      description: `${reason} Please enter it again.`,
+      duration: Infinity,
+      closeButton: true,
+    });
+  }
 }
 
 export interface OfflineStatus {
@@ -67,7 +84,7 @@ export function useOfflineStatus(): OfflineStatus {
       if (isConnected) {
         // Auto-flush when coming back online
         setIsFlushing(true);
-        flushQueue(fetchQueuedMutation).finally(() => {
+        flushAndReport().finally(() => {
           setIsFlushing(false);
           updateCount();
         });
@@ -86,7 +103,7 @@ export function useOfflineStatus(): OfflineStatus {
   const flush = useCallback(async () => {
     setIsFlushing(true);
     try {
-      await flushQueue(fetchQueuedMutation);
+      await flushAndReport();
     } finally {
       setIsFlushing(false);
       updateCount();

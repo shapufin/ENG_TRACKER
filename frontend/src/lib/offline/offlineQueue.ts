@@ -24,6 +24,12 @@ export interface QueuedMutation {
   idempotencyKey?: string;
 }
 
+export interface RejectedMutation {
+  item: QueuedMutation;
+  /** The error body the server answered with, if it was JSON. */
+  data: unknown;
+}
+
 function getUserScope(): string {
   try {
     const stored = localStorage.getItem("user");
@@ -93,6 +99,12 @@ export function getQueueCount(userId = getUserScope()): number {
   return getQueue(userId).length;
 }
 
+function newIdempotencyKey(): string {
+  return typeof crypto?.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+}
+
 /**
  * Add a mutation to the offline queue.
  * Returns the queued item, or null if the queue is full.
@@ -107,10 +119,7 @@ export function enqueue(mutation: Omit<QueuedMutation, "id" | "timestamp">): Que
     ...mutation,
     userId,
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-    idempotencyKey:
-      typeof crypto?.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2, 14)}`,
+    idempotencyKey: mutation.idempotencyKey ?? newIdempotencyKey(),
     timestamp: Date.now(),
   };
 
@@ -162,18 +171,24 @@ function queueMutationOrThrow(mutation: Omit<QueuedMutation, "id" | "timestamp">
   throw new OfflineQueuedError(mutation.description);
 }
 
+/**
+ * `request` must send the key it is given as `Idempotency-Key`: if the server saves the
+ * entry but the reply is lost, the replay under the same key returns the saved entry.
+ */
 export async function requestWithOfflineQueue<T>(
-  request: () => Promise<T>,
-  mutation: Omit<QueuedMutation, "id" | "timestamp">
+  request: (idempotencyKey: string) => Promise<T>,
+  mutation: Omit<QueuedMutation, "id" | "timestamp" | "idempotencyKey">
 ): Promise<T> {
+  const idempotencyKey = newIdempotencyKey();
+  const queued = { ...mutation, idempotencyKey };
   // Browser offline state is authoritative. Avoid waiting on an Axios
   // request that may hang while the network stack transitions offline.
   if (typeof navigator !== "undefined" && !navigator.onLine) {
-    queueMutationOrThrow(mutation);
+    queueMutationOrThrow(queued);
   }
 
   try {
-    return await request();
+    return await request(idempotencyKey);
   } catch (error) {
     // Any failed request without an HTTP response is a transport failure;
     // queue it even when a browser/adapter uses a nonstandard error shape.
@@ -181,7 +196,7 @@ export async function requestWithOfflineQueue<T>(
       isNetworkFailure(error) ||
       (typeof error === "object" && error !== null && !(error as { response?: unknown }).response)
     ) {
-      queueMutationOrThrow(mutation);
+      queueMutationOrThrow(queued);
     }
     throw error;
   }
@@ -197,26 +212,28 @@ export function isOnline(): boolean {
 /**
  * Flush the queue: replay each mutation in order.
  * Stops on first failure (so remaining items stay queued for next attempt).
- * Returns the number of successfully flushed items.
+ * An entry the server refuses (400) would never pass, so it leaves the queue and is
+ * returned in `rejected`: the caller must tell the user.
  */
 export async function flushQueue(
   fetchFn: (url: string, options: RequestInit) => Promise<Response>
-): Promise<{ flushed: number; failed: QueuedMutation | null }> {
+): Promise<{ flushed: number; failed: QueuedMutation | null; rejected: RejectedMutation[] }> {
   const userId = getUserScope();
   const lockKey = `${QUEUE_KEY_PREFIX}${userId}:flush-lock`;
   const existingLock = Number(localStorage.getItem(lockKey) || 0);
   if (existingLock && Date.now() - existingLock < FLUSH_LOCK_TTL) {
-    return { flushed: 0, failed: null };
+    return { flushed: 0, failed: null, rejected: [] };
   }
   localStorage.setItem(lockKey, String(Date.now()));
 
   const queue = getQueue(userId);
   if (queue.length === 0) {
     localStorage.removeItem(lockKey);
-    return { flushed: 0, failed: null };
+    return { flushed: 0, failed: null, rejected: [] };
   }
 
   let flushed = 0;
+  const rejected: RejectedMutation[] = [];
   try {
     for (const item of queue) {
       try {
@@ -231,20 +248,21 @@ export async function flushQueue(
         });
 
         if (!response.ok && (response.status === 401 || response.status === 403)) {
-          return { flushed, failed: item };
+          return { flushed, failed: item, rejected };
         }
-        if (!response.ok && response.status >= 500) {
-          return { flushed, failed: item };
+        if (!response.ok && (response.status >= 500 || response.status === 429)) {
+          return { flushed, failed: item, rejected };
         }
 
         dequeue(item.id, item.userId);
-        flushed++;
+        if (response.ok) flushed++;
+        else rejected.push({ item, data: await response.json().catch(() => null) });
       } catch {
-        return { flushed, failed: item };
+        return { flushed, failed: item, rejected };
       }
     }
 
-    return { flushed, failed: null };
+    return { flushed, failed: null, rejected };
   } finally {
     localStorage.removeItem(lockKey);
   }

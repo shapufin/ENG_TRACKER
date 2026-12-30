@@ -29,7 +29,7 @@ describe("OvertimeSummaryCards", () => {
 
     for (const label of [
       "TOTAL HOURS",
-      "TOTAL ENTRIES",
+      "ENTRIES INCL. REJECTED",
       "APPROVED HOURS",
       "PENDING HOURS",
       "REJECTED HOURS",
@@ -105,21 +105,24 @@ describe("OvertimeSummaryCards", () => {
       <OvertimeSummaryCards
         isTeamLeader
         summary={{
-          total_hours: 40,
-          total_entries: 8,
+          total_hours: 40, // approved + pending: the server leaves rejected hours out
+          total_entries: 9,
           approved_hours: 30,
-          pending_hours: 8,
-          rejected_hours: 2,
+          pending_hours: 10,
+          rejected_hours: 60,
         }}
       />
     );
 
+    expect(
+      screen.getByText("(40h total · 30h approved · 60h rejected, not counted)")
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /account monthly summary/i }));
     const fills = container.querySelectorAll('[data-testid="stat-card-progress-fill"]');
     expect(fills).toHaveLength(5);
     expect((fills[2] as HTMLElement).style.width).toBe("75%"); // approved_hours / total_hours
-    expect((fills[3] as HTMLElement).style.width).toBe("20%"); // pending_hours / total_hours
-    expect((fills[4] as HTMLElement).style.width).toBe("5%"); // rejected_hours / total_hours
+    expect((fills[3] as HTMLElement).style.width).toBe("25%"); // pending_hours / total_hours
+    expect((fills[4] as HTMLElement).style.width).toBe("60%"); // rejected_hours / (total_hours + rejected_hours)
   });
 
   it("shows a +N carried badge on total hours only when hours were carried in", () => {

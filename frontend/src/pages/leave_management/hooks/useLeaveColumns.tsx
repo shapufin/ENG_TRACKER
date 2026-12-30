@@ -7,6 +7,7 @@ import { EmployeeLeaveRowActions } from "../components/EmployeeLeaveRowActions";
 export const useLeaveColumns = (
   canApprove: boolean,
   onEdit: (req: LeaveRequest) => void,
+  canEdit: (req: LeaveRequest) => boolean,
   onDelete: (id: number) => void,
   canDelete: (req: LeaveRequest) => boolean,
   onApprove: (id: number) => void,
@@ -26,6 +27,7 @@ export const useLeaveColumns = (
             request={info.row.original}
             canApprove={canApprove}
             onEdit={onEdit}
+            canEdit={canEdit}
             onDelete={onDelete}
             canDelete={canDelete}
             onApprove={onApprove}
@@ -34,5 +36,5 @@ export const useLeaveColumns = (
         ),
       },
     ],
-    [canApprove, onEdit, onDelete, canDelete, onApprove, onReject]
+    [canApprove, onEdit, canEdit, onDelete, canDelete, onApprove, onReject]
   );

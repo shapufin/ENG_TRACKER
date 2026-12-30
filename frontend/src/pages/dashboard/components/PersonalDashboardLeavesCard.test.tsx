@@ -38,4 +38,17 @@ describe("PersonalDashboardLeavesCard", () => {
     renderCard();
     expect(screen.getByText("3d")).toBeInTheDocument();
   });
+
+  it("names the real leave type and says when it is still pending", () => {
+    renderCard({
+      upcomingLeaves: [
+        { ...leaves[0], request_type: "sick" },
+        { ...leaves[0], id: 2, request_type: "vacation", status: "pending" },
+      ],
+    });
+    expect(screen.getByText("Sick Leave")).toBeInTheDocument();
+    expect(screen.getByText("Vacation")).toBeInTheDocument();
+    expect(screen.getByText("Approved")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
+  });
 });

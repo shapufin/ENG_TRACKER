@@ -47,11 +47,15 @@ export const buildRecentActivity = (
   return items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 };
 
+/** Rejected hours are never worked time, so no total counts them (the server's rule too). */
+export const withoutRejected = <T extends { status?: string }>(rows: T[] = []) =>
+  rows.filter((row) => row.status !== "rejected");
+
 export const sumOvertimeHours = (results: OvertimeLog[] = []) =>
-  results.reduce((acc, r) => acc + (Number(r.hours) || 0), 0);
+  withoutRejected(results).reduce((acc, r) => acc + (Number(r.hours) || 0), 0);
 
 export const sumStandbyHours = (results: StandbyLog[] = []) =>
-  results.reduce((acc, r) => acc + (Number(r.hours) || 0), 0);
+  withoutRejected(results).reduce((acc, r) => acc + (Number(r.hours) || 0), 0);
 
 export const sumApprovedLeaveDays = (results: LeaveRequest[] = []) =>
   results

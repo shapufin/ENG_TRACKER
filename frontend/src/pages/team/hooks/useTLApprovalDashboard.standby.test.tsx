@@ -8,6 +8,7 @@ const bulkApprove = vi.fn();
 const bulkReject = vi.fn();
 const approve = vi.fn();
 const reject = vi.fn();
+let rejectPending = false;
 
 const log = (id: number, date: string, status = "pending", user = 1) =>
   ({
@@ -36,7 +37,7 @@ vi.mock("@/hooks/usePendingMonths", () => ({
 vi.mock("@/hooks/useApprovalMutations", () => ({
   useApprovalMutations: () => ({
     approveMutation: { mutate: approve },
-    rejectMutation: { mutate: reject },
+    rejectMutation: { mutate: reject, isPending: rejectPending },
   }),
 }));
 vi.mock("./useTLBulkMutations", () => ({
@@ -60,7 +61,10 @@ const setup = () => {
 };
 
 describe("approvals queue, bundled standby days", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rejectPending = false;
+  });
 
   it("shows one row per person-day but keeps counting records", () => {
     const { result } = setup();
@@ -70,7 +74,7 @@ describe("approvals queue, bundled standby days", () => {
 
   it("a selected bundled row stands for every pending shift of the day", () => {
     const { result } = setup();
-    act(() => result.current.handleRowSelectionChange("standby")({ "0": true }));
+    act(() => result.current.handleRowSelectionChange("standby")({ "2": true }));
     expect(result.current.getSelectedIds("standby", result.current.tabData.standby)).toEqual([
       2, 3,
     ]);
@@ -95,7 +99,27 @@ describe("approvals queue, bundled standby days", () => {
     act(() => result.current.handleReject(2, "standby"));
     act(() => result.current.setRejectReason("no"));
     act(() => result.current.confirmReject());
-    expect(bulkReject).toHaveBeenCalledWith({ type: "standby", ids: [2, 3], reason: "no" });
+    expect(bulkReject.mock.lastCall?.[0]).toEqual({ type: "standby", ids: [2, 3], reason: "no" });
     expect(reject).not.toHaveBeenCalled();
+  });
+
+  it("keeps the reject dialog and its reason when closed while the reject is pending", () => {
+    const { result, rerender } = setup();
+    act(() => result.current.handleReject(4, "standby"));
+    act(() => result.current.setRejectReason("no"));
+    rejectPending = true;
+    rerender();
+    act(() => result.current.closeRejectDialog(false));
+    expect(result.current.rejectOpen).toBe(true);
+    expect(result.current.rejectReason).toBe("no");
+  });
+
+  it("clears only the rows it sent when a bulk approve finishes", () => {
+    const { result } = setup();
+    act(() => result.current.handleRowSelectionChange("standby")({ "2": true }));
+    act(() => result.current.handleBulkApprove("standby", result.current.tabData.standby));
+    act(() => result.current.handleRowSelectionChange("standby")({ "2": true, "4": true }));
+    act(() => bulkApprove.mock.lastCall?.[1].onSuccess());
+    expect(result.current.rowSelection.standby).toEqual({ "4": true });
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { useDashboardData } from "./useDashboardData";
+import { usePersonalDashboardItems } from "@/pages/dashboard/hooks/usePersonalDashboardItems";
 import { overtimeService } from "@/services/overtimeService";
 import { standbyService } from "@/services/standbyService";
 import { leaveService } from "@/services/leaveService";
@@ -233,10 +234,15 @@ describe("useDashboardData", () => {
                 count: 6,
                 next: null,
                 previous: null,
-                results: Array.from({ length: 6 }, (_, i) => ({
-                  date: "2026-09-14",
-                  hours: i + 1,
-                })),
+                results: [
+                  ...Array.from({ length: 6 }, (_, i) => ({
+                    date: "2026-09-14",
+                    hours: i + 1,
+                    status: i % 2 ? "pending" : "approved",
+                  })),
+                  // Never worked time, so it is not in the week's hours.
+                  { date: "2026-09-14", hours: 8, status: "rejected" },
+                ],
               }
             : { count: 6, next: null, previous: null, results: [{ date: "2026-09-14", hours: 1 }] }
         ) as never
@@ -556,5 +562,69 @@ describe("useDashboardData", () => {
     expect(vi.mocked(standbyService.getLogs).mock.calls[0][0]).toMatchObject({
       ignore_date_filter: "true",
     });
+  });
+
+  it("shows the nearest upcoming leave even when many later or refused requests sort first", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-16T09:00:00Z"));
+    // Like the server: newest start first, cut to the requested page size.
+    const later = [1, 2, 3, 4, 5].map((n) => ({
+      id: n,
+      start_date: `2027-03-0${n}`,
+      end_date: `2027-03-0${n}`,
+      status: n === 5 ? "rejected" : "approved",
+    }));
+    const rows = [
+      ...later,
+      { id: 9, start_date: "2026-12-21", end_date: "2026-12-22", status: "approved" },
+    ];
+    vi.mocked(leaveService.getRequests).mockImplementation((async (p?: { page_size?: number }) => ({
+      count: rows.length,
+      next: null,
+      previous: null,
+      results: [...rows]
+        .sort((a, b) => b.start_date.localeCompare(a.start_date))
+        .slice(0, p?.page_size ?? 50),
+    })) as never);
+
+    const { result } = renderHook(
+      () => {
+        const data = useDashboardData({
+          userId: 7,
+          isAdmin: false,
+          isHR: false,
+          selectedDashboard: "employee",
+        });
+        return usePersonalDashboardItems({ ...data, recentActivity: data.recentActivity });
+      },
+      { wrapper: createWrapper(new QueryClient()) }
+    );
+
+    await waitFor(() => expect(result.current.upcomingLeaves[0]?.id).toBe(9));
+    vi.useRealTimers();
+  });
+
+  it("asks only for the viewer's own leave, whatever wider rows their role may read", async () => {
+    vi.mocked(leaveService.getRequests).mockClear();
+    vi.mocked(leaveService.getRequests).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    } as never);
+
+    renderHook(
+      () =>
+        useDashboardData({
+          userId: 7,
+          isAdmin: true,
+          isHR: true,
+          selectedDashboard: "employee",
+        }),
+      { wrapper: createWrapper(new QueryClient()) }
+    );
+
+    await waitFor(() => expect(leaveService.getRequests).toHaveBeenCalled());
+    expect(leaveService.getRequests).toHaveBeenCalledWith(expect.objectContaining({ user: 7 }));
   });
 });

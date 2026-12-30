@@ -174,7 +174,7 @@ describe("QueueHighlightsSection", () => {
       "Employee",
       "Type",
       "Duration",
-      "Requested",
+      "Work / leave date",
       "Details",
       "Status",
       "Actions",
