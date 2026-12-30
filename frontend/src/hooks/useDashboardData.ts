@@ -121,7 +121,9 @@ export const useDashboardData = ({
 
   const { data: leaveData, isLoading: leaveLoading } = useQuery({
     queryKey: ["leaves", userId ?? "anonymous", "dashboard", selectedDashboard],
-    queryFn: () => leaveService.getRequests({ page_size: dashboardPageSize }),
+    // All of the viewer's requests, not the recent page: the server sorts by newest start
+    // and has no "upcoming" filter, so a short page can leave out the nearest leave.
+    queryFn: () => leaveService.getRequests({ page_size: 1000 }),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: false,

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { useDashboardData } from "./useDashboardData";
+import { usePersonalDashboardItems } from "@/pages/dashboard/hooks/usePersonalDashboardItems";
 import { overtimeService } from "@/services/overtimeService";
 import { standbyService } from "@/services/standbyService";
 import { leaveService } from "@/services/leaveService";
@@ -562,4 +563,42 @@ describe("useDashboardData", () => {
       ignore_date_filter: "true",
     });
   });
+
+  it("shows the nearest upcoming leave even when many later or refused requests sort first", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-16T09:00:00Z"));
+    // Like the server: newest start first, cut to the requested page size.
+    const later = [1, 2, 3, 4, 5].map((n) => ({
+      id: n,
+      start_date: `2027-03-0${n}`,
+      end_date: `2027-03-0${n}`,
+      status: n === 5 ? "rejected" : "approved",
+    }));
+    const rows = [...later, { id: 9, start_date: "2026-12-21", end_date: "2026-12-22", status: "approved" }];
+    vi.mocked(leaveService.getRequests).mockImplementation((async (p?: { page_size?: number }) => ({
+      count: rows.length,
+      next: null,
+      previous: null,
+      results: [...rows]
+        .sort((a, b) => b.start_date.localeCompare(a.start_date))
+        .slice(0, p?.page_size ?? 50),
+    })) as never);
+
+    const { result } = renderHook(
+      () => {
+        const data = useDashboardData({
+          userId: 7,
+          isAdmin: false,
+          isHR: false,
+          selectedDashboard: "employee",
+        });
+        return usePersonalDashboardItems({ ...data, recentActivity: data.recentActivity });
+      },
+      { wrapper: createWrapper(new QueryClient()) }
+    );
+
+    await waitFor(() => expect(result.current.upcomingLeaves[0]?.id).toBe(9));
+    vi.useRealTimers();
+  });
 });
+
