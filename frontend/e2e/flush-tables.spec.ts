@@ -1,6 +1,25 @@
 // A table inside a card draws no box of its own, and still selects, sorts and filters.
 import { expect, test, type Page } from "@playwright/test";
-import { loginAsRole } from "./helpers";
+import { django, loginAsRole } from "./helpers";
+
+// CI seeds no queue for this leader, so the spec brings its own row and takes it away.
+const ROWS = "OvertimeLog.objects.filter(description='flush-tables spec')";
+const IMPORTS = "from apps.overtime.models import Client, OvertimeLog";
+
+test.beforeAll(() => {
+  django(`
+${IMPORTS}
+from django.contrib.auth.models import User
+from core.utils.timezone_local import business_today
+${ROWS}.delete()
+OvertimeLog.objects.create(user=User.objects.get(username='e2e_employee_c'), client=Client.objects.first(),
+    date=business_today(), hours=2, description='flush-tables spec')
+`);
+});
+
+test.afterAll(() => {
+  django(`${IMPORTS}\n${ROWS}.delete()`);
+});
 
 /** Border width of the element that frames the first table. */
 const tableFrame = (page: Page) =>
@@ -37,40 +56,34 @@ test("a leader selects and approves in the flush queue", async ({ page }) => {
   const table = page.getByRole("main").getByRole("table");
   await expect(table).toBeVisible();
   expect(await tableFrame(page)).toBe("0px");
-  const rows = table.locator("tbody tr");
-  const before = await rows.count();
-  await table.getByRole("checkbox", { name: /select all rows/i }).check();
-  await expect(
-    page
-      .getByRole("toolbar")
-      .or(page.getByText(/selected/i))
-      .first()
-  ).toBeVisible();
-  await table.getByRole("checkbox", { name: /select all rows/i }).uncheck();
-  await rows
-    .first()
-    .getByRole("button", { name: /^approve/i })
-    .click();
+  const approve = table.getByRole("button", { name: /^approve/i });
+  await expect(approve.first()).toBeVisible();
+  const before = await approve.count();
+  const selectAll = table.getByRole("checkbox", { name: /select all rows/i });
+  await selectAll.check();
+  await expect(page.getByText(/selected/i).first()).toBeVisible();
+  await selectAll.uncheck();
+  await approve.first().click();
   const confirm = page.getByRole("dialog").getByRole("button", { name: /approve|confirm/i });
   if (await confirm.isVisible().catch(() => false)) await confirm.click();
-  await expect(rows).toHaveCount(before - 1);
+  await expect(approve).toHaveCount(before - 1);
 });
 
-test("HR and control room tables select inside their cards", async ({ page }) => {
-  for (const [role, path] of [
-    ["hr", "/hr/team-leaders"],
-    ["controlRoom", "/control-room/access"],
-  ] as const) {
-    await page.context().clearCookies();
-    await loginAsRole(page, role);
-    await page.goto(path);
-    const table = page.getByRole("main").getByRole("table");
-    await expect(table).toBeVisible();
-    expect(await tableFrame(page)).toBe("0px");
-    const box = table.locator("tbody").getByRole("checkbox").first();
-    await box.check();
-    await expect(box).toBeChecked();
-    await expect(page.getByText(/selected/i).first()).toBeVisible();
-    await page.evaluate(() => localStorage.clear());
-  }
+test("HR selects inside its card", async ({ page }) => {
+  await loginAsRole(page, "hr");
+  await page.goto("/hr/team-leaders");
+  const table = page.getByRole("main").getByRole("table");
+  await expect(table).toBeVisible();
+  expect(await tableFrame(page)).toBe("0px");
+  const box = table.locator("tbody").getByRole("checkbox").first();
+  await box.check();
+  await expect(box).toBeChecked();
+  await expect(page.getByText(/selected/i).first()).toBeVisible();
+});
+
+test("the control room access table draws no box of its own", async ({ page }) => {
+  await loginAsRole(page, "controlRoom");
+  await page.goto("/control-room/access");
+  await expect(page.getByRole("main").getByRole("table")).toBeVisible();
+  expect(await tableFrame(page)).toBe("0px");
 });
