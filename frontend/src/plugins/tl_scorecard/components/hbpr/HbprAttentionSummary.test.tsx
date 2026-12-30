@@ -42,6 +42,12 @@ describe("HbprAttentionSummary", () => {
     expect(screen.queryByText("Overdue")).not.toBeInTheDocument();
   });
 
+  it("lets a cell shrink below its preferred width on a very narrow screen", () => {
+    renderSummary();
+    const cell = screen.getAllByRole("listitem")[0];
+    expect(cell).toHaveClass("min-w-0", "basis-56", "flex-1");
+  });
+
   it("shows the all-clear callout when every count is zero", () => {
     renderSummary({
       cadence_overdue: 0,

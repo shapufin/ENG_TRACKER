@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/avatar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -355,9 +356,10 @@ export function PmLineManagerDetailPage() {
             )}
 
             {latestSharedNote && (
-              <section
+              <Card
+                role="region"
                 aria-label="Latest shared note"
-                className="border-border bg-card shadow-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
               >
                 <div className="flex min-w-0 items-start gap-2.5">
                   <FileText
@@ -393,7 +395,7 @@ export function PmLineManagerDetailPage() {
                     : "See all records in PM Scorecard"}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
-              </section>
+              </Card>
             )}
 
             {team.isLoading ? (
@@ -439,10 +441,7 @@ export function PmLineManagerDetailPage() {
                   {team.isError ? (
                     teamError
                   ) : (
-                    <section
-                      aria-label="Team members"
-                      className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
-                    >
+                    <Card role="region" aria-label="Team members" className="overflow-hidden">
                       <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <SearchField
@@ -581,7 +580,7 @@ export function PmLineManagerDetailPage() {
                             : "No team members match your filter."}
                         </p>
                       )}
-                    </section>
+                    </Card>
                   )}
                 </TabsContent>
                 <TabsContent value="overtime">
@@ -640,9 +639,10 @@ export function PmLineManagerDetailPage() {
                     title="Pending your decision"
                     roster={team.data?.results}
                   />
-                  <section
+                  <Card
+                    role="region"
                     aria-label="Upcoming approved leave"
-                    className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
+                    className="overflow-hidden"
                   >
                     <CardHeaderBand
                       title="Upcoming approved leave"
@@ -660,11 +660,8 @@ export function PmLineManagerDetailPage() {
                       managerName={manager.name}
                       today={today}
                     />
-                  </section>
-                  <section
-                    aria-label="Team leave"
-                    className="border-border bg-card space-y-3 rounded-xl border p-4"
-                  >
+                  </Card>
+                  <Card role="region" aria-label="Team leave" className="space-y-3 p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="mr-auto">
                         <h2 aria-live="polite" className="text-foreground text-sm font-semibold">
@@ -1005,7 +1002,7 @@ export function PmLineManagerDetailPage() {
                         No recorded leave matches the current filters.
                       </p>
                     )}
-                  </section>
+                  </Card>
                 </TabsContent>
               </Tabs>
             )}

@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/avatar";
 import React, { useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -452,9 +453,10 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
             ) : null}
           </div>
 
-          <section
+          <Card
+            role="region"
             aria-label="Team Overtime and Standby summary"
-            className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
+            className="overflow-hidden"
           >
             <div className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <SearchField
@@ -671,7 +673,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                 </table>
               </div>
             )}
-          </section>
+          </Card>
 
           <PmOvertimeStandbyDrawer
             managerId={managerId}

@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Clock } from "lucide-react";
 import { pmSlaStateOf, type PmSlaState } from "@/lib/pmLeaveUtils";
@@ -59,10 +60,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
   }, [series]);
 
   return (
-    <section
-      aria-label="Team approvals — last 30 days"
-      className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
-    >
+    <Card role="region" aria-label="Team approvals — last 30 days" className="overflow-hidden">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_240px]">
         <div className="p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -263,6 +261,6 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
           </div>
         </aside>
       </div>
-    </section>
+    </Card>
   );
 };

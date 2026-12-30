@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/avatar";
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -26,7 +27,8 @@ import { PmDecisionTable } from "./PmDecisionTable";
 import { PmSlaPill } from "./PmSlaPill";
 import { usePmPendingOverlaps } from "./usePmPendingOverlaps";
 import { usePmSla } from "./usePmSla";
-import { PmWorkspaceHeader } from "./PmWorkspaceHeader";
+import { PmWorkspaceActions } from "./PmWorkspaceHeader";
+import { PageShell } from "@/components/layout/PageShell";
 
 type ManagerFilter = "all" | "breached" | "near_sla" | "healthy";
 
@@ -75,13 +77,11 @@ export const PmLineManagersPage: React.FC = () => {
   }, [filter, lineManagers, search, slaById, slaLoading]);
 
   return (
-    <div className="space-y-6">
-      <PmWorkspaceHeader
-        activeView="line-managers"
-        title="Line Managers"
-        subtitle="Pending Line Manager leave decisions and paired teams."
-      />
-
+    <PageShell
+      title="Line Managers"
+      subtitle="Pending Line Manager leave decisions and paired teams."
+      actions={<PmWorkspaceActions activeView="line-managers" />}
+    >
       <PmDecisionTable
         requests={pendingRequests}
         totalCount={pendingTotal}
@@ -98,10 +98,7 @@ export const PmLineManagersPage: React.FC = () => {
         showViewAll
       />
 
-      <section
-        aria-label="Paired Line Managers"
-        className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
-      >
+      <Card role="region" aria-label="Paired Line Managers" className="overflow-hidden">
         <CardHeaderBand
           title="Paired Line Managers"
           badge={
@@ -336,7 +333,7 @@ export const PmLineManagersPage: React.FC = () => {
             </div>
           </>
         )}
-      </section>
-    </div>
+      </Card>
+    </PageShell>
   );
 };

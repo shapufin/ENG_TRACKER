@@ -150,6 +150,23 @@ describe("PmLeaveQueuePage", () => {
     } as never);
   });
 
+  it("keeps the filters in the toolbar of the table card", async () => {
+    renderPage();
+    const card = await screen.findByRole("region", { name: "Waiting for your decision" });
+    expect(within(card).getByRole("group", { name: "Leave queue filters" })).toBeInTheDocument();
+  });
+
+  it("keeps the same filter controls when switching to history and back", async () => {
+    renderPage();
+    const status = await screen.findByLabelText("Status");
+    fireEvent.change(status, { target: { value: "approved" } });
+    await screen.findByRole("region", { name: "Line Manager leave history" });
+    expect(screen.getByLabelText("Status")).toBe(status);
+    fireEvent.change(status, { target: { value: "pending" } });
+    await screen.findByRole("region", { name: "Waiting for your decision" });
+    expect(screen.getByLabelText("Status")).toBe(status);
+  });
+
   it("renders pending queue with approve action and pagination", async () => {
     vi.mocked(leaveService.approve).mockResolvedValue(makeReq({ id: 1, status: "approved" }));
     renderPage();

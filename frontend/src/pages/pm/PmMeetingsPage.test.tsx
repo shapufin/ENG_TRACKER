@@ -88,6 +88,13 @@ describe("PmMeetingsPage", () => {
     );
   });
 
+  it("puts the figures in the same card as the table", async () => {
+    renderPage();
+    const strip = await screen.findByRole("region", { name: "Shared meeting figures" });
+    const table = await screen.findByRole("table");
+    expect(table.closest(".rounded-xl")).toContainElement(strip);
+  });
+
   it("opens a meeting from the Inspect label of a phone card", async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({

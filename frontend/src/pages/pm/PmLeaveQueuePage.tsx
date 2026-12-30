@@ -111,6 +111,166 @@ export const PmLeaveQueuePage: React.FC = () => {
     setPage(1);
   };
 
+  const isPending = statusFilter === "pending";
+  const history =
+    queueQuery.isLoading || queueQuery.isPlaceholderData ? (
+      <div className="space-y-3 p-5" aria-busy="true">
+        {[0, 1, 2].map((idx) => (
+          <div key={idx} className="bg-muted h-12 animate-pulse rounded-md" />
+        ))}
+      </div>
+    ) : queueQuery.isError ? (
+      <div className="p-4">
+        <ErrorCard
+          title="Could not load Line Manager leave history"
+          message="Please retry to fetch the leave queue."
+          onRetry={() => void queueQuery.refetch()}
+        />
+      </div>
+    ) : rows.length === 0 ? (
+      <p className="text-muted-foreground px-5 py-10 text-center text-sm">
+        No Line Manager leave requests match the active filters.
+      </p>
+    ) : (
+      <>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className={TABLE_HEAD_ROW_CLASS}>
+                <th className={TABLE_HEAD_CELL_CLASS}>Line Manager</th>
+                <th className={TABLE_HEAD_CELL_CLASS}>Dates &amp; type</th>
+                <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
+                <th className={TABLE_HEAD_CELL_CLASS}>Decided by</th>
+                <th className={TABLE_HEAD_CELL_CLASS}>Note</th>
+              </tr>
+            </thead>
+            <tbody className={TABLE_BODY_DIVIDER_CLASS}>
+              {rows.map((row) => (
+                <tr key={row.id} className={TABLE_ROW_HOVER_CLASS}>
+                  <td className={TABLE_BODY_CELL_CLASS}>
+                    <p className="text-foreground font-medium">
+                      {row.user_full_name || row.user_name || `User #${row.user}`}
+                    </p>
+                    <p className="text-muted-foreground text-xs">{row.team_name ?? ""}</p>
+                  </td>
+                  <td className={TABLE_BODY_CELL_CLASS}>
+                    <p className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
+                      {formatShortDateRange(row.start_date, row.end_date)} ({row.days_requested}d)
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      {formatLeaveTypeLabel(row.request_type)}
+                    </p>
+                  </td>
+                  <td className={TABLE_BODY_CELL_CLASS}>
+                    <StatusBadge variant={row.status} isCompact />
+                  </td>
+                  <td className={TABLE_BODY_CELL_CLASS}>
+                    <p className="text-foreground text-xs">{row.approved_by_name ?? "—"}</p>
+                    {row.approved_at && (
+                      <p className="text-muted-foreground font-mono text-xs tabular-nums">
+                        {formatDateTime(row.approved_at)}
+                      </p>
+                    )}
+                  </td>
+                  <td className={TABLE_BODY_CELL_CLASS}>
+                    <p className="text-muted-foreground max-w-xs truncate text-xs">
+                      {canShowPmLeaveNote(row, lmQuery.data?.business_today ?? todayIso)
+                        ? row.reason || "—"
+                        : "—"}
+                    </p>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="divide-line-subtle divide-y md:hidden">
+          {rows.map((row) => (
+            <div key={row.id} className="space-y-2 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-foreground text-sm font-medium">
+                  {row.user_full_name || row.user_name || `User #${row.user}`}
+                </p>
+                <StatusBadge variant={row.status} isCompact />
+              </div>
+              <p className="text-foreground font-mono text-xs tabular-nums">
+                {formatShortDateRange(row.start_date, row.end_date)} ({row.days_requested}d) ·{" "}
+                {formatLeaveTypeLabel(row.request_type)}
+              </p>
+              {row.approved_by_name && (
+                <p className="text-muted-foreground text-xs">
+                  {row.approved_by_name ? `Decided by ${row.approved_by_name}` : ""}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </>
+    );
+
+  const filters = (
+    <div
+      role="group"
+      aria-label="Leave queue filters"
+      className="border-line-subtle grid gap-3 border-b px-4 py-3 sm:grid-cols-3"
+    >
+      <div className="space-y-1">
+        <Label htmlFor="pm-queue-status" className="text-muted-foreground">
+          Status
+        </Label>
+        <Select
+          value={statusFilter}
+          onValueChange={(v) => handleFilterChange(setStatusFilter, v as QueueStatusFilter)}
+        >
+          <SelectTrigger id="pm-queue-status">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="approved">Approved</SelectItem>
+            <SelectItem value="rejected">Rejected</SelectItem>
+            <SelectItem value="cancelled">Cancelled</SelectItem>
+            <SelectItem value="all">All statuses</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="pm-queue-type" className="text-muted-foreground">
+          Request type
+        </Label>
+        <Select value={typeFilter} onValueChange={(v) => handleFilterChange(setTypeFilter, v)}>
+          <SelectTrigger id="pm-queue-type">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All types</SelectItem>
+            <SelectItem value="vacation">Annual leave</SelectItem>
+            <SelectItem value="sick">Sick leave</SelectItem>
+            <SelectItem value="recovery_holiday">Recovery holiday</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="pm-queue-year" className="text-muted-foreground">
+          Year
+        </Label>
+        <Select value={yearFilter} onValueChange={(v) => handleFilterChange(setYearFilter, v)}>
+          <SelectTrigger id="pm-queue-year">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All years</SelectItem>
+            {yearOptions.map((y) => (
+              <SelectItem key={y} value={String(y)}>
+                {y}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       <header className="space-y-2">
@@ -137,183 +297,24 @@ export const PmLeaveQueuePage: React.FC = () => {
         </div>
       </header>
 
-      <section
-        aria-label="Leave queue filters"
-        className="border-border bg-card shadow-card grid gap-3 rounded-xl border p-4 sm:grid-cols-3"
-      >
-        <div className="space-y-1">
-          <Label htmlFor="pm-queue-status" className="text-muted-foreground">
-            Status
-          </Label>
-          <Select
-            value={statusFilter}
-            onValueChange={(v) => handleFilterChange(setStatusFilter, v as QueueStatusFilter)}
-          >
-            <SelectTrigger id="pm-queue-status">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="rejected">Rejected</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
-              <SelectItem value="all">All statuses</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="pm-queue-type" className="text-muted-foreground">
-            Request type
-          </Label>
-          <Select value={typeFilter} onValueChange={(v) => handleFilterChange(setTypeFilter, v)}>
-            <SelectTrigger id="pm-queue-type">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="vacation">Annual leave</SelectItem>
-              <SelectItem value="sick">Sick leave</SelectItem>
-              <SelectItem value="recovery_holiday">Recovery holiday</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="pm-queue-year" className="text-muted-foreground">
-            Year
-          </Label>
-          <Select value={yearFilter} onValueChange={(v) => handleFilterChange(setYearFilter, v)}>
-            <SelectTrigger id="pm-queue-year">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All years</SelectItem>
-              {yearOptions.map((y) => (
-                <SelectItem key={y} value={String(y)}>
-                  {y}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </section>
-
-      {statusFilter === "pending" ? (
-        <PmDecisionTable
-          requests={pendingRows}
-          totalCount={totalCount}
-          lineManagers={lmQuery.data?.results ?? []}
-          windowRows={leaveWindowQuery.data?.results ?? []}
-          overlapWindow={leaveWindowQuery.data}
-          overlapStatus={
-            leaveWindowQuery.isError ? "error" : leaveWindowQuery.isPending ? "loading" : "ready"
-          }
-          todayIso={lmQuery.data?.business_today ?? todayIso}
-          isLoading={queueQuery.isLoading || queueQuery.isPlaceholderData}
-          isError={queueQuery.isError}
-          onRetry={() => void queueQuery.refetch()}
-        />
-      ) : (
-        <section
-          aria-label="Line Manager leave history"
-          className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
-        >
-          {queueQuery.isLoading || queueQuery.isPlaceholderData ? (
-            <div className="space-y-3 p-5" aria-busy="true">
-              {[0, 1, 2].map((idx) => (
-                <div key={idx} className="bg-muted h-12 animate-pulse rounded-md" />
-              ))}
-            </div>
-          ) : queueQuery.isError ? (
-            <div className="p-4">
-              <ErrorCard
-                title="Could not load Line Manager leave history"
-                message="Please retry to fetch the leave queue."
-                onRetry={() => void queueQuery.refetch()}
-              />
-            </div>
-          ) : rows.length === 0 ? (
-            <p className="text-muted-foreground px-5 py-10 text-center text-sm">
-              No Line Manager leave requests match the active filters.
-            </p>
-          ) : (
-            <>
-              <div className="hidden overflow-x-auto md:block">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className={TABLE_HEAD_ROW_CLASS}>
-                      <th className={TABLE_HEAD_CELL_CLASS}>Line Manager</th>
-                      <th className={TABLE_HEAD_CELL_CLASS}>Dates &amp; type</th>
-                      <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
-                      <th className={TABLE_HEAD_CELL_CLASS}>Decided by</th>
-                      <th className={TABLE_HEAD_CELL_CLASS}>Note</th>
-                    </tr>
-                  </thead>
-                  <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                    {rows.map((row) => (
-                      <tr key={row.id} className={TABLE_ROW_HOVER_CLASS}>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          <p className="text-foreground font-medium">
-                            {row.user_full_name || row.user_name || `User #${row.user}`}
-                          </p>
-                          <p className="text-muted-foreground text-xs">{row.team_name ?? ""}</p>
-                        </td>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          <p className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
-                            {formatShortDateRange(row.start_date, row.end_date)} (
-                            {row.days_requested}d)
-                          </p>
-                          <p className="text-muted-foreground text-xs">
-                            {formatLeaveTypeLabel(row.request_type)}
-                          </p>
-                        </td>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          <StatusBadge variant={row.status} isCompact />
-                        </td>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          <p className="text-foreground text-xs">{row.approved_by_name ?? "—"}</p>
-                          {row.approved_at && (
-                            <p className="text-muted-foreground font-mono text-xs tabular-nums">
-                              {formatDateTime(row.approved_at)}
-                            </p>
-                          )}
-                        </td>
-                        <td className={TABLE_BODY_CELL_CLASS}>
-                          <p className="text-muted-foreground max-w-xs truncate text-xs">
-                            {canShowPmLeaveNote(row, lmQuery.data?.business_today ?? todayIso)
-                              ? row.reason || "—"
-                              : "—"}
-                          </p>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="divide-line-subtle divide-y md:hidden">
-                {rows.map((row) => (
-                  <div key={row.id} className="space-y-2 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-foreground text-sm font-medium">
-                        {row.user_full_name || row.user_name || `User #${row.user}`}
-                      </p>
-                      <StatusBadge variant={row.status} isCompact />
-                    </div>
-                    <p className="text-foreground font-mono text-xs tabular-nums">
-                      {formatShortDateRange(row.start_date, row.end_date)} ({row.days_requested}d) ·{" "}
-                      {formatLeaveTypeLabel(row.request_type)}
-                    </p>
-                    {row.approved_by_name && (
-                      <p className="text-muted-foreground text-xs">
-                        {row.approved_by_name ? `Decided by ${row.approved_by_name}` : ""}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-      )}
+      <PmDecisionTable
+        toolbar={filters}
+        title={isPending ? "Waiting for your decision" : "Line Manager leave history"}
+        showHeader={isPending}
+        body={isPending ? undefined : history}
+        requests={pendingRows}
+        totalCount={totalCount}
+        lineManagers={lmQuery.data?.results ?? []}
+        windowRows={leaveWindowQuery.data?.results ?? []}
+        overlapWindow={leaveWindowQuery.data}
+        overlapStatus={
+          leaveWindowQuery.isError ? "error" : leaveWindowQuery.isPending ? "loading" : "ready"
+        }
+        todayIso={lmQuery.data?.business_today ?? todayIso}
+        isLoading={queueQuery.isLoading || queueQuery.isPlaceholderData}
+        isError={queueQuery.isError}
+        onRetry={() => void queueQuery.refetch()}
+      />
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-xs">

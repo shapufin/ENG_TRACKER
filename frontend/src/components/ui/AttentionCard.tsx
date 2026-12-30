@@ -18,6 +18,21 @@ interface AttentionCardProps {
   onClick?: () => void;
 }
 
+/** Signal cells in one frame, split by hairlines. */
+export const AttentionGrid: React.FC<{ children: React.ReactNode; className?: string }> = ({
+  children,
+  className,
+}) => (
+  <div
+    className={cn(
+      "bg-line-subtle border-line-subtle grid gap-px overflow-hidden rounded-lg border",
+      className
+    )}
+  >
+    {children}
+  </div>
+);
+
 /** One compact signal tile: what, how many, and where selecting it leads. */
 export const AttentionCard: React.FC<AttentionCardProps> = ({
   icon: Icon,
@@ -31,8 +46,8 @@ export const AttentionCard: React.FC<AttentionCardProps> = ({
   onClick,
 }) => {
   const className = cn(
-    "focus-visible:ring-primary/40 hover:bg-accent/50 flex h-full w-full items-start justify-between gap-2 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
-    pressed ? "border-primary bg-primary/5" : "border-border"
+    "focus-visible:ring-primary/40 flex h-full w-full items-start justify-between gap-2 p-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+    pressed ? "bg-muted ring-primary ring-2 ring-inset" : "bg-card hover:bg-muted"
   );
   const content = (
     <>
