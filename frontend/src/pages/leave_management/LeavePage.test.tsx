@@ -107,6 +107,25 @@ describe("LeavePage", () => {
     expect(screen.getByRole("button", { name: "Delete request 1" })).toBeInTheDocument();
   });
 
+  it.each([{ id: 1 }, { id: 1, is_staff: true }])(
+    "offers no edit on pending or rejected leave in a closed year (%o)",
+    async (user) => {
+      viewer.user = user;
+      vi.mocked(leaveService.getAllRequests).mockResolvedValue([
+        request(2, "2026-12-16"),
+        request(4, "2025-12-10", "pending"),
+        request(5, "2025-12-11", "rejected"),
+      ] as never);
+      show();
+      await screen.findByRole("button", { name: "Edit request 2" });
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Edit request 4" })).toBeNull()
+      );
+      expect(screen.queryByRole("button", { name: "Edit request 5" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Delete request 4" })).toBeInTheDocument();
+    }
+  );
+
   const submit = async (type: string) => {
     show();
     await screen.findByRole("button", { name: "Edit request 2" });

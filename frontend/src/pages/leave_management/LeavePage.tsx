@@ -38,10 +38,12 @@ export const LeavePage: React.FC = () => {
   const { user } = useAuth();
   const { isAdmin, isHR, isTeamLeader } = usePermissions();
   const canApprove = isAdmin || isHR || isTeamLeader;
-  const canEdit = (request: LeaveRequest) => !isOwnTakenLeave(user, request);
-  const canDelete = (request: LeaveRequest) =>
-    canEdit(request) && (isAdmin || request.user === user?.id);
   const closedYearError = useClosedYearLeave();
+  // The server refuses every edit in a closed year. "vacation" has no role exception there.
+  const canEdit = (request: LeaveRequest) =>
+    !isOwnTakenLeave(user, request) && !closedYearError("vacation", request.start_date);
+  const canDelete = (request: LeaveRequest) =>
+    !isOwnTakenLeave(user, request) && (isAdmin || request.user === user?.id);
   const userId = user?.id ?? "anonymous";
 
   const {
