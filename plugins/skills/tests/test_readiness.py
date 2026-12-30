@@ -13,6 +13,7 @@ from apps.permissions.services.role_service import assign_role
 from apps.plugins.models import Plugin
 from apps.plugins.services.permission_manifest import sync_plugin_permission_manifest
 from apps.users.models import Tech, TechLevel, UserTech
+from core.utils.clock_testing import pin_clock
 from core.utils.timezone_local import business_today
 from plugins.data_import.importers.user_skills import UserSkillImporter
 from plugins.skills import signals
@@ -71,6 +72,8 @@ class ReadinessBase(TestCase):
         cls.standard(cls.l3, {cls.a: (4, True), cls.b: (4, False), cls.c: (5, False)})
 
     def setUp(self):
+        # Midday: counting days back from "now" must not slip a date across a clock change.
+        self.addCleanup(pin_clock(business_today()))
         signals.connect()
 
     @staticmethod
