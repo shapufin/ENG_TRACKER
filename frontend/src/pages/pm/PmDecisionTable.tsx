@@ -532,7 +532,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                 size="icon"
                 className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11"
                 aria-label={`Export ${requests.length} of ${totalCount} pending decisions (CSV)`}
-                disabled={requests.length === 0 || isLoading}
+                disabled={requests.length === 0 || isLoading || isError}
                 onClick={handleExportCsv}
               >
                 <Download className="h-4 w-4" aria-hidden="true" />

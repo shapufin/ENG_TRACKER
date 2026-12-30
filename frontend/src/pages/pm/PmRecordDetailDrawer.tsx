@@ -63,10 +63,10 @@ export function PmRecordDetailDrawer({
     enabled: open,
   });
 
-  // A 404 means access ended (sharing stopped): the loaded copies must go too.
+  // A 403 or 404 means access ended (role or sharing): the loaded copies must go too.
   const queryClient = useQueryClient();
   const status = getErrorStatus(detailQuery.error);
-  const unavailable = open && status === 404;
+  const unavailable = open && (status === 403 || status === 404);
   useEffect(() => {
     if (!unavailable) return;
     void queryClient.invalidateQueries({ queryKey: ["pm", "scorecard", "records"] });

@@ -181,6 +181,19 @@ describe("PmRecordDetailDrawer person link", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["pm", "scorecard", "overview"] });
   });
 
+  it("drops the loaded copy when access is refused", async () => {
+    vi.mocked(pmScorecardService.getRecordDetail).mockRejectedValue({
+      response: { status: 403 },
+    });
+    renderDrawer({ ...personRecord, pm_note: "Context." });
+
+    expect(
+      await screen.findByText("This record is no longer available to you")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Weekly sync notes.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Context.")).not.toBeInTheDocument();
+  });
+
   it("keeps the loaded copy when the refresh fails for another reason", async () => {
     vi.mocked(pmScorecardService.getRecordDetail).mockRejectedValue({
       response: { status: 500 },

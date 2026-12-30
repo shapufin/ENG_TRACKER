@@ -446,6 +446,25 @@ describe("PmScorecardPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("does not offer the overview CSV once a refresh has failed", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/pm/scorecard"]}>
+          <PmScorecardPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const exportButton = await screen.findByRole("button", {
+      name: /Export all Line Managers CSV \(1\)/i,
+    });
+    await waitFor(() => expect(exportButton).toBeEnabled());
+    vi.mocked(pmScorecardService.getOverview).mockRejectedValue({ response: { status: 403 } });
+    await client.refetchQueries();
+    await screen.findByText("Could not load PM Scorecard");
+    expect(screen.getByRole("button", { name: /Export all Line Managers CSV/i })).toBeDisabled();
+  });
+
   it("keeps loaded queue data visible when a refresh fails and retries", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const rows = {
