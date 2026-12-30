@@ -75,7 +75,7 @@ export const PersonalDashboardStats: React.FC<PersonalDashboardStatsProps> = ({
     <StatCard
       label="System Status"
       value={
-        <span className="truncate" title={user?.username || "Active"}>
+        <span className="block text-base wrap-anywhere" title={user?.username || "Active"}>
           {user?.username || "Active"}
         </span>
       }
