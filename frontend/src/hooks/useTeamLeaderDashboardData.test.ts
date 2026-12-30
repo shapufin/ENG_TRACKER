@@ -40,6 +40,23 @@ describe("useTeamLeaderDashboardData", () => {
     expect(dashboardService.getTeamStats).toHaveBeenCalledWith();
     expect(dashboardService.getPendingTrend).toHaveBeenCalledWith();
     expect(dashboardService.getMonthlyComparison).toHaveBeenCalledWith(undefined, "month");
-    expect(dashboardService.getQueueHighlights).toHaveBeenCalledWith(undefined, 20);
+    expect(dashboardService.getQueueHighlights).toHaveBeenCalledWith(undefined, 20, undefined);
+  });
+
+  // The list is cut to 20 rows across all types, so one type must be asked for on its own.
+  it("asks the server for the chosen type", async () => {
+    renderHook(
+      () =>
+        useTeamLeaderDashboardData({
+          userId: 2,
+          shouldQueryTeamData: true,
+          highlightFilter: "standby",
+        }),
+      { wrapper: createWrapper(new QueryClient()) }
+    );
+
+    await waitFor(() =>
+      expect(dashboardService.getQueueHighlights).toHaveBeenLastCalledWith(undefined, 20, "standby")
+    );
   });
 });

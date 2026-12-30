@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { dashboardService } from "@/services/dashboardService";
 import { FRESH_MS } from "@/lib/queryFreshness";
+import type { QueueHighlight } from "@/types";
 
 interface UseTeamLeaderDashboardDataProps {
   userId?: number;
   shouldQueryTeamData: boolean;
   comparisonGranularity?: "week" | "month";
+  highlightFilter?: "all" | QueueHighlight["type"];
 }
 
 /**
@@ -18,6 +20,7 @@ export const useTeamLeaderDashboardData = ({
   userId,
   shouldQueryTeamData,
   comparisonGranularity = "month",
+  highlightFilter = "all",
 }: UseTeamLeaderDashboardDataProps) => {
   // No team_id here: it would narrow the API to one team and drop linked reports in others.
   const viewerKey = userId ?? "anonymous";
@@ -56,8 +59,13 @@ export const useTeamLeaderDashboardData = ({
     isLoading: isQueueHighlightsLoading,
     isError: isQueueHighlightsError,
   } = useQuery({
-    queryKey: ["dashboard", "queue_highlights", viewerKey],
-    queryFn: () => dashboardService.getQueueHighlights(undefined, 20),
+    queryKey: ["dashboard", "queue_highlights", viewerKey, highlightFilter],
+    queryFn: () =>
+      dashboardService.getQueueHighlights(
+        undefined,
+        20,
+        highlightFilter === "all" ? undefined : highlightFilter
+      ),
     refetchOnMount: true,
     staleTime: 0,
     refetchOnWindowFocus: true,

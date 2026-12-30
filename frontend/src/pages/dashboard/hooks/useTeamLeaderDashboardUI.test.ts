@@ -63,15 +63,18 @@ describe("useTeamLeaderDashboardUI", () => {
     { id: 4, type: "leave", user_name: "D", date: "2024-06-05", details: "", status: "approved" },
   ];
 
-  it("computes highlightTypeCounts from pending items only", () => {
+  it("counts the whole pending queue, not the rows of the shortened list", () => {
     const { result } = renderHook(() =>
-      useTeamLeaderDashboardUI({ teamStats: null, queueHighlights: mixedHighlights } as any)
+      useTeamLeaderDashboardUI({
+        teamStats: { pending_team_overtime: 20, pending_team_standby: 14, pending_team_leaves: 9 },
+        queueHighlights: mixedHighlights.filter((item) => item.type === "leave"),
+      } as any)
     );
     expect(result.current.highlightTypeCounts).toEqual({
-      all: 3,
-      overtime: 1,
-      standby: 1,
-      leave: 1,
+      all: 43,
+      overtime: 20,
+      standby: 14,
+      leave: 9,
     });
   });
 
