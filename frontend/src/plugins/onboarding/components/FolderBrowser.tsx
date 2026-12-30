@@ -122,7 +122,7 @@ const FolderTile: React.FC<{
       onKeyDown={onActivateKeyDown(onOpen)}
     >
       <div
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg shadow-inner transition-transform duration-200 group-hover:scale-110"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110"
         style={{
           background:
             "linear-gradient(135deg, hsl(var(--chart-1) / 0.28), hsl(var(--chart-1) / 0.08))",
@@ -232,7 +232,7 @@ const DocumentTile: React.FC<{
       onKeyDown={onActivateKeyDown(handlePrimaryAction)}
     >
       <div
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg shadow-inner transition-transform duration-200 group-hover:scale-110"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110"
         style={{
           background:
             "linear-gradient(135deg, hsl(var(--chart-2) / 0.28), hsl(var(--chart-2) / 0.08))",
@@ -683,7 +683,7 @@ export const FolderBrowser: React.FC<FolderBrowserProps> = ({
                 )}
                 <DragOverlay>
                   {activeDragLabel ? (
-                    <div className="border-primary bg-card shadow-glass-lg -rotate-2 rounded-lg border px-4 py-2 text-sm font-medium backdrop-blur-xl">
+                    <div className="border-primary bg-card shadow-card -rotate-2 rounded-lg border px-4 py-2 text-sm font-medium">
                       {activeDragLabel}
                     </div>
                   ) : null}

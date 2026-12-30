@@ -13,6 +13,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/GlassCard";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { formatDateTime } from "@/lib/date-format-utils";
 import { useMotionTransition } from "@/lib/motion";
 import { isEditableOffice, isPreviewable } from "../lib/officeFiles";
@@ -69,7 +77,7 @@ interface DetailPanelProps {
 }
 
 /** Drive-style right-side inspector for the selected tile: creator, size,
- * last-modified timestamp. Fixed slide-over below `sm`, inline aside at
+ * last-modified timestamp. Side dialog below `sm`, inline aside at
  * `sm` and above (matches the repo's 320px-layout baseline). */
 export const DetailPanel: React.FC<DetailPanelProps> = ({
   item,
@@ -83,6 +91,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const slideTransition = useMotionTransition({ duration: 0.2, ease: "easeOut" });
   const isFolder = item.kind === "folder";
   const name = item.data.name;
+  const isPhone = useMediaQuery("(max-width: 639px)");
 
   if (collapsed) {
     return (
@@ -100,133 +109,144 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     );
   }
 
-  return (
+  const tile = (
+    <div
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
+      style={{
+        background: isFolder
+          ? "linear-gradient(135deg, hsl(var(--chart-1) / 0.28), hsl(var(--chart-1) / 0.08))"
+          : "linear-gradient(135deg, hsl(var(--chart-2) / 0.28), hsl(var(--chart-2) / 0.08))",
+      }}
+    >
+      {isFolder ? (
+        <FolderIcon className="text-chart-1 h-5 w-5" aria-hidden="true" />
+      ) : (
+        <FileIcon className="text-chart-2 h-5 w-5" aria-hidden="true" />
+      )}
+    </div>
+  );
+
+  const details = (
     <>
-      <div
-        className="fixed inset-0 z-30 bg-black/40 sm:hidden"
-        aria-hidden="true"
-        onClick={onClose}
-      />
-      <AnimatePresence>
-        <motion.aside
-          key={`${item.kind}-${item.data.id}`}
-          initial={{ opacity: 0, x: 12 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 12 }}
-          transition={slideTransition}
-          aria-label="Item details"
-          className="fixed inset-y-0 right-0 z-40 w-full max-w-xs sm:static sm:z-auto sm:w-72 sm:max-w-none sm:shrink-0"
-        >
-          <GlassCard animateOnMount={false} className="h-full overflow-y-auto p-4 sm:h-auto">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-muted-foreground text-xs font-semibold">Details</span>
-              <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="hidden h-7 w-7 sm:inline-flex"
-                  aria-label="Collapse details panel"
-                  onClick={onToggleCollapsed}
-                >
-                  <PanelRightClose className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
-                  aria-label="Close details panel"
-                  onClick={onClose}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+      <div className="divide-line-subtle divide-y">
+        {item.kind === "folder" ? (
+          <>
+            <MetaRow
+              label="Contents"
+              value={`${item.data.child_count} folder${item.data.child_count === 1 ? "" : "s"}, ${item.data.document_count} file${item.data.document_count === 1 ? "" : "s"}`}
+            />
+            <MetaRow
+              label="Created by"
+              value={
+                item.data.created_by_name ? <NamedValue name={item.data.created_by_name} /> : "—"
+              }
+            />
+            <MetaRow label="Created" value={formatDateTime(item.data.created_at) || "—"} />
+            <LastModifiedRows
+              updatedByName={item.data.updated_by_name}
+              updatedAt={item.data.updated_at}
+            />
+          </>
+        ) : (
+          <>
+            <MetaRow label="Size" value={formatBytes(item.data.size_bytes)} />
+            <MetaRow
+              label="Uploaded by"
+              value={
+                item.data.uploaded_by_name ? <NamedValue name={item.data.uploaded_by_name} /> : "—"
+              }
+            />
+            <MetaRow label="Uploaded" value={formatDateTime(item.data.created_at) || "—"} />
+            <LastModifiedRows
+              updatedByName={item.data.updated_by_name}
+              updatedAt={item.data.updated_at}
+            />
+          </>
+        )}
+      </div>
 
-            <div className="mb-4 flex items-center gap-3">
-              <div
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg shadow-inner"
-                style={{
-                  background: isFolder
-                    ? "linear-gradient(135deg, hsl(var(--chart-1) / 0.28), hsl(var(--chart-1) / 0.08))"
-                    : "linear-gradient(135deg, hsl(var(--chart-2) / 0.28), hsl(var(--chart-2) / 0.08))",
-                }}
-              >
-                {isFolder ? (
-                  <FolderIcon className="text-chart-1 h-5 w-5" aria-hidden="true" />
-                ) : (
-                  <FileIcon className="text-chart-2 h-5 w-5" aria-hidden="true" />
-                )}
-              </div>
-              <p className="min-w-0 truncate text-sm font-semibold">{name}</p>
-            </div>
-
-            <div className="divide-line-subtle divide-y">
-              {item.kind === "folder" ? (
-                <>
-                  <MetaRow
-                    label="Contents"
-                    value={`${item.data.child_count} folder${item.data.child_count === 1 ? "" : "s"}, ${item.data.document_count} file${item.data.document_count === 1 ? "" : "s"}`}
-                  />
-                  <MetaRow
-                    label="Created by"
-                    value={
-                      item.data.created_by_name ? (
-                        <NamedValue name={item.data.created_by_name} />
-                      ) : (
-                        "—"
-                      )
-                    }
-                  />
-                  <MetaRow label="Created" value={formatDateTime(item.data.created_at) || "—"} />
-                  <LastModifiedRows
-                    updatedByName={item.data.updated_by_name}
-                    updatedAt={item.data.updated_at}
-                  />
-                </>
-              ) : (
-                <>
-                  <MetaRow label="Size" value={formatBytes(item.data.size_bytes)} />
-                  <MetaRow
-                    label="Uploaded by"
-                    value={
-                      item.data.uploaded_by_name ? (
-                        <NamedValue name={item.data.uploaded_by_name} />
-                      ) : (
-                        "—"
-                      )
-                    }
-                  />
-                  <MetaRow label="Uploaded" value={formatDateTime(item.data.created_at) || "—"} />
-                  <LastModifiedRows
-                    updatedByName={item.data.updated_by_name}
-                    updatedAt={item.data.updated_at}
-                  />
-                </>
-              )}
-            </div>
-
-            {item.kind === "document" && (onDownload || onPreview || onEdit) && (
-              <div className="mt-4 flex gap-2">
-                {onEdit && isEditableOffice(item.data.name) && (
-                  <Button variant="outline" size="sm" className="flex-1" onClick={onEdit}>
-                    <Pencil className="mr-2 h-4 w-4" /> Edit
-                  </Button>
-                )}
-                {onPreview && isPreviewable(item.data.name) && (
-                  <Button variant="outline" size="sm" className="flex-1" onClick={onPreview}>
-                    <Eye className="mr-2 h-4 w-4" /> Preview
-                  </Button>
-                )}
-                {onDownload && (
-                  <Button variant="outline" size="sm" className="flex-1" onClick={onDownload}>
-                    <Download className="mr-2 h-4 w-4" /> Download
-                  </Button>
-                )}
-              </div>
-            )}
-          </GlassCard>
-        </motion.aside>
-      </AnimatePresence>
+      {item.kind === "document" && (onDownload || onPreview || onEdit) && (
+        <div className="mt-4 flex gap-2">
+          {onEdit && isEditableOffice(item.data.name) && (
+            <Button variant="outline" size="sm" className="flex-1" onClick={onEdit}>
+              <Pencil className="mr-2 h-4 w-4" /> Edit
+            </Button>
+          )}
+          {onPreview && isPreviewable(item.data.name) && (
+            <Button variant="outline" size="sm" className="flex-1" onClick={onPreview}>
+              <Eye className="mr-2 h-4 w-4" /> Preview
+            </Button>
+          )}
+          {onDownload && (
+            <Button variant="outline" size="sm" className="flex-1" onClick={onDownload}>
+              <Download className="mr-2 h-4 w-4" /> Download
+            </Button>
+          )}
+        </div>
+      )}
     </>
+  );
+
+  if (isPhone) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent side="right" size="panel">
+          <DialogHeader>
+            <div className="flex items-center gap-3">
+              {tile}
+              <DialogTitle className="min-w-0 truncate text-sm">{name}</DialogTitle>
+            </div>
+          </DialogHeader>
+          <DialogBody>{details}</DialogBody>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  return (
+    <AnimatePresence>
+      <motion.aside
+        key={`${item.kind}-${item.data.id}`}
+        initial={{ opacity: 0, x: 12 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={{ opacity: 0, x: 12 }}
+        transition={slideTransition}
+        aria-label="Item details"
+        className="w-72 shrink-0"
+      >
+        <GlassCard animateOnMount={false} className="p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-muted-foreground text-xs font-semibold">Details</span>
+            <div className="flex gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                aria-label="Collapse details panel"
+                onClick={onToggleCollapsed}
+              >
+                <PanelRightClose className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                aria-label="Close details panel"
+                onClick={onClose}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="mb-4 flex items-center gap-3">
+            {tile}
+            <p className="min-w-0 truncate text-sm font-semibold">{name}</p>
+          </div>
+
+          {details}
+        </GlassCard>
+      </motion.aside>
+    </AnimatePresence>
   );
 };

@@ -1,4 +1,5 @@
 import React from "react";
+import { surface } from "@/components/ui/surface";
 import { StatCard, type StatCardProps } from "@/components/ui/StatCard";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Users, Clock, TrendingUp, Briefcase, CalendarDays } from "lucide-react";
@@ -56,7 +57,7 @@ export const AnalyticsMetrics: React.FC<AnalyticsMetricsProps> = ({
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="border-border bg-card h-24 animate-pulse rounded-xl border" />
+          <div key={i} className={`${surface.card} ${surface.cardFlat} h-24 animate-pulse`} />
         ))}
       </div>
     );

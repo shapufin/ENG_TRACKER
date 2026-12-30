@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FilterToolbar } from "@/components/ui/FilterToolbar";
 import { SearchField } from "@/components/ui/SearchField";
-import { cn } from "@/lib/utils";
+import { surface } from "@/components/ui/surface";
 
 export interface OrgChartToolbarProps {
   searchQuery: string;
@@ -43,7 +43,7 @@ export const OrgChartToolbar: React.FC<OrgChartToolbarProps> = ({
   onSwitchToList,
 }) => {
   return (
-    <FilterToolbar className="bg-card rounded-lg border p-2 shadow-sm">
+    <FilterToolbar className={`${surface.card} ${surface.cardRaised} p-2`}>
       <FilterToolbar.Search>
         <SearchField
           controlSize="sm"
@@ -110,7 +110,6 @@ export const OrgChartToolbar: React.FC<OrgChartToolbarProps> = ({
               onClick={onToggle3D}
               aria-label={is3D ? "Switch to 2D view" : "Switch to 3D perspective view"}
               title={is3D ? "3D View Active (Click for 2D)" : "3D Spatial Perspective"}
-              className={cn(is3D && "shadow-xs")}
             >
               <Box className="h-4 w-4" />
               <span className="ml-1 text-xs font-semibold">3D</span>

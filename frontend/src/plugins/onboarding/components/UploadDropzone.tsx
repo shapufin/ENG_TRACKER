@@ -40,9 +40,9 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({ onFiles }) => {
       tabIndex={0}
       aria-label="Upload files"
       className={cn(
-        "flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-8 text-center text-muted-foreground transition-all duration-200",
+        "text-muted-foreground flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-8 text-center transition-all duration-200",
         isDragging
-          ? "scale-[1.01] border-primary bg-primary/5 shadow-glass"
+          ? "border-primary bg-primary/5 shadow-card scale-[1.01]"
           : "border-border hover:border-border-focus hover:bg-accent/50"
       )}
     >
@@ -68,9 +68,9 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({ onFiles }) => {
             "linear-gradient(135deg, hsl(var(--chart-3) / 0.28), hsl(var(--chart-3) / 0.08))",
         }}
       >
-        <UploadCloud className="h-6 w-6 text-chart-3" aria-hidden="true" />
+        <UploadCloud className="text-chart-3 h-6 w-6" aria-hidden="true" />
       </div>
-      <p className="text-sm font-medium text-foreground">Drop files here, or click to browse</p>
+      <p className="text-foreground text-sm font-medium">Drop files here, or click to browse</p>
       <p className="text-xs">PDF, Office docs, images, CSV, ZIP — up to 25 MB</p>
     </div>
   );
