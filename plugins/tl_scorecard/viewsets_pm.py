@@ -324,9 +324,11 @@ def _record_lm_value(owner_field, lm_users, getter):
 
 def _record_key_querysets(
     scope, lm_users, *, lm_filter, kind_filter, status_filter, date_from, date_to, search, subtype_filter=None,
-    meetings=True,
+    meetings=True, with_text=False,
 ):
-    """Filter and project only the sortable keys needed for a records page."""
+    """Filter and project only the sortable keys needed for a records page.
+
+    ``with_text`` drops meetings and PIPs that hold nothing a PM could read."""
     scoped = _scoped_record_querysets(scope, lm_filter=lm_filter)
     owners = {'meeting': 'organizer_id', 'idle': 'flagged_by_id', 'absence': 'flagged_by_id',
               'review': 'leader_id', 'pip': 'tl_id', 'promotion': 'nominated_by_id'}
@@ -338,6 +340,10 @@ def _record_key_querysets(
             continue
         if kind == 'meeting' and not meetings:
             continue
+        if with_text and kind == 'meeting':
+            queryset = queryset.alias(_pm_text=_meeting_minutes(scope)).exclude(_pm_text='', _pm_note='')
+        elif with_text and kind == 'pip':
+            queryset = queryset.exclude(shared_notes='')
         if date_from:
             queryset = queryset.filter(**{f'{dates[kind]}__gte': date_from})
         if date_to:
@@ -910,7 +916,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         })
 
     @staticmethod
-    def _record_query(request):
+    def _record_query(request, *, with_text=False):
         """Parse the shared filters once, so the list and the workbook cannot differ."""
         kind = (request.query_params.get('type') or '').strip().lower() or None
         if kind is not None and kind not in VALID_KINDS:
@@ -939,7 +945,7 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
             scope, lm_users, lm_filter=lm_id, kind_filter=kind, status_filter=status_filter,
             date_from=date_from, date_to=date_to, search=search, subtype_filter=subtype,
             # The Records tab: meetings have their own page.
-            meetings=request.query_params.get('meetings') != 'false',
+            meetings=request.query_params.get('meetings') != 'false', with_text=with_text,
         )
         return scope, lm_users, lm_id, search, key_queries
 
@@ -999,8 +1005,12 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
     )
     @action(detail=False, methods=['get'], url_path='records/latest-note')
     def latest_note(self, request):
-        """The newest record of the list that carries shared text, or ``null``."""
-        scope, lm_users, lm_id, _search, key_queries = self._record_query(request)
+        """The newest meeting or PIP of the list that carries text for this PM, or ``null``."""
+        if (request.query_params.get('type') or '').strip().lower() not in ('meeting', 'pip'):
+            raise ValidationError({'type': 'Choose "meeting" or "pip".'})
+        scope, lm_users, lm_id, search, key_queries = self._record_query(request, with_text=True)
+        if search:
+            raise ValidationError({'search': 'Search is not supported here.'})
         record = None
         if key_queries:
             keys = key_queries[0].union(*key_queries[1:], all=True) if len(key_queries) > 1 else key_queries[0]
