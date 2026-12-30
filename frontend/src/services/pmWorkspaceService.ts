@@ -75,6 +75,8 @@ export interface PmOvertimeStandbyMemberRollup {
   standby_shifts: number;
   carried_count: number;
   pending_count: number;
+  /** This person's own month; the team's stays open while anyone's is. */
+  period_status: "closed" | "open";
 }
 
 export interface PmOvertimeStandbySummary {

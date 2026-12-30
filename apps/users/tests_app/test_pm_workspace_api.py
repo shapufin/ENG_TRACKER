@@ -571,6 +571,9 @@ class PmWorkspaceApiTests(TestCase):
             f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12'
         )
         self.assertEqual(team_open.data['period_status'], 'open')
+        # Each person keeps their own status while a teammate is still open.
+        statuses = {row['user_id']: row['period_status'] for row in team_open.data['members']}
+        self.assertEqual((statuses[self.emp_a.id], statuses[new_member.id]), ('closed', 'open'))
 
         employee_xlsx = self.api.get(
             f'/api/users/pm-workspace/line-managers/{self.lm_a.id}/overtime-standby/?month=2026-12&export=xlsx&user_id={self.emp_a.id}'
