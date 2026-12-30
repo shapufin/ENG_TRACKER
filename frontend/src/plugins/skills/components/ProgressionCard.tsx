@@ -4,6 +4,7 @@
  * Mounted by plugins/tlScorecardRoute.tsx with `tlId` and `year`. Renders
  * nothing when the leader is invalid (400) or the viewer lacks access (403).
  */
+import { surface } from "@/components/ui/surface";
 import React, { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -124,7 +125,9 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
       ));
 
   return (
-    <section className="border-border bg-card text-card-foreground overflow-hidden rounded-xl border shadow-[var(--shadow-card)]">
+    <section
+      className={cn(surface.card, surface.cardRaised, "text-card-foreground overflow-hidden")}
+    >
       <div className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex min-w-0 items-center gap-2.5">

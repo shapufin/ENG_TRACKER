@@ -54,7 +54,7 @@ export const SkillsMemberCell: React.FC<SkillsMemberCellProps> = ({
       <span
         aria-hidden="true"
         className={cn(
-          "flex shrink-0 items-center justify-center bg-linear-to-br font-bold text-white uppercase shadow-sm ring-1 ring-white/10",
+          "flex shrink-0 items-center justify-center bg-linear-to-br font-bold text-white uppercase ring-1 ring-white/10",
           compact ? "h-6 w-6 rounded-md text-xs" : "h-7 w-7 rounded-lg text-xs",
           gradient
         )}

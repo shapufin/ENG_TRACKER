@@ -112,6 +112,8 @@ describe("ControlRoomAccessPage modernization", () => {
         </MemoryRouter>
       </QueryClientProvider>
     );
+    const strip = screen.getByRole("region", { name: "Access summary" });
+    expect(strip.firstElementChild).toHaveClass("grid-cols-2", "divide-x");
     const group = screen.getByRole("group", { name: "Status" });
     expect(within(group).getByRole("button", { name: /All/ })).toHaveAttribute(
       "aria-pressed",
