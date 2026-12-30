@@ -4,18 +4,21 @@ import { cn } from "@/lib/utils";
 import { IconWell } from "@/components/ui/IconWell";
 import type { Tone } from "@/components/ui/tone";
 
-interface EmptyStateProps {
+type EmptyStateProps = BaseProps &
+  (
+    | { size?: "sm" | "md"; icon: LucideIcon; title: string }
+    /** One line inside a table, drawer or card: no icon, no box. */
+    | { size: "inline"; icon?: undefined; title: React.ReactNode }
+  );
+
+interface BaseProps {
   /** Decorative icon shown inside a tinted IconWell. Hidden from assistive tech. */
-  icon: LucideIcon;
-  title: string;
   description?: string;
   /** Optional CTA slot (e.g. a Button). Rendered only when provided. */
   action?: React.ReactNode;
   secondaryAction?: React.ReactNode;
-  /** IconWell tone. */
+  /** IconWell tone. md: centred block. sm: left-aligned row for table and chart slots. */
   tone?: Tone;
-  /** md: centred block. sm: left-aligned row for inline/table/chart slots. */
-  size?: "sm" | "md";
   /** "What will appear" sample; decorative, hidden from assistive tech. */
   preview?: React.ReactNode;
   className?: string;
@@ -44,6 +47,16 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         {secondaryAction}
       </div>
     ) : null;
+
+  if (size === "inline" || !Icon) {
+    return (
+      <div className={cn("flex flex-col items-center gap-2 px-4 py-6 text-center", className)}>
+        <p className="text-muted-foreground text-xs">{title}</p>
+        {description && <p className="text-muted-foreground text-xs">{description}</p>}
+        {actions}
+      </div>
+    );
+  }
 
   if (size === "sm") {
     return (

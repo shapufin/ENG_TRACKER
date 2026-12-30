@@ -9,6 +9,8 @@ interface ErrorCardProps {
   message?: string;
   onRetry?: () => void;
   className?: string;
+  /** Inside a card or drawer: no second edge, fill or shadow. */
+  flat?: boolean;
 }
 
 export const ErrorCard: React.FC<ErrorCardProps> = ({
@@ -16,10 +18,15 @@ export const ErrorCard: React.FC<ErrorCardProps> = ({
   message = "Something went wrong while fetching data.",
   onRetry,
   className,
+  flat = false,
 }) => {
   return (
     <GlassCard
-      className={cn("flex flex-col items-center justify-center gap-3 p-6 text-center", className)}
+      className={cn(
+        "flex flex-col items-center justify-center gap-3 p-6 text-center",
+        flat && "border-0 bg-transparent shadow-none",
+        className
+      )}
       delay={0}
     >
       <div className="bg-destructive/10 flex h-10 w-10 items-center justify-center rounded-full">

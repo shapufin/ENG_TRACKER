@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/EmptyState";
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Lock } from "lucide-react";
@@ -20,7 +21,6 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
   buildPmHoursCsv,
   filterPmHoursExportEntries,
-  getInitials,
   triggerBlobDownload,
   triggerCsvDownload,
 } from "@/lib/pmLeaveUtils";
@@ -131,7 +131,6 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
             <DialogHeader className="border-border border-b pb-4 text-left">
               <DetailDrawerHero
                 name={member.user_name}
-                avatarText={getInitials(member.user_name)}
                 subtitle={[member.team_name, member.seniority, `Payroll ${month}`]
                   .filter(Boolean)
                   .join(" · ")}
@@ -213,9 +212,7 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
               </div>
 
               {filtered.length === 0 ? (
-                <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-                  No entries match this filter for {month}.
-                </p>
+                <EmptyState size="inline" title={<>No entries match this filter for {month}.</>} />
               ) : (
                 <ul className="divide-border border-border divide-y rounded-lg border">
                   {filtered.map((entry) => (

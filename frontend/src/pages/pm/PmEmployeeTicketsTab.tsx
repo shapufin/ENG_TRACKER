@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -77,11 +78,7 @@ function DailyChart({ row, from }: { row: PmTicketsEmployee; from: string }) {
 
 function WindowSummary({ row, from }: { row: PmTicketsEmployee; from: string }) {
   if (row.resolved === null) {
-    return (
-      <p className="border-border text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
-        No ticket upload in the last 30 days
-      </p>
-    );
+    return <EmptyState size="inline" title="No ticket upload in the last 30 days" />;
   }
   const change = changeFromPrevious(row);
   return (
@@ -197,6 +194,7 @@ export function PmEmployeeTicketsTab({
           <div className="bg-muted h-24 animate-pulse rounded-lg" role="status" />
         ) : pmTickets.isError || !pmTickets.data ? (
           <ErrorCard
+            flat
             title="Last 30 days unavailable"
             message="The last-30-days ticket summary could not be loaded."
             onRetry={() => void pmTickets.refetch()}
@@ -204,22 +202,19 @@ export function PmEmployeeTicketsTab({
         ) : row ? (
           <WindowSummary row={row} from={pmTickets.data.from} />
         ) : (
-          <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-            No ticket data for this employee.
-          </p>
+          <EmptyState size="inline" title="No ticket data for this employee." />
         )
       ) : totals.isLoading ? (
         <div className="bg-muted h-24 animate-pulse rounded-lg" role="status" />
       ) : totals.isError || !totals.data ? (
         <ErrorCard
+          flat
           title="Tickets unavailable"
           message="Ticket metrics could not be loaded."
           onRetry={() => void totals.refetch()}
         />
       ) : totals.data.has_data === false ? (
-        <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-          No ticket upload {periodName}.
-        </p>
+        <EmptyState size="inline" title={<>No ticket upload {periodName}.</>} />
       ) : (
         <div className="grid grid-cols-3 gap-2.5">
           <DetailDrawerMetricCard

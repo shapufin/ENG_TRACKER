@@ -8,6 +8,8 @@ interface LoadingCardProps {
   rows?: number;
   className?: string;
   children?: React.ReactNode;
+  /** Inside a card or drawer: no second edge, fill or shadow. */
+  flat?: boolean;
 }
 
 export const LoadingCard: React.FC<LoadingCardProps> = ({
@@ -15,9 +17,13 @@ export const LoadingCard: React.FC<LoadingCardProps> = ({
   rows = 3,
   className,
   children,
+  flat = false,
 }) => {
   return (
-    <GlassCard className={cn("p-4", className)} delay={0}>
+    <GlassCard
+      className={cn("p-4", flat && "border-0 bg-transparent shadow-none", className)}
+      delay={0}
+    >
       {title && (
         <div className="mb-3 flex items-center gap-2">
           <Loader2 className="text-primary h-4 w-4 animate-spin" />

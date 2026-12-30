@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
@@ -22,7 +23,6 @@ import {
   AVAILABILITY_MAX_WINDOW_DAYS,
   formatLeaveTypeLabel,
   formatShortDateRange,
-  getInitials,
   getMonthRangeIso,
   shiftIsoDate,
 } from "@/lib/pmLeaveUtils";
@@ -86,9 +86,7 @@ function LeaveList({
           ))}
         </ul>
       ) : (
-        <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-          {empty}
-        </p>
+        <EmptyState size="inline" title={empty} />
       )}
     </section>
   );
@@ -182,7 +180,6 @@ export function PmEmployeeDrawer({
         <DialogHeader>
           <DetailDrawerHero
             name={memberName}
-            avatarText={getInitials(memberName)}
             subtitle={
               resolvedMember
                 ? [resolvedMember.team_name ?? "No team", resolvedMember.seniority]
@@ -218,6 +215,7 @@ export function PmEmployeeDrawer({
         ) : lookup && (roster.isError || !resolvedMember) ? (
           <DialogBody>
             <ErrorCard
+              flat
               title="Employee unavailable"
               message="This employee could not be loaded from the current team."
               onRetry={() => void roster.refetch()}
@@ -297,6 +295,7 @@ export function PmEmployeeDrawer({
                   <div className="bg-muted h-28 animate-pulse rounded-lg" role="status" />
                 ) : leave.isError || current.isError ? (
                   <ErrorCard
+                    flat
                     title="Leave unavailable"
                     message="Leave could not be loaded."
                     onRetry={() => {
@@ -326,6 +325,7 @@ export function PmEmployeeDrawer({
                 ) : skills.isError ? (
                   <>
                     <ErrorCard
+                      flat
                       title="Skills unavailable"
                       message="Skills could not be loaded."
                       onRetry={() => void skills.refetch()}
@@ -424,9 +424,7 @@ export function PmEmployeeDrawer({
                     </div>
                   </div>
                 ) : (
-                  <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-                    No skills recorded.
-                  </p>
+                  <EmptyState size="inline" title="No skills recorded." />
                 )}
               </TabsContent>
             </DialogBody>
