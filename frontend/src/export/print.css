@@ -60,22 +60,12 @@
   --focus: 221 83% 53%;
   --info: 201 96% 32%;
   --info-foreground: 0 0% 100%;
-  --glass-bg: 220 20% 98% / 0.6;
-  --glass-border: 220 13% 85% / 0.4;
   --chart-1: 221 83% 53%;
   --chart-2: 160 60% 45%;
   --chart-3: 38 92% 50%;
   --chart-4: 0 72% 51%;
   --chart-5: 280 65% 60%;
   --icon-vacation: 160 84% 39%;
-  --icon-sick: 38 92% 50%;
-  --icon-balance: 350 89% 60%;
-  --accent-red: 0 84% 60%;
-  --accent-orange: 25 95% 53%;
-  --accent-yellow: 48 96% 53%;
-  --accent-violet: 262 83% 58%;
-  --accent-violet-hover: 262 83% 52%;
-  --accent-emerald: 150 60% 45%;
   --radius: 0.625rem;
   --radius-control: 0.5rem;
   --radius-surface: 0.75rem;
@@ -109,7 +99,6 @@
   --shadow-card: none;
   --shadow-lift: none;
   --shadow-pop: none;
-  --glass-shadow: none;
 
   color-scheme: light;
   color: hsl(var(--foreground));

@@ -15,17 +15,17 @@ Single source of truth: `frontend/src/components/ui/tableStyles.ts`.
 — `DataTable` and the hand-rolled ones — imports the constants. This is what stops
 4 tracking values, 3 font sizes and 5 band variants re-accumulating.
 
-| Constant | Use |
-|---|---|
-| `TABLE_HEAD_ROW_CLASS` | header row: `bg-band` fill and bottom border |
-| `TABLE_HEAD_CELL_CLASS` | header cell: `text-muted-foreground px-3 py-2 text-left text-micro-lg font-bold whitespace-nowrap` (~33px); type alone is `TABLE_HEAD_TEXT_CLASS`, for sticky and div grids |
-| `TABLE_HEAD_CELL_CHECKBOX_CLASS` | the selection cell: `w-10 px-3 py-2 text-left font-medium` plus `TABLE_CHECKBOX_HIT_CLASS` |
-| `TABLE_CHECKBOX_HIT_CLASS` | 44px checkbox hit area on coarse pointers; put it on a body checkbox cell |
-| `TABLE_HEAD_GRID_CLASS` | header row of a div-grid table (compose with the grid template) |
-| `TABLE_BODY_CELL_CLASS` | body cell: `px-3 py-2.5 align-middle text-xs` |
-| `TABLE_ROW_HOVER_CLASS` | body row hover: `hover:bg-table-hover transition-colors` |
-| `TABLE_BODY_DIVIDER_CLASS` | hand-rolled `<tbody>` row separators (`divide-border/50 divide-y`, same as `DataTable`). Put it on the `<tbody>` and drop tr-level `border-b` / `last:border-0`, or the lines double. |
-| `TABLE_ACTIONS_HEAD_CLASS` / `TABLE_ACTIONS_CELL_CLASS` | actions column, icon-width (`px-2 text-right`). Compose with `cn`. |
+| Constant                                                | Use                                                                                                                                                                                     |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TABLE_HEAD_ROW_CLASS`                                  | header row: `bg-band` fill and bottom border                                                                                                                                            |
+| `TABLE_HEAD_CELL_CLASS`                                 | header cell: `text-muted-foreground px-3 py-2 text-left text-micro-lg font-bold whitespace-nowrap` (~33px); type alone is `TABLE_HEAD_TEXT_CLASS`, for sticky and div grids             |
+| `TABLE_HEAD_CELL_CHECKBOX_CLASS`                        | the selection cell: `w-10 px-3 py-2 text-left font-medium` plus `TABLE_CHECKBOX_HIT_CLASS`                                                                                              |
+| `TABLE_CHECKBOX_HIT_CLASS`                              | 44px checkbox hit area on coarse pointers; put it on a body checkbox cell                                                                                                               |
+| `TABLE_HEAD_GRID_CLASS`                                 | header row of a div-grid table (compose with the grid template)                                                                                                                         |
+| `TABLE_BODY_CELL_CLASS`                                 | body cell: `px-3 py-2.5 align-middle text-xs`                                                                                                                                           |
+| `TABLE_ROW_HOVER_CLASS`                                 | body row hover: `hover:bg-table-hover transition-colors`                                                                                                                                |
+| `TABLE_BODY_DIVIDER_CLASS`                              | hand-rolled `<tbody>` row separators (`divide-line-subtle divide-y`, same as `DataTable`). Put it on the `<tbody>` and drop tr-level `border-b` / `last:border-0`, or the lines double. |
+| `TABLE_ACTIONS_HEAD_CLASS` / `TABLE_ACTIONS_CELL_CLASS` | actions column, icon-width (`px-2 text-right`). Compose with `cn`.                                                                                                                      |
 
 ### Look (2026-12-27): follows `PM_MOCKUP` density
 
@@ -46,12 +46,12 @@ Both run in CI (`Table header contract` step). Exit 1 lists `file:line  RULE  te
 Detection lives in `scripts/table-header-audit-lib.mjs`; the scan covers tracked **and
 untracked** `src/**/*.{ts,tsx,js,jsx}` (non-test).
 
-| Rule | Fires on |
-|---|---|
-| `INLINE-HEADER` | inside any `<thead>` / `<TableHeader>` block: `uppercase`, `capitalize`, any `tracking-*`, `text-xs/sm/base/lg`, `text-[Npx]`, `font-light/normal/medium/semibold/bold`, `text-foreground/muted-foreground/muted`, `bg-muted/card/secondary/accent/background` |
-| `OPAQUE-CLASS` | `className={ident}` inside a header block, unless the same file defines `const ident = [cn(]TABLE_�` |
-| `GRID-HEADER` | a line with `grid-cols` plus `uppercase` or `tracking-*` (a div-grid "table" has no `<thead>`) |
-| `BARE-HEADER` | a `<th>` inside a header block that references no contract constant (directly, or via a local const composed from `TABLE_*`). Catches a header that forgot the typography entirely, which the three rules above cannot see (it renders UA-bold). Exempt: `aria-hidden` zero-width spacer cells. |
+| Rule            | Fires on                                                                                                                                                                                                                                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INLINE-HEADER` | inside any `<thead>` / `<TableHeader>` block: `uppercase`, `capitalize`, any `tracking-*`, `text-xs/sm/base/lg`, `text-[Npx]`, `font-light/normal/medium/semibold/bold`, `text-foreground/muted-foreground/muted`, `bg-muted/card/secondary/accent/background`                                  |
+| `OPAQUE-CLASS`  | `className={ident}` inside a header block, unless the same file defines `const ident = [cn(]TABLE_�`                                                                                                                                                                                            |
+| `GRID-HEADER`   | a line with `grid-cols` plus `uppercase` or `tracking-*` (a div-grid "table" has no `<thead>`)                                                                                                                                                                                                  |
+| `BARE-HEADER`   | a `<th>` inside a header block that references no contract constant (directly, or via a local const composed from `TABLE_*`). Catches a header that forgot the typography entirely, which the three rules above cannot see (it renders UA-bold). Exempt: `aria-hidden` zero-width spacer cells. |
 
 The scan is **text-based on purpose**. The earlier tag-level regex was truncated by the
 `>` in variants such as `[&>span]:uppercase`, and listed only `tracking-wider|widest`, so
@@ -76,27 +76,27 @@ converged. **All `<thead>`-bearing files are now compliant.** Column counts are
 re-derivable with `grep -c '<th ' <file>` (trailing space) — a bare `grep -c '<th'`
 also counts `<thead`.
 
-| File | Was | How |
-|---|---|---|
-| `components/ui/DataTable.tsx` | 3 | the lever — consumes the contract |
-| `plugins/tl_scorecard/components/hbpr/AssignedLeadersTable.tsx` | 8 | contract, composes `px-3` |
-| `plugins/engagement/components/TeamBreakdownTable.tsx` | 9 | **migrated onto `DataTable`** — 8 column defs, custom card header kept, no `searchColumn` |
-| `plugins/tl_scorecard/components/hbpr/HbprRecordExplorer.tsx` | 7 | contract, composes `py-2` |
-| `pages/admin/ResourceAccessPage.tsx` | 6 | contract; its select-all cell uses `cn(TABLE_HEAD_CELL_CHECKBOX_CLASS, "w-12")` |
-| `plugins/tl_scorecard/components/records/RecordListPanel.tsx` | 6 | contract, composes `py-2`; `max-md:sr-only` kept on the `<thead>` |
-| `plugins/skills/components/SkillsCatalogWorkspace.tsx` | 4 | contract, composes `px-3` |
-| `pages/admin/components/ResourceAccessMemberList.tsx` | 4 | contract, bare |
-| `pages/settings/components/ClientAssignmentSection.tsx` | 3 | contract, composes `px-0 py-0 pb-2 pr-2` |
-| `plugins/ticket_kpi/components/MemberTicketRecordsTable.tsx` | 2 | contract, bare |
-| `pages/hr/components/HRTableShell.tsx` | 1 | contract, bare |
-| `pages/admin/components/HolidayTable.tsx` | 1 | **migrated onto `DataTable`** (pilot) |
-| `pages/admin/components/ReportUserTable.tsx` | 1 | contract, composes `px-6 py-4` |
-| `plugins/payroll/components/PayrollRunLinesTable.tsx` | 1 | row class only |
-| `plugins/site_backup/components/RestorePreviewTable.tsx` | 1 | row class only |
-| `plugins/site_backup/pages/BackupRestorePage.tsx` | 1 | row class only |
-| `plugins/ticket_kpi/components/TestMappingResult.tsx` | 1 | contract, composes `px-2 py-1` |
-| `plugins/ticket_kpi/components/UploadPreviewPanel.tsx` | 1 | contract, composes `px-3 py-2` |
-| `pages/standby/components/WeeklyGeneratorDialog.tsx` | 1 | contract, composes `px-3 py-1`; pinned test rewritten |
+| File                                                            | Was | How                                                                                       |
+| --------------------------------------------------------------- | --- | ----------------------------------------------------------------------------------------- |
+| `components/ui/DataTable.tsx`                                   | 3   | the lever — consumes the contract                                                         |
+| `plugins/tl_scorecard/components/hbpr/AssignedLeadersTable.tsx` | 8   | contract, composes `px-3`                                                                 |
+| `plugins/engagement/components/TeamBreakdownTable.tsx`          | 9   | **migrated onto `DataTable`** — 8 column defs, custom card header kept, no `searchColumn` |
+| `plugins/tl_scorecard/components/hbpr/HbprRecordExplorer.tsx`   | 7   | contract, composes `py-2`                                                                 |
+| `pages/admin/ResourceAccessPage.tsx`                            | 6   | contract; its select-all cell uses `cn(TABLE_HEAD_CELL_CHECKBOX_CLASS, "w-12")`           |
+| `plugins/tl_scorecard/components/records/RecordListPanel.tsx`   | 6   | contract, composes `py-2`; `max-md:sr-only` kept on the `<thead>`                         |
+| `plugins/skills/components/SkillsCatalogWorkspace.tsx`          | 4   | contract, composes `px-3`                                                                 |
+| `pages/admin/components/ResourceAccessMemberList.tsx`           | 4   | contract, bare                                                                            |
+| `pages/settings/components/ClientAssignmentSection.tsx`         | 3   | contract, composes `px-0 py-0 pb-2 pr-2`                                                  |
+| `plugins/ticket_kpi/components/MemberTicketRecordsTable.tsx`    | 2   | contract, bare                                                                            |
+| `pages/hr/components/HRTableShell.tsx`                          | 1   | contract, bare                                                                            |
+| `pages/admin/components/HolidayTable.tsx`                       | 1   | **migrated onto `DataTable`** (pilot)                                                     |
+| `pages/admin/components/ReportUserTable.tsx`                    | 1   | contract, composes `px-6 py-4`                                                            |
+| `plugins/payroll/components/PayrollRunLinesTable.tsx`           | 1   | row class only                                                                            |
+| `plugins/site_backup/components/RestorePreviewTable.tsx`        | 1   | row class only                                                                            |
+| `plugins/site_backup/pages/BackupRestorePage.tsx`               | 1   | row class only                                                                            |
+| `plugins/ticket_kpi/components/TestMappingResult.tsx`           | 1   | contract, composes `px-2 py-1`                                                            |
+| `plugins/ticket_kpi/components/UploadPreviewPanel.tsx`          | 1   | contract, composes `px-3 py-2`                                                            |
+| `pages/standby/components/WeeklyGeneratorDialog.tsx`            | 1   | contract, composes `px-3 py-1`; pinned test rewritten                                     |
 
 Migrated so far (2 of the hand-rolled tables): `HolidayTable` (5 cols) and
 `TeamBreakdownTable` (8 cols). Both prove the recipe in §4.
@@ -131,7 +131,7 @@ as part of the migration.
 3. Replace each `<th>`'s typography with the constant. **Compose** any
    table-specific padding: `cn(TABLE_HEAD_CELL_CLASS, "py-2")`. `cn` is
    tailwind-merge, so the later padding wins — but only for the padding group.
-4. Never append an *alignment* in a template string. `text-left` and `text-right`
+4. Never append an _alignment_ in a template string. `text-left` and `text-right`
    are the same merge group; in a template string both survive and CSS source order
    decides. Use `cn(TABLE_HEAD_CELL_CLASS, "text-right")`.
 
@@ -141,15 +141,22 @@ as part of the migration.
 2. Reuse `createEditDeleteActionsColumn` / `createCrudActionsColumn` /
    `createViewApproveRejectActionsColumn` from `@/components/ui/tableColumnHelpers`
    for action columns — they already carry accessible labels.
-3. **Omit `searchColumn`** unless you intend to *add* a search box. `DataTable`
-   renders its toolbar only when `searchPaths.length > 0 || enableColumnVisibility`.
+3. **Omit `searchColumn`** unless you intend to _add_ a search box. `DataTable`
+   renders its toolbar only when it has a search, a Columns menu (on by default) or `toolbarActions`.
    A migration must be behavior-preserving.
 4. Drop the table's own `overflow-x-auto` wrapper (`DataTable` owns the single
    scroll viewport) and use the documented wrapper:
    `<GlassCard className="p-4"><DataTable … /></GlassCard>`.
 5. Tests that render a real `DataTable` need the jsdom stub:
    ```ts
-   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+   vi.stubGlobal(
+     "ResizeObserver",
+     class {
+       observe() {}
+       unobserve() {}
+       disconnect() {}
+     },
+   );
    ```
 
 **Migrating a table also breaks the CONSUMING page's test.** `DataTable` mounts a
@@ -177,15 +184,13 @@ migrate, and add the stub to each page test in the same diff.
    deliberately.
 6. **Table padding is composed per table on purpose.** Dense lists, inline form
    tables and preview grids keep their own padding via `cn`. That is not drift —
-   the *typography* and *fill* are what the contract owns.
+   the _typography_ and _fill_ are what the contract owns.
 
 ## 6. Known gaps (verified, not assumed)
 
-- **`DataTable` has no mobile card mode.** `03-FRONTEND-PATTERNS.md`'s "three-mode
-  responsive table" describes an intent that was never implemented; the viewport is
-  `overflow-x-auto` only. Tables needing a mobile card treatment implement it
-  themselves (`AssignedLeadersTable`'s `md:hidden` list, `RecordListPanel`'s
-  `max-md:sr-only`), which is why they are not migrated.
+- **Phone cards are opt-in.** `DataTable` renders cards below 768px when given
+  `mobileCard`; without it the viewport scrolls sideways. `AssignedLeadersTable`
+  and `RecordListPanel` still use their own phone layouts.
 - **`/admin/backup-restore` shows its table only when backups exist.** The
   2026-10-13 browser check used a dev DB with one backup (7 headers, all
   contract-weight).
@@ -240,7 +245,7 @@ mockup captures live in `design-screenshots/tables-plan/mocks/`.
 - `meta.priority` is `1 | 2 | 3`. `undefined` means never hidden; 3 hides first,
   right to left within a priority, then 2. Every column with a priority needs an
   explicit `id` (dev warning otherwise). `meta.truncate` renders `max-w-0
-  truncate` with the full text in `title`.
+truncate` with the full text in `title`.
 - **The priority rule (one rule for every table):** priority 1 = person/name,
   date, status, hours/days, actions, select; priority 2 = type, client, team;
   priority 3 = description/reason (also `truncate`), ticket references, payroll
@@ -277,7 +282,7 @@ mockup captures live in `design-screenshots/tables-plan/mocks/`.
   Browser-verified: `/settings`, `/tl-scorecard?tab=records`,
   `/admin/resource-access` (select-all checkbox intact in its `w-12` cell),
   `/admin/skills/catalog` — all headers read `14px / weight 500 /
-  text-transform: none / transparent`. Captures in
+text-transform: none / transparent`. Captures in
   `design-screenshots/tables-plan/{phaseA,phaseB}/`.
 - **2026-10-05 (de-bloating start)** — `TeamBreakdownTable` migrated onto
   `DataTable` (8 column defs, custom card header kept, `searchColumn` omitted so no
@@ -287,8 +292,8 @@ mockup captures live in `design-screenshots/tables-plan/mocks/`.
   columns, 1 row, sortable headers, result count, transparent header
   (`design-screenshots/tables-plan/engagement/`).
 - **2026-10-12 (row-actions pill)** — `DataTable` moves `id: "actions"` cells into a hover-revealed floating pill (`RowActionsPill`) on fine pointers; coarse pointers keep the column. Approval-bearing columns opt out with `meta: { actionsDisplay: "column" }` (set in the approval helpers and on the approval columns). The actions column is no longer hideable. Browser-verified 2026-10-13 (`scripts/row-actions-pill-verify.mjs`, 18/18
-checks): hover/focus-within reveal, labeled actions at xl, Edit click
-through, opt-out columns unchanged, no pill on coarse pointers, dark theme OK.
+  checks): hover/focus-within reveal, labeled actions at xl, Edit click
+  through, opt-out columns unchanged, no pill on coarse pointers, dark theme OK.
 - **2026-10-13 (pill clip fix)** — the pill renders INSIDE the `overflow-x-auto`
   scroll container, so its clip bound is the scroller's visible rect, not
   `window.innerWidth`: the card edge is ~50px inside the viewport in the admin
