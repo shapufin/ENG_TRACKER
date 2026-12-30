@@ -99,24 +99,25 @@ describe("approvals queue selection", () => {
     await waitFor(() => expect(overtimeService.bulkApprove).toHaveBeenCalledWith([12]));
   });
 
-  it("drops the selection when the month changes", async () => {
+  it("drops the selection when the month changes, also after coming back", async () => {
     show();
+    const pickMonth = async (index: number, date_from: string, date_to: string) => {
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Filter by month" }), {
+        key: "ArrowDown",
+      });
+      const name = new Date(2026, index, 1).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "long",
+      });
+      fireEvent.click(await screen.findByRole("option", { name }));
+      await waitFor(() =>
+        expect(overtimeService.getTeamPending).toHaveBeenLastCalledWith({ date_from, date_to })
+      );
+      return within(await row("Ann")).getByRole("checkbox");
+    };
     await tick("Ann");
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Filter by month" }), {
-      key: "ArrowDown",
-    });
-    const november = new Date(2026, 10, 1).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "long",
-    });
-    fireEvent.click(await screen.findByRole("option", { name: november }));
-    await waitFor(() =>
-      expect(overtimeService.getTeamPending).toHaveBeenLastCalledWith({
-        date_from: "2026-11-01",
-        date_to: "2026-11-30",
-      })
-    );
-    expect(within(await row("Ann")).getByRole("checkbox")).not.toBeChecked();
+    expect(await pickMonth(10, "2026-11-01", "2026-11-30")).not.toBeChecked();
+    expect(await pickMonth(11, "2026-12-01", "2026-12-31")).not.toBeChecked();
   });
 
   it("keeps the ticks when a bulk approve fails", async () => {
