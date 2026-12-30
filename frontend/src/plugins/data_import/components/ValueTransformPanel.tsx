@@ -56,7 +56,7 @@ export const ValueTransformPanel: React.FC<ValueTransformPanelProps> = ({
           return (
             <div key={field.key} className="space-y-3 rounded-lg border p-4">
               <div className="space-y-1">
-                <Label className="text-base">{field.label}</Label>
+                <Label variant="heading">{field.label}</Label>
                 <p className="text-muted-foreground text-xs">
                   Column: <span className="font-medium">{column}</span>
                 </p>

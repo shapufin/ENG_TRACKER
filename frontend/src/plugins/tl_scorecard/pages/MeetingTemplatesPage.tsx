@@ -239,7 +239,13 @@ const TemplatesEditor: React.FC<{ rows: MeetingTemplateVersion[] }> = ({ rows })
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedSwitch ariaLabel="Template" options={TYPES} value={type} onChange={setType} />
+        <SegmentedSwitch
+          ariaLabel="Template"
+          tone="view"
+          options={TYPES}
+          value={type}
+          onChange={setType}
+        />
         <p className="text-muted-foreground text-sm">{versionText(row)}</p>
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">

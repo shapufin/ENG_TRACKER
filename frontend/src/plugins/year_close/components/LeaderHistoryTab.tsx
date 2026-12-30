@@ -111,9 +111,7 @@ export const LeaderHistoryTab: React.FC<LeaderHistoryTabProps> = ({ years }) => 
   return (
     <GlassCard delay={0} className="overflow-hidden p-0">
       <div className="border-border flex items-center gap-2 border-b px-4 py-3">
-        <Label htmlFor="archive-leader-year" className="text-xs">
-          Year
-        </Label>
+        <Label htmlFor="archive-leader-year">Year</Label>
         <Select value={String(year)} onValueChange={(value) => setYear(Number(value))}>
           <SelectTrigger id="archive-leader-year" className="w-28" controlSize="sm">
             <SelectValue />

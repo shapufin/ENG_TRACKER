@@ -32,9 +32,9 @@ const buttonVariants = cva(
         lg: "h-10 rounded-[var(--control-radius)] px-6",
         icon: "h-8 w-8",
         // Token-backed heights so a toolbar's buttons align with its fields (controlSurface.ts).
-        "control-sm": "h-[var(--control-h-sm)] rounded-[var(--control-radius)] px-3",
-        control: "h-[var(--control-h)] rounded-[var(--control-radius)] px-4",
-        "control-lg": "h-[var(--control-h-lg)] rounded-[var(--control-radius)] px-5",
+        "control-sm": "h-[var(--control-h-sm)] rounded-[var(--control-radius)] px-3 text-xs",
+        control: "h-[var(--control-h)] rounded-[var(--control-radius)] px-4 text-xs",
+        "control-lg": "h-[var(--control-h-lg)] rounded-[var(--control-radius)] px-5 text-xs",
         "control-icon-sm":
           "h-[var(--control-h-sm)] w-[var(--control-h-sm)] rounded-[var(--control-radius)] p-0",
         "control-xs":

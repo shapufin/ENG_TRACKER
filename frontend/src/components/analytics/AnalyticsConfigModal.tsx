@@ -179,9 +179,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="trend_threshold" className="text-xs">
-                      Trend Change (%)
-                    </Label>
+                    <Label htmlFor="trend_threshold">Trend Change (%)</Label>
                     <Input
                       id="trend_threshold"
                       type="number"
@@ -198,9 +196,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="concentration_threshold" className="text-xs">
-                      Concentration Share (%)
-                    </Label>
+                    <Label htmlFor="concentration_threshold">Concentration Share (%)</Label>
                     <Input
                       id="concentration_threshold"
                       type="number"
@@ -217,9 +213,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="spike_threshold" className="text-xs">
-                      Spike Multiplier (x avg)
-                    </Label>
+                    <Label htmlFor="spike_threshold">Spike Multiplier (x avg)</Label>
                     <Input
                       id="spike_threshold"
                       type="number"
@@ -232,9 +226,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="backlog_threshold" className="text-xs">
-                      Backlog (min pending)
-                    </Label>
+                    <Label htmlFor="backlog_threshold">Backlog (min pending)</Label>
                     <Input
                       id="backlog_threshold"
                       type="number"
@@ -250,7 +242,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
                     />
                   </div>
                   <div className="col-span-2 space-y-1">
-                    <Label htmlFor="status_bottleneck_threshold" className="text-xs">
+                    <Label htmlFor="status_bottleneck_threshold">
                       Status Bottleneck (% pending)
                     </Label>
                     <Input

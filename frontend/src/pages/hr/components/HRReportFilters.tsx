@@ -91,7 +91,7 @@ export const HRReportFilters: React.FC<HRReportFiltersProps> = ({
     <GlassCard className="space-y-3 p-4">
       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(225px,1.25fr)_repeat(4,minmax(0,1fr))]">
         <div className="space-y-1.5">
-          <Label className="text-muted-foreground text-xs font-medium">Date range</Label>
+          <Label className="text-muted-foreground font-medium">Date range</Label>
           <DateRangePicker
             from={start}
             to={end}

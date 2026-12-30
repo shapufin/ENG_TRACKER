@@ -227,7 +227,7 @@ export const UploadPreviewPanel: React.FC<UploadPreviewPanelProps> = ({
                   checked={saveMappingOverrides}
                   onCheckedChange={(checked) => onSaveMappingOverridesChange(checked === true)}
                 />
-                <Label htmlFor="save-mapping-overrides" className="text-xs font-normal">
+                <Label htmlFor="save-mapping-overrides" className="font-normal">
                   Save this mapping to the profile for future imports
                 </Label>
               </div>

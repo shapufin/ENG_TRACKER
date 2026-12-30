@@ -9,7 +9,7 @@ export const AdminBreadcrumbNav: React.FC<{ items: AdminNavItem[] }> = ({ items 
   if (crumbs.length === 0) return null;
   return (
     <nav aria-label="Breadcrumb" className="mb-2">
-      <ol className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <ol className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
         {crumbs.map((crumb, i) => {
           const last = i === crumbs.length - 1;
           return (
@@ -18,12 +18,15 @@ export const AdminBreadcrumbNav: React.FC<{ items: AdminNavItem[] }> = ({ items 
               {crumb.to ? (
                 <Link
                   to={crumb.to}
-                  className="rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="hover:text-foreground focus-visible:ring-ring rounded-sm focus-visible:ring-2"
                 >
                   {crumb.label}
                 </Link>
               ) : (
-                <span aria-current={last ? "page" : undefined} className={last ? "font-medium text-foreground" : undefined}>
+                <span
+                  aria-current={last ? "page" : undefined}
+                  className={last ? "text-foreground font-medium" : undefined}
+                >
                   {crumb.label}
                 </span>
               )}

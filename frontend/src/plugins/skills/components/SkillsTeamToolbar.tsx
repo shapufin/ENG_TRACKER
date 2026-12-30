@@ -1,4 +1,5 @@
 import React from "react";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Filter, Flame, Grid2X2, LayoutGrid, List, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -31,48 +32,47 @@ export const SkillsTeamToolbar: React.FC<SkillsTeamToolbarProps> = ({
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground text-xs font-semibold">View</span>
-          <div
-            className="border-border bg-muted/30 flex flex-wrap rounded-xl border p-1 shadow-inner"
-            role="group"
-            aria-label="Skills view"
-          >
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "matrix" ? "secondary" : "ghost"}
-              aria-pressed={viewMode === "matrix"}
-              onClick={() => onViewModeChange("matrix")}
-            >
-              <Grid2X2 className="mr-2 h-4 w-4" aria-hidden="true" /> Matrix
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "dense" ? "secondary" : "ghost"}
-              aria-pressed={viewMode === "dense"}
-              onClick={() => onViewModeChange("dense")}
-            >
-              <LayoutGrid className="mr-2 h-4 w-4" aria-hidden="true" /> Dense
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "heatmap" ? "secondary" : "ghost"}
-              aria-pressed={viewMode === "heatmap"}
-              onClick={() => onViewModeChange("heatmap")}
-            >
-              <Flame className="mr-2 h-4 w-4" aria-hidden="true" /> Heatmap
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "list" ? "secondary" : "ghost"}
-              aria-pressed={viewMode === "list"}
-              onClick={() => onViewModeChange("list")}
-            >
-              <List className="mr-2 h-4 w-4" aria-hidden="true" /> List
-            </Button>
-          </div>
+          <SegmentedSwitch
+            ariaLabel="Skills view"
+            tone="view"
+            className="flex-wrap"
+            value={viewMode}
+            onChange={onViewModeChange}
+            options={[
+              {
+                value: "matrix",
+                label: (
+                  <>
+                    <Grid2X2 className="h-3.5 w-3.5" aria-hidden="true" /> Matrix
+                  </>
+                ),
+              },
+              {
+                value: "dense",
+                label: (
+                  <>
+                    <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Dense
+                  </>
+                ),
+              },
+              {
+                value: "heatmap",
+                label: (
+                  <>
+                    <Flame className="h-3.5 w-3.5" aria-hidden="true" /> Heatmap
+                  </>
+                ),
+              },
+              {
+                value: "list",
+                label: (
+                  <>
+                    <List className="h-3.5 w-3.5" aria-hidden="true" /> List
+                  </>
+                ),
+              },
+            ]}
+          />
         </div>
         <span
           className="text-tone-success-text border-tone-success-border bg-tone-success-surface inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm"

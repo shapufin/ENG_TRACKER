@@ -105,11 +105,11 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             type="button"
             tabIndex={-1}
             className={cn(
-              "absolute right-0 top-0 flex h-10 w-10 items-center justify-center",
+              "absolute top-0 right-0 flex h-10 w-10 items-center justify-center",
               "cursor-pointer border-none bg-transparent",
               "text-muted-foreground hover:text-foreground",
               "pointer-events-auto z-10",
-              "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+              "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden",
               disabled && "cursor-not-allowed opacity-50"
             )}
             disabled={disabled}

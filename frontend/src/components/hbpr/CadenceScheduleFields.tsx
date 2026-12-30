@@ -114,9 +114,7 @@ export const CadenceScheduleFields: React.FC<CadenceScheduleFieldsProps> = ({
       {/* Monthly Pattern Selection */}
       {isMonthly && (
         <div className="bg-muted/20 space-y-3 rounded-lg border p-3">
-          <Label className="text-muted-foreground text-xs font-semibold">
-            Monthly recurrence pattern
-          </Label>
+          <Label className="text-muted-foreground font-semibold">Monthly recurrence pattern</Label>
           <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
@@ -149,9 +147,7 @@ export const CadenceScheduleFields: React.FC<CadenceScheduleFieldsProps> = ({
           {isNthWeekdayMonthly && (
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div className="space-y-1">
-                <Label htmlFor={`${idPrefix}-nth-week`} className="text-xs">
-                  Week of month
-                </Label>
+                <Label htmlFor={`${idPrefix}-nth-week`}>Week of month</Label>
                 <Select
                   value={String(value.cadence_nth_week ?? 2)}
                   onValueChange={(v) => onFieldChange("cadence_nth_week", Number(v))}
@@ -170,9 +166,7 @@ export const CadenceScheduleFields: React.FC<CadenceScheduleFieldsProps> = ({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor={`${idPrefix}-monthly-weekday`} className="text-xs">
-                  Day of week
-                </Label>
+                <Label htmlFor={`${idPrefix}-monthly-weekday`}>Day of week</Label>
                 <Select
                   value={String(value.cadence_day_of_week ?? 3)}
                   onValueChange={(v) => onFieldChange("cadence_day_of_week", Number(v))}

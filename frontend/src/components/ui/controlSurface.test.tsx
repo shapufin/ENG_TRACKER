@@ -30,7 +30,7 @@ describe("controlSurface recipe", () => {
 
   it("area kind uses min-h instead of a fixed height", () => {
     const c = controlSurface({ kind: "area" });
-    expect(c).toContain("min-h-24");
+    expect(c).toContain("min-h-16");
     expect(c).not.toContain("h-[var(--control-h)]");
     expect(c).toContain("resize-y");
   });
@@ -51,7 +51,7 @@ describe("controls consume the recipe", () => {
 
   it("Textarea", () => {
     render(<Textarea aria-label="t" />);
-    expect(screen.getByLabelText("t")).toHaveClass("min-h-24", "leading-6", "resize-y");
+    expect(screen.getByLabelText("t")).toHaveClass("min-h-16", "leading-5", "resize-y");
   });
 
   it("SelectTrigger", () => {

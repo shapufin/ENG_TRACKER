@@ -43,7 +43,7 @@ describe("Chip", () => {
     const { rerender } = render(<Chip pressed={false}>Idle</Chip>);
     const idle = screen.getByRole("button", { name: "Idle" });
     expect(idle.className).toContain("bg-muted");
-    expect(idle.className).toContain("border-transparent");
+    expect(idle.className).toContain("border-border");
     expect(idle.className).not.toContain("rounded-full");
     rerender(<Chip pressed>Idle</Chip>);
     const active = screen.getByRole("button", { name: "Idle" });

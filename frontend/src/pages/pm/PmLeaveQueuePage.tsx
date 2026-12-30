@@ -142,7 +142,7 @@ export const PmLeaveQueuePage: React.FC = () => {
         className="border-border bg-card shadow-card grid gap-3 rounded-xl border p-4 sm:grid-cols-3"
       >
         <div className="space-y-1">
-          <Label htmlFor="pm-queue-status" className="text-muted-foreground text-xs">
+          <Label htmlFor="pm-queue-status" className="text-muted-foreground">
             Status
           </Label>
           <Select
@@ -162,7 +162,7 @@ export const PmLeaveQueuePage: React.FC = () => {
           </Select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="pm-queue-type" className="text-muted-foreground text-xs">
+          <Label htmlFor="pm-queue-type" className="text-muted-foreground">
             Request type
           </Label>
           <Select value={typeFilter} onValueChange={(v) => handleFilterChange(setTypeFilter, v)}>
@@ -178,7 +178,7 @@ export const PmLeaveQueuePage: React.FC = () => {
           </Select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="pm-queue-year" className="text-muted-foreground text-xs">
+          <Label htmlFor="pm-queue-year" className="text-muted-foreground">
             Year
           </Label>
           <Select value={yearFilter} onValueChange={(v) => handleFilterChange(setYearFilter, v)}>

@@ -38,7 +38,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
     {selectedNodeData ? (
       <div className="space-y-3">
         <div>
-          <Label className="text-xs">Shape Role</Label>
+          <Label>Shape Role</Label>
           <Select
             value={selectedNodeData.shape_type}
             onValueChange={(v: string) => updateSelectedNode("shape_type", v as ShapeType)}
@@ -56,7 +56,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           </Select>
         </div>
         <div>
-          <Label className="text-xs">Shape Silhouette</Label>
+          <Label>Shape Silhouette</Label>
           <Select
             value={(selectedNodeData.custom_fields?.shape_geometry as string) || "rounded"}
             onValueChange={(v: string) =>
@@ -80,7 +80,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           </Select>
         </div>
         <div>
-          <Label className="text-xs">Border Style</Label>
+          <Label>Border Style</Label>
           <Select
             value={(selectedNodeData.custom_fields?.border_style as string) || "solid"}
             onValueChange={(v: string) =>
@@ -103,14 +103,14 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           </Select>
         </div>
         <div>
-          <Label className="text-xs">Display name</Label>
+          <Label>Display name</Label>
           <Input
             value={selectedNodeData.display_name}
             onChange={(e) => updateSelectedNode("display_name", e.target.value)}
           />
         </div>
         <div>
-          <Label className="text-xs">Subtitle</Label>
+          <Label>Subtitle</Label>
           <Input
             value={selectedNodeData.subtitle ?? ""}
             placeholder="e.g. Senior / Specialist"
@@ -118,7 +118,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           />
         </div>
         <div>
-          <Label className="text-xs">Role / title</Label>
+          <Label>Role / title</Label>
           <Input
             value={selectedNodeData.role_title ?? ""}
             placeholder="e.g. Frontend Architect"
@@ -126,7 +126,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           />
         </div>
         <div>
-          <Label className="text-xs">Department / group</Label>
+          <Label>Department / group</Label>
           <Input
             value={selectedNodeData.department_label ?? ""}
             placeholder="e.g. Core Platform"
@@ -134,7 +134,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           />
         </div>
         <div>
-          <Label className="text-xs">Tech Level / Seniority</Label>
+          <Label>Tech Level / Seniority</Label>
           <Input
             value={(selectedNodeData.custom_fields?.tech_level as string) ?? ""}
             placeholder="e.g. L3, L4 Lead, L5"
@@ -147,7 +147,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           />
         </div>
         <div>
-          <Label className="text-xs">Color accent</Label>
+          <Label>Color accent</Label>
           <Select
             value={(selectedNodeData.custom_fields?.color_theme as string) || "default"}
             onValueChange={(v: string) =>
@@ -173,7 +173,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           </Select>
         </div>
         <div>
-          <Label className="text-xs">Status</Label>
+          <Label>Status</Label>
           <Select
             value={selectedNodeData.status}
             onValueChange={(v: string) => updateSelectedNode("status", v as NodeStatus)}
@@ -191,7 +191,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           </Select>
         </div>
         <div>
-          <Label className="text-xs">Description / notes</Label>
+          <Label>Description / notes</Label>
           <Textarea
             rows={3}
             value={selectedNodeData.description ?? ""}
@@ -202,7 +202,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
     ) : hasSelectedEdge ? (
       <div className="space-y-3">
         <div>
-          <Label className="text-xs">Edge relationship</Label>
+          <Label>Edge relationship</Label>
           <Select
             value={selectedEdgeData?.edge_type ?? "reports_to"}
             onValueChange={(v: string) => updateSelectedEdgeType(v as EdgeType)}
@@ -220,7 +220,7 @@ export const BuilderCanvasInspector: React.FC<BuilderCanvasInspectorProps> = ({
           </Select>
         </div>
         <div>
-          <Label className="text-xs">Connector Line Style</Label>
+          <Label>Connector Line Style</Label>
           <Select
             value={selectedEdgeData?.line_style || "step"}
             onValueChange={(v: string) => updateSelectedEdgeLineStyle?.(v)}

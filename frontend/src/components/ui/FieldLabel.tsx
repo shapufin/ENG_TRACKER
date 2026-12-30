@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { Label, RequiredMark } from "./label";
 
 interface FieldLabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {
   required?: boolean;
@@ -19,19 +20,12 @@ export const FieldLabel = ({
   hint,
   ...props
 }: FieldLabelProps) => (
-  <label
-    className={cn(
-      "text-muted-foreground flex items-center gap-1.5 text-xs font-semibold",
-      className
-    )}
+  <Label
+    className={cn("text-muted-foreground flex items-center gap-1.5 font-semibold", className)}
     {...props}
   >
     <span>{children}</span>
-    {required && (
-      <span aria-hidden="true" className="text-tone-danger-text">
-        *
-      </span>
-    )}
+    {required && <RequiredMark />}
     {hint && <span className="ml-auto font-normal">{hint}</span>}
-  </label>
+  </Label>
 );

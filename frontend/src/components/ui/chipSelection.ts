@@ -12,4 +12,3 @@ export function toggleChipSelection<V>(current: readonly V[], value: V, multi: b
   }
   return [value];
 }
-

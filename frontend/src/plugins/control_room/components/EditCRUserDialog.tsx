@@ -164,9 +164,7 @@ export const EditCRUserDialog: React.FC<EditCRUserDialogProps> = ({
           checked={form.is_active}
           onCheckedChange={(v) => updateField("is_active", !!v)}
         />
-        <Label htmlFor="cr-edit-active" className="text-sm">
-          Active (CR access enabled)
-        </Label>
+        <Label htmlFor="cr-edit-active">Active (CR access enabled)</Label>
       </div>
     </FormDialog>
   );

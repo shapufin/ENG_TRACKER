@@ -32,7 +32,7 @@ export const FilterSelect = <T extends { id: number | string }>({
   ];
   return (
     <div className="space-y-1.5">
-      <Label className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+      <Label className="text-muted-foreground flex items-center gap-1.5 font-medium">
         {icon}
         {label}
       </Label>

@@ -167,7 +167,7 @@ export const ScheduledReportsPanel: React.FC<ScheduledReportsPanelProps> = ({ cu
         {showForm && (
           <div className="mt-3 space-y-3 rounded-lg border p-3">
             <div className="space-y-1">
-              <Label className="text-xs">Report Name</Label>
+              <Label>Report Name</Label>
               <Input
                 controlSize="sm"
                 value={newReport.name}
@@ -177,7 +177,7 @@ export const ScheduledReportsPanel: React.FC<ScheduledReportsPanelProps> = ({ cu
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label className="text-xs">Schedule</Label>
+                <Label>Schedule</Label>
                 <Select
                   value={newReport.schedule_type}
                   onValueChange={(v: "daily" | "weekly" | "monthly") =>
@@ -195,7 +195,7 @@ export const ScheduledReportsPanel: React.FC<ScheduledReportsPanelProps> = ({ cu
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Format</Label>
+                <Label>Format</Label>
                 <Select
                   value={newReport.report_format}
                   onValueChange={(v: "excel" | "csv") =>
@@ -213,7 +213,7 @@ export const ScheduledReportsPanel: React.FC<ScheduledReportsPanelProps> = ({ cu
               </div>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Recipients (comma-separated emails)</Label>
+              <Label>Recipients (comma-separated emails)</Label>
               <Input
                 controlSize="sm"
                 value={newReport.recipients}

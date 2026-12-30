@@ -77,7 +77,7 @@ export const OrganigramaPublishAudienceCard: React.FC<OrganigramaPublishAudience
   <GlassCard className="space-y-6 p-4">
     <div>
       <h2 className="text-lg font-semibold">Audience</h2>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-muted-foreground text-sm">
         Choose who can view the published chart. Audience groups are used only for chart visibility
         and do not change group permissions.
       </p>
@@ -114,7 +114,7 @@ export const OrganigramaPublishAudienceCard: React.FC<OrganigramaPublishAudience
 
     {audienceMode === "selected" && (
       <div className="space-y-4 rounded-lg border p-3">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Matching any selected role <strong>OR</strong> any selected group grants visibility.
         </p>
         <div className="space-y-2">
@@ -130,7 +130,7 @@ export const OrganigramaPublishAudienceCard: React.FC<OrganigramaPublishAudience
                     checked={selectedRoles.includes(role.code)}
                     onCheckedChange={() => onToggleRole(role.code)}
                   />
-                  <Label htmlFor={`role-${role.code}`} className="text-sm font-normal">
+                  <Label htmlFor={`role-${role.code}`} className="font-normal">
                     {role.name}
                   </Label>
                 </div>
@@ -150,7 +150,7 @@ export const OrganigramaPublishAudienceCard: React.FC<OrganigramaPublishAudience
             {groupsLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : groups.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No groups found.</p>
+              <p className="text-muted-foreground text-sm">No groups found.</p>
             ) : (
               <div className="grid gap-2">
                 {groups.map((group) => (
@@ -160,7 +160,7 @@ export const OrganigramaPublishAudienceCard: React.FC<OrganigramaPublishAudience
                       checked={selectedGroups.includes(group.id)}
                       onCheckedChange={() => onToggleGroup(group.id)}
                     />
-                    <Label htmlFor={`group-${group.id}`} className="text-sm font-normal">
+                    <Label htmlFor={`group-${group.id}`} className="font-normal">
                       {group.name} <span className="text-muted-foreground">({group.code})</span>
                     </Label>
                   </div>
@@ -180,7 +180,7 @@ export const OrganigramaPublishAudienceCard: React.FC<OrganigramaPublishAudience
               >
                 <ChevronLeft className="mr-1 h-3 w-3" /> Previous
               </Button>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-muted-foreground text-xs">
                 Page {groupPage} of {totalGroupPages}
               </span>
               <Button
@@ -197,7 +197,7 @@ export const OrganigramaPublishAudienceCard: React.FC<OrganigramaPublishAudience
           )}
         </div>
         {dirty && !audienceIsValid && (
-          <p className="text-sm text-destructive">Select at least one role or group.</p>
+          <p className="text-destructive text-sm">Select at least one role or group.</p>
         )}
       </div>
     )}
@@ -206,7 +206,7 @@ export const OrganigramaPublishAudienceCard: React.FC<OrganigramaPublishAudience
       {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Save audience
     </Button>
     {error && (
-      <div className="rounded-lg border border-destructive bg-destructive/5 p-3 text-sm text-destructive">
+      <div className="border-destructive bg-destructive/5 text-destructive rounded-lg border p-3 text-sm">
         <p className="flex items-center gap-2">
           <AlertCircle className="h-4 w-4" />
           {error}

@@ -54,7 +54,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{title}</p>
           {description && (
-            <p className="mt-0.5 text-sm text-pretty text-muted-foreground">{description}</p>
+            <p className="text-muted-foreground mt-0.5 text-sm text-pretty">{description}</p>
           )}
         </div>
         {actions}
@@ -75,7 +75,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <div className="max-w-md">
         <p className="text-sm font-medium">{title}</p>
         {description && (
-          <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>
+          <p className="text-muted-foreground mt-1 text-sm text-pretty">{description}</p>
         )}
       </div>
       {actions}

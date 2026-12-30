@@ -28,7 +28,7 @@ export const ClientSelector: React.FC<ClientSelectorProps> = ({
               checked={selectedClientIds.includes(client.id)}
               onCheckedChange={(checked) => onClientToggle(client.id, checked === true)}
             />
-            <Label htmlFor={`upload-client-${client.id}`} className="cursor-pointer text-xs">
+            <Label htmlFor={`upload-client-${client.id}`} className="cursor-pointer">
               {client.name}
             </Label>
           </div>

@@ -329,31 +329,6 @@
       "className=\"cursor-pointer text-sm font-semibold\"": 1,
       "className=\"text-xs\"": 1
     },
-    "src/components/analytics/AnalyticsConfigModal.tsx": {
-      "className=\"text-xs\"": 5
-    },
-    "src/components/analytics/AnalyticsFilters.tsx": {
-      "className=\"text-muted-foreground text-xs font-semibold\"": 4
-    },
-    "src/components/analytics/ScheduledReportsPanel.tsx": {
-      "className=\"text-xs\"": 4
-    },
-    "src/components/auth/BackupCodesPanel.tsx": {
-      "className=\"text-sm leading-snug font-normal\"": 1
-    },
-    "src/components/common/forms/SwitchField.tsx": {
-      "className=\"text-sm font-medium\"": 1
-    },
-    "src/components/common/forms/UserSelectField.tsx": {
-      "className=\"text-muted-foreground text-xs font-semibold\"": 1
-    },
-    "src/components/hbpr/CadenceScheduleFields.tsx": {
-      "className=\"text-muted-foreground text-xs font-semibold\"": 1,
-      "className=\"text-xs\"": 2
-    },
-    "src/components/ui/ColumnToggleMenu.tsx": {
-      "className=\"cursor-pointer truncate text-sm\"": 1
-    },
     "src/pages/admin/GlobalSettingsPage.tsx": {
       "className=\"text-sm font-semibold\"": 1
     },
@@ -369,64 +344,6 @@
     "src/pages/admin/components/TwoFactorPolicyCard.tsx": {
       "className=\"text-sm font-semibold\"": 1
     },
-    "src/pages/calendar/components/CalendarFormDialog.tsx": {
-      "className=\"text-xs font-medium\"": 3
-    },
-    "src/pages/hr/components/FilterSelect.tsx": {
-      "className=\"text-muted-foreground flex items-center gap-1.5 text-xs font-medium\"": 1
-    },
-    "src/pages/hr/components/HRReportFilters.tsx": {
-      "className=\"text-muted-foreground text-xs font-medium\"": 1
-    },
-    "src/pages/leave_management/components/LeaveRequestForm.tsx": {
-      "className=\"text-xs font-medium\"": 3
-    },
-    "src/pages/pm/PmDecisionTable.tsx": {
-      "className=\"text-xs font-medium\"": 1
-    },
-    "src/pages/pm/PmLeaveQueuePage.tsx": {
-      "className=\"text-muted-foreground text-xs\"": 3
-    },
-    "src/pages/pm/PmScorecardRecords.tsx": {
-      "className=\"text-muted-foreground text-xs\"": 2
-    },
-    "src/pages/settings/SettingsPage.tsx": {
-      "className=\"text-muted-foreground text-xs\"": 5
-    },
-    "src/pages/standby/components/StandbyFormDialog.tsx": {
-      "className=\"text-sm\"": 1
-    },
-    "src/pages/standby/components/WeeklyGeneratorDialog.tsx": {
-      "className=\"cursor-pointer text-sm font-normal\"": 1,
-      "className=\"text-muted-foreground text-xs font-semibold\"": 1
-    },
-    "src/plugins/control_room/components/ControlRoomFilters.tsx": {
-      "className=\"text-muted-foreground text-xs\"": 3
-    },
-    "src/plugins/control_room/components/EditCRUserDialog.tsx": {
-      "className=\"text-sm\"": 1
-    },
-    "src/plugins/data_import/components/ColumnMappingForm.tsx": {
-      "className=\"text-muted-foreground text-xs\"": 2
-    },
-    "src/plugins/data_import/components/ValueTransformPanel.tsx": {
-      "className=\"text-base\"": 1
-    },
-    "src/plugins/organigrama/components/BuilderCanvasInspector.tsx": {
-      "className=\"text-xs\"": 13
-    },
-    "src/plugins/organigrama/components/OrganigramaPublishAudienceCard.tsx": {
-      "className=\"text-sm font-normal\"": 2
-    },
-    "src/plugins/ticket_kpi/components/ClientSelector.tsx": {
-      "className=\"cursor-pointer text-xs\"": 1
-    },
-    "src/plugins/ticket_kpi/components/FieldMappingGrid.tsx": {
-      "className=\"text-xs\"": 1
-    },
-    "src/plugins/ticket_kpi/components/UploadPreviewPanel.tsx": {
-      "className=\"text-xs font-normal\"": 1
-    },
     "src/plugins/ticket_kpi/components/admin/ProfileAutoDetectSection.tsx": {
       "className=\"text-sm font-medium\"": 1
     },
@@ -435,24 +352,6 @@
     },
     "src/plugins/ticket_kpi/components/admin/ProfileDialog.tsx": {
       "className=\"text-sm\"": 2
-    },
-    "src/plugins/tl_scorecard/components/meetings/ActionItems.tsx": {
-      "className=\"text-muted-foreground text-xs\"": 1
-    },
-    "src/plugins/tl_scorecard/components/meetings/TaskReview.tsx": {
-      "className=\"text-muted-foreground text-xs\"": 1
-    },
-    "src/plugins/tl_scorecard/components/meetings/TeamFields.tsx": {
-      "className=\"text-base font-semibold\"": 1
-    },
-    "src/plugins/tl_scorecard/components/meetings/fields.tsx": {
-      "className=\"text-base font-semibold\"": 1
-    },
-    "src/plugins/tl_scorecard/components/records/RecordsTab.tsx": {
-      "className=\"text-muted-foreground text-xs font-semibold\"": 1
-    },
-    "src/plugins/year_close/components/LeaderHistoryTab.tsx": {
-      "className=\"text-xs\"": 1
     }
   },
   "DIALOG-SCROLL": {

@@ -230,7 +230,7 @@ export const PmNote: React.FC<{
   const changed = draft.trim() !== stored.trim();
   return (
     <section aria-label="Project Manager" className="space-y-2 px-4 py-5 sm:px-6">
-      <Label htmlFor={id} className="text-base font-semibold">
+      <Label htmlFor={id} variant="heading">
         Note for your Project Manager
       </Label>
       <p id={`${id}-hint`} className="text-muted-foreground text-xs">

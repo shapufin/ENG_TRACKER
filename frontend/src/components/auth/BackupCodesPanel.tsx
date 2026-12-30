@@ -78,7 +78,7 @@ export const BackupCodesPanel = ({
           onCheckedChange={(checked) => onAcknowledgedChange(checked === true)}
           className="mt-0.5"
         />
-        <Label htmlFor={`${idPrefix}-saved`} className="text-sm leading-snug font-normal">
+        <Label htmlFor={`${idPrefix}-saved`} className="leading-snug font-normal">
           I have saved these backup codes somewhere safe
         </Label>
       </div>

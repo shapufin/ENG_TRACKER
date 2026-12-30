@@ -1,4 +1,5 @@
 import React from "react";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -115,24 +116,16 @@ export const TicketKPIHeader: React.FC<TicketKPIHeaderProps> = ({
           </span>
         </div>
       )}
-      <div role="group" aria-label="Performance period" className="flex gap-1">
-        <Button
-          variant={viewMode === "month" ? "default" : "outline"}
-          size="control"
-          aria-pressed={viewMode === "month"}
-          onClick={() => onViewModeChange("month")}
-        >
-          Monthly
-        </Button>
-        <Button
-          variant={viewMode === "year" ? "default" : "outline"}
-          size="control"
-          aria-pressed={viewMode === "year"}
-          onClick={() => onViewModeChange("year")}
-        >
-          Yearly
-        </Button>
-      </div>
+      <SegmentedSwitch
+        ariaLabel="Performance period"
+        tone="view"
+        value={viewMode}
+        onChange={onViewModeChange}
+        options={[
+          { value: "month", label: "Monthly" },
+          { value: "year", label: "Yearly" },
+        ]}
+      />
       {viewMode === "year" && (
         <Select value={String(selectedYear)} onValueChange={(value) => onYearChange(Number(value))}>
           <SelectTrigger aria-label="Performance year" className="w-28 font-mono tabular-nums">

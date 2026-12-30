@@ -72,15 +72,13 @@ describe("TeamFilterBar mockup controls", () => {
     expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("renders the segmented grouping control with a 'Group' label and a primary-tinted selected option", () => {
+  it("renders the segmented grouping control with a 'Group' label and a white selected view", () => {
     render(<TeamFilterBar {...baseProps} />);
 
     expect(screen.getByText("Group")).toBeInTheDocument();
 
     const selected = screen.getByRole("button", { name: "By Day" });
-    expect(selected).toHaveClass("bg-primary/10");
-    expect(selected).toHaveClass("text-primary");
-    expect(selected).toHaveClass("border-primary/30");
+    expect(selected).toHaveClass("bg-card", "text-foreground");
   });
 
   it("passes the mockup dropdown surface class to the status and team selects", () => {

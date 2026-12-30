@@ -133,7 +133,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <Label htmlFor="leave-start-date" className="text-xs font-medium">
+          <Label htmlFor="leave-start-date" className="font-medium">
             Start date
           </Label>
           <div className="mt-1">
@@ -150,7 +150,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
         </div>
         {!isHalfDay && (
           <div>
-            <Label htmlFor="leave-end-date" className="text-xs font-medium">
+            <Label htmlFor="leave-end-date" className="font-medium">
               End date
             </Label>
             <div className="mt-1">
@@ -168,7 +168,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
         )}
       </div>
       <div>
-        <Label htmlFor="leave-reason" className="text-xs font-medium">
+        <Label htmlFor="leave-reason" className="font-medium">
           Reason
         </Label>
         <Textarea
