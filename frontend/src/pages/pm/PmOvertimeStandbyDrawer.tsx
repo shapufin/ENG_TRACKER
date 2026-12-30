@@ -96,10 +96,7 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
         month,
         member.user_id
       );
-      triggerBlobDownload(
-        `pm-ot-standby-employee-${member.user_id}-${month}${isOpenMonth ? "-provisional" : ""}.xlsx`,
-        workbook
-      );
+      triggerBlobDownload(workbook.filename, workbook.blob);
     } catch (error) {
       toast.error(
         exportErrorMessage(error, "Could not export this employee's hours workbook. Please retry.")

@@ -179,4 +179,13 @@ describe("PmMeetingsPage", () => {
     renderPage();
     expect(await screen.findByText(/could not be loaded/i)).toBeInTheDocument();
   });
+
+  it("keeps the search and filters when the list cannot be loaded", async () => {
+    vi.mocked(pmScorecardService.getRecords).mockRejectedValue(new Error("boom"));
+    renderPage();
+    await screen.findByText(/could not be loaded/i);
+    expect(screen.getByPlaceholderText("Search meetings or people...")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Squad" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Filter by Line Manager" })).toBeInTheDocument();
+  });
 });

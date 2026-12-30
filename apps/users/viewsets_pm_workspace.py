@@ -739,7 +739,7 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
         date_to = _parse_iso_date(request.query_params.get('to'), 'to')
         if date_to < date_from:
             raise ValidationError({'to': '"to" must be on or after "from".'})
-        if (date_to - date_from).days > MAX_WINDOW_DAYS:
+        if (date_to - date_from).days + 1 > MAX_WINDOW_DAYS:
             raise ValidationError({'to': f'Date window cannot exceed {MAX_WINDOW_DAYS} days.'})
 
         include_history = request.query_params.get('history') == 'all'

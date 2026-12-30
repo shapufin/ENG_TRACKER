@@ -239,69 +239,70 @@ export function PmMeetingsPage() {
             { id: "notes", label: "Notes for you", value: figure(totals.data?.notes) },
           ]}
         />
-        {records.isError ? (
+        {records.isError && (
           <ErrorCard
             title="Meetings could not be loaded"
             message="Check your connection and try again."
             onRetry={() => void records.refetch()}
           />
-        ) : (
-          <DataTable
-            embedded
-            columns={columns}
-            data={records.data?.results ?? []}
-            getRowId={(record) => record.id}
-            pageSize={PAGE_SIZE}
-            enableSorting={false}
-            onRowClick={setSelected}
-            searchColumn="subject"
-            searchPlaceholder="Search meetings or people..."
-            server={{
-              search,
-              onSearchChange: restart(setSearch),
-              page,
-              total: records.data?.count ?? 0,
-              onPageChange: setPage,
-            }}
-            emptyMessage={
-              records.isPending
+        )}
+        <DataTable
+          embedded
+          columns={columns}
+          data={records.data?.results ?? []}
+          getRowId={(record) => record.id}
+          pageSize={PAGE_SIZE}
+          enableSorting={false}
+          onRowClick={setSelected}
+          searchColumn="subject"
+          searchPlaceholder="Search meetings or people..."
+          server={{
+            search,
+            onSearchChange: restart(setSearch),
+            page,
+            total: records.data?.count ?? 0,
+            onPageChange: setPage,
+          }}
+          emptyMessage={
+            records.isError
+              ? "No meetings to show"
+              : records.isPending
                 ? "Loading meetings..."
                 : debounced || subtype !== "all" || manager !== "all"
                   ? "No meetings match these filters"
                   : "Nothing has been shared with you yet"
-            }
-            toolbarActions={
-              <div className="flex flex-wrap items-center gap-2">
-                <SegmentedSwitch
-                  ariaLabel="Meeting type"
-                  options={SUBTYPES}
-                  value={subtype}
-                  onChange={restart(setSubtype)}
-                />
-                <Select value={manager} onValueChange={restart(setManager)}>
-                  <SelectTrigger className="w-52" aria-label="Filter by Line Manager">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Line Managers</SelectItem>
-                    {(managers.data?.results ?? []).map((lm) => (
-                      <SelectItem key={lm.id} value={String(lm.id)}>
-                        {lm.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            }
-            mobileCard={{
-              title: "subject",
-              // Not `actions`: a card swallows taps there, and "Inspect" is only a label.
-              hero: "open",
-              status: "visibility",
-              meta: ["date", "type", "signals", "actions_open"],
-            }}
-          />
-        )}
+          }
+          toolbarActions={
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedSwitch
+                ariaLabel="Meeting type"
+                options={SUBTYPES}
+                value={subtype}
+                onChange={restart(setSubtype)}
+              />
+              <Select value={manager} onValueChange={restart(setManager)}>
+                <SelectTrigger className="w-52" aria-label="Filter by Line Manager">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Line Managers</SelectItem>
+                  {(managers.data?.results ?? []).map((lm) => (
+                    <SelectItem key={lm.id} value={String(lm.id)}>
+                      {lm.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          }
+          mobileCard={{
+            title: "subject",
+            // Not `actions`: a card swallows taps there, and "Inspect" is only a label.
+            hero: "open",
+            status: "visibility",
+            meta: ["date", "type", "signals", "actions_open"],
+          }}
+        />
       </GlassCard>
 
       <PmRecordDetailDrawer

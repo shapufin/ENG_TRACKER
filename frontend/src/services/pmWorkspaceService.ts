@@ -1,3 +1,4 @@
+import { parseFilenameFromDisposition } from "@/lib/download";
 import api from "@/lib/api";
 
 export interface PmLeaveBalance {
@@ -197,11 +198,23 @@ export const pmWorkspaceService = {
     lmId: number,
     month: string,
     userId?: number
-  ): Promise<Blob> {
-    const { data } = await api.get<Blob>(`${BASE}/line-managers/${lmId}/overtime-standby/`, {
-      params: { month, export: "xlsx", ...(userId ? { user_id: userId } : {}) },
-      responseType: "blob",
-    });
-    return data;
+  ): Promise<{ blob: Blob; filename: string }> {
+    const { data, headers } = await api.get<Blob>(
+      `${BASE}/line-managers/${lmId}/overtime-standby/`,
+      {
+        params: { month, export: "xlsx", ...(userId ? { user_id: userId } : {}) },
+        responseType: "blob",
+      }
+    );
+    // The server knows whether this month is closed for these people; without its
+    // name, never claim the figures are final.
+    const subject = userId ? `employee-${userId}` : `lm-${lmId}`;
+    return {
+      blob: data,
+      filename: parseFilenameFromDisposition(
+        headers["content-disposition"],
+        `pm-ot-standby-${subject}-${month}-provisional.xlsx`
+      ),
+    };
   },
 };
