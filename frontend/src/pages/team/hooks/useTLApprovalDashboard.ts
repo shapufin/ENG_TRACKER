@@ -134,7 +134,8 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
   const handleBulkApprove = (type: Tab, data: any[]) => {
     const ids = getSelectedIds(type, data);
     if (ids.length === 0) return;
-    bulkApproveMutation.mutate({ type, ids }, { onSuccess: () => clearSelection(type) });
+    const sent = Object.keys(rowSelection[type]);
+    bulkApproveMutation.mutate({ type, ids }, { onSuccess: () => selections[type].drop(sent) });
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -145,12 +146,16 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
     setRejectOpen(true);
   };
 
+  const dismissRejectDialog = () => {
+    setRejectOpen(false);
+    setRejectingRecord(null);
+    setRejectReason("");
+  };
+
   const closeRejectDialog = (open: boolean) => {
-    setRejectOpen(open);
-    if (!open) {
-      setRejectingRecord(null);
-      setRejectReason("");
-    }
+    // Esc or the close button must not discard a decision the server has not answered.
+    if (open) setRejectOpen(true);
+    else if (!rejectMutation.isPending && !bulkRejectMutation.isPending) dismissRejectDialog();
   };
 
   // fallow-ignore-next-line complexity
@@ -159,7 +164,7 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
     const { id, type } = rejectingRecord;
     // The dialog and the typed reason stay until the server accepts the decision.
     const onSuccess = () => {
-      closeRejectDialog(false);
+      dismissRejectDialog();
       if (id === 0) clearSelection(type);
     };
     const day = type === "standby" ? standbyRows.find((row) => row.id === id) : undefined;
@@ -171,7 +176,7 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
     const ids = day ? pendingIdsOf(day) : getSelectedIds(type, rows ?? []);
     if (ids.length > 0)
       bulkRejectMutation.mutate({ type, ids, reason: rejectReason }, { onSuccess });
-    else closeRejectDialog(false);
+    else dismissRejectDialog();
   };
 
   /**

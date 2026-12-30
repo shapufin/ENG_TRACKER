@@ -18,5 +18,14 @@ export const useScopedRowSelection = (scope: string) => {
       scope,
       selection: typeof updater === "function" ? updater(rowSelection) : updater,
     });
-  return { rowSelection, setRowSelection, clear: () => setState({ scope, selection: {} }) };
+  // Untick only these rows, on top of whatever is ticked when the caller gets here
+  // (a finished request must not undo ticks made while it was running).
+  const drop = (keys: string[]) =>
+    setState((prev) => ({
+      scope: prev.scope,
+      selection: Object.fromEntries(
+        Object.entries(prev.selection).filter(([key]) => !keys.includes(key))
+      ),
+    }));
+  return { rowSelection, setRowSelection, clear: () => setState({ scope, selection: {} }), drop };
 };
