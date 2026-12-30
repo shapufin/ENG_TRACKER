@@ -28,7 +28,7 @@ from apps.leave_management.services.pm_privacy import redact_pm_leave_notes
 from apps.leave_management.models.core import (
     count_leave_days, global_holiday_dates, leave_days_in_window, plain_days,
 )
-from apps.leave_management.services.carry_over import ensure_year_end_rollover
+from apps.leave_management.services.carry_over import ensure_year_end_rollover, spendable_balances_q
 from apps.overtime.models import Client, OvertimeLog
 from apps.standby.models import StandbyLog
 from core.utils.csv_safe import xlsx_safe_row
@@ -135,8 +135,8 @@ def _vacation_balances(user_ids, today: date) -> dict[int, dict]:
     if not user_ids:
         return {}
     ensure_year_end_rollover()
-    rows = LeaveBalance.objects.filter(user_id__in=user_ids, leave_type='vacation').filter(
-        Q(year=today.year, is_carry_over=False) | Q(year=today.year - 1, is_carry_over=True)
+    rows = LeaveBalance.objects.filter(
+        spendable_balances_q(today.year), user_id__in=user_ids, leave_type='vacation',
     )
     by_user: dict[int, list] = {}
     for row in rows:

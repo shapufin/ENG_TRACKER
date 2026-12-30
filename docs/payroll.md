@@ -57,7 +57,8 @@ Approved leave is **informational only** — it does not prorate payroll.
    (00:00 on day 5 of M+1, moved to the next working day) the system closes
    whoever is left (`auto_finalize_approval_periods`) and finalizes anyway.
 6. `finalize_run` re-locks everything: refuses stale drafts (changed config or
-   wage), refuses non-approved or modified source entries, stamps
+   wage), refuses non-approved or modified source entries (hours, date, or
+   overtime start/end time), stamps
    `resolved_settlement_period` on each source entry, and flips
    `PayrollRunEntry.status='finalized'` — after which lines, entries, the run
    and the **source OT/standby rows** are all immutable.

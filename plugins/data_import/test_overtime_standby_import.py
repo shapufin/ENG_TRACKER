@@ -108,6 +108,18 @@ class OvertimeLogImporterTests(TestCase):
         self.assertEqual(result.status, "error")
         self.assertIn("hours", result.errors[0])
 
+    def test_untimed_rows_of_one_day_stay_within_24_hours(self):
+        OvertimeLog.objects.create(
+            user=self.user, client=self.client_obj, date=date(2026, 1, 5), hours=Decimal("20"))
+        other = Client.objects.create(name="Cap Client", code="CAP")
+        result = self.importer.commit_row(
+            row(username="mrossi", client_code=other.code, date=date(2026, 1, 5), hours=Decimal("5")),
+            {}, context=self._ctx(),
+        )
+        self.assertEqual(result.status, "error")
+        self.assertIn("24 hours", result.errors[0])
+        self.assertFalse(OvertimeLog.objects.filter(client=other).exists())
+
     def test_start_and_end_time_compute_hours(self):
         result = self.importer.commit_row(
             row(username="mrossi", client_code="ACME", date=date(2026, 1, 5),

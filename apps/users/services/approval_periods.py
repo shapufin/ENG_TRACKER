@@ -232,11 +232,15 @@ def finalize_period(actor, period: date) -> tuple[ApprovalPeriodClose, bool]:
 
     Returns ``(close, created)``. Repeating the same request for the same actor
     and period is idempotent and returns the original immutable close snapshot.
+    The running month may be closed early; a month that has not started may not,
+    because a close cannot be undone (ruling 2026-12-29).
     """
     if not (actor.is_staff or actor.is_superuser or has_team_leader_role(actor)):
         raise PermissionDenied('Only team leaders and administrators can finalize approval periods.')
 
     period = normalize_period(period)
+    if period > timezone.now().astimezone(business_tz()).date():
+        raise ValidationError(f'{period:%B %Y} has not started, so it cannot be finalized yet.')
     scope_key = f'managed-user:{actor.pk}'
 
     with transaction.atomic():

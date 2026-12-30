@@ -11,6 +11,9 @@ old unique_overtime_per_day_client / unique_standby_per_day DB constraints.
 
 from datetime import datetime, timedelta
 
+from django.db.models import Sum
+from rest_framework.exceptions import ValidationError
+
 
 def _span(day, start_time, end_time):
     """Absolute ``(start, end)`` datetimes of an entry dated ``day``.
@@ -60,3 +63,19 @@ def find_overlapping_entry(
             if new_start < end and start < new_end:
                 return existing
     return None
+
+
+def ensure_untimed_day_cap(queryset, label, user_id, date, hours, exclude_pk=None):
+    """Entries without times skip the overlap rule, so cap their hours per user and day at 24."""
+    others = (
+        queryset.filter(user_id=user_id, date=date, start_time__isnull=True)
+        .exclude(status='rejected')
+        .exclude(pk=exclude_pk)
+        .aggregate(total=Sum('hours'))['total']
+        or 0
+    )
+    if others + hours > 24:
+        raise ValidationError(
+            {'hours': f'{label} entries without times cannot exceed 24 hours on {date} '
+                      f'({others} already recorded).'}
+        )

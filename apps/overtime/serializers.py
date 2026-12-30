@@ -144,10 +144,12 @@ class OvertimeLogCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = OvertimeLog
-        exclude = [
-            'user', 'submitted_at', 'requested_processing_period',
-            'approval_period_close', 'resolved_settlement_period',
-            'approved_by', 'approved_at', 'rejection_reason', 'status',
+        # Listed, never excluded: a new model field must not become writable here (item 26).
+        fields = [
+            'id', 'client', 'date', 'start_time', 'end_time', 'hours',
+            'paid_window_start', 'paid_window_end', 'description',
+            'evidence_type', 'evidence', 'ticket_references', 'reference_code',
+            'created_at', 'updated_at',
         ]
         extra_kwargs = {
             'hours': {'required': False},

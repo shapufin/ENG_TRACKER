@@ -202,6 +202,19 @@ class TeamMemberDetailTests(TeamMembersBase):
         self.assertEqual(row['governance']['open_absences'], 0)
         self.assertFalse(row['governance']['pending_promotion'])
 
+    def test_available_days_include_carried_days_until_they_expire(self):
+        LeaveBalance.objects.update_or_create(
+            user=self.member, leave_type='vacation', year=self.year, is_carry_over=False,
+            defaults={'total_days': Decimal('20.0'), 'accrual_start_date': date(2000, 1, 1)},
+        )
+        carry = LeaveBalance.objects.create(
+            user=self.member, leave_type='vacation', year=self.year - 1, is_carry_over=True,
+            total_days=Decimal('3.0'), expires_at=self.today + timedelta(days=1),
+        )
+        self.assertEqual(self._member_row(self._get(self.tl))['leave']['available_days'], '23.0')
+        LeaveBalance.objects.filter(pk=carry.pk).update(expires_at=self.today - timedelta(days=1))
+        self.assertEqual(self._member_row(self._get(self.tl))['leave']['available_days'], '20.0')
+
     def test_upcoming_leave_crosses_the_year_boundary(self):
         def leave(start, end):
             LeaveRequest.objects.create(
@@ -281,18 +294,18 @@ class TeamMemberQueryBudgetTests(TeamMembersBase):
 
     def test_team_owned_queries_stay_within_spec_budget(self):
         # Spec: <= ~10 queries. The team action itself uses 2: one member query
-        # carrying every per-member figure as a correlated subquery, and one
-        # list query for upcoming leave, plus one read of the leader's 1-on-1 plans
+        # carrying every per-member figure as a correlated subquery, one read of
+        # the spendable vacation balances, one list query for upcoming leave, plus one read of the leader's 1-on-1 plans
         # (with plans, a further fixed handful: see test_one_on_one_api).
         self._add_members(5)
         owned = self._team_owned(self._queries())
         self.assertLessEqual(len(owned), 10)
-        self.assertEqual(len(owned), 3)
+        self.assertEqual(len(owned), 4)
 
-    def test_endpoint_total_is_fourteen(self):
-        # 14 = 1 plugin-enabled check + 1 payroll-enabled check (wages) + 3 team-owned
+    def test_endpoint_total_is_fifteen(self):
+        # 15 = 1 plugin-enabled check + 1 payroll-enabled check (wages) + 4 team-owned
         # + 5 permission/role lookups + 4 team-scope lookups shared with the other
         # scorecard endpoints (link-only member ids, then the Manager, Line Manager
         # and Project Manager exclusions; the PM one added 2026-11-24, spec
         # 2026-11-23 §3.7). Constant per request, not per member.
-        self.assertEqual(len(self._queries()), 14)
+        self.assertEqual(len(self._queries()), 15)

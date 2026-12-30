@@ -44,6 +44,7 @@ from .services.carry_over import (
     move_request_days,
     plan_vacation_split,
     reserve_vacation_days,
+    spendable_balances_q,
 )
 from .filters import LeaveRequestFilter
 from .services.pm_privacy import leave_visibility
@@ -461,6 +462,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             lock_person(stale.user_id)
             instance = LeaveRequest.objects.select_for_update().get(pk=stale.pk)
             serializer.instance = instance
+            self._ensure_not_own_taken_leave(self.request.user, instance)
             target_user = incoming.get('user', instance.user)
             request_type = incoming.get('request_type', instance.request_type)
             start_date = incoming.get('start_date', instance.start_date)
@@ -504,13 +506,19 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             elif updated_obj.balance_id or updated_obj.carry_balance_id:
                 self._clear_balance_links(updated_obj)
 
+    @staticmethod
+    def _may_record_in_closed_year(actor, request_type):
+        """Owner ruling 2026-12-30: an administrator may still record sick leave after rollover."""
+        return request_type == 'sick' and (actor.is_staff or actor.is_superuser)
+
     def _ensure_year_open(self, *dates):
         """Closed years are frozen: no request may be created or moved into one."""
         settings_obj = GlobalSettings.objects.get_or_create(pk=1)[0]
         for day in dates:
             if day and is_closed_year(day.year, settings_obj):
                 raise ValidationError(
-                    f'Year {day.year} is closed. Its leave cannot be created or moved; contact HR.'
+                    f'Year {day.year} is closed: its leave cannot be created or moved. '
+                    'Only an administrator can record sick leave for it.'
                 )
 
     def _clear_balance_links(self, request_obj):
@@ -554,8 +562,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
         return queryset.prefetch_related(self._current_balances_prefetch())
 
     def _current_balances_prefetch(self, *, all_types=False):
-        """Current-year balances of each row's user, read by the serializer in one query."""
-        balances = LeaveBalance.objects.filter(year=timezone.now().year)
+        """Spendable balances of each row's user, read by the serializer in one query."""
+        balances = LeaveBalance.objects.filter(spendable_balances_q(business_today().year))
         if not all_types:
             balances = balances.filter(leave_type='vacation')
         return Prefetch(
@@ -709,8 +717,9 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 target_user, start_date, end_date,
                 is_half_day=is_half_day, half_day_period=serializer.validated_data.get('half_day_period'),
             )
-            if request_type == 'vacation':
+            if not self._may_record_in_closed_year(self.request.user, request_type):
                 self._ensure_year_open(start_date)
+            if request_type == 'vacation':
                 self._validate_vacation_request(target_user, start_date, end_date, is_half_day)
             obj = serializer.save(user=target_user)
             if request_type == 'vacation':
@@ -833,9 +842,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
     @staticmethod
     def _populate_admin_user_summaries(summaries, queryset, window):
-        current_year = business_today().year
-        balances = LeaveBalance.objects.filter(leave_type='vacation').filter(
-            Q(year=current_year, is_carry_over=False) | Q(year=current_year - 1, is_carry_over=True),
+        balances = LeaveBalance.objects.filter(
+            spendable_balances_q(business_today().year), leave_type='vacation',
         )
         users = get_user_model().objects.filter(pk__in=summaries).select_related('profile').prefetch_related(
             'profile__team_memberships__team', Prefetch('leave_balances', queryset=balances, to_attr='vacation_balances'),
@@ -879,6 +887,26 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 summary[field] += counted_days(row, holidays)
             if window:
                 summary['days_in_window'] += _admin_leave_days_in_window(row, *window, holidays)
+
+    @staticmethod
+    def _is_own_taken_leave(user, obj):
+        """Approved leave that has started is a record: its owner cannot change or delete it (ruling 2026-12-29)."""
+        return (
+            obj.user_id == user.id and not (user.is_staff or user.is_superuser)
+            and obj.status == 'approved' and obj.start_date <= business_today()
+        )
+
+    def _ensure_not_own_taken_leave(self, user, obj):
+        if self._is_own_taken_leave(user, obj):
+            raise PermissionDenied('Approved leave that has started cannot be changed. Ask your leader.')
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if self.action == 'destroy' and self._is_own_taken_leave(request.user, obj):
+            raise PermissionDenied('Approved leave that has started cannot be deleted. Ask your leader to remove it.')
+
+    def _can_delete(self, user, obj):
+        return super()._can_delete(user, obj) and not self._is_own_taken_leave(user, obj)
 
     def perform_destroy(self, instance):
         with transaction.atomic():
@@ -1024,7 +1052,9 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             if old_status == 'rejected':
                 # A rejected request released its dates and days; taking them back is a
                 # new claim, so it faces the same rules as creating the request (H3).
-                if locked.request_type == 'vacation' and is_closed_year(locked.start_date.year):
+                if is_closed_year(locked.start_date.year) and not self._may_record_in_closed_year(
+                    user, locked.request_type,
+                ):
                     raise ValidationError(
                         f'Year {locked.start_date.year} is closed: a rejected request cannot be re-approved.'
                     )
@@ -1056,6 +1086,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 raise AlreadyDecided()
             if expected_status is not None and old_status != expected_status:
                 raise LeaveStatusConflict()
+            self._ensure_not_own_taken_leave(user, locked)
             locked.status = 'rejected'
             locked._skip_notifications = getattr(obj, '_skip_notifications', False)
             locked.approved_by = user

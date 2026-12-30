@@ -45,6 +45,7 @@ from .calculator import (
     StandbyEntryInput,
     TaxBracketInput,
     calculate_payroll,
+    clock_text,
 )
 
 logger = logging.getLogger(__name__)
@@ -225,7 +226,7 @@ def _source_queryset(model, source_kind: str, user, period: date, only_approved:
     filters = Q(requested_processing_period=period)
     if finalized_periods:
         filters |= Q(requested_processing_period__in=finalized_periods)
-    qs = model.objects.filter(user=user).filter(filters)
+    qs = model.objects.filter(user=user, is_deleted=False).filter(filters)
     if only_approved:
         qs = qs.filter(status='approved')
     else:
@@ -797,15 +798,32 @@ def _finalize_run_entries(locked_run: PayrollRun) -> None:
     if not entries:
         return
 
+    # The times each overtime entry was priced at. Drafts generated before they were recorded have none.
+    priced_times = {
+        detail['source_id']: (detail['start_time'], detail['end_time'])
+        for trace in locked_run.lines.values_list('calculation_trace', flat=True)
+        for detail in (trace or {}).get('entry_details', ())
+        if detail['source_kind'] == 'overtime' and 'start_time' in detail
+    }
+
     finalized_at = timezone.now()
     for entry in entries:
         source_model = OvertimeLog if entry.source_kind == 'overtime' else StandbyLog
         source = source_model.objects.select_for_update().get(pk=entry.source_id)
+        if source.is_deleted:
+            raise ValidationError(
+                f'{entry.source_kind.title()} entry {entry.source_id} was deleted after this draft was '
+                'generated. Regenerate the payroll run before finalizing.'
+            )
         if source.status != 'approved':
             raise ValidationError(
                 f'{entry.source_kind.title()} entry {entry.source_id} is not approved.'
             )
-        if source.hours != entry.hours or source.date != entry.work_date:
+        times_changed = (
+            entry.source_kind == 'overtime' and entry.source_id in priced_times
+            and priced_times[entry.source_id] != (clock_text(source.start_time), clock_text(source.end_time))
+        )
+        if source.hours != entry.hours or source.date != entry.work_date or times_changed:
             raise ValidationError(
                 f'{entry.source_kind.title()} entry {entry.source_id} changed after this draft was '
                 'generated. Regenerate the payroll run before finalizing.'

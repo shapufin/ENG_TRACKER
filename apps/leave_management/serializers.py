@@ -5,6 +5,7 @@ Leave management app serializers.
 from rest_framework import serializers
 from .models import LeaveBalance, LeaveRequest, GlobalSettings, count_request_days
 from core.utils.timezone_local import business_today
+from .services.carry_over import spendable_balances_q
 from .services.pm_privacy import mask_leave_type, redact_pm_leave_notes
 
 HALF_DAY_PERIODS = ("morning", "afternoon")
@@ -213,22 +214,16 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
         ))
 
     def get_user_leave_balance(self, obj) -> float:
-        from django.utils import timezone
-        current_year = timezone.now().year
         target_type = getattr(obj, 'request_type', 'vacation') or 'vacation'
         prefetched = getattr(obj.user, 'prefetched_leave_balances', None)
         if prefetched is None:
             from .models import LeaveBalance
             balances = LeaveBalance.objects.filter(
-                user=obj.user,
-                year=current_year,
-                leave_type=target_type
+                spendable_balances_q(business_today().year), user=obj.user, leave_type=target_type,
             )
         else:
-            balances = [
-                balance for balance in prefetched
-                if balance.year == current_year and balance.leave_type == target_type
-            ]
+            # Already narrowed to the spendable rows by ``_current_balances_prefetch``.
+            balances = [balance for balance in prefetched if balance.leave_type == target_type]
         total = sum(b.get_effective_available_days() for b in balances)
         return float(total)
 
@@ -251,7 +246,10 @@ class LeaveRequestCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = LeaveRequest
-        exclude = ['user', 'status', 'approved_by', 'approved_at', 'rejection_reason', 'balance', 'submitted_at']
+        # Listed, never excluded: the day count and the balance links belong to the server (item 26).
+        fields = [
+            'id', 'request_type', 'start_date', 'end_date', 'is_half_day', 'half_day_period', 'reason',
+        ]
 
     def validate(self, data):
         if data['end_date'] < data['start_date']:

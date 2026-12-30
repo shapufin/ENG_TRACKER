@@ -65,7 +65,7 @@ class AdminRequestsTests(APITestCase):
             {'total': 2, 'pending': 1, 'approved': 1, 'rejected': 0, 'vacation': 1, 'sick': 1, 'recovery_holiday': 0},
         )
 
-    def test_prefetched_request_balances_keep_current_year_and_request_type(self):
+    def test_prefetched_request_balances_follow_the_request_type_and_include_carry(self):
         year = timezone.now().year
         LeaveBalance.objects.create(
             user=self.anna, leave_type='vacation', year=year, total_days=10, used_days=2, pending_days=1,
@@ -84,7 +84,7 @@ class AdminRequestsTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(
             {row['request_type']: row['user_leave_balance'] for row in response.data['results']},
-            {'vacation': 7.0, 'sick': 3.0, 'recovery_holiday': 0.0},
+            {'vacation': 12.0, 'sick': 3.0, 'recovery_holiday': 0.0},
         )
 
     def test_malformed_dates_are_a_400_not_a_500(self):

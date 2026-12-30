@@ -12,8 +12,9 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
-from core.utils.time_overlap import find_overlapping_entry
+from core.utils.time_overlap import ensure_untimed_day_cap, find_overlapping_entry
 
 from apps.overtime.models import Client, OvertimeLog
 from apps.overtime.services.client_lifecycle import archived_client_error
@@ -309,6 +310,12 @@ class OvertimeLogImporter(StaffOnlyAuthority, BaseImporter):
                                 f"({overlap.start_time}–{overlap.end_time})."],
                     )
 
+            if not (start_time and end_time) and not (is_update and existing_log.start_time):
+                ensure_untimed_day_cap(
+                    OvertimeLog.objects.all(), "Overtime", user.id, work_date, hours,
+                    exclude_pk=existing_log.pk if is_update else None,
+                )
+
             if not dry_run:
                 if is_update:
                     if start_time and end_time:
@@ -339,6 +346,8 @@ class OvertimeLogImporter(StaffOnlyAuthority, BaseImporter):
                 return ImportRowResult(row_index=row_index, status="valid")
             return ImportRowResult(row_index=row_index, status="updated" if is_update else "created")
 
+        except ValidationError as e:
+            return ImportRowResult(row_index=row_index, status="error", errors=[str(e.detail["hours"])])
         except Exception as e:  # noqa: BLE001
             return row_error_from_exception(row_index, e)
 
