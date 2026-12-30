@@ -323,7 +323,7 @@ export const LoginPage: React.FC = () => {
               <img
                 src={branding.logo_url}
                 alt=""
-                className="mx-auto mb-3 h-12 w-12 rounded-xl object-contain shadow-md"
+                className="mx-auto mb-3 h-12 w-12 rounded-xl object-contain"
                 onError={() => setLogoFailed(true)}
               />
             ) : (

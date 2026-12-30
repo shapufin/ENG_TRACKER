@@ -1,9 +1,6 @@
 {
   "EDGE-ALPHA": {},
   "CARD-SHELL": {
-    "src/components/analytics/AnalyticsMetrics.tsx": {
-      "className=\"border-border bg-card h-24 animate-pulse rounded-xl border\"": 1
-    },
     "src/components/calendar/calendarStyles.ts": {
       "\"rounded-xl border border-border bg-card/95 text-card-foreground backdrop-blur-xl\"": 1
     },
@@ -76,9 +73,6 @@
     "src/components/visualization/chart.tsx": {
       "shadow-xl": 1
     },
-    "src/pages/LoginPage.tsx": {
-      "shadow-md": 1
-    },
     "src/pages/admin/GlobalSettingsPage.tsx": {
       "shadow-sm": 2
     },
@@ -100,10 +94,6 @@
     },
     "src/plugins/organigrama/components/CustomChartViewer.tsx": {
       "shadow-xs": 2
-    },
-    "src/plugins/organigrama/components/OrgChartToolbar.tsx": {
-      "shadow-sm": 1,
-      "shadow-xs": 1
     },
     "src/plugins/organigrama/components/OrgNode.tsx": {
       "hover:shadow-lg": 1,
