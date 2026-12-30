@@ -108,7 +108,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
                 }
                 className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold transition-all ${
                   selected
-                    ? "border-primary/60 bg-primary/10 text-foreground ring-primary/20 shadow-sm ring-2"
+                    ? "border-primary/60 bg-primary/10 text-foreground ring-primary/20 shadow-card ring-2"
                     : "border-border bg-surface-sunken text-muted-foreground hover:text-foreground"
                 }`}
               >

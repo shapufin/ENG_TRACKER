@@ -170,7 +170,7 @@ export const CalendarPageShell: React.FC<CalendarPageShellProps> = ({
           />
           <div
             id="calendar-mobile-sidebar"
-            className="bg-card fixed inset-y-0 left-0 z-50 flex w-70 max-w-[85vw] flex-col shadow-xl"
+            className="bg-card shadow-pop fixed inset-y-0 left-0 z-50 flex w-70 max-w-[85vw] flex-col"
             role="dialog"
             aria-label="Calendar filters"
           >

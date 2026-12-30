@@ -132,6 +132,9 @@ for (const name of [
 ])
   bad(`size ${name}`, jsx(`<div className="${name}" />`), "RAW-SHADOW");
 
+// An inset stripe marks a row; it is not elevation.
+ok("inset stripe", jsx(`<div className="shadow-[inset_3px_0_0_red]" />`));
+
 // DIALOG-SCROLL
 bad(
   "hand-written dialog body",
@@ -211,7 +214,8 @@ function sandbox(t, baseline) {
   const dir = mkdtempSync(join(tmpdir(), "class-rules-"));
   t.after(() => rmSync(dir, { recursive: true }));
   t.mock.method(console, "log", () => {});
-  const file = join(dir, "A.tsx").replace(/\\/g, "/");
+  // An admin name: outside admin the rule is strict and no baseline entry counts.
+  const file = join(dir, "AdminPage.tsx").replace(/\\/g, "/");
   const baselinePath = join(dir, "baseline.json");
   writeFileSync(
     baselinePath,
@@ -304,3 +308,43 @@ test("a size class on a label outside admin fails whatever the baseline says", (
   );
   assert.equal(checkDrift(["RAW-LABEL"], [file], { baselinePath }), false);
 });
+
+// Card shells, shadows and dialog scrollers are strict outside admin as well.
+for (const [rule, key, source] of [
+  [
+    "CARD-SHELL",
+    'className="bg-card rounded-xl border"',
+    `<div className="bg-card rounded-xl border" />`,
+  ],
+  ["RAW-SHADOW", "shadow-sm", `<div className="shadow-sm" />`],
+  [
+    "DIALOG-SCROLL",
+    "overflow-y-auto",
+    `<DialogContent><div className="overflow-y-auto" /></DialogContent>`,
+  ],
+]) {
+  test(`${rule} outside admin fails whatever the baseline says`, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "class-rules-"));
+    t.after(() => rmSync(dir, { recursive: true }));
+    t.mock.method(console, "log", () => {});
+    const file = join(dir, "A.tsx").replace(/\\/g, "/");
+    const baselinePath = join(dir, "baseline.json");
+    writeFileSync(file, jsx(source));
+    writeFileSync(baselinePath, JSON.stringify({ [rule]: { [file]: { [key]: 1 } } }));
+    assert.equal(checkDrift([rule], [file], { baselinePath }), false);
+    assert.equal(checkDrift([rule], [file], { baselinePath, force: true }), false);
+  });
+}
+
+// Only a shadow made entirely of inset layers is a stripe.
+bad(
+  "outer layer hidden behind an inset one",
+  jsx(`<div className="shadow-[inset_1px_0_0_red,0_8px_16px_black]" />`),
+  "RAW-SHADOW"
+);
+ok(
+  "two inset layers",
+  jsx(`<div className="shadow-[inset_1px_0_0_rgb(0,0,0),inset_0_1px_0_red]" />`)
+);
+for (const size of ["text-page-title", "text-kpi"])
+  bad(`label sized ${size}`, jsx(`<Label className="${size}">A</Label>`), "RAW-LABEL");

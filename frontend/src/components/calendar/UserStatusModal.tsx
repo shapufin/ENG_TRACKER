@@ -76,7 +76,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
             <div className="shrink-0 p-5 pb-2">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="bg-tone-accent-surface flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-xs">
+                  <div className="bg-tone-accent-surface flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
                     <Plane className="text-tone-accent-text h-5 w-5 -rotate-45" />
                   </div>
                   <div>

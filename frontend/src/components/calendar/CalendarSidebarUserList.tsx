@@ -33,7 +33,7 @@ const UserRow: React.FC<{
     <div
       className={cn(
         "flex w-full items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 transition-all",
-        isVisible ? "border-border bg-card shadow-2xs" : "border-border bg-muted/40"
+        isVisible ? "border-border bg-card shadow-card" : "border-border bg-muted/40"
       )}
     >
       <button

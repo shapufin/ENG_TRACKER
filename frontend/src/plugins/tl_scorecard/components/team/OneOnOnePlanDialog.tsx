@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { CadenceScheduleFields } from "@/components/hbpr/CadenceScheduleFields";
 import type { CadenceScheduleValue } from "@/components/hbpr/CadenceScheduleFields";
+import { PickList } from "@/components/ui/PickList";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { FormDialog } from "@/components/ui/FormDialog";
@@ -80,7 +81,7 @@ export const OneOnOnePlanDialog: React.FC<OneOnOnePlanDialogProps> = ({
       <div className="space-y-4">
         <div className="space-y-2">
           <FieldLabel htmlFor="oo-plan-all">Team members</FieldLabel>
-          <div className="max-h-44 space-y-1 overflow-y-auto overscroll-contain rounded-lg border p-2">
+          <PickList className="max-h-44 space-y-1 overscroll-contain rounded-lg border p-2">
             <label className="flex min-h-8 items-center gap-2 px-1 text-sm font-medium">
               <Checkbox
                 id="oo-plan-all"
@@ -104,7 +105,7 @@ export const OneOnOnePlanDialog: React.FC<OneOnOnePlanDialogProps> = ({
                 )}
               </label>
             ))}
-          </div>
+          </PickList>
         </div>
         <CadenceScheduleFields idPrefix="oo-plan" value={schedule} onFieldChange={setField} />
       </div>

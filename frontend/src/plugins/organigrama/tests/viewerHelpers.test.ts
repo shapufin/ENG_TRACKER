@@ -66,6 +66,7 @@ describe("viewerHelpers COLOR_ACCENT_CLASSES, SHAPE_GEOMETRY_CLASSES, and BORDER
     expect(BORDER_STYLE_CLASSES.dotted).toContain("border-dotted");
     expect(BORDER_STYLE_CLASSES.double).toContain("border-double");
     expect(BORDER_STYLE_CLASSES.glow).toContain("ring-primary");
+    expect(BORDER_STYLE_CLASSES.glow).toContain("shadow-node-hover"); // the glow stays brand-tinted
   });
 });
 
@@ -180,9 +181,13 @@ describe("downloadChartExport", () => {
   });
 
   it("rejects without downloading when the renderer fails", async () => {
-    h.renderPng.mockRejectedValue(new Error("PDF service is busy or unavailable, try again in a minute"));
+    h.renderPng.mockRejectedValue(
+      new Error("PDF service is busy or unavailable, try again in a minute")
+    );
 
-    await expect(downloadChartExport("png", { source: "live" })).rejects.toThrow(/busy or unavailable/);
+    await expect(downloadChartExport("png", { source: "live" })).rejects.toThrow(
+      /busy or unavailable/
+    );
     expect(h.download).not.toHaveBeenCalled();
   });
 

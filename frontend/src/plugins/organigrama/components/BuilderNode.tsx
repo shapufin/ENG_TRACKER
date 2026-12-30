@@ -144,7 +144,7 @@ const PersonLayout: React.FC<{
     <div className="flex h-full w-full items-center gap-2.5 px-3 py-1.5">
       {/* Avatar with status ring */}
       <div className="relative shrink-0">
-        <div className="bg-primary/10 text-primary flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold shadow-xs">
+        <div className="bg-primary/10 text-primary flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold">
           {initials}
         </div>
         <span
@@ -297,11 +297,11 @@ export const BuilderNode: React.FC<NodeProps> = (props) => {
   return (
     <div
       className={cn(
-        "group relative border shadow-xs transition-all duration-150",
+        "group shadow-card relative border transition-all duration-150",
         geometryClass,
         borderStyleClass,
         styleClass,
-        selected && "ring-primary shadow-md ring-2 ring-offset-1"
+        selected && "ring-primary shadow-pop ring-2 ring-offset-1"
       )}
       style={{ width: resolvedWidth, height: resolvedHeight }}
       role="treeitem"
@@ -327,7 +327,7 @@ export const BuilderNode: React.FC<NodeProps> = (props) => {
           onClick={handleAddReportClick}
           aria-label={`Add direct report under ${nodeData.display_name}`}
           title="Add direct report"
-          className="bg-primary text-primary-foreground absolute -bottom-3 left-1/2 flex h-5 w-5 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full opacity-0 shadow-md transition-all duration-150 group-hover:opacity-100 hover:scale-110"
+          className="bg-primary text-primary-foreground shadow-card absolute -bottom-3 left-1/2 flex h-5 w-5 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full opacity-0 transition-all duration-150 group-hover:opacity-100 hover:scale-110"
         >
           <Plus className="h-3 w-3 stroke-[2.5]" />
         </button>

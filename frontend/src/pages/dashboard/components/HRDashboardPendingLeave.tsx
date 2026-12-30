@@ -1,5 +1,6 @@
 import React from "react";
 import { Plane, CheckCircle2 } from "lucide-react";
+import { surface } from "@/components/ui/surface";
 import { Badge } from "@/components/ui/badge";
 import { DashboardSectionShell } from "@/components/dashboard/DashboardSectionShell";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -32,7 +33,7 @@ export const HRDashboardPendingLeave: React.FC<HRDashboardPendingLeaveProps> = (
       {items.map((r) => (
         <div
           key={r.id}
-          className="group border-border bg-card hover:bg-muted/50 flex items-center justify-between rounded-xl border p-5 transition-colors motion-reduce:transition-none"
+          className={`${surface.card} ${surface.cardFlat} group hover:bg-muted/50 flex items-center justify-between p-5 transition-colors motion-reduce:transition-none`}
         >
           <div className="flex items-center gap-4">
             <div className="bg-primary/10 text-primary group-hover:bg-primary/20 flex h-12 w-12 items-center justify-center rounded-xl transition-colors">

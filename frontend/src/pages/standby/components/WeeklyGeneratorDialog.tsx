@@ -1,4 +1,5 @@
 import React from "react";
+import { PickList } from "@/components/ui/PickList";
 import { FormDialog } from "@/components/ui/FormDialog";
 import { Input } from "@/components/ui/input";
 import { TimeInput } from "@/components/ui/TimeInput";
@@ -192,7 +193,7 @@ export const WeeklyGeneratorDialog: React.FC<WeeklyGeneratorDialogProps> = ({
         </div>
         <div className="space-y-2">
           <Label>Clients (optional — applied to all entries)</Label>
-          <div className="no-scrollbar max-h-32 space-y-2 overflow-y-auto rounded-xl border p-2.5">
+          <PickList className="no-scrollbar space-y-2 rounded-xl border p-2.5">
             {clients?.length ? (
               clients.map((c) => (
                 <div key={c.id} className="flex items-center gap-2">
@@ -209,7 +210,7 @@ export const WeeklyGeneratorDialog: React.FC<WeeklyGeneratorDialogProps> = ({
             ) : (
               <p className="text-muted-foreground text-xs">No clients available.</p>
             )}
-          </div>
+          </PickList>
         </div>
         {weeklyPreview.length > 0 && (
           <div className="overflow-x-auto rounded-lg border">

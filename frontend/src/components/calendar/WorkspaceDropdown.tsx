@@ -55,7 +55,7 @@ export const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({
               : `Select teams (${activeCount} active)`
           }
           className={cn(
-            "border-border bg-background/60 hover:bg-muted/70 min-w-0 gap-1.5 rounded-xl px-2.5 text-xs font-semibold shadow-2xs backdrop-blur-sm sm:px-3",
+            "border-border bg-background/60 hover:bg-muted/70 shadow-card min-w-0 gap-1.5 rounded-xl px-2.5 text-xs font-semibold backdrop-blur-sm sm:px-3",
             className
           )}
         >

@@ -1,12 +1,6 @@
 {
   "EDGE-ALPHA": {},
   "CARD-SHELL": {
-    "src/components/calendar/calendarStyles.ts": {
-      "\"rounded-xl border border-border bg-card/95 text-card-foreground backdrop-blur-xl\"": 1
-    },
-    "src/components/offline/InstallAppNotice.tsx": {
-      "className=\"border-primary/30 bg-card fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,var(--safe-area-bottom))+0.75rem+var(--bulk-bar-h,0px))] z-40 rounded-xl border px-4 pb-3 shadow-lg md:right-4 md:bottom-[calc(1rem+var(--bulk-bar-h,0px))] md:left-auto md:mb-[var(--safe-area-bottom)] md:w-96\"": 1
-    },
     "src/pages/admin/GlobalSettingsPage.tsx": {
       "className=\"border-border bg-card space-y-2 rounded-xl border p-3 shadow-sm\"": 1,
       "className=\"border-border bg-card space-y-3 rounded-xl border p-4 shadow-sm\"": 1
@@ -19,94 +13,20 @@
     },
     "src/pages/admin/components/dashboard-widgets/OverviewWidgets.tsx": {
       "className=\"border-border bg-card h-24 animate-pulse rounded-xl border motion-reduce:animate-none\"": 1
-    },
-    "src/pages/dashboard/components/HRDashboardPendingLeave.tsx": {
-      "className=\"group border-border bg-card hover:bg-muted/50 flex items-center justify-between rounded-xl border p-5 transition-colors motion-reduce:transition-none\"": 1
     }
   },
   "RAW-SHADOW": {
     "src/components/admin/UserBulkCommandDrawer.tsx": {
       "shadow-2xs": 1
     },
-    "src/components/calendar/CalendarSidebarFacets.tsx": {
-      "shadow-2xs": 1
-    },
-    "src/components/calendar/CalendarSidebarUserList.tsx": {
-      "shadow-2xs": 1
-    },
-    "src/components/calendar/EventCard.tsx": {
-      "hover:shadow-2xs": 2
-    },
-    "src/components/calendar/TimelineView.tsx": {
-      "shadow-xs": 1
-    },
-    "src/components/calendar/UserAvatar.tsx": {
-      "shadow-sm": 1
-    },
-    "src/components/calendar/UserStatusModal.tsx": {
-      "shadow-xs": 1
-    },
-    "src/components/calendar/WeekViewUserRow.tsx": {
-      "shadow-sm": 1
-    },
-    "src/components/calendar/WorkspaceDropdown.tsx": {
-      "shadow-2xs": 1
-    },
     "src/components/layout/AdminSidebar.tsx": {
       "shadow-md": 2
-    },
-    "src/components/layout/Sidebar.tsx": {
-      "shadow-md": 2
-    },
-    "src/components/layout/SidebarNavGroup.tsx": {
-      "shadow-xl": 1
-    },
-    "src/components/leave/LeaveDurationPicker.tsx": {
-      "shadow-sm": 1
-    },
-    "src/components/maintenance/MaintenancePage.tsx": {
-      "shadow-md": 1
-    },
-    "src/components/offline/InstallAppNotice.tsx": {
-      "shadow-lg": 1
-    },
-    "src/components/visualization/chart.tsx": {
-      "shadow-xl": 1
     },
     "src/pages/admin/GlobalSettingsPage.tsx": {
       "shadow-sm": 2
     },
     "src/pages/admin/ReportsPage.tsx": {
       "data-[state=active]:shadow-sm": 2
-    },
-    "src/pages/calendar/components/CalendarPageShell.tsx": {
-      "shadow-xl": 1
-    },
-    "src/pages/leave_management/components/LeaveRequestForm.tsx": {
-      "shadow-sm": 1
-    },
-    "src/pages/team/TeamManagementPage.tsx": {
-      "shadow-[inset_3px_0_0_hsl(var(--tone-info-text))]": 1
-    },
-    "src/plugins/organigrama/components/BuilderNode.tsx": {
-      "shadow-md": 2,
-      "shadow-xs": 2
-    },
-    "src/plugins/organigrama/components/CustomChartViewer.tsx": {
-      "shadow-xs": 2
-    },
-    "src/plugins/organigrama/components/OrgNode.tsx": {
-      "hover:shadow-lg": 1,
-      "hover:shadow-md": 1,
-      "shadow-md": 1,
-      "shadow-sm": 1
-    },
-    "src/plugins/organigrama/components/viewerHelpers.ts": {
-      "shadow-lg": 1
-    },
-    "src/plugins/organigrama/pages/OrganigramaBuilderPage.tsx": {
-      "!shadow-sm": 1,
-      "shadow-md": 1
     }
   },
   "RAW-LABEL": {
@@ -170,22 +90,7 @@
     "src/pages/admin/components/ResourceAccessMemberDialog.tsx": {
       "overflow-y-auto": 2
     },
-    "src/pages/standby/components/StandbyFormDialog.tsx": {
-      "overflow-y-auto": 1
-    },
-    "src/pages/standby/components/WeeklyGeneratorDialog.tsx": {
-      "overflow-y-auto": 1
-    },
-    "src/plugins/data_import/components/ImportCredentialsDialog.tsx": {
-      "overflow-y-auto": 1
-    },
-    "src/plugins/skills/components/AddSkillDialog.tsx": {
-      "overflow-y-auto": 2
-    },
     "src/plugins/ticket_kpi/components/admin/ProfileDialog.tsx": {
-      "overflow-y-auto": 1
-    },
-    "src/plugins/tl_scorecard/components/team/OneOnOnePlanDialog.tsx": {
       "overflow-y-auto": 1
     }
   }

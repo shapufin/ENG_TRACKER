@@ -51,7 +51,7 @@ export const EventCard = React.forwardRef<HTMLDivElement, EventCardProps>(
             "focus-visible:ring-ring/30 w-full rounded-md border text-left text-[11px] leading-tight transition focus-visible:ring-1",
             "px-1 py-0.5 sm:px-1.5",
             styles.surface,
-            "hover:border-foreground/30 dark:hover:border-foreground/40 hover:-translate-y-0.5 hover:shadow-2xs",
+            "hover:border-foreground/30 dark:hover:border-foreground/40 hover:shadow-card hover:-translate-y-0.5",
             className
           )}
         >
@@ -118,7 +118,7 @@ export const EventCard = React.forwardRef<HTMLDivElement, EventCardProps>(
           "focus-visible:ring-ring/30 w-full rounded-md border text-left text-[11px] leading-tight transition focus-visible:ring-1",
           "px-1 py-0.5 sm:px-1.5",
           styles.surface,
-          "hover:border-foreground/30 dark:hover:border-foreground/40 hover:-translate-y-0.5 hover:shadow-2xs",
+          "hover:border-foreground/30 dark:hover:border-foreground/40 hover:shadow-card hover:-translate-y-0.5",
           className
         )}
       >
