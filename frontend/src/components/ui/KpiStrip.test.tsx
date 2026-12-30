@@ -181,4 +181,10 @@ describe("KpiStrip", () => {
     );
     expect(screen.getByText("2 approved")).toHaveClass("text-tone-success-text");
   });
+
+  it("leaves no empty column when there are three figures", () => {
+    const items: KpiStripItem[] = ["a", "b", "c"].map((id) => ({ id, label: id, value: "1" }));
+    const { container } = render(<KpiStrip items={items} />);
+    expect(container.querySelector(".grid")).toHaveClass("lg:grid-cols-3");
+  });
 });

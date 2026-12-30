@@ -1,3 +1,5 @@
+import { CheckCircle2, Clock } from "lucide-react";
+import { Card } from "@/components/ui/card";
 import type { ReactNode } from "react";
 import {
   TABLE_BODY_CELL_CLASS,
@@ -14,13 +16,15 @@ import { managerNames } from "./pmAvailability";
 const COLUMNS = ["Person", "Leave dates", "Days in range", "Status", "Line Manager / team"];
 
 function LeaveStatus({ row }: { row: PmWorkspaceLeaveRow }) {
+  const Icon = row.status === "pending" ? Clock : CheckCircle2;
   return (
     <span
       className={cn(
-        "font-medium",
+        "inline-flex items-center gap-1 font-medium",
         row.status === "pending" ? "text-tone-warning-text" : "text-tone-success-text"
       )}
     >
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       {pmLeaveStatusLabel(row)}
     </span>
   );
@@ -46,7 +50,7 @@ export function PmAvailabilityResults({
   renderPerson: (row: PmWorkspaceLeaveRow) => ReactNode;
 }) {
   return (
-    <div className="border-border bg-card overflow-hidden rounded-xl border">
+    <Card className="overflow-hidden">
       <div className="hidden overflow-x-auto md:block">
         <table aria-label="Recorded leave" className="w-full">
           <thead>
@@ -102,6 +106,6 @@ export function PmAvailabilityResults({
           </li>
         ))}
       </ul>
-    </div>
+    </Card>
   );
 }

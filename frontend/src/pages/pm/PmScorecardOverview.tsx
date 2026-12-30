@@ -1,5 +1,6 @@
+import { Card } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/avatar";
-import { AttentionCard } from "@/components/ui/AttentionCard";
+import { AttentionCard, AttentionGrid } from "@/components/ui/AttentionCard";
 import { useMemo } from "react";
 import { type UseQueryResult } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
@@ -400,17 +401,14 @@ export function PmScorecardOverview({
         <YourDecisionsStrip slaQuery={slaQuery} />
       </section>
 
-      <section
-        aria-label="Needs attention"
-        className="border-border bg-card shadow-card space-y-3 rounded-xl border p-4"
-      >
+      <Card role="region" aria-label="Needs attention" className="space-y-3 p-4">
         <div>
           <h2 className="text-foreground text-sm font-semibold">Needs attention</h2>
           <p className="text-muted-foreground text-xs">
             Select a card to filter the table or open the matching records.
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <AttentionGrid className="sm:grid-cols-2 lg:grid-cols-4">
           <AttentionCard
             icon={AlertTriangle}
             category="Queue alert"
@@ -448,7 +446,7 @@ export function PmScorecardOverview({
             tone="neutral"
             onClick={() => onOpenSignalRecords("idle", "all", "this_month")}
           />
-        </div>
+        </AttentionGrid>
         <section aria-label="Team approval queues" className="space-y-1">
           <h3 className="text-foreground text-xs font-medium">Team approval queues</h3>
           {queueQuery.isPending && !queueQuery.data ? (
@@ -529,12 +527,9 @@ export function PmScorecardOverview({
             </>
           )}
         </section>
-      </section>
+      </Card>
 
-      <section
-        aria-label="Paired Line Managers scorecard"
-        className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
-      >
+      <Card role="region" aria-label="Paired Line Managers scorecard" className="overflow-hidden">
         <CardHeaderBand
           title="Paired Line Managers"
           badge={
@@ -929,7 +924,7 @@ export function PmScorecardOverview({
             </div>
           </>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

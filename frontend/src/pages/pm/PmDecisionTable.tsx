@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/avatar";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -59,6 +60,10 @@ interface PmDecisionTableProps {
   maxVisibleRows?: number;
   showViewAll?: boolean;
   showHeader?: boolean;
+  /** Filter row under the header band. */
+  toolbar?: React.ReactNode;
+  /** Replaces the pending list, so the card and its toolbar stay mounted across views. */
+  body?: React.ReactNode;
   title?: string;
   /** Cards at every width, for a drawer: the table is wider than the panel. */
   compact?: boolean;
@@ -95,6 +100,8 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
   maxVisibleRows,
   showViewAll = false,
   showHeader = true,
+  toolbar,
+  body,
   title = "Waiting for your decision",
   compact = false,
   roster,
@@ -113,7 +120,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
       ? "Overlaps unavailable"
       : null);
   const queryClient = useQueryClient();
-  const sectionRef = useRef<HTMLElement>(null);
+  const sectionRef = useRef<HTMLDivElement>(null);
   const [decisionAnnouncement, setDecisionAnnouncement] = useState({ count: 0, message: "" });
   const announceDecision = (message: string) =>
     setDecisionAnnouncement((previous) => ({ count: previous.count + 1, message }));
@@ -483,12 +490,13 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
   );
 
   return (
-    <section
+    <Card
+      role="region"
       ref={sectionRef}
       tabIndex={-1}
       aria-label={title}
       // shrink-0: inside a drawer's flex column the clipped card would collapse to a line.
-      className="border-border bg-card shadow-card shrink-0 overflow-hidden rounded-xl border"
+      className="shrink-0 overflow-hidden"
     >
       <span className="sr-only" role="status">
         {decisionAnnouncement.message &&
@@ -534,7 +542,11 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
         />
       )}
 
-      {isLoading ? (
+      {toolbar}
+
+      {body !== undefined ? (
+        body
+      ) : isLoading ? (
         <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading pending leave requests">
           {[0, 1, 2].map((idx) => (
             <div key={idx} className="bg-muted h-12 animate-pulse rounded-md" />
@@ -549,12 +561,9 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
           />
         </div>
       ) : visibleRows.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-10 text-center">
-          <CheckCircle2 className="text-tone-success-text h-7 w-7" aria-hidden="true" />
-          <p className="text-foreground text-sm font-medium">All caught up</p>
-          <p className="text-muted-foreground text-xs">
-            No pending Line Manager leave requests require your decision.
-          </p>
+        <div className="text-muted-foreground flex items-center justify-center gap-2 px-4 py-6 text-xs">
+          <CheckCircle2 className="text-tone-success-text h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>No pending Line Manager leave requests require your decision.</p>
         </div>
       ) : (
         <>
@@ -765,6 +774,6 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 };

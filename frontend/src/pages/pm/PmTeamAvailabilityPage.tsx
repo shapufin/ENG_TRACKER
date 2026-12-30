@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -31,10 +32,10 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 function Notice({ text, children }: { text: string; children?: React.ReactNode }) {
   return (
-    <div className="border-border bg-card flex flex-col items-center gap-3 rounded-xl border p-10 text-center">
+    <Card className="flex flex-col items-center gap-3 p-10 text-center">
       <p className="text-foreground text-sm font-medium">{text}</p>
       {children}
-    </div>
+    </Card>
   );
 }
 

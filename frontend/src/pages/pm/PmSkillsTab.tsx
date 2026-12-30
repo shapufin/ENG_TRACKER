@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/avatar";
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -163,10 +164,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
   const hasRatings = columns.length > 0;
 
   return (
-    <section
-      aria-label="Team skills"
-      className="border-border bg-card shadow-card space-y-4 rounded-xl border p-4"
-    >
+    <Card role="region" aria-label="Team skills" className="space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-foreground text-sm font-semibold">Team skills</h2>
@@ -222,7 +220,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
               <div
                 key={card.skill.id}
                 className={cn(
-                  "rounded-xl border p-3 shadow-xs",
+                  "rounded-lg border p-3",
                   card.covered
                     ? "border-border bg-card"
                     : "border-tone-warning-border bg-tone-warning-surface"
@@ -258,7 +256,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
 
           {view === "summary" ? (
             <>
-              <div className="border-border bg-card divide-line-subtle divide-y overflow-hidden rounded-xl border lg:hidden">
+              <Card className="divide-line-subtle divide-y overflow-hidden lg:hidden">
                 {members.map(({ member, strongest, weakest, ratingCount }) => (
                   <div key={member.id} className="space-y-2 p-4">
                     <div className="flex items-center justify-between gap-2">
@@ -322,9 +320,9 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                     )}
                   </div>
                 ))}
-              </div>
+              </Card>
 
-              <div className="border-border bg-card hidden overflow-x-auto rounded-xl border lg:block">
+              <Card className="hidden overflow-x-auto lg:block">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className={TABLE_HEAD_ROW_CLASS}>
@@ -483,10 +481,10 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </Card>
             </>
           ) : (
-            <div className="border-border bg-card overflow-x-auto rounded-xl border">
+            <Card className="overflow-x-auto">
               <div
                 role="table"
                 aria-label="Skill matrix"
@@ -561,10 +559,10 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
                   })}
                 </div>
               </div>
-            </div>
+            </Card>
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 };

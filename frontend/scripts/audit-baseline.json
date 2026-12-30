@@ -72,48 +72,6 @@
     "src/pages/overtime/components/OvertimeSummaryCards.tsx": {
       "className=\"border-border bg-card/60 rounded-xl border px-4 py-2.5\"": 1
     },
-    "src/pages/pm/PmAvailabilityResults.tsx": {
-      "className=\"border-border bg-card overflow-hidden rounded-xl border\"": 1
-    },
-    "src/pages/pm/PmDecisionTable.tsx": {
-      "className=\"border-border bg-card shadow-card shrink-0 overflow-hidden rounded-xl border\"": 1
-    },
-    "src/pages/pm/PmLeaveQueuePage.tsx": {
-      "className=\"border-border bg-card shadow-card grid gap-3 rounded-xl border p-4 sm:grid-cols-3\"": 1,
-      "className=\"border-border bg-card shadow-card overflow-hidden rounded-xl border\"": 1
-    },
-    "src/pages/pm/PmLineManagerDetailPage.tsx": {
-      "className=\"border-border bg-card shadow-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3\"": 1,
-      "className=\"border-border bg-card shadow-card overflow-hidden rounded-xl border\"": 2,
-      "className=\"border-border bg-card space-y-3 rounded-xl border p-4\"": 1
-    },
-    "src/pages/pm/PmLineManagersPage.tsx": {
-      "className=\"border-border bg-card shadow-card overflow-hidden rounded-xl border\"": 1
-    },
-    "src/pages/pm/PmOvertimeStandbyTab.tsx": {
-      "className=\"border-border bg-card shadow-card overflow-hidden rounded-xl border\"": 1
-    },
-    "src/pages/pm/PmScorecardOverview.tsx": {
-      "className=\"border-border bg-card shadow-card overflow-hidden rounded-xl border\"": 1,
-      "className=\"border-border bg-card shadow-card space-y-3 rounded-xl border p-4\"": 1
-    },
-    "src/pages/pm/PmScorecardRecords.tsx": {
-      "className=\"border-border bg-card shadow-card overflow-hidden rounded-xl border\"": 1,
-      "className=\"border-border bg-card shadow-card space-y-3 rounded-xl border p-4\"": 1
-    },
-    "src/pages/pm/PmSkillsTab.tsx": {
-      "className=\"border-border bg-card divide-line-subtle divide-y overflow-hidden rounded-xl border lg:hidden\"": 1,
-      "className=\"border-border bg-card hidden overflow-x-auto rounded-xl border lg:block\"": 1,
-      "className=\"border-border bg-card overflow-x-auto rounded-xl border\"": 1,
-      "className=\"border-border bg-card shadow-card space-y-4 rounded-xl border p-4\"": 1,
-      "className={cn(\"rounded-xl border p-3 shadow-xs\", card.covered ? \"border-border bg-card\" : \"border-tone-warning-border bg-tone-warning-surface\")}": 1
-    },
-    "src/pages/pm/PmSlaChartCard.tsx": {
-      "className=\"border-border bg-card shadow-card overflow-hidden rounded-xl border\"": 1
-    },
-    "src/pages/pm/PmTeamAvailabilityPage.tsx": {
-      "className=\"border-border bg-card flex flex-col items-center gap-3 rounded-xl border p-10 text-center\"": 1
-    },
     "src/plugins/control_room/components/CRWeekView.tsx": {
       "className={cn(\"flex min-h-[280px] flex-col rounded-xl border p-3 transition-colors\", day.isToday ? \"border-primary/60 bg-primary/5\" : day.isWeekend ? \"border-border bg-muted/20\" : \"border-border bg-card/40\")}": 1
     },

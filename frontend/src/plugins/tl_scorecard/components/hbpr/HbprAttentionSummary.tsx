@@ -124,9 +124,9 @@ export const HbprAttentionSummary: React.FC<HbprAttentionSummaryProps> = ({
           value="Squad Meetings and EPR logs are up to date for your assigned Line Managers."
         />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="bg-line-subtle border-line-subtle flex flex-wrap gap-px overflow-hidden rounded-lg border">
           {cards.map(({ key, action, ...card }) => (
-            <li key={key}>
+            <li key={key} className="min-w-0 flex-1 basis-56">
               <AttentionCard
                 {...card}
                 hint={key === "recent_evidence" ? `Last ${recentDays} days · ${action}` : action}

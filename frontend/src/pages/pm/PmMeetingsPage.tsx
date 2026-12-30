@@ -217,34 +217,35 @@ export function PmMeetingsPage() {
         you.
       </p>
 
-      <KpiStrip
-        ariaLabel="Shared meeting figures"
-        items={[
-          { id: "shared", label: "Shared minutes", value: figure(totals.data?.shared) },
-          {
-            id: "open",
-            label: "Unfinished tasks",
-            value: figure(totals.data?.open_actions),
-            subtext: "At the last share",
-          },
-          {
-            id: "escalations",
-            label: "Flagged for you",
-            value: figure(totals.data?.escalations),
-            tone: totals.data?.escalations ? "danger" : "default",
-          },
-          { id: "notes", label: "Notes for you", value: figure(totals.data?.notes) },
-        ]}
-      />
-
-      {records.isError ? (
-        <ErrorCard
-          title="Meetings could not be loaded"
-          message="Check your connection and try again."
-          onRetry={() => void records.refetch()}
+      <GlassCard className="overflow-hidden p-0">
+        <KpiStrip
+          embedded
+          phoneColumns={2}
+          ariaLabel="Shared meeting figures"
+          items={[
+            { id: "shared", label: "Shared minutes", value: figure(totals.data?.shared) },
+            {
+              id: "open",
+              label: "Unfinished tasks",
+              value: figure(totals.data?.open_actions),
+              subtext: "At the last share",
+            },
+            {
+              id: "escalations",
+              label: "Flagged for you",
+              value: figure(totals.data?.escalations),
+              tone: totals.data?.escalations ? "danger" : "default",
+            },
+            { id: "notes", label: "Notes for you", value: figure(totals.data?.notes) },
+          ]}
         />
-      ) : (
-        <GlassCard className="p-0">
+        {records.isError ? (
+          <ErrorCard
+            title="Meetings could not be loaded"
+            message="Check your connection and try again."
+            onRetry={() => void records.refetch()}
+          />
+        ) : (
           <DataTable
             embedded
             columns={columns}
@@ -300,8 +301,8 @@ export function PmMeetingsPage() {
               meta: ["date", "type", "signals", "actions_open"],
             }}
           />
-        </GlassCard>
-      )}
+        )}
+      </GlassCard>
 
       <PmRecordDetailDrawer
         record={selected}

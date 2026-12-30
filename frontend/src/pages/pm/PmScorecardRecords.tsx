@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { useMemo } from "react";
 import {
   CalendarX2,
@@ -170,10 +171,7 @@ export function PmScorecardRecords({
         </div>
       )}
 
-      <section
-        aria-label="Records filters"
-        className="border-border bg-card shadow-card space-y-3 rounded-xl border p-4"
-      >
+      <Card role="region" aria-label="Records filters" className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <SearchField
             aria-label="Search governance records"
@@ -300,12 +298,9 @@ export function PmScorecardRecords({
             Active filters: {activeFilterParts.join(" · ")}
           </p>
         )}
-      </section>
+      </Card>
 
-      <section
-        aria-label="Governance records"
-        className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
-      >
+      <Card role="region" aria-label="Governance records" className="overflow-hidden">
         <CardHeaderBand
           title="Governance records & shared notes"
           description="Read-only records from your paired Line Managers, and their notes for you."
@@ -506,7 +501,7 @@ export function PmScorecardRecords({
             </CardFooterBand>
           </>
         )}
-      </section>
+      </Card>
     </div>
   );
 }
