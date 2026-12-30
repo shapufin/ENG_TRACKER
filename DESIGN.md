@@ -77,7 +77,7 @@ off-direction — including anything copied from the AdminGUI mockup, which is a
   tone-surface component (background+border+text bundled) — those must use
   `toneSurfaceClass` instead, which already encodes both modes.
 - **Dialogs**: `DialogContent size="sm|md|lg|xl|full|panel|panel-md|panel-lg"`
-  (448/512/672/896/full/480/540/580px; `panel*` + `side="right"` = side panel,
+  (448/512/672/896px, full = min(1100px, 95vw), then 480/540/580px; `panel*` + `side="right"` = side panel,
   `side="bottom"` = phone sheet), one `DialogBody` scroll region, `DialogFooter`
   divider. A short list inside a field scrolls in `PickList`. Gate:
   `node scripts/modal-audit.mjs` + `modal-visual-audit.mjs`.
