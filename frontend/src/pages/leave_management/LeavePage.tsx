@@ -164,6 +164,7 @@ export const LeavePage: React.FC = () => {
           <HoursLogExportButtons
             logs={requests ?? []}
             filename="vacations"
+            scopeLabel="All requests (PDF: this year)"
             onExportCsv={handleExportCSV}
             pdfParams={{
               source: "leave",
@@ -171,7 +172,7 @@ export const LeavePage: React.FC = () => {
               date_to: `${businessYear}-12-31`,
             }}
           />
-          <Button size="sm" className="gap-1.5" onClick={openCreate}>
+          <Button size="control" className="gap-1.5" onClick={openCreate}>
             <Plus className="h-3.5 w-3.5" /> New Request
           </Button>
         </div>
@@ -186,7 +187,6 @@ export const LeavePage: React.FC = () => {
             approvedCount={approvedCount}
             balances={balances}
             isLoading={requestsLoading || balancesLoading}
-            isTeamLeader={canApprove}
           />
           <GlassCard delay={0} className="overflow-hidden p-0">
             <DataTable

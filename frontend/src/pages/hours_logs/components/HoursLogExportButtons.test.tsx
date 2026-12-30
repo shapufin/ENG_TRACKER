@@ -32,6 +32,14 @@ const pdfParams = {
   user: "7",
 };
 
+async function choose(format: string) {
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Export" }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: `Export ${format}` }));
+}
+
 describe("HoursLogExportButtons", () => {
   const onCsv = vi.fn().mockResolvedValue(undefined);
 
@@ -52,7 +60,7 @@ describe("HoursLogExportButtons", () => {
         onExportCsv={onExportCsv}
       />
     );
-    fireEvent.click(screen.getByText("Export CSV"));
+    await choose("CSV");
     await waitFor(() => expect(onExportCsv).toHaveBeenCalled());
     // CSV is built by the server, never in the browser.
     expect(exportData).not.toHaveBeenCalled();
@@ -70,7 +78,7 @@ describe("HoursLogExportButtons", () => {
         onExportCsv={onExportCsv}
       />
     );
-    fireEvent.click(screen.getByText("Export JSON"));
+    await choose("JSON");
     await waitFor(() => expect(onFetchAll).toHaveBeenCalled());
     expect(exportData).toHaveBeenCalledWith(logs, "ot", "json");
     // onExportCsv must NOT be called for JSON.
@@ -88,40 +96,12 @@ describe("HoursLogExportButtons", () => {
         onExportCsv={onExportCsv}
       />
     );
-    fireEvent.click(screen.getByText("Export CSV"));
+    await choose("CSV");
     await waitFor(() => expect(onExportCsv).toHaveBeenCalled());
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 
-  it("collapses both exports into one Export menu on phones", async () => {
-    render(
-      <HoursLogExportButtons logs={logs} filename="ot" pdfParams={pdfParams} onExportCsv={onCsv} />
-    );
-
-    const trigger = screen.getByRole("button", { name: "Export" });
-    expect(trigger).toHaveClass("md:hidden");
-    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "CSV" }));
-    expect(onCsv).toHaveBeenCalled();
-    // The trigger is disabled while the download runs.
-    await waitFor(() => expect(trigger).toBeEnabled());
-
-    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "JSON" }));
-    expect(exportData).toHaveBeenCalledWith(logs, "ot", "json");
-  });
-
-  it("wraps the export action row on narrow screens", () => {
-    const { container } = render(
-      <HoursLogExportButtons logs={logs} filename="ot" pdfParams={pdfParams} onExportCsv={onCsv} />
-    );
-
-    const actionRow = container.querySelector(".flex.justify-end");
-    expect(actionRow).toBeInTheDocument();
-    expect(actionRow?.className).toContain("flex-wrap");
-  });
-
-  it("renders a single Export menu trigger across all viewports when variant='menu'", async () => {
+  it("renders a single Export menu trigger across all viewports", async () => {
     const onExportCsv = vi.fn().mockResolvedValue(undefined);
     const onFetchAll = vi.fn().mockResolvedValue(logs);
     render(
@@ -129,14 +109,12 @@ describe("HoursLogExportButtons", () => {
         logs={logs}
         filename="ot"
         pdfParams={pdfParams}
-        variant="menu"
         onFetchAll={onFetchAll}
         onExportCsv={onExportCsv}
       />
     );
 
     const trigger = screen.getByRole("button", { name: "Export" });
-    expect(trigger).not.toHaveClass("md:hidden");
     expect(screen.queryByText("Export CSV")).not.toBeInTheDocument();
 
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
@@ -150,11 +128,11 @@ describe("HoursLogExportButtons", () => {
     expect(exportData).toHaveBeenCalledWith(logs, "ot", "json");
   });
 
-  it("renders the PDF report of the page's range from the desktop button and downloads it", async () => {
+  it("renders the PDF report of the page's range and downloads it", async () => {
     render(
       <HoursLogExportButtons logs={logs} filename="ot" pdfParams={pdfParams} onExportCsv={onCsv} />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await choose("PDF");
     await waitFor(() => expect(h.download).toHaveBeenCalled());
     expect(h.renderPdf).toHaveBeenCalledWith("hours_log.report", pdfParams);
     expect(h.download).toHaveBeenCalledWith(expect.any(Blob), "overtime-log.pdf");
@@ -162,26 +140,21 @@ describe("HoursLogExportButtons", () => {
     expect(exportData).not.toHaveBeenCalled();
   });
 
-  it("offers PDF in the phone menu and in the single Export menu", async () => {
-    for (const variant of ["responsive", "menu"] as const) {
-      h.renderPdf.mockClear();
-      const { unmount } = render(
-        <HoursLogExportButtons
-          logs={logs}
-          filename="ot"
-          variant={variant}
-          pdfParams={pdfParams}
-          onExportCsv={onCsv}
-        />
-      );
-      fireEvent.pointerDown(screen.getByRole("button", { name: "Export" }), {
-        button: 0,
-        ctrlKey: false,
-      });
-      fireEvent.click(await screen.findByRole("menuitem", { name: /PDF/ }));
-      await waitFor(() => expect(h.renderPdf).toHaveBeenCalledWith("hours_log.report", pdfParams));
-      unmount();
-    }
+  it("says what the files cover", async () => {
+    render(
+      <HoursLogExportButtons
+        logs={logs}
+        filename="ot"
+        pdfParams={pdfParams}
+        onExportCsv={onCsv}
+        scopeLabel="All requests"
+      />
+    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Export" }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    expect(await screen.findByText("All requests")).toBeInTheDocument();
   });
 
   it("shows the service's message and downloads nothing when the PDF cannot be made", async () => {
@@ -192,7 +165,7 @@ describe("HoursLogExportButtons", () => {
     render(
       <HoursLogExportButtons logs={logs} filename="ot" pdfParams={pdfParams} onExportCsv={onCsv} />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await choose("PDF");
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("PDF export failed", {
         description: "Narrow the date range: a PDF holds at most 5000 rows.",

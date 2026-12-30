@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import React, { useState } from "react";
 import { StatCard, STAT_CARD_MICRO_LABEL, type StatCardProps } from "@/components/ui/StatCard";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
@@ -125,7 +126,7 @@ export const OvertimeSummaryCards: React.FC<OvertimeSummaryCardsProps> = ({
         : undefined,
   };
   return (
-    <div className="border-border bg-card/60 rounded-xl border px-4 py-2.5">
+    <Card className="px-4 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -177,6 +178,6 @@ export const OvertimeSummaryCards: React.FC<OvertimeSummaryCardsProps> = ({
           })}
         </div>
       )}
-    </div>
+    </Card>
   );
 };
