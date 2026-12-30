@@ -311,7 +311,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
 
   return (
     <div className="min-h-full">
-      <header className="border-border bg-card sticky top-0 z-20 border-b shadow-[var(--shadow-card)]">
+      <header className="border-border bg-card sticky top-0 z-20 border-b">
         <div
           // ds-allow-hardcode: TL Scorecard page width, as in the existing layout
           className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:px-6 lg:px-8"

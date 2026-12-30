@@ -96,7 +96,7 @@ describe("TLScorecardHeader (mockup button hierarchy)", () => {
     expect(row.className).not.toMatch(/(^|\s)sm:flex-nowrap(\s|$)/);
   });
 
-  it("renders a full-bleed header without a boxed card", async () => {
+  it("uses the shared page header, not its own full-width band", async () => {
     vi.mocked(userService.getMyTeamMembers).mockResolvedValue([]);
     const { container } = render(
       <MemoryRouter>
@@ -109,11 +109,8 @@ describe("TLScorecardHeader (mockup button hierarchy)", () => {
         </QueryClientProvider>
       </MemoryRouter>
     );
-    const header = container.querySelector("header");
-    expect(header).not.toBeNull();
-    expect(header).not.toHaveClass("rounded-xl");
-    expect(header).toHaveClass("border-b");
-    expect(header).not.toHaveClass("overflow-hidden");
+    expect(container.querySelector("header")).toBeNull();
+    expect(screen.getByRole("heading", { name: "TL Scorecard" })).toHaveClass("text-page-title");
   });
 
   it("does not pin the tab triggers to the control height", async () => {

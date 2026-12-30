@@ -1,10 +1,10 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, FileText, Flag, MessagesSquare, Sprout } from "lucide-react";
+import { FileText } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
-import { StatCard } from "@/components/ui/StatCard";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isForbidden } from "../components/hbpr/isForbidden";
 import { NoAccess } from "../components/hbpr/NoAccess";
@@ -31,31 +31,32 @@ const GrowthSummary: React.FC<{ data: MyRecords }> = ({ data }) => {
   const done = milestones.filter((s) => s.at).length;
   const hasActivePlan = data.pips.some((p) => p.status === "active");
   return (
-    <section
-      aria-label="Growth summary"
-      className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4"
-    >
-      <StatCard
-        label="Active review cycle"
-        value={active ? String(active.year) : cycles.length ? "All complete" : "—"}
-        icon={CalendarCheck}
-      />
-      <StatCard
-        label="Milestones completed"
-        value={`${done} of ${milestones.length}`}
-        icon={Flag}
-      />
-      <StatCard label="1-on-1 meetings" value={data.one_on_ones.length} icon={MessagesSquare} />
-      <StatCard
-        label="Development status"
-        value={
-          <span className="font-sans text-base">
-            {hasActivePlan ? "Improvement plan active" : "No active plan"}
-          </span>
-        }
-        icon={Sprout}
-      />
-    </section>
+    <KpiStrip
+      ariaLabel="Growth summary"
+      phoneColumns={2}
+      items={[
+        {
+          id: "cycle",
+          label: "Active review cycle",
+          value: active ? String(active.year) : cycles.length ? "All complete" : "—",
+        },
+        {
+          id: "milestones",
+          label: "Milestones completed",
+          value: `${done} of ${milestones.length}`,
+        },
+        { id: "one-on-ones", label: "1-on-1 meetings", value: String(data.one_on_ones.length) },
+        {
+          id: "development",
+          label: "Development status",
+          value: (
+            <span className="font-sans text-base">
+              {hasActivePlan ? "Improvement plan active" : "No active plan"}
+            </span>
+          ),
+        },
+      ]}
+    />
   );
 };
 

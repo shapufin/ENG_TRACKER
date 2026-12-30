@@ -83,6 +83,8 @@ describe("MyRecordsPage", () => {
     expect(within(hero).getByText("1 of 6")).toBeInTheDocument(); // milestones
     expect(within(hero).getByText("2")).toBeInTheDocument(); // 1-on-1s
     expect(within(hero).getByText("Improvement plan active")).toBeInTheDocument();
+    // One strip, two across on a phone, not four separate tiles.
+    expect(hero.firstElementChild).toHaveClass("grid-cols-2", "divide-x");
   });
 
   it("renders the review tab with EPR step states, goals and TL summaries", async () => {

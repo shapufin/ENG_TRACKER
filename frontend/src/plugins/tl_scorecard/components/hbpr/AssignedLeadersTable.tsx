@@ -148,7 +148,7 @@ export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ lead
         // in its own column, never behind the hover pill.
         meta: { actionsDisplay: "column" },
         cell: ({ row }) => (
-          <Button variant="outline" size="sm" asChild className="shadow-sm">
+          <Button variant="outline" size="sm" asChild>
             <Link
               to={`/hbpr?view=evidence&year=${year}&leader=${row.original.id}`}
               aria-label={`Open Squad Meeting for ${row.original.name}`}

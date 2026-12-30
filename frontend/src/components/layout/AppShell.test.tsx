@@ -166,21 +166,8 @@ describe("AppShell content padding", () => {
   // The route element is rendered directly inside the content wrapper.
   const wrapperClass = () => screen.getByText("page").parentElement?.className ?? "";
 
-  it("renders the TL Scorecard route flush, without page padding", () => {
-    renderAt("/tl-scorecard");
-    expect(wrapperClass()).not.toMatch(/(^|\s)p-4(\s|$)/);
-  });
-
-  it("renders the Visualize dialog flush when opened from the TL Scorecard", () => {
-    renderAt({
-      pathname: "/tl-scorecard/visualize",
-      state: { backgroundPathname: "/tl-scorecard" },
-    });
-    expect(wrapperClass()).not.toMatch(/(^|\s)p-4(\s|$)/);
-  });
-
-  it("pads a direct visit to /tl-scorecard/visualize", () => {
-    renderAt("/tl-scorecard/visualize");
+  it.each(["/tl-scorecard", "/tl-scorecard/visualize"])("pads %s like other pages", (path) => {
+    renderAt(path);
     expect(wrapperClass()).toMatch(/(^|\s)p-4(\s|$)/);
   });
 

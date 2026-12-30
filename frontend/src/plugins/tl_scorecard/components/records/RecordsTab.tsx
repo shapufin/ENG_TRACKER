@@ -472,7 +472,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                       <TabsTrigger
                         key={config.key}
                         value={config.key}
-                        className="group data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-muted/60 data-[state=inactive]:hover:text-foreground flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs data-[state=active]:font-semibold data-[state=active]:shadow-sm"
+                        className="group data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-muted/60 data-[state=inactive]:hover:text-foreground flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs data-[state=active]:font-semibold"
                       >
                         <Icon
                           className={`h-3.5 w-3.5 shrink-0 ${toneTextClass[tone]}`}

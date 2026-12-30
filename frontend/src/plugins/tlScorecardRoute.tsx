@@ -10,6 +10,8 @@
  * import and a retry that only clears the flag would never load the chunk.
  */
 import React, { lazy, Suspense } from "react";
+import { surface } from "@/components/ui/surface";
+import { cn } from "@/lib/utils";
 import { usePermissions } from "@/context/PermissionContext";
 import { usePlugins } from "@/context/PluginContext";
 import type { ProgressionCardProps } from "./skills/components/ProgressionCard";
@@ -57,7 +59,13 @@ class RetryableCard<P extends object> extends React.Component<RetryProps<P>, Ret
   render() {
     if (this.state.failed) {
       return (
-        <section className="border-border bg-card text-card-foreground flex flex-col items-start gap-2 rounded-xl border p-4 shadow-[var(--shadow-card)]">
+        <section
+          className={cn(
+            surface.card,
+            surface.cardRaised,
+            "text-card-foreground flex flex-col items-start gap-2 p-4"
+          )}
+        >
           <p role="alert" className="text-muted-foreground text-sm">
             {this.props.message}
           </p>

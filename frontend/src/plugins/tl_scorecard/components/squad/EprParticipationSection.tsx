@@ -1,3 +1,5 @@
+import { surface } from "@/components/ui/surface";
+import { cn } from "@/lib/utils";
 import React, { useState } from "react";
 import { ExternalLink, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,7 +57,11 @@ export const EprParticipationSection: React.FC<EprParticipationSectionProps> = (
         <GroupedEvidenceList
           rows={rows}
           kinds={["epr_mid_year", "epr_year_end"]}
-          listClassName="border-border bg-card divide-line-subtle divide-y overflow-hidden rounded-xl border shadow-[var(--shadow-card)]"
+          listClassName={cn(
+            surface.card,
+            surface.cardRaised,
+            "divide-line-subtle divide-y overflow-hidden"
+          )}
           renderRow={(row) => (
             <div className="grid gap-2 px-4 py-3 sm:grid-cols-[118px_minmax(0,1fr)_auto] sm:items-start sm:gap-4">
               <span className="text-sm font-medium tabular-nums">

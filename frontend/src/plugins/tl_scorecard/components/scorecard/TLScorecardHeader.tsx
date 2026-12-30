@@ -26,6 +26,7 @@ const LazyVisualizationReport = lazy(() =>
   }))
 );
 import { UserAvatar } from "@/components/calendar/UserAvatar";
+import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toneSurfaceClass } from "@/components/ui/tone";
@@ -117,7 +118,7 @@ interface TLScorecardHeaderProps {
   children: React.ReactNode;
 }
 
-/** Crisp full-bleed executive header shell + underline tab bar for the TL Scorecard. */
+/** The shared page header plus the underline tab bar of the TL Scorecard. */
 export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
   subtitle,
   tab,
@@ -151,144 +152,133 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
   };
 
   return (
-    <div className="min-h-full">
-      <header className="border-border bg-card border-b shadow-[var(--shadow-card)]">
-        <div
-          // ds-allow-hardcode: TL Scorecard page width, as in the existing layout
-          className="mx-auto max-w-[1360px] px-4 pt-3.5 sm:px-6 lg:px-8"
-        >
-          <div className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-foreground text-page-title font-bold tracking-tight">
-                  TL Scorecard
-                </h1>
-                {month && (
-                  <span className="text-muted-foreground text-xs font-semibold whitespace-nowrap tabular-nums">
-                    {formatMonthLabel(month)}
-                  </span>
-                )}
-                {frozen && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
-                      toneSurfaceClass.warning
-                    )}
-                  >
-                    <Lock className="h-3 w-3" aria-hidden="true" />
-                    Frozen
-                  </span>
-                )}
-              </div>
-              {subtitle && (
-                <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span className="min-w-0">{subtitle}</span>
-                  <DirectReportStack />
-                </div>
+    <PageShell
+      // ds-allow-hardcode: TL Scorecard page width, as in the existing layout
+      className="mx-auto w-full max-w-[1360px]"
+      title="TL Scorecard"
+      titleBadge={
+        <>
+          {month && (
+            <span className="text-muted-foreground text-xs font-semibold whitespace-nowrap tabular-nums">
+              {formatMonthLabel(month)}
+            </span>
+          )}
+          {frozen && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+                toneSurfaceClass.warning
               )}
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
-              {year != null && onYearChange && (
-                <div className="border-border bg-muted/50 flex items-center gap-1 rounded-lg border p-0.5">
-                  {month != null && onMonthChange && (
-                    <ReportingMonthSelect year={year} month={month} onMonthChange={onMonthChange} />
-                  )}
-                  <ReportingYearSelect year={year} onYearChange={onYearChange} />
-                </div>
-              )}
-
-              {targets && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="control-icon-sm"
-                  aria-label="How the scorecard is measured"
-                  title="How the scorecard is measured"
-                  onClick={() => setGuideOpen(true)}
-                >
-                  <CircleHelp className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              )}
-
-              <div className="flex items-center gap-1.5">
-                <ExportButton month={month} />
-                {/* On the Meetings tab "Start meeting" leads. */}
-                <Button
-                  size="control-sm"
-                  variant={tab === "meetings" ? "outline" : "default"}
-                  asChild
-                >
-                  <Link
-                    ref={visualizeTrigger}
-                    to={{ pathname: "/tl-scorecard/visualize", search }}
-                    state={{ backgroundPathname: "/tl-scorecard" }}
-                    aria-haspopup="dialog"
-                    className="no-underline hover:no-underline focus:no-underline"
-                  >
-                    <BarChart3 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    Visualize
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          <Tabs value={tab} onValueChange={(value) => onTabChange(value as TLScorecardTab)}>
-            <TabsList
-              // ds-allow-hardcode: no Tailwind utility hides the tab strip scrollbar
-              className="border-line-subtle -mb-px flex h-auto w-full [scrollbar-width:none] justify-start gap-1.5 overflow-x-auto rounded-none border-t bg-transparent p-0 shadow-none"
-              aria-label="TL Scorecard sections"
             >
-              {TABS.filter((item) => showSquad || item.value !== "evidence").map(
-                ({ value, label, icon: Icon }) => {
-                  const isActive = tab === value;
-                  const count = countFor(value);
-                  return (
-                    <TabsTrigger
-                      key={value}
-                      value={value}
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Frozen
+            </span>
+          )}
+        </>
+      }
+      subtitle={
+        subtitle ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0">{subtitle}</span>
+            <DirectReportStack />
+          </div>
+        ) : undefined
+      }
+      actions={
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
+          {year != null && onYearChange && (
+            <div className="border-border bg-muted/50 flex items-center gap-1 rounded-lg border p-0.5">
+              {month != null && onMonthChange && (
+                <ReportingMonthSelect year={year} month={month} onMonthChange={onMonthChange} />
+              )}
+              <ReportingYearSelect year={year} onYearChange={onYearChange} />
+            </div>
+          )}
+
+          {targets && (
+            <Button
+              type="button"
+              variant="outline"
+              size="control-icon-sm"
+              aria-label="How the scorecard is measured"
+              title="How the scorecard is measured"
+              onClick={() => setGuideOpen(true)}
+            >
+              <CircleHelp className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <ExportButton month={month} />
+            {/* On the Meetings tab "Start meeting" leads. */}
+            <Button size="control-sm" variant={tab === "meetings" ? "outline" : "default"} asChild>
+              <Link
+                ref={visualizeTrigger}
+                to={{ pathname: "/tl-scorecard/visualize", search }}
+                state={{ backgroundPathname: "/tl-scorecard" }}
+                aria-haspopup="dialog"
+                className="no-underline hover:no-underline focus:no-underline"
+              >
+                <BarChart3 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Visualize
+              </Link>
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <Tabs value={tab} onValueChange={(value) => onTabChange(value as TLScorecardTab)}>
+        <TabsList
+          // ds-allow-hardcode: no Tailwind utility hides the tab strip scrollbar
+          className="border-line-subtle flex h-auto w-full [scrollbar-width:none] justify-start gap-1.5 overflow-x-auto rounded-none border-b bg-transparent p-0 shadow-none"
+          aria-label="TL Scorecard sections"
+        >
+          {TABS.filter((item) => showSquad || item.value !== "evidence").map(
+            ({ value, label, icon: Icon }) => {
+              const isActive = tab === value;
+              const count = countFor(value);
+              return (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className={cn(
+                    "relative h-auto shrink-0 gap-1.5 rounded-none border-0 bg-transparent px-3 py-2.5 text-xs font-semibold shadow-none transition-colors",
+                    "data-[state=active]:text-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none",
+                    "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "h-3.5 w-3.5 shrink-0",
+                      isActive ? "text-primary" : "text-muted-foreground"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                  {count !== undefined && (
+                    <span
                       className={cn(
-                        "relative h-auto shrink-0 gap-1.5 rounded-none border-0 bg-transparent px-3 py-2.5 text-xs font-semibold shadow-none transition-colors",
-                        "data-[state=active]:text-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none",
-                        "text-muted-foreground hover:text-foreground"
+                        "text-xs tabular-nums",
+                        isActive ? "text-primary" : "text-muted-foreground"
                       )}
                     >
-                      <Icon
-                        className={cn(
-                          "h-3.5 w-3.5 shrink-0",
-                          isActive ? "text-primary" : "text-muted-foreground"
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span>{label}</span>
-                      {count !== undefined && (
-                        <span
-                          className={cn(
-                            "text-xs tabular-nums",
-                            isActive ? "text-primary" : "text-muted-foreground"
-                          )}
-                        >
-                          {count}
-                        </span>
-                      )}
-                      {isActive && (
-                        <motion.span
-                          layoutId={LAYOUT_ID.tlScorecardTabs}
-                          transition={underlineTransition}
-                          className="bg-primary absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full"
-                        />
-                      )}
-                    </TabsTrigger>
-                  );
-                }
-              )}
-            </TabsList>
-          </Tabs>
-        </div>
-      </header>
-      {/* ds-allow-hardcode: TL Scorecard page width, as in the existing layout */}
-      <div className="mx-auto max-w-[1360px] px-4 pt-5 pb-8 sm:px-6 lg:px-8">{children}</div>
+                      {count}
+                    </span>
+                  )}
+                  {isActive && (
+                    <motion.span
+                      layoutId={LAYOUT_ID.tlScorecardTabs}
+                      transition={underlineTransition}
+                      className="bg-primary absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full"
+                    />
+                  )}
+                </TabsTrigger>
+              );
+            }
+          )}
+        </TabsList>
+      </Tabs>
+      <div>{children}</div>
       {targets && (
         <ScorecardGuideDialog open={guideOpen} onOpenChange={setGuideOpen} targets={targets} />
       )}
@@ -327,6 +317,6 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
           </DialogBody>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageShell>
   );
 };
