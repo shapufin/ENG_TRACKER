@@ -266,7 +266,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
           )}
         </DialogBody>
 
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

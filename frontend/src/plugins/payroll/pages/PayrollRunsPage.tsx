@@ -269,7 +269,7 @@ export const PayrollRunsPage: React.FC = () => {
               </div>
             </div>
           </DialogBody>
-          <DialogFooter className="shrink-0 border-t pt-4">
+          <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>

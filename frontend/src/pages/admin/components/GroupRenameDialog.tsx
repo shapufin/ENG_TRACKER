@@ -65,7 +65,7 @@ export const GroupRenameDialog: React.FC<GroupRenameDialogProps> = ({
               </div>
             </ModalSection>
           </div>
-          <DialogFooter className="shrink-0 border-t pt-4">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

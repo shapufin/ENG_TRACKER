@@ -59,7 +59,7 @@ export const PluginConfigDialog: React.FC<PluginConfigDialogProps> = ({
 
         {isLoading || isPermissionsLoading ? (
           <div className="flex h-64 items-center justify-center">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <Loader2 className="text-primary h-8 w-8 animate-spin" />
           </div>
         ) : (
           <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto py-4 pr-1">
@@ -93,7 +93,7 @@ export const PluginConfigDialog: React.FC<PluginConfigDialogProps> = ({
           </div>
         )}
 
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

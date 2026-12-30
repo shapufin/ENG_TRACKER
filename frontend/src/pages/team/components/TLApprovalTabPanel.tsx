@@ -87,11 +87,15 @@ export const TLApprovalTabPanel: React.FC<TLApprovalTabPanelProps> = ({
         />
         {error ? (
           <div className="p-4">
-            <ErrorCard message={error.message || `Failed to load ${label}`} onRetry={onRefetch} />
+            <ErrorCard
+              flat
+              message={error.message || `Failed to load ${label}`}
+              onRetry={onRefetch}
+            />
           </div>
         ) : isLoading ? (
           <div className="p-4">
-            <LoadingCard />
+            <LoadingCard flat />
           </div>
         ) : (
           <DataTable

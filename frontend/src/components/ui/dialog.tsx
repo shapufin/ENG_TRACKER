@@ -91,6 +91,9 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<
   side?: "center" | "right" | "bottom";
 }
 
+/** Header and footer run edge to edge by undoing the content's padding, so they must know it. */
+const DialogPadded = React.createContext(false);
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
@@ -110,33 +113,35 @@ const DialogContent = React.forwardRef<
   ) => (
     <DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Content
-        ref={ref}
-        aria-describedby={undefined}
-        className={cn(
-          // Placement + motion (see CENTER_FRAME / RIGHT_FRAME)
-          SHARED_MOTION,
-          side === "right" ? RIGHT_FRAME : side === "bottom" ? BOTTOM_FRAME : CENTER_FRAME,
-          // Surface
-          "bg-popover text-popover-foreground",
-          padded &&
-            "gap-4 px-4 pt-[calc(1.5rem+var(--safe-area-top))] pb-[calc(1rem+var(--safe-area-bottom))] sm:p-6",
-          // Scroll contract. Never emit `overflow-y-*` here: it is a different
-          // tailwind-merge group from `overflow-hidden` and both would survive.
-          scroll ? "flex flex-col overflow-hidden" : "grid overflow-y-auto sm:overflow-visible",
-          dialogSizeVariants({ size }),
-          className
-        )}
-        {...props}
-      >
-        {children}
-        {!hideClose && (
-          <DialogPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-2 right-2 flex h-11 w-11 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none sm:top-4 sm:right-4">
-            <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Content>
+      <DialogPadded.Provider value={padded}>
+        <DialogPrimitive.Content
+          ref={ref}
+          aria-describedby={undefined}
+          className={cn(
+            // Placement + motion (see CENTER_FRAME / RIGHT_FRAME)
+            SHARED_MOTION,
+            side === "right" ? RIGHT_FRAME : side === "bottom" ? BOTTOM_FRAME : CENTER_FRAME,
+            // Surface
+            "bg-popover text-popover-foreground",
+            padded &&
+              "gap-4 px-4 pt-[calc(1.5rem+var(--safe-area-top))] pb-[calc(1rem+var(--safe-area-bottom))] sm:p-6",
+            // Scroll contract. Never emit `overflow-y-*` here: it is a different
+            // tailwind-merge group from `overflow-hidden` and both would survive.
+            scroll ? "flex flex-col overflow-hidden" : "grid overflow-y-auto sm:overflow-visible",
+            dialogSizeVariants({ size }),
+            className
+          )}
+          {...props}
+        >
+          {children}
+          {!hideClose && (
+            <DialogPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-2 right-2 flex h-11 w-11 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none sm:top-4 sm:right-4">
+              <X className="h-4 w-4" />
+              <span className="sr-only">Close</span>
+            </DialogPrimitive.Close>
+          )}
+        </DialogPrimitive.Content>
+      </DialogPadded.Provider>
     </DialogPortal>
   )
 );
@@ -147,16 +152,21 @@ interface DialogSlotProps extends React.HTMLAttributes<HTMLDivElement> {
   bordered?: boolean;
 }
 
-const DialogHeader = ({ className, bordered = true, ...props }: DialogSlotProps) => (
-  <div
-    className={cn(
-      "flex shrink-0 flex-col space-y-1.5 text-left",
-      bordered && "border-b pb-4",
-      className
-    )}
-    {...props}
-  />
-);
+const DialogHeader = ({ className, bordered = true, ...props }: DialogSlotProps) => {
+  const padded = React.useContext(DialogPadded);
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 flex-col space-y-1.5 text-left",
+        bordered && "border-b pb-4",
+        // The right padding keeps the title clear of the close button.
+        bordered && padded && "-mx-4 pr-14 pl-4 sm:-mx-6 sm:pr-16 sm:pl-6",
+        className
+      )}
+      {...props}
+    />
+  );
+};
 DialogHeader.displayName = "DialogHeader";
 
 /**
@@ -213,16 +223,23 @@ const DialogBody = ({ className, onKeyDown, ...props }: React.HTMLAttributes<HTM
 );
 DialogBody.displayName = "DialogBody";
 
-const DialogFooter = ({ className, bordered = true, ...props }: DialogSlotProps) => (
-  <div
-    className={cn(
-      "flex shrink-0 flex-row flex-wrap justify-end gap-2 sm:space-x-3 [&>button]:min-h-11 [&>button]:flex-1 sm:[&>button]:flex-none",
-      bordered && "border-t pt-4",
-      className
-    )}
-    {...props}
-  />
-);
+const DialogFooter = ({ className, bordered = true, ...props }: DialogSlotProps) => {
+  const padded = React.useContext(DialogPadded);
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 flex-row flex-wrap justify-end gap-2 sm:space-x-3 [&>button]:flex-1 sm:[&>button]:flex-none pointer-coarse:[&>button]:min-h-11",
+        bordered && "border-t pt-4",
+        // The band reaches the dialog's sides and bottom edge.
+        bordered &&
+          padded &&
+          "bg-band -mx-4 -mb-[calc(1rem+var(--safe-area-bottom))] px-4 pt-3 pb-[calc(0.75rem+var(--safe-area-bottom))] sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-3",
+        className
+      )}
+      {...props}
+    />
+  );
+};
 DialogFooter.displayName = "DialogFooter";
 
 const DialogTitle = React.forwardRef<

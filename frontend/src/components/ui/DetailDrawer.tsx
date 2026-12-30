@@ -1,10 +1,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { InitialsAvatar } from "@/components/ui/avatar";
 
 interface DetailDrawerHeroProps {
   name: string;
   subtitle?: React.ReactNode;
-  avatarText?: string;
   badges?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
@@ -13,21 +13,13 @@ interface DetailDrawerHeroProps {
 export const DetailDrawerHero: React.FC<DetailDrawerHeroProps> = ({
   name,
   subtitle,
-  avatarText,
   badges,
   actions,
   className,
 }) => {
-  const initials = avatarText || (name ? name.slice(0, 2).toUpperCase() : "");
-
   return (
     <div className={cn("flex items-start gap-3.5", className)}>
-      <div
-        className="border-primary/25 bg-primary/10 text-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border font-mono text-base font-semibold shadow-xs"
-        aria-hidden="true"
-      >
-        {initials}
-      </div>
+      <InitialsAvatar name={name} size="xl" />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-foreground truncate text-base font-semibold tracking-tight">
@@ -62,21 +54,11 @@ export const DetailDrawerSection: React.FC<DetailDrawerSectionProps> = ({
   return (
     <section
       aria-labelledby={id}
-      className={cn(
-        "border-border bg-surface-sunken/40 space-y-3 rounded-xl border p-4 transition-colors",
-        className
-      )}
+      className={cn("border-border space-y-3 border-b pb-4 last:border-b-0 last:pb-0", className)}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          {Icon && (
-            <div
-              className="border-primary/20 bg-primary/10 text-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border"
-              aria-hidden="true"
-            >
-              <Icon className="h-3.5 w-3.5" />
-            </div>
-          )}
+          {Icon && <Icon className="text-muted-foreground h-3.5 w-3.5 shrink-0" />}
           <h3 id={id} className="text-foreground/90 text-xs font-semibold">
             {title}
           </h3>
@@ -131,12 +113,7 @@ export const DetailDrawerMetricCard: React.FC<DetailDrawerMetricCardProps> = ({
   className,
 }) => {
   return (
-    <div
-      className={cn(
-        "border-border bg-background/60 flex flex-col gap-0.5 rounded-xl border p-2.5",
-        className
-      )}
-    >
+    <div className={cn("flex flex-col gap-0.5", className)}>
       <span className="text-muted-foreground text-xs font-medium">{label}</span>
       <span className="text-foreground font-mono text-base font-semibold tabular-nums">
         {value}

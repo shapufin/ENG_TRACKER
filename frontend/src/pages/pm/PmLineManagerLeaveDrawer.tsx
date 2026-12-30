@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -25,12 +26,7 @@ import {
 } from "@/lib/date-format-utils";
 import { DetailDrawerHero } from "@/components/ui/DetailDrawer";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import {
-  canShowPmLeaveNote,
-  formatLeaveTypeLabel,
-  formatShortDateRange,
-  getInitials,
-} from "@/lib/pmLeaveUtils";
+import { canShowPmLeaveNote, formatLeaveTypeLabel, formatShortDateRange } from "@/lib/pmLeaveUtils";
 import { leaveService } from "@/services/leaveService";
 import type { PmLineManagerSummary } from "@/services/pmWorkspaceService";
 import { PmDecisionTable } from "./PmDecisionTable";
@@ -109,7 +105,6 @@ export function PmLineManagerLeaveDrawer({
         <DialogHeader>
           <DetailDrawerHero
             name={manager.name}
-            avatarText={getInitials(manager.name)}
             subtitle={[
               manager.team_name ?? "No team",
               `Leave history · ${manager.balance?.year ?? currentYear}`,
@@ -211,6 +206,7 @@ export function PmLineManagerLeaveDrawer({
           ) : history.isError ? (
             <>
               <ErrorCard
+                flat
                 title="Leave history unavailable"
                 message="Leave history could not be loaded."
                 onRetry={() => void history.refetch()}
@@ -269,9 +265,7 @@ export function PmLineManagerLeaveDrawer({
                   ))}
                 </ul>
               ) : (
-                <p className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-                  No leave requests recorded.
-                </p>
+                <EmptyState size="inline" title="No leave requests recorded." />
               )}
               <div className="flex gap-2">
                 <Button

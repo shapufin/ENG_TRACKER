@@ -335,7 +335,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
             <InfoCallout label="The same level applies to every selected skill." />
           </div>
         </DialogBody>
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={handleClose}>
             Cancel
           </Button>

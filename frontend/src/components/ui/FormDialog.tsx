@@ -61,6 +61,7 @@ export const FormDialog: React.FC<FormDialogProps> = ({
           <Button
             type="button"
             variant="outline"
+            className="sm:mr-auto"
             onClick={() => onOpenChange(false)}
             disabled={isSubmitting}
           >

@@ -117,7 +117,7 @@ export function PmRecordDetailDrawer({
                 Close this panel to go back to the list.
               </DialogDescription>
             </DialogHeader>
-            <DialogFooter>
+            <DialogFooter className="mt-auto">
               <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 Close
               </Button>
@@ -147,6 +147,7 @@ export function PmRecordDetailDrawer({
             <DialogBody className="space-y-4">
               {detailQuery.isError && (
                 <ErrorCard
+                  flat
                   title="Could not refresh record details"
                   message="Showing the latest loaded summary. Retry to fetch fresh details."
                   onRetry={() => void detailQuery.refetch()}

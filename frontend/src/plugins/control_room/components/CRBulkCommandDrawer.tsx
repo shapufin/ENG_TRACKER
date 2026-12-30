@@ -180,7 +180,7 @@ export const CRBulkCommandDrawer: React.FC<CRBulkCommandDrawerProps> = ({
             </TabsContent>
           </DialogBody>
 
-          <DialogFooter className="shrink-0 border-t pt-4">
+          <DialogFooter>
             {activeTab === "scopes" ? (
               <Button
                 onClick={handleApplyScopes}

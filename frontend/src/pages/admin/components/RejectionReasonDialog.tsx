@@ -61,7 +61,7 @@ export const RejectionReasonDialog: React.FC<RejectionReasonDialogProps> = ({
             />
           </div>
         </div>
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={handleClose}>
             Cancel
           </Button>

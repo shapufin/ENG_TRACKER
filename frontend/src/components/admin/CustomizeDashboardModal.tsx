@@ -76,7 +76,7 @@ export const CustomizeDashboardModal: React.FC<CustomizeDashboardModalProps> = (
             </section>
           ))}
         </div>
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>Done</Button>
         </DialogFooter>
       </DialogContent>

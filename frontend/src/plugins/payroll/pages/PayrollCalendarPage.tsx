@@ -596,7 +596,7 @@ export const PayrollCalendarPage: React.FC = () => {
               onChange={(e) => setNewYear(e.target.value)}
             />
           </DialogBody>
-          <DialogFooter className="shrink-0 border-t pt-4">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setCreateYearOpen(false)}
@@ -643,7 +643,7 @@ export const PayrollCalendarPage: React.FC = () => {
               </div>
             </ModalSection>
           </DialogBody>
-          <DialogFooter className="shrink-0 border-t pt-4">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setAddHolidayOpen(false)}
@@ -689,7 +689,7 @@ export const PayrollCalendarPage: React.FC = () => {
               />
             </div>
           </DialogBody>
-          <DialogFooter className="shrink-0 border-t pt-4">
+          <DialogFooter>
             <Button
               variant="outline"
               onClick={() => {
