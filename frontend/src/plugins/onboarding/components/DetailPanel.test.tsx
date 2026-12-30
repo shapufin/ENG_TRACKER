@@ -16,9 +16,9 @@ const item = {
   },
 } as unknown as React.ComponentProps<typeof DetailPanel>["item"];
 
-const atWidth = (phone: boolean) =>
+const atWidth = (width: number) =>
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: phone && query.includes("max-width"),
+    matches: width <= Number(/max-width: ([\d.]+)px/.exec(query)?.[1] ?? -1),
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -35,7 +35,7 @@ describe("DetailPanel", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("is the shared dialog on a phone and closes through it", () => {
-    atWidth(true);
+    atWidth(390);
     const onClose = vi.fn();
     renderPanel(onClose);
     expect(screen.getByRole("dialog", { name: "Contracts" })).toBeInTheDocument();
@@ -43,8 +43,14 @@ describe("DetailPanel", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("is still the dialog just under the `sm` breakpoint, as when zoomed", () => {
+    atWidth(639.5);
+    renderPanel();
+    expect(screen.getByRole("dialog", { name: "Contracts" })).toBeInTheDocument();
+  });
+
   it("stays an inline aside on wider screens", () => {
-    atWidth(false);
+    atWidth(640);
     renderPanel();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: "Item details" })).toBeInTheDocument();

@@ -91,7 +91,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const slideTransition = useMotionTransition({ duration: 0.2, ease: "easeOut" });
   const isFolder = item.kind === "folder";
   const name = item.data.name;
-  const isPhone = useMediaQuery("(max-width: 639px)");
+  const isPhone = useMediaQuery("(max-width: 639.98px)");
 
   if (collapsed) {
     return (
