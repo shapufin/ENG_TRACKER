@@ -147,9 +147,9 @@ export function useHoursLogWorkspace<T>({
     for (const row of logs) {
       const h = getHours(row);
       const safeHours = Number.isFinite(h) ? h : 0;
-      totalHours += safeHours;
 
       const rowStatus = getStatus(row);
+      if (rowStatus !== "rejected") totalHours += safeHours;
       if (rowStatus === "approved") {
         approvedHours += safeHours;
         approvedCount += 1;

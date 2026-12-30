@@ -233,10 +233,15 @@ describe("useDashboardData", () => {
                 count: 6,
                 next: null,
                 previous: null,
-                results: Array.from({ length: 6 }, (_, i) => ({
-                  date: "2026-09-14",
-                  hours: i + 1,
-                })),
+                results: [
+                  ...Array.from({ length: 6 }, (_, i) => ({
+                    date: "2026-09-14",
+                    hours: i + 1,
+                    status: i % 2 ? "pending" : "approved",
+                  })),
+                  // Never worked time, so it is not in the week's hours.
+                  { date: "2026-09-14", hours: 8, status: "rejected" },
+                ],
               }
             : { count: 6, next: null, previous: null, results: [{ date: "2026-09-14", hours: 1 }] }
         ) as never

@@ -116,12 +116,13 @@ describe("useHoursLogWorkspace", () => {
   it("coerces numeric-string hours, includes zero-hour rows, and ranks mix with Other", () => {
     const { result } = makeHook();
 
-    expect(result.current.kpis.totalHours).toBe(13);
+    // Rejected hours have their own figure and are never part of the total, as on the server.
+    expect(result.current.kpis.totalHours).toBe(12);
     expect(result.current.kpis.totalEntries).toBe(8);
     expect(result.current.kpis.approvedHours).toBe(9.5);
     expect(result.current.kpis.pendingHours).toBe(2.5);
     expect(result.current.kpis.rejectedHours).toBe(1);
-    expect(result.current.kpis.approvedPercent).toBe(73);
+    expect(result.current.kpis.approvedPercent).toBe(79);
 
     // Top 3 (SIAE 4.5, PIAGGIO 3, MSC 2.5) + Other (TIM 2 + ENEL 1 = 3)
     expect(result.current.kpis.mixSegments.map((s) => s.label)).toEqual([
@@ -154,7 +155,7 @@ describe("useHoursLogWorkspace", () => {
     expect(onScopeReset).toHaveBeenCalledTimes(2);
     expect(result.current.filteredLogs.map((r) => r.id)).toEqual([6]);
     // Raw KPIs stay scoped to the loaded range, unaffected by local filters
-    expect(result.current.kpis.totalHours).toBe(13);
+    expect(result.current.kpis.totalHours).toBe(12);
 
     act(() => result.current.resetFilters());
     expect(onScopeReset).toHaveBeenCalledTimes(3);

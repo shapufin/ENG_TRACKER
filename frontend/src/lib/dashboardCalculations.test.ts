@@ -36,8 +36,8 @@ describe("dashboardCalculations", () => {
   });
 
   it("sums hours and days", () => {
-    const overtime = [{ hours: 2 }, { hours: 3 }] as any[];
-    const standby = [{ hours: 1.5 }] as any[];
+    const overtime = [{ hours: 2 }, { hours: 3 }, { hours: 9, status: "rejected" }] as any[];
+    const standby = [{ hours: 1.5 }, { hours: 9, status: "rejected" }] as any[];
     const leave = [
       { days_requested: 2, status: "approved" },
       { days_requested: 1, status: "pending" },
@@ -47,5 +47,4 @@ describe("dashboardCalculations", () => {
     expect(sumApprovedLeaveDays(leave)).toBe(2);
     expect(sumPendingLeaveDays(leave)).toBe(1);
   });
-
 });
