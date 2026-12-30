@@ -574,7 +574,10 @@ describe("useDashboardData", () => {
       end_date: `2027-03-0${n}`,
       status: n === 5 ? "rejected" : "approved",
     }));
-    const rows = [...later, { id: 9, start_date: "2026-12-21", end_date: "2026-12-22", status: "approved" }];
+    const rows = [
+      ...later,
+      { id: 9, start_date: "2026-12-21", end_date: "2026-12-22", status: "approved" },
+    ];
     vi.mocked(leaveService.getRequests).mockImplementation((async (p?: { page_size?: number }) => ({
       count: rows.length,
       next: null,
