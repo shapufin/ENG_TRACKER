@@ -158,6 +158,7 @@ describe("AppShell content padding", () => {
             <Route path="/overtime" element={<div>page</div>} />
             <Route path="/tl-scorecard" element={<div>page</div>} />
             <Route path="/tl-scorecard/visualize" element={<div>page</div>} />
+            <Route path="/pm/line-managers/:managerId" element={<div>page</div>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -181,6 +182,11 @@ describe("AppShell content padding", () => {
   it("pads a direct visit to /tl-scorecard/visualize", () => {
     renderAt("/tl-scorecard/visualize");
     expect(wrapperClass()).toMatch(/(^|\s)p-4(\s|$)/);
+  });
+
+  it("renders a PM Line Manager page flush, for its full-width header band", () => {
+    renderAt("/pm/line-managers/3");
+    expect(wrapperClass()).not.toMatch(/(^|\s)p-4(\s|$)/);
   });
 
   it("pads other pages such as /overtime", () => {

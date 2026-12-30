@@ -239,776 +239,794 @@ export function PmLineManagerDetailPage() {
       : (teamMembers.find((member) => member.id === userId)?.balance ?? null);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={back.to}
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            {back.label}
-          </Link>
-          {manager && (
-            <>
-              <span aria-hidden="true" className="text-muted-foreground text-xs">
-                /
-              </span>
-              <Select
-                name="Line Manager"
-                value={String(id)}
-                onValueChange={(value) =>
-                  navigate(`/pm/line-managers/${value}`, { state: location.state })
-                }
+    <div>
+      {/* Edge to edge (AppShell flush route), so the band spans the page like the mockup's. */}
+      <div data-testid="pm-page-header" className="border-border bg-card border-b">
+        <div className="mx-auto w-full max-w-screen-2xl space-y-3 px-4 py-3.5 md:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to={back.to}
+                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
               >
-                <SelectTrigger aria-label="Line Manager" className="w-auto min-w-44 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {managers.data?.results.map((item) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      {item.name}
-                      {item.team_name ? ` · ${item.team_name}` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
-          )}
-        </div>
-        <Link
-          to="/pm/scorecard"
-          className="border-border bg-card text-primary hover:bg-accent inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors"
-        >
-          Open PM Scorecard
-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
-      </div>
-      {!validId || managers.isError || (managers.data && !manager) ? (
-        <ErrorCard
-          title="Line Manager unavailable"
-          message="This Line Manager or their team could not be loaded."
-          onRetry={() => {
-            void managers.refetch();
-            if (validId) void team.refetch();
-          }}
-        />
-      ) : managers.isLoading ? (
-        <p role="status" aria-busy="true" className="text-muted-foreground text-sm">
-          Loading Line Manager…
-        </p>
-      ) : manager ? (
-        <>
-          <header className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="bg-primary/10 text-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-            >
-              {getInitials(manager.name)}
-            </span>
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h1 className="text-foreground text-page-title font-bold tracking-tight">
-                  {manager.name}
-                </h1>
-                <span className="text-muted-foreground text-xs">
-                  {[
-                    manager.team_name ?? "No team assigned",
-                    manager.seniority,
-                    typeof manager.pending_overtime_count === "number"
-                      ? `Overtime pending: ${manager.pending_overtime_count} (info only)`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </div>
-              {sortedClientCounts.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="text-muted-foreground">Clients served by this team:</span>
-                  {sortedClientCounts.map(([client, count]) => (
-                    <Badge key={client} variant="outline" className="gap-1 font-normal">
-                      <span>{client}</span>
-                      <span className="text-muted-foreground font-mono tabular-nums">{count}</span>
-                    </Badge>
-                  ))}
-                </div>
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                {back.label}
+              </Link>
+              {manager && (
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground text-xs">
+                    /
+                  </span>
+                  <Select
+                    name="Line Manager"
+                    value={String(id)}
+                    onValueChange={(value) =>
+                      navigate(`/pm/line-managers/${value}`, { state: location.state })
+                    }
+                  >
+                    <SelectTrigger aria-label="Line Manager" className="w-auto min-w-44 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {managers.data?.results.map((item) => (
+                        <SelectItem key={item.id} value={String(item.id)}>
+                          {item.name}
+                          {item.team_name ? ` · ${item.team_name}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
               )}
             </div>
-          </header>
-
-          <PmSlaChartCard manager={manager} />
-
-          {(sharedMeetingNotes.isError || sharedPipNotes.isError) && (
-            <ErrorCard
-              title="Latest shared note unavailable"
-              message="The latest shared meeting or PIP note could not be checked."
-              onRetry={() => {
-                if (sharedMeetingNotes.isError) void sharedMeetingNotes.refetch();
-                if (sharedPipNotes.isError) void sharedPipNotes.refetch();
-              }}
-            />
-          )}
-
-          {latestSharedNote && (
-            <section
-              aria-label="Latest shared note"
-              className="border-border bg-card shadow-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
+            <Link
+              to="/pm/scorecard"
+              className="border-border bg-card text-primary hover:bg-accent inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors"
             >
-              <div className="flex min-w-0 items-start gap-2.5">
-                <FileText
-                  className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <p className="text-muted-foreground text-xs font-medium">
-                    Latest shared note ·{" "}
-                    <span className="text-foreground font-semibold normal-case">
-                      {latestSharedNote.pm_note?.trim() ? "Note for you" : "Shared summary"} ·{" "}
-                      {latestSharedNote.title}
-                    </span>{" "}
-                    <span className="font-mono normal-case tabular-nums">
-                      ({latestSharedNote.recorded_date})
-                    </span>
-                  </p>
-                  <p className="text-foreground mt-0.5 truncate text-xs">
-                    {latestSharedNote.pm_note?.trim() || latestSharedNote.shared_summary}
-                  </p>
-                </div>
-              </div>
-              <Link
-                to={
-                  latestSharedNote.kind === "meeting"
-                    ? `/pm/meetings?manager=${id}`
-                    : `/pm/scorecard?tab=records&manager=${id}`
-                }
-                className="text-primary inline-flex shrink-0 items-center gap-1 text-xs font-medium hover:underline"
+              Open PM Scorecard
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          {validId && !managers.isError && manager && (
+            <header className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="bg-primary/10 text-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
               >
-                {latestSharedNote.kind === "meeting"
-                  ? "See all meetings"
-                  : "See all records in PM Scorecard"}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </section>
+                {getInitials(manager.name)}
+              </span>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                  <h1 className="text-foreground text-page-title font-bold tracking-tight">
+                    {manager.name}
+                  </h1>
+                  <span className="text-muted-foreground text-xs">
+                    {[
+                      manager.team_name ?? "No team assigned",
+                      manager.seniority,
+                      typeof manager.pending_overtime_count === "number"
+                        ? `Overtime pending: ${manager.pending_overtime_count} (info only)`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </div>
+                {sortedClientCounts.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="text-muted-foreground">Clients served by this team:</span>
+                    {sortedClientCounts.map(([client, count]) => (
+                      <Badge key={client} variant="outline" className="gap-1 font-normal">
+                        <span>{client}</span>
+                        <span className="text-muted-foreground font-mono tabular-nums">
+                          {count}
+                        </span>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </header>
           )}
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-screen-2xl space-y-5 p-4 md:p-6 lg:p-8">
+        {!validId || managers.isError || (managers.data && !manager) ? (
+          <ErrorCard
+            title="Line Manager unavailable"
+            message="This Line Manager or their team could not be loaded."
+            onRetry={() => {
+              void managers.refetch();
+              if (validId) void team.refetch();
+            }}
+          />
+        ) : managers.isLoading ? (
+          <p role="status" aria-busy="true" className="text-muted-foreground text-sm">
+            Loading Line Manager…
+          </p>
+        ) : manager ? (
+          <>
+            <PmSlaChartCard manager={manager} />
 
-          {team.isLoading ? (
-            <p role="status" aria-busy="true">
-              Loading team…
-            </p>
-          ) : (
-            <Tabs
-              value={tab}
-              onValueChange={setTab}
-              variant="underline"
-              layoutId="pm-lm-detail-tabs"
-            >
-              <TabsList className="w-full">
-                <TabsTrigger value="team" className="gap-1.5">
-                  <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Team</span>
-                  {!team.isError && (
-                    <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-                      {teamMembers.length}
-                    </Badge>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="leave" className="gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Leave</span>
-                  {manager.pending_leave_count > 0 && (
-                    <Badge className="font-mono text-xs tabular-nums">
-                      {manager.pending_leave_count}
-                    </Badge>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="overtime" className="gap-1.5">
-                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Overtime &amp; Standby</span>
-                </TabsTrigger>
-                <TabsTrigger value="skills" className="gap-1.5">
-                  <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Skills</span>
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="team">
-                {team.isError ? (
-                  teamError
-                ) : (
-                  <section
-                    aria-label="Team members"
-                    className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
-                  >
-                    <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <SearchField
-                          value={teamSearch}
-                          onChange={setTeamSearch}
-                          placeholder="Search employee, role, client..."
-                          aria-label="Search team members"
-                          className="w-full sm:w-72"
-                        />
-                        <Select value={teamStatusFilter} onValueChange={setTeamStatusFilter}>
-                          <SelectTrigger aria-label="Filter team status" className="w-36 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All statuses</SelectItem>
-                            <SelectItem value="working">Working</SelectItem>
-                            <SelectItem value="on_leave">On leave</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        {teamSeniorities.length > 0 && (
-                          <Select
-                            value={teamSeniorityFilter}
-                            onValueChange={setTeamSeniorityFilter}
-                          >
-                            <SelectTrigger
-                              aria-label="Filter team seniority"
-                              className="w-36 text-xs"
-                            >
+            {(sharedMeetingNotes.isError || sharedPipNotes.isError) && (
+              <ErrorCard
+                title="Latest shared note unavailable"
+                message="The latest shared meeting or PIP note could not be checked."
+                onRetry={() => {
+                  if (sharedMeetingNotes.isError) void sharedMeetingNotes.refetch();
+                  if (sharedPipNotes.isError) void sharedPipNotes.refetch();
+                }}
+              />
+            )}
+
+            {latestSharedNote && (
+              <section
+                aria-label="Latest shared note"
+                className="border-border bg-card shadow-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <FileText
+                    className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-muted-foreground text-xs font-medium">
+                      Latest shared note ·{" "}
+                      <span className="text-foreground font-semibold normal-case">
+                        {latestSharedNote.pm_note?.trim() ? "Note for you" : "Shared summary"} ·{" "}
+                        {latestSharedNote.title}
+                      </span>{" "}
+                      <span className="font-mono normal-case tabular-nums">
+                        ({latestSharedNote.recorded_date})
+                      </span>
+                    </p>
+                    <p className="text-foreground mt-0.5 truncate text-xs">
+                      {latestSharedNote.pm_note?.trim() || latestSharedNote.shared_summary}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to={
+                    latestSharedNote.kind === "meeting"
+                      ? `/pm/meetings?manager=${id}`
+                      : `/pm/scorecard?tab=records&manager=${id}`
+                  }
+                  className="text-primary inline-flex shrink-0 items-center gap-1 text-xs font-medium hover:underline"
+                >
+                  {latestSharedNote.kind === "meeting"
+                    ? "See all meetings"
+                    : "See all records in PM Scorecard"}
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </section>
+            )}
+
+            {team.isLoading ? (
+              <p role="status" aria-busy="true">
+                Loading team…
+              </p>
+            ) : (
+              <Tabs
+                value={tab}
+                onValueChange={setTab}
+                variant="underline"
+                layoutId="pm-lm-detail-tabs"
+              >
+                <TabsList className="w-full">
+                  <TabsTrigger value="team" className="gap-1.5">
+                    <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Team</span>
+                    {!team.isError && (
+                      <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+                        {teamMembers.length}
+                      </Badge>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="leave" className="gap-1.5">
+                    <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Leave</span>
+                    {manager.pending_leave_count > 0 && (
+                      <Badge className="font-mono text-xs tabular-nums">
+                        {manager.pending_leave_count}
+                      </Badge>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="overtime" className="gap-1.5">
+                    <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Overtime &amp; Standby</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="skills" className="gap-1.5">
+                    <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Skills</span>
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="team">
+                  {team.isError ? (
+                    teamError
+                  ) : (
+                    <section
+                      aria-label="Team members"
+                      className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
+                    >
+                      <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <SearchField
+                            value={teamSearch}
+                            onChange={setTeamSearch}
+                            placeholder="Search employee, role, client..."
+                            aria-label="Search team members"
+                            className="w-full sm:w-72"
+                          />
+                          <Select value={teamStatusFilter} onValueChange={setTeamStatusFilter}>
+                            <SelectTrigger aria-label="Filter team status" className="w-36 text-xs">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="all">All seniority</SelectItem>
-                              {teamSeniorities.map((level) => (
-                                <SelectItem key={level} value={level}>
-                                  {level}
-                                </SelectItem>
-                              ))}
+                              <SelectItem value="all">All statuses</SelectItem>
+                              <SelectItem value="working">Working</SelectItem>
+                              <SelectItem value="on_leave">On leave</SelectItem>
                             </SelectContent>
                           </Select>
-                        )}
+                          {teamSeniorities.length > 0 && (
+                            <Select
+                              value={teamSeniorityFilter}
+                              onValueChange={setTeamSeniorityFilter}
+                            >
+                              <SelectTrigger
+                                aria-label="Filter team seniority"
+                                className="w-36 text-xs"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="all">All seniority</SelectItem>
+                                {teamSeniorities.map((level) => (
+                                  <SelectItem key={level} value={level}>
+                                    {level}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </div>
+                        <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
+                          <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          Read-only roster
+                        </span>
                       </div>
-                      <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        Read-only roster
-                      </span>
-                    </div>
 
-                    {filteredTeam.length ? (
+                      {filteredTeam.length ? (
+                        <>
+                          <div className="hidden overflow-x-auto md:block">
+                            <table className="w-full text-sm">
+                              <thead>
+                                <tr className={TABLE_HEAD_ROW_CLASS}>
+                                  <th className={TABLE_HEAD_CELL_CLASS}>Employee</th>
+                                  <th className={TABLE_HEAD_CELL_CLASS}>Team</th>
+                                  <th className={TABLE_HEAD_CELL_CLASS}>Clients</th>
+                                  <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
+                                  <th className={TABLE_HEAD_CELL_CLASS}>
+                                    <span className="sr-only">View</span>
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody className={TABLE_BODY_DIVIDER_CLASS}>
+                                {filteredTeam.map((member) => (
+                                  <tr key={member.id} className={TABLE_ROW_HOVER_CLASS}>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <div className="flex items-center gap-2.5">
+                                        <span
+                                          aria-hidden="true"
+                                          className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                                        >
+                                          {getInitials(member.name)}
+                                        </span>
+                                        <div className="min-w-0">
+                                          <p className="text-foreground truncate font-medium">
+                                            {member.name}
+                                          </p>
+                                          <p className="text-muted-foreground truncate text-xs">
+                                            {memberRole(member)}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    </td>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <span className="text-foreground text-xs whitespace-nowrap">
+                                        {member.team_name ?? manager.team_name ?? "—"}
+                                      </span>
+                                    </td>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <MemberClients clients={member.clients} />
+                                    </td>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <MemberStatus onLeave={member.on_leave_today} />
+                                    </td>
+                                    <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
+                                      <PmEmployeeDrawer
+                                        member={member}
+                                        today={today}
+                                        triggerLabel="View"
+                                      />
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                          <ul
+                            aria-label="Team members"
+                            className="divide-line-subtle divide-y md:hidden"
+                          >
+                            {filteredTeam.map((member) => (
+                              <li key={member.id} className="space-y-2 p-4">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="text-foreground truncate text-sm font-medium">
+                                      {member.name}
+                                    </p>
+                                    <p className="text-muted-foreground truncate text-xs">
+                                      {memberRole(member)} ·{" "}
+                                      {member.team_name ?? manager.team_name ?? "—"}
+                                    </p>
+                                  </div>
+                                  <MemberStatus onLeave={member.on_leave_today} />
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <MemberClients clients={member.clients} />
+                                  <PmEmployeeDrawer
+                                    member={member}
+                                    today={today}
+                                    triggerLabel="View"
+                                  />
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        <p className="text-muted-foreground p-8 text-center text-sm">
+                          {teamMembers.length === 0
+                            ? "No team members are currently in scope."
+                            : "No team members match your filter."}
+                        </p>
+                      )}
+                    </section>
+                  )}
+                </TabsContent>
+                <TabsContent value="overtime">
+                  <PmOvertimeStandbyTab
+                    key={manager.id}
+                    managerId={manager.id}
+                    managerName={manager.name}
+                    initialMonthKey={currentMonthKey}
+                  />
+                </TabsContent>
+                <TabsContent value="skills">
+                  {team.isError ? (
+                    teamError
+                  ) : (
+                    <PmSkillsTab managerId={manager.id} teamMembers={teamMembers} today={today} />
+                  )}
+                </TabsContent>
+                <TabsContent value="leave" className="mt-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-foreground font-semibold">
+                        Line Manager leave · {manager.name}
+                      </h2>
+                      <p className="text-muted-foreground text-xs">
+                        Decide your paired Line Manager's requests; team leave is read-only.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <PmLineManagerLeaveDrawer
+                        key={manager.id}
+                        manager={manager}
+                        today={today}
+                        triggerLabel={
+                          manager.balance
+                            ? `${manager.balance.remaining}d left · ${manager.balance.year} balance`
+                            : "Leave history & balance"
+                        }
+                      />
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link to="/pm/leave">
+                          PM leave workspace
+                          <ArrowUpRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                  <PmDecisionTable
+                    requests={pendingRequests}
+                    totalCount={pending.data?.count ?? 0}
+                    lineManagers={manager ? [manager] : []}
+                    {...overlaps}
+                    todayIso={today}
+                    isLoading={pending.isLoading}
+                    isError={pending.isError}
+                    onRetry={() => void pending.refetch()}
+                    title="Pending your decision"
+                    roster={team.data?.results}
+                  />
+                  <section
+                    aria-label="Upcoming approved leave"
+                    className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
+                  >
+                    <CardHeaderBand
+                      title="Upcoming approved leave"
+                      actions={
+                        <PmLineManagerLeaveDrawer
+                          key={`upcoming-${manager.id}`}
+                          manager={manager}
+                          today={today}
+                          triggerLabel="View balance and full history"
+                        />
+                      }
+                    />
+                    <PmUpcomingApprovedLeave
+                      managerId={manager.id}
+                      managerName={manager.name}
+                      today={today}
+                    />
+                  </section>
+                  <section
+                    aria-label="Team leave"
+                    className="border-border bg-card space-y-3 rounded-xl border p-4"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="mr-auto">
+                        <h2 aria-live="polite" className="text-foreground text-sm font-semibold">
+                          Team leave · {monthLabel}
+                        </h2>
+                        <p className="text-muted-foreground text-xs">
+                          Employee leave is read-only. History follows the current team and pairing,
+                          not past assignments.
+                        </p>
+                      </div>
+                      <SegmentedSwitch
+                        ariaLabel="Leave display"
+                        tone="view"
+                        value={leaveView}
+                        onChange={setLeaveView}
+                        options={[
+                          { value: "timeline", label: "Timeline" },
+                          { value: "list", label: "List" },
+                        ]}
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={leave.isLoading || leave.isError || filteredRows.length === 0}
+                        onClick={() => {
+                          const csv = buildTeamVacationsCsv(filteredRows, {
+                            monthLabel,
+                            lineManagerId: manager.id,
+                            balanceFor,
+                          });
+                          triggerCsvDownload(
+                            `pm-team-leave-${id}-${range.from.slice(0, 7)}.csv`,
+                            csv
+                          );
+                        }}
+                      >
+                        <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                        Export manager and team leave CSV ({filteredRows.length}) ·{" "}
+                        {range.from.slice(0, 7)}
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label="Previous month"
+                        onClick={() =>
+                          setSelectedMonth(shiftYearMonth(month.year, month.month, -1))
+                        }
+                      >
+                        Previous
+                      </Button>
+                      <Select
+                        name="Month"
+                        value={String(month.month)}
+                        onValueChange={(value) =>
+                          setSelectedMonth({ year: month.year, month: Number(value) })
+                        }
+                      >
+                        <SelectTrigger aria-label="Month" className="w-36">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 12 }, (_, index) => (
+                            <SelectItem key={index} value={String(index)}>
+                              {new Intl.DateTimeFormat("en", {
+                                month: "long",
+                                timeZone: "UTC",
+                              }).format(new Date(Date.UTC(2024, index, 1)))}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Select
+                        name="Year"
+                        value={String(month.year)}
+                        onValueChange={(value) =>
+                          setSelectedMonth({ year: Number(value), month: month.month })
+                        }
+                      >
+                        <SelectTrigger aria-label="Year" className="w-24">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {years.map((value) => (
+                            <SelectItem key={value} value={String(value)}>
+                              {value}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label="Next month"
+                        onClick={() => setSelectedMonth(shiftYearMonth(month.year, month.month, 1))}
+                      >
+                        Next
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setSelectedMonth(null)}>
+                        Today
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SearchField
+                        aria-label="Search team leave"
+                        placeholder="Search people, teams, clients"
+                        value={leaveSearch}
+                        onChange={setLeaveSearch}
+                        className="w-full sm:w-64"
+                      />
+                      <Select
+                        name="Leave status"
+                        value={leaveStatus}
+                        onValueChange={setLeaveStatus}
+                      >
+                        <SelectTrigger aria-label="Leave status" className="w-36">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All statuses</SelectItem>
+                          <SelectItem value="approved">Approved</SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Select name="Client" value={leaveClient} onValueChange={setLeaveClient}>
+                        <SelectTrigger aria-label="Client" className="w-40">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All clients</SelectItem>
+                          {leaveClients.map((client) => (
+                            <SelectItem key={client} value={client}>
+                              {client}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setLeaveSearch("");
+                          setLeaveStatus("all");
+                          setLeaveClient("all");
+                        }}
+                      >
+                        Reset filters
+                      </Button>
+                    </div>
+                    {leave.isLoading ? (
+                      <p role="status" aria-busy="true">
+                        Loading leave…
+                      </p>
+                    ) : leave.isError ? (
+                      <ErrorCard
+                        title="Leave unavailable"
+                        message="Team leave could not be loaded."
+                        onRetry={() => void leave.refetch()}
+                      />
+                    ) : leaveView === "timeline" ? (
+                      <>
+                        {filteredRows.length === 0 && (
+                          <p className="text-muted-foreground text-sm">
+                            No recorded leave matches the current filters.
+                          </p>
+                        )}
+                        <PmTeamLeaveTimeline
+                          key={`${id}-${range.from}`}
+                          rows={filteredRows}
+                          from={range.from}
+                          to={range.to}
+                          today={today}
+                          members={team.data?.results ?? []}
+                          manager={manager}
+                          holidays={new Set(leave.data?.holidays ?? [])}
+                          showEveryone={
+                            !leaveSearch.trim() && leaveStatus === "all" && leaveClient === "all"
+                          }
+                        />
+                      </>
+                    ) : filteredRows.length ? (
                       <>
                         <div className="hidden overflow-x-auto md:block">
                           <table className="w-full text-sm">
                             <thead>
                               <tr className={TABLE_HEAD_ROW_CLASS}>
-                                <th className={TABLE_HEAD_CELL_CLASS}>Employee</th>
-                                <th className={TABLE_HEAD_CELL_CLASS}>Team</th>
-                                <th className={TABLE_HEAD_CELL_CLASS}>Clients</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Person</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Dates</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Days</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Type</th>
                                 <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
+                                <th className={TABLE_HEAD_CELL_CLASS}>Balance</th>
                                 <th className={TABLE_HEAD_CELL_CLASS}>
-                                  <span className="sr-only">View</span>
+                                  <span className="sr-only">Open</span>
                                 </th>
                               </tr>
                             </thead>
                             <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                              {filteredTeam.map((member) => (
-                                <tr key={member.id} className={TABLE_ROW_HOVER_CLASS}>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <div className="flex items-center gap-2.5">
-                                      <span
-                                        aria-hidden="true"
-                                        className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                                      >
-                                        {getInitials(member.name)}
-                                      </span>
-                                      <div className="min-w-0">
-                                        <p className="text-foreground truncate font-medium">
-                                          {member.name}
-                                        </p>
-                                        <p className="text-muted-foreground truncate text-xs">
-                                          {memberRole(member)}
-                                        </p>
+                              {filteredRows.map((row) => {
+                                const member = team.data?.results.find(
+                                  (item) => item.id === row.user_id
+                                );
+                                const isManagerRow = row.user_id === manager.id;
+                                const balance = balanceFor(row.user_id);
+                                const balanceTotal = balance
+                                  ? balance.allowance + balance.carry_over
+                                  : null;
+                                return (
+                                  <tr key={row.id} className={TABLE_ROW_HOVER_CLASS}>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <div className="flex items-center gap-2.5">
+                                        <span
+                                          aria-hidden="true"
+                                          className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                                        >
+                                          {getInitials(row.user_name)}
+                                        </span>
+                                        <div className="min-w-0">
+                                          <p className="text-foreground truncate font-medium">
+                                            {row.user_name}
+                                          </p>
+                                          <p className="text-muted-foreground truncate text-xs">
+                                            {isManagerRow ? "Line Manager" : "Employee"}
+                                            {row.team_name ? ` · ${row.team_name}` : ""}
+                                          </p>
+                                        </div>
                                       </div>
-                                    </div>
-                                  </td>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <span className="text-foreground text-xs whitespace-nowrap">
-                                      {member.team_name ?? manager.team_name ?? "—"}
-                                    </span>
-                                  </td>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <MemberClients clients={member.clients} />
-                                  </td>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <MemberStatus onLeave={member.on_leave_today} />
-                                  </td>
-                                  <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
-                                    <PmEmployeeDrawer
-                                      member={member}
-                                      today={today}
-                                      triggerLabel="View"
-                                    />
-                                  </td>
-                                </tr>
-                              ))}
+                                    </td>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <span className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
+                                        {formatShortDateRange(row.start_date, row.end_date)}
+                                      </span>
+                                    </td>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                                        {row.days_in_window}d
+                                      </span>
+                                    </td>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <span className="text-foreground text-xs whitespace-nowrap">
+                                        {formatLeaveTypeLabel(row.request_type)}
+                                      </span>
+                                    </td>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <StatusBadge
+                                        variant={row.status === "approved" ? "approved" : "pending"}
+                                        isCompact
+                                      />
+                                    </td>
+                                    <td className={TABLE_BODY_CELL_CLASS}>
+                                      <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                                        {balance && balanceTotal !== null
+                                          ? `${balance.remaining} of ${balanceTotal}`
+                                          : "Unavailable"}
+                                      </span>
+                                    </td>
+                                    <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
+                                      {isManagerRow ? (
+                                        <PmLineManagerLeaveDrawer
+                                          manager={manager}
+                                          today={today}
+                                          triggerLabel="Open"
+                                        />
+                                      ) : member ? (
+                                        <PmEmployeeDrawer
+                                          member={member}
+                                          today={today}
+                                          initialTab="leave"
+                                          initialLeaveMonth={month}
+                                          triggerLabel="Open"
+                                        />
+                                      ) : (
+                                        <span className="text-muted-foreground text-xs">—</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                             </tbody>
                           </table>
                         </div>
-                        <ul
-                          aria-label="Team members"
-                          className="divide-line-subtle divide-y md:hidden"
-                        >
-                          {filteredTeam.map((member) => (
-                            <li key={member.id} className="space-y-2 p-4">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="text-foreground truncate text-sm font-medium">
-                                    {member.name}
-                                  </p>
-                                  <p className="text-muted-foreground truncate text-xs">
-                                    {memberRole(member)} ·{" "}
-                                    {member.team_name ?? manager.team_name ?? "—"}
-                                  </p>
+                        <div className="divide-line-subtle divide-y md:hidden">
+                          {filteredRows.map((row) => {
+                            const member = team.data?.results.find(
+                              (item) => item.id === row.user_id
+                            );
+                            const isManagerRow = row.user_id === manager.id;
+                            const balance = balanceFor(row.user_id);
+                            const balanceTotal = balance
+                              ? balance.allowance + balance.carry_over
+                              : null;
+                            return (
+                              <div key={row.id} className="space-y-2 p-4">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="text-foreground truncate text-sm font-medium">
+                                      {row.user_name}
+                                    </p>
+                                    <p className="text-muted-foreground truncate text-xs">
+                                      {isManagerRow ? "Line Manager" : "Employee"}
+                                      {row.team_name ? ` · ${row.team_name}` : ""}
+                                    </p>
+                                  </div>
+                                  <StatusBadge
+                                    variant={row.status === "approved" ? "approved" : "pending"}
+                                    isCompact
+                                  />
                                 </div>
-                                <MemberStatus onLeave={member.on_leave_today} />
+                                <p className="text-foreground font-mono text-xs tabular-nums">
+                                  {formatShortDateRange(row.start_date, row.end_date)} ·{" "}
+                                  {row.days_in_window}d · {formatLeaveTypeLabel(row.request_type)}
+                                </p>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                                    Balance:{" "}
+                                    {balance && balanceTotal !== null
+                                      ? `${balance.remaining} of ${balanceTotal}`
+                                      : "Unavailable"}
+                                  </span>
+                                  {isManagerRow ? (
+                                    <PmLineManagerLeaveDrawer
+                                      manager={manager}
+                                      today={today}
+                                      triggerLabel="Open"
+                                    />
+                                  ) : member ? (
+                                    <PmEmployeeDrawer
+                                      member={member}
+                                      today={today}
+                                      initialTab="leave"
+                                      initialLeaveMonth={month}
+                                      triggerLabel="Open"
+                                    />
+                                  ) : null}
+                                </div>
                               </div>
-                              <div className="flex items-center justify-between gap-2">
-                                <MemberClients clients={member.clients} />
-                                <PmEmployeeDrawer
-                                  member={member}
-                                  today={today}
-                                  triggerLabel="View"
-                                />
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
+                            );
+                          })}
+                        </div>
                       </>
                     ) : (
-                      <p className="text-muted-foreground p-8 text-center text-sm">
-                        {teamMembers.length === 0
-                          ? "No team members are currently in scope."
-                          : "No team members match your filter."}
+                      <p className="text-muted-foreground text-sm">
+                        No recorded leave matches the current filters.
                       </p>
                     )}
                   </section>
-                )}
-              </TabsContent>
-              <TabsContent value="overtime">
-                <PmOvertimeStandbyTab
-                  key={manager.id}
-                  managerId={manager.id}
-                  managerName={manager.name}
-                  initialMonthKey={currentMonthKey}
-                />
-              </TabsContent>
-              <TabsContent value="skills">
-                {team.isError ? (
-                  teamError
-                ) : (
-                  <PmSkillsTab managerId={manager.id} teamMembers={teamMembers} today={today} />
-                )}
-              </TabsContent>
-              <TabsContent value="leave" className="mt-4 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-foreground font-semibold">
-                      Line Manager leave · {manager.name}
-                    </h2>
-                    <p className="text-muted-foreground text-xs">
-                      Decide your paired Line Manager's requests; team leave is read-only.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <PmLineManagerLeaveDrawer
-                      key={manager.id}
-                      manager={manager}
-                      today={today}
-                      triggerLabel={
-                        manager.balance
-                          ? `${manager.balance.remaining}d left · ${manager.balance.year} balance`
-                          : "Leave history & balance"
-                      }
-                    />
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link to="/pm/leave">
-                        PM leave workspace
-                        <ArrowUpRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-                <PmDecisionTable
-                  requests={pendingRequests}
-                  totalCount={pending.data?.count ?? 0}
-                  lineManagers={manager ? [manager] : []}
-                  {...overlaps}
-                  todayIso={today}
-                  isLoading={pending.isLoading}
-                  isError={pending.isError}
-                  onRetry={() => void pending.refetch()}
-                  title="Pending your decision"
-                  roster={team.data?.results}
-                />
-                <section
-                  aria-label="Upcoming approved leave"
-                  className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
-                >
-                  <CardHeaderBand
-                    title="Upcoming approved leave"
-                    actions={
-                      <PmLineManagerLeaveDrawer
-                        key={`upcoming-${manager.id}`}
-                        manager={manager}
-                        today={today}
-                        triggerLabel="View balance and full history"
-                      />
-                    }
-                  />
-                  <PmUpcomingApprovedLeave
-                    managerId={manager.id}
-                    managerName={manager.name}
-                    today={today}
-                  />
-                </section>
-                <section
-                  aria-label="Team leave"
-                  className="border-border bg-card space-y-3 rounded-xl border p-4"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="mr-auto">
-                      <h2 aria-live="polite" className="text-foreground text-sm font-semibold">
-                        Team leave · {monthLabel}
-                      </h2>
-                      <p className="text-muted-foreground text-xs">
-                        Employee leave is read-only. History follows the current team and pairing,
-                        not past assignments.
-                      </p>
-                    </div>
-                    <SegmentedSwitch
-                      ariaLabel="Leave display"
-                      tone="ink"
-                      value={leaveView}
-                      onChange={setLeaveView}
-                      options={[
-                        { value: "timeline", label: "Timeline" },
-                        { value: "list", label: "List" },
-                      ]}
-                    />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={leave.isLoading || leave.isError || filteredRows.length === 0}
-                      onClick={() => {
-                        const csv = buildTeamVacationsCsv(filteredRows, {
-                          monthLabel,
-                          lineManagerId: manager.id,
-                          balanceFor,
-                        });
-                        triggerCsvDownload(
-                          `pm-team-leave-${id}-${range.from.slice(0, 7)}.csv`,
-                          csv
-                        );
-                      }}
-                    >
-                      <Download className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                      Export manager and team leave CSV ({filteredRows.length}) ·{" "}
-                      {range.from.slice(0, 7)}
-                    </Button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label="Previous month"
-                      onClick={() => setSelectedMonth(shiftYearMonth(month.year, month.month, -1))}
-                    >
-                      Previous
-                    </Button>
-                    <Select
-                      name="Month"
-                      value={String(month.month)}
-                      onValueChange={(value) =>
-                        setSelectedMonth({ year: month.year, month: Number(value) })
-                      }
-                    >
-                      <SelectTrigger aria-label="Month" className="w-36">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from({ length: 12 }, (_, index) => (
-                          <SelectItem key={index} value={String(index)}>
-                            {new Intl.DateTimeFormat("en", {
-                              month: "long",
-                              timeZone: "UTC",
-                            }).format(new Date(Date.UTC(2024, index, 1)))}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Select
-                      name="Year"
-                      value={String(month.year)}
-                      onValueChange={(value) =>
-                        setSelectedMonth({ year: Number(value), month: month.month })
-                      }
-                    >
-                      <SelectTrigger aria-label="Year" className="w-24">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {years.map((value) => (
-                          <SelectItem key={value} value={String(value)}>
-                            {value}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label="Next month"
-                      onClick={() => setSelectedMonth(shiftYearMonth(month.year, month.month, 1))}
-                    >
-                      Next
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setSelectedMonth(null)}>
-                      Today
-                    </Button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SearchField
-                      aria-label="Search team leave"
-                      placeholder="Search people, teams, clients"
-                      value={leaveSearch}
-                      onChange={setLeaveSearch}
-                      className="w-full sm:w-64"
-                    />
-                    <Select name="Leave status" value={leaveStatus} onValueChange={setLeaveStatus}>
-                      <SelectTrigger aria-label="Leave status" className="w-36">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All statuses</SelectItem>
-                        <SelectItem value="approved">Approved</SelectItem>
-                        <SelectItem value="pending">Pending</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Select name="Client" value={leaveClient} onValueChange={setLeaveClient}>
-                      <SelectTrigger aria-label="Client" className="w-40">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All clients</SelectItem>
-                        {leaveClients.map((client) => (
-                          <SelectItem key={client} value={client}>
-                            {client}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setLeaveSearch("");
-                        setLeaveStatus("all");
-                        setLeaveClient("all");
-                      }}
-                    >
-                      Reset filters
-                    </Button>
-                  </div>
-                  {leave.isLoading ? (
-                    <p role="status" aria-busy="true">
-                      Loading leave…
-                    </p>
-                  ) : leave.isError ? (
-                    <ErrorCard
-                      title="Leave unavailable"
-                      message="Team leave could not be loaded."
-                      onRetry={() => void leave.refetch()}
-                    />
-                  ) : leaveView === "timeline" ? (
-                    <>
-                      {filteredRows.length === 0 && (
-                        <p className="text-muted-foreground text-sm">
-                          No recorded leave matches the current filters.
-                        </p>
-                      )}
-                      <PmTeamLeaveTimeline
-                        key={`${id}-${range.from}`}
-                        rows={filteredRows}
-                        from={range.from}
-                        to={range.to}
-                        today={today}
-                        members={team.data?.results ?? []}
-                        manager={manager}
-                        holidays={new Set(leave.data?.holidays ?? [])}
-                        showEveryone={
-                          !leaveSearch.trim() && leaveStatus === "all" && leaveClient === "all"
-                        }
-                      />
-                    </>
-                  ) : filteredRows.length ? (
-                    <>
-                      <div className="hidden overflow-x-auto md:block">
-                        <table className="w-full text-sm">
-                          <thead>
-                            <tr className={TABLE_HEAD_ROW_CLASS}>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Person</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Dates</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Days</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Type</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Status</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>Balance</th>
-                              <th className={TABLE_HEAD_CELL_CLASS}>
-                                <span className="sr-only">Open</span>
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className={TABLE_BODY_DIVIDER_CLASS}>
-                            {filteredRows.map((row) => {
-                              const member = team.data?.results.find(
-                                (item) => item.id === row.user_id
-                              );
-                              const isManagerRow = row.user_id === manager.id;
-                              const balance = balanceFor(row.user_id);
-                              const balanceTotal = balance
-                                ? balance.allowance + balance.carry_over
-                                : null;
-                              return (
-                                <tr key={row.id} className={TABLE_ROW_HOVER_CLASS}>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <div className="flex items-center gap-2.5">
-                                      <span
-                                        aria-hidden="true"
-                                        className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                                      >
-                                        {getInitials(row.user_name)}
-                                      </span>
-                                      <div className="min-w-0">
-                                        <p className="text-foreground truncate font-medium">
-                                          {row.user_name}
-                                        </p>
-                                        <p className="text-muted-foreground truncate text-xs">
-                                          {isManagerRow ? "Line Manager" : "Employee"}
-                                          {row.team_name ? ` · ${row.team_name}` : ""}
-                                        </p>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <span className="text-foreground font-mono text-xs whitespace-nowrap tabular-nums">
-                                      {formatShortDateRange(row.start_date, row.end_date)}
-                                    </span>
-                                  </td>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                                      {row.days_in_window}d
-                                    </span>
-                                  </td>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <span className="text-foreground text-xs whitespace-nowrap">
-                                      {formatLeaveTypeLabel(row.request_type)}
-                                    </span>
-                                  </td>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <StatusBadge
-                                      variant={row.status === "approved" ? "approved" : "pending"}
-                                      isCompact
-                                    />
-                                  </td>
-                                  <td className={TABLE_BODY_CELL_CLASS}>
-                                    <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                                      {balance && balanceTotal !== null
-                                        ? `${balance.remaining} of ${balanceTotal}`
-                                        : "Unavailable"}
-                                    </span>
-                                  </td>
-                                  <td className={`${TABLE_BODY_CELL_CLASS} text-right`}>
-                                    {isManagerRow ? (
-                                      <PmLineManagerLeaveDrawer
-                                        manager={manager}
-                                        today={today}
-                                        triggerLabel="Open"
-                                      />
-                                    ) : member ? (
-                                      <PmEmployeeDrawer
-                                        member={member}
-                                        today={today}
-                                        initialTab="leave"
-                                        initialLeaveMonth={month}
-                                        triggerLabel="Open"
-                                      />
-                                    ) : (
-                                      <span className="text-muted-foreground text-xs">—</span>
-                                    )}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="divide-line-subtle divide-y md:hidden">
-                        {filteredRows.map((row) => {
-                          const member = team.data?.results.find((item) => item.id === row.user_id);
-                          const isManagerRow = row.user_id === manager.id;
-                          const balance = balanceFor(row.user_id);
-                          const balanceTotal = balance
-                            ? balance.allowance + balance.carry_over
-                            : null;
-                          return (
-                            <div key={row.id} className="space-y-2 p-4">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="text-foreground truncate text-sm font-medium">
-                                    {row.user_name}
-                                  </p>
-                                  <p className="text-muted-foreground truncate text-xs">
-                                    {isManagerRow ? "Line Manager" : "Employee"}
-                                    {row.team_name ? ` · ${row.team_name}` : ""}
-                                  </p>
-                                </div>
-                                <StatusBadge
-                                  variant={row.status === "approved" ? "approved" : "pending"}
-                                  isCompact
-                                />
-                              </div>
-                              <p className="text-foreground font-mono text-xs tabular-nums">
-                                {formatShortDateRange(row.start_date, row.end_date)} ·{" "}
-                                {row.days_in_window}d · {formatLeaveTypeLabel(row.request_type)}
-                              </p>
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                                  Balance:{" "}
-                                  {balance && balanceTotal !== null
-                                    ? `${balance.remaining} of ${balanceTotal}`
-                                    : "Unavailable"}
-                                </span>
-                                {isManagerRow ? (
-                                  <PmLineManagerLeaveDrawer
-                                    manager={manager}
-                                    today={today}
-                                    triggerLabel="Open"
-                                  />
-                                ) : member ? (
-                                  <PmEmployeeDrawer
-                                    member={member}
-                                    today={today}
-                                    initialTab="leave"
-                                    initialLeaveMonth={month}
-                                    triggerLabel="Open"
-                                  />
-                                ) : null}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">
-                      No recorded leave matches the current filters.
-                    </p>
-                  )}
-                </section>
-              </TabsContent>
-            </Tabs>
-          )}
-        </>
-      ) : null}
+                </TabsContent>
+              </Tabs>
+            )}
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
