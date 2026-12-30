@@ -110,7 +110,7 @@ export const BORDER_STYLE_CLASSES: Record<string, string> = {
   dashed: "border-dashed !border-2",
   dotted: "border-dotted !border-2",
   double: "border-double !border-4",
-  glow: "border-solid ring-2 ring-primary/40 shadow-pop",
+  glow: "border-solid ring-2 ring-primary/40 shadow-node-hover",
 };
 
 /** What the server prints: the live chart, a published custom chart, or a chart's saved draft. */

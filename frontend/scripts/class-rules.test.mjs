@@ -335,3 +335,16 @@ for (const [rule, key, source] of [
     assert.equal(checkDrift([rule], [file], { baselinePath, force: true }), false);
   });
 }
+
+// Only a shadow made entirely of inset layers is a stripe.
+bad(
+  "outer layer hidden behind an inset one",
+  jsx(`<div className="shadow-[inset_1px_0_0_red,0_8px_16px_black]" />`),
+  "RAW-SHADOW"
+);
+ok(
+  "two inset layers",
+  jsx(`<div className="shadow-[inset_1px_0_0_rgb(0,0,0),inset_0_1px_0_red]" />`)
+);
+for (const size of ["text-page-title", "text-kpi"])
+  bad(`label sized ${size}`, jsx(`<Label className="${size}">A</Label>`), "RAW-LABEL");

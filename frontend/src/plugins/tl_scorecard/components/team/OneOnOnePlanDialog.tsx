@@ -81,7 +81,7 @@ export const OneOnOnePlanDialog: React.FC<OneOnOnePlanDialogProps> = ({
       <div className="space-y-4">
         <div className="space-y-2">
           <FieldLabel htmlFor="oo-plan-all">Team members</FieldLabel>
-          <PickList className="max-h-44 space-y-1 rounded-lg border p-2">
+          <PickList className="max-h-44 space-y-1 overscroll-contain rounded-lg border p-2">
             <label className="flex min-h-8 items-center gap-2 px-1 text-sm font-medium">
               <Checkbox
                 id="oo-plan-all"
