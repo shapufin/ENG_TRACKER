@@ -73,7 +73,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
           phoneColumns === 3
             ? "grid-cols-3 divide-x [&>*]:px-3 sm:[&>*]:px-5"
             : phoneColumns === 2
-              ? "grid-cols-2 divide-x"
+              ? "grid-cols-2 divide-x max-lg:[&>*:last-child:nth-child(odd)]:col-span-2"
               : "grid-cols-1 sm:grid-cols-2 sm:divide-y-0"
         )}
       >
@@ -113,7 +113,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
               <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
                 <span
                   className={cn(
-                    "text-kpi font-mono font-bold tracking-tight tabular-nums",
+                    "text-kpi min-w-0 font-mono font-bold tracking-tight wrap-anywhere tabular-nums",
                     valueToneClass
                   )}
                 >

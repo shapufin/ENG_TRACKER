@@ -2,17 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { usePermissions } from "@/context/PermissionContext";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Edit3,
-  Shield,
-  ShieldCheck,
-  Trash2,
-  UserPlus,
-  Users,
-  UserX,
-} from "lucide-react";
+import { AlertTriangle, Edit3, Shield, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -23,7 +13,7 @@ import { RowActions } from "@/components/ui/RowActions";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { PageShell } from "@/components/layout/PageShell";
 import { PluginImportButton } from "@/components/admin/PluginImportButton";
-import { StatCard } from "@/components/ui/StatCard";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import { toneSurfaceClass } from "@/components/ui/tone";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { extractApiErrorMessage } from "@/lib/apiFormError";
@@ -97,37 +87,16 @@ const AccessStats: React.FC<{
   const value = (number: number) => (isLoading || isError ? "—" : number);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard
-        label="Total access"
-        value={value(accessList.length)}
-        icon={Users}
-        glow="primary"
-        iconColorClass="text-primary/70"
-      />
-      <StatCard
-        label="Active"
-        value={value(activeCount)}
-        icon={ShieldCheck}
-        glow="success"
-        iconColorClass="text-success"
-        valueColorClass="text-foreground"
-      />
-      <StatCard
-        label="Inactive"
-        value={value(inactiveCount)}
-        icon={UserX}
-        glow="warning"
-        iconColorClass="text-warning"
-        valueColorClass="text-foreground"
-      />
-      <StatCard
-        label="Team assignments"
-        value={value(scopeCount)}
-        icon={CheckCircle2}
-        iconColorClass="text-primary/70"
-      />
-    </div>
+    <KpiStrip
+      ariaLabel="Access summary"
+      phoneColumns={2}
+      items={[
+        { id: "total", label: "Total access", value: value(accessList.length) },
+        { id: "active", label: "Active", value: value(activeCount) },
+        { id: "inactive", label: "Inactive", value: value(inactiveCount) },
+        { id: "teams", label: "Team assignments", value: value(scopeCount) },
+      ]}
+    />
   );
 };
 

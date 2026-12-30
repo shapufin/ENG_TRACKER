@@ -114,4 +114,14 @@ describe("SkillsKpiCards", () => {
     expect(screen.queryByText(/seniority/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/seniority index/i)).not.toBeInTheDocument();
   });
+
+  it("is one strip, two across on a phone", () => {
+    render(<SkillsKpiCards coverage={coverage} gaps={gaps} memberCount={19} />);
+    const strip = screen.getByRole("region", { name: "Skill summary" });
+    expect(strip.firstElementChild).toHaveClass("grid-cols-2", "divide-x");
+    // An odd last figure takes the whole phone row instead of leaving a hole.
+    expect(strip.firstElementChild).toHaveClass(
+      "max-lg:[&>*:last-child:nth-child(odd)]:col-span-2"
+    );
+  });
 });

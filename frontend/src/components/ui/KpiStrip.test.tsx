@@ -187,4 +187,10 @@ describe("KpiStrip", () => {
     const { container } = render(<KpiStrip items={items} />);
     expect(container.querySelector(".grid")).toHaveClass("lg:grid-cols-3");
   });
+
+  it("lets a long figure shrink to its cell instead of overflowing it", () => {
+    render(<KpiStrip items={[{ id: "a", label: "A", value: "1,234,567,890.12" }]} />);
+    // Money wraps rather than being clipped; a `truncate` child still ellipsizes.
+    expect(screen.getByText("1,234,567,890.12")).toHaveClass("min-w-0", "wrap-anywhere");
+  });
 });

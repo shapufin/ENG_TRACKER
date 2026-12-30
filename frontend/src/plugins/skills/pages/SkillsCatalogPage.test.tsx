@@ -164,6 +164,12 @@ describe("SkillsCatalogPage", () => {
     expect(screen.getAllByText("Microsoft").length).toBeGreaterThan(0);
   });
 
+  it("shows the catalog figures as one strip", () => {
+    renderPage();
+    const strip = screen.getByRole("region", { name: "Catalog summary" });
+    expect(strip.firstElementChild).toHaveClass("grid-cols-2", "divide-x");
+  });
+
   it("filters the workspace to a selected category", () => {
     renderPage();
     fireEvent.click(screen.getAllByRole("button", { name: /Infrastructure/ })[0]);

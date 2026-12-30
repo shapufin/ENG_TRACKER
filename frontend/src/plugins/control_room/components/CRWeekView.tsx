@@ -71,7 +71,7 @@ const buildWeekDays = (roster: ControlRoomRosterRow[]): DayData[] => {
 const DayColumn: React.FC<{ day: DayData }> = ({ day }) => (
   <div
     className={cn(
-      "flex min-h-[280px] flex-col rounded-xl border p-3 transition-colors",
+      "flex min-h-[280px] flex-col rounded-lg border p-3 transition-colors",
       day.isToday
         ? "border-primary/60 bg-primary/5"
         : day.isWeekend

@@ -25,18 +25,6 @@
     },
     "src/pages/dashboard/components/HRDashboardPendingLeave.tsx": {
       "className=\"group border-border bg-card hover:bg-muted/50 flex items-center justify-between rounded-xl border p-5 transition-colors motion-reduce:transition-none\"": 1
-    },
-    "src/plugins/control_room/components/CRWeekView.tsx": {
-      "className={cn(\"flex min-h-[280px] flex-col rounded-xl border p-3 transition-colors\", day.isToday ? \"border-primary/60 bg-primary/5\" : day.isWeekend ? \"border-border bg-muted/20\" : \"border-border bg-card/40\")}": 1
-    },
-    "src/plugins/engagement/pages/EngagementVisualizationPage.tsx": {
-      "className=\"border-border bg-card text-muted-foreground hover:text-foreground inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors\"": 1
-    },
-    "src/plugins/skills/components/ProgressionCard.tsx": {
-      "className=\"border-border bg-card text-card-foreground overflow-hidden rounded-xl border shadow-[var(--shadow-card)]\"": 1
-    },
-    "src/plugins/skills/components/RateSkillDialog.tsx": {
-      "className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border p-3 text-left transition-all ${selected ? \"border-primary/60 bg-card text-foreground ring-primary/20 shadow-sm ring-2\" : \"border-border bg-surface-sunken text-muted-foreground hover:text-foreground\"}`}": 1
     }
   },
   "RAW-SHADOW": {
@@ -106,9 +94,6 @@
     "src/pages/team/TeamManagementPage.tsx": {
       "shadow-[inset_3px_0_0_hsl(var(--tone-info-text))]": 1
     },
-    "src/plugins/engagement/pages/EngagementVisualizationPage.tsx": {
-      "shadow-[0_0_24px_-6px_hsl(var(--primary))]": 1
-    },
     "src/plugins/organigrama/components/BuilderNode.tsx": {
       "shadow-md": 2,
       "shadow-xs": 2
@@ -132,24 +117,6 @@
     "src/plugins/organigrama/pages/OrganigramaBuilderPage.tsx": {
       "!shadow-sm": 1,
       "shadow-md": 1
-    },
-    "src/plugins/skills/components/ProgressionCard.tsx": {
-      "shadow-[var(--shadow-card)]": 1
-    },
-    "src/plugins/skills/components/RateSkillDialog.tsx": {
-      "shadow-sm": 1
-    },
-    "src/plugins/skills/components/SkillsDenseMatrix.tsx": {
-      "shadow-sm": 1
-    },
-    "src/plugins/skills/components/SkillsHeatmapGrid.tsx": {
-      "shadow-sm": 1
-    },
-    "src/plugins/skills/components/SkillsMatrixTable.tsx": {
-      "shadow-sm": 1
-    },
-    "src/plugins/skills/components/SkillsMemberCell.tsx": {
-      "shadow-sm": 1
     }
   },
   "RAW-LABEL": {

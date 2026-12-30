@@ -109,7 +109,7 @@ export const SkillsHeatmapGrid: React.FC<SkillsHeatmapGridProps> = ({
           {/* Header strip — NOT virtualized. Sticky top. Contains all N skill
               headers as flex labels. Sibling of the body, not inside the
               virtualizer. */}
-          <div className="bg-muted sticky top-0 z-20 flex flex-col shadow-sm backdrop-blur-sm">
+          <div className="bg-muted sticky top-0 z-20 flex flex-col">
             {/* Category super-header row */}
             <div className="flex">
               <div className="border-border bg-muted text-muted-foreground sticky left-0 z-30 flex h-6 w-44 shrink-0 items-center border-b px-3 py-1 text-xs font-medium">

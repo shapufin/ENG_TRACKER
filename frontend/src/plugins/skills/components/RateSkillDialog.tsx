@@ -54,7 +54,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
               </p>
             </div>
             {onConfirm && (
-              <div className="border-border space-y-1.5 rounded-xl border p-3">
+              <div className="border-line-subtle space-y-1.5 rounded-lg border p-3">
                 <Button
                   type="button"
                   variant="outline"
@@ -104,9 +104,9 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
                       disabled={isPending}
                       aria-pressed={selected}
                       aria-label={`L${l.level} ${label}`}
-                      className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+                      className={`flex min-h-[44px] w-full items-center gap-3 rounded-lg border p-3 text-left transition-all ${
                         selected
-                          ? "border-primary/60 bg-card text-foreground ring-primary/20 shadow-sm ring-2"
+                          ? "border-primary/60 bg-card text-foreground ring-primary/20 ring-2"
                           : "border-border bg-surface-sunken text-muted-foreground hover:text-foreground"
                       }`}
                     >
