@@ -8,6 +8,7 @@ import { useScopedRowSelection } from "@/pages/admin/hooks/useScopedRowSelection
 import { useTLBulkMutations } from "./useTLBulkMutations";
 import { useInvalidateVacationData } from "@/hooks/useInvalidateVacationData";
 import { userService } from "@/services/userService";
+import { extractApiErrorMessage } from "@/lib/apiFormError";
 import { toast } from "sonner";
 import { getNextPendingMonth, getMonthRange, toMonthKey } from "./pendingMonthNavigation";
 import { currentBusinessMonthRange } from "@/lib/date-format-utils";
@@ -64,7 +65,8 @@ export const useTLApprovalDashboard = (canManageTeam: boolean) => {
       queryClient.invalidateQueries({ queryKey: ["team", "standby"] });
       queryClient.invalidateQueries({ queryKey: ["pending-months"] });
     },
-    onError: () => toast.error("Could not finalize this approval period."),
+    onError: (error) =>
+      toast.error(extractApiErrorMessage(error, "Could not finalize this approval period.")),
   });
 
   const queries = useTeamPendingQueries({ dateFrom, dateTo, canManageTeam });
