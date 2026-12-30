@@ -218,9 +218,6 @@
     "src/pages/admin/components/UserLeaveRequestsModal.tsx": {
       "shadow-xs": 1
     },
-    "src/pages/calendar/components/CalendarHeader.tsx": {
-      "shadow-xs": 1
-    },
     "src/pages/calendar/components/CalendarPageShell.tsx": {
       "shadow-xl": 1
     },
@@ -230,9 +227,6 @@
     "src/pages/dashboard/components/PhoneDashboardHero.tsx": {
       "shadow-lg": 1
     },
-    "src/pages/hours_logs/components/HoursLogWorkspaceToolbar.tsx": {
-      "shadow-2xs": 2
-    },
     "src/pages/leave_management/components/LeaveRequestForm.tsx": {
       "shadow-sm": 1
     },
@@ -241,9 +235,6 @@
     },
     "src/pages/team/TeamManagementPage.tsx": {
       "shadow-[inset_3px_0_0_hsl(var(--tone-info-text))]": 1
-    },
-    "src/pages/team/components/TeamGroupControl.tsx": {
-      "shadow-2xs": 1
     },
     "src/plugins/engagement/pages/EngagementVisualizationPage.tsx": {
       "shadow-[0_0_24px_-6px_hsl(var(--primary))]": 1
