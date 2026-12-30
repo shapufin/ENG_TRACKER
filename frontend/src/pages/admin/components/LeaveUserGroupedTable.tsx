@@ -1,3 +1,4 @@
+import { surface } from "@/components/ui/surface";
 import React, { useMemo } from "react";
 import { DataTable, type DataTableServerMode } from "@/components/ui/DataTable";
 import { UserCell } from "@/components/admin/UserCell";
@@ -43,8 +44,7 @@ const USER_LEAVE_SUMMARY_CARD: DataTableCardSpec = {
 interface LeaveUserGroupedTableProps {
   summaries: AdminLeaveUserSummary[];
   onSelectUser: (user: SelectedUserTarget) => void;
-  header?: React.ReactNode;
-  toolbar?: React.ReactNode;
+  header?: (columnsMenu: React.ReactNode) => React.ReactNode;
   server: DataTableServerMode;
   showWindowDays?: boolean;
 }
@@ -58,7 +58,6 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
   summaries,
   onSelectUser,
   header,
-  toolbar,
   server,
   showWindowDays = false,
 }) => {
@@ -308,21 +307,19 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
   }, [onSelectUser, showWindowDays]);
 
   return (
-    <div className="border-border bg-card overflow-hidden rounded-xl border shadow-xs">
-      {header}
-      <div className="p-4">
-        <DataTable
-          data={userSummaries}
-          server={server}
-          pageSize={LEAVE_REQUESTS_PAGE_SIZE}
-          columns={columns}
-          toolbarActions={toolbar}
-          storageKey="table-visibility-leave-users"
-          getRowId={(row) => row.userId.toString()}
-          mobileCard={USER_LEAVE_SUMMARY_CARD}
-          onRowClick={(row) => onSelectUser(row)}
-        />
-      </div>
+    <div className={cn(surface.card, surface.cardRaised, "overflow-hidden")}>
+      <DataTable
+        embedded
+        renderToolbar={header}
+        data={userSummaries}
+        server={server}
+        pageSize={LEAVE_REQUESTS_PAGE_SIZE}
+        columns={columns}
+        storageKey="table-visibility-leave-users"
+        getRowId={(row) => row.userId.toString()}
+        mobileCard={USER_LEAVE_SUMMARY_CARD}
+        onRowClick={(row) => onSelectUser(row)}
+      />
       {userSummaries.length > 0 && (
         <div className="border-border bg-muted/40 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs tabular-nums sm:px-5">
           <span>

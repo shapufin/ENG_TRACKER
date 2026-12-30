@@ -41,6 +41,10 @@ describe("LeaveWorkspaceToolbar", () => {
     expect(screen.getByLabelText("Filter by status")).toBeInTheDocument();
     expect(screen.getByLabelText("Filter by leave type")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /filter date range/i })).toBeInTheDocument();
+    // The e2e height guard finds a page's filter row by this marker.
+    expect(document.querySelector("[data-filter-toolbar]")).toContainElement(
+      screen.getByRole("button", { name: /filter date range/i })
+    );
   });
 
   it("switches view mode when clicking All Requests tab", () => {
