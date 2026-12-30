@@ -185,9 +185,6 @@
     "src/pages/leave_management/components/LeaveRequestForm.tsx": {
       "shadow-sm": 1
     },
-    "src/pages/pm/PmSkillsTab.tsx": {
-      "shadow-xs": 1
-    },
     "src/pages/team/TeamManagementPage.tsx": {
       "shadow-[inset_3px_0_0_hsl(var(--tone-info-text))]": 1
     },
