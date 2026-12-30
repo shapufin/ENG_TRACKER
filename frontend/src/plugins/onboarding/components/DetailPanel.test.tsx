@@ -49,6 +49,13 @@ describe("DetailPanel", () => {
     expect(screen.getByRole("dialog", { name: "Contracts" })).toBeInTheDocument();
   });
 
+  it.each([390, 1280])("shows the whole name at %spx", (width) => {
+    atWidth(width);
+    renderPanel();
+    expect(screen.getByText("Contracts")).toHaveClass("wrap-anywhere");
+    expect(screen.getByText("Contracts")).not.toHaveClass("truncate");
+  });
+
   it("stays an inline aside on wider screens", () => {
     atWidth(640);
     renderPanel();

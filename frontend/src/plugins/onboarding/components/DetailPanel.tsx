@@ -194,7 +194,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           <DialogHeader>
             <div className="flex items-center gap-3">
               {tile}
-              <DialogTitle className="min-w-0 truncate text-sm">{name}</DialogTitle>
+              <DialogTitle className="min-w-0 text-sm wrap-anywhere">{name}</DialogTitle>
             </div>
           </DialogHeader>
           <DialogBody>{details}</DialogBody>
@@ -241,7 +241,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
           <div className="mb-4 flex items-center gap-3">
             {tile}
-            <p className="min-w-0 truncate text-sm font-semibold">{name}</p>
+            <p className="min-w-0 text-sm font-semibold wrap-anywhere">{name}</p>
           </div>
 
           {details}

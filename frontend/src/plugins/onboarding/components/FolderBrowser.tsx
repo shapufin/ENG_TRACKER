@@ -112,7 +112,7 @@ const FolderTile: React.FC<{
       animateOnMount={false}
       glow={isOver ? "primary" : "none"}
       className={cn(
-        "group flex cursor-pointer items-center gap-3 p-4 transition-all",
+        "group flex cursor-pointer flex-wrap items-center gap-3 p-4 transition-all",
         isOver && "ring-primary scale-[1.02] ring-2",
         isDragging && "opacity-40"
       )}
@@ -130,14 +130,16 @@ const FolderTile: React.FC<{
       >
         <FolderIcon className="text-chart-1 h-5 w-5" aria-hidden="true" />
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{folder.name}</p>
+      <div className="min-w-32 flex-1">
+        <p className="line-clamp-2 text-sm font-medium wrap-anywhere" title={folder.name}>
+          {folder.name}
+        </p>
         <p className="text-muted-foreground text-xs">
           {folder.child_count} folder{folder.child_count === 1 ? "" : "s"} · {folder.document_count}{" "}
           file{folder.document_count === 1 ? "" : "s"}
         </p>
       </div>
-      <div className="flex shrink-0 gap-1 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+      <div className="ml-auto flex shrink-0 gap-1 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
         <Button
           variant="ghost"
           size="icon"
@@ -223,7 +225,7 @@ const DocumentTile: React.FC<{
       interactive
       animateOnMount={false}
       className={cn(
-        "group flex cursor-pointer items-center gap-3 p-4 transition-all",
+        "group flex cursor-pointer flex-wrap items-center gap-3 p-4 transition-all",
         isDragging && "opacity-40"
       )}
       onClick={handlePrimaryAction}
@@ -240,11 +242,13 @@ const DocumentTile: React.FC<{
       >
         <FileIcon className="text-chart-2 h-5 w-5" aria-hidden="true" />
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{document.name}</p>
+      <div className="min-w-32 flex-1">
+        <p className="line-clamp-2 text-sm font-medium wrap-anywhere" title={document.name}>
+          {document.name}
+        </p>
         <p className="text-muted-foreground text-xs">{formatBytes(document.size_bytes)}</p>
       </div>
-      <div className="flex shrink-0 gap-1 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+      <div className="ml-auto flex shrink-0 gap-1 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
         {onPreview && isPreviewable(document.name) && (
           <Button
             variant="ghost"
