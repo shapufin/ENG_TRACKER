@@ -173,7 +173,7 @@ export const BulkSkillAddDialog: React.FC<BulkSkillAddDialogProps> = ({
         >
           <Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Add row
         </Button>
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>

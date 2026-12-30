@@ -370,9 +370,6 @@
     "src/pages/admin/components/RejectionReasonDialog.tsx": {
       "overflow-y-auto": 1
     },
-    "src/pages/admin/components/ResourceAccessGroupDialog.tsx": {
-      "overflow-y-auto": 1
-    },
     "src/pages/admin/components/ResourceAccessMemberDialog.tsx": {
       "overflow-y-auto": 2
     },

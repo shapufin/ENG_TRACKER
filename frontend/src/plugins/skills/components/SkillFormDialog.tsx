@@ -123,7 +123,7 @@ export const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
             <Switch checked={isActive} onCheckedChange={setIsActive} aria-label="Skill active" />
           </div>
         </DialogBody>
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>

@@ -55,7 +55,7 @@ export const ImportCredentialsDialog: React.FC<ImportCredentialsDialogProps> = (
           <DataTable columns={columns} data={credentials} pageSize={10} />
         </div>
 
-        <DialogFooter className="shrink-0 flex-col gap-2 border-t pt-4 sm:flex-row">
+        <DialogFooter className="flex-col gap-2 sm:flex-row">
           <Button variant="outline" onClick={downloadCSV}>
             <Download className="mr-2 h-4 w-4" />
             Download CSV

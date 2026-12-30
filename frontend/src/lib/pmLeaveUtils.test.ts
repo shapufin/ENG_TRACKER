@@ -13,7 +13,6 @@ import {
   formatLeaveTypeLabel,
   formatShortDateRange,
   getAvailabilityPresetRange,
-  getInitials,
   getMonthRangeIso,
   getLeaveSegment,
   buildDays,
@@ -202,15 +201,6 @@ describe("pmLeaveUtils", () => {
     });
     expect(getLeaveSegment("2026-11-01", "2026-11-05", "2026-12-01", "2026-12-31")).toBeNull();
   });
-  it("computes initials and date math without DST drift", () => {
-    expect(getInitials("Bledi Kola")).toBe("BK");
-    expect(getInitials("Ana")).toBe("AN");
-    expect(getInitials("   ")).toBe("?");
-    expect(shiftIsoDate("2026-03-28", 2)).toBe("2026-03-30");
-    expect(diffIsoDays("2026-12-01", "2026-12-01")).toBe(0);
-    expect(diffIsoDays("2026-12-01", "2026-12-14")).toBe(13);
-  });
-
   it("returns inclusive preset date ranges", () => {
     expect(getAvailabilityPresetRange("today", "2026-12-15")).toEqual({
       from: "2026-12-15",

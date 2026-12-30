@@ -92,7 +92,7 @@ export const SkillCategoryDialog: React.FC<SkillCategoryDialogProps> = ({
             <Switch checked={isActive} onCheckedChange={setIsActive} aria-label="Category active" />
           </div>
         </DialogBody>
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>

@@ -196,7 +196,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
             </div>
           </div>
         </div>
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

@@ -117,7 +117,7 @@ export function PmRecordDetailDrawer({
                 Close this panel to go back to the list.
               </DialogDescription>
             </DialogHeader>
-            <DialogFooter>
+            <DialogFooter className="mt-auto">
               <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 Close
               </Button>

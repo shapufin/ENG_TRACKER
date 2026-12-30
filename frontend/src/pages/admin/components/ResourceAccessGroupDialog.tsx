@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import {
+  DialogBody,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -71,47 +72,46 @@ export function ResourceAccessGroupDialog({
             Name the group, give it a short code, and say who it is for.
           </DialogDescription>
         </DialogHeader>
-        <form
-          onSubmit={handleSubmit}
-          className="no-scrollbar flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto px-1 py-1"
-        >
-          <div className="space-y-2">
-            <Label htmlFor="ra-group-name">Group name</Label>
-            <Input
-              id="ra-group-name"
-              ref={nameInputRef}
-              placeholder="e.g. Analytics viewers"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="ra-group-code">Short code</Label>
-            <Input
-              id="ra-group-code"
-              placeholder="e.g. ANALYTICS"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="ra-group-description">Description (optional)</Label>
-            <Input
-              id="ra-group-description"
-              placeholder="What is this group for?"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          {errorMessage && (
-            <p className="text-sm text-destructive" role="alert">
-              {errorMessage}
-            </p>
-          )}
-          <DialogFooter className="shrink-0 border-t pt-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <DialogBody>
+            <div className="space-y-2">
+              <Label htmlFor="ra-group-name">Group name</Label>
+              <Input
+                id="ra-group-name"
+                ref={nameInputRef}
+                placeholder="e.g. Analytics viewers"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ra-group-code">Short code</Label>
+              <Input
+                id="ra-group-code"
+                placeholder="e.g. ANALYTICS"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ra-group-description">Description (optional)</Label>
+              <Input
+                id="ra-group-description"
+                placeholder="What is this group for?"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            {errorMessage && (
+              <p className="text-destructive text-sm" role="alert">
+                {errorMessage}
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"

@@ -159,7 +159,8 @@ const DialogHeader = ({ className, bordered = true, ...props }: DialogSlotProps)
       className={cn(
         "flex shrink-0 flex-col space-y-1.5 text-left",
         bordered && "border-b pb-4",
-        bordered && padded && "-mx-4 px-4 sm:-mx-6 sm:px-6",
+        // The right padding keeps the title clear of the close button.
+        bordered && padded && "-mx-4 pr-14 pl-4 sm:-mx-6 sm:pr-16 sm:pl-6",
         className
       )}
       {...props}

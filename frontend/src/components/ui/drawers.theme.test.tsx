@@ -1,5 +1,5 @@
 /** Theme phase 5b: banded dialogs, flat drawer sections, one inline empty and error state. */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { Inbox } from "lucide-react";
@@ -27,8 +27,13 @@ const dialog = (padded?: boolean) => (
 describe("dialog bands", () => {
   it("run the full width of a padded dialog, with a filled footer", () => {
     render(dialog());
-    expect(screen.getByTestId("head")).toHaveClass("-mx-4", "px-4", "sm:-mx-6", "sm:px-6");
+    expect(screen.getByTestId("head")).toHaveClass("-mx-4", "pl-4", "sm:-mx-6", "sm:pl-6");
     expect(screen.getByTestId("foot")).toHaveClass("-mx-4", "sm:-mx-6", "sm:-mb-6", "bg-band");
+  });
+
+  it("keep the header text clear of the close button at both widths", () => {
+    render(dialog());
+    expect(screen.getByTestId("head")).toHaveClass("pr-14", "sm:pr-16");
   });
 
   it("add no negative margin to a dialog that pads itself", () => {
@@ -105,4 +110,27 @@ it.each([
   "pages/pm/PmOvertimeStandbyDrawer.tsx",
 ])("%s draws no dashed box of its own", (file) => {
   expect(readFileSync(resolve(__dirname, "../..", file), "utf8")).not.toContain("border-dashed");
+});
+
+const read = (file: string) => readFileSync(resolve(__dirname, "../..", file), "utf8");
+
+it("no footer restates the band's edge and padding", () => {
+  const dir = resolve(__dirname, "../..");
+  const offenders = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter(
+    (file) =>
+      file.endsWith(".tsx") &&
+      !file.includes(".test.") &&
+      /<DialogFooter[^>]*className="[^"]*\bpt-4\b/.test(read(file))
+  );
+  expect(offenders).toEqual([]);
+});
+
+it("the group dialog keeps its footer outside the scrolling fields", () => {
+  const source = read("pages/admin/components/ResourceAccessGroupDialog.tsx");
+  expect(source).toContain("<DialogBody");
+  expect(source.indexOf("</DialogBody>")).toBeLessThan(source.indexOf("<DialogFooter"));
+});
+
+it("a drawer with no body pushes its footer to the bottom", () => {
+  expect(read("pages/pm/PmRecordDetailDrawer.tsx")).toContain('<DialogFooter className="mt-auto"');
 });

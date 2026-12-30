@@ -183,7 +183,7 @@ export function ResourceAccessMemberDialog({
             </p>
           )}
         </div>
-        <DialogFooter className="shrink-0 border-t pt-4">
+        <DialogFooter>
           <Button
             type="button"
             variant="outline"
