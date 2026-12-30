@@ -265,6 +265,28 @@ describe("offlineQueue", () => {
   });
 
   describe("requestWithOfflineQueue", () => {
+    it("queues a lost-reply submission under the key the first attempt already sent", async () => {
+      Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+      let sent: string | undefined;
+      const request = vi.fn(async (key: string) => {
+        sent = key;
+        throw Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" });
+      });
+
+      await expect(
+        requestWithOfflineQueue(request, {
+          url: "/overtime/logs/",
+          method: "POST",
+          body: { hours: 2 },
+          headers: {},
+          description: "Overtime submission",
+        })
+      ).rejects.toThrow(OfflineQueuedError);
+
+      expect(sent).toBeTruthy();
+      expect(getQueue()[0].idempotencyKey).toBe(sent);
+    });
+
     it("returns the request result when online", async () => {
       const result = await requestWithOfflineQueue(async () => "created", {
         url: "/overtime/logs/",
