@@ -154,6 +154,9 @@ WIDENED_ROUTES = {
     '/api/plugins/tl_scorecard/pm/records/': (
         'PM Scorecard records explorer: 6 governance kinds with private notes excluded '
         'and EPR omitted (owner ruling 2026-12-18); everyone else gets 403'),
+    '/api/plugins/tl_scorecard/pm/records/latest-note/': (
+        'one record of the PM records list, built from the same scoped query and serializer; '
+        'everyone else gets 403'),
     '/api/plugins/skills/user-skills/': (
         'PM reads paired Line Managers and active team skills read-only '
         '(owner ruling 2026-12-18, PM_MOCKUP); can_edit_user_skill remains False'),
@@ -206,6 +209,7 @@ WIDENED_EXTRA = {
     '/api/plugins/tl_scorecard/meetings/project-manager/': {'TL_A': ('pm',)},
     '/api/plugins/tl_scorecard/pm/overview/': {'PM': ('tl_a',)},
     '/api/plugins/tl_scorecard/pm/records/': {'PM': ('tl_a', 'a1', 'a2')},
+    '/api/plugins/tl_scorecard/pm/records/latest-note/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/plugins/skills/user-skills/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/plugins/skills/history/': {'PM': ('tl_a', 'a1', 'a2')},
     '/api/plugins/skills/matrix/matrix/': {'PM': ('tl_a', 'a1', 'a2')},
@@ -460,6 +464,7 @@ def route_variants(cls, url):
         '/api/plugins/tl_scorecard/escalations/': leaders,
         '/api/plugins/tl_scorecard/export/': leaders,
         '/api/plugins/tl_scorecard/partnership/': leaders,
+        '/api/plugins/tl_scorecard/pm/records/latest-note/': [{'type': 'meeting'}, {'type': 'pip'}],
         '/api/plugins/tl_scorecard/scorecard/': leaders,
         '/api/plugins/tl_scorecard/trend/': leaders,
         '/api/plugins/tl_scorecard/hbpr-evidence/year-end-pack/': [
@@ -672,11 +677,11 @@ def populate_rows(cls):
     period = today.strftime('%Y-%m')
     meetings = {
         lead.id: Meeting.objects.create(
-            meeting_type='team_meeting', organizer=lead, team=None, occurred_on=today)
+            meeting_type='team_meeting', organizer=lead, team=None, occurred_on=today, pm_note='matrix')
         for lead in (cls.tl_a, cls.tl_b)
     }
     for employee, lead in ((cls.a1, cls.tl_a), (cls.a2, cls.tl_a), (cls.b1, cls.tl_b)):
-        PIPRecord.objects.create(employee=employee, tl=lead, start_date=today)
+        PIPRecord.objects.create(employee=employee, tl=lead, start_date=today, shared_notes='matrix')
         PromotionFlag.objects.create(employee=employee, nominated_by=lead, nominated_on=today)
         Absence.objects.create(employee=employee, flagged_by=lead, absence_date=today)
         flag = IdleFlag.objects.create(employee=employee, flagged_by=lead, flagged_on=today)

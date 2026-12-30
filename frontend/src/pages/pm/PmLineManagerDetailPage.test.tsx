@@ -56,24 +56,14 @@ vi.mock("@/components/ui/select", () => ({
 }));
 
 describe("PmLineManagerDetailPage", () => {
-  it("finds the newest shared note beyond a page of restricted records", async () => {
-    const fetch = vi.spyOn(pmScorecardService, "getRecords");
-    fetch.mockResolvedValueOnce({
-      count: 101,
-      page: 1,
-      page_size: 100,
-      results: Array.from({ length: 100 }, () => ({ shared_summary: null })),
-    } as never);
-    fetch.mockResolvedValueOnce({
-      count: 101,
-      page: 2,
-      page_size: 100,
-      results: [{ shared_summary: "Published note" }],
-    } as never);
+  it("asks the server for the newest shared note only", async () => {
+    const fetch = vi
+      .spyOn(pmScorecardService, "getLatestNote")
+      .mockResolvedValue({ shared_summary: "Published note" } as never);
     expect(await loadLatestSharedNote(3, "meeting")).toMatchObject({
       shared_summary: "Published note",
     });
-    expect(fetch).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    expect(fetch).toHaveBeenCalledWith(3, "meeting");
     fetch.mockRestore();
   });
   it("keeps the manager switcher available if the team endpoint rejects the current pairing", async () => {
@@ -607,50 +597,42 @@ describe("PmLineManagerDetailPage", () => {
 
   it("links the latest shared note to this manager's records", async () => {
     mockPairedTeam();
-    vi.spyOn(pmScorecardService, "getRecords").mockResolvedValue({
-      count: 1,
-      page: 1,
-      page_size: 100,
-      results: [{ shared_summary: "Published note", title: "Sync", recorded_date: "2026-12-10" }],
+    vi.spyOn(pmScorecardService, "getLatestNote").mockResolvedValue({
+      shared_summary: "Published note",
+      title: "Sync",
+      recorded_date: "2026-12-10",
     } as never);
     renderAt("/pm/line-managers/3");
     expect(
       await screen.findByRole("link", { name: /See all records in PM Scorecard/ })
     ).toHaveAttribute("href", "/pm/scorecard?tab=records&manager=3");
-    vi.mocked(pmScorecardService.getRecords).mockRestore();
+    vi.mocked(pmScorecardService.getLatestNote).mockRestore();
   });
 
   it("links a shared meeting note to this manager's meetings", async () => {
     mockPairedTeam();
-    vi.spyOn(pmScorecardService, "getRecords").mockResolvedValue({
-      count: 1,
-      page: 1,
-      page_size: 100,
-      results: [
-        {
-          kind: "meeting",
-          shared_summary: "Published note",
-          title: "Sync",
-          recorded_date: "2026-12-10",
-        },
-      ],
+    vi.spyOn(pmScorecardService, "getLatestNote").mockResolvedValue({
+      kind: "meeting",
+      shared_summary: "Published note",
+      title: "Sync",
+      recorded_date: "2026-12-10",
     } as never);
     renderAt("/pm/line-managers/3");
     expect(await screen.findByRole("link", { name: /See all meetings/ })).toHaveAttribute(
       "href",
       "/pm/meetings?manager=3"
     );
-    vi.mocked(pmScorecardService.getRecords).mockRestore();
+    vi.mocked(pmScorecardService.getLatestNote).mockRestore();
   });
 
   it("says the shared notes could not be checked when they fail to load", async () => {
     mockPairedTeam();
-    vi.spyOn(pmScorecardService, "getRecords").mockRejectedValue(new Error("down"));
+    vi.spyOn(pmScorecardService, "getLatestNote").mockRejectedValue(new Error("down"));
     renderAt("/pm/line-managers/3");
     expect(
       await screen.findByText("The latest shared meeting or PIP note could not be checked.")
     ).toBeInTheDocument();
-    vi.mocked(pmScorecardService.getRecords).mockRestore();
+    vi.mocked(pmScorecardService.getLatestNote).mockRestore();
   });
 
   it("goes back to the PM Scorecard view it came from", async () => {
