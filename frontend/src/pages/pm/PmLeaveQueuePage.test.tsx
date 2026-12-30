@@ -100,13 +100,14 @@ const renderPage = () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/pm/leave"]}>
         <PmLeaveQueuePage />
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return client;
 };
 
 describe("PmLeaveQueuePage", () => {
@@ -165,6 +166,32 @@ describe("PmLeaveQueuePage", () => {
     fireEvent.change(status, { target: { value: "pending" } });
     await screen.findByRole("region", { name: "Waiting for your decision" });
     expect(screen.getByLabelText("Status")).toBe(status);
+  });
+
+  it("does not offer the CSV once a refresh has failed", async () => {
+    const client = renderPage();
+    const exportButton = await screen.findByRole("button", { name: /pending decisions \(CSV\)/ });
+    await waitFor(() => expect(exportButton).toBeEnabled());
+    vi.mocked(leaveService.getPmRequests).mockRejectedValue({ response: { status: 403 } });
+    await client.refetchQueries();
+    await screen.findByText("Could not load pending leave decisions");
+    expect(exportButton).toBeDisabled();
+  });
+
+  it("steps back a page when the current one no longer exists", async () => {
+    renderPage();
+    await screen.findByText("Page 1 of 2");
+    vi.mocked(leaveService.getPmRequests).mockImplementation((params) =>
+      params?.page === 2
+        ? Promise.reject({ response: { status: 404 } })
+        : Promise.resolve({ count: 25, next: "?page=2", previous: null, results: [makeReq({})] })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() =>
+      expect(leaveService.getPmRequests).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }))
+    );
+    expect(await screen.findByText("Page 1 of 2")).toBeInTheDocument();
+    expect(screen.queryByText("Could not load pending leave decisions")).not.toBeInTheDocument();
   });
 
   it("renders pending queue with approve action and pagination", async () => {

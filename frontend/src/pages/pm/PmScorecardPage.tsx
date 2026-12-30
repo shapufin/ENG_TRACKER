@@ -420,7 +420,7 @@ export function PmScorecardPage() {
 
   const exportDisabled =
     activeTab === "overview"
-      ? visibleManagers.length === 0
+      ? overviewQuery.isError || visibleManagers.length === 0
       : totalCount === 0 ||
         recordsQuery.isError ||
         recordsQuery.isFetching ||

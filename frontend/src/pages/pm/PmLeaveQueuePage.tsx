@@ -1,3 +1,4 @@
+import { getErrorStatus } from "@/lib/api";
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -81,6 +82,9 @@ export const PmLeaveQueuePage: React.FC = () => {
   );
   const totalCount = queueQuery.isPlaceholderData ? 0 : (queueQuery.data?.count ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  // Deciding the last row of a page leaves that page gone: the server answers 404.
+  if (page > 1 && getErrorStatus(queueQuery.error) === 404) setPage(page - 1);
+
   if (queueQuery.isSuccess && !queueQuery.isPlaceholderData && page > totalPages) {
     setPage(totalPages);
   }
