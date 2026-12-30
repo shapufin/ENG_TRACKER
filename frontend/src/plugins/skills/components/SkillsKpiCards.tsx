@@ -1,8 +1,7 @@
 /** Team page KPI summary cards: proficiency, highest-rated category, gaps, coverage. */
 
 import React from "react";
-import { AlertTriangle, Gauge, ListChecks, Trophy } from "lucide-react";
-import { StatCard } from "@/components/ui/StatCard";
+import { KpiStrip, type KpiStripItem } from "@/components/ui/KpiStrip";
 import { cn } from "@/lib/utils";
 import type { SkillCoverage } from "../types/skills";
 import {
@@ -28,105 +27,95 @@ interface SkillsKpiCardsProps {
 
 /** Thin semantic progress bar (decorative — the value text carries meaning). */
 const MiniBar: React.FC<{ pct: number; fillClass: string }> = ({ pct, fillClass }) => (
-  <div
-    className="bg-muted h-1.5 w-full overflow-hidden rounded-full"
+  <span
+    className="bg-muted mt-1 block h-1.5 w-full overflow-hidden rounded-full"
     data-testid="kpi-mini-bar"
     aria-hidden="true"
   >
-    <div
-      className={cn("h-full rounded-full transition-[width] duration-300 ease-out", fillClass)}
+    <span
+      className={cn(
+        "block h-full rounded-full transition-[width] duration-300 ease-out",
+        fillClass
+      )}
       style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
     />
-  </div>
+  </span>
 );
 
-const ProficiencyCard: React.FC<{ kpi: TeamProficiencyKpi | null }> = ({ kpi }) =>
-  kpi ? (
-    <StatCard
-      label="Team average proficiency"
-      icon={Gauge}
-      value={<span className="font-mono">{`${kpi.avg}/5`}</span>}
-      valueColorClass={avgTone(kpi.avg)}
-      trend={
-        <span className="block">
-          <span className="font-mono tabular-nums">{`${kpi.label} · ${kpi.ratedCells} ${kpi.ratedCells === 1 ? "rating" : "ratings"}`}</span>
-          <MiniBar pct={kpi.pct} fillClass="bg-tone-warning-text/70" />
-        </span>
-      }
-    />
-  ) : null;
+/** A figure that is a name, not a number: smaller, and cut with a tooltip. */
+const nameValue = (name: string, tone: string) => (
+  <span className={cn("block max-w-full truncate text-xl", tone)} title={name}>
+    {name}
+  </span>
+);
 
-const DomainCard: React.FC<{
+const proficiencyItem = (kpi: TeamProficiencyKpi): KpiStripItem => ({
+  id: "proficiency",
+  label: "Team average proficiency",
+  value: <span className={avgTone(kpi.avg)}>{`${kpi.avg}/5`}</span>,
+  subtext: (
+    <span className="block">
+      <span className="font-mono tabular-nums">{`${kpi.label} · ${kpi.ratedCells} ${kpi.ratedCells === 1 ? "rating" : "ratings"}`}</span>
+      <MiniBar pct={kpi.pct} fillClass="bg-tone-warning-text/70" />
+    </span>
+  ),
+});
+
+const domainItem = ({
+  name,
+  avg,
+  pct,
+  ratedCells,
+}: {
   name: string;
   avg: number;
   pct: number;
   ratedCells: number;
-}> = ({ name, avg, pct, ratedCells }) => {
-  const accent = categoryAccent(name);
-  return (
-    <StatCard
-      label="Highest-rated category"
-      icon={Trophy}
-      value={
-        <span className="truncate font-mono text-xl" title={name}>
-          {name}
-        </span>
-      }
-      valueColorClass={accent.text}
-      trend={
-        <span className="block">
-          <span className="font-mono tabular-nums">{`${avg}/5 · ${ratedCells} ${ratedCells === 1 ? "rating" : "ratings"}`}</span>
-          <MiniBar pct={pct} fillClass="bg-tone-info-text/70" />
-        </span>
-      }
-    />
-  );
-};
+}): KpiStripItem => ({
+  id: "domain",
+  label: "Highest-rated category",
+  value: nameValue(name, categoryAccent(name).text),
+  subtext: (
+    <span className="block">
+      <span className="font-mono tabular-nums">{`${avg}/5 · ${ratedCells} ${ratedCells === 1 ? "rating" : "ratings"}`}</span>
+      <MiniBar pct={pct} fillClass="bg-tone-info-text/70" />
+    </span>
+  ),
+});
 
-const GapCard: React.FC<{ kpi: GapKpi | null }> = ({ kpi }) =>
-  kpi ? (
-    <StatCard
-      label="Lowest-rated skill below threshold"
-      icon={AlertTriangle}
-      value={
-        <span className="truncate font-mono text-xl" title={kpi.skillName}>
-          {kpi.skillName}
-        </span>
-      }
-      valueColorClass={toneTextClass.danger}
-      trend={
-        <span className="block font-mono tabular-nums">
-          {kpi.teamSize != null
-            ? `${kpi.ratedCount} / ${kpi.teamSize} rated`
-            : `${kpi.ratedCount} rated`}
-          {kpi.teamSize != null && (
-            <MiniBar
-              pct={(kpi.ratedCount / kpi.teamSize) * 100}
-              fillClass="bg-tone-danger-text/70"
-            />
-          )}
-        </span>
-      }
-    />
-  ) : null;
+const gapItem = (kpi: GapKpi): KpiStripItem => ({
+  id: "gap",
+  label: "Lowest-rated skill below threshold",
+  value: nameValue(kpi.skillName, toneTextClass.danger),
+  subtext: (
+    <span className="block font-mono tabular-nums">
+      {kpi.teamSize != null
+        ? `${kpi.ratedCount} / ${kpi.teamSize} rated`
+        : `${kpi.ratedCount} rated`}
+      {kpi.teamSize != null && (
+        <MiniBar pct={(kpi.ratedCount / kpi.teamSize) * 100} fillClass="bg-tone-danger-text/70" />
+      )}
+    </span>
+  ),
+});
 
-const VerificationCard: React.FC<{ kpi: VerificationKpi | null }> = ({ kpi }) =>
-  kpi ? (
-    <StatCard
-      label="Rating coverage"
-      icon={ListChecks}
-      value={<span className="font-mono">{`${kpi.pct}%`}</span>}
-      // Coverage is a count, not a pass/fail verdict: a neutral tone keeps a
-      // partly rated matrix from looking like a success (or a failure).
-      valueColorClass={toneTextClass.neutral}
-      trend={
-        <span className="block font-mono tabular-nums">
-          {kpi.rated} / {kpi.total} ratings
-          <MiniBar pct={kpi.pct} fillClass="bg-tone-neutral-text/70" />
-        </span>
-      }
-    />
-  ) : null;
+const coverageItem = (kpi: VerificationKpi): KpiStripItem => ({
+  id: "coverage",
+  label: "Rating coverage",
+  // Coverage is a count, not a pass/fail verdict: a neutral tone keeps a
+  // partly rated matrix from looking like a success (or a failure).
+  value: (
+    <span className={toneTextClass.neutral}>
+      <span>{`${kpi.pct}%`}</span>
+    </span>
+  ),
+  subtext: (
+    <span className="block font-mono tabular-nums">
+      {kpi.rated} / {kpi.total} ratings
+      <MiniBar pct={kpi.pct} fillClass="bg-tone-neutral-text/70" />
+    </span>
+  ),
+});
 
 export const SkillsKpiCards: React.FC<SkillsKpiCardsProps> = ({
   coverage,
@@ -155,12 +144,17 @@ export const SkillsKpiCards: React.FC<SkillsKpiCardsProps> = ({
       <p className="text-muted-foreground text-xs">
         {memberCount > 0 ? `${scopeLabel} · ${memberLabel} × ${skillLabel}` : scopeLabel}
       </p>
-      <div className="mt-2 grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4 max-xl:[&>*:last-child:nth-child(odd)]:col-span-2">
-        <ProficiencyCard kpi={proficiency} />
-        {domain && <DomainCard {...domain} />}
-        <GapCard kpi={gap} />
-        <VerificationCard kpi={verification} />
-      </div>
+      <KpiStrip
+        ariaLabel="Skill summary"
+        phoneColumns={2}
+        className="mt-2"
+        items={[
+          proficiency && proficiencyItem(proficiency),
+          domain && domainItem(domain),
+          gap && gapItem(gap),
+          verification && coverageItem(verification),
+        ].filter((item): item is KpiStripItem => Boolean(item))}
+      />
     </div>
   );
 };

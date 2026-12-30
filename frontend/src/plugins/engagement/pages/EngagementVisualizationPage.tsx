@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import React, { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -164,22 +165,16 @@ export const EngagementVisualizationPage: React.FC = () => {
       subtitle="High-density charts for KPI review and year-end reporting"
       actions={
         <>
-          <Link
-            to={month ? `/engagement/metrics?month=${month}` : "/engagement/metrics"}
-            className="border-border bg-card text-muted-foreground hover:text-foreground inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to metrics
-          </Link>
-          <button
-            type="button"
-            disabled={isExporting}
-            onClick={handleExportPdf}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-semibold shadow-[0_0_24px_-6px_hsl(var(--primary))] transition-colors disabled:opacity-60"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
+          <Button variant="outline" size="control-sm" asChild>
+            <Link to={month ? `/engagement/metrics?month=${month}` : "/engagement/metrics"}>
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Back to metrics
+            </Link>
+          </Button>
+          <Button type="button" size="control-sm" disabled={isExporting} onClick={handleExportPdf}>
+            <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             {isExporting ? "Exporting…" : "Export PDF"}
-          </button>
+          </Button>
         </>
       }
     >

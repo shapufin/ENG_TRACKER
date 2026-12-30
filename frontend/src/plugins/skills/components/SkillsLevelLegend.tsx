@@ -14,7 +14,7 @@ export const SkillsLevelLegend: React.FC<SkillsLevelLegendProps> = ({ className 
     <div
       className={
         className ??
-        "border-border bg-muted/50 text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border px-3 py-1.5 text-xs"
+        "border-border bg-muted/50 text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-3 py-1.5 text-xs"
       }
       role="list"
       aria-label="Proficiency level color legend"

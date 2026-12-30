@@ -69,7 +69,7 @@ export const SkillsMatrixTable: React.FC<SkillsMatrixTableProps> = ({
         aria-rowcount={totalGridRows}
         aria-label="Skills matrix — scroll horizontally to see more skills"
       >
-        <thead className="bg-muted shadow-sm">
+        <thead className="bg-muted">
           {/* Category super-header row */}
           <tr ref={headerRowRef}>
             <th

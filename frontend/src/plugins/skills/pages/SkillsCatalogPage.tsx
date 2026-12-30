@@ -9,7 +9,7 @@ import { ErrorCard } from "@/components/ui/ErrorCard";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { SearchField } from "@/components/ui/SearchField";
 import { Label } from "@/components/ui/label";
-import { StatCard } from "@/components/ui/StatCard";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import {
   Select,
   SelectContent,
@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, CircleOff, FolderTree, Plus, RotateCcw, Search } from "lucide-react";
+import { Plus, RotateCcw } from "lucide-react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { toast } from "sonner";
 import { extractApiErrorMessage } from "@/lib/apiFormError";
@@ -214,25 +214,26 @@ export const SkillsCatalogPage: React.FC = () => {
       )}
 
       {/* Stats summary */}
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Categories" value={categories.length} icon={FolderTree} />
-        <StatCard label="Total skills" value={skills.length} icon={Search} />
-        <StatCard
-          label="Active"
-          value={skills.filter((s) => s.is_active).length}
-          icon={CheckCircle2}
-          glow="success"
-          iconColorClass="text-success"
-          valueColorClass="text-success"
-        />
-        <StatCard
-          label="Inactive"
-          value={skills.filter((s) => !s.is_active).length}
-          icon={CircleOff}
-          iconColorClass="text-muted-foreground"
-          valueColorClass="text-muted-foreground"
-        />
-      </div>
+      <KpiStrip
+        ariaLabel="Catalog summary"
+        phoneColumns={2}
+        className="mb-4"
+        items={[
+          { id: "categories", label: "Categories", value: String(categories.length) },
+          { id: "skills", label: "Total skills", value: String(skills.length) },
+          {
+            id: "active",
+            label: "Active",
+            value: String(skills.filter((s) => s.is_active).length),
+            tone: "success",
+          },
+          {
+            id: "inactive",
+            label: "Inactive",
+            value: String(skills.filter((s) => !s.is_active).length),
+          },
+        ]}
+      />
 
       {/* Filter bar */}
       <GlassCard className="mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
