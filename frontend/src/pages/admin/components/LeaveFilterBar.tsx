@@ -1,3 +1,4 @@
+import { touchTarget } from "@/components/ui/controlSurface";
 import React, { useMemo } from "react";
 import { Calendar, Filter, List, RotateCcw, UserCheck, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -223,7 +224,10 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
 
       {/* Tier 2: filters, then the table's Columns menu; wraps when the row is full. */}
       <div className="px-4 py-3 sm:px-5">
-        <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
+        <div
+          data-filter-toolbar=""
+          className="grid w-full grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center"
+        >
           {/* Search */}
           <div className="col-span-2 lg:min-w-[200px] lg:flex-1">
             <SearchField
@@ -341,6 +345,7 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
                 variant="outline"
                 aria-label="Filter date range"
                 className={cn(
+                  touchTarget,
                   "col-span-2 w-full justify-start gap-1.5 px-3 text-xs font-medium lg:col-span-1 lg:w-auto lg:shrink-0 lg:justify-center",
                   hasDateRange && "border-primary/40 bg-primary/10 text-primary"
                 )}
