@@ -149,14 +149,14 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
             }
           >
             {wageText ? (
-              <div className="border-border/50 bg-background/50 rounded-xl border p-3">
+              <div className="border-border bg-background/50 rounded-xl border p-3">
                 <span className="text-muted-foreground text-xs font-medium">Gross Monthly</span>
                 <p className="text-foreground font-mono text-2xl font-bold tabular-nums">
                   {wageText}
                 </p>
               </div>
             ) : (
-              <div className="border-border/60 bg-muted/20 rounded-xl border border-dashed p-3">
+              <div className="border-border bg-muted/20 rounded-xl border border-dashed p-3">
                 <p className="text-muted-foreground text-sm">{unavailableReason}</p>
               </div>
             )}
@@ -216,7 +216,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
                   {leave.upcoming.map((item) => (
                     <li
                       key={`${item.start_date}-${item.end_date}-${item.request_type}`}
-                      className="border-border/40 bg-background/50 flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs"
+                      className="border-border bg-background/50 flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs"
                     >
                       <span className="text-foreground font-medium">
                         {formatDateDDMMYYYY(item.start_date)} – {formatDateDDMMYYYY(item.end_date)}
@@ -254,7 +254,7 @@ export const TeamMemberDetailPanel: React.FC<TeamMemberDetailPanelProps> = ({
                 return (
                   <li
                     key={stage}
-                    className="border-border/40 bg-background/50 flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
+                    className="border-border bg-background/50 flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
                       {done ? (

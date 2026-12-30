@@ -108,7 +108,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         {pinnedItems.length > 0 && (
           <li
             aria-hidden="true"
-            className={collapsed ? "" : "border-border/50 mt-2 border-t pt-2"}
+            className={collapsed ? "" : "border-line-subtle mt-2 border-t pt-2"}
           />
         )}
         {pinnedItems.map(renderItem)}

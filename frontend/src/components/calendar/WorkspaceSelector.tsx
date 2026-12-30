@@ -78,7 +78,7 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
     return (
       <div
         className={cn(
-          "border-border/60 bg-card/60 text-muted-foreground flex flex-col gap-3 rounded-lg border p-4 text-sm",
+          "border-border bg-card/60 text-muted-foreground flex flex-col gap-3 rounded-lg border p-4 text-sm",
           className
         )}
       >

@@ -1,9 +1,9 @@
 import type { CalendarEvent } from "./types";
 
 export const calendarSurface =
-  "rounded-xl border border-border/70 bg-card/95 text-card-foreground backdrop-blur-xl";
+  "rounded-xl border border-border bg-card/95 text-card-foreground backdrop-blur-xl";
 
-export const calendarGridHeader = "border-b border-border/60 bg-card";
+export const calendarGridHeader = "border-b border-border bg-card";
 
 type CalendarTone = {
   surface: string;

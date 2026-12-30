@@ -46,9 +46,9 @@ export const HoursLogKpiStrip: React.FC<HoursLogKpiStripProps> = ({
   return (
     <section
       aria-label={`${totalLabel} summary metrics`}
-      className="border-border bg-card overflow-hidden rounded-xl border shadow-2xs"
+      className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
     >
-      <div className="divide-border/70 grid grid-cols-2 divide-x divide-y lg:grid-cols-4 lg:divide-y-0">
+      <div className="divide-line-subtle grid grid-cols-2 divide-x divide-y lg:grid-cols-4 lg:divide-y-0">
         {/* Cell 1: Total */}
         <button
           type="button"

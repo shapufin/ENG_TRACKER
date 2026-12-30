@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-[var(--control-radius)] text-sm font-medium ring-offset-background transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100",
   {
     variants: {
       variant: {
@@ -13,7 +13,7 @@ const buttonVariants = cva(
         outline:
           "border border-control-edge bg-card text-foreground shadow-2xs hover:bg-accent/80 hover:border-control-edge-hover hover:text-accent-foreground",
         secondary:
-          "border border-border/80 bg-secondary/70 text-secondary-foreground shadow-2xs hover:bg-secondary hover:border-border-focus",
+          "border border-border bg-secondary/70 text-secondary-foreground shadow-2xs hover:bg-secondary hover:border-border-focus",
         ghost: "hover:bg-accent/70 hover:text-foreground",
         link: "text-primary underline-offset-4 hover:text-primary-hover hover:underline",
         /** Tinted inline approval/rejection actions backed by semantic tone tokens. */
@@ -27,9 +27,9 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-9 px-3.5 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        xs: "h-7 gap-1 rounded-md px-2.5 text-xs",
-        lg: "h-10 rounded-md px-6",
+        sm: "h-8 rounded-[var(--control-radius)] px-3 text-xs",
+        xs: "h-7 gap-1 rounded-[var(--control-radius)] px-2.5 text-xs",
+        lg: "h-10 rounded-[var(--control-radius)] px-6",
         icon: "h-8 w-8",
         // Token-backed heights so a toolbar's buttons align with its fields (controlSurface.ts).
         "control-sm": "h-[var(--control-h-sm)] rounded-[var(--control-radius)] px-3",

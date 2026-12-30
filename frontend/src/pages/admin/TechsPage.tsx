@@ -110,7 +110,7 @@ export const TechsPage: React.FC = () => {
         </GlassCard>
       )}
       {(data?.results ?? []).length > 0 && (
-        <GlassCard className="divide-border/70 divide-y overflow-hidden p-0">
+        <GlassCard className="divide-line-subtle divide-y overflow-hidden p-0">
           {(data?.results ?? []).map((tech) => (
             <div key={tech.id} className="group/row px-4 py-3">
               <div className="flex items-center justify-between">

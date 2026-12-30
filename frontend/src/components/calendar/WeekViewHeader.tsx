@@ -13,12 +13,12 @@ export const WeekViewHeader: React.FC<WeekViewHeaderProps> = ({
   onPrevWeek,
   onNextWeek,
 }) => (
-  <div className="border-border/70 bg-muted/20 flex items-center justify-between border-b px-4 py-3">
+  <div className="border-border bg-muted/20 flex items-center justify-between border-b px-4 py-3">
     <div className="flex items-center gap-2">
       <Button
         size="icon"
         variant="ghost"
-        className="border-border/70 bg-background/60 text-foreground hover:bg-muted h-8 w-8 rounded-lg border"
+        className="border-border bg-background/60 text-foreground hover:bg-muted h-8 w-8 rounded-lg border"
         onClick={onPrevWeek}
         aria-label="Previous week"
       >
@@ -28,7 +28,7 @@ export const WeekViewHeader: React.FC<WeekViewHeaderProps> = ({
       <Button
         size="icon"
         variant="ghost"
-        className="border-border/70 bg-background/60 text-foreground hover:bg-muted h-8 w-8 rounded-lg border"
+        className="border-border bg-background/60 text-foreground hover:bg-muted h-8 w-8 rounded-lg border"
         onClick={onNextWeek}
         aria-label="Next week"
       >

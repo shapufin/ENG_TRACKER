@@ -108,7 +108,7 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
 
       <div className="mb-2 grid grid-cols-7 gap-1">
         {WEEKDAYS.map((day) => (
-          <div key={day} className="text-center text-xs font-medium text-muted-foreground">
+          <div key={day} className="text-muted-foreground text-center text-xs font-medium">
             {day}
           </div>
         ))}
@@ -133,14 +133,14 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
               className={cn(
                 "h-8 w-8 rounded-sm p-0 text-xs",
                 "flex items-center justify-center",
-                "transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                "focus-visible:ring-ring transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
                 selected
                   ? "bg-primary text-primary-foreground hover:bg-primary-hover"
                   : inRange
                     ? "bg-primary/10 hover:bg-primary/20"
                     : "hover:bg-accent hover:text-accent-foreground",
-                !currentMonthDay && "text-muted-foreground/50",
-                todayDate && !selected && "border border-primary text-primary"
+                !currentMonthDay && "text-muted-foreground",
+                todayDate && !selected && "border-primary text-primary border"
               )}
             >
               {format(day, "d")}

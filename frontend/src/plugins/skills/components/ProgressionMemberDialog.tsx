@@ -87,7 +87,7 @@ export const ProgressionMemberDialog: React.FC<ProgressionMemberDialogProps> = (
 
         <DialogBody className="flex flex-col gap-4">
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="bg-surface-sunken border-line-subtle rounded-lg border p-3">
+            <div className="bg-surface-sunken border-border rounded-lg border p-3">
               <p className="text-muted-foreground text-xs">{`Gained (${year})`}</p>
               <p
                 className={cn(
@@ -98,11 +98,11 @@ export const ProgressionMemberDialog: React.FC<ProgressionMemberDialogProps> = (
                 {`+${member.gains}`}
               </p>
             </div>
-            <div className="bg-surface-sunken border-line-subtle rounded-lg border p-3">
+            <div className="bg-surface-sunken border-border rounded-lg border p-3">
               <p className="text-muted-foreground text-xs">Dropped</p>
               <p className="text-foreground text-xl font-bold tabular-nums">{member.drops}</p>
             </div>
-            <div className="bg-surface-sunken border-line-subtle rounded-lg border p-3">
+            <div className="bg-surface-sunken border-border rounded-lg border p-3">
               <p className="text-muted-foreground text-xs">{`Certified (${year})`}</p>
               <p className="text-foreground text-xl font-bold tabular-nums">{member.certified}</p>
             </div>

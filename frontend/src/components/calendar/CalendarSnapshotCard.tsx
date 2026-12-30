@@ -40,7 +40,7 @@ export const CalendarSnapshotCard: React.FC<CalendarSnapshotCardProps> = ({
           onShowUserModal();
         }
       }}
-      className={`border-border/60 from-primary/5 to-primary/10 hover:border-primary/40 group rounded-xl border bg-gradient-to-br p-2.5 transition-all ${
+      className={`border-border from-primary/5 to-primary/10 hover:border-primary/40 group rounded-xl border bg-gradient-to-br p-2.5 transition-all ${
         onShowUserModal ? "cursor-pointer" : ""
       }`}
     >
@@ -96,7 +96,7 @@ export const CalendarSnapshotCard: React.FC<CalendarSnapshotCardProps> = ({
 
       <SegmentedBar
         label={`Vacation balance: ${formatDays(leftDays)} of ${formatDays(currentAccumulated)} days remaining`}
-        className="border-border/40 mt-1.5 border"
+        className="border-border mt-1.5 border"
         segments={[
           { key: "remaining", value: pct(leftDays), className: "bg-success" },
           { key: "pending", value: pct(pendingDays), className: "bg-warning" },

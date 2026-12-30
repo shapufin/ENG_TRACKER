@@ -178,7 +178,7 @@ const PersonLayout: React.FC<{
         )}
         {nodeData.subtitle && (
           <span
-            className="text-muted-foreground/80 truncate text-[10px] leading-tight italic"
+            className="text-muted-foreground truncate text-[10px] leading-tight italic"
             title={nodeData.subtitle}
           >
             {nodeData.subtitle}
@@ -186,7 +186,7 @@ const PersonLayout: React.FC<{
         )}
         {nodeData.department_label && (
           <span
-            className="text-muted-foreground/75 truncate text-[10px] leading-tight"
+            className="text-muted-foreground truncate text-[10px] leading-tight"
             title={nodeData.department_label}
           >
             {nodeData.department_label}

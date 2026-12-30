@@ -25,11 +25,11 @@ export const ListViewRow: React.FC<ListViewRowProps> = ({
   const name = user?.full_name || event.userName || "Unknown User";
 
   return (
-    <tr className="border-border/50 hover:bg-table-hover border-b transition-colors">
+    <tr className="border-line-subtle hover:bg-table-hover border-b transition-colors">
       {/* DATE */}
       <td className={TABLE_BODY_CELL_CLASS}>
         <div className="flex items-start gap-3">
-          <div className="border-border/50 bg-muted/40 rounded-lg border p-2">
+          <div className="border-border bg-muted/40 rounded-lg border p-2">
             <Calendar className="text-muted-foreground h-4 w-4" />
           </div>
           <div>

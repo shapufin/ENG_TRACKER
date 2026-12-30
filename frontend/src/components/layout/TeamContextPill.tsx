@@ -21,11 +21,11 @@ export const TeamContextPill: React.FC = () => {
   return (
     <div
       aria-label="Team context"
-      className="flex min-w-0 items-center gap-2 rounded-lg border border-border/60 bg-muted px-3 py-1.5 text-[13px]"
+      className="border-border bg-muted flex min-w-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px]"
     >
-      <Network className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-      <span className="truncate font-semibold text-foreground">{team.name}</span>
-      {team.code && <span className="shrink-0 text-xs text-muted-foreground">{team.code}</span>}
+      <Network className="text-primary h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="text-foreground truncate font-semibold">{team.name}</span>
+      {team.code && <span className="text-muted-foreground shrink-0 text-xs">{team.code}</span>}
     </div>
   );
 };

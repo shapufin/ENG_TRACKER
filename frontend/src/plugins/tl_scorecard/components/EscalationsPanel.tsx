@@ -33,7 +33,7 @@ export const EscalationsPanel: React.FC<EscalationsPanelProps> = ({ candidates }
         className="py-6"
       />
     ) : (
-      <ul className="divide-border/50 mt-3 divide-y">
+      <ul className="divide-line-subtle mt-3 divide-y">
         {candidates.map((c, idx) => (
           <li
             key={`${c.kind}-${c.subject_id}-${idx}`}

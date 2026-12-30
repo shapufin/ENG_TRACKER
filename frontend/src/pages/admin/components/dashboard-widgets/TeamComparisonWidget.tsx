@@ -49,7 +49,7 @@ export const TeamComparisonWidget: React.FC<TrendWidgetProps> = ({
           </thead>
           <tbody className="font-mono tabular-nums">
             {rows.map((t) => (
-              <tr key={t.team_id} className="border-border/50 border-t">
+              <tr key={t.team_id} className="border-line-subtle border-t">
                 <th scope="row" className="px-2 py-2 text-left font-sans font-medium">
                   {t.name}
                 </th>

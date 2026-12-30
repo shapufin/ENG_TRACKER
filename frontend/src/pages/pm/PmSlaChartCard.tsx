@@ -61,7 +61,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
   return (
     <section
       aria-label="Team approvals — last 30 days"
-      className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+      className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
     >
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_240px]">
         <div className="p-4 sm:p-5">
@@ -147,7 +147,7 @@ export const PmSlaChartCard: React.FC<PmSlaChartCardProps> = ({ manager }) => {
                           ? "bg-tone-warning-text"
                           : point.pending_count > 0
                             ? "bg-muted-foreground/55 group-hover:bg-primary"
-                            : "bg-border/70"
+                            : "bg-border"
                       )}
                       style={{ height: `${heightPct}%` }}
                     />

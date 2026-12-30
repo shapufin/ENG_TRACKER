@@ -360,7 +360,7 @@ export const PayrollConfigurationForm: React.FC<PayrollConfigurationFormProps> =
     >
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {BOOLEAN_FIELDS.map(([key, label]) => (
-          <div key={key} className="border-border/50 bg-muted/20 rounded-lg border p-3">
+          <div key={key} className="border-border bg-muted/20 rounded-lg border p-3">
             <SwitchField
               id={`payroll-${key}`}
               label={label}

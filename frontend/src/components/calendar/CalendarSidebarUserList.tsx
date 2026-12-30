@@ -33,9 +33,7 @@ const UserRow: React.FC<{
     <div
       className={cn(
         "flex w-full items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 transition-all",
-        isVisible
-          ? "border-border/80 bg-card shadow-2xs"
-          : "border-border/40 bg-muted/20 opacity-60"
+        isVisible ? "border-border bg-card shadow-2xs" : "border-border bg-muted/20 opacity-60"
       )}
     >
       <button
@@ -92,7 +90,7 @@ export const CalendarSidebarUserList: React.FC<CalendarSidebarUserListProps> = (
   onShowAll,
 }) => {
   const heading = (
-    <div className="border-border/60 flex shrink-0 items-center justify-between gap-1.5 border-b px-2.5 py-1">
+    <div className="border-border flex shrink-0 items-center justify-between gap-1.5 border-b px-2.5 py-1">
       <span className="text-muted-foreground text-xs font-bold">Staff ({staffCount})</span>
       <button
         type="button"

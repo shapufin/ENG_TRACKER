@@ -100,7 +100,7 @@ export const CalendarDayCell: React.FC<CalendarDayCellProps> = ({
         "group bg-card text-foreground focus-visible:ring-ring/60 @container relative flex h-full flex-col gap-1 transition duration-200 focus-visible:ring-1 focus-visible:ring-inset",
         "min-h-0 p-1 sm:p-1.5",
         isPlainCell && "hover:bg-card-raised",
-        !isCurrentMonth && "bg-card text-muted-foreground/60",
+        !isCurrentMonth && "bg-card text-muted-foreground",
         isCurrentMonth && hasHoliday && "bg-info/10 dark:bg-info/15",
         isCurrentMonth && !hasHoliday && isWeekend && "bg-muted/30",
         conflict && "border-tone-warning-border bg-tone-warning-surface/25 z-10 border-2",
@@ -124,7 +124,7 @@ export const CalendarDayCell: React.FC<CalendarDayCellProps> = ({
                   ? "bg-info text-info-foreground"
                   : isCurrentMonth
                     ? "text-foreground"
-                    : "text-muted-foreground/50"
+                    : "text-muted-foreground"
             )}
           >
             {format(date, "d")}

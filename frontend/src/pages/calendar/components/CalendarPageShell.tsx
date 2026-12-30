@@ -110,11 +110,11 @@ export const CalendarPageShell: React.FC<CalendarPageShellProps> = ({
         }
       />
 
-      <div className="border-border/60 flex min-h-0 flex-1 overflow-hidden border-t">
+      <div className="border-border flex min-h-0 flex-1 overflow-hidden border-t">
         {!isMobile && (
           <div
             className={cn(
-              "border-border/60 flex min-h-0 flex-col overflow-hidden border-r transition-all duration-300 ease-out",
+              "border-border flex min-h-0 flex-col overflow-hidden border-r transition-all duration-300 ease-out",
               data.isSidebarCollapsed ? "w-12 shrink-0" : "w-60 shrink-0 2xl:w-64"
             )}
           >
@@ -174,7 +174,7 @@ export const CalendarPageShell: React.FC<CalendarPageShellProps> = ({
             role="dialog"
             aria-label="Calendar filters"
           >
-            <div className="border-border/60 flex items-center justify-between border-b p-3">
+            <div className="border-border flex items-center justify-between border-b p-3">
               <h2 className="text-sm font-semibold">Filters</h2>
               <button
                 type="button"

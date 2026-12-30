@@ -153,7 +153,7 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
 
       <div className="ml-auto flex flex-wrap items-center gap-1">
         <div
-          className="border-border/60 bg-muted/40 flex shrink-0 rounded-lg border p-0.5"
+          className="border-border bg-muted/40 flex shrink-0 rounded-lg border p-0.5"
           role="group"
           aria-label="Calendar view"
         >

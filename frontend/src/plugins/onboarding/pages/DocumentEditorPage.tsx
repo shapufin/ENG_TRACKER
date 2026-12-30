@@ -96,7 +96,7 @@ export const DocumentEditorPage: React.FC = () => {
       {status === "loading" && <LoadingCard />}
       <div
         id={EDITOR_CONTAINER_ID}
-        className="h-[calc(100vh-14rem)] min-h-[480px] w-full overflow-hidden rounded-lg border border-line-subtle"
+        className="border-border h-[calc(100vh-14rem)] min-h-[480px] w-full overflow-hidden rounded-lg border"
         style={{ display: status === "ready" ? "block" : "none" }}
       />
     </PageShell>

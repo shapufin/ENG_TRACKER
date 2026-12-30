@@ -42,7 +42,7 @@ const LevelDots: React.FC<{ level: number; skillName: string }> = ({ level, skil
       <span
         key={dot}
         aria-hidden="true"
-        className={`h-2 w-2 rounded-full ${dot <= level ? levelDot(level) : "bg-border/70"}`}
+        className={`h-2 w-2 rounded-full ${dot <= level ? levelDot(level) : "bg-border"}`}
       />
     ))}
   </span>

@@ -35,12 +35,12 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({ items, delay
   const collapsible = items.length > PHONE_VISIBLE;
   return (
     <GlassCard delay={delay} className="flex flex-col overflow-hidden">
-      <div className="border-border/60 border-b p-4">
+      <div className="border-border border-b p-4">
         <h3 className="text-sm font-semibold">Recent Activity</h3>
       </div>
       <div className="flex-1 overflow-auto p-4">
         <div className="relative space-y-4 pl-2">
-          <div className="bg-border/60 absolute top-2 bottom-2 left-[19px] w-px" />
+          <div className="bg-border absolute top-2 bottom-2 left-[19px] w-px" />
           {items.map((item, i) => {
             const { icon: Icon, color } = statusConfig[item.status];
             return (
@@ -68,7 +68,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({ items, delay
                     <span className="text-muted-foreground">{item.action}</span>{" "}
                     <span className="font-medium">{item.target}</span>
                   </p>
-                  <p className="text-muted-foreground/70 mt-0.5 text-xs">
+                  <p className="text-muted-foreground mt-0.5 text-xs">
                     {formatDateTime(item.timestamp) || item.timestamp}
                   </p>
                 </div>

@@ -139,7 +139,7 @@ export const HbprEvidenceTimeline: React.FC<HbprEvidenceTimelineProps> = ({
             onPageChange={onPageChange}
             noun="entries"
           />
-          <ol className="border-border/70 relative ml-2 space-y-3 border-l-2 pl-5">
+          <ol className="border-border relative ml-2 space-y-3 border-l-2 pl-5">
             {rows.map((row) => (
               <li key={row.id} className="relative">
                 <span
@@ -188,7 +188,7 @@ export const HbprEvidenceTimeline: React.FC<HbprEvidenceTimelineProps> = ({
                   )}
                   <AttendedEmployees employees={row.attended_employees} />
                   {row.action_items && (
-                    <div className="border-line-subtle bg-muted/40 mt-3 rounded-lg border p-3">
+                    <div className="border-border bg-muted/40 mt-3 rounded-lg border p-3">
                       <p className="text-muted-foreground text-xs font-medium">Action items</p>
                       <p className="mt-1 text-sm break-words whitespace-pre-line">
                         {row.action_items}

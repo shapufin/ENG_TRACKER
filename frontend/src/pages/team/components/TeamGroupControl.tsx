@@ -37,7 +37,7 @@ export function TeamGroupControl<V extends string>({
     <div
       role="group"
       aria-label="Row grouping"
-      className="border-line-subtle bg-secondary/60 inline-flex h-9 max-w-full items-center overflow-x-auto rounded-md border p-0.5 pointer-coarse:h-auto"
+      className="border-border bg-secondary/60 inline-flex h-9 max-w-full items-center overflow-x-auto rounded-md border p-0.5 pointer-coarse:h-auto"
     >
       <span className="text-muted-foreground hidden shrink-0 items-center gap-1 px-2 text-xs font-medium lg:inline-flex">
         <Layers className="h-3 w-3" aria-hidden="true" />

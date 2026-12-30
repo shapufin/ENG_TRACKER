@@ -261,7 +261,7 @@ export function PmLineManagerLeaveDrawer({
                         </p>
                       )}
                       {canShowPmLeaveNote(row, today) && row.reason && (
-                        <p className="border-border/60 bg-muted/30 text-foreground rounded-md border px-2.5 py-1.5 break-words">
+                        <p className="border-border bg-muted/30 text-foreground rounded-md border px-2.5 py-1.5 break-words">
                           {row.reason}
                         </p>
                       )}

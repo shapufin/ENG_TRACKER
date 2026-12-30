@@ -123,7 +123,7 @@ export const BulkSkillAddDialog: React.FC<BulkSkillAddDialogProps> = ({
           {rows.map((row, index) => (
             <div
               key={row.id}
-              className="border-border/70 grid gap-2 rounded-md border p-2 sm:grid-cols-[minmax(0,1fr)_44px] sm:border-0 sm:p-0"
+              className="border-border grid gap-2 rounded-md border p-2 sm:grid-cols-[minmax(0,1fr)_44px] sm:border-0 sm:p-0"
             >
               <div className="space-y-1">
                 <Label className="sr-only" htmlFor={`bulk-name-${row.id}`}>

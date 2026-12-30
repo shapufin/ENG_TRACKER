@@ -86,7 +86,7 @@ const CheckSection: React.FC<CheckSectionProps> = ({
           No records match "{searchQuery}".
         </p>
       ) : (
-        <ul className="divide-border/60 mt-3 max-h-72 divide-y overflow-y-auto pr-1 text-sm">
+        <ul className="divide-line-subtle mt-3 max-h-72 divide-y overflow-y-auto pr-1 text-sm">
           {filtered.map((row) => (
             <li key={row.id} className="flex items-center justify-between gap-3 py-2">
               {row.linkTo ? (

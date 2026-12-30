@@ -94,5 +94,5 @@ export const levelDot = (level: number): string => {
 
 export const levelHeat = (level: number): string => {
   const entry = PROFICIENCY_LEVELS.find((l) => l.level === level);
-  return entry ? entry.heat : "bg-muted/20 ring-1 ring-inset ring-border/50";
+  return entry ? entry.heat : "bg-muted/20 ring-1 ring-inset ring-border";
 };

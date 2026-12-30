@@ -94,7 +94,7 @@ export const TeamsTable: React.FC<TeamsTableProps> = ({
         columnVisibility={columnVisibility}
       />
 
-      <div className="divide-border/50 divide-y">
+      <div className="divide-line-subtle divide-y">
         {filteredTeams.map((team) => (
           <TeamsTableRow
             key={team.id}

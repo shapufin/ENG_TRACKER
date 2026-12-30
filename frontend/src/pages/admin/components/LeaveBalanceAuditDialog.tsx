@@ -131,7 +131,7 @@ export const LeaveBalanceAuditDialog: React.FC<LeaveBalanceAuditDialogProps> = (
                 </div>
               </div>
             </div>
-            <div className="border-line-subtle bg-surface-sunken text-muted-foreground rounded-xl border p-3.5 text-xs">
+            <div className="border-border bg-surface-sunken text-muted-foreground rounded-xl border p-3.5 text-xs">
               {balance.is_carry_over ? (
                 <>
                   <strong className="text-foreground">Carry-over balance.</strong>{" "}

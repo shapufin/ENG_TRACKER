@@ -154,7 +154,7 @@ const GlobalSettingsForm: React.FC<{ settings: GlobalSettings }> = ({ settings }
             </p>
           </div>
 
-          <div className="border-border/80 bg-surface-sunken/40 space-y-4 rounded-xl border p-4">
+          <div className="border-border bg-surface-sunken/40 space-y-4 rounded-xl border p-4">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <Label htmlFor="settings-carryover-enabled" className="text-sm font-semibold">
@@ -175,7 +175,7 @@ const GlobalSettingsForm: React.FC<{ settings: GlobalSettings }> = ({ settings }
             </div>
 
             {form.carry_over_enabled && (
-              <div className="border-border/60 grid grid-cols-1 gap-4 border-t pt-3 sm:grid-cols-2">
+              <div className="border-border grid grid-cols-1 gap-4 border-t pt-3 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="settings-carryover-month">Carry-over Expiry Month</Label>
                   <Select
@@ -311,7 +311,7 @@ const GlobalSettingsForm: React.FC<{ settings: GlobalSettings }> = ({ settings }
           </div>
         </div>
 
-        <div className="bg-muted/40 border-border/60 text-muted-foreground flex items-center justify-between rounded-lg border p-3 text-xs">
+        <div className="bg-muted/40 border-border text-muted-foreground flex items-center justify-between rounded-lg border p-3 text-xs">
           <span>Manage individual employee allocations:</span>
           <Button variant="ghost" size="sm" asChild className="h-7 text-xs">
             <Link to="/admin/leave-balances">
@@ -474,7 +474,7 @@ const SiteBrandingForm: React.FC<{ branding: SiteBranding }> = ({ branding }) =>
           <div className="text-muted-foreground text-xs font-semibold">
             Navigation Header Preview
           </div>
-          <div className="bg-surface-sunken/60 border-border/60 flex items-center justify-between rounded-lg border px-3 py-2">
+          <div className="bg-surface-sunken/60 border-border flex items-center justify-between rounded-lg border px-3 py-2">
             <div className="flex items-center gap-2.5">
               {activeLogo ? (
                 <img src={activeLogo} alt="" className="h-6 w-6 object-contain" />
@@ -499,7 +499,7 @@ const SiteBrandingForm: React.FC<{ branding: SiteBranding }> = ({ branding }) =>
         {/* Mockup 2: Login Card Preview */}
         <div className="border-border bg-card space-y-3 rounded-xl border p-4 shadow-sm">
           <div className="text-muted-foreground text-xs font-semibold">Login Screen Preview</div>
-          <div className="bg-background border-border/80 flex flex-col items-center rounded-lg border p-4 text-center">
+          <div className="bg-background border-border flex flex-col items-center rounded-lg border p-4 text-center">
             <div className="bg-surface-sunken border-border mb-2 flex h-10 w-10 items-center justify-center rounded-lg border">
               {activeLogo ? (
                 <img src={activeLogo} alt="" className="h-8 w-8 object-contain" />
@@ -639,7 +639,7 @@ export const GlobalSettingsPage: React.FC = () => {
                 </p>
               </div>
               <div className="text-foreground text-2xl font-bold">8.0 hrs / day</div>
-              <div className="text-muted-foreground border-border/60 border-t pt-2 text-xs">
+              <div className="text-muted-foreground border-border border-t pt-2 text-xs">
                 Standard full-time weekly total:{" "}
                 <strong className="text-foreground">40.0 hours</strong> (Monday through Friday).
               </div>
@@ -701,17 +701,17 @@ export const GlobalSettingsPage: React.FC = () => {
               </div>
 
               <div className="space-y-3 text-sm">
-                <div className="border-border/50 flex items-center justify-between border-b py-1.5">
+                <div className="border-line-subtle flex items-center justify-between border-b py-1.5">
                   <span className="text-muted-foreground text-xs">Authoritative Timezone:</span>
                   <span className="font-mono text-xs font-semibold">Europe/Tirane</span>
                 </div>
-                <div className="border-border/50 flex items-center justify-between border-b py-1.5">
+                <div className="border-line-subtle flex items-center justify-between border-b py-1.5">
                   <span className="text-muted-foreground text-xs">Monthly Approval Cut-off:</span>
                   <span className="text-foreground text-xs font-semibold">
                     00:00 on the 5th of M+1 (next working day if not one)
                   </span>
                 </div>
-                <div className="border-border/50 flex items-center justify-between border-b py-1.5">
+                <div className="border-line-subtle flex items-center justify-between border-b py-1.5">
                   <span className="text-muted-foreground text-xs">Authentication & Security:</span>
                   <span className="text-tone-success-text flex items-center gap-1 text-xs font-semibold">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Enforced Server-Side
@@ -758,7 +758,7 @@ export const GlobalSettingsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-surface-sunken/40 border-border/60 text-muted-foreground rounded-lg border p-3 text-xs">
+              <div className="bg-surface-sunken/40 border-border text-muted-foreground rounded-lg border p-3 text-xs">
                 All configuration changes are recorded in the system audit log.
               </div>
             </GlassCard>

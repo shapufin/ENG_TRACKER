@@ -79,7 +79,7 @@ export const ListView: React.FC<ListViewProps> = ({ events, users, onUserClick }
             className="w-full min-w-0 border-collapse md:min-w-[720px]" // ds-allow-hardcode: tablet+ keeps its 720px minimum
           >
             <thead className="bg-card/95 sticky top-0 z-20 backdrop-blur-xl">
-              <tr className="border-border/70 border-b">
+              <tr className="border-border border-b">
                 {HEADERS.map((header) => (
                   <th key={header} className={TABLE_HEAD_CELL_CLASS}>
                     {header}

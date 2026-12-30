@@ -221,7 +221,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
                       type="button"
                       onClick={() => toggleSkill(skill.id)}
                       aria-pressed={selected}
-                      className={`border-border/70 hover:bg-accent flex min-h-[44px] w-full items-center justify-between gap-3 border-b px-3 py-2 text-left text-sm last:border-b-0 ${hoverLiftClass} ${selected ? "bg-primary/10" : ""}`}
+                      className={`border-border hover:bg-accent flex min-h-[44px] w-full items-center justify-between gap-3 border-b px-3 py-2 text-left text-sm last:border-b-0 ${hoverLiftClass} ${selected ? "bg-primary/10" : ""}`}
                     >
                       <span className="min-w-0">
                         <span className="block truncate font-medium" title={skill.name}>

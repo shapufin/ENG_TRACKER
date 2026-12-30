@@ -6,7 +6,7 @@ export const surface = {
   /** Fill, radius and edge width; add `cardRaised` or `cardFlat` for the edge colour. */
   card: "bg-card rounded-xl border",
   cardRaised: "border-border shadow-card",
-  cardFlat: "border-line-subtle",
+  cardFlat: "border-border",
   /** Add `border-b` (header) or `border-t` (footer). */
-  band: "border-line-subtle bg-muted/50",
+  band: "border-border bg-muted/50",
 } as const;

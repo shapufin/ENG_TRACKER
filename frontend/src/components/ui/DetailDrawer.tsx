@@ -63,7 +63,7 @@ export const DetailDrawerSection: React.FC<DetailDrawerSectionProps> = ({
     <section
       aria-labelledby={id}
       className={cn(
-        "border-border/60 bg-surface-sunken/40 space-y-3 rounded-xl border p-4 transition-colors",
+        "border-border bg-surface-sunken/40 space-y-3 rounded-xl border p-4 transition-colors",
         className
       )}
     >
@@ -104,7 +104,7 @@ export const DetailDrawerRow: React.FC<DetailDrawerRowProps> = ({
   return (
     <div
       className={cn(
-        "border-border/40 grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b py-2 last:border-b-0",
+        "border-line-subtle grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b py-2 last:border-b-0",
         className
       )}
     >
@@ -133,7 +133,7 @@ export const DetailDrawerMetricCard: React.FC<DetailDrawerMetricCardProps> = ({
   return (
     <div
       className={cn(
-        "border-border/60 bg-background/60 flex flex-col gap-0.5 rounded-xl border p-2.5",
+        "border-border bg-background/60 flex flex-col gap-0.5 rounded-xl border p-2.5",
         className
       )}
     >

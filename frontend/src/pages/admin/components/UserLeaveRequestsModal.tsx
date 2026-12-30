@@ -428,7 +428,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                 )}
 
                 {latestVacationBalance != null && (
-                  <div className="border-line-subtle bg-surface-sunken flex items-center gap-2 rounded-lg border px-2.5 py-1">
+                  <div className="border-border bg-surface-sunken flex items-center gap-2 rounded-lg border px-2.5 py-1">
                     <span className="text-muted-foreground text-xs">Balance</span>
                     <span
                       className={cn(
@@ -451,7 +451,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                   </div>
                 )}
 
-                <div className="bg-surface-sunken border-line-subtle text-foreground inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs tabular-nums">
+                <div className="bg-surface-sunken border-border text-foreground inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs tabular-nums">
                   <span className="font-mono font-bold">{totalRequests}</span>
                   <span className="text-muted-foreground">
                     {totalRequests === 1 ? "req" : "reqs"} ·
@@ -475,7 +475,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                 }}
               />
             ) : requests.length === 0 ? (
-              <div className="border-line-subtle bg-surface-sunken/40 rounded-xl border border-dashed py-12 text-center">
+              <div className="border-border bg-surface-sunken/40 rounded-xl border border-dashed py-12 text-center">
                 <Calendar
                   className="text-muted-foreground mx-auto mb-2 h-8 w-8 opacity-50"
                   aria-hidden="true"
@@ -488,7 +488,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
             ) : (
               <>
                 {/* 12-Month Leave Rhythm Strip (current business year) */}
-                <div className="border-line-subtle bg-surface-sunken/40 rounded-xl border p-3">
+                <div className="border-border bg-surface-sunken/40 rounded-xl border p-3">
                   <div className="mb-2 flex items-center justify-between text-xs">
                     <span className="text-muted-foreground font-medium">
                       12-month leave rhythm ({rhythmYear})
@@ -673,7 +673,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                                         "cursor-pointer rounded-md border px-2 py-1 text-xs font-medium transition-colors",
                                         rejectionReason === preset
                                           ? "border-primary/40 bg-primary/10 text-primary"
-                                          : "border-line-subtle bg-muted/60 text-muted-foreground hover:bg-muted"
+                                          : "border-border bg-muted/60 text-muted-foreground hover:bg-muted"
                                       )}
                                     >
                                       {preset}

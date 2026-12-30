@@ -747,7 +747,7 @@ export const DataTable = function DataTable<TData extends RowData>({
         className={
           embedded
             ? "overflow-hidden"
-            : "border-border/70 bg-background/20 overflow-hidden rounded-xl border"
+            : "border-border bg-background/20 overflow-hidden rounded-xl border"
         }
       >
         {showCards && mobileCard ? (
@@ -863,7 +863,7 @@ export const DataTable = function DataTable<TData extends RowData>({
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-border/50 divide-y">
+                <tbody className="divide-line-subtle divide-y">
                   {rows.length ? (
                     renderedRows
                   ) : (
@@ -875,14 +875,14 @@ export const DataTable = function DataTable<TData extends RowData>({
                   )}
                 </tbody>
                 {rows.length > 0 && tableFooter && (
-                  <tfoot className="border-border/70 bg-muted/30 border-t">{tableFooter}</tfoot>
+                  <tfoot className="border-border bg-muted/30 border-t">{tableFooter}</tfoot>
                 )}
               </table>
             </div>
           </div>
         )}
 
-        <div className="border-border/70 bg-muted/30 flex items-center justify-between gap-2 border-t px-4 py-2">
+        <div className="border-border bg-muted/30 flex items-center justify-between gap-2 border-t px-4 py-2">
           <p className="text-muted-foreground text-xs">
             {totalRows} result
             {totalRows !== 1 ? "s" : ""}

@@ -113,7 +113,7 @@ export const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
               placeholder="Optional — describe what this skill covers"
             />
           </div>
-          <div className="border-border/70 bg-muted/30 flex min-h-11 items-center justify-between rounded-lg border px-3">
+          <div className="border-border bg-muted/30 flex min-h-11 items-center justify-between rounded-lg border px-3">
             <div>
               <p className="text-sm font-medium">Active</p>
               <p className="text-muted-foreground text-xs">

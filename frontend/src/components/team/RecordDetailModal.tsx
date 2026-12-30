@@ -311,7 +311,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
           {/* Content */}
           <DialogBody className="flex flex-col gap-3 space-y-0 px-0 py-0 pr-1 *:shrink-0">
             {/* Dedicated Description / Reason Spotlight Card */}
-            <div className="border-border/80 bg-muted/40 group hover:border-primary/30 hover:bg-accent/30 relative overflow-hidden rounded-xl border p-4 transition-colors duration-200">
+            <div className="border-border bg-muted/40 group hover:border-primary/30 hover:bg-accent/30 relative overflow-hidden rounded-xl border p-4 transition-colors duration-200">
               <div className="mb-2 flex items-center gap-2">
                 <div className="border-primary/20 bg-primary/10 flex h-7 w-7 items-center justify-center rounded-lg border">
                   <FileText className="text-primary h-4 w-4" />
@@ -393,7 +393,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
             </div>
 
             {siblings && siblings.items.length > 0 && (
-              <div className="border-border/80 bg-muted/40 rounded-xl border p-4">
+              <div className="border-border bg-muted/40 rounded-xl border p-4">
                 <p className="text-muted-foreground mb-2.5 text-xs font-semibold">
                   {siblings.title}
                 </p>
@@ -409,7 +409,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                           "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors",
                           item.active
                             ? "border-primary/40 bg-primary/10 text-foreground font-semibold"
-                            : "border-border/60 bg-card text-foreground hover:bg-accent/60 cursor-pointer"
+                            : "border-border bg-card text-foreground hover:bg-accent/60 cursor-pointer"
                         )}
                       >
                         <span className="truncate">{item.label}</span>
@@ -426,7 +426,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                           "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs",
                           item.active
                             ? "border-primary/40 bg-primary/10 text-foreground font-semibold"
-                            : "border-border/60 bg-card text-foreground"
+                            : "border-border bg-card text-foreground"
                         )}
                       >
                         <span className="truncate">{item.label}</span>

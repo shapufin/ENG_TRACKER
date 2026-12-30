@@ -196,7 +196,7 @@ export const HRTeamLeaderAssignmentPage: React.FC = () => {
             />
           </div>
           <GlassCard delay={0} className="space-y-4 p-5">
-            <div className="border-border/40 border-b pb-4">
+            <div className="border-border border-b pb-4">
               <TechFacetFilter
                 facets={techFacets}
                 noTechCount={noTechCount}

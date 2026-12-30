@@ -263,3 +263,29 @@ test("an excluded file is neither stale nor dropped from the baseline", (t) => {
   assert.equal(box.audit(`const a = "shadow-card";`, { excluded, update: true }), true);
   assert.deepEqual(box.saved(), { "shadow-sm": 1 });
 });
+
+// EDGE-ALPHA is strict outside admin: the pale edges vanish under an alpha step, so no baseline
+// entry may allow one.
+function edgeSandbox(t, name) {
+  const dir = mkdtempSync(join(tmpdir(), "class-rules-"));
+  t.after(() => rmSync(dir, { recursive: true }));
+  t.mock.method(console, "log", () => {});
+  const file = join(dir, name).replace(/\\/g, "/");
+  const baselinePath = join(dir, "baseline.json");
+  writeFileSync(file, jsx(`<div className="border-border/40 border" />`));
+  writeFileSync(
+    baselinePath,
+    JSON.stringify({ "EDGE-ALPHA": { [file]: { "border-border/40": 1 } } })
+  );
+  return (options = {}) => checkDrift(["EDGE-ALPHA"], [file], { baselinePath, ...options });
+}
+
+test("an alpha edge outside admin fails whatever the baseline says", (t) => {
+  const audit = edgeSandbox(t, "A.tsx");
+  assert.equal(audit(), false);
+  assert.equal(audit({ force: true }), false);
+});
+
+test("an admin alpha edge is still counted against the baseline", (t) => {
+  assert.equal(edgeSandbox(t, "AdminPage.tsx")(), true);
+});

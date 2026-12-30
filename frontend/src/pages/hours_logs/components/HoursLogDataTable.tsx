@@ -145,7 +145,7 @@ export const HoursLogDataTable = <
                     className="focus-visible:ring-focus text-foreground hover:bg-background/60 inline-flex min-h-9 items-center gap-2 rounded-md px-2 py-1 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
                   >
                     <span
-                      className="border-border/70 bg-background/80 text-muted-foreground inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border"
+                      className="border-border bg-background/80 text-muted-foreground inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border"
                       aria-hidden="true"
                     >
                       {isExpanded ? (

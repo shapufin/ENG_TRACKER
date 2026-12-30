@@ -62,7 +62,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
   };
 
   return (
-    <div className="border-border/60 border-b px-2 py-1.5">
+    <div className="border-border border-b px-2 py-1.5">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -104,7 +104,7 @@ export const CalendarSidebarFacets: React.FC<CalendarSidebarFacetsProps> = ({
                         "inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium transition",
                         active
                           ? "border-border bg-card text-foreground font-semibold shadow-2xs"
-                          : "border-border/40 text-muted-foreground/60 opacity-40 hover:opacity-75"
+                          : "border-border text-muted-foreground opacity-40 hover:opacity-75"
                       )}
                     >
                       <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", filter.dot)} />

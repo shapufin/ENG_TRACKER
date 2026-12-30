@@ -81,7 +81,7 @@ export const MeetingSharing: React.FC<{
       aria-labelledby={`${idPrefix}-title`}
       className={cn("border-line-subtle overflow-hidden rounded-lg border", className)}
     >
-      <div className="border-line-subtle bg-muted/40 border-b px-3.5 py-2">
+      <div className="border-border bg-muted/40 border-b px-3.5 py-2">
         <h3 id={`${idPrefix}-title`} className="text-foreground text-xs font-semibold">
           Who can read this {noun}
         </h3>

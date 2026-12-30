@@ -150,7 +150,7 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
         <div
           role="group"
           aria-label="Leave view mode"
-          className="border-line-subtle bg-muted grid w-full grid-cols-2 rounded-lg border p-1 sm:inline-flex sm:w-auto sm:items-center"
+          className="border-border bg-muted grid w-full grid-cols-2 rounded-lg border p-1 sm:inline-flex sm:w-auto sm:items-center"
         >
           {(
             [
@@ -179,7 +179,7 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
                 className={cn(
                   "flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors",
                   isActive
-                    ? "bg-card text-foreground ring-border/70 shadow-xs ring-1"
+                    ? "bg-card text-foreground ring-border shadow-xs ring-1"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -374,7 +374,7 @@ export const LeaveWorkspaceToolbar: React.FC<LeaveWorkspaceToolbarProps> = ({
                           "cursor-pointer rounded-md border px-2 py-1.5 text-left text-xs font-medium transition-colors",
                           isPresetActive
                             ? "border-primary/40 bg-primary/10 text-primary"
-                            : "border-line-subtle bg-muted/60 text-muted-foreground hover:bg-muted"
+                            : "border-border bg-muted/60 text-muted-foreground hover:bg-muted"
                         )}
                       >
                         {preset.label}

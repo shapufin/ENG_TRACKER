@@ -96,7 +96,7 @@ export function ResourceAccessMemberDialog({
 
           {/* Selected user */}
           {selected && (
-            <div className="border-border/60 bg-muted/20 flex items-center justify-between rounded-lg border px-3 py-2">
+            <div className="border-border bg-muted/20 flex items-center justify-between rounded-lg border px-3 py-2">
               <div className="min-w-0">
                 <p
                   className="truncate text-sm font-medium"

@@ -454,9 +454,9 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
 
           <section
             aria-label="Team Overtime and Standby summary"
-            className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+            className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
           >
-            <div className="border-border/70 flex flex-wrap items-center gap-2 border-b px-4 py-3">
+            <div className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-3">
               <SearchField
                 aria-label="Search overtime and standby"
                 className="w-64 max-w-full"

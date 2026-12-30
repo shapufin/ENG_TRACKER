@@ -182,7 +182,7 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({
         onToggleType={onToggleType}
       />
       {snapshotSummary && (
-        <div className="border-border/60 border-t p-2">
+        <div className="border-border border-t p-2">
           <CalendarSnapshotCard
             summary={snapshotSummary}
             formatDays={formatDays || ((v) => `${v}d`)}

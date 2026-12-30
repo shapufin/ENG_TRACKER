@@ -134,7 +134,7 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
       {/* ─── Skill list panel ─── */}
       <GlassCard className="min-w-0 p-0">
         {/* Header with title + actions */}
-        <div className="border-border/70 flex flex-wrap items-start justify-between gap-3 border-b p-4">
+        <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b p-4">
           <div className="min-w-0">
             <p className="text-muted-foreground text-xs">Skill catalog</p>
             <h2
@@ -181,7 +181,7 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
         </div>
 
         {/* Stats + selection bar */}
-        <div className="border-border/70 bg-muted/20 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="border-border bg-muted/20 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
           <div className="flex items-center gap-3 text-sm">
             <button
               type="button"
@@ -377,9 +377,7 @@ export const SkillsCatalogWorkspace: React.FC<SkillsCatalogWorkspaceProps> = ({
                 <div
                   key={skill.id}
                   className={`rounded-lg border p-3 transition-colors duration-150 ${
-                    selectedIds.has(skill.id)
-                      ? "border-primary/30 bg-primary/5"
-                      : "border-border/70"
+                    selectedIds.has(skill.id) ? "border-primary/30 bg-primary/5" : "border-border"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">

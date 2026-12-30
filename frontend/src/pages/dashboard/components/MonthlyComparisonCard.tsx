@@ -54,7 +54,7 @@ export const MonthlyComparisonCard: React.FC<MonthlyComparisonCardProps> = ({
         </p>
       </div>
       {onGranularityChange && (
-        <div className="border-border/60 flex shrink-0 items-center gap-1 rounded-full border p-1">
+        <div className="border-border flex shrink-0 items-center gap-1 rounded-full border p-1">
           <button
             type="button"
             onClick={() => onGranularityChange("month")}

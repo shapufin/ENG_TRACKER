@@ -45,7 +45,7 @@ export const ListViewAgenda: React.FC<ListViewAgendaProps> = ({
           <h3 className="text-muted-foreground mb-2 text-xs font-semibold">
             {format(parseISO(day), "EEE, MMM d")}
           </h3>
-          <ul className="divide-border/50 border-border/50 bg-card divide-y rounded-xl border">
+          <ul className="divide-line-subtle border-border bg-card divide-y rounded-xl border">
             {dayEvents.map((event) => {
               const user = userLookup[event.userId || 0];
               const name = user?.full_name || event.userName || "Unknown User";

@@ -7,6 +7,7 @@
 //   DIALOG-SCROLL  a hand-written scroll class inside a dialog or sheet, outside components/ui/
 //   RAW-LABEL      a size class on <Label>
 //
+// EDGE-ALPHA is strict outside admin: any hit fails.
 // audit-baseline.json counts what is known, per rule, file and matched token (the whole expression for
 // CARD-SHELL and RAW-LABEL). The audit fails above it (new drift) and below it (stale). `--update-baseline`
 // only lowers or removes entries; `--force-baseline` records whatever is there.
@@ -15,6 +16,8 @@ import ts from "typescript";
 
 export const BASELINE_PATH = new URL("./audit-baseline.json", import.meta.url);
 
+// No baseline entry allows these outside admin paths.
+const STRICT_RULES = new Set(["EDGE-ALPHA"]);
 const CLASS_CALLS = new Set(["cn", "clsx", "cva", "twMerge"]);
 const EDGE_ALPHA = /^(?:border(?:-[trblxyse])?|divide)-border\/(?:\d+|\[.+\])$/;
 const RAW_SHADOW = /^shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|\[.+\]))?$/;
@@ -258,7 +261,13 @@ export function checkDrift(
       `WARN ${rule}: non-admin ${total(counts[rule], false)} (baseline ${total(baseline[rule], false)}), ` +
         `admin ${total(counts[rule], true)} (baseline ${total(baseline[rule], true)})`
     );
-  const { over, stale } = compareBaseline(counts, baseline, rules, excluded);
+  const allowed = { ...baseline };
+  for (const rule of rules)
+    if (STRICT_RULES.has(rule))
+      allowed[rule] = Object.fromEntries(
+        Object.entries(baseline[rule] ?? {}).filter(([file]) => isAdmin(file))
+      );
+  const { over, stale } = compareBaseline(counts, allowed, rules, excluded);
   for (const { rule, file, key, count, allowed } of over) {
     console.log(`FAIL ${rule} ${file}: ${count} of \`${key}\`, baseline ${allowed}`);
     for (const v of found.filter((x) => x.rule === rule && x.file === file && x.key === key))

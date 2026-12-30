@@ -55,7 +55,7 @@ export const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({
               : `Select teams (${activeCount} active)`
           }
           className={cn(
-            "border-border/60 bg-background/60 hover:bg-muted/70 min-w-0 gap-1.5 rounded-xl px-2.5 text-xs font-semibold shadow-2xs backdrop-blur-sm sm:px-3",
+            "border-border bg-background/60 hover:bg-muted/70 min-w-0 gap-1.5 rounded-xl px-2.5 text-xs font-semibold shadow-2xs backdrop-blur-sm sm:px-3",
             className
           )}
         >
@@ -80,7 +80,7 @@ export const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({
         sideOffset={6}
         className="w-72 rounded-xl p-2"
       >
-        <div className="border-border/50 mb-1 flex items-center justify-between border-b px-2 py-1.5 pb-2">
+        <div className="border-line-subtle mb-1 flex items-center justify-between border-b px-2 py-1.5 pb-2">
           <span className="text-muted-foreground text-xs font-bold">Select Active Teams</span>
           {canMultiSelect && (
             <div className="flex items-center gap-2">
@@ -91,7 +91,7 @@ export const WorkspaceDropdown: React.FC<WorkspaceDropdownProps> = ({
               >
                 All
               </button>
-              <span aria-hidden="true" className="text-muted-foreground/40 text-xs">
+              <span aria-hidden="true" className="text-muted-foreground text-xs">
                 ·
               </span>
               <button

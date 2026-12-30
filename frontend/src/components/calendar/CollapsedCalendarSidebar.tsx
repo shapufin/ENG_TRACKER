@@ -24,12 +24,12 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
   snapshotSummary,
   onShowSnapshotModal,
 }) => (
-  <aside className="border-border/70 bg-card/60 text-foreground flex h-full min-h-0 flex-col items-center gap-3 rounded-xl border p-2">
+  <aside className="border-border bg-card/60 text-foreground flex h-full min-h-0 flex-col items-center gap-3 rounded-xl border p-2">
     <Button
       type="button"
       size="icon"
       variant="ghost"
-      className="border-border/60 bg-background/40 h-8 w-8 rounded-lg border"
+      className="border-border bg-background/40 h-8 w-8 rounded-lg border"
       onClick={onExpand}
       aria-label="Expand team sidebar"
     >
@@ -62,7 +62,7 @@ export const CollapsedCalendarSidebar: React.FC<CollapsedCalendarSidebarProps> =
             onClick={() => onToggleUser(user.id)}
             className={cn(
               "relative flex items-center justify-center rounded-full border p-0.5 transition",
-              isVisible ? "border-primary/80" : "border-border/70 hover:border-border/80"
+              isVisible ? "border-primary/80" : "border-border hover:border-border"
             )}
             title={name}
           >

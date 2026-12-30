@@ -67,7 +67,7 @@ const DetailBlock: React.FC<{ item: DetailItem; headingId: string }> = ({ item, 
     aria-labelledby={headingId}
     className="border-line-subtle overflow-hidden rounded-lg border"
   >
-    <div className="border-line-subtle bg-muted/40 flex flex-wrap items-center gap-2 border-b px-3.5 py-2">
+    <div className="border-border bg-muted/40 flex flex-wrap items-center gap-2 border-b px-3.5 py-2">
       <h3 id={headingId} className="text-foreground text-xs font-semibold">
         {item.label}
       </h3>

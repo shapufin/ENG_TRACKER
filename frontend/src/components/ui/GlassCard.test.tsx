@@ -71,15 +71,13 @@ describe("GlassCard surface", () => {
     expect(cls).not.toMatch(/transition-\[[^\]]*box-shadow/);
     expect(cls).not.toContain("transition-all");
     const { container: c2 } = render(<GlassCard>x</GlassCard>);
-    expect((c2.firstElementChild as HTMLElement).className).not.toContain(
-      "surface-lift"
-    );
+    expect((c2.firstElementChild as HTMLElement).className).not.toContain("surface-lift");
   });
 
   it("flat variant drops the shadow for a hairline", () => {
     const { container } = render(<GlassCard variant="flat">x</GlassCard>);
     const cls = (container.firstElementChild as HTMLElement).className;
-    expect(cls).toContain("border-line-subtle");
+    expect(cls).toContain("border-border");
     expect(cls).not.toContain("shadow-card");
   });
 });

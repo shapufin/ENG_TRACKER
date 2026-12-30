@@ -200,7 +200,7 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
         </TooltipProvider>
 
         {open && isMobileViewport && (
-          <div className="border-border/50 bg-muted/30 mt-1 rounded-lg border p-1">
+          <div className="border-border bg-muted/30 mt-1 rounded-lg border p-1">
             {renderSubItems()}
           </div>
         )}
@@ -211,14 +211,14 @@ export const SidebarNavGroup: React.FC<SidebarNavGroupProps> = ({
           createPortal(
             <div
               ref={flyoutRef}
-              className="border-border/70 bg-popover/95 fixed z-[100] min-w-56 rounded-lg border p-2 shadow-xl backdrop-blur-xl"
+              className="border-border bg-popover/95 fixed z-[100] min-w-56 rounded-lg border p-2 shadow-xl backdrop-blur-xl"
               style={{ top: flyoutPos.top, left: flyoutPos.left, width: FLYOUT_WIDTH }}
               onMouseEnter={openFlyout}
               onMouseLeave={scheduleClose}
               onFocus={openFlyout}
               onBlur={handleFlyoutBlur}
             >
-              <div className="border-border/50 text-muted-foreground mb-1 border-b px-2 pb-2 text-xs font-semibold">
+              <div className="border-line-subtle text-muted-foreground mb-1 border-b px-2 pb-2 text-xs font-semibold">
                 {label}
               </div>
               {renderSubItems()}

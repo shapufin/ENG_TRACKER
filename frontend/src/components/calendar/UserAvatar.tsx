@@ -54,7 +54,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   const content = (
     <div
       className={cn(
-        "ring-border/30 flex items-center justify-center rounded-full font-semibold uppercase shadow-sm ring-1",
+        "ring-border flex items-center justify-center rounded-full font-semibold uppercase shadow-sm ring-1",
         sizeMap[size],
         colorClass,
         onClick && "cursor-pointer transition hover:scale-[1.02]",

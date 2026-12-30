@@ -72,7 +72,7 @@ export const StandbyHoursCell = (ctx: Ctx) => {
               return (
                 <span
                   key={seg.id}
-                  className="border-border/60 bg-muted/50 text-muted-foreground inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-xs whitespace-nowrap"
+                  className="border-border bg-muted/50 text-muted-foreground inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-xs whitespace-nowrap"
                 >
                   {range} ({formatStandbyHours(seg.hours)}h)
                 </span>

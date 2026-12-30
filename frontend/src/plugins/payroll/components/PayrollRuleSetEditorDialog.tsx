@@ -634,7 +634,7 @@ export const PayrollRuleSetEditorDialog: React.FC<Props> = ({
             {brackets.map((bracket, index) => (
               <div
                 key={bracket.id ?? `new-bracket-${index}`}
-                className="border-border/60 grid grid-cols-1 gap-3 rounded-md border p-3 md:grid-cols-5"
+                className="border-border grid grid-cols-1 gap-3 rounded-md border p-3 md:grid-cols-5"
               >
                 <div>
                   <Label>From (Lek)</Label>
@@ -743,7 +743,7 @@ export const PayrollRuleSetEditorDialog: React.FC<Props> = ({
             {contributions.map((contribution, index) => (
               <div
                 key={contribution.id ?? `new-contribution-${index}`}
-                className="border-border/60 space-y-3 rounded-md border p-3"
+                className="border-border space-y-3 rounded-md border p-3"
               >
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <div>
@@ -891,7 +891,7 @@ export const PayrollRuleSetEditorDialog: React.FC<Props> = ({
             {overtimeCategories.map((category, index) => (
               <div
                 key={category.id ?? `new-category-${index}`}
-                className="border-border/60 space-y-3 rounded-md border p-3"
+                className="border-border space-y-3 rounded-md border p-3"
               >
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <div>

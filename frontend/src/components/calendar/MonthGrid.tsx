@@ -67,11 +67,11 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
         ))}
       </div>
 
-      <div className="divide-border/50 flex min-h-0 flex-1 flex-col divide-y">
+      <div className="divide-border flex min-h-0 flex-1 flex-col divide-y">
         {displayRows.map((week, weekIdx) => (
           <div
             key={weekIdx}
-            className="border-border/50 bg-border/50 grid flex-1 grid-cols-7 gap-px"
+            className="border-border bg-border grid flex-1 grid-cols-7 gap-px"
             role="row"
           >
             {week.map((date, dayIdx) => {

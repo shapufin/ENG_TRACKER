@@ -540,7 +540,7 @@ export const PayrollCalendarPage: React.FC = () => {
           {/* Holiday list table */}
           {selectedCalendar && (
             <GlassCard className="overflow-hidden p-0">
-              <div className="border-border/60 flex items-center justify-between border-b px-6 py-4">
+              <div className="border-border flex items-center justify-between border-b px-6 py-4">
                 <SectionHeading
                   title={`Holidays — ${MONTH_NAMES[selectedMonth - 1]} ${selectedCalendar.year}`}
                 />

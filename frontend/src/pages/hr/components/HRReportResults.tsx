@@ -100,7 +100,7 @@ export const HRReportResults: React.FC<HRReportResultsProps> = ({
       <div className="space-y-6">
         {/* Skeleton insights strip */}
         <GlassCard className="overflow-hidden p-0">
-          <div className="divide-border/60 grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+          <div className="divide-line-subtle grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="p-4">
                 <div className="bg-muted h-4 w-24 animate-pulse rounded" />

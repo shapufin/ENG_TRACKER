@@ -124,8 +124,8 @@ export const ProgressionCard: React.FC<ProgressionCardProps> = ({ tlId, year }) 
       ));
 
   return (
-    <section className="border-line-subtle bg-card text-card-foreground overflow-hidden rounded-xl border shadow-[var(--shadow-card)]">
-      <div className="border-line-subtle bg-muted/50 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5">
+    <section className="border-border bg-card text-card-foreground overflow-hidden rounded-xl border shadow-[var(--shadow-card)]">
+      <div className="border-border bg-muted/50 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <span

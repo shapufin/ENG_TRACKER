@@ -116,7 +116,7 @@ export const KpiStripWidget: React.FC<KpiStripWidgetProps> = ({
       aria-busy={statsLoading || loadingOverview}
       data-chart-section="kpi-strip"
     >
-      <dl className="divide-border/60 grid grid-cols-2 sm:grid-cols-3 sm:divide-x lg:grid-cols-6">
+      <dl className="divide-line-subtle grid grid-cols-2 sm:grid-cols-3 sm:divide-x lg:grid-cols-6">
         <Kpi
           label="Users"
           value={loadingOverview ? null : (totalUsers ?? "—")}

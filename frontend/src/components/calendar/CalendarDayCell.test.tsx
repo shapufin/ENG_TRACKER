@@ -127,7 +127,7 @@ describe("CalendarDayCell", () => {
 
   it("prev-month cell uses sunken dim styling", () => {
     render(<CalendarDayCell date={date} events={[]} isCurrentMonth={false} onSelect={vi.fn()} />);
-    expect(screen.getByRole("gridcell").className).toContain("text-muted-foreground/60");
+    expect(screen.getByRole("gridcell").className).toContain("text-muted-foreground");
   });
 
   it("compact density shows 3 event slots before overflowing", () => {

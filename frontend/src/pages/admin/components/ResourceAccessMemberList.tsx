@@ -146,7 +146,7 @@ export function ResourceAccessMemberList({
           </tbody>
         </table>
       </div>
-      <div className="divide-border/40 divide-y md:hidden">
+      <div className="divide-line-subtle divide-y md:hidden">
         {members.map((membership) => (
           <div key={membership.id} className="flex items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-3">
@@ -177,7 +177,7 @@ export function ResourceAccessMemberList({
         ))}
       </div>
       {memberTotalPages > 1 && (
-        <div className="border-border/60 text-muted-foreground flex items-center justify-between gap-3 border-t px-4 py-3 text-xs">
+        <div className="border-border text-muted-foreground flex items-center justify-between gap-3 border-t px-4 py-3 text-xs">
           <span>
             Page {memberPage} of {memberTotalPages}
           </span>

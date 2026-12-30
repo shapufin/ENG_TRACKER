@@ -55,7 +55,7 @@ export const CustomizeDashboardModal: React.FC<CustomizeDashboardModalProps> = (
               {group.widgets.map((widget) => (
                 <div
                   key={widget.id}
-                  className="border-border/60 hover:border-primary/40 flex items-center gap-4 rounded-lg border p-4 transition-colors"
+                  className="border-border hover:border-primary/40 flex items-center gap-4 rounded-lg border p-4 transition-colors"
                 >
                   <Checkbox
                     id={widget.id}

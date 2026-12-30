@@ -125,7 +125,7 @@ export const OvertimeSummaryCards: React.FC<OvertimeSummaryCardsProps> = ({
         : undefined,
   };
   return (
-    <div className="border-border/80 bg-card/60 rounded-xl border px-4 py-2.5">
+    <div className="border-border bg-card/60 rounded-xl border px-4 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"

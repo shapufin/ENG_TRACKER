@@ -21,7 +21,7 @@ export const CalendarSidebarFooter: React.FC<CalendarSidebarFooterProps> = ({
   if (hiddenCount === 0 && !expanded) return null;
 
   return (
-    <div className="border-border/60 border-t p-1.5">
+    <div className="border-border border-t p-1.5">
       {hiddenCount > 0 && !expanded && (
         <Button
           type="button"

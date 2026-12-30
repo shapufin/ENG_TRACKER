@@ -39,7 +39,7 @@ export const CalendarSidebarLayers: React.FC<CalendarSidebarLayersProps> = ({
   const activeCount = layers.filter((layer) => layer.active).length;
 
   return (
-    <div className="border-border/60 border-b px-2 py-2">
+    <div className="border-border border-b px-2 py-2">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -60,7 +60,7 @@ export const CalendarSidebarLayers: React.FC<CalendarSidebarLayersProps> = ({
       {open && (
         <div
           id="calendar-sidebar-layers"
-          className="bg-muted/40 border-border/60 mt-1 space-y-0.5 rounded-lg border p-1"
+          className="bg-muted/40 border-border mt-1 space-y-0.5 rounded-lg border p-1"
         >
           {layers.map((layer, index) => (
             <button

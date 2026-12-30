@@ -24,7 +24,7 @@ export const PIPListPanel: React.FC<PIPListPanelProps> = ({
     {records.length === 0 ? (
       <EmptyState icon={ShieldCheck} title="No PIPs open" className="py-6" />
     ) : (
-      <ul className="divide-border/50 mt-3 divide-y">
+      <ul className="divide-line-subtle mt-3 divide-y">
         {records.map((r) => (
           <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
             <div className="min-w-0">

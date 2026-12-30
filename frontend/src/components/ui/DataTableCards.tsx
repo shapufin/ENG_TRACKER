@@ -72,7 +72,7 @@ export const DataTableCards = <TData extends object>({
   return (
     <div>
       {enableRowSelection && onToggleAll && (
-        <label className="border-border/50 flex min-h-11 items-center gap-3 border-b px-4 text-sm">
+        <label className="border-line-subtle flex min-h-11 items-center gap-3 border-b px-4 text-sm">
           <Checkbox
             checked={allSelected}
             onCheckedChange={(value) => onToggleAll(Boolean(value))}
@@ -82,7 +82,7 @@ export const DataTableCards = <TData extends object>({
           Select all
         </label>
       )}
-      <ul className="divide-border/50 divide-y">
+      <ul className="divide-line-subtle divide-y">
         {rows.map((row) => {
           // All cells, not only visible ones: the card spec names its columns
           // explicitly, so a column hidden on desktop — by default (Team's

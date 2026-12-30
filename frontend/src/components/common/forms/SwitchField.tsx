@@ -32,7 +32,7 @@ export const SwitchField: React.FC<SwitchFieldProps> = ({
 }) => (
   <div
     className={cn(
-      "flex items-center justify-between gap-4 rounded-lg border border-border/70 p-3",
+      "border-border flex items-center justify-between gap-4 rounded-lg border p-3",
       className
     )}
   >
@@ -40,7 +40,7 @@ export const SwitchField: React.FC<SwitchFieldProps> = ({
       <Label htmlFor={id} className="text-sm font-medium">
         {label}
       </Label>
-      {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+      {description && <p className="text-muted-foreground mt-0.5 text-xs">{description}</p>}
     </div>
     <Switch
       id={id}

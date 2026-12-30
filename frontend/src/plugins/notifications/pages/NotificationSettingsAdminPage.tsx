@@ -210,7 +210,7 @@ export const NotificationSettingsAdminPage: React.FC = () => {
         if (group.length === 0) return null;
         return (
           <GlassCard key={audience.value} delay={0.05 * index} className="overflow-hidden p-0">
-            <div className="border-border/60 border-b px-4 py-3">
+            <div className="border-border border-b px-4 py-3">
               <h2 className="text-foreground text-sm font-semibold">{audience.title}</h2>
             </div>
             <DataTable

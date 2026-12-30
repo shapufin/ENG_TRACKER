@@ -308,7 +308,7 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
   }, [onSelectUser, showWindowDays]);
 
   return (
-    <div className="border-line-subtle bg-card overflow-hidden rounded-xl border shadow-xs">
+    <div className="border-border bg-card overflow-hidden rounded-xl border shadow-xs">
       {header}
       <div className="p-4">
         <DataTable
@@ -324,7 +324,7 @@ export const LeaveUserGroupedTable: React.FC<LeaveUserGroupedTableProps> = ({
         />
       </div>
       {userSummaries.length > 0 && (
-        <div className="border-line-subtle bg-muted/40 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs tabular-nums sm:px-5">
+        <div className="border-border bg-muted/40 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs tabular-nums sm:px-5">
           <span>
             Showing{" "}
             <strong className="text-foreground font-semibold">{userSummaries.length}</strong>{" "}
