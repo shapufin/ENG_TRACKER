@@ -69,9 +69,6 @@
       "className=\"border-border bg-card flex flex-col justify-between rounded-xl border p-3.5 lg:col-span-5\"": 1,
       "className=\"border-border bg-card hover:border-border-focus/60 flex flex-col justify-between rounded-xl border p-3.5 transition-colors\"": 1
     },
-    "src/pages/hours_logs/components/HoursLogKpiStrip.tsx": {
-      "className=\"border-border bg-card shadow-card overflow-hidden rounded-xl border\"": 1
-    },
     "src/pages/overtime/components/OvertimeSummaryCards.tsx": {
       "className=\"border-border bg-card/60 rounded-xl border px-4 py-2.5\"": 1
     },

@@ -1001,4 +1001,17 @@ describe("DataTable fits its container", () => {
     expect(tableWrapper?.className).not.toContain("border");
     expect(tableWrapper?.className).not.toContain("rounded-xl");
   });
+
+  it("sits flush in a card: banded toolbar, no gap above the head, 16px outer gutter", () => {
+    const { container } = render(
+      <DataTable embedded searchColumn="name" columns={wideColumns} data={wideRows} />
+    );
+    const root = container.firstElementChild!;
+    expect(root.className).not.toContain("space-y-4");
+    expect(root.firstElementChild).toHaveClass("border-b", "px-4", "py-3");
+    expect(container.querySelector("table")).toHaveClass(
+      "[&_tr>*:first-child]:pl-4",
+      "[&_tr>*:last-child]:pr-4"
+    );
+  });
 });

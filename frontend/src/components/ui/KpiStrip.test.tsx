@@ -144,4 +144,41 @@ describe("KpiStrip", () => {
     const staticIndicators = container.querySelectorAll('[data-sliding-indicator="false"]');
     expect(staticIndicators).toHaveLength(1);
   });
+
+  it("shows a 12px label over a 26px mono figure", () => {
+    render(<KpiStrip items={[{ id: "a", label: "Teams", value: "3" }]} />);
+    expect(screen.getByText("Teams")).toHaveClass("text-xs");
+    expect(screen.getByText("3")).toHaveClass("text-kpi", "font-mono", "tabular-nums");
+  });
+
+  it("renders a cell with its own content and can sit two across on a phone", () => {
+    render(
+      <KpiStrip
+        ariaLabel="Figures"
+        phoneColumns={2}
+        items={[{ id: "mix", content: <span>Route mix</span> }]}
+      />
+    );
+    const cell = screen.getByText("Route mix").parentElement!;
+    expect(cell).toHaveClass("px-5", "py-4");
+    expect(cell.parentElement).toHaveClass("grid-cols-2");
+  });
+
+  it("colours an idle tag only when asked", () => {
+    render(
+      <KpiStrip
+        items={[
+          {
+            id: "a",
+            label: "A",
+            value: "1",
+            tone: "success",
+            idleTag: "2 approved",
+            toneTag: true,
+          },
+        ]}
+      />
+    );
+    expect(screen.getByText("2 approved")).toHaveClass("text-tone-success-text");
+  });
 });

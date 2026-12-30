@@ -102,7 +102,7 @@ export const TeamRoster: React.FC<TeamRosterProps> = ({
           storageKey="tl-scorecard-team-roster"
           emptyMessage="No team members match these filters."
           renderToolbar={(columnsMenu) => (
-            <FilterToolbar className="gap-2 px-4 pt-3">
+            <FilterToolbar className="border-line-subtle gap-2 border-b px-4 py-3">
               <FilterToolbar.Search>
                 <SearchField
                   slashFocus

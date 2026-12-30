@@ -22,18 +22,34 @@ export interface KpiStripItem {
    * Defaults to `true`.
    */
   slidingIndicator?: boolean;
+  /** Colour the tag by `tone` even when the item is not active. */
+  toneTag?: boolean;
   onClick?: () => void;
 }
 
+/** A cell that draws itself (a mix bar with its own buttons), inside the shared frame. */
+export interface KpiStripCustomItem {
+  id: string;
+  content: React.ReactNode;
+}
+
 export interface KpiStripProps {
-  items: KpiStripItem[];
+  items: Array<KpiStripItem | KpiStripCustomItem>;
+  /** 1 by default; 2 keeps four figures compact on a phone. */
+  phoneColumns?: 1 | 2;
   ariaLabel?: string;
   layoutId?: string;
   className?: string;
 }
 
 /** Unified 4-up KPI strip with optional interactive filter segments and shared-element active indicator. */
-export const KpiStrip: React.FC<KpiStripProps> = ({ items, ariaLabel, layoutId, className }) => {
+export const KpiStrip: React.FC<KpiStripProps> = ({
+  items,
+  ariaLabel,
+  layoutId,
+  className,
+  phoneColumns = 1,
+}) => {
   const springTransition = useMotionTransition({
     type: "spring",
     stiffness: 520,
@@ -43,8 +59,20 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ items, ariaLabel, layoutId, 
   return (
     <GlassCard className={cn("overflow-hidden p-0", className)}>
       <section aria-label={ariaLabel}>
-        <div className="divide-line-subtle grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <div
+          className={cn(
+            "divide-line-subtle grid divide-y lg:grid-cols-4 lg:divide-x lg:divide-y-0",
+            phoneColumns === 2 ? "grid-cols-2 divide-x" : "grid-cols-1 sm:grid-cols-2 sm:divide-y-0"
+          )}
+        >
           {items.map((item) => {
+            if ("content" in item) {
+              return (
+                <div key={item.id} className="flex flex-col justify-between gap-1.5 px-5 py-4">
+                  {item.content}
+                </div>
+              );
+            }
             const tone = item.tone ?? "default";
             const valueToneClass = tone === "default" ? "text-foreground" : toneTextClass[tone];
             const barToneClass = tone === "default" ? "bg-primary" : toneFillClass[tone];
@@ -53,12 +81,12 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ items, ariaLabel, layoutId, 
             const content = (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground text-sm font-medium">{item.label}</span>
+                  <span className="text-muted-foreground text-xs font-medium">{item.label}</span>
                   {tag && (
                     <span
                       className={cn(
                         "text-xs font-medium",
-                        item.active
+                        item.active || item.toneTag
                           ? tone === "default"
                             ? "text-primary"
                             : toneTextClass[tone]
@@ -73,7 +101,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ items, ariaLabel, layoutId, 
                 <div className="mt-1.5 flex items-baseline gap-1.5">
                   <span
                     className={cn(
-                      "font-mono text-2xl font-bold tracking-tight tabular-nums",
+                      "text-kpi font-mono font-bold tracking-tight tabular-nums",
                       valueToneClass
                     )}
                   >

@@ -185,8 +185,9 @@ export const HoursLogDataTable = <
   const totalCols = columns.length + 1;
 
   return (
-    <GlassCard delay={0} className="p-4">
+    <GlassCard delay={0} className="overflow-hidden p-0">
       <DataTable
+        embedded
         columns={columns}
         data={data}
         enableRowSelection

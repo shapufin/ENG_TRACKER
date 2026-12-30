@@ -195,8 +195,8 @@ export const HRTeamLeaderAssignmentPage: React.FC = () => {
               glow="warning"
             />
           </div>
-          <GlassCard delay={0} className="space-y-4 p-5">
-            <div className="border-border border-b pb-4">
+          <GlassCard delay={0} className="overflow-hidden p-0">
+            <div className="border-border border-b p-4">
               <TechFacetFilter
                 facets={techFacets}
                 noTechCount={noTechCount}
@@ -240,6 +240,7 @@ export const HRTeamLeaderAssignmentPage: React.FC = () => {
               </div>
             </BulkActionBar>
             <DataTable
+              embedded
               columns={columns}
               data={profiles}
               searchColumn="user.username"

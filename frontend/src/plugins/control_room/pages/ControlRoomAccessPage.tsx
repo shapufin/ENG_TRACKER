@@ -314,8 +314,8 @@ const ControlRoomAccessPageContent: React.FC = () => {
           }}
         />
 
-        <GlassCard delay={0} className="p-4">
-          <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <GlassCard delay={0} className="overflow-hidden p-0">
+          <div className="border-line-subtle flex flex-col gap-1 border-b px-4 py-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-lg font-semibold">Access records</h2>
               <p className="text-muted-foreground text-sm">
@@ -329,11 +329,13 @@ const ControlRoomAccessPageContent: React.FC = () => {
             </span>
           </div>
           {state.isLoading ? (
-            <AccessTableSkeleton />
+            <div className="p-4">
+              <AccessTableSkeleton />
+            </div>
           ) : state.isError ? (
             <div
               role="alert"
-              className="border-destructive/30 bg-destructive/5 flex flex-col items-start gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="border-destructive/30 bg-destructive/5 m-4 flex flex-col items-start gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <p className="text-destructive text-sm">
                 {extractApiErrorMessage(state.accessError, "Unable to load access records.")}
@@ -344,7 +346,7 @@ const ControlRoomAccessPageContent: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="mb-3">
+              <div className="px-4 pt-3">
                 <FilterChipRow
                   label="Status"
                   selected={[statusFilter]}
@@ -361,6 +363,7 @@ const ControlRoomAccessPageContent: React.FC = () => {
                 />
               </div>
               <DataTable
+                embedded
                 columns={columns}
                 data={tableData}
                 searchColumn="search_text"

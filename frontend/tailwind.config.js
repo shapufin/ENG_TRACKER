@@ -156,6 +156,8 @@ export default {
         dense: ["0.8125rem", { lineHeight: "1.25rem" }],
         // The one page title size (PageShell, PM, HBPR and TL headers).
         "page-title": ["1.375rem", { lineHeight: "1.75rem" }],
+        // The one figure size of a KPI strip.
+        kpi: ["1.625rem", { lineHeight: "2rem" }],
       },
       boxShadow: {
         glass: "var(--glass-shadow)",
