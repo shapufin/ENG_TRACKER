@@ -34,7 +34,6 @@ from .serializers import (
     TechSerializer,
     TechLevelSerializer,
     TeamSerializer,
-    TeamHierarchySerializer,
     ApprovalPeriodSerializer,
     HbprAlbanianTlAssignmentSerializer,
 )
@@ -2488,15 +2487,6 @@ class TeamViewSet(SuperuserPermissionMixin, viewsets.ModelViewSet):
         ):
             return [IsAdminUser()]
         return [IsAuthenticated()]
-    
-    @action(detail=True, methods=['get'])
-    def hierarchy(self, request, pk=None):
-        """
-        Get the full team hierarchy including sub-teams.
-        """
-        team = self.get_object()
-        serializer = TeamHierarchySerializer(team)
-        return Response(serializer.data)
     
     @staticmethod
     def _visible_member_user_ids(user):

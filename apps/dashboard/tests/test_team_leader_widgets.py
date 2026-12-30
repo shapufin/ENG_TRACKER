@@ -275,3 +275,13 @@ class QueueFigureDefinitionTests(TestCase):
         LeaveRequest.objects.filter(pk=row.pk).update(created_at=self._at(2026, 6, 12, 9, 0))
         trend = {p["date"]: p["count"] for p in self._get("pending_trend")}
         self.assertEqual(trend["2026-06-12"], 1)
+
+    def test_approved_count_is_the_decisions_of_the_current_business_month(self):
+        # 22:30 UTC on 31 May is already 1 June in Europe/Tirane.
+        for day, decided in ((1, self._at(2026, 5, 31, 22, 30)), (2, self._at(2026, 6, 10, 9, 0)),
+                             (3, self._at(2026, 5, 31, 12, 0)), (4, None)):
+            row = self._leave(self.member, date(2026, 9, day), self._at(2026, 5, 20, 9, 0), status="approved")
+            LeaveRequest.objects.filter(pk=row.pk).update(approved_at=decided)
+        stats = self._get("team_stats")
+        self.assertEqual(stats["approved_count"], 2)
+        self.assertEqual(stats["total_count"], 4)

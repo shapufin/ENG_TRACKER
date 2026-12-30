@@ -19,6 +19,7 @@ from django.db.models import Case, Count, DecimalField, Exists, F, IntegerField,
 from django.db.models.functions import Coalesce
 
 from apps.leave_management.models import LeaveBalance, LeaveRequest
+from apps.leave_management.services.carry_over import spendable_balances_q
 
 from .names import display_name
 from .one_on_one import plan_payloads as plan_payloads_for
@@ -147,6 +148,16 @@ def _upcoming_leave(member_ids, today):
     return upcoming
 
 
+def _available_days(member_ids, year):
+    """Vacation each member can still spend, unexpired carried days included."""
+    available = defaultdict(lambda: ZERO)
+    for balance in LeaveBalance.objects.filter(
+        spendable_balances_q(year), user_id__in=member_ids, leave_type='vacation',
+    ):
+        available[balance.user_id] += balance.get_effective_available_days()
+    return available
+
+
 def team_member_summaries(leader, today: date, include_meetings: bool) -> list[dict]:
     """One summary per scoreable member of `leader`'s team, ordered by name.
 
@@ -182,6 +193,7 @@ def team_member_summaries(leader, today: date, include_meetings: bool) -> list[d
         .order_by('last_name', 'first_name', 'username')
     )
     upcoming = _upcoming_leave([member.id for member in members], today)
+    available = _available_days([member.id for member in members], today.year)
 
     plan_payloads = plan_payloads_for(leader, today=today) if include_meetings else {}
     rows = []
@@ -219,7 +231,7 @@ def team_member_summaries(leader, today: date, include_meetings: bool) -> list[d
                 'total_days': total,
                 'used_days': used,
                 'pending_days': pending,
-                'available_days': total - used - pending,
+                'available_days': available[member.id].quantize(ZERO),
                 'upcoming': upcoming.get(member.id, []),
             },
             'epr': {

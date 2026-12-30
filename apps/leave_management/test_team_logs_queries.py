@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 
 from apps.permissions.services.role_service import assign_role
 from apps.users.models import Team, TeamMembership
+from core.utils.timezone_local import business_tz
 
 from .models import LeaveBalance, LeaveRequest
 
@@ -31,6 +32,7 @@ def _weekdays(start, count):
 class TeamLogsQueryCountTests(TestCase):
     def setUp(self):
         cache.clear()
+        business_tz()  # one cached lookup for the whole app, not part of the per-row budget
         self.tl = User.objects.create_user(username=f'tlq-tl-{uuid4().hex[:6]}', password='pass')
         assign_role(self.tl, 'albanian_tl')
         self.team = Team.objects.create(name='TLQ Team', code=f'TLQ{uuid4().hex[:6]}', team_leader=self.tl)

@@ -797,28 +797,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
             return []
 
 
-class TeamHierarchySerializer(serializers.ModelSerializer):
-    """
-    Serializer for team hierarchy display.
-
-    Includes recursive sub-teams.
-    """
-    sub_teams = serializers.SerializerMethodField()
-    members = UserProfileSerializer(many=True, read_only=True)
-
-    class Meta:
-        model = Team
-        fields = [
-            'id', 'name', 'code', 'description',
-            'team_leader', 'members', 'sub_teams'
-        ]
-
-    def get_sub_teams(self, obj) -> list:
-        """Recursively serialize sub-teams."""
-        sub_teams = obj.sub_teams.all()
-        return TeamHierarchySerializer(sub_teams, many=True).data
-
-
 class HbprAlbanianTlAssignmentSerializer(serializers.ModelSerializer):
     """Admin-managed HBPR ↔ Line Manager assignment with cadence state.
 

@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 
 from apps.leave_management.models.core import (
     GlobalSettings,
@@ -24,6 +25,15 @@ from apps.leave_management.models.core import (
 from core.utils.timezone_local import business_today
 
 ZERO = Decimal('0')
+
+
+def spendable_balances_q(year: int) -> Q:
+    """The rows a person can spend in ``year``: its own allowance plus the carry stored on the year before.
+
+    The one definition of "balance left"; an expired carry row counts as 0
+    through ``LeaveBalance.get_effective_available_days``.
+    """
+    return Q(year=year, is_carry_over=False) | Q(year=year - 1, is_carry_over=True)
 
 
 def carry_over_expiry_for(closed_year: int, month: int, day: int) -> date:
@@ -243,9 +253,10 @@ def move_request_days(request_obj, old_status: str, new_status: str):
 
     Both parts (carry-over and current year) move together, so approve, reject,
     cancel and edit always move the amount that was reserved at creation.
+    Only vacation has a balance; no other type ever moves one.
     Rows are locked in pk order to avoid deadlocks between two requests.
     """
-    if (old_status, new_status) not in _TRANSITIONS:
+    if request_obj.request_type != 'vacation' or (old_status, new_status) not in _TRANSITIONS:
         return
     settings_obj = _settings()
     carry_days = Decimal(request_obj.carry_days or 0)

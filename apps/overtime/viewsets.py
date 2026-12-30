@@ -263,7 +263,7 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
     def perform_create(self, serializer):
         """Set the user automatically on creation. Staff may target active users."""
         from rest_framework.exceptions import ValidationError
-        from core.utils.time_overlap import find_overlapping_entry
+        from core.utils.time_overlap import ensure_untimed_day_cap, find_overlapping_entry
         from plugins.audit_log.signals import log_action
 
         target_user, impersonated = resolve_target_user(
@@ -284,6 +284,11 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
                         f'Time range overlaps an existing overtime entry on {overlap.date} '
                         f'({overlap.start_time}–{overlap.end_time}).'
                     )
+            elif date:
+                ensure_untimed_day_cap(
+                    OvertimeLog.objects.all(), 'Overtime', target_user.id, date,
+                    serializer.validated_data['hours'],
+                )
             instance = serializer.save(user=target_user)
         if impersonated:
             log_action(
@@ -321,7 +326,7 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
     def perform_update(self, serializer):
         """Reset status to pending if record was approved and is being modified."""
         from rest_framework.exceptions import ValidationError
-        from core.utils.time_overlap import find_overlapping_entry
+        from core.utils.time_overlap import ensure_untimed_day_cap, find_overlapping_entry
 
         obj = self.get_object()
         # Person lock first, as on create (audit 2026-11-17 M9), so a concurrent create or
@@ -344,6 +349,10 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
                     f'Time range overlaps an existing overtime entry on {overlap.date} '
                     f'({overlap.start_time}–{overlap.end_time}).'
                 )
+        elif date:  # every untimed edit: a rejected entry going back to pending counts again
+            ensure_untimed_day_cap(
+                OvertimeLog.objects.all(), 'Overtime', obj.user_id, date, obj.hours, exclude_pk=obj.pk,
+            )
         reassign = {'requested_processing_period': None} if date != obj.date else {}
         if obj.status in ('approved', 'rejected'):  # an edit of a decided entry resubmits it (F8)
             # A resubmission restarts the SLA clock; the old deadline is not the TL's fault.
@@ -527,7 +536,8 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
         queryset = self.get_queryset()
 
         summary = {
-            'total_hours': queryset.aggregate(total=Sum('hours'))['total'] or 0,
+            # Rejected hours are never worked time (item 87); they have their own figure.
+            'total_hours': queryset.exclude(status='rejected').aggregate(total=Sum('hours'))['total'] or 0,
             'total_entries': queryset.count(),
             'approved_hours': queryset.filter(status='approved').aggregate(total=Sum('hours'))['total'] or 0,
             'pending_hours': queryset.filter(status='pending').aggregate(total=Sum('hours'))['total'] or 0,
