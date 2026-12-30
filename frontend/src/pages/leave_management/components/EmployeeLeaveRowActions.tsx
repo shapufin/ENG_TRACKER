@@ -9,6 +9,7 @@ interface EmployeeLeaveRowActionsProps {
   request: LeaveRequest;
   canApprove: boolean;
   onEdit: (req: LeaveRequest) => void;
+  canEdit: (req: LeaveRequest) => boolean;
   onDelete: (id: number) => void;
   canDelete: (req: LeaveRequest) => boolean;
   onApprove: (id: number) => void;
@@ -25,6 +26,7 @@ export const EmployeeLeaveRowActions: React.FC<EmployeeLeaveRowActionsProps> = (
   request,
   canApprove,
   onEdit,
+  canEdit,
   onDelete,
   canDelete,
   onApprove,
@@ -34,13 +36,14 @@ export const EmployeeLeaveRowActions: React.FC<EmployeeLeaveRowActionsProps> = (
   const { id, status } = request;
   const showDecision = canApprove && status === "pending";
   const deletable = canDelete(request);
-  const actions: RowAction[] = [
-    {
+  const actions: RowAction[] = [];
+  if (canEdit(request)) {
+    actions.push({
       label: `Edit request ${id}`,
       icon: Pencil,
       onClick: () => onEdit(request),
-    },
-  ];
+    });
+  }
   if (deletable) {
     actions.push({
       label: `Delete request ${id}`,

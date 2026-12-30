@@ -12,6 +12,7 @@ import { deriveVacationBalanceFromBalances } from "@/lib/vacation-balance";
 
 import { buildMetricBars, computeCarryOverAndBalance, formatDays } from "@/lib/calendarPageMetrics";
 import { buildDayConflicts, conflictEntriesForMonth } from "@/lib/calendarCoverage";
+import { useClosedYearLeave } from "@/hooks/useClosedYearLeave";
 import { useCalendarQueries } from "@/hooks/useCalendarQueries";
 import { useCalendarEvents } from "@/hooks/useCalendarEvents";
 import { useUserVisibility } from "@/hooks/useUserVisibility";
@@ -228,6 +229,7 @@ export const useCalendarPageData = (
     return map;
   }, [teamBalances]);
 
+  const closedYearError = useClosedYearLeave();
   const createRequest = useMutation({
     mutationFn: leaveService.createRequest,
     onSuccess: () => {
@@ -300,6 +302,11 @@ export const useCalendarPageData = (
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDates) return;
+    const closed = closedYearError(requestType, selectedDates.start);
+    if (closed) {
+      toast.error(closed);
+      return;
+    }
     const halfDay = requestType === "vacation" && duration !== "full";
     createRequest.mutate({
       request_type: requestType,

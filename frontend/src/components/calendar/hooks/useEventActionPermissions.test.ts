@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useEventActionPermissions } from "./useEventActionPermissions";
 import type { CalendarEvent } from "../types";
@@ -17,7 +17,7 @@ const baseEvent: CalendarEvent = {
 
 const run = (
   event: Partial<CalendarEvent>,
-  currentUser: { id: number } | null,
+  currentUser: { id: number; is_staff?: boolean } | null,
   canViewTeamData: boolean
 ) =>
   renderHook(() =>
@@ -29,6 +29,24 @@ const run = (
   ).result.current;
 
 describe("useEventActionPermissions", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("offers no edit or delete on the viewer's approved leave that has started", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T09:00:00Z"));
+    const taken = { status: "approved", start: "2026-12-15", end: "2026-12-16" } as const;
+
+    for (const leader of [false, true]) {
+      const own = run(taken, { id: 1 }, leader);
+      expect(own.showEdit).toBe(false);
+      expect(own.showDelete).toBe(false);
+    }
+    expect(run(taken, { id: 2 }, true).showDelete).toBe(true);
+    expect(run(taken, { id: 1, is_staff: true }, false).showDelete).toBe(true);
+    expect(run({ ...taken, start: "2026-12-16" }, { id: 1 }, false).showDelete).toBe(true);
+    expect(run({ ...taken, type: "standby" }, { id: 1 }, false).showDelete).toBe(true);
+  });
+
   it("allows own edit/delete for pending vacation", () => {
     const result = run({ type: "vacation", status: "pending" }, { id: 1 }, false);
     expect(result.showEdit).toBe(true);

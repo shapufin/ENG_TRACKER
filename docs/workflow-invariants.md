@@ -101,7 +101,8 @@ everyone. HR-only accounts are view-only for leave, so they have no route.
 Taken leave (owner ruling 2026-12-29): the owner cannot edit, reject or delete their own approved
 leave once its start date is today or earlier (403; `failed_ids` in bulk delete). Their leader (bulk delete), staff and
 superusers still can, and pending, rejected or future leave can still be withdrawn. All four rules
-are pinned by `apps/leave_management/test_request_rules.py`.
+are pinned by `apps/leave_management/test_request_rules.py`. The UI mirrors the closed-year and taken-leave
+rules in one place, `frontend/src/lib/leaveRules.ts`; change both sides together.
 
 Future-year vacation balances (`LeaveBalance.Meta.ordering = ['user', '-year', 'leave_type']`):
 `GET /api/leave-management/balances/` returns newest years first and keeps all years so Admin

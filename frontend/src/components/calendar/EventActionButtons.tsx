@@ -10,7 +10,7 @@ interface EventActionButtonsProps {
   event: CalendarEvent;
   isEditing: boolean;
   isSubmitting: boolean;
-  currentUser: { id: number } | null;
+  currentUser: { id: number; is_staff?: boolean; is_superuser?: boolean } | null;
   canViewTeamData: boolean;
   onEditStart: () => void;
   onEditCancel: () => void;
