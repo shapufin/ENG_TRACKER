@@ -41,19 +41,20 @@ Fix a look in the token or the primitive, never per call site.
 
 ## Two surface levels
 
-A page has only two surfaces: the **page** and the **card** (`GlassCard`, flat: hairline + `--shadow-card`,
-no blur, hover lift only with `interactive`). A filter or chip panel is never a third grey card: it is the
+A page has only two surfaces: the **page** and the **card** (`GlassCard`, shell from `surface.ts`: raised by default
+(`shadow-card`), flat on request; no blur, hover lift only with `interactive`). A filter or chip panel is never a third grey card: it is the
 header strip of the card that holds the table (`border-b border-border`), or a borderless row on the page.
 A toolbar and the table it filters live in ONE card (example: `UsersPageTable` + `UsersPageFilters`).
 Scoped exception (`tl_scorecard`, D2): tinted card header strips (`SCORECARD_TINTED_HEADER_CLASS`) and recessed sub-panel wells (`SCORECARD_WELL_CLASS`) using `bg-muted/50` inside a `bg-card` container count as part of that card, not a third surface.
 
 ## Admin page chrome
 
-- `PageShell` (used app-wide, not only in admin): title `text-page-title font-bold` (22px; also the PM, HBPR and TL headers), subtitle muted `text-sm`,
+- `PageShell` (used app-wide, not only in admin): title `text-page-title font-bold` (22px; also the PM, HBPR and TL headers), subtitle muted `text-xs`,
   actions right-aligned and wrapping.
   One primary action per header; the others are `outline`/`ghost`. Header and form buttons use
   `size="sm"` or `size="control"` (36px), never the 40px default beside 36px fields.
-- Stat rows: `StatCard` (p-4, 12px label, `tabular-nums` value, 24px `shrink-0` icon, `min-w-0` text); grid is 2 columns on phones
+- Summary figures above a table: `KpiStrip` (one card; `phoneColumns` 1-3).
+- Stat tiles: `StatCard` (p-4, 12px label, `tabular-nums` value, 24px `shrink-0` icon, `min-w-0` text); grid is 2 columns on phones
   (an odd last card spans both), 5 on `xl`, no hole.
 - Empty/loading/error: `EmptyState`, `LoadingCard`, `ErrorCard`.
 - Text is never below 12px (`text-xs`); `text-micro`/`text-micro-lg` and any `text-[<12px]` are audit violations,
@@ -69,8 +70,11 @@ Input/Textarea/SelectTrigger/Button/DatePicker/DateRangePicker), RAW-CONTROL, TO
 `e2e/visual-guards.spec.ts` checks every `[data-filter-toolbar]` on six admin pages has equal-height controls.
 
 - `node --test scripts/control-audit.test.mjs && node scripts/control-audit.mjs --strict`
-- `node --test scripts/surface-audit.test.mjs && node scripts/surface-audit.mjs --strict`
+- `node --test scripts/surface-audit.test.mjs scripts/class-rules.test.mjs && node scripts/surface-audit.mjs --strict`
 - `node scripts/modal-audit.mjs`, `node scripts/table-header-audit.mjs`
+
+The drift rules (card shells, shadows, alpha edges, label sizes, dialog scrollers) are listed in
+`DESIGN.md` §Theme contract.
 
 ## Surface audit ALLOW list (`scripts/surface-audit-lib.mjs`)
 
@@ -78,8 +82,9 @@ Keep it short; each entry names a rule a token cannot express. Anything else is 
 
 - Identity colour systems (a person, skill category, org node is not a status): `calendarStyles.ts`, `UserAvatar`,
   `proficiencyLevels.ts`, `categoryAccents.ts`, organigrama `OrgNode`/`BuilderNode`/`CustomChartViewer`/
-  `OrgChartMobileList` (DARK-OVERRIDE; the org nodes also STRAY-FILL; `proficiencyLevels` and `CalendarDayCell`
-  also DARK-EXTRA).
+  `OrgChartMobileList`, `viewerHelpers`, `OrganigramaBuilderPage` (DARK-OVERRIDE; the org nodes, helpers and builder
+  also STRAY-FILL; `proficiencyLevels`, `BuilderNode` and `CalendarDayCell` also DARK-EXTRA; `BuilderNode`,
+  `CustomChartViewer` and the builder page also MICRO-TEXT).
 - A fixed white tile that is not a theme surface: `MfaEnrollment` and `PhoneApprovalWait` (STRAY-FILL; a QR code must be
   dark on white to scan in both themes).
 - Light and dark use different steps of one token (border vs line-subtle, 5% vs 10% foreground): `ConflictCard`,

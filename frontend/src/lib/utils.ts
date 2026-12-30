@@ -6,7 +6,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ["micro", "micro-lg", "dense", "page-title", "kpi"],
+      text: ["micro-lg", "dense", "page-title", "kpi"],
       shadow: ["card", "pop", "lift", "node", "node-hover"],
     },
   },

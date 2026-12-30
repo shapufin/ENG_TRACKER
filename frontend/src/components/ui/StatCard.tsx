@@ -32,7 +32,7 @@ export interface StatCardProps {
   delay?: number;
   glow?: "primary" | "success" | "warning" | "destructive" | "none";
   iconColorClass?: string;
-  /** Optional tinted well behind the icon (e.g. "bg-accent-orange/10").
+  /** Optional tinted well behind the icon (e.g. "bg-tone-warning-surface").
    * Omit to render the icon bare (default, backward compatible). */
   iconWellClass?: string;
   valueColorClass?: string;

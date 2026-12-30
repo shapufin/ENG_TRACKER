@@ -59,7 +59,7 @@ footer) usually appears on several pages. Fix it once, everywhere, in one pass:
 
 1. Failing test first where a behaviour is pinned (TDD). Update a test only when the mockup or an owner ruling proves the old pin wrong, and say so in the commit.
 2. `npx tsc --noEmit` (exit 0 unpiped), `npx eslint <changed files>`, `npx vitest run` (full, once at the end).
-3. `node scripts/surface-audit.mjs --strict --exclude=src/plugins/engagement` and `node scripts/control-audit.mjs --strict --exclude=src/plugins/engagement`.
+3. `node scripts/surface-audit.mjs --strict`, `node scripts/control-audit.mjs --strict` and `node scripts/modal-audit.mjs` (`DESIGN.md` §Theme contract).
 4. Click, do not only render: log in fresh, toggle the changed controls (expand, collapse, select, filter, bulk action), and screenshot both states.
 5. Re-run the diff. The changed deltas must be gone and no new ones may appear.
 

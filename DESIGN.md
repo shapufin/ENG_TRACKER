@@ -58,13 +58,14 @@ off-direction — including anything copied from the AdminGUI mockup, which is a
   (`--shadow-lift`, transform/opacity only — never `transition-all`, never a
   box-shadow transition).
 - **Typography**: Plus Jakarta Sans (UI — the mockup's Inter was rejected,
-  plan D2), JetBrains Mono (numerics/codes). Scale: `text-micro` (10px) /
-  `text-micro-lg` (11px) / `text-dense` (13px, `DataTable` body) / 12 / 14 /
-  16 / 20 / 24. Arbitrary `text-[10px]`/`text-[11px]` is gated by
-  `modal-audit.mjs` inside dialogs; outside dialogs it still exists in a few
-  places (see findings).
-- **Radius**: `--radius` 8px (`rounded-lg`; `md` 6px, `sm` 4px), `--radius-control` (8px, buttons/inputs/tabs/chips; matches the mockup, 2026-11-29), `--radius-surface`
-  (12px), `--radius-dialog` (12px, modals).
+  plan D2), JetBrains Mono (numerics/codes). Scale: `text-micro-lg` (11px, table
+  heads only) / 12 / `text-dense` (13px) / 14 / 16 / 20 / `text-page-title`
+  (22px, one page title) / 24 / `text-kpi` (26px, one KPI figure). Nothing else
+  is below 12px; `surface-audit.mjs` lists the few fixed-box exceptions.
+- **Radius**: `--radius` 8px (`rounded-lg`; `md` 6px, `sm` 4px),
+  `--control-radius` (8px, buttons/inputs/tabs/chips), `rounded-xl` and
+  `--radius-surface` (12px, cards and centred dialogs), `--radius-dialog` (12px,
+  top corners of the phone bottom sheet).
 - **Tone scale** (`components/ui/tone.ts`): `success|warning|danger|info|accent|neutral`,
   `toneSurfaceClass`/`toneTextClass`. Used for full tinted surfaces (badges,
   pills, callouts). **Not** the same rule as small inline text — see next.
@@ -75,11 +76,33 @@ off-direction — including anything copied from the AdminGUI mockup, which is a
   contrast on light backgrounds. A `dark:` variant is only a bug on a full
   tone-surface component (background+border+text bundled) — those must use
   `toneSurfaceClass` instead, which already encodes both modes.
-- **Dialogs**: `DialogContent size="sm|md|lg|xl|full|panel"` (448/512/672/896/full/480; `panel` + `side="right"` = record side panel),
-  one `DialogBody` scroll region, `DialogFooter` divider. Gate:
-  `node scripts/modal-audit.mjs` (structural) + `modal-visual-audit.mjs`
-  (hex/slate/gradient/`bg-card`). Both pass app-wide except one pre-existing,
-  unrelated hit (`UserBulkCommandDrawer.tsx:173`, arbitrary `text-[10px]`).
+- **Dialogs**: `DialogContent size="sm|md|lg|xl|full|panel|panel-md|panel-lg"`
+  (448/512/672/896/full/480/540/580px; `panel*` + `side="right"` = side panel,
+  `side="bottom"` = phone sheet), one `DialogBody` scroll region, `DialogFooter`
+  divider. A short list inside a field scrolls in `PickList`. Gate:
+  `node scripts/modal-audit.mjs` + `modal-visual-audit.mjs`.
+
+## Theme contract (drift rules)
+
+A page composes primitives; it does not restate their look. Surfaces come from
+`components/ui/surface.ts` (`Card`, `GlassCard`, `CardBands` use it), elevation
+from `shadow-card` / `shadow-pop` / `shadow-lift` (org chart person cards:
+`shadow-node`), summary figures from `KpiStrip`.
+
+`scripts/class-rules-lib.mjs` enforces this in CI. Outside admin paths any hit
+fails, whatever the baseline says:
+
+| Rule          | Fails on                                                                                      | Use instead                                    |
+| ------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| EDGE-ALPHA    | `border-border/NN`, `divide-border/NN`                                                        | `border-border`, `divide-line-subtle`          |
+| CARD-SHELL    | `rounded-xl` + `border` + `bg-card` written out, outside `components/ui/`                     | `surface.card` with `cardRaised` or `cardFlat` |
+| RAW-SHADOW    | `shadow`, `shadow-2xs` to `shadow-2xl`, arbitrary non-inset shadows, outside `components/ui/` | the elevation tokens above                     |
+| DIALOG-SCROLL | a hand-written scroll class inside a dialog or sheet, outside `components/ui/`                | `DialogBody`, `PickList`                       |
+| RAW-LABEL     | a size class on `<Label>`                                                                     | the label's own variant                        |
+
+Admin hits are counted in `scripts/audit-baseline.json`; the audit fails above
+the count and below it (`--update-baseline` lowers it). A page that needs a new
+look adds a variant to the primitive, with at least two real users.
 
 ## Admin visual lift (merged on `main` @ `8b9d377`, 2026-10-10)
 
@@ -138,13 +161,15 @@ of its own. This pass re-measured `/admin/users` in a real browser and pulled th
 details back to the mockup. **Every change is in a shared primitive**, so all ~20
 admin tables inherit it; nothing below was edited per call site.
 
+Historical record of that change; current classes are in `tableStyles.ts`.
+
 | What                 | Before                                                                                                                   | After                                                                                                                                                                                             | Primitive                                                                               |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Actions column       | 120px sticky panel: `position: sticky`, `bg-card`, inset shadow line — a permanent white block on every row's right edge | plain right-aligned column **sized by its icons** (~150px of 4 icons), transparent, `px-2`, no shadow — an idle row shows nothing there because `RowActions` stays hover/focus/selection revealed | `tableStyles.ts` (`TABLE_ACTIONS_*`), `DataTable.tsx`, `useUserColumns`, `teamsColumns` |
 | Row height           | 61px (`py-3`)                                                                                                            | **53px** (`py-2`)                                                                                                                                                                                 | `TABLE_BODY_CELL_CLASS`                                                                 |
 | Filter chips         | 32px, `rounded-full`, solid indigo fill, `text-sm`                                                                       | **28px, `rounded-lg`, `text-xs`**, soft `bg-muted` at rest and soft `bg-primary/10` tint when pressed                                                                                             | `Chip.tsx`, `FilterChipRow.tsx`                                                         |
 | Row action icons     | default ghost on hover                                                                                                   | muted at rest, per-tone colour + matching tinted hover well (`tone-*-surface`)                                                                                                                    | `RowActions.tsx`                                                                        |
-| Bulk selection bar   | `rounded-2xl` + `border-primary/30` + `bg-primary/5` card, 32px badge                                                    | flat strip: `rounded-lg`, `bg-muted/40`, 24px solid badge, _Clear selection_ / _Bulk edit_ / _Delete_                                                                                          | `BulkActionBar.tsx`, `UsersPageBulkBar.tsx`                                             |
+| Bulk selection bar   | `rounded-2xl` + `border-primary/30` + `bg-primary/5` card, 32px badge                                                    | flat strip: `rounded-lg`, `bg-muted/40`, 24px solid badge, _Clear selection_ / _Bulk edit_ / _Delete_                                                                                             | `BulkActionBar.tsx`, `UsersPageBulkBar.tsx`                                             |
 | Identity cell avatar | `h-8 w-8`                                                                                                                | `h-7 w-7`                                                                                                                                                                                         | `UserCell.tsx`                                                                          |
 
 **Verified (Playwright, 1440×900, `e2e_super`, real data):** chips 28px/10px
@@ -192,7 +217,7 @@ unverified Page Gate debt as the current verification baseline.
 | `/calendar`                                                   | All  | `CalendarPage` → `CalendarPageShell`                                                                                   | `CalendarHeader` (flat toolbar, `control-sm` only), `CalendarSidebar` (`CalendarSidebarLayers` + `CalendarSidebarFacets` + `CalendarSidebarUserList`), `MonthGrid`, `CalendarBottomCards` (tone tokens); calendar event hues stay exempt (§15) | **Redesigned 2026-11-02** — first full-bleed route: `MainContentTransition fill`, no shell padding, app sidebar auto-collapses on desktop and restores on leave. Month grid fits the viewport (no `min-h-*` on the day cell, no internal scroll at 839×721). Team Layers drive workspace selection through the existing `toggleWorkspace()`. Bottom metrics strip revived with the pre-existing prop API. Rules and traps: `docs/workflow-invariants.md` item 53. |
 | `/team/approvals`                                             | TL   | `TLApprovalDashboard`                                                                                                  | `TLApprovalStats`, `ConfirmDialog`, `MonthPicker`, tabbed `DataTable`                                                                                                                                                                          | **Verified this session** — has a real permission-denied `GlassCard` state, no native `confirm()`, sensible stats→filters→tabs→table hierarchy                                                                                                                                                                                                                                                                                                                    |
 | `/team`                                                       | TL   | `TeamOverviewPage`                                                                                                     | `StatCard` grid, `TeamOverviewCard`                                                                                                                                                                                                            | **Verified this session** — 4 hero numbers fixed for `font-mono`                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `/hr/reports`                                                 | TL   | `HRReportsPage`                                                                                                        | `HRInsightsCard` (4-cell interactive strip), `ReportExportMenu` (`DropdownMenu`), `HRTeamLeaderBarList` + `HRTrendChart` (12-col split), `HRPersonnelTable` (`DataTable embedded`)                                                            | **Redesigned 2026-11-28** — consolidated `Export` dropdown + `Generate` in `PageShell` actions, 5-col filter bar, unified 4-cell KPI strip, deduplicated leader/trend split, zero-pill mono team codes, real server `pending_hours`/`pending_days` deltas, and `By Team` grouping + drawer stepper                                                                                                                                                                |
+| `/hr/reports`                                                 | TL   | `HRReportsPage`                                                                                                        | `HRInsightsCard` (4-cell interactive strip), `ReportExportMenu` (`DropdownMenu`), `HRTeamLeaderBarList` + `HRTrendChart` (12-col split), `HRPersonnelTable` (`DataTable embedded`)                                                             | **Redesigned 2026-11-28** — consolidated `Export` dropdown + `Generate` in `PageShell` actions, 5-col filter bar, unified 4-cell KPI strip, deduplicated leader/trend split, zero-pill mono team codes, real server `pending_hours`/`pending_days` deltas, and `By Team` grouping + drawer stepper                                                                                                                                                                |
 | `/settings`                                                   | All  | `SettingsPage`                                                                                                         | 2-col grid, `NotificationPreferencesSection`, `MyClientsSection`, `ClientAssignmentSection`                                                                                                                                                    | **Verified this session** — already matches mockup                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `/admin`                                                      | A    | `AdminDashboardPage`                                                                                                   | `StatCard`                                                                                                                                                                                                                                     | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `/admin/users`                                                | A    | `UsersPage` → `UsersPageContent`                                                                                       | `DataTable`, `TechFacetFilter` (new), `UserFilterTabs`, `UserBulkCommandDrawer`                                                                                                                                                                | **Built this session** — tech-facet filtering, server-side pagination fix                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -287,12 +312,12 @@ Single source of truth: `frontend/src/components/ui/tableStyles.ts`. No `<thead>
 may declare header typography or a header fill inline; that is how 4 tracking
 values, 3 font sizes and 5 band variants accumulated across 21 files.
 
-| Constant                                         | Use                                              |
-| ------------------------------------------------ | ------------------------------------------------ |
-| `TABLE_HEAD_ROW_CLASS`                           | header row: light tint and bottom border         |
-| `TABLE_HEAD_CELL_CLASS`                          | header cell: 11px bold muted, `px-3 py-2`     |
+| Constant                                         | Use                                            |
+| ------------------------------------------------ | ---------------------------------------------- |
+| `TABLE_HEAD_ROW_CLASS`                           | header row: light tint and bottom border       |
+| `TABLE_HEAD_CELL_CLASS`                          | header cell: 11px bold muted, `px-3 py-2`      |
 | `TABLE_HEAD_CELL_CHECKBOX_CLASS`                 | the selection cell: `w-10 px-3 py-2 text-left` |
-| `TABLE_BODY_CELL_CLASS`, `TABLE_ROW_HOVER_CLASS` | body cell / row hover                            |
+| `TABLE_BODY_CELL_CLASS`, `TABLE_ROW_HOVER_CLASS` | body cell / row hover                          |
 
 Two traps, both test-pinned:
 
@@ -386,7 +411,7 @@ Quick reference for adjusting density or swapping shared primitives without hunt
 | Primitive                          | Source file                                                                                                  | Current density / contract                                                                                                          | Companion doc / gate                                            |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `Button`                           | `frontend/src/components/ui/button.tsx`                                                                      | `default: h-9 px-3.5`, `sm: h-8 px-3 text-xs`, `xs: h-7 px-2.5 text-xs`, `icon: h-8 w-8`, `lg: h-10 px-6` + `control-*` token sizes | `button.test.tsx`, `control-audit.mjs`                          |
-| `Card`                             | `frontend/src/components/ui/card.tsx`                                                                        | `rounded-xl border shadow-card`, `p-4 sm:p-5`, `CardTitle: text-lg`, `CardDescription: text-xs`                                     | —                                                               |
+| `Card`                             | `frontend/src/components/ui/card.tsx`                                                                        | `surface.card` shell; padding on header/content/footer; `CardTitle: text-sm font-bold`, `CardDescription: text-xs`                  | —                                                               |
 | `Input` / `Select` / `SearchField` | `frontend/src/components/ui/controlSurface.ts`                                                               | `--control-h` (`36px` / `h-9`), `--control-radius` (`0.5rem`), `border-control-edge`                                                | `docs/ui-control-kit.md`, `tokens.test.ts`, `control-audit.mjs` |
 | `SegmentedSwitch`                  | `frontend/src/components/ui/SegmentedSwitch.tsx`                                                             | `tone: "primary" \| "ink"`, `size: "xs" \| "sm"`, `role="group"`, `aria-pressed`                                                    | `SegmentedSwitch.test.tsx`                                      |
 | `Tabs`                             | `frontend/src/components/ui/tabs.tsx`                                                                        | `variant: "pill" \| "underline"` (with `layoutId` indicator)                                                                        | `tabs.test.tsx`                                                 |
