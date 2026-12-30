@@ -26,7 +26,7 @@ Fix a look in the token or the primitive, never per call site.
   `DataTable` takes `toolbarActions` (filters, chips) so search, filters and Columns share ONE toolbar row.
 - `FormField`: label, `helper` (12px muted), `error` (`aria-invalid` + `aria-describedby`), required marker
   (CSS, not in the label text). Use it instead of Label + Input + hand-written error `<p>`.
-- Tokens (`index.css`, light and dark): `--control-h-xs/-h-sm/-h/-h-lg` (1.75 / 2 / 2.25 / 2.5rem; under `pointer: coarse`
+- Tokens (`theme/tokens.css`, light and dark): `--control-h-xs/-h-sm/-h/-h-lg` (1.75 / 2 / 2.25 / 2.5rem; under `pointer: coarse`
   `-h` is 2.75rem, `-h-sm` 2.5rem and `-h-xs` 2.5rem, so chips and `control-sm` buttons grow on touch), `--control-radius`,
   `--control-edge`, `--control-edge-hover`, `--field-bg`. Contrast values are pinned in `theme/tokens.test.ts`.
 - Decision D1 (soft edge): the field edge is about 2:1 on a card (dark and light); the focus ring (>= 3:1) and the

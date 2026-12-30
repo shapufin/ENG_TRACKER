@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import { surface } from "@/components/ui/surface";
 
 interface CardHeaderBandProps {
   title: React.ReactNode;
@@ -23,7 +24,8 @@ export const CardHeaderBand: React.FC<CardHeaderBandProps> = ({
 }) => (
   <div
     className={cn(
-      "border-line-subtle bg-muted/50 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5",
+      surface.band,
+      "flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5",
       className
     )}
   >
@@ -47,7 +49,8 @@ export const CardFooterBand: React.FC<{ children: React.ReactNode; className?: s
 }) => (
   <div
     className={cn(
-      "border-line-subtle bg-muted/50 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5",
+      surface.band,
+      "text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5",
       className
     )}
   >

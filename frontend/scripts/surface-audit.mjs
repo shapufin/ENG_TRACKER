@@ -8,6 +8,7 @@
 // `--warn-raw-palette` also reports RAW-PALETTE (bg/text/border-<colour>-N); that rule never fails the run.
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { checkDrift } from "./class-rules-lib.mjs";
 import { findViolations, isExcluded } from "./surface-audit-lib.mjs";
 
 const strict = process.argv.includes("--strict");
@@ -20,6 +21,14 @@ const files = execSync("git ls-files -co --exclude-standard -- src", { encoding:
   .filter((f) => /\.(tsx|ts|jsx)$/.test(f))
   .filter((f) => !/\.(test|spec)\./.test(f))
   .filter((f) => !isExcluded(f, excludes));
+
+// Drift rules (class-rules-lib.mjs): warn for what audit-baseline.json lists, fail on any difference, with
+// or without --strict. `--update-baseline` lowers the baseline, `--force-baseline` rewrites it.
+const drift = checkDrift(["EDGE-ALPHA", "CARD-SHELL", "RAW-SHADOW"], files, {
+  update: process.argv.includes("--update-baseline"),
+  force: process.argv.includes("--force-baseline"),
+  excluded: (f) => isExcluded(f, excludes),
+});
 
 const byRule = {};
 let bad = 0;
@@ -42,4 +51,4 @@ console.log(
     ? `SURFACE-AUDIT ${strict ? "FAIL" : "WARN"}: ${bad} violation(s) across ${files.length} files`
     : `SURFACE-AUDIT PASS: 0 violations across ${files.length} files`
 );
-process.exit(bad && strict ? 1 : 0);
+process.exit(!drift || (bad && strict) ? 1 : 0);
