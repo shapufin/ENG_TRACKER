@@ -137,6 +137,18 @@ export const pmScorecardService = {
     return { rows, totalCount, truncated: rows.length < totalCount };
   },
 
+  /** The newest record of a kind that carries shared text. */
+  async getLatestNote(
+    lineManagerId: number,
+    type: "meeting" | "pip"
+  ): Promise<PmGovernanceRecord | null> {
+    const { data } = await api.get<{ record: PmGovernanceRecord | null }>(
+      `${BASE}/records/latest-note/`,
+      { params: { line_manager_id: lineManagerId, type } }
+    );
+    return data.record;
+  },
+
   async getMeetingTotals(lineManagerId?: number): Promise<PmMeetingTotals> {
     const { data } = await api.get<PmMeetingTotals>(`${BASE}/meeting-totals/`, {
       params: lineManagerId ? { line_manager_id: lineManagerId } : {},

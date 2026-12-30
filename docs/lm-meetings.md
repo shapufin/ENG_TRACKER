@@ -91,8 +91,9 @@ Final unless the owner changes them. A change needs a new dated line here and th
 Meetings are on the PM Meetings page only (`/pm/meetings`, `?manager=<id>` opens it on one Line Manager). The PM
 Scorecard's **Records & shared notes** tab keeps idle flags, absences, reviews, PIPs and promotions, its workbook and CSV
 the same, and the overview's record counts leave meetings out. The tab asks `pm/records/` with `meetings=false`; without
-it the endpoint still serves every kind, which the Meetings page and the latest shared note use. Meeting alerts to the PM
-open `/pm/meetings`; share alerts stored before that page existed were moved to it (`notifications.0013`).
+it the endpoint still serves every kind, which the Meetings page uses. The latest shared note asks
+`pm/records/latest-note/`, which serves one record through the same rules. Meeting alerts to the PM open `/pm/meetings`;
+share alerts stored before that page existed were moved to it (`notifications.0013`).
 
 "Export Excel" on PM Meetings gives the filtered list (`pm/records/export/?type=meeting`, same scope and row ceiling),
 with the notes written for the PM and the shared summaries. A pending leave request of a paired Line Manager that is
@@ -326,7 +327,7 @@ a reader that private notes exist.
 | `action-items/` | Items | Only `leader`: list, create, PATCH, `close/`, `reopen/`, DELETE, `unfinished/` |
 | `live-meetings/overview/` | Figures of the Meetings tab, deadlines on the Squad Meeting tab | The author's own meetings only; never private notes |
 | `meeting-word/{id}/` | The Word file of shared minutes | Readers and version as the PDF, export throttle, no-store. `?private=1`: the organizer only |
-| `pm/records/`, `pm/records/export/?type=meeting`, `pm/meeting-totals/` | PM Meetings page; `meetings=false` leaves meetings out (PM Records tab) | `facts` and totals come from the shared copy only, and only where this PM may read the minutes. `subtype` filters by meeting type. Carried items count once, in the latest minutes of each person or squad |
+| `pm/records/`, `pm/records/latest-note/`, `pm/records/export/?type=meeting`, `pm/meeting-totals/` | PM Meetings page; `meetings=false` leaves meetings out (PM Records tab) | `facts` and totals come from the shared copy only, and only where this PM may read the minutes. `subtype` filters by meeting type. Carried items count once, in the latest minutes of each person or squad |
 | `meeting-templates/` | Wording | `IsAdminUser`: GET, POST. Not HR. Never the plugin action `configure`: it is public |
 
 What a type is: `meeting_types.py`. Rules live in `meeting_live.py`, `meeting_actions.py` and `meeting_template.py`; the viewsets only parse and answer.

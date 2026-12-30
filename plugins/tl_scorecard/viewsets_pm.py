@@ -991,6 +991,35 @@ class PmScorecardViewSet(PluginEnabledMixin, viewsets.ViewSet):
         })
 
     @extend_schema(
+        parameters=[
+            OpenApiParameter('line_manager_id', OpenApiTypes.INT, required=False),
+            OpenApiParameter('type', OpenApiTypes.STR, required=False),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    @action(detail=False, methods=['get'], url_path='records/latest-note')
+    def latest_note(self, request):
+        """The newest record of the list that carries shared text, or ``null``."""
+        scope, lm_users, lm_id, _search, key_queries = self._record_query(request)
+        record = None
+        if key_queries:
+            keys = key_queries[0].union(*key_queries[1:], all=True) if len(key_queries) > 1 else key_queries[0]
+            keys = keys.order_by('-_pm_date', '-_pm_sort')
+            start = 0
+            # Serialized exactly as the list is, so no sharing rule is restated here.
+            while record is None and (page_keys := list(keys[start:start + MAX_PAGE_SIZE])):
+                selected: dict[str, list[int]] = {}
+                for key in page_keys:
+                    selected.setdefault(key['_pm_kind'], []).append(key['_pm_id'])
+                rows = _serialize_records_for_scope(scope, lm_users, lm_filter=lm_id, record_ids=selected)
+                record = next((row for row in rows
+                               if (row['shared_summary'] or '').strip() or (row['pm_note'] or '').strip()), None)
+                start += MAX_PAGE_SIZE
+        if record:
+            _attach_meeting_facts([record])
+        return Response({'record': record})
+
+    @extend_schema(
         parameters=[OpenApiParameter('line_manager_id', OpenApiTypes.INT, required=False)],
         responses={200: OpenApiTypes.OBJECT},
     )
