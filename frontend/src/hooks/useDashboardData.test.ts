@@ -600,5 +600,28 @@ describe("useDashboardData", () => {
     await waitFor(() => expect(result.current.upcomingLeaves[0]?.id).toBe(9));
     vi.useRealTimers();
   });
-});
 
+  it("asks only for the viewer's own leave, whatever wider rows their role may read", async () => {
+    vi.mocked(leaveService.getRequests).mockClear();
+    vi.mocked(leaveService.getRequests).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    } as never);
+
+    renderHook(
+      () =>
+        useDashboardData({
+          userId: 7,
+          isAdmin: true,
+          isHR: true,
+          selectedDashboard: "employee",
+        }),
+      { wrapper: createWrapper(new QueryClient()) }
+    );
+
+    await waitFor(() => expect(leaveService.getRequests).toHaveBeenCalled());
+    expect(leaveService.getRequests).toHaveBeenCalledWith(expect.objectContaining({ user: 7 }));
+  });
+});

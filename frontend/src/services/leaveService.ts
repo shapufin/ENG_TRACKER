@@ -46,6 +46,7 @@ export const leaveService = {
   },
 
   async getRequests(params?: {
+    user?: number;
     workspace_ids?: string;
     calendar?: boolean;
     status?: string;
