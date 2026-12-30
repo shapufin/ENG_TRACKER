@@ -50,7 +50,7 @@ export const ReportingMonthSelect: React.FC<ReportingMonthSelectProps> = ({
       <Select value={selectedMonthCode} onValueChange={(val) => onMonthChange(`${year}-${val}-01`)}>
         <SelectTrigger
           id="scorecard-reporting-month"
-          className="bg-card w-32 border-0 shadow-2xs sm:w-36"
+          className="bg-card w-32 border-0 sm:w-36"
           controlSize="sm"
           aria-label="Select month"
         >

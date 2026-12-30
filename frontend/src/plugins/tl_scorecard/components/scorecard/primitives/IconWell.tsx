@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { surface } from "@/components/ui/surface";
 import { type Tone, toneSurfaceClass } from "@/components/ui/tone";
 
-/** Card shell matching GlassCard elevation with crisp border. */
-export const SCORECARD_CARD_CLASS =
-  "rounded-xl border border-border bg-card text-card-foreground shadow-[var(--shadow-card)]";
+/** The shared card shell, for elements that cannot be a `Card`. */
+export const SCORECARD_CARD_CLASS = `${surface.card} ${surface.cardRaised} text-card-foreground`;
 
 /** Scoped exception (D2): tinted header strip inside a card. */
 export const SCORECARD_TINTED_HEADER_CLASS = "border-b border-border bg-muted/50 px-4 py-2.5";

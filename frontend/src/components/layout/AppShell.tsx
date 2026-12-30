@@ -25,9 +25,6 @@ import { MaintenanceBanner } from "./MaintenanceBanner";
 import { usePendingApprovalCount } from "@/hooks/usePendingApprovalCount";
 import { useSiteBranding } from "@/hooks/useSiteBranding";
 
-// Routes whose content owns its own full-bleed layout, so the shell adds no page padding.
-const FLUSH_ROUTES = ["/tl-scorecard"];
-
 export const AppShell = React.memo(() => {
   const { user } = useAuth();
   const { data: branding } = useSiteBranding();
@@ -79,9 +76,9 @@ export const AppShell = React.memo(() => {
   // held here and restored when they leave.
   const isCalendar = location.pathname.startsWith("/calendar");
   // A dialog opened over a page (Visualize) keeps that page as its content path.
+  // Flush pages draw their own full-width header band, so the shell adds no padding.
   const contentPath = location.state?.backgroundPathname ?? location.pathname;
   const isFlush =
-    FLUSH_ROUTES.includes(contentPath) ||
     contentPath.startsWith("/tl-scorecard/meetings/") ||
     contentPath.startsWith("/pm/line-managers/");
   const collapsedBeforeCalendar = useRef<boolean | null>(null);

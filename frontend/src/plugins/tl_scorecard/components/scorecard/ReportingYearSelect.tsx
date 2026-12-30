@@ -23,7 +23,7 @@ export const ReportingYearSelect: React.FC<ReportingYearSelectProps> = ({ year, 
     <Select value={String(year)} onValueChange={(value) => onYearChange(Number(value))}>
       <SelectTrigger
         id="scorecard-reporting-year"
-        className="bg-card w-20 border-0 tabular-nums shadow-2xs sm:w-24"
+        className="bg-card w-20 border-0 tabular-nums sm:w-24"
         controlSize="sm"
         aria-label="Select year"
       >

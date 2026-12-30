@@ -49,18 +49,6 @@
     },
     "src/plugins/skills/components/RateSkillDialog.tsx": {
       "className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border p-3 text-left transition-all ${selected ? \"border-primary/60 bg-card text-foreground ring-primary/20 shadow-sm ring-2\" : \"border-border bg-surface-sunken text-muted-foreground hover:text-foreground\"}`}": 1
-    },
-    "src/plugins/tlScorecardRoute.tsx": {
-      "className=\"border-border bg-card text-card-foreground flex flex-col items-start gap-2 rounded-xl border p-4 shadow-[var(--shadow-card)]\"": 1
-    },
-    "src/plugins/tl_scorecard/components/hbpr/HbprAttentionSummary.tsx": {
-      "className=\"border-border bg-card shadow-card space-y-3 rounded-xl border p-4\"": 1
-    },
-    "src/plugins/tl_scorecard/components/scorecard/primitives/IconWell.tsx": {
-      "\"rounded-xl border border-border bg-card text-card-foreground shadow-[var(--shadow-card)]\"": 1
-    },
-    "src/plugins/tl_scorecard/components/squad/EprParticipationSection.tsx": {
-      "listClassName=\"border-border bg-card divide-line-subtle divide-y overflow-hidden rounded-xl border shadow-[var(--shadow-card)]\"": 1
     }
   },
   "RAW-SHADOW": {
@@ -189,33 +177,6 @@
     },
     "src/plugins/skills/components/SkillsMemberCell.tsx": {
       "shadow-sm": 1
-    },
-    "src/plugins/tlScorecardRoute.tsx": {
-      "shadow-[var(--shadow-card)]": 1
-    },
-    "src/plugins/tl_scorecard/components/hbpr/AssignedLeadersTable.tsx": {
-      "shadow-sm": 1
-    },
-    "src/plugins/tl_scorecard/components/meetings/MeetingEditor.tsx": {
-      "shadow-[var(--shadow-card)]": 1
-    },
-    "src/plugins/tl_scorecard/components/records/RecordsTab.tsx": {
-      "data-[state=active]:shadow-sm": 1
-    },
-    "src/plugins/tl_scorecard/components/scorecard/ReportingMonthSelect.tsx": {
-      "shadow-2xs": 1
-    },
-    "src/plugins/tl_scorecard/components/scorecard/ReportingYearSelect.tsx": {
-      "shadow-2xs": 1
-    },
-    "src/plugins/tl_scorecard/components/scorecard/TLScorecardHeader.tsx": {
-      "shadow-[var(--shadow-card)]": 1
-    },
-    "src/plugins/tl_scorecard/components/scorecard/primitives/IconWell.tsx": {
-      "shadow-[var(--shadow-card)]": 1
-    },
-    "src/plugins/tl_scorecard/components/squad/EprParticipationSection.tsx": {
-      "shadow-[var(--shadow-card)]": 1
     }
   },
   "RAW-LABEL": {

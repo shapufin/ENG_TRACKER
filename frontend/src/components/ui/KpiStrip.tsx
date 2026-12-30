@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export interface KpiStripItem {
   id: string;
   label: string;
-  value: string;
+  value: React.ReactNode;
   unit?: string;
   subtext?: React.ReactNode;
   /** Accessible name of a clickable figure, when the visible text is not enough. */
