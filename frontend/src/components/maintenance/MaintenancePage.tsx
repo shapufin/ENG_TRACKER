@@ -104,7 +104,7 @@ export const MaintenancePage: React.FC<MaintenancePageProps> = ({
               {status.message || DEFAULT_MESSAGE}
             </p>
 
-            <div className="border-line-subtle bg-muted/40 mt-6 w-full rounded-lg border px-4 py-4">
+            <div className="border-border bg-muted/40 mt-6 w-full rounded-lg border px-4 py-4">
               {countdown.hasDeadline && !countdown.expired ? (
                 <>
                   <p className="text-muted-foreground text-xs font-medium">Expected back in</p>

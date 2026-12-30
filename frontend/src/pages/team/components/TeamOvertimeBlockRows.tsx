@@ -75,7 +75,7 @@ export const TeamOvertimeBlockRows = ({
         return (
           <div
             key={block.id}
-            className="bg-background/60 border-border/60 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border px-3 py-2"
+            className="bg-background/60 border-border flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border px-3 py-2"
           >
             <span className="text-muted-foreground font-mono text-xs font-semibold tabular-nums">
               Block {idx + 1}

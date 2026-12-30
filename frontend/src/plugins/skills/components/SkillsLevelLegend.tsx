@@ -35,7 +35,7 @@ export const SkillsLevelLegend: React.FC<SkillsLevelLegendProps> = ({ className 
       ))}
       <span role="listitem" className="flex items-center gap-1.5">
         <span
-          className="border-border/70 h-2.5 w-2.5 rounded-full border bg-transparent"
+          className="border-border h-2.5 w-2.5 rounded-full border bg-transparent"
           aria-hidden="true"
         />
         <span>Unrated</span>

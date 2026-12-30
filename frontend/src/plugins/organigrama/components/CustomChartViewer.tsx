@@ -226,7 +226,7 @@ const ViewerNode: React.FC<NodeProps> = ({ data }) => {
             )}
             {nodeData.department_label && (
               <span
-                className="text-muted-foreground/75 truncate text-[10px] leading-tight"
+                className="text-muted-foreground truncate text-[10px] leading-tight"
                 title={nodeData.department_label}
               >
                 {nodeData.department_label}

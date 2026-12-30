@@ -226,7 +226,7 @@ function TrendCell({ points }: { points: PmSlaDayPoint[] }) {
                 ? "bg-tone-danger-text"
                 : point.pending_count > 0
                   ? "bg-muted-foreground/55"
-                  : "bg-border/70"
+                  : "bg-muted-foreground/30"
             )}
             style={{ height: `${Math.max(8, (point.pending_count / max) * 100)}%` }}
           />
@@ -402,7 +402,7 @@ export function PmScorecardOverview({
 
       <section
         aria-label="Needs attention"
-        className="border-border bg-card space-y-3 rounded-xl border p-4 shadow-xs"
+        className="border-border bg-card shadow-card space-y-3 rounded-xl border p-4"
       >
         <div>
           <h2 className="text-foreground text-sm font-semibold">Needs attention</h2>
@@ -533,7 +533,7 @@ export function PmScorecardOverview({
 
       <section
         aria-label="Paired Line Managers scorecard"
-        className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+        className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
       >
         <CardHeaderBand
           title="Paired Line Managers"
@@ -553,7 +553,7 @@ export function PmScorecardOverview({
           </p>
         ) : (
           <>
-            <div className="border-border/50 flex items-center justify-between gap-2 border-b px-4 py-2 md:hidden">
+            <div className="border-line-subtle flex items-center justify-between gap-2 border-b px-4 py-2 md:hidden">
               <span className="text-muted-foreground text-xs">Sort managers</span>
               <Select value={`${sort.key}:${sort.dir}`} onValueChange={handleMobileSort}>
                 <SelectTrigger aria-label="Sort managers" className="w-48">
@@ -798,7 +798,7 @@ export function PmScorecardOverview({
               </table>
             </div>
 
-            <div className="divide-border/50 divide-y md:hidden">
+            <div className="divide-line-subtle divide-y md:hidden">
               {sortedManagers.map((lm) => {
                 const slaRow = slaPhase === "ready" ? slaById.get(lm.id) : undefined;
                 const ticketRow = ticketsPhase === "ready" ? ticketsById.get(lm.id) : undefined;
@@ -923,7 +923,7 @@ export function PmScorecardOverview({
                         </dd>
                       </div>
                     </dl>
-                    <div className="border-border/50 flex items-center justify-between gap-2 border-t pt-2">
+                    <div className="border-line-subtle flex items-center justify-between gap-2 border-t pt-2">
                       <span className="text-muted-foreground text-xs">14d queue</span>
                       <TrendCell points={trendById.get(lm.id) ?? []} />
                       <span className="text-muted-foreground font-mono text-xs tabular-nums">

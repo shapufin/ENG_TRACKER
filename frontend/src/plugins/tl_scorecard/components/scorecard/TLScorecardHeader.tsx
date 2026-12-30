@@ -152,7 +152,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
 
   return (
     <div className="min-h-full">
-      <header className="border-line-subtle bg-card border-b shadow-[var(--shadow-card)]">
+      <header className="border-border bg-card border-b shadow-[var(--shadow-card)]">
         <div
           // ds-allow-hardcode: TL Scorecard page width, as in the existing layout
           className="mx-auto max-w-[1360px] px-4 pt-3.5 sm:px-6 lg:px-8"
@@ -190,7 +190,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
 
             <div className="flex shrink-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
               {year != null && onYearChange && (
-                <div className="border-line-subtle bg-muted/50 flex items-center gap-1 rounded-lg border p-0.5">
+                <div className="border-border bg-muted/50 flex items-center gap-1 rounded-lg border p-0.5">
                   {month != null && onMonthChange && (
                     <ReportingMonthSelect year={year} month={month} onMonthChange={onMonthChange} />
                   )}

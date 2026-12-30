@@ -60,7 +60,7 @@ const CardShell: React.FC<{
     disabled={!onClick}
     aria-label={label}
     className={cn(
-      "border-border/60 bg-muted/30 group flex flex-col justify-between gap-1 rounded-lg border px-2.5 py-1.5 text-left transition",
+      "border-border bg-muted/30 group flex flex-col justify-between gap-1 rounded-lg border px-2.5 py-1.5 text-left transition",
       onClick && "hover:bg-muted/60 cursor-pointer"
     )}
   >
@@ -102,7 +102,7 @@ export const CalendarBottomCards: React.FC<CalendarBottomCardsProps> = ({
 
   return (
     <div
-      className="border-border/60 bg-card/40 hidden shrink-0 border-t px-2 py-1.5 md:block"
+      className="border-border bg-card/40 hidden shrink-0 border-t px-2 py-1.5 md:block"
       aria-label="Calendar summary"
     >
       <div className="grid gap-2 md:grid-cols-3">

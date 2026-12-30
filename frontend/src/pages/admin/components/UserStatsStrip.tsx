@@ -59,14 +59,14 @@ export const UserStatsStrip: React.FC<UserStatsStripProps> = ({
   ];
 
   return (
-    <div className="border-border/70 bg-card shadow-card flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-3 py-2">
+    <div className="border-border bg-card shadow-card flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-3 py-2">
       {statics.map(({ label, value }) => (
         <div key={label} className={`${ITEM_CLASS} ${IDLE_CLASS} cursor-default`}>
           <span className="text-muted-foreground text-xs font-medium">{label}</span>
           <span className="text-foreground text-lg font-semibold tabular-nums">{value}</span>
         </div>
       ))}
-      <span aria-hidden="true" className="bg-border/70 hidden h-6 w-px sm:block" />
+      <span aria-hidden="true" className="bg-border hidden h-6 w-px sm:block" />
       {toggles.map(({ label, value, pressed, onClick }) => (
         <button
           key={label}

@@ -23,7 +23,7 @@ export function SectionBand({
   className,
 }: SectionBandProps) {
   return (
-    <section className={cn("space-y-3", divider && "border-line-subtle border-t pt-5", className)}>
+    <section className={cn("space-y-3", divider && "border-border border-t pt-5", className)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-foreground text-sm font-semibold tracking-tight sm:text-base">

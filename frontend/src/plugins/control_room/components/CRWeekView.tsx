@@ -74,12 +74,12 @@ const DayColumn: React.FC<{ day: DayData }> = ({ day }) => (
       day.isToday
         ? "border-primary/60 bg-primary/5"
         : day.isWeekend
-          ? "border-border/30 bg-muted/20"
-          : "border-border/40 bg-card/40"
+          ? "border-border bg-muted/20"
+          : "border-border bg-card/40"
     )}
   >
     {/* Header: weekday + date */}
-    <div className="border-border/30 mb-3 flex items-center justify-between border-b pb-2">
+    <div className="border-line-subtle mb-3 flex items-center justify-between border-b pb-2">
       <div className="flex items-center gap-2">
         <span
           className={cn("text-sm font-semibold", day.isToday ? "text-primary" : "text-foreground")}
@@ -105,16 +105,14 @@ const DayColumn: React.FC<{ day: DayData }> = ({ day }) => (
     {/* People on standby */}
     <div className="flex-1 space-y-2">
       {day.rows.length === 0 ? (
-        <p className="text-muted-foreground/50 py-4 text-center text-xs">No standby</p>
+        <p className="text-muted-foreground py-4 text-center text-xs">No standby</p>
       ) : (
         day.rows.map((row) => (
           <div
             key={row.id}
             className={cn(
               "rounded-lg border p-2.5 transition-colors",
-              day.isToday
-                ? "border-primary/20 bg-background/60"
-                : "border-border/30 bg-background/40"
+              day.isToday ? "border-primary/20 bg-background/60" : "border-border bg-background/40"
             )}
           >
             <div className="flex items-center gap-1.5">

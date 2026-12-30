@@ -111,7 +111,7 @@ export const HbprAttentionSummary: React.FC<HbprAttentionSummaryProps> = ({
   return (
     <section
       aria-labelledby="hbpr-attention"
-      className="border-border bg-card space-y-3 rounded-xl border p-4 shadow-xs"
+      className="border-border bg-card shadow-card space-y-3 rounded-xl border p-4"
     >
       <h2 id="hbpr-attention" className="text-foreground text-sm font-semibold">
         Needs your attention

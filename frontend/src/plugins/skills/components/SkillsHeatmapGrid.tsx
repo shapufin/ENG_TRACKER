@@ -219,7 +219,7 @@ export const SkillsHeatmapGrid: React.FC<SkillsHeatmapGridProps> = ({
                             role="gridcell"
                             aria-rowindex={firstBodyRowIndex + rowIndex}
                             aria-colindex={virtualItem.index + 2}
-                            className={`border-border/40 flex items-center justify-center border-t py-1.5 transition-colors ${CELL_HEIGHT} ${
+                            className={`border-line-subtle flex items-center justify-center border-t py-1.5 transition-colors ${CELL_HEIGHT} ${
                               rowOrColHovered ? HOVER_HIGHLIGHT : ""
                             }`}
                           >
@@ -240,7 +240,7 @@ export const SkillsHeatmapGrid: React.FC<SkillsHeatmapGridProps> = ({
                                 setHoveredRow(null);
                                 setHoveredCol(null);
                               }}
-                              className={`border-border/50 bg-muted/15 focus-visible:ring-ring inline-flex w-full items-center justify-center rounded-sm border border-dashed transition-colors hover:opacity-80 focus-visible:ring-2 focus-visible:ring-offset-2 ${CELL_HEIGHT}`}
+                              className={`border-border bg-muted/15 focus-visible:ring-ring inline-flex w-full items-center justify-center rounded-sm border border-dashed transition-colors hover:opacity-80 focus-visible:ring-2 focus-visible:ring-offset-2 ${CELL_HEIGHT}`}
                               aria-label={`${row.username} ${colData.skill_name} — no rating`}
                               title={`${row.username} ${colData.skill_name}: no rating`}
                             />
@@ -254,7 +254,7 @@ export const SkillsHeatmapGrid: React.FC<SkillsHeatmapGridProps> = ({
                           role="gridcell"
                           aria-rowindex={firstBodyRowIndex + rowIndex}
                           aria-colindex={virtualItem.index + 2}
-                          className={`border-border/40 flex items-center justify-center border-t py-1.5 transition-colors ${CELL_HEIGHT} ${
+                          className={`border-line-subtle flex items-center justify-center border-t py-1.5 transition-colors ${CELL_HEIGHT} ${
                             rowOrColHovered ? HOVER_HIGHLIGHT : ""
                           }`}
                         >

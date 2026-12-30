@@ -82,7 +82,7 @@ export function PmAvailabilityResults({
           </tbody>
         </table>
       </div>
-      <ul aria-label="Recorded leave" className="divide-border/50 divide-y md:hidden">
+      <ul aria-label="Recorded leave" className="divide-line-subtle divide-y md:hidden">
         {rows.map((row) => (
           <li key={row.id} className="space-y-0.5 px-3 py-2.5 text-xs">
             <div className="flex items-center justify-between gap-3">

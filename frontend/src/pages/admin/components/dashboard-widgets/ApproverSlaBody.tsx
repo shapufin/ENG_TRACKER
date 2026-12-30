@@ -44,7 +44,7 @@ export const ApproverSlaBody: React.FC<PeopleWidgetProps> = ({
           </thead>
           <tbody className="font-mono tabular-nums">
             {rows.map((a) => (
-              <tr key={a.user_id} className="border-border/50 border-t">
+              <tr key={a.user_id} className="border-line-subtle border-t">
                 <th scope="row" className="px-2 py-2 text-left font-sans font-medium">
                   {a.name}
                 </th>

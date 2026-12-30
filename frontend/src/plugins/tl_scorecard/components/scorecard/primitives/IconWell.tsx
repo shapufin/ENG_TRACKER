@@ -4,13 +4,13 @@ import { type Tone, toneSurfaceClass } from "@/components/ui/tone";
 
 /** Card shell matching GlassCard elevation with crisp border. */
 export const SCORECARD_CARD_CLASS =
-  "rounded-xl border border-line-subtle bg-card text-card-foreground shadow-[var(--shadow-card)]";
+  "rounded-xl border border-border bg-card text-card-foreground shadow-[var(--shadow-card)]";
 
 /** Scoped exception (D2): tinted header strip inside a card. */
-export const SCORECARD_TINTED_HEADER_CLASS = "border-b border-line-subtle bg-muted/50 px-4 py-2.5";
+export const SCORECARD_TINTED_HEADER_CLASS = "border-b border-border bg-muted/50 px-4 py-2.5";
 
 /** Scoped exception (D2): recessed sub-panel well inside a card. */
-export const SCORECARD_WELL_CLASS = "rounded-lg border border-line-subtle bg-muted/50 p-3";
+export const SCORECARD_WELL_CLASS = "rounded-lg border border-border bg-muted/50 p-3";
 
 export interface IconWellProps {
   tone?: Tone;

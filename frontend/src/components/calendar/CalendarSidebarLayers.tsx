@@ -39,7 +39,7 @@ export const CalendarSidebarLayers: React.FC<CalendarSidebarLayersProps> = ({
   const activeCount = layers.filter((layer) => layer.active).length;
 
   return (
-    <div className="border-border/60 border-b px-2 py-2">
+    <div className="border-border border-b px-2 py-2">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -60,7 +60,7 @@ export const CalendarSidebarLayers: React.FC<CalendarSidebarLayersProps> = ({
       {open && (
         <div
           id="calendar-sidebar-layers"
-          className="bg-muted/40 border-border/60 mt-1 space-y-0.5 rounded-lg border p-1"
+          className="bg-muted/40 border-border mt-1 space-y-0.5 rounded-lg border p-1"
         >
           {layers.map((layer, index) => (
             <button
@@ -70,8 +70,7 @@ export const CalendarSidebarLayers: React.FC<CalendarSidebarLayersProps> = ({
               aria-pressed={layer.active}
               title={layer.code ? `${layer.name} (${layer.code})` : layer.name}
               className={cn(
-                "hover:bg-card focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs transition focus-visible:ring-1 focus-visible:outline-hidden",
-                !layer.active && "opacity-60"
+                "hover:bg-card focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs transition focus-visible:ring-1 focus-visible:outline-hidden"
               )}
             >
               <span
@@ -92,7 +91,12 @@ export const CalendarSidebarLayers: React.FC<CalendarSidebarLayersProps> = ({
                 )}
                 aria-hidden="true"
               />
-              <span className="text-foreground min-w-0 flex-1 truncate text-xs font-medium">
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate text-xs font-medium",
+                  layer.active ? "text-foreground" : "text-muted-foreground"
+                )}
+              >
                 {layer.name}
               </span>
               {layer.count !== undefined && (

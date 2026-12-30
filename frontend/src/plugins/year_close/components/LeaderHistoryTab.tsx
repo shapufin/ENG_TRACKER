@@ -110,7 +110,7 @@ export const LeaderHistoryTab: React.FC<LeaderHistoryTabProps> = ({ years }) => 
 
   return (
     <GlassCard delay={0} className="overflow-hidden p-0">
-      <div className="border-border/60 flex items-center gap-2 border-b px-4 py-3">
+      <div className="border-border flex items-center gap-2 border-b px-4 py-3">
         <Label htmlFor="archive-leader-year" className="text-xs">
           Year
         </Label>

@@ -49,6 +49,7 @@ export default {
         "card-raised": "hsl(var(--card-raised))",
         "surface-sunken": "hsl(var(--surface-sunken))",
         "line-subtle": "hsl(var(--line-subtle))",
+        band: "hsl(var(--band))",
         "table-hover": "hsl(var(--table-hover))",
         "input-bg": "hsl(var(--input-bg))",
         "control-edge": "hsl(var(--control-edge))",

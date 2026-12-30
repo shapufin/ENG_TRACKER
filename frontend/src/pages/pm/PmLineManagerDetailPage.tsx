@@ -251,7 +251,7 @@ export function PmLineManagerDetailPage() {
           </Link>
           {manager && (
             <>
-              <span aria-hidden="true" className="text-muted-foreground/60 text-xs">
+              <span aria-hidden="true" className="text-muted-foreground text-xs">
                 /
               </span>
               <Select
@@ -353,7 +353,7 @@ export function PmLineManagerDetailPage() {
           {latestSharedNote && (
             <section
               aria-label="Latest shared note"
-              className="border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 shadow-xs"
+              className="border-border bg-card shadow-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
             >
               <div className="flex min-w-0 items-start gap-2.5">
                 <FileText
@@ -437,9 +437,9 @@ export function PmLineManagerDetailPage() {
                 ) : (
                   <section
                     aria-label="Team members"
-                    className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+                    className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
                   >
-                    <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+                    <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <SearchField
                           value={teamSearch}
@@ -547,7 +547,7 @@ export function PmLineManagerDetailPage() {
                         </div>
                         <ul
                           aria-label="Team members"
-                          className="divide-border/50 divide-y md:hidden"
+                          className="divide-line-subtle divide-y md:hidden"
                         >
                           {filteredTeam.map((member) => (
                             <li key={member.id} className="space-y-2 p-4">
@@ -643,7 +643,7 @@ export function PmLineManagerDetailPage() {
                 />
                 <section
                   aria-label="Upcoming approved leave"
-                  className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+                  className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
                 >
                   <CardHeaderBand
                     title="Upcoming approved leave"
@@ -941,7 +941,7 @@ export function PmLineManagerDetailPage() {
                           </tbody>
                         </table>
                       </div>
-                      <div className="divide-border/50 divide-y md:hidden">
+                      <div className="divide-line-subtle divide-y md:hidden">
                         {filteredRows.map((row) => {
                           const member = team.data?.results.find((item) => item.id === row.user_id);
                           const isManagerRow = row.user_id === manager.id;

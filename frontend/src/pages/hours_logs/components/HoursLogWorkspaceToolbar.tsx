@@ -79,7 +79,7 @@ export const HoursLogWorkspaceToolbar: React.FC<HoursLogWorkspaceToolbarProps> =
   const selectedFacetValue = facetKeys.length === 1 ? facetKeys[0] : "__all__";
 
   return (
-    <div className="border-line-subtle flex flex-col gap-3 border-b pb-4">
+    <div className="border-border flex flex-col gap-3 border-b pb-4">
       {/* Tier 1: View mode switcher + live readout */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div

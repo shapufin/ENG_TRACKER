@@ -115,10 +115,10 @@ Reduced-motion gating rules (unchanged, now enforced via the helper above):
 
 - Body text: use `text-foreground` (≈16:1 on white). Never apply
   `opacity-50` or lower to body text.
-- Secondary text: use `text-muted-foreground` (≈7.6:1 on white — passes
-  WCAG AA). `/80` is the lowest step for text, and only on a card; avoid
-  `opacity-60` on already-muted text (drops below 3:1).
-- Both limits, and text on a solid destructive fill, are computed in
+- Secondary text: use `text-muted-foreground` at full strength (≈5.6:1 on white,
+  4.8:1 on `--accent`). Never add an alpha step (`theme/mutedText.test.ts`) and
+  avoid `opacity-60` on already-muted text (drops below 3:1).
+- Text contrast, and text on a solid destructive fill, are computed in
   `theme/tokens.test.ts` for light and dark. `export/print.css` repeats the
   light values: change both.
 
@@ -228,8 +228,8 @@ raw `pink-*`/`indigo-*` classes without a dark pair are a bug.
 ### Radius + micro type tokens
 
 `--radius-control` / `--radius-surface` / `--radius-dialog` back
-`rounded-xl` / `rounded-2xl` / `rounded-3xl`. `--radius` is deliberately
-unchanged (it drives `rounded-lg/md/sm` app-wide). `text-micro` (10px) and
+`rounded-xl` / `rounded-2xl` / `rounded-3xl`. `--radius` (8px) drives
+`rounded-lg/md/sm` app-wide (8/6/4px). `text-micro` (10px) and
 `text-micro-lg` (11px) replace the arbitrary `text-[10px]`/`text-[11px]`;
 tracking belongs to the label component, not the size token.
 

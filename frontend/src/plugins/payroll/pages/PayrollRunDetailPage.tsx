@@ -291,7 +291,7 @@ export const PayrollRunDetailPage: React.FC = () => {
                           </Badge>
                         </summary>
                         {lm.unclosed_users.length > 0 && (
-                          <p className="border-border/50 text-muted-foreground border-t px-3 py-2 text-xs">
+                          <p className="border-line-subtle text-muted-foreground border-t px-3 py-2 text-xs">
                             <span className="text-foreground font-semibold">Pending: </span>
                             {lm.unclosed_users.map((u) => u.username).join(", ")}
                           </p>

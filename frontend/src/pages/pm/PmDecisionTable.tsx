@@ -310,7 +310,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
     };
 
     return (
-      <div className="bg-muted/40 border-border/60 space-y-3 border-t px-4 py-3 text-sm">
+      <div className="bg-muted/40 border-border space-y-3 border-t px-4 py-3 text-sm">
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <p className="text-muted-foreground text-xs font-medium">Request note</p>
@@ -488,7 +488,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
       tabIndex={-1}
       aria-label={title}
       // shrink-0: inside a drawer's flex column the clipped card would collapse to a line.
-      className="border-border bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs"
+      className="border-border bg-card shadow-card shrink-0 overflow-hidden rounded-xl border"
     >
       <span className="sr-only" role="status">
         {decisionAnnouncement.message &&
@@ -684,7 +684,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             </table>
           </div>
 
-          <div className={cn("divide-border/50 divide-y", !compact && "md:hidden")}>
+          <div className={cn("divide-line-subtle divide-y", !compact && "md:hidden")}>
             {visibleRows.map((row) => {
               const lm = lmMap.get(row.user);
               const displayName = requestName(row, lmMap);
@@ -762,7 +762,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             })}
           </div>
 
-          <div className="border-border/70 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5">
+          <div className="border-border text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs sm:px-5">
             <span className="font-mono tabular-nums">
               Showing 1–{visibleRows.length} of {totalCount}
             </span>

@@ -34,7 +34,7 @@ export const RateSkillDialog: React.FC<RateSkillDialogProps> = ({
   const { data: levelLabels } = useSkillLevelLabels();
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="sm" className="border-border/70">
+      <DialogContent size="sm" className="border-border">
         <DialogHeader className="shrink-0">
           <DialogTitle>Rate Skill</DialogTitle>
           <DialogDescription>Choose a proficiency level for this skill.</DialogDescription>

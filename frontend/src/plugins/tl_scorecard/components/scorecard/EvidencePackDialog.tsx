@@ -218,7 +218,7 @@ const EmployeeEprTable: React.FC<{ rows: YearEndEmployeeEpr[] }> = ({ rows }) =>
         HBPR present: Mid-year {present((row) => row.mid_year)}/{rows.length}, Final Review{" "}
         {present((row) => row.final_review)}/{rows.length}
       </p>
-      <ul className="divide-border/50 mt-2 divide-y">
+      <ul className="divide-line-subtle mt-2 divide-y">
         {rows.map((row) => (
           <li key={row.user_id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
             <span className="min-w-0 flex-1 truncate font-medium">{row.user_name}</span>

@@ -8,6 +8,7 @@ const indexCss = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
 const cssNoComments = withoutComments(css);
+const printCss = readFileSync(resolve(process.cwd(), "src/export/print.css"), "utf8");
 
 /** Index just past the `}` that closes the block opened right before `from`. */
 const blockEnd = (text: string, from: number) => {
@@ -137,26 +138,21 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     // use the sky-600 family with dark sky text.
     expect(lightBlock).toContain("--info: 201 96% 32%");
     expect(lightBlock).toContain("--tone-info-text: 201 90% 27%");
-    // Crisp slate dividers #E2E8F0. --line-subtle is deliberately a step
-    // darker (≈#E7E9EE, not #F1F5F9): the same token draws hairlines on
-    // white cards AND on the 96%-tinted app background (PageShell header),
-    // where #F1F5F9 vanishes. Track backgrounds on sunken surfaces read as
-    // a groove either way; divider function wins over track framing.
-    expect(lightBlock).toContain("--border: 214 32% 81%");
-    expect(lightBlock).toContain("--line-subtle: 214 32% 91%");
   });
 
-  // Light layering (2026-10-08, decision D1 = soft control edge). Measured by
-  // script against a white card: page/card 1.09:1 (the card edge now comes from
-  // border + --shadow-card, not from a dark line), border 1.6:1 on card,
-  // --control-edge 2:1 on card. The 3:1
-  // focus cue is the 1px --ring border on focus-visible (controlSurface), with
-  // a soft ring-ring/20 halo outside it — not an opaque ring. --input stays at the strict 3:1
-  // value for now.
-  it("keeps light-mode boundaries layered", () => {
+  // Theme plan section 5 (approved 2026-12-29): the mockup's pale edges. The older floor
+  // (border 1.6:1, control edge 2:1) now lives in the prefers-contrast block below. Focus keeps
+  // the 1px --ring border plus halo (controlSurface), and --input stays at 3:1.
+  it("uses the mockup edges, band and radius in light", () => {
+    expect(lightBlock).toContain("--border: 214 32% 91%"); // slate-200
+    expect(lightBlock).toContain("--control-edge: 214 32% 91%"); // slate-200
+    expect(lightBlock).toContain("--control-edge-hover: 213 27% 84%"); // slate-300
+    expect(lightBlock).toContain("--line-subtle: 214 32% 94%"); // slate-100, one step darker
+    expect(lightBlock).toContain("--band: 210 40% 98%"); // slate-50
+    expect(lightBlock).toContain("--muted-foreground: 215 16% 42%");
+    expect(lightBlock).toContain("--surface-sunken: var(--muted)");
+    expect(lightBlock).toContain("--radius: 0.5rem");
     expect(lightBlock).toContain("--background: 210 40% 96.1%");
-    expect(lightBlock).toContain("--surface-sunken: 212 36% 94%");
-    expect(lightBlock).toContain("--muted-foreground: 220 10% 34%");
     expect(lightBlock).toContain("--input: 215 16% 58%");
   });
 
@@ -165,18 +161,17 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
   //   light warning 26 90% 34%: 4.78:1 on its surface over the page, 5.15 over a card, 5.31 on the bare page
   //   light success 163 94% 22%: 5.16:1 on its surface over the page, 5.56 over a card, 5.86 on the bare page
   //   dark accent  258 90% 76%: at least 4.5 even on the raised hover cell (--accent)
-  //   dark control-edge 219 24% 31%: 2.09:1 on a card, 2.21 on the page (hover 36% = 2.51 on a card)
+  //   dark control-edge 219 24% 24%: 1.61:1 on a card (the plan keeps the light order of edges)
   it("keeps tone text at 4.5:1 on its own surface in both themes", () => {
     expect(lightBlock).toContain("--tone-warning-text: 26 90% 34%");
     expect(lightBlock).toContain("--tone-success-text: 163 94% 22%");
     expect(darkBlock).toContain("--tone-accent-text: 258 90% 76%");
-    expect(darkBlock).toContain("--control-edge: 219 24% 31%");
-    expect(darkBlock).toContain("--control-edge-hover: 219 24% 36%");
+    expect(darkBlock).toContain("--control-edge: 219 24% 24%");
+    expect(darkBlock).toContain("--control-edge-hover: 219 24% 31%");
+    expect(darkBlock).toContain("--band: 221 35% 10.6%"); // muted at 40% over the card
   });
 
   it("defines the control kit tokens in both modes", () => {
-    expect(lightBlock).toContain("--control-edge: 215 22% 72%");
-    expect(lightBlock).toContain("--control-edge-hover: 215 22% 62%");
     expect(lightBlock).toContain("--field-bg: 0 0% 100%");
     expect(lightBlock).toContain("--control-h-sm: 2rem");
     expect(lightBlock).toContain("--control-h: 2.25rem");
@@ -238,10 +233,6 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     }
   });
 
-  it("keeps --radius unchanged (drives rounded-lg/md/sm app-wide)", () => {
-    expect(lightBlock).toContain("--radius: 0.625rem");
-  });
-
   it("proves the AA claims by computing contrast (not just pinning strings)", () => {
     const toRgb = (h: number, s: number, l: number): [number, number, number] => {
       const hh = h / 360;
@@ -292,7 +283,7 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     expect(
       ratio(of(lightBlock, "--primary-text"), of(lightBlock, "--background"))
     ).toBeGreaterThanOrEqual(4.5);
-    for (const surface of ["--card", "--background", "--muted", "--accent", "--surface-sunken"]) {
+    for (const surface of ["--card", "--background", "--muted", "--accent", "--band"]) {
       expect(
         ratio(of(lightBlock, "--muted-foreground"), of(lightBlock, surface))
       ).toBeGreaterThanOrEqual(4.5);
@@ -318,9 +309,6 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     ).toBeGreaterThanOrEqual(4.5);
     expect(ratio(white, luminance(0, 72, 51))).toBeGreaterThanOrEqual(4.5);
     expect(ratio(white, luminance(201, 96, 32))).toBeGreaterThanOrEqual(4.5);
-    // Light layering floor (decision D1): boundaries stay visible on white.
-    expect(ratio(white, of(lightBlock, "--border"))).toBeGreaterThanOrEqual(1.6);
-    expect(ratio(white, of(lightBlock, "--control-edge"))).toBeGreaterThanOrEqual(2);
     expect(ratio(white, of(lightBlock, "--input"))).toBeGreaterThanOrEqual(3);
     expect(ratio(white, of(lightBlock, "--primary"))).toBeGreaterThanOrEqual(3);
   });
@@ -340,12 +328,22 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
     }
   });
 
-  it("keeps small muted labels at 80% AA on a card in both themes", () => {
-    // The sidebar section labels: `text-muted-foreground/80` on `--card`.
-    for (const block of [lightBlock, darkBlock]) {
-      const card = rgbOf(block, "--card");
-      const text = rgbOf(block, "--muted-foreground").map((v, i) => 0.8 * v + 0.2 * card[i]);
-      expect(contrast(relative(text), relative(card))).toBeGreaterThanOrEqual(4.5);
+  it("keeps day cell text AA on the holiday tint, over whatever backs the grid", () => {
+    const source = (file: string) =>
+      readFileSync(resolve(process.cwd(), "src/components/calendar", file), "utf8");
+    const [, light, dark] = source("CalendarDayCell.tsx").match(
+      /hasHoliday && "bg-info\/(\d+) dark:bg-info\/(\d+)"/
+    )!;
+    const backing = source("MonthGrid.tsx").includes("bg-border") ? "--border" : "--card";
+    for (const [block, alpha] of [
+      [lightBlock, Number(light) / 100],
+      [darkBlock, Number(dark) / 100],
+    ] as const) {
+      const under = rgbOf(block, backing);
+      const tint = rgbOf(block, "--info").map((v, i) => alpha * v + (1 - alpha) * under[i]);
+      for (const token of ["--muted-foreground", "--foreground"]) {
+        expect(contrast(relative(rgbOf(block, token)), relative(tint))).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
@@ -390,22 +388,70 @@ describe("theme tokens (Obsidian-Slate remap)", () => {
   });
 });
 
+describe("prefers-contrast: more", () => {
+  const at = cssNoComments.indexOf("@media (prefers-contrast: more)");
+  const body = cssNoComments.slice(
+    cssNoComments.indexOf("{", at) + 1,
+    blockEnd(cssNoComments, cssNoComments.indexOf("{", at) + 1) - 1
+  );
+  // Both selectors are restated: a lone :root here would leak light edges into dark.
+  const themes = () =>
+    [
+      [lightBlock, blockOf(body, ":root")],
+      [darkBlock, blockOf(body, ".dark")],
+    ] as const;
+
+  it("exists, after the theme blocks", () => {
+    expect(at).toBeGreaterThan(cssNoComments.indexOf(".dark {"));
+  });
+
+  it("restores the strong light card edge", () => {
+    expect(blockOf(body, ":root")).toContain("--border: 214 32% 81%");
+  });
+
+  it("gives field edges and row dividers 3:1 on the card in both themes", () => {
+    for (const [base, more] of themes()) {
+      const card = relative(rgbOf(base, "--card"));
+      for (const token of ["--control-edge", "--control-edge-hover", "--line-subtle", "--input"]) {
+        const value = more.includes(`${token}:`) ? more : base;
+        expect(contrast(card, relative(rgbOf(value, token)))).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrast(card, relative(rgbOf(more, "--border")))).toBeGreaterThanOrEqual(1.6);
+    }
+  });
+});
+
 describe("print tokens", () => {
-  const print = readFileSync(resolve(__dirname, "../export/print.css"), "utf8");
+  // Deliberate: pale hairlines print badly, so exports keep the darker edges and the old radius.
+  it("keeps its own stronger edges and radius", () => {
+    for (const line of [
+      "--border: 214 32% 81%;",
+      "--line-subtle: 214 32% 91%;",
+      "--control-edge: 215 22% 72%;",
+      "--control-edge-hover: 215 22% 62%;",
+      "--radius: 0.625rem;",
+    ]) {
+      expect(printCss).toContain(line);
+    }
+  });
+
+  it("pins the band fill, so a dark app theme cannot reach a document", () => {
+    expect(printCss).toContain(lightBlock.match(/--band: [^;]+;/)![0]);
+  });
 
   it("keeps exported documents flat", () => {
     for (const token of ["card", "lift", "pop"]) {
-      expect(print).toContain(`--shadow-${token}: none;`);
+      expect(printCss).toContain(`--shadow-${token}: none;`);
     }
   });
 
   it("mirrors the light muted text", () => {
     const muted = lightBlock.match(/--muted-foreground: [^;]+;/)![0];
-    expect(print).toContain(muted);
+    expect(printCss).toContain(muted);
   });
 
   it("mirrors the light primary text role", () => {
-    expect(print).toContain("--primary-text: 221 83% 44%;");
+    expect(printCss).toContain("--primary-text: 221 83% 44%;");
   });
 });
 

@@ -74,6 +74,6 @@ describe("Button semantic action variants and xs size", () => {
     const cls = screen.getByRole("button", { name: "Compact" }).className;
     expect(cls).toContain("h-7");
     expect(cls).toContain("text-xs");
-    expect(cls).toContain("rounded-md");
+    expect(cls).toContain("rounded-[var(--control-radius)]");
   });
 });

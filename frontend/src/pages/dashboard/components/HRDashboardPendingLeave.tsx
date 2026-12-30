@@ -32,7 +32,7 @@ export const HRDashboardPendingLeave: React.FC<HRDashboardPendingLeaveProps> = (
       {items.map((r) => (
         <div
           key={r.id}
-          className="group border-border/70 bg-card hover:bg-muted/50 flex items-center justify-between rounded-xl border p-5 transition-colors motion-reduce:transition-none"
+          className="group border-border bg-card hover:bg-muted/50 flex items-center justify-between rounded-xl border p-5 transition-colors motion-reduce:transition-none"
         >
           <div className="flex items-center gap-4">
             <div className="bg-primary/10 text-primary group-hover:bg-primary/20 flex h-12 w-12 items-center justify-center rounded-xl transition-colors">

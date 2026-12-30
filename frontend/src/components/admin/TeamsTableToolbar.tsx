@@ -31,7 +31,7 @@ export const TeamsTableToolbar: React.FC<TeamsTableToolbarProps> = ({
   columnVisibility,
   onColumnVisibilityChange,
 }) => (
-  <FilterToolbar className="border-border/50 border-b p-5">
+  <FilterToolbar className="border-line-subtle border-b p-5">
     <FilterToolbar.Search>
       <SearchField
         placeholder="Search teams..."

@@ -56,7 +56,7 @@ export function PmUpcomingApprovedLeave({
     );
   }
   return (
-    <ul className="divide-border/60 divide-y">
+    <ul className="divide-line-subtle divide-y">
       {rows.map((row) => {
         const days = row.days_counted ?? row.days_in_window;
         return (

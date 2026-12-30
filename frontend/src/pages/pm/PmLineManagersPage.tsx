@@ -104,7 +104,7 @@ export const PmLineManagersPage: React.FC = () => {
 
       <section
         aria-label="Paired Line Managers"
-        className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+        className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
       >
         <CardHeaderBand
           title="Paired Line Managers"
@@ -291,7 +291,7 @@ export const PmLineManagersPage: React.FC = () => {
               </table>
             </div>
 
-            <div className="divide-border/50 divide-y md:hidden">
+            <div className="divide-line-subtle divide-y md:hidden">
               {filteredManagers.map((lm) => {
                 const status = pmSlaStateOf(slaById.get(lm.id));
                 return (

@@ -104,7 +104,7 @@ const weeklyLog = (flag: IdleFlag): React.ReactNode => {
   return (
     <ol className="space-y-3">
       {updates.map((update) => (
-        <li key={update.id} className="border-border/60 rounded-xl border p-3">
+        <li key={update.id} className="border-border rounded-xl border p-3">
           <p className="text-foreground text-xs font-semibold">Week of {update.week_of}</p>
           {update.status_note && (
             <p className="mt-1 text-sm break-words whitespace-pre-wrap">{update.status_note}</p>

@@ -214,7 +214,7 @@ export function PmTeamLeaveTimeline({
     balance ? `${balance.used}/${balance.allowance + balance.carry_over}` : "—";
   if (isMobile || compact) {
     return (
-      <ul aria-label={label} className="divide-border/60 min-w-0 divide-y">
+      <ul aria-label={label} className="divide-line-subtle min-w-0 divide-y">
         {sortedPeople.map((person) => {
           const first = person.rows[0];
           return (
@@ -266,7 +266,7 @@ export function PmTeamLeaveTimeline({
         tabIndex={0}
       >
         <div
-          className="divide-border/60 divide-y"
+          className="divide-line-subtle divide-y"
           style={{ minWidth: `calc(var(--tl-name) + ${days.length * 24}px)` }}
         >
           <div className="grid gap-x-0.5 pb-1.5" style={{ gridTemplateColumns }}>

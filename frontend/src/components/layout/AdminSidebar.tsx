@@ -117,7 +117,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       className={`border-border bg-card fixed inset-y-0 left-0 z-50 flex flex-col border-r md:static ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
     >
       <div
-        className={`border-border/70 flex min-h-[56px] items-center border-b px-3 py-2 ${collapsed ? "flex-col gap-2" : "justify-between"}`}
+        className={`border-border flex min-h-[56px] items-center border-b px-3 py-2 ${collapsed ? "flex-col gap-2" : "justify-between"}`}
       >
         <div
           className={`flex min-w-0 items-center gap-2.5 text-base font-bold ${collapsed ? "justify-center" : ""}`}
@@ -206,7 +206,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </ul>
       </nav>
 
-      <div className="border-border/30 border-t px-3 pt-2 pb-[calc(0.5rem+var(--safe-area-bottom))]">
+      <div className="border-line-subtle border-t px-3 pt-2 pb-[calc(0.5rem+var(--safe-area-bottom))]">
         <SidebarProfileMenu user={user} collapsed={collapsed} onLogout={onLogout} />
       </div>
     </motion.aside>

@@ -108,7 +108,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       data-testid="timeline-view"
       className="bg-card text-card-foreground flex h-full flex-1 flex-col overflow-x-auto overflow-y-auto"
     >
-      <div className="border-border/70 bg-card sticky left-0 flex flex-wrap items-center justify-between gap-2 border-b p-3 sm:px-4">
+      <div className="border-border bg-card sticky left-0 flex flex-wrap items-center justify-between gap-2 border-b p-3 sm:px-4">
         <div>
           <h2 className="text-foreground text-sm font-bold tracking-tight">
             Team Schedule &amp; Overlap Timeline
@@ -143,10 +143,10 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       {/* ds-allow-hardcode: keeps 30+ day columns legible; the wrapper scrolls horizontally */}
       <div className="min-w-[900px] flex-1">
         <div
-          className="border-border/70 bg-muted sticky top-0 z-20 border-b text-center font-mono text-xs"
+          className="border-border bg-muted sticky top-0 z-20 border-b text-center font-mono text-xs"
           style={{ display: "grid", gridTemplateColumns }}
         >
-          <div className="text-muted-foreground border-border/60 bg-muted sticky left-0 z-10 border-r p-2 text-left font-sans font-bold">
+          <div className="text-muted-foreground border-border bg-muted sticky left-0 z-10 border-r p-2 text-left font-sans font-bold">
             Team Member
           </div>
           {days.map((day) => {
@@ -156,7 +156,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               <div
                 key={day.dayNum}
                 className={cn(
-                  "border-border/40 flex flex-col items-center justify-center border-r py-1.5",
+                  "border-border flex flex-col items-center justify-center border-r py-1.5",
                   day.isToday
                     ? "bg-primary text-primary-foreground font-bold shadow-xs"
                     : day.isWeekend
@@ -178,7 +178,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           })}
         </div>
 
-        <div className="divide-border/50 divide-y">
+        <div className="divide-line-subtle divide-y">
           {users.length === 0 ? (
             <div className="text-muted-foreground p-8 text-center text-xs">
               No team members found for selected workspaces.
@@ -194,7 +194,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                   className="hover:bg-muted/20 transition-colors"
                   style={{ display: "grid", gridTemplateColumns }}
                 >
-                  <div className="border-border/60 bg-card sticky left-0 z-10 border-r">
+                  <div className="border-border bg-card sticky left-0 z-10 border-r">
                     <button
                       type="button"
                       className="hover:bg-muted/40 focus-visible:ring-ring flex w-full min-w-0 items-center gap-2 p-2 text-left focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset"
@@ -220,7 +220,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                     );
                     if (!active) {
                       const emptyClass = cn(
-                        "border-border/40 h-10 border-r",
+                        "border-line-subtle h-10 border-r",
                         day.isWeekend && "bg-muted/30",
                         conflictsByDate?.has(day.dateStr) && "bg-tone-warning-surface/40"
                       );
@@ -247,7 +247,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                         type="button"
                         onClick={() => onEventActivate?.(active.event)}
                         className={cn(
-                          "border-border/40 focus-visible:ring-ring flex h-10 items-center justify-center border-r font-mono text-xs font-bold transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
+                          "border-line-subtle focus-visible:ring-ring flex h-10 items-center justify-center border-r font-mono text-xs font-bold transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
                           style.cell
                         )}
                         title={`${name}: ${active.event.title} (${active.event.type})`}

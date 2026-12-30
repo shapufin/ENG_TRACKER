@@ -210,7 +210,7 @@ export const PayrollRunsPage: React.FC = () => {
       </div>
 
       <GlassCard className="overflow-hidden p-0">
-        <div className="border-border/60 flex flex-wrap items-center gap-2 border-b px-6 py-4">
+        <div className="border-border flex flex-wrap items-center gap-2 border-b px-6 py-4">
           <Label htmlFor="payroll-year">Year</Label>
           <Select
             value={selectedYear ? String(selectedYear) : ""}

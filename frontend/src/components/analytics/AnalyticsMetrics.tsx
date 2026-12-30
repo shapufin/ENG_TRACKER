@@ -56,7 +56,7 @@ export const AnalyticsMetrics: React.FC<AnalyticsMetricsProps> = ({
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-24 animate-pulse rounded-xl border border-border/70 bg-card" />
+          <div key={i} className="border-border bg-card h-24 animate-pulse rounded-xl border" />
         ))}
       </div>
     );
@@ -66,8 +66,8 @@ export const AnalyticsMetrics: React.FC<AnalyticsMetricsProps> = ({
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
-          <p className="text-sm text-muted-foreground">Failed to load analytics data</p>
-          <p className="mt-1 text-xs text-muted-foreground">Please try again later</p>
+          <p className="text-muted-foreground text-sm">Failed to load analytics data</p>
+          <p className="text-muted-foreground mt-1 text-xs">Please try again later</p>
         </div>
       </div>
     );

@@ -172,7 +172,7 @@ export function PmScorecardRecords({
 
       <section
         aria-label="Records filters"
-        className="border-border bg-card space-y-3 rounded-xl border p-4 shadow-xs"
+        className="border-border bg-card shadow-card space-y-3 rounded-xl border p-4"
       >
         <div className="flex flex-wrap items-center gap-2">
           <SearchField
@@ -304,7 +304,7 @@ export function PmScorecardRecords({
 
       <section
         aria-label="Governance records"
-        className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+        className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
       >
         <CardHeaderBand
           title="Governance records & shared notes"
@@ -429,7 +429,7 @@ export function PmScorecardRecords({
               </table>
             </div>
 
-            <div className="divide-border/50 divide-y md:hidden">
+            <div className="divide-line-subtle divide-y md:hidden">
               {records.map((rec) => {
                 return (
                   <div key={rec.id} className="space-y-2 p-4">

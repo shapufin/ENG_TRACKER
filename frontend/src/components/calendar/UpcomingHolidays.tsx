@@ -17,7 +17,7 @@ interface UpcomingHolidaysProps {
  */
 export const UpcomingHolidays: React.FC<UpcomingHolidaysProps> = ({ holidays }) => {
   return (
-    <div className="border-line-subtle bg-card mt-3 rounded-xl border p-4">
+    <div className="border-border bg-card mt-3 rounded-xl border p-4">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className={`rounded-lg p-1.5 ${toneSurfaceClass.info}`}>
@@ -33,7 +33,7 @@ export const UpcomingHolidays: React.FC<UpcomingHolidaysProps> = ({ holidays }) 
       </div>
 
       {holidays.length > 0 ? (
-        <div className="divide-border/50 divide-y">
+        <div className="divide-line-subtle divide-y">
           {holidays.map((holiday) => (
             <div key={holiday.id} className="py-2 first:pt-1 last:pb-0">
               <div className="flex items-center justify-between gap-2">

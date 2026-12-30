@@ -88,7 +88,7 @@ export const HRLeaveTable: React.FC<HRLeaveTableProps> = ({ leaves }) => {
 
   return (
     <GlassCard className="overflow-hidden p-0">
-      <CardHeader className="border-border/60 border-b px-5 py-3.5">
+      <CardHeader className="border-border border-b px-5 py-3.5">
         <CardTitle className="text-sm font-semibold">Leave Requests</CardTitle>
       </CardHeader>
       <DataTable

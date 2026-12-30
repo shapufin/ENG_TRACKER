@@ -43,7 +43,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ items, ariaLabel, layoutId, 
   return (
     <GlassCard className={cn("overflow-hidden p-0", className)}>
       <section aria-label={ariaLabel}>
-        <div className="divide-border/70 grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <div className="divide-line-subtle grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
           {items.map((item) => {
             const tone = item.tone ?? "default";
             const valueToneClass = tone === "default" ? "text-foreground" : toneTextClass[tone];

@@ -311,7 +311,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
           </div>
         </FilterToolbar>
 
-        <FilterToolbar className="border-border/60 gap-3 border-t pt-3">
+        <FilterToolbar className="border-border gap-3 border-t pt-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <Label
               htmlFor="records-date-range"
@@ -490,7 +490,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
                   })}
                 </TabsList>
               </div>
-              <div className="border-line-subtle bg-muted/50 flex items-center justify-between gap-2.5 border-t px-3.5 py-3">
+              <div className="border-border bg-muted/50 flex items-center justify-between gap-2.5 border-t px-3.5 py-3">
                 <div className="min-w-0">
                   <div className="text-foreground text-xs font-semibold">Resolved rate</div>
                   <p className="text-muted-foreground mt-0.5 text-xs">

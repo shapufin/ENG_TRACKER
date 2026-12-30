@@ -162,7 +162,7 @@ export const CRBulkCommandDrawer: React.FC<CRBulkCommandDrawerProps> = ({
                         className={`rounded-lg border px-3 py-3 text-left text-sm transition-colors ${
                           selected
                             ? "border-primary bg-primary/10 text-foreground"
-                            : "border-border/60 bg-background/40 hover:bg-muted"
+                            : "border-border bg-background/40 hover:bg-muted"
                         }`}
                       >
                         <span className="font-medium">{option.label}</span>

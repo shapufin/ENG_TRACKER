@@ -45,7 +45,7 @@ export const SkillsMemberDetail: React.FC<SkillsMemberDetailProps> = ({
             <h3 className="text-muted-foreground px-3 py-2 text-xs font-semibold">
               {group.name} ({group.skills.length})
             </h3>
-            <div className="divide-border/70 divide-y">
+            <div className="divide-line-subtle divide-y">
               {visibleSkills.map((coverageSkill) => {
                 const skill = row.skills.find(
                   (candidate) => candidate.skill_id === coverageSkill.skill_id

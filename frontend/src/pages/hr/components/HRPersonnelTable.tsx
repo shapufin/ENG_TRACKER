@@ -333,7 +333,7 @@ export const HRPersonnelTable: React.FC<HRPersonnelTableProps> = ({
 
   return (
     <GlassCard className="overflow-hidden p-0">
-      <div className="border-border/60 flex flex-col gap-3 border-b px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="border-border flex flex-col gap-3 border-b px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold">Identity Breakdown (Aggregated)</h3>
           <span className="text-muted-foreground font-mono text-xs tabular-nums">
@@ -374,14 +374,14 @@ export const HRPersonnelTable: React.FC<HRPersonnelTableProps> = ({
           {teamGroups.map(({ team, members }) => {
             const isCollapsed = collapsedTeams[team] ?? false;
             return (
-              <div key={team} className="border-border/60 overflow-hidden rounded-xl border">
+              <div key={team} className="border-border overflow-hidden rounded-xl border">
                 <button
                   type="button"
                   aria-expanded={!isCollapsed}
                   onClick={() => setCollapsedTeams((prev) => ({ ...prev, [team]: !isCollapsed }))}
                   className={cn(
                     "bg-muted/25 hover:bg-muted/45 flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-left text-xs transition-colors",
-                    !isCollapsed && "border-border/60 border-b"
+                    !isCollapsed && "border-border border-b"
                   )}
                 >
                   <span className="flex items-center gap-2 font-mono font-semibold">

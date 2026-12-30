@@ -83,7 +83,7 @@ export const ClientAssignmentSection: React.FC = () => {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-border/50 divide-y">
+                  <tbody className="divide-line-subtle divide-y">
                     {visibleMembers.map((m) => {
                       const name = displayName(m);
                       const draft = effective[m.user.id] ?? [];

@@ -35,7 +35,7 @@ export const SkillsMemberList: React.FC<SkillsMemberListProps> = ({ rows, onRate
               topSkills.map((skill) => (
                 <div
                   key={skill.user_skill_id}
-                  className="border-border/70 flex items-center justify-between gap-3 rounded-md border px-3 py-2"
+                  className="border-border flex items-center justify-between gap-3 rounded-md border px-3 py-2"
                 >
                   <span className="min-w-0 truncate text-sm" title={skill.skill_name}>
                     {skill.skill_name}

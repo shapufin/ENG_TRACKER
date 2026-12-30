@@ -85,7 +85,7 @@ export const MfaPromptModal: React.FC = () => {
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <ul className="border-border/60 bg-surface-sunken text-muted-foreground space-y-2 rounded-lg border p-3 text-sm">
+          <ul className="border-border bg-surface-sunken text-muted-foreground space-y-2 rounded-lg border p-3 text-sm">
             <li className="flex items-start gap-2.5">
               <ShieldCheck
                 className="text-tone-success-text mt-0.5 h-4 w-4 shrink-0"

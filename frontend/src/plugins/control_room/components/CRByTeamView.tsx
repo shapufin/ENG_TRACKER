@@ -37,7 +37,7 @@ const TeamCard: React.FC<{
       <div
         className={cn(
           "flex flex-row items-center justify-between gap-2 p-4",
-          open && "border-border/40 border-b"
+          open && "border-line-subtle border-b"
         )}
       >
         <div className="flex items-center gap-3">
@@ -72,7 +72,7 @@ const TeamCard: React.FC<{
               No standby scheduled in this range.
             </p>
           ) : (
-            <ul className="divide-border/40 divide-y">
+            <ul className="divide-line-subtle divide-y">
               {group.users.map((user) => (
                 <li key={user.user_id} className="flex items-center gap-3 py-2.5">
                   <span className="bg-primary/10 text-primary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">

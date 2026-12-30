@@ -80,11 +80,11 @@ export const WeekViewUserRow: React.FC<WeekViewUserRowProps> = ({
 }) => {
   const userName = userDisplayName(user);
   return (
-    <div className="border-border/50 grid grid-cols-[240px_repeat(7,minmax(0,1fr))] border-b">
+    <div className="border-line-subtle grid grid-cols-[240px_repeat(7,minmax(0,1fr))] border-b">
       <button
         type="button"
         onClick={() => onUserClick?.(user.id)}
-        className="border-border/60 hover:bg-table-hover focus-visible:ring-ring/60 flex items-center gap-3 border-r px-4 py-3 text-left transition focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset"
+        className="border-border hover:bg-table-hover focus-visible:ring-ring/60 flex items-center gap-3 border-r px-4 py-3 text-left transition focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset"
       >
         <UserAvatar name={userName} email={user.email} colorSeed={user.id} />
         <div className="min-w-0">
@@ -157,7 +157,7 @@ export const WeekViewUserRow: React.FC<WeekViewUserRowProps> = ({
               onRangeDragEnd(day);
             }}
             className={cn(
-              "border-border/60 hover:bg-table-hover min-h-[92px] border-r p-2 transition last:border-r-0",
+              "border-border hover:bg-table-hover min-h-[92px] border-r p-2 transition last:border-r-0",
               isRangeStart || isRangeEnd
                 ? "bg-primary/15 ring-primary/60 ring-2 ring-inset"
                 : isInRange

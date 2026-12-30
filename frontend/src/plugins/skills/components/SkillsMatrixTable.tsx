@@ -166,7 +166,7 @@ export const SkillsMatrixTable: React.FC<SkillsMatrixTableProps> = ({
                         >
                           <span
                             aria-hidden="true"
-                            className="border-border/70 h-2.5 w-2.5 rounded-full border bg-transparent"
+                            className="border-border h-2.5 w-2.5 rounded-full border bg-transparent"
                           />
                         </button>
                       </td>

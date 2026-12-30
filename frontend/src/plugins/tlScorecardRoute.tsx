@@ -57,7 +57,7 @@ class RetryableCard<P extends object> extends React.Component<RetryProps<P>, Ret
   render() {
     if (this.state.failed) {
       return (
-        <section className="border-line-subtle bg-card text-card-foreground flex flex-col items-start gap-2 rounded-xl border p-4 shadow-[var(--shadow-card)]">
+        <section className="border-border bg-card text-card-foreground flex flex-col items-start gap-2 rounded-xl border p-4 shadow-[var(--shadow-card)]">
           <p role="alert" className="text-muted-foreground text-sm">
             {this.props.message}
           </p>

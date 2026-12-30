@@ -45,7 +45,7 @@ export const SidebarSection: React.FC<SidebarSectionProps> = ({
   if (collapsed) {
     return (
       <>
-        <li aria-hidden="true" className="border-border/50 my-1 border-t first:hidden" />
+        <li aria-hidden="true" className="border-line-subtle my-1 border-t first:hidden" />
         {children}
       </>
     );
@@ -55,14 +55,14 @@ export const SidebarSection: React.FC<SidebarSectionProps> = ({
     <li
       data-sidebar-section={id}
       hidden={empty}
-      className="border-border/50 border-t pt-3 first:border-t-0 first:pt-0"
+      className="border-line-subtle border-t pt-3 first:border-t-0 first:pt-0"
     >
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="text-muted-foreground/80 hover:text-foreground focus-visible:ring-ring flex h-7 w-full items-center gap-1 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex h-7 w-full items-center gap-1 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         <span className="flex-1 text-left">{label}</span>
         <ChevronDown

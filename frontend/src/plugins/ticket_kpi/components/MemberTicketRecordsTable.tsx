@@ -424,7 +424,7 @@ const TicketRecordCards: React.FC<CardsProps> = ({ columns, results, message, on
   }
   const details = columns.filter((f) => !CARD_HEADLINE.has(f));
   return (
-    <ul className="divide-border/30 divide-y">
+    <ul className="divide-line-subtle divide-y">
       {results.map((row) => (
         <li key={row.id} className="space-y-2 px-4 py-3">
           <div className="flex items-start justify-between gap-3">

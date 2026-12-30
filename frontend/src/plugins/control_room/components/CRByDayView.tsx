@@ -98,7 +98,7 @@ const DayDetailPopover: React.FC<{
 
   return (
     <div className="w-72">
-      <div className="border-border/40 mb-2 border-b pb-2">
+      <div className="border-line-subtle mb-2 border-b pb-2">
         <p className="text-sm font-semibold">{format(day, "EEEE, MMM d")}</p>
         <p className="text-muted-foreground text-xs">
           {rows.length} {rows.length === 1 ? "person" : "people"} on standby
@@ -106,7 +106,7 @@ const DayDetailPopover: React.FC<{
       </div>
       <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
         {sorted.map((row) => (
-          <div key={row.id} className="border-border/30 bg-muted/30 rounded-lg border p-2">
+          <div key={row.id} className="border-border bg-muted/30 rounded-lg border p-2">
             <div className="flex items-center gap-2">
               <span className="truncate text-sm font-medium">{row.user_name}</span>
               {row.is_overnight && <OvernightIcon />}
@@ -146,7 +146,7 @@ const DayCell: React.FC<{
     <div
       className={cn(
         "min-h-[88px] rounded-lg border p-1.5 text-left transition-colors",
-        inMonth ? "border-border/50 bg-card/40" : "bg-muted/10 border-transparent",
+        inMonth ? "border-border bg-card/40" : "bg-muted/10 border-transparent",
         today && "border-primary/60 bg-primary/5",
         hasPeople && "border-primary/30 bg-primary/5",
         hasPeople && "hover:border-primary/50 hover:bg-primary/10 cursor-pointer"
@@ -156,7 +156,7 @@ const DayCell: React.FC<{
         <span
           className={cn(
             "text-xs font-semibold tabular-nums",
-            inMonth ? "text-foreground" : "text-muted-foreground/40",
+            inMonth ? "text-foreground" : "text-muted-foreground",
             today && "text-primary"
           )}
         >

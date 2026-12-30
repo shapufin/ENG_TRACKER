@@ -434,7 +434,7 @@ export const EPRSection: React.FC<EPRSectionProps> = ({
               No cycles match this filter.
             </p>
           ) : (
-            <ul className="divide-border/50 divide-y">
+            <ul className="divide-line-subtle divide-y">
               {shown.map(({ cycle }) => (
                 <CycleRow
                   key={cycle.id}

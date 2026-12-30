@@ -53,7 +53,7 @@ const Body: React.FC<Omit<CustomizeTabsSheetProps, "open">> = ({
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
-        <ul className="divide-border/50 divide-y">
+        <ul className="divide-line-subtle divide-y">
           {items.map(({ path, label, icon: Icon }) => {
             const checked = selected.has(path);
             return (

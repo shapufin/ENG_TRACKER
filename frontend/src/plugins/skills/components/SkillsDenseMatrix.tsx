@@ -234,7 +234,7 @@ export const SkillsDenseMatrix: React.FC<SkillsDenseMatrixProps> = ({
                             role="gridcell"
                             aria-rowindex={firstBodyRowIndex + rowIndex}
                             aria-colindex={virtualItem.index + 2}
-                            className={`border-border/40 flex items-center justify-center border-t py-1.5 transition-colors ${CELL_HEIGHT} ${
+                            className={`border-line-subtle flex items-center justify-center border-t py-1.5 transition-colors ${CELL_HEIGHT} ${
                               hoveredRow === rowIndex || hoveredCol === virtualItem.index
                                 ? HOVER_HIGHLIGHT
                                 : ""
@@ -259,7 +259,7 @@ export const SkillsDenseMatrix: React.FC<SkillsDenseMatrixProps> = ({
                             >
                               <span
                                 aria-hidden="true"
-                                className="border-border/70 h-2.5 w-2.5 rounded-full border bg-transparent"
+                                className="border-border h-2.5 w-2.5 rounded-full border bg-transparent"
                               />
                             </button>
                           </div>
@@ -272,7 +272,7 @@ export const SkillsDenseMatrix: React.FC<SkillsDenseMatrixProps> = ({
                           role="gridcell"
                           aria-rowindex={firstBodyRowIndex + rowIndex}
                           aria-colindex={virtualItem.index + 2}
-                          className={`border-border/40 flex items-center justify-center border-t py-1.5 transition-colors ${CELL_HEIGHT} ${
+                          className={`border-line-subtle flex items-center justify-center border-t py-1.5 transition-colors ${CELL_HEIGHT} ${
                             hoveredRow === rowIndex || hoveredCol === virtualItem.index
                               ? HOVER_HIGHLIGHT
                               : ""

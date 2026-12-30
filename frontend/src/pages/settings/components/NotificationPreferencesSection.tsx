@@ -200,7 +200,7 @@ export const NotificationPreferencesSection: React.FC = () => {
             No notification preferences are available for your role.
           </p>
         ) : (
-          <div className="border-border/70 overflow-x-auto rounded-lg border">
+          <div className="border-border overflow-x-auto rounded-lg border">
             <table className="w-full text-sm">
               <thead className={TABLE_HEAD_ROW_CLASS}>
                 <tr>
@@ -211,7 +211,7 @@ export const NotificationPreferencesSection: React.FC = () => {
                   {renderChannelHeader("Push")}
                 </tr>
               </thead>
-              <tbody className="divide-border/40 divide-y">
+              <tbody className="divide-line-subtle divide-y">
                 {renderSection(hbprRows.length > 0 ? "HBPR Governance" : null, hbprRows)}
                 {renderSection(hbprRows.length > 0 ? "Other notifications" : null, otherRows)}
               </tbody>

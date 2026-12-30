@@ -161,7 +161,7 @@ export function ResourceAccessPage() {
       {/* Summary metrics */}
       <GlassCard className="overflow-visible p-0" glow="primary">
         <div className="grid gap-0 md:grid-cols-[1.4fr_1fr]">
-          <div className="border-border/60 border-b p-6 md:border-r md:border-b-0 md:p-8">
+          <div className="border-border border-b p-6 md:border-r md:border-b-0 md:p-8">
             <div className="flex items-start gap-4">
               <div className="bg-primary/10 text-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
                 <KeyRound className="h-6 w-6" />
@@ -178,7 +178,7 @@ export function ResourceAccessPage() {
               </div>
             </div>
           </div>
-          <div className="divide-border/60 grid grid-cols-2 divide-x">
+          <div className="divide-line-subtle grid grid-cols-2 divide-x">
             <div className="flex flex-col justify-center p-6">
               <p className="text-muted-foreground text-xs font-medium">Groups</p>
               <p className="mt-2 text-3xl font-semibold tracking-tight">{totalCount}</p>
@@ -349,7 +349,7 @@ export function ResourceAccessPage() {
           </div>
 
           {/* Mobile stacked cards */}
-          <div className="divide-border/40 divide-y md:hidden">
+          <div className="divide-line-subtle divide-y md:hidden">
             {groupList.map((group) => (
               <div
                 key={group.id}
@@ -403,7 +403,7 @@ export function ResourceAccessPage() {
 
           {/* Pagination footer */}
           {totalPages > 1 && (
-            <div className="border-border/60 text-muted-foreground flex items-center justify-between gap-3 border-t px-4 py-3 text-xs">
+            <div className="border-border text-muted-foreground flex items-center justify-between gap-3 border-t px-4 py-3 text-xs">
               <span>
                 Page {page} of {totalPages}
                 {totalCount > 0 && ` · ${totalCount} groups`}
@@ -454,7 +454,7 @@ export function ResourceAccessPage() {
         confirmLabel="Delete groups"
         variant="destructive"
       >
-        <div className="border-border/60 bg-muted/20 space-y-3 rounded-lg border p-3 text-sm">
+        <div className="border-border bg-muted/20 space-y-3 rounded-lg border p-3 text-sm">
           <p className="font-medium">Plugin access that will be removed</p>
           {selectedPluginAccess.length > 0 ? (
             <ul className="text-muted-foreground space-y-1">

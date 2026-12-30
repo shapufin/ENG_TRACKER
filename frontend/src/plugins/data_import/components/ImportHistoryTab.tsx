@@ -77,7 +77,7 @@ export const ImportHistoryTab: React.FC<ImportHistoryTabProps> = ({ batches, tar
   return (
     <>
       <GlassCard className="overflow-hidden">
-        <CardHeader className="border-border/60 border-b px-6 py-4">
+        <CardHeader className="border-border border-b px-6 py-4">
           <CardTitle>Import History</CardTitle>
         </CardHeader>
         <CardContent className="p-0">

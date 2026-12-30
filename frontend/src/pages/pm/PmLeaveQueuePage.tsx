@@ -139,7 +139,7 @@ export const PmLeaveQueuePage: React.FC = () => {
 
       <section
         aria-label="Leave queue filters"
-        className="border-border bg-card grid gap-3 rounded-xl border p-4 shadow-xs sm:grid-cols-3"
+        className="border-border bg-card shadow-card grid gap-3 rounded-xl border p-4 sm:grid-cols-3"
       >
         <div className="space-y-1">
           <Label htmlFor="pm-queue-status" className="text-muted-foreground text-xs">
@@ -215,7 +215,7 @@ export const PmLeaveQueuePage: React.FC = () => {
       ) : (
         <section
           aria-label="Line Manager leave history"
-          className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+          className="border-border bg-card shadow-card overflow-hidden rounded-xl border"
         >
           {queueQuery.isLoading || queueQuery.isPlaceholderData ? (
             <div className="space-y-3 p-5" aria-busy="true">
@@ -289,7 +289,7 @@ export const PmLeaveQueuePage: React.FC = () => {
                   </tbody>
                 </table>
               </div>
-              <div className="divide-border/50 divide-y md:hidden">
+              <div className="divide-line-subtle divide-y md:hidden">
                 {rows.map((row) => (
                   <div key={row.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">

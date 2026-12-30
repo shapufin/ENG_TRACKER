@@ -29,8 +29,9 @@ Fix a look in the token or the primitive, never per call site.
 - Tokens (`theme/tokens.css`, light and dark): `--control-h-xs/-h-sm/-h/-h-lg` (1.75 / 2 / 2.25 / 2.5rem; under `pointer: coarse`
   `-h` is 2.75rem, `-h-sm` 2.5rem and `-h-xs` 2.5rem, so chips and `control-sm` buttons grow on touch), `--control-radius`,
   `--control-edge`, `--control-edge-hover`, `--field-bg`. Contrast values are pinned in `theme/tokens.test.ts`.
-- Decision D1 (soft edge): the field edge is about 2:1 on a card (dark and light); the focus ring (>= 3:1) and the
-  always-visible icon/placeholder carry the rest. Controls keep a real `border` (forced-colors safe).
+- Pale edges (theme plan, 2026-12-29, replaces decision D1): the light field edge is the card edge,
+  about 1.24:1; the focus ring (>= 3:1) and the always-visible icon/placeholder carry the rest.
+  `prefers-contrast: more` gives 3:1. Controls keep a real `border` (forced-colors safe).
 - `Chip`: a pressed chip gets Highlight colours and a check glyph under `forced-colors`. Counts inside a chip
   inherit its text colour at full opacity (never `opacity-70`). `SearchField`: no `role="search"` wrapper; Esc
   clears a non-empty field and is swallowed before a surrounding Dialog/Popover sees it (second Esc closes).
@@ -42,7 +43,7 @@ Fix a look in the token or the primitive, never per call site.
 
 A page has only two surfaces: the **page** and the **card** (`GlassCard`, flat: hairline + `--shadow-card`,
 no blur, hover lift only with `interactive`). A filter or chip panel is never a third grey card: it is the
-header strip of the card that holds the table (`border-b border-line-subtle`), or a borderless row on the page.
+header strip of the card that holds the table (`border-b border-border`), or a borderless row on the page.
 A toolbar and the table it filters live in ONE card (example: `UsersPageTable` + `UsersPageFilters`).
 Scoped exception (`tl_scorecard`, D2): tinted card header strips (`SCORECARD_TINTED_HEADER_CLASS`) and recessed sub-panel wells (`SCORECARD_WELL_CLASS`) using `bg-muted/50` inside a `bg-card` container count as part of that card, not a third surface.
 

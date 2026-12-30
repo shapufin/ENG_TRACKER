@@ -167,7 +167,7 @@ const EditableFact: React.FC<{
 
   const saveLabel = `Save ${label.toLowerCase()}`;
   return (
-    <div className="border-border/40 grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 border-b py-2 last:border-b-0">
+    <div className="border-line-subtle grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 border-b py-2 last:border-b-0">
       <span className="text-muted-foreground text-xs font-medium">
         <label htmlFor={`panel-${field}`}>{label}</label>
       </span>
@@ -278,7 +278,7 @@ const EditableTeams: React.FC<{
     draft.length !== currentValue.length || draft.some((id) => !currentValue.includes(id));
 
   return (
-    <div className="border-border/40 grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-3 border-b py-2 last:border-b-0">
+    <div className="border-line-subtle grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-3 border-b py-2 last:border-b-0">
       <span className="text-muted-foreground pt-2 text-xs font-medium">Teams</span>
       <div className="min-w-0 space-y-2">
         <TeamMultiSelect
@@ -386,7 +386,7 @@ const EditableTechs: React.FC<{
   }
 
   return (
-    <div className="border-border/40 grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-3 border-b py-2 last:border-b-0">
+    <div className="border-line-subtle grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-3 border-b py-2 last:border-b-0">
       <span className="text-muted-foreground pt-2 text-xs font-medium">Tech</span>
       <div className="min-w-0 space-y-2">
         <TechMultiSelect
@@ -489,7 +489,7 @@ const EditableTL: React.FC<{
 
   const saveLabel = `Save ${label.toLowerCase()}`;
   return (
-    <div className="border-border/40 grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 border-b py-2 last:border-b-0">
+    <div className="border-line-subtle grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 border-b py-2 last:border-b-0">
       <span className="text-muted-foreground text-xs font-medium">
         <label htmlFor={`panel-${field}`}>{label}</label>
       </span>
@@ -621,7 +621,7 @@ const EditableRoles: React.FC<{
   ].filter(Boolean) as string[];
 
   return (
-    <div className="border-border/40 space-y-2 border-b py-2 last:border-b-0">
+    <div className="border-line-subtle space-y-2 border-b py-2 last:border-b-0">
       <div className="flex items-center justify-between">
         <span className="text-muted-foreground text-xs font-medium">Roles</span>
         <div className="flex items-center gap-1.5">
@@ -1048,7 +1048,7 @@ export const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
             </DetailDrawerSection>
           )}
 
-          <div className="border-border/50 bg-muted/30 rounded-xl border px-3 py-2">
+          <div className="border-border bg-muted/30 rounded-xl border px-3 py-2">
             <p className="text-muted-foreground text-xs italic">
               Tip: assign roles from the team page, or edit them here.
             </p>

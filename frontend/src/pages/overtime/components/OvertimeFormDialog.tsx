@@ -242,7 +242,7 @@ export const OvertimeFormDialog: React.FC<OvertimeFormDialogProps> = ({
         onEndTimeChange={(v) => updateField("end_time", v)}
         overlapWarning={overlapWarning}
       />
-      <div className="border-border/70 bg-muted/30 flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
+      <div className="border-border bg-muted/30 flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
         <span className="text-muted-foreground font-medium">Payroll period</span>
         <span className="text-foreground font-medium">{payrollLabel}</span>
       </div>

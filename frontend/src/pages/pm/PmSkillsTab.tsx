@@ -165,7 +165,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
   return (
     <section
       aria-label="Team skills"
-      className="border-border bg-card space-y-4 rounded-xl border p-4 shadow-xs"
+      className="border-border bg-card shadow-card space-y-4 rounded-xl border p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -258,7 +258,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
 
           {view === "summary" ? (
             <>
-              <div className="border-border bg-card divide-border/50 divide-y overflow-hidden rounded-xl border lg:hidden">
+              <div className="border-border bg-card divide-line-subtle divide-y overflow-hidden rounded-xl border lg:hidden">
                 {members.map(({ member, strongest, weakest, ratingCount }) => (
                   <div key={member.id} className="space-y-2 p-4">
                     <div className="flex items-center justify-between gap-2">

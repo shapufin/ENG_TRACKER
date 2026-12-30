@@ -15,8 +15,8 @@ describe("surface recipes", () => {
     expect(surface).toEqual({
       card: "bg-card rounded-xl border",
       cardRaised: "border-border shadow-card",
-      cardFlat: "border-line-subtle",
-      band: "border-line-subtle bg-muted/50",
+      cardFlat: "border-border",
+      band: "border-border bg-band",
     });
   });
 
@@ -31,7 +31,7 @@ describe("surface recipes", () => {
       `${base} border-border overflow-hidden relative rounded-xl shadow-card`
     );
     expect(sorted(classesOf(<GlassCard variant="flat" />))).toBe(
-      `${base} border-line-subtle overflow-hidden relative rounded-xl`
+      `${base} border-border overflow-hidden relative rounded-xl`
     );
   });
 

@@ -21,15 +21,15 @@
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222 47% 11%;
     --muted: 212 36% 94%;
-    --muted-foreground: 220 10% 34%;
+    --muted-foreground: 215 16% 42%;
     --accent: 214 32% 93%;
     --accent-foreground: 222 47% 11%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
-    --border: 214 32% 81%;
+    --border: 214 32% 91%;
     --input: 215 16% 58%;
     --ring: 221 83% 53%;
-    --radius: 0.625rem;
+    --radius: 0.5rem;
     --safe-area-top: env(safe-area-inset-top, 0px);
     --safe-area-right: env(safe-area-inset-right, 0px);
     --safe-area-bottom: env(safe-area-inset-bottom, 0px);
@@ -39,8 +39,10 @@
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
     --card-raised: 0 0% 100%;
-    --surface-sunken: 212 36% 94%;
-    --line-subtle: 214 32% 91%;
+    --surface-sunken: var(--muted);
+    --line-subtle: 214 32% 94%;
+    /* Card header, table head and footer strips. */
+    --band: 210 40% 98%;
     --table-hover: 214 100% 97%;
     --input-bg: 0 0% 100%;
     --border-focus: 221 83% 70%;
@@ -90,8 +92,8 @@
     --tone-neutral-surface: 210 40% 98%;
     --tone-neutral-border: 214 32% 91%;
     --tone-neutral-text: 220 9% 43%;
-    --control-edge: 215 22% 72%;
-    --control-edge-hover: 215 22% 62%;
+    --control-edge: 214 32% 91%;
+    --control-edge-hover: 213 27% 84%;
     --field-bg: 0 0% 100%;
     --control-h-xs: 1.75rem;
     --control-h-sm: 2rem;
@@ -137,6 +139,7 @@
     --card-raised: 221 33% 11.5%;
     --surface-sunken: 221 40% 5.5%;
     --line-subtle: 220 28% 15%;
+    --band: 221 35% 10.6%;
     --table-hover: 219 32% 12%;
     --input-bg: 220 40% 6%;
     --border-focus: 219 45% 34%;
@@ -188,8 +191,8 @@
     --tone-neutral-surface: 221 33% 14% / 0.6;
     --tone-neutral-border: 219 30% 17%;
     --tone-neutral-text: 220 9% 60%;
-    --control-edge: 219 24% 31%;
-    --control-edge-hover: 219 24% 36%;
+    --control-edge: 219 24% 24%;
+    --control-edge-hover: 219 24% 31%;
     --field-bg: 221 38% 6.5%;
     --control-h-xs: 1.75rem;
     --control-h-sm: 2rem;
@@ -197,6 +200,28 @@
     --control-h-lg: 2.5rem;
     --control-radius: var(--radius-control);
     --shadow-pop: 0 8px 24px -6px hsl(0 0% 0% / 0.6), 0 2px 6px hsl(0 0% 0% / 0.4);
+  }
+}
+
+@layer base {
+  /* The pale edges are deliberate; this setting brings the strong ones back: card edge as it was,
+     field edges, row dividers and checkboxes at 3:1. Both themes are restated, or the light
+     values would leak into dark. */
+  @media (prefers-contrast: more) {
+    :root {
+      --border: 214 32% 81%;
+      --line-subtle: 215 16% 58%;
+      --control-edge: 215 16% 58%;
+      --control-edge-hover: 215 16% 47%;
+    }
+
+    .dark {
+      --border: 219 24% 31%;
+      --line-subtle: 219 20% 45%;
+      --control-edge: 219 20% 45%;
+      --control-edge-hover: 219 20% 55%;
+      --input: 219 20% 45%;
+    }
   }
 }
 

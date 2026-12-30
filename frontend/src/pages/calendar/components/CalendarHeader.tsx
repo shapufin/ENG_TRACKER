@@ -153,7 +153,7 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
 
       <div className="ml-auto flex flex-wrap items-center gap-1">
         <div
-          className="border-border/60 bg-muted/40 flex shrink-0 rounded-lg border p-0.5"
+          className="border-border bg-muted/40 flex shrink-0 rounded-lg border p-0.5"
           role="group"
           aria-label="Calendar view"
         >
@@ -166,7 +166,7 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
               className={cn(
                 "rounded-md px-2 py-1 text-xs font-medium transition",
                 viewMode === view.value
-                  ? "bg-background text-foreground font-semibold shadow-xs"
+                  ? "bg-foreground text-background font-semibold shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >

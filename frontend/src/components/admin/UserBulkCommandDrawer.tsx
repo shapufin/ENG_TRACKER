@@ -56,7 +56,7 @@ const SectionCard: React.FC<{
   <section
     className={cn(
       "rounded-xl border p-3.5 transition-colors",
-      applied ? "border-primary/30 bg-primary/[0.03]" : "border-border/60 bg-background/40",
+      applied ? "border-primary/30 bg-primary/[0.03]" : "border-border bg-background/40",
       className
     )}
   >
@@ -101,7 +101,7 @@ const ToggleSectionCard: React.FC<{
   <section
     className={cn(
       "rounded-xl border p-3.5 transition-colors",
-      applied ? "border-primary/30 bg-primary/[0.03]" : "border-border/60 bg-background/40"
+      applied ? "border-primary/30 bg-primary/[0.03]" : "border-border bg-background/40"
     )}
   >
     <div className="flex items-start justify-between gap-3">
@@ -169,7 +169,7 @@ const AssignmentSelect: React.FC<{
 };
 
 const ROLE_STATE_STYLES: Record<"unchanged" | "on" | "off", string> = {
-  unchanged: "border-border/60 bg-muted text-muted-foreground",
+  unchanged: "border-border bg-muted text-muted-foreground",
   on: "border-tone-success-border bg-tone-success-surface text-tone-success-text",
   off: "border-tone-danger-border bg-tone-danger-surface text-tone-danger-text",
 };
@@ -189,7 +189,7 @@ const RoleToggle: React.FC<{
       className={cn(
         "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors",
         state === "unchanged"
-          ? "border-border/60 bg-background/40"
+          ? "border-border bg-background/40"
           : "border-primary/25 bg-primary/[0.04]"
       )}
     >
@@ -322,7 +322,7 @@ export const UserBulkCommandDrawer: React.FC<UserBulkCommandDrawerProps> = ({
         </div>
 
         {onRemoveSelected && selectedCount > 0 && (
-          <div className="border-line-subtle bg-surface-sunken/50 -mx-1 shrink-0 space-y-1.5 rounded-xl border px-3.5 py-2.5">
+          <div className="border-border bg-surface-sunken/50 -mx-1 shrink-0 space-y-1.5 rounded-xl border px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-muted-foreground font-semibold">
                 Target users ({selectedCount}):
@@ -336,7 +336,7 @@ export const UserBulkCommandDrawer: React.FC<UserBulkCommandDrawerProps> = ({
                 return (
                   <span
                     key={profile.id}
-                    className="border-border/70 bg-card inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium shadow-2xs"
+                    className="border-border bg-card inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium shadow-2xs"
                   >
                     <span
                       aria-hidden="true"

@@ -41,7 +41,7 @@ export const HRDashboardCharts: React.FC<HRDashboardChartsProps> = ({
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <GlassCard className="lg:col-span-2" data-testid="hr-hours-chart">
-        <div className="border-border/60 flex items-center justify-between border-b p-6">
+        <div className="border-border flex items-center justify-between border-b p-6">
           <div>
             <h3 className="text-foreground text-lg font-semibold">Approved Hours</h3>
             <p className="text-muted-foreground text-sm">
@@ -120,7 +120,7 @@ export const HRDashboardCharts: React.FC<HRDashboardChartsProps> = ({
       </GlassCard>
 
       <GlassCard data-testid="hr-pipeline">
-        <div className="border-border/60 flex items-center justify-between border-b p-6">
+        <div className="border-border flex items-center justify-between border-b p-6">
           <h3 className="text-foreground text-lg font-semibold">Request Pipeline</h3>
         </div>
         <div className="space-y-8 p-8">

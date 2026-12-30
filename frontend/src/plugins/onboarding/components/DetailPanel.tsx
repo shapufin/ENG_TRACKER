@@ -160,7 +160,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               <p className="min-w-0 truncate text-sm font-semibold">{name}</p>
             </div>
 
-            <div className="divide-border/50 divide-y">
+            <div className="divide-line-subtle divide-y">
               {item.kind === "folder" ? (
                 <>
                   <MetaRow

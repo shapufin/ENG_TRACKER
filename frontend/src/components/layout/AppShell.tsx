@@ -170,7 +170,7 @@ export const AppShell = React.memo(() => {
       />
 
       <main className="admin-canvas flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="border-border/30 bg-card/30 flex items-center justify-between gap-2 border-b px-3 pt-[calc(0.75rem+var(--safe-area-top))] pb-3 backdrop-blur-sm md:hidden">
+        <div className="border-border bg-card/30 flex items-center justify-between gap-2 border-b px-3 pt-[calc(0.75rem+var(--safe-area-top))] pb-3 backdrop-blur-sm md:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               ref={mobileMenuButtonRef}
@@ -198,7 +198,7 @@ export const AppShell = React.memo(() => {
             />
           </div>
         </div>
-        <div className="border-border/60 bg-card/10 hidden border-b px-8 py-3 backdrop-blur-sm md:flex md:items-center md:justify-between md:gap-4">
+        <div className="border-border bg-card/10 hidden border-b px-8 py-3 backdrop-blur-sm md:flex md:items-center md:justify-between md:gap-4">
           <div className="flex min-w-0 items-center gap-2">
             <TeamContextPill />
           </div>

@@ -158,7 +158,7 @@ export const SuggestedTeamMoves: React.FC<SuggestedTeamMovesProps> = ({
       </div>
 
       {rows.length > 3 && (
-        <div className="border-border/40 mt-3 flex flex-wrap items-center gap-2 border-t pt-2">
+        <div className="border-line-subtle mt-3 flex flex-wrap items-center gap-2 border-t pt-2">
           <span className="text-muted-foreground text-xs font-medium">Basis:</span>
           <Chip
             pressed={basisFilter === "all"}
@@ -200,7 +200,7 @@ export const SuggestedTeamMoves: React.FC<SuggestedTeamMovesProps> = ({
           No suggestions match your filters.
         </p>
       ) : (
-        <ul className="divide-border/60 mt-3 divide-y text-sm">
+        <ul className="divide-line-subtle mt-3 divide-y text-sm">
           {pagedRows.map((row) => (
             <li key={row.user_id} className="flex flex-col gap-2 py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -261,7 +261,7 @@ export const SuggestedTeamMoves: React.FC<SuggestedTeamMovesProps> = ({
       )}
 
       {totalPages > 1 && (
-        <div className="border-border/60 mt-3 flex items-center justify-between border-t pt-3 text-xs">
+        <div className="border-border mt-3 flex items-center justify-between border-t pt-3 text-xs">
           <span className="text-muted-foreground tabular-nums">
             Showing {(currentPage - 1) * PAGE_SIZE + 1}–
             {Math.min(currentPage * PAGE_SIZE, filteredRows.length)} of {filteredRows.length}{" "}
