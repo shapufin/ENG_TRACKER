@@ -153,7 +153,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
             </div>
 
             <DialogBody key={activeTab} className="space-y-0 px-5">
-              <div className="border-border bg-card flex items-center gap-3 rounded-xl border p-3">
+              <div className="border-line-subtle flex items-center gap-3 rounded-lg border p-3">
                 <UserAvatar size="md" name={userName} email={user.email} colorSeed={user.id} />
                 <div className="min-w-0 flex-1">
                   <p className="text-foreground truncate text-base font-semibold">{userName}</p>
@@ -175,7 +175,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                     </div>
                   ) : (
                     <>
-                      <div className="border-border bg-card mt-3 rounded-xl border p-4">
+                      <div className="border-line-subtle mt-3 rounded-lg border p-4">
                         <div className="flex items-baseline justify-between gap-2">
                           <p className="font-mono tabular-nums">
                             <span className="text-foreground text-2xl font-bold">
@@ -307,7 +307,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                         return (
                           <li
                             key={entry.id}
-                            className="border-border bg-card flex items-start justify-between gap-3 rounded-xl border p-3"
+                            className="border-line-subtle flex items-start justify-between gap-3 rounded-lg border p-3"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -373,7 +373,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
 
               {activeTab === "policy" && (
                 <div className="mt-3 space-y-3">
-                  <div className="border-border bg-card rounded-xl border p-4">
+                  <div className="border-line-subtle rounded-lg border p-4">
                     <h4 className="text-foreground text-sm font-bold">
                       Allowance &amp; Carryover Rules
                     </h4>
@@ -383,7 +383,7 @@ export const UserStatusModal: React.FC<UserStatusModalProps> = ({
                       is no cap — and expires on March 31st.
                     </p>
                   </div>
-                  <div className="border-border bg-card rounded-xl border p-4">
+                  <div className="border-line-subtle rounded-lg border p-4">
                     <h4 className="text-foreground text-sm font-bold">Team Coverage Minimums</h4>
                     <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
                       Each team requires at least 50% active staffing on standard working days to

@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import React, { useMemo } from "react";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -45,54 +46,56 @@ export const ListViewAgenda: React.FC<ListViewAgendaProps> = ({
           <h3 className="text-muted-foreground mb-2 text-xs font-semibold">
             {format(parseISO(day), "EEE, MMM d")}
           </h3>
-          <ul className="divide-line-subtle border-border bg-card divide-y rounded-xl border">
-            {dayEvents.map((event) => {
-              const user = userLookup[event.userId || 0];
-              const name = user?.full_name || event.userName || "Unknown User";
-              const span = spanLabel(event);
-              return (
-                <li key={event.id} className="flex flex-col gap-2 px-3 py-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => event.userId && onUserClick?.(event.userId)}
-                      className="focus-visible:ring-ring/60 flex min-h-11 min-w-0 items-center gap-2 rounded-lg text-left focus-visible:ring-2 focus-visible:outline-hidden"
-                    >
-                      <UserAvatar name={name} email={user?.email} colorSeed={event.userId} />
-                      <span className="text-foreground truncate text-sm font-medium">{name}</span>
-                    </button>
-                    <span
-                      className={cn(
-                        "shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize",
-                        statusColors[event.status]
-                      )}
-                    >
-                      {event.status}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span
-                      className={cn(
-                        "rounded-full border px-2.5 py-0.5 font-medium capitalize",
-                        typeColors[event.type]
-                      )}
-                    >
-                      {event.type}
-                    </span>
-                    {span && <span className="text-muted-foreground">{span}</span>}
-                    {(event.hours || event.days) && (
-                      <span className="text-muted-foreground">
-                        {event.hours ? `${event.hours}h logged` : `${event.days} day(s)`}
+          <Card>
+            <ul className="divide-line-subtle divide-y">
+              {dayEvents.map((event) => {
+                const user = userLookup[event.userId || 0];
+                const name = user?.full_name || event.userName || "Unknown User";
+                const span = spanLabel(event);
+                return (
+                  <li key={event.id} className="flex flex-col gap-2 px-3 py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => event.userId && onUserClick?.(event.userId)}
+                        className="focus-visible:ring-ring/60 flex min-h-11 min-w-0 items-center gap-2 rounded-lg text-left focus-visible:ring-2 focus-visible:outline-hidden"
+                      >
+                        <UserAvatar name={name} email={user?.email} colorSeed={event.userId} />
+                        <span className="text-foreground truncate text-sm font-medium">{name}</span>
+                      </button>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize",
+                          statusColors[event.status]
+                        )}
+                      >
+                        {event.status}
                       </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span
+                        className={cn(
+                          "rounded-full border px-2.5 py-0.5 font-medium capitalize",
+                          typeColors[event.type]
+                        )}
+                      >
+                        {event.type}
+                      </span>
+                      {span && <span className="text-muted-foreground">{span}</span>}
+                      {(event.hours || event.days) && (
+                        <span className="text-muted-foreground">
+                          {event.hours ? `${event.hours}h logged` : `${event.days} day(s)`}
+                        </span>
+                      )}
+                    </div>
+                    {event.description && (
+                      <p className="text-foreground text-sm">{event.description}</p>
                     )}
-                  </div>
-                  {event.description && (
-                    <p className="text-foreground text-sm">{event.description}</p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         </section>
       ))}
     </div>

@@ -23,7 +23,7 @@ export const PhoneDashboardHero: React.FC<PhoneDashboardHeroProps> = ({
   const name = user?.first_name || user?.username || "there";
   return (
     <div className="space-y-3 md:hidden" data-testid="phone-dashboard-hero">
-      <section className="from-primary to-primary/70 text-primary-foreground rounded-xl bg-gradient-to-br p-5 shadow-lg">
+      <section className="from-primary to-primary/70 text-primary-foreground shadow-card rounded-xl bg-gradient-to-br p-5">
         <p className="text-xs font-medium opacity-80">Welcome back</p>
         <h2 className="mt-1 text-2xl font-bold">Hello, {name}!</h2>
         <p className="mt-2 text-sm opacity-90">

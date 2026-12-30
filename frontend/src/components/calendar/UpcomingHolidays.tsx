@@ -4,6 +4,7 @@ import { toneSurfaceClass, toneTextClass } from "@/components/ui/tone";
 import { CalendarDays, Info } from "lucide-react";
 import { format } from "date-fns";
 import type { PublicHoliday } from "@/types";
+import { Card } from "@/components/ui/card";
 
 interface UpcomingHolidaysProps {
   holidays: PublicHoliday[];
@@ -17,7 +18,7 @@ interface UpcomingHolidaysProps {
  */
 export const UpcomingHolidays: React.FC<UpcomingHolidaysProps> = ({ holidays }) => {
   return (
-    <div className="border-border bg-card mt-3 rounded-xl border p-4">
+    <Card className="mt-3 p-4">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className={`rounded-lg p-1.5 ${toneSurfaceClass.info}`}>
@@ -59,6 +60,6 @@ export const UpcomingHolidays: React.FC<UpcomingHolidaysProps> = ({ holidays }) 
           </div>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

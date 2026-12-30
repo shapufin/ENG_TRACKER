@@ -52,7 +52,7 @@ export const DashboardQuickActions: React.FC = () => {
         <Link
           key={path}
           to={path}
-          className="border-border bg-card hover:bg-muted focus-visible:ring-focus flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-hidden"
+          className="border-border bg-card hover:bg-muted focus-visible:ring-focus flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-hidden"
         >
           <Icon className="text-primary h-5 w-5" aria-hidden="true" />
           {label}

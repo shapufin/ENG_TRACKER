@@ -4,29 +4,8 @@
     "src/components/analytics/AnalyticsMetrics.tsx": {
       "className=\"border-border bg-card h-24 animate-pulse rounded-xl border\"": 1
     },
-    "src/components/calendar/CollapsedCalendarSidebar.tsx": {
-      "className=\"border-border bg-card/60 text-foreground flex h-full min-h-0 flex-col items-center gap-3 rounded-xl border p-2\"": 1
-    },
-    "src/components/calendar/ListViewAgenda.tsx": {
-      "className=\"divide-line-subtle border-border bg-card divide-y rounded-xl border\"": 1
-    },
-    "src/components/calendar/StatCard.tsx": {
-      "className=\"border-border bg-card rounded-xl border p-4\"": 1
-    },
-    "src/components/calendar/UpcomingHolidays.tsx": {
-      "className=\"border-border bg-card mt-3 rounded-xl border p-4\"": 1
-    },
-    "src/components/calendar/UserStatusModal.tsx": {
-      "className=\"border-border bg-card flex items-center gap-3 rounded-xl border p-3\"": 1,
-      "className=\"border-border bg-card flex items-start justify-between gap-3 rounded-xl border p-3\"": 1,
-      "className=\"border-border bg-card mt-3 rounded-xl border p-4\"": 1,
-      "className=\"border-border bg-card rounded-xl border p-4\"": 2
-    },
     "src/components/calendar/calendarStyles.ts": {
       "\"rounded-xl border border-border bg-card/95 text-card-foreground backdrop-blur-xl\"": 1
-    },
-    "src/components/dashboard/StatusRow.tsx": {
-      "className=\"border-border bg-card/40 hover:bg-card/70 flex items-center justify-between rounded-xl border px-4 py-3 transition-colors\"": 1
     },
     "src/components/offline/InstallAppNotice.tsx": {
       "className=\"border-primary/30 bg-card fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,var(--safe-area-bottom))+0.75rem+var(--bulk-bar-h,0px))] z-40 rounded-xl border px-4 pb-3 shadow-lg md:right-4 md:bottom-[calc(1rem+var(--bulk-bar-h,0px))] md:left-auto md:mb-[var(--safe-area-bottom)] md:w-96\"": 1
@@ -56,18 +35,8 @@
     "src/pages/admin/components/dashboard-widgets/OverviewWidgets.tsx": {
       "className=\"border-border bg-card h-24 animate-pulse rounded-xl border motion-reduce:animate-none\"": 1
     },
-    "src/pages/dashboard/components/DashboardQuickActions.tsx": {
-      "className=\"border-border bg-card hover:bg-muted focus-visible:ring-focus flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-hidden\"": 1
-    },
     "src/pages/dashboard/components/HRDashboardPendingLeave.tsx": {
       "className=\"group border-border bg-card hover:bg-muted/50 flex items-center justify-between rounded-xl border p-5 transition-colors motion-reduce:transition-none\"": 1
-    },
-    "src/pages/dashboard/components/MonthlyComparisonCard.tsx": {
-      "className=\"border-border bg-card rounded-xl border p-4\"": 1
-    },
-    "src/pages/dashboard/components/PersonalDashboardProgressCard.tsx": {
-      "className=\"border-border bg-card flex flex-col justify-between rounded-xl border p-3.5 lg:col-span-5\"": 1,
-      "className=\"border-border bg-card hover:border-border-focus/60 flex flex-col justify-between rounded-xl border p-3.5 transition-colors\"": 1
     },
     "src/plugins/control_room/components/CRWeekView.tsx": {
       "className={cn(\"flex min-h-[280px] flex-col rounded-xl border p-3 transition-colors\", day.isToday ? \"border-primary/60 bg-primary/5\" : day.isWeekend ? \"border-border bg-muted/20\" : \"border-border bg-card/40\")}": 1
@@ -140,9 +109,6 @@
     "src/components/offline/InstallAppNotice.tsx": {
       "shadow-lg": 1
     },
-    "src/components/team/RecordDetailModal.tsx": {
-      "shadow-sm": 2
-    },
     "src/components/visualization/chart.tsx": {
       "shadow-xl": 1
     },
@@ -172,12 +138,6 @@
     },
     "src/pages/calendar/components/CalendarPageShell.tsx": {
       "shadow-xl": 1
-    },
-    "src/pages/dashboard/components/MonthlyComparisonCard.tsx": {
-      "shadow-[0_0_40px_hsl(var(--primary)/0.45)]": 1
-    },
-    "src/pages/dashboard/components/PhoneDashboardHero.tsx": {
-      "shadow-lg": 1
     },
     "src/pages/leave_management/components/LeaveRequestForm.tsx": {
       "shadow-sm": 1

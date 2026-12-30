@@ -1,6 +1,7 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import { toneTextClass } from "@/components/ui/tone";
+import { Card } from "@/components/ui/card";
 
 interface MiniStatCardProps {
   label: string;
@@ -22,7 +23,7 @@ const toneMap = {
  */
 export const StatCard: React.FC<MiniStatCardProps> = ({ label, value, suffix, sub, tone }) => {
   return (
-    <div className="border-border bg-card rounded-xl border p-4">
+    <Card className="p-4">
       <div className="flex items-center gap-1.5">
         <span className={cn("inline-flex", toneMap[tone])} aria-hidden="true">
           <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -34,6 +35,6 @@ export const StatCard: React.FC<MiniStatCardProps> = ({ label, value, suffix, su
         <span className="text-muted-foreground text-xs">{suffix}</span>
       </div>
       <p className="text-muted-foreground mt-1 font-mono text-xs tabular-nums">{sub}</p>
-    </div>
+    </Card>
   );
 };

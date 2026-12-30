@@ -51,7 +51,7 @@ const MetricTile: React.FC<{
   tone: Tone;
   footer: React.ReactNode;
 }> = ({ label, value, icon, tone, footer }) => (
-  <div className="border-border bg-card hover:border-border-focus/60 flex flex-col justify-between rounded-xl border p-3.5 transition-colors">
+  <div className="bg-muted/40 flex flex-col justify-between rounded-lg p-3.5">
     <div>
       <div className="flex items-start justify-between gap-2">
         <span className="text-muted-foreground text-xs leading-tight font-bold">{label}</span>
@@ -192,7 +192,7 @@ export const PersonalDashboardProgressCard: React.FC<PersonalDashboardProgressCa
       bodyClassName="flex flex-col gap-4"
     >
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
-        <div className="border-border bg-card flex flex-col justify-between rounded-xl border p-3.5 lg:col-span-5">
+        <div className="lg:border-border flex flex-col justify-between p-1 lg:col-span-5 lg:border-r lg:pr-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground text-xs font-bold">Leave Utilization</span>
             <Badge variant="warning">Target: 100%</Badge>
