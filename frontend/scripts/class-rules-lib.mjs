@@ -26,11 +26,14 @@ const STRICT_RULES = new Set([
 ]);
 const CLASS_CALLS = new Set(["cn", "clsx", "cva", "twMerge"]);
 const EDGE_ALPHA = /^(?:border(?:-[trblxyse])?|divide)-border\/(?:\d+|\[.+\])$/;
-// An inset arbitrary shadow is a stripe, not elevation.
-const RAW_SHADOW = /^shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|\[(?!inset).+\]))?$/;
+const RAW_SHADOW = /^shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|\[.+\]))?$/;
+// A shadow made only of inset layers is a stripe, not elevation. Commas inside `rgb(…)` split nothing.
+const INSET_ONLY = /^shadow-\[inset(?:[^,(]|\((?:[^()]|\([^()]*\))*\)|,inset)*\]$/;
+const isRawShadow = (token) => RAW_SHADOW.test(token) && !INSET_ONLY.test(token);
 const SCROLL = /^overflow(?:-y)?-(?:auto|scroll)$/;
 const DIALOG_TAGS = new Set(["DialogContent", "SheetContent", "AlertDialogContent", "FormDialog"]);
-const LABEL_SIZE = /^text-(?:xs|sm|base|lg|\d?xl|micro(?:-lg)?|dense|\[[\d.]+(?:px|rem)\])$/;
+const LABEL_SIZE =
+  /^text-(?:xs|sm|base|lg|\d?xl|micro(?:-lg)?|dense|page-title|kpi|\[[\d.]+(?:px|rem)\])$/;
 
 /** `sm:hover:!x` -> `x`; a colon inside `[...]` is not a variant separator. */
 const baseClass = (token) =>
@@ -145,7 +148,7 @@ export function findDrift(src, path = "src/x.tsx") {
       for (const word of words(n.text)) {
         const token = baseClass(word);
         if (EDGE_ALPHA.test(token)) push(n, "EDGE-ALPHA", word, word);
-        if (!inUi && RAW_SHADOW.test(token)) push(n, "RAW-SHADOW", word, word);
+        if (!inUi && isRawShadow(token)) push(n, "RAW-SHADOW", word, word);
       }
     ts.forEachChild(n, perToken);
   };

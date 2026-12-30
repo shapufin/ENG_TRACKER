@@ -8,4 +8,4 @@ import { cn } from "@/lib/utils";
 export const PickList: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   className,
   ...props
-}) => <div className={cn("max-h-32 overflow-y-auto overscroll-contain", className)} {...props} />;
+}) => <div className={cn("max-h-32 overflow-y-auto", className)} {...props} />;
