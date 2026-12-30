@@ -81,7 +81,7 @@ export const TaskReview: React.FC<TaskReviewProps> = ({
           </div>
           {needsReason && (
             <div className="space-y-1.5">
-              <Label htmlFor={id} className="text-muted-foreground text-xs">
+              <Label htmlFor={id} className="text-muted-foreground">
                 Why is task {number} {chosen === "dropped" ? "dropped" : "not done"}?
               </Label>
               <Textarea

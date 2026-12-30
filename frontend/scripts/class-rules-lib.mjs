@@ -7,7 +7,7 @@
 //   DIALOG-SCROLL  a hand-written scroll class inside a dialog or sheet, outside components/ui/
 //   RAW-LABEL      a size class on <Label>
 //
-// EDGE-ALPHA is strict outside admin: any hit fails.
+// EDGE-ALPHA and RAW-LABEL are strict outside admin: any hit fails.
 // audit-baseline.json counts what is known, per rule, file and matched token (the whole expression for
 // CARD-SHELL and RAW-LABEL). The audit fails above it (new drift) and below it (stale). `--update-baseline`
 // only lowers or removes entries; `--force-baseline` records whatever is there.
@@ -17,7 +17,7 @@ import ts from "typescript";
 export const BASELINE_PATH = new URL("./audit-baseline.json", import.meta.url);
 
 // No baseline entry allows these outside admin paths.
-const STRICT_RULES = new Set(["EDGE-ALPHA"]);
+const STRICT_RULES = new Set(["EDGE-ALPHA", "RAW-LABEL"]);
 const CLASS_CALLS = new Set(["cn", "clsx", "cva", "twMerge"]);
 const EDGE_ALPHA = /^(?:border(?:-[trblxyse])?|divide)-border\/(?:\d+|\[.+\])$/;
 const RAW_SHADOW = /^shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|\[.+\]))?$/;

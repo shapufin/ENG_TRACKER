@@ -269,7 +269,7 @@ export function PmScorecardRecords({
         {periodPreset === "custom" && (
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1">
-              <Label htmlFor="pm-scorecard-from" className="text-muted-foreground text-xs">
+              <Label htmlFor="pm-scorecard-from" className="text-muted-foreground">
                 From
               </Label>
               <Input
@@ -281,7 +281,7 @@ export function PmScorecardRecords({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="pm-scorecard-to" className="text-muted-foreground text-xs">
+              <Label htmlFor="pm-scorecard-to" className="text-muted-foreground">
                 To
               </Label>
               <Input

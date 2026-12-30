@@ -35,9 +35,7 @@ const PageShellComponent: React.FC<PageShellProps> = ({
             <h1 className="text-page-title font-bold tracking-tight text-balance">{title}</h1>
             {titleBadge}
           </div>
-          {subtitle && (
-            <div className="text-muted-foreground mt-2 text-sm sm:text-base">{subtitle}</div>
-          )}
+          {subtitle && <div className="text-muted-foreground mt-1 text-xs">{subtitle}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

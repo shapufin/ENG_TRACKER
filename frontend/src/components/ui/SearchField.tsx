@@ -106,7 +106,7 @@ export const SearchField = ({
     <div className={cn("relative w-full", className)}>
       <Search
         aria-hidden="true"
-        className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+        className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
       />
       <Input
         ref={inputRef}
@@ -126,7 +126,7 @@ export const SearchField = ({
         value={local}
         onChange={(e) => emit(e.target.value)}
         onKeyDown={onKeyDown}
-        className="pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+        className="pr-9 pl-8 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
       />
       <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1">
         {local && (

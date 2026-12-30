@@ -289,3 +289,18 @@ test("an alpha edge outside admin fails whatever the baseline says", (t) => {
 test("an admin alpha edge is still counted against the baseline", (t) => {
   assert.equal(edgeSandbox(t, "AdminPage.tsx")(), true);
 });
+
+// RAW-LABEL is strict outside admin too: a label's size comes from its variant.
+test("a size class on a label outside admin fails whatever the baseline says", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "class-rules-"));
+  t.after(() => rmSync(dir, { recursive: true }));
+  t.mock.method(console, "log", () => {});
+  const file = join(dir, "A.tsx").replace(/\\/g, "/");
+  const baselinePath = join(dir, "baseline.json");
+  writeFileSync(file, jsx(`<Label className="text-xs">A</Label>`));
+  writeFileSync(
+    baselinePath,
+    JSON.stringify({ "RAW-LABEL": { [file]: { 'className="text-xs"': 1 } } })
+  );
+  assert.equal(checkDrift(["RAW-LABEL"], [file], { baselinePath }), false);
+});

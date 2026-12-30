@@ -32,9 +32,6 @@ describe("Chip", () => {
     // pill read as the loudest thing on the filter row.
     expect(el).toHaveClass("h-7");
     rerender(<Chip pressed>Manager</Chip>);
-    expect(screen.getByRole("button", { name: "Manager" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    expect(screen.getByRole("button", { name: "Manager" })).toHaveAttribute("aria-pressed", "true");
   });
 });

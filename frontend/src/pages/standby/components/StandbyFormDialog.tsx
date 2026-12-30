@@ -202,9 +202,7 @@ export const StandbyFormDialog: React.FC<StandbyFormDialogProps> = ({
                     checked={form.client_ids?.includes(c.id) ?? false}
                     onCheckedChange={() => toggleClient(c.id)}
                   />
-                  <Label htmlFor={`standby-client-${c.id}`} className="text-sm">
-                    {c.name}
-                  </Label>
+                  <Label htmlFor={`standby-client-${c.id}`}>{c.name}</Label>
                 </div>
               ))
             ) : (

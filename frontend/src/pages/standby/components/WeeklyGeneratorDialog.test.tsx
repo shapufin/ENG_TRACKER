@@ -53,6 +53,12 @@ function makeProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe("WeeklyGeneratorDialog", () => {
+  it("names the start date field and marks it required", () => {
+    render(<WeeklyGeneratorDialog {...makeProps()} />);
+
+    expect(screen.getByRole("textbox", { name: "Start Date" })).toBeRequired();
+  });
+
   it("renders the weekend toggle as an accessible switch with an unchanged boolean payload", () => {
     const onPatchWeeklyForm = vi.fn();
     render(<WeeklyGeneratorDialog {...makeProps({ onPatchWeeklyForm })} />);

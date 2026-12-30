@@ -31,12 +31,12 @@ describe("HoursLogWorkspaceToolbar", () => {
   it("renders view tabs, polite live readout, and accessible filter controls", () => {
     render(<HoursLogWorkspaceToolbar {...baseProps} />);
 
-    expect(screen.getByRole("tab", { name: /grouped by day/i })).toHaveAttribute(
-      "aria-selected",
+    expect(screen.getByRole("button", { name: /grouped by day/i })).toHaveAttribute(
+      "aria-pressed",
       "true"
     );
-    expect(screen.getByRole("tab", { name: /all entries/i })).toHaveAttribute(
-      "aria-selected",
+    expect(screen.getByRole("button", { name: /all entries/i })).toHaveAttribute(
+      "aria-pressed",
       "false"
     );
     expect(screen.getByText(/across 8 blocks · 7 days/i)).toBeInTheDocument();

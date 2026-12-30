@@ -1,4 +1,5 @@
 import React from "react";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -152,28 +153,15 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
       )}
 
       <div className="ml-auto flex flex-wrap items-center gap-1">
-        <div
-          className="border-border bg-muted/40 flex shrink-0 rounded-lg border p-0.5"
-          role="group"
-          aria-label="Calendar view"
-        >
-          {VIEW_MODES.map((view) => (
-            <button
-              key={view.value}
-              type="button"
-              aria-pressed={viewMode === view.value}
-              onClick={() => onSetViewMode(view.value)}
-              className={cn(
-                "rounded-md px-2 py-1 text-xs font-medium transition",
-                viewMode === view.value
-                  ? "bg-foreground text-background font-semibold shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {view.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedSwitch
+          ariaLabel="Calendar view"
+          tone="view"
+          size="xs"
+          className="shrink-0"
+          value={viewMode}
+          onChange={onSetViewMode}
+          options={VIEW_MODES}
+        />
 
         {onToggleDensity && (
           <Button

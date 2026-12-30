@@ -1,4 +1,5 @@
 import React from "react";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Layers, List, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/SearchField";
@@ -82,44 +83,34 @@ export const HoursLogWorkspaceToolbar: React.FC<HoursLogWorkspaceToolbarProps> =
     <div className="border-border flex flex-col gap-3 border-b pb-4">
       {/* Tier 1: View mode switcher + live readout */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Entry view mode"
-          className="border-border bg-muted/60 inline-flex items-center rounded-lg border p-0.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "grouped"}
-            onClick={() => onViewModeChange("grouped")}
-            className={cn(
-              "focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
-              viewMode === "grouped"
-                ? "bg-card text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            Grouped by Day
-            <span className="text-muted-foreground tabular-nums">{groupedCount}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "all"}
-            onClick={() => onViewModeChange("all")}
-            className={cn(
-              "focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
-              viewMode === "all"
-                ? "bg-card text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <List className="h-3.5 w-3.5" />
-            All Entries
-            <span className="text-muted-foreground tabular-nums">{allCount}</span>
-          </button>
-        </div>
+        <SegmentedSwitch
+          ariaLabel="Entry view mode"
+          tone="view"
+          value={viewMode}
+          onChange={onViewModeChange}
+          options={[
+            {
+              value: "grouped",
+              label: (
+                <>
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  Grouped by Day
+                  <span className="text-muted-foreground tabular-nums">{groupedCount}</span>
+                </>
+              ),
+            },
+            {
+              value: "all",
+              label: (
+                <>
+                  <List className="h-3.5 w-3.5" aria-hidden="true" />
+                  All Entries
+                  <span className="text-muted-foreground tabular-nums">{allCount}</span>
+                </>
+              ),
+            },
+          ]}
+        />
 
         <div aria-live="polite" className="text-muted-foreground text-xs tabular-nums">
           <span className="text-foreground font-semibold">{formatHoursValue(filteredHours)}h</span>{" "}

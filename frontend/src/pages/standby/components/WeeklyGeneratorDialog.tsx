@@ -126,7 +126,7 @@ export const WeeklyGeneratorDialog: React.FC<WeeklyGeneratorDialogProps> = ({
       <div className="space-y-4">
         {isAdmin && (
           <div className="space-y-2">
-            <Label className="text-muted-foreground text-xs font-semibold">
+            <Label className="text-muted-foreground font-semibold">
               User (optional - defaults to self)
             </Label>
             <Select value={weeklyForm.user} onValueChange={(v) => onPatchWeeklyForm({ user: v })}>
@@ -145,8 +145,12 @@ export const WeeklyGeneratorDialog: React.FC<WeeklyGeneratorDialogProps> = ({
         )}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Start Date *</Label>
+            <Label htmlFor="weekly-start-date" required>
+              Start Date
+            </Label>
             <DatePicker
+              id="weekly-start-date"
+              required
               value={weeklyForm.start_date}
               onChange={(v) => onPatchWeeklyForm({ start_date: v })}
               placeholder="DD/MM/YYYY"
@@ -197,7 +201,7 @@ export const WeeklyGeneratorDialog: React.FC<WeeklyGeneratorDialogProps> = ({
                     checked={weeklyForm.client_ids?.includes(c.id) ?? false}
                     onCheckedChange={() => toggleClient(c.id)}
                   />
-                  <Label htmlFor={`client-${c.id}`} className="cursor-pointer text-sm font-normal">
+                  <Label htmlFor={`client-${c.id}`} className="cursor-pointer font-normal">
                     {c.name}
                   </Label>
                 </div>

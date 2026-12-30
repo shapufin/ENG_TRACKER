@@ -181,7 +181,7 @@ export const PmSkillsTab: React.FC<PmSkillsTabProps> = ({ managerId, teamMembers
             <SegmentedSwitch<SkillsView>
               ariaLabel="Skills view"
               size="xs"
-              tone="ink"
+              tone="view"
               value={view}
               onChange={setView}
               options={[

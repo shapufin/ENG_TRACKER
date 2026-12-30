@@ -25,7 +25,7 @@ export const controlSurface = cva(
       },
       kind: {
         field: "",
-        area: "min-h-24 py-2 leading-6 resize-y",
+        area: "min-h-16 py-2 leading-5 resize-y",
       },
     },
     compoundVariants: [

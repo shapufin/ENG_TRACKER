@@ -313,10 +313,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
 
         <FilterToolbar className="border-border gap-3 border-t pt-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Label
-              htmlFor="records-date-range"
-              className="text-muted-foreground text-xs font-semibold"
-            >
+            <Label htmlFor="records-date-range" className="text-muted-foreground font-semibold">
               Timeframe
             </Label>
             <DateRangePicker

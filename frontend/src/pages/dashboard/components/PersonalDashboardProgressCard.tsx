@@ -1,4 +1,5 @@
 import React from "react";
+import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Link } from "react-router-dom";
 import { Activity, CalendarDays, Check, Clock, Plus } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -174,26 +175,18 @@ export const PersonalDashboardProgressCard: React.FC<PersonalDashboardProgressCa
       }
       controls={
         onWeekOffsetChange && (
-          <div
-            role="group"
-            aria-label="Week period"
-            className="border-border bg-card flex items-center gap-1 rounded-lg border p-0.5"
-          >
-            <CalendarDays className="text-muted-foreground ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
-            {([0, 1] as const).map((option) => (
-              <Button
-                key={option}
-                type="button"
-                size="sm"
-                variant={weekOffset === option ? "secondary" : "ghost"}
-                aria-pressed={weekOffset === option}
-                onClick={() => onWeekOffsetChange(option)}
-                className="h-7 px-2.5 text-xs"
-              >
-                {option === 0 ? "This Week" : "Last Week"}
-              </Button>
-            ))}
-          </div>
+          <SegmentedSwitch
+            ariaLabel="Week period"
+            tone="view"
+            size="xs"
+            prefix={<CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />}
+            value={weekOffset === 0 ? "this" : "last"}
+            onChange={(value) => onWeekOffsetChange(value === "this" ? 0 : 1)}
+            options={[
+              { value: "this", label: "This Week" },
+              { value: "last", label: "Last Week" },
+            ]}
+          />
         )
       }
       bodyClassName="flex flex-col gap-4"

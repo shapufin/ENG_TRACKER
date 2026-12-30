@@ -435,7 +435,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
     <div className="bg-destructive/5 border-destructive/20 space-y-2 border-t px-4 py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex-1 space-y-1">
-          <Label htmlFor={`pm-reject-reason-${surface}-${row.id}`} className="text-xs font-medium">
+          <Label htmlFor={`pm-reject-reason-${surface}-${row.id}`} className="font-medium">
             Rejection reason for {requestName(row, lmMap)}
           </Label>
           <Input

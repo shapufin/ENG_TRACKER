@@ -37,7 +37,7 @@ export const TimeHoursGrid: React.FC<Props> = ({
 }) => (
   <div className="grid grid-cols-3 gap-4">
     <div className="space-y-2">
-      <Label>Start Time *</Label>
+      <Label required>Start Time</Label>
       <TimeInput
         value={startTime}
         onChange={onStartTimeChange}
@@ -47,7 +47,7 @@ export const TimeHoursGrid: React.FC<Props> = ({
       {startTimeError && <p className="text-destructive text-xs">{startTimeError}</p>}
     </div>
     <div className="space-y-2">
-      <Label>End Time *</Label>
+      <Label required>End Time</Label>
       <TimeInput
         value={endTime}
         onChange={onEndTimeChange}

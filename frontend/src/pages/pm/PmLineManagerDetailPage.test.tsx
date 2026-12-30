@@ -97,6 +97,24 @@ describe("PmLineManagerDetailPage", () => {
     // Leave does not need the roster, so the PM can still decide there.
     expect(screen.getByRole("tab", { name: "Leave" })).toBeInTheDocument();
   });
+  it("puts the breadcrumb and identity in one white header band", async () => {
+    mockPairedTeam();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/pm/line-managers/3"]}>
+          <Routes>
+            <Route path="/pm/line-managers/:managerId" element={<PmLineManagerDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const title = await screen.findByRole("heading", { level: 1, name: "Manager A" });
+    const band = screen.getByTestId("pm-page-header");
+    expect(band).toHaveClass("bg-card", "border-b");
+    expect(band).toContainElement(title);
+    expect(band).toContainElement(screen.getByRole("link", { name: /open pm scorecard/i }));
+  });
   const mockPairedTeam = () => {
     vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
       business_today: "2026-12-20",

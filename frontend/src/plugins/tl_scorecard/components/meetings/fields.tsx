@@ -133,7 +133,7 @@ const SectionEditor: React.FC<SectionEditorProps> = ({
       {/* Takes the free height, so two boxes side by side start on one line. */}
       <div className="flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <Label htmlFor={id} className="text-base font-semibold">
+          <Label htmlFor={id} variant="heading">
             {heading}
           </Label>
           {count >= 9 && (

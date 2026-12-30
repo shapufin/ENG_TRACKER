@@ -22,7 +22,7 @@ interface UserSelectFieldProps {
 
 export const UserSelectField: React.FC<UserSelectFieldProps> = ({ value, users, onChange }) => (
   <div className="space-y-2">
-    <Label htmlFor="user-select-field" className="text-muted-foreground text-xs font-semibold">
+    <Label htmlFor="user-select-field" className="text-muted-foreground font-semibold">
       User
     </Label>
     <Select value={value} onValueChange={onChange}>

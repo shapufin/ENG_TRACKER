@@ -122,7 +122,7 @@ const ItemRow = memo(function ItemRow({
           {!fixed && (
             <>
               <div className="w-full min-w-0 space-y-1.5 sm:w-52">
-                <Label htmlFor={`${id}-owner`} className="text-muted-foreground text-xs">
+                <Label htmlFor={`${id}-owner`} className="text-muted-foreground">
                   Who will do it?
                 </Label>
                 <Select

@@ -107,7 +107,7 @@ export const ColumnMappingForm: React.FC<ColumnMappingFormProps> = ({
                   </div>
                   <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="flex min-w-0 flex-col gap-1">
-                      <Label className="text-muted-foreground text-xs">File column</Label>
+                      <Label className="text-muted-foreground">File column</Label>
                       <Select
                         value={mappedValue}
                         onValueChange={(value) =>
@@ -128,7 +128,7 @@ export const ColumnMappingForm: React.FC<ColumnMappingFormProps> = ({
                       </Select>
                     </div>
                     <div className="flex min-w-0 flex-col gap-1">
-                      <Label className="text-muted-foreground text-xs">Default value</Label>
+                      <Label className="text-muted-foreground">Default value</Label>
                       {renderDefaultInput(field)}
                     </div>
                   </div>

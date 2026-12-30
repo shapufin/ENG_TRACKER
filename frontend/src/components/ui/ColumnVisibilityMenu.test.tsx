@@ -94,7 +94,10 @@ describe("ColumnVisibilityMenu", () => {
 
   // Branch coverage: header is a function (falls back to accessorKey/id)
   it("falls back to accessorKey when header is a function", () => {
-    const cols = [{ accessorKey: "dynamic", header: () => "Dynamic" }] as AppColumnDef<any, unknown>[];
+    const cols = [{ accessorKey: "dynamic", header: () => "Dynamic" }] as AppColumnDef<
+      any,
+      unknown
+    >[];
     render(<ColumnVisibilityMenu columns={cols} visibility={{}} onVisibilityChange={vi.fn()} />);
     fireEvent.click(screen.getByText("Columns (1/1)"));
     expect(screen.getByText("dynamic")).toBeInTheDocument();

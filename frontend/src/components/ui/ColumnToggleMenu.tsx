@@ -70,11 +70,7 @@ export function ColumnToggleMenu({
                   checked={visibility[id] ?? true}
                   onCheckedChange={(checked) => handleToggle(id, checked as boolean)}
                 />
-                <Label
-                  htmlFor={`col-${id}`}
-                  className="cursor-pointer truncate text-sm"
-                  title={label}
-                >
+                <Label htmlFor={`col-${id}`} className="cursor-pointer truncate" title={label}>
                   {label}
                 </Label>
               </div>

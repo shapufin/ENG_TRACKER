@@ -71,17 +71,17 @@ export const ControlRoomFilters: React.FC<Props> = ({
         ) : (
           <>
             <div className="flex items-center gap-2">
-              <Label className="text-muted-foreground text-xs">From</Label>
+              <Label className="text-muted-foreground">From</Label>
               <DatePicker value={dateFrom} onChange={onDateFromChange} className="w-[140px]" />
             </div>
             <div className="flex items-center gap-2">
-              <Label className="text-muted-foreground text-xs">To</Label>
+              <Label className="text-muted-foreground">To</Label>
               <DatePicker value={dateTo} onChange={onDateToChange} className="w-[140px]" />
             </div>
           </>
         )}
         <div className="flex items-center gap-2">
-          <Label className="text-muted-foreground text-xs">Teams</Label>
+          <Label className="text-muted-foreground">Teams</Label>
           <div className="w-[220px]">
             <TeamMultiSelect
               compact

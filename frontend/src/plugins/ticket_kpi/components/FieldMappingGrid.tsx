@@ -34,7 +34,7 @@ export const FieldMappingGrid: React.FC<FieldMappingGridProps> = ({
     )}
     {fields.map((f) => (
       <div key={f.key} className="space-y-1">
-        <Label className="text-xs">
+        <Label>
           {f.label}
           {f.required && <span className="text-destructive">*</span>}
         </Label>

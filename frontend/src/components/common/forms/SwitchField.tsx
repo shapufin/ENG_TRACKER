@@ -37,7 +37,7 @@ export const SwitchField: React.FC<SwitchFieldProps> = ({
     )}
   >
     <div className="min-w-0">
-      <Label htmlFor={id} className="text-sm font-medium">
+      <Label htmlFor={id} className="font-medium">
         {label}
       </Label>
       {description && <p className="text-muted-foreground mt-0.5 text-xs">{description}</p>}

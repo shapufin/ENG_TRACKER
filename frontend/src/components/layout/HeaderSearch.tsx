@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
+import { SearchField } from "@/components/ui/SearchField";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import type { NavItem } from "./hooks/useVisibleNavItems";
 
@@ -29,19 +29,15 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
   return (
     <Popover open={open && query.trim().length > 0} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <div ref={fieldRef} className="relative w-full max-w-sm">
-          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-          <input
-            type="search"
-            role="searchbox"
+        <div ref={fieldRef} className="w-full max-w-sm" onFocus={() => setOpen(true)}>
+          <SearchField
             aria-label="Search pages"
             placeholder="Search pages..."
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
+            onChange={(next) => {
+              setQuery(next);
               setOpen(true);
             }}
-            onFocus={() => setOpen(true)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && results[0]) {
                 e.preventDefault();
@@ -51,7 +47,6 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ items }) => {
                 setOpen(false);
               }
             }}
-            className="border-control-edge bg-muted/50 focus:border-border-focus focus:bg-card h-9 w-full rounded-full border pr-3 pl-9 text-xs outline-hidden transition-colors"
           />
         </div>
       </PopoverAnchor>

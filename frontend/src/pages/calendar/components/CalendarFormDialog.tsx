@@ -74,7 +74,7 @@ export const CalendarFormDialog: React.FC<CalendarFormDialogProps> = ({
     >
       <ModalSection title="Leave schedule" columns={2}>
         <div className="space-y-2">
-          <Label className="text-xs font-medium">Request type</Label>
+          <Label className="font-medium">Request type</Label>
           <Select
             value={requestType}
             onValueChange={(value) => onRequestTypeChange(value as LeaveRequest["request_type"])}
@@ -100,7 +100,7 @@ export const CalendarFormDialog: React.FC<CalendarFormDialogProps> = ({
           />
         )}
         <div className="space-y-2">
-          <Label htmlFor="calendar-request-dates" className="text-xs font-medium">
+          <Label htmlFor="calendar-request-dates" className="font-medium">
             Event dates
           </Label>
           <DateRangePicker
@@ -128,7 +128,7 @@ export const CalendarFormDialog: React.FC<CalendarFormDialogProps> = ({
           </p>
         ) : null}
         <div className="space-y-2 sm:col-span-2">
-          <Label className="text-xs font-medium">Reason / Notes</Label>
+          <Label className="font-medium">Reason / Notes</Label>
           <Textarea
             rows={3}
             value={reason}
