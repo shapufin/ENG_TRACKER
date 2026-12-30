@@ -17,7 +17,7 @@ const summaryKeys = [
 
 const SUMMARY_LABELS: Record<(typeof summaryKeys)[number], string> = {
   total_hours: "TOTAL HOURS",
-  total_entries: "TOTAL ENTRIES",
+  total_entries: "ENTRIES INCL. REJECTED",
   approved_hours: "APPROVED HOURS",
   pending_hours: "PENDING HOURS",
   rejected_hours: "REJECTED HOURS",
@@ -118,7 +118,11 @@ export const OvertimeSummaryCards: React.FC<OvertimeSummaryCardsProps> = ({
     total_entries: isTeamLeader ? (totalEntries > 0 ? 100 : 0) : undefined,
     approved_hours: isTeamLeader && totalHours > 0 ? (approvedHours / totalHours) * 100 : undefined,
     pending_hours: isTeamLeader && totalHours > 0 ? (pendingHours / totalHours) * 100 : undefined,
-    rejected_hours: isTeamLeader && totalHours > 0 ? (rejectedHours / totalHours) * 100 : undefined,
+    // Total hours leave rejected ones out, so their share is of everything logged.
+    rejected_hours:
+      isTeamLeader && totalHours + rejectedHours > 0
+        ? (rejectedHours / (totalHours + rejectedHours)) * 100
+        : undefined,
   };
   return (
     <div className="border-border/80 bg-card/60 rounded-xl border px-4 py-2.5">
@@ -138,7 +142,7 @@ export const OvertimeSummaryCards: React.FC<OvertimeSummaryCardsProps> = ({
           <span>Account monthly summary</span>
           <span className="text-muted-foreground tabular-nums">
             ({Number(totalHours.toFixed(2))}h total · {Number(approvedHours.toFixed(2))}h approved ·{" "}
-            {Number(rejectedHours.toFixed(2))}h rejected)
+            {Number(rejectedHours.toFixed(2))}h rejected, not counted)
           </span>
         </button>
         {carriedHours > 0 && <CarriedBadge hours={carriedHours} />}

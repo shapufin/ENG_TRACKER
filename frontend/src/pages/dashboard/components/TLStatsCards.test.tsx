@@ -45,7 +45,10 @@ describe("TLStatsCards modernization", () => {
     expect(getByText("Requires your action")).toBeInTheDocument();
     expect(getAllByText("25% queue mix")).toHaveLength(2);
     expect(getByText("50% queue mix")).toBeInTheDocument();
-    expect(getByText("64% of all requests")).toBeInTheDocument();
+    // The approved figure is this month's; the pending one is the whole queue. No share of "all".
+    expect(getByText("4 still pending")).toBeInTheDocument();
+    expect(getByText("Approved this month")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("of all requests");
     expect(getByText("On-call shifts")).toBeInTheDocument();
     expect(getByText("Planned absence")).toBeInTheDocument();
     expect(getByText("Extra capacity")).toBeInTheDocument();
@@ -53,7 +56,12 @@ describe("TLStatsCards modernization", () => {
 
   it("hides the secondary footer text below sm so a footer never wraps on a phone", () => {
     const { getByText } = renderCards();
-    for (const text of ["On-call shifts", "Planned absence", "Extra capacity", "Recently approved"])
+    for (const text of [
+      "On-call shifts",
+      "Planned absence",
+      "Extra capacity",
+      "Approved this month",
+    ])
       expect(getByText(text)).toHaveClass("max-sm:hidden");
   });
 
@@ -96,7 +104,7 @@ describe("TLStatsCards modernization", () => {
         approvedCount={0}
       />
     );
-    expect(getAllByText("Recently approved")).toHaveLength(1);
+    expect(getAllByText("Approved this month")).toHaveLength(1);
   });
 
   it("does not use raw gradient overlays or inline glass imitations", () => {

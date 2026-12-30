@@ -144,7 +144,7 @@ export const QueueHighlightsSection: React.FC<QueueHighlightsSectionProps> = ({
       },
       {
         accessorKey: "date",
-        header: "Requested",
+        header: "Work / leave date",
         enableSorting: false,
         cell: (info) => (
           <span className="text-muted-foreground whitespace-nowrap">
