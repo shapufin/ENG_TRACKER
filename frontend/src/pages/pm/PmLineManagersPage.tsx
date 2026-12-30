@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -15,12 +16,7 @@ import {
   TABLE_ROW_HOVER_CLASS,
 } from "@/components/ui/tableStyles";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
-import {
-  buildLineManagersCsv,
-  getInitials,
-  pmSlaStateOf,
-  triggerCsvDownload,
-} from "@/lib/pmLeaveUtils";
+import { buildLineManagersCsv, pmSlaStateOf, triggerCsvDownload } from "@/lib/pmLeaveUtils";
 import { cn } from "@/lib/utils";
 import { leaveService } from "@/services/leaveService";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
@@ -223,12 +219,7 @@ export const PmLineManagersPage: React.FC = () => {
                       <tr key={lm.id} className={TABLE_ROW_HOVER_CLASS}>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                            >
-                              {getInitials(lm.name)}
-                            </span>
+                            <InitialsAvatar name={lm.name} />
                             <div className="min-w-0">
                               <Link
                                 to={`/pm/line-managers/${lm.id}`}

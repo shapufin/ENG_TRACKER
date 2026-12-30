@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import { AttentionCard } from "@/components/ui/AttentionCard";
 import { useMemo } from "react";
 import { type UseQueryResult } from "@tanstack/react-query";
@@ -33,7 +34,6 @@ import {
 } from "@/components/ui/tableStyles";
 import { toneTextClass, type Tone } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
-import { getInitials } from "@/lib/pmLeaveUtils";
 import {
   type PmSlaLineManager,
   type PmSlaResponse,
@@ -625,12 +625,7 @@ export function PmScorecardOverview({
                       <tr key={lm.id} className={TABLE_ROW_HOVER_CLASS}>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="bg-muted text-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                            >
-                              {getInitials(lm.name)}
-                            </span>
+                            <InitialsAvatar name={lm.name} size="md" />
                             <div className="min-w-0">
                               <Link
                                 to={`/pm/line-managers/${lm.id}`}
@@ -807,12 +802,7 @@ export function PmScorecardOverview({
                   <div key={lm.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                        >
-                          {getInitials(lm.name)}
-                        </span>
+                        <InitialsAvatar name={lm.name} />
                         <div className="min-w-0">
                           <Link
                             to={`/pm/line-managers/${lm.id}`}

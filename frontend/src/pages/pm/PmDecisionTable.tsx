@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +37,6 @@ import {
   computeRequestOverlaps,
   formatLeaveTypeLabel,
   formatShortDateRange,
-  getInitials,
   triggerCsvDownload,
   waitingDaysFromTimestamp,
 } from "@/lib/pmLeaveUtils";
@@ -585,12 +585,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                       <tr className={TABLE_ROW_HOVER_CLASS}>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="bg-primary/10 text-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                            >
-                              {getInitials(displayName)}
-                            </span>
+                            <InitialsAvatar name={displayName} />
                             <div className="min-w-0">
                               <p className="text-foreground truncate font-medium">{displayName}</p>
                               <p className="text-muted-foreground truncate text-xs">

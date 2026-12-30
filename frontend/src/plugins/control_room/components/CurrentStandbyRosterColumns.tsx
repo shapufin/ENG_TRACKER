@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import React from "react";
 import type { AppColumnDef } from "@/components/ui/tableTypes";
 import { Moon } from "lucide-react";
@@ -5,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { AggregatedUserRow } from "../utils/rosterAggregation";
 import { formatDate } from "../utils/controlRoomFormatters";
-import { initialsOf, teamColorFor } from "../utils/crViewHelpers";
+import { teamColorFor } from "../utils/crViewHelpers";
 
 // Column defs live here (not in CurrentStandbyRoster.tsx) so the component
 // file exports only the component (react-refresh rule). The person-cell
@@ -17,9 +18,7 @@ export const rosterColumns: AppColumnDef<AggregatedUserRow>[] = [
     header: "Person",
     cell: ({ row }) => (
       <span className="flex items-center gap-2 font-medium">
-        <span className="bg-primary/10 text-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-          {initialsOf(row.original.user_name)}
-        </span>
+        <InitialsAvatar name={row.original.user_name} size="md" />
         <span className="flex min-w-0 items-center gap-1.5 truncate" title={row.original.user_name}>
           {row.original.user_name}
           {row.original.has_overnight && (

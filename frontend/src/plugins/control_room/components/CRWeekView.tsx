@@ -17,6 +17,7 @@
  * Pure presentational component — data is fetched by the parent page
  * via a dedicated useControlRoomDashboard call for the week range.
  */
+import { InitialsAvatar } from "@/components/ui/avatar";
 import React, { useMemo } from "react";
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, isToday, parseISO } from "date-fns";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -24,7 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { ControlRoomRosterRow } from "../types";
 import { formatTime } from "../utils/controlRoomFormatters";
-import { groupRowsByDate, sortByStartTime, initialsOf } from "../utils/crViewHelpers";
+import { groupRowsByDate, sortByStartTime } from "../utils/crViewHelpers";
 import { OvernightIcon, TeamChipList } from "../utils/crViewIcons";
 
 interface Props {
@@ -116,9 +117,7 @@ const DayColumn: React.FC<{ day: DayData }> = ({ day }) => (
             )}
           >
             <div className="flex items-center gap-1.5">
-              <span className="bg-primary/10 text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-                {initialsOf(row.user_name)}
-              </span>
+              <InitialsAvatar name={row.user_name} size="sm" />
               <span
                 className="flex min-w-0 items-center gap-1.5 truncate text-sm font-medium"
                 title={row.user_name}

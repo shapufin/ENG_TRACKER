@@ -11,6 +11,7 @@
  * users need who is on standby and when, not coverage metrics or
  * shift counts.
  */
+import { InitialsAvatar } from "@/components/ui/avatar";
 import React, { useMemo, useState } from "react";
 import { ChevronDown, Moon, Users } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 import type { ControlRoomCoverage, ControlRoomRosterRow } from "../types";
 import { aggregateByTeamThenUser, type TeamAggregatedGroup } from "../utils/rosterAggregation";
 import { formatHours, formatDate } from "../utils/controlRoomFormatters";
-import { initialsOf, teamColorFor } from "../utils/crViewHelpers";
+import { teamColorFor } from "../utils/crViewHelpers";
 
 interface Props {
   coverage: ControlRoomCoverage[];
@@ -75,9 +76,7 @@ const TeamCard: React.FC<{
             <ul className="divide-line-subtle divide-y">
               {group.users.map((user) => (
                 <li key={user.user_id} className="flex items-center gap-3 py-2.5">
-                  <span className="bg-primary/10 text-primary flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-                    {initialsOf(user.user_name)}
-                  </span>
+                  <InitialsAvatar name={user.user_name} size="md" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-medium">{user.user_name}</span>

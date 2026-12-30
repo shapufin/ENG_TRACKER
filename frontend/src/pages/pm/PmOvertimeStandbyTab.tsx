@@ -1,3 +1,4 @@
+import { InitialsAvatar } from "@/components/ui/avatar";
 import React, { useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -36,7 +37,6 @@ import {
   buildPmHoursCsv,
   buildPmHoursSummaryCsv,
   filterPmHoursExportEntries,
-  getInitials,
   triggerBlobDownload,
   triggerCsvDownload,
 } from "@/lib/pmLeaveUtils";
@@ -564,12 +564,7 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
                       <tr key={member.user_id} className={TABLE_ROW_HOVER_CLASS}>
                         <td className={TABLE_BODY_CELL_CLASS}>
                           <div className="flex items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                            >
-                              {getInitials(member.user_name)}
-                            </span>
+                            <InitialsAvatar name={member.user_name} />
                             <div className="min-w-0">
                               <p className="text-foreground truncate font-medium">
                                 {member.user_name}
