@@ -1,3 +1,4 @@
+import { surface } from "@/components/ui/surface";
 import React, { useMemo, useState } from "react";
 import { leaveDaysLabel } from "@/components/leave/leaveDuration";
 import { toneTextClass } from "@/components/ui/tone";
@@ -39,9 +40,7 @@ interface LeaveRequestsTableProps {
   isDecisionPending?: boolean;
   viewerId?: number | null;
   /** Header strip rendered above the table inside the same card (two-surface rule). */
-  header?: React.ReactNode;
-  /** Filters that share the table toolbar row with the Columns menu. */
-  toolbar?: React.ReactNode;
+  header?: (columnsMenu: React.ReactNode) => React.ReactNode;
   /** Row checkboxes appear only when a selection owner is supplied. */
   rowSelection?: RowSelectionState;
   onRowSelectionChange?: OnChangeFn<RowSelectionState>;
@@ -179,7 +178,6 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
   isDecisionPending = false,
   viewerId,
   header,
-  toolbar,
   rowSelection,
   onRowSelectionChange,
 }) => {
@@ -331,23 +329,21 @@ export const LeaveRequestsTable: React.FC<LeaveRequestsTableProps> = ({
   );
 
   return (
-    <div className="border-border bg-card overflow-hidden rounded-xl border shadow-xs">
-      {header}
-      <div className="p-4">
-        <DataTable
-          data={requests}
-          server={server}
-          pageSize={LEAVE_REQUESTS_PAGE_SIZE}
-          columns={columns}
-          enableRowSelection={Boolean(onRowSelectionChange)}
-          rowSelection={rowSelection}
-          onRowSelectionChange={onRowSelectionChange}
-          toolbarActions={toolbar}
-          storageKey="table-visibility-leave-requests"
-          getRowId={(row) => row.id.toString()}
-          mobileCard={LEAVE_REQUEST_CARD}
-        />
-      </div>
+    <div className={cn(surface.card, surface.cardRaised, "overflow-hidden")}>
+      <DataTable
+        embedded
+        renderToolbar={header}
+        data={requests}
+        server={server}
+        pageSize={LEAVE_REQUESTS_PAGE_SIZE}
+        columns={columns}
+        enableRowSelection={Boolean(onRowSelectionChange)}
+        rowSelection={rowSelection}
+        onRowSelectionChange={onRowSelectionChange}
+        storageKey="table-visibility-leave-requests"
+        getRowId={(row) => row.id.toString()}
+        mobileCard={LEAVE_REQUEST_CARD}
+      />
     </div>
   );
 };

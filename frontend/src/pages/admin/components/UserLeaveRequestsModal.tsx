@@ -741,7 +741,7 @@ export const UserLeaveRequestsModal: React.FC<UserLeaveRequestsModalProps> = ({
                           className={cn(
                             "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                             historyFilter === tab.id
-                              ? "bg-card text-foreground shadow-xs"
+                              ? "bg-card text-foreground"
                               : "text-muted-foreground hover:text-foreground"
                           )}
                         >

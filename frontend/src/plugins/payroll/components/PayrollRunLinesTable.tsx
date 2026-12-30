@@ -67,10 +67,10 @@ export const PayrollRunLinesTable: React.FC<PayrollRunLinesTableProps> = ({
             {lines.map((line: PayrollLine) => (
               <tr key={line.id} className={TABLE_ROW_HOVER_CLASS}>
                 <td className={TABLE_BODY_CELL_CLASS}>{line.user_full_name}</td>
-                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right font-mono tabular-nums")}>
                   {Number(line.gross_monthly_wage).toLocaleString()}
                 </td>
-                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right font-mono tabular-nums")}>
                   <div>
                     {Number(line.overtime_hours) > 0 ? `${Number(line.overtime_hours)}h` : "—"}
                   </div>
@@ -80,19 +80,24 @@ export const PayrollRunLinesTable: React.FC<PayrollRunLinesTableProps> = ({
                     </Badge>
                   )}
                 </td>
-                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right font-mono tabular-nums")}>
                   {Number(line.standby_hours) > 0 ? `${Number(line.standby_hours)}h` : "—"}
                 </td>
-                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right font-mono tabular-nums")}>
                   {Number(line.employee_social).toLocaleString()}
                 </td>
-                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right font-mono tabular-nums")}>
                   {Number(line.employee_health).toLocaleString()}
                 </td>
-                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right")}>
+                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right font-mono tabular-nums")}>
                   {Number(line.income_tax).toLocaleString()}
                 </td>
-                <td className={cn(TABLE_BODY_CELL_CLASS, "text-right font-semibold")}>
+                <td
+                  className={cn(
+                    TABLE_BODY_CELL_CLASS,
+                    "text-right font-mono font-semibold tabular-nums"
+                  )}
+                >
                   {Number(line.net_pay).toLocaleString()}
                 </td>
                 <td className={TABLE_BODY_CELL_CLASS}>

@@ -17,7 +17,7 @@ import { DataTable } from "@/components/ui/DataTable";
 import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import { PluginImportButton } from "@/components/admin/PluginImportButton";
 import { UserCell } from "@/components/admin/UserCell";
-import { StatCard } from "@/components/ui/StatCard";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import { FilterChipRow, type FilterChipOption } from "@/components/ui/FilterChipRow";
 import { payrollService } from "../services/payrollService";
 import { usePluginPermissions } from "@/hooks/usePluginPermissions";
@@ -333,29 +333,35 @@ export const PayrollWagesPage: React.FC = () => {
         </>
       }
     >
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Total People"
-          value={totalCount}
-          icon={Users2}
-          iconTone="accent"
-          onClick={() => setFilter("all")}
-        />
-        <StatCard
-          label="Wages Assigned"
-          value={assignedCount}
-          icon={CheckCircle2}
-          iconTone="success"
-          onClick={() => setFilter("assigned")}
-        />
-        <StatCard
-          label="Missing Wages"
-          value={missingCount}
-          icon={AlertCircle}
-          iconTone={missingCount > 0 ? "warning" : "neutral"}
-          onClick={() => setFilter("unassigned")}
-        />
-      </div>
+      <KpiStrip
+        ariaLabel="Wage summary"
+        phoneColumns={3}
+        className="mb-6"
+        items={[
+          {
+            id: "all",
+            label: "Total People",
+            value: String(totalCount),
+            active: filter === "all",
+            onClick: () => setFilter("all"),
+          },
+          {
+            id: "assigned",
+            label: "Wages Assigned",
+            value: String(assignedCount),
+            active: filter === "assigned",
+            onClick: () => setFilter("assigned"),
+          },
+          {
+            id: "unassigned",
+            label: "Missing Wages",
+            value: String(missingCount),
+            tone: missingCount > 0 ? "warning" : "default",
+            active: filter === "unassigned",
+            onClick: () => setFilter("unassigned"),
+          },
+        ]}
+      />
 
       <GlassCard className="overflow-hidden p-0">
         <div className="border-line-subtle flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">

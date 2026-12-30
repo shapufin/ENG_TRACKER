@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PayrollRunsPage } from "./PayrollRunsPage";
@@ -220,7 +220,11 @@ describe("PayrollRunsPage", () => {
       { wrapper }
     );
     const card = async (label: string) =>
-      (await screen.findByText(label, { selector: "p" })).parentElement as HTMLElement;
+      (
+        await within(await screen.findByRole("region", { name: "Payroll summary" })).findByText(
+          label
+        )
+      ).parentElement!.parentElement!;
     expect(await card("Runs")).toHaveTextContent(/^Runs3$/);
     expect(await card("Drafts")).toHaveTextContent(/^Drafts1$/);
     expect(await card("Latest finalized net")).toHaveTextContent(
@@ -284,5 +288,17 @@ describe("PayrollRunsPage", () => {
       { wrapper }
     );
     await waitFor(() => expect(screen.getByText("New Payroll Run")).toBeInTheDocument());
+  });
+
+  it("shows the run figures as one strip", async () => {
+    vi.spyOn(payrollService.payrollService, "getRuns").mockResolvedValue([]);
+    render(
+      <MemoryRouter>
+        <PayrollRunsPage />
+      </MemoryRouter>,
+      { wrapper }
+    );
+    const strip = await screen.findByRole("region", { name: "Payroll summary" });
+    expect(strip).toHaveTextContent("Latest finalized net");
   });
 });

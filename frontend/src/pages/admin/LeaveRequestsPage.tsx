@@ -367,8 +367,9 @@ const LeaveRequestsContent: React.FC = () => {
     return <LoadingCard rows={5} className="min-h-[300px]" />;
   }
 
-  const workspaceHeader = (
+  const workspaceHeader = (columnsMenu: React.ReactNode) => (
     <LeaveWorkspaceToolbar
+      columnsMenu={columnsMenu}
       viewMode={viewMode}
       onViewModeChange={changeViewMode}
       employeeCount={lowBalanceOnly ? visibleSummaries.length : totalEmployees}

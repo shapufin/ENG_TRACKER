@@ -6,9 +6,8 @@ import type { DataTableCardSpec } from "@/components/ui/DataTableCards";
 import { LoadingCard } from "@/components/ui/LoadingCard";
 import { BulkActionBar } from "@/components/ui/BulkActionBar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { StatCard } from "@/components/ui/StatCard";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import { UserCell } from "@/components/admin/UserCell";
-import { UserCheck, UserX, Users } from "lucide-react";
 import { TechFacetFilter } from "@/components/admin/TechFacetFilter";
 import { TeamLeaderSelect } from "@/components/admin/TeamLeaderSelect";
 import { useHRTeamLeaderAssignment } from "./hooks/useHRTeamLeaderAssignment";
@@ -165,36 +164,21 @@ export const HRTeamLeaderAssignmentPage: React.FC = () => {
         <LoadingCard rows={6} className="min-h-[400px]" />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatCard
-              label="Assignable Employees"
-              value={counts.total}
-              icon={Users}
-              iconTone="accent"
-              glow="primary"
-            />
-            <StatCard
-              label="With a Manager"
-              value={counts.italian}
-              icon={UserCheck}
-              iconTone="info"
-              glow="primary"
-            />
-            <StatCard
-              label="With a Line Manager"
-              value={counts.albanian}
-              icon={UserCheck}
-              iconTone="success"
-              glow="success"
-            />
-            <StatCard
-              label="Without any TL"
-              value={counts.none}
-              icon={UserX}
-              iconTone="warning"
-              glow="warning"
-            />
-          </div>
+          <KpiStrip
+            ariaLabel="Assignment summary"
+            phoneColumns={2}
+            items={[
+              { id: "total", label: "Assignable Employees", value: String(counts.total) },
+              { id: "manager", label: "With a Manager", value: String(counts.italian) },
+              { id: "line-manager", label: "With a Line Manager", value: String(counts.albanian) },
+              {
+                id: "none",
+                label: "Without any TL",
+                value: String(counts.none),
+                tone: counts.none > 0 ? "warning" : "default",
+              },
+            ]}
+          />
           <GlassCard delay={0} className="overflow-hidden p-0">
             <div className="border-border border-b p-4">
               <TechFacetFilter

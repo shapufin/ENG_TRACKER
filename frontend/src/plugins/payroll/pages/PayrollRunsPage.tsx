@@ -30,9 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { StatCard } from "@/components/ui/StatCard";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import { StatusBadge, type StatusVariant } from "@/components/ui/StatusBadge";
-import { CheckCircle2, FilePen, Wallet } from "lucide-react";
 import { payrollService, describeSkippedUsers } from "../services/payrollService";
 import type { PayrollRun } from "../types";
 import { usePluginPermissions } from "@/hooks/usePluginPermissions";
@@ -194,20 +193,21 @@ export const PayrollRunsPage: React.FC = () => {
       }
     >
       <AutomatedLifecycleNotice />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Runs" value={runs?.length ?? 0} icon={Wallet} />
-        <StatCard label="Drafts" value={draftCount} icon={FilePen} />
-        <StatCard
-          label="Latest finalized net"
-          value={latestNet ? `${Number(latestNet).toLocaleString()} Lek` : "—"}
-          icon={CheckCircle2}
-          trend={
-            latestFinalized
+      <KpiStrip
+        ariaLabel="Payroll summary"
+        items={[
+          { id: "runs", label: "Runs", value: String(runs?.length ?? 0) },
+          { id: "drafts", label: "Drafts", value: String(draftCount) },
+          {
+            id: "net",
+            label: "Latest finalized net",
+            value: latestNet ? `${Number(latestNet).toLocaleString()} Lek` : "—",
+            subtext: latestFinalized
               ? `${latestFinalized.year}-${String(latestFinalized.month).padStart(2, "0")}`
-              : undefined
-          }
-        />
-      </div>
+              : undefined,
+          },
+        ]}
+      />
 
       <GlassCard className="overflow-hidden p-0">
         <div className="border-border flex flex-wrap items-center gap-2 border-b px-6 py-4">

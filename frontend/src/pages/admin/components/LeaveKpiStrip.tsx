@@ -1,3 +1,4 @@
+import { surface } from "@/components/ui/surface";
 import React from "react";
 import { cn } from "@/lib/utils";
 import { toneFillClass, toneTextClass } from "@/components/ui/tone";
@@ -56,7 +57,7 @@ export const LeaveKpiStrip: React.FC<LeaveKpiStripProps> = ({
   return (
     <section
       aria-label="Leave summary metrics"
-      className="border-border bg-card overflow-hidden rounded-xl border shadow-xs"
+      className={cn(surface.card, surface.cardRaised, "overflow-hidden")}
     >
       <div className="divide-line-subtle grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
         {/* 1. Total requests */}

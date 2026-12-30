@@ -19,8 +19,9 @@ describe("RejectionReasonDialog labels", () => {
     expect(dlg.className).toContain("overflow-hidden");
     expect(dlg.className).toContain("max-h-[90vh]");
     expect(dlg.className).not.toContain("overflow-y-auto");
-    const body = document.querySelector(".flex-1.overflow-y-auto") as HTMLElement;
-    expect(body.className).toContain("no-scrollbar");
+    const body = screen.getByLabelText("Rejection reason").closest(".overflow-y-auto");
+    expect(body).toHaveAttribute("tabindex", "-1");
+    expect(body).not.toHaveClass("no-scrollbar");
     expect(document.querySelectorAll(".shrink-0").length).toBeGreaterThan(0);
   });
 
