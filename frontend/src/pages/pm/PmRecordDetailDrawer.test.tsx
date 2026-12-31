@@ -240,9 +240,7 @@ describe("PmRecordDetailDrawer person link", () => {
     renderDrawer(record);
 
     expect(await screen.findByText("Squad context.")).toBeInTheDocument();
-    expect(
-      screen.getByText("The Line Manager has not shared the squad minutes with you.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("No squad report is available to you yet.")).toBeInTheDocument();
     expect(screen.queryByText("Summary restricted or unavailable")).not.toBeInTheDocument();
   });
 

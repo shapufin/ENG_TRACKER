@@ -61,3 +61,13 @@ describe("HbprAttentionSummary", () => {
     expect(screen.getByText("Nothing needs your attention")).toBeInTheDocument();
   });
 });
+
+describe("HbprAttentionSummary gap links", () => {
+  it("sends each gap to the Line Managers who have it", () => {
+    renderSummary({ ...ATTENTION, missing_year_end_evidence: 2 });
+    const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    for (const gap of ["cadence_overdue", "cadence_due", "epr_mid_year", "epr_year_end"]) {
+      expect(hrefs).toContain(`/hbpr?view=leaders&year=2026&gap=${gap}`);
+    }
+  });
+});

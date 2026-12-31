@@ -113,8 +113,10 @@ Scorecard is one page of signals, with no tabs (2026-12-31). A count or a Line M
 idle flags, absences, reviews, PIPs and promotions under its own title (`?tab=records`, with the workbook and CSV); the
 browser's Back returns to the signals. The overview's record counts leave meetings out. The list asks `pm/records/` with `meetings=false`; without
 it the endpoint still serves every kind, which the Meetings page uses. The latest shared note asks
-`pm/records/latest-note/`, which serves one record through the same rules. Meeting alerts to the PM open `/pm/meetings`;
-share alerts stored before that page existed were moved to it (`notifications.0013`).
+`pm/records/latest-note/`, which serves one record through the same rules. A share alert to the PM opens
+`/pm/meetings?meeting=<id>`, which reads that record again and says so if it is no longer readable; share alerts stored
+before the Meetings page existed were moved to `/pm/meetings` (`notifications.0013`). While a filter's rows load, the
+list shows none of the previous filter's; its figures follow the Line Manager filter only and say so.
 
 "Export Excel" on PM Meetings gives the filtered list (`pm/records/export/?type=meeting`, same scope and row ceiling),
 with the notes written for the PM and the shared summaries. A pending leave request of a paired Line Manager that is
@@ -466,6 +468,8 @@ HBPRs can open the full published summary of a squad or Manager meeting for an a
 - DELETE is for an open item nobody has read; 409 when a meeting that lists it was shared or released. Close it instead.
 - Discarding is refused (409, staff too) once shared or released, in a frozen scorecard month or a closed year. Items it closed
   reopen; items added in it go, unless a shared or released meeting lists them or another meeting closed them.
+- A shared or released meeting's page offers no "Discard meeting".
+- A squad history row opens the minutes; only its author can be sent to the editor when they cannot be found.
 
 ## Screens (`FE/components/meetings/`)
 
@@ -489,9 +493,9 @@ HBPRs can open the full published summary of a squad or Manager meeting for an a
   squad meetings only, without `release_due_at`.
 - **Who to pick** in a dialog about a team member comes from `team-members/` (`useTeamMemberOptions`), as the API checks.
 - After a meeting is held, logged or discarded call `refreshAfterMeeting()`: the due dates come from held meetings.
-- **Meetings tab** (`/tl-scorecard?tab=meetings`): 1-on-1 and Manager meetings only: "Start meeting" (a 1-on-1), what
+- **Meetings tab** (`/tl-scorecard?tab=meetings`): 1-on-1 and Manager meetings only: "Start 1-on-1" and "Enter a past 1-on-1", what
   is due, the list and the Manager schedule. A 1-on-1 schedule also opens from the Team tab. Its "Meetings held" and
-  "Minutes shared" leave squad meetings out; unfinished and flagged tasks count every item.
+  "Minutes shared" leave squad meetings out; unfinished and flagged tasks count every item, and the page says they include squad meetings.
 - **Squad Meeting tab** (`?tab=evidence`, `FE/components/squad/`): for a Line Manager, a Manager with direct reports
   and staff; not a PM who is no Line Manager. In order: the HBPR and schedule card (with an assigned HBPR), or "Squad
   schedule" (a Line Manager without one sets and changes it there, through `meeting-plans/`; Managers do not plan);

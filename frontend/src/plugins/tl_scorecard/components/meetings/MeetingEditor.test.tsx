@@ -561,8 +561,8 @@ describe("copy and PDF", () => {
     vi.mocked(copyMinutes).mockImplementation(async (load) => void (await load()));
     const copy = await menuItem("Copy minutes");
     expect(copy).toHaveAccessibleDescription(/as you last shared them/i);
-    // A discard cannot be undone, so it does not look like the copy above it.
-    expect(screen.getByRole("menuitem", { name: /discard/i })).toHaveClass("text-tone-danger-text");
+    // What was shared cannot be discarded, so it is not offered.
+    expect(screen.queryByRole("menuitem", { name: /discard/i })).toBeNull();
     await user.click(copy);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Minutes copied"));
     expect(shared).toHaveBeenCalledWith(7);
@@ -874,6 +874,25 @@ describe("squad meeting", () => {
 });
 
 describe("discard", () => {
+  const openMenu = () =>
+    fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
+
+  it("is not offered once the meeting was shared", async () => {
+    await open(squad({ shared_at: "2026-12-08T10:00:00Z" }));
+    openMenu();
+    expect(await screen.findByRole("menuitem", { name: "Copy minutes" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /discard/i })).toBeNull();
+  });
+
+  // It cannot be undone, so it does not look like the copy above it.
+  it("is marked as destructive", async () => {
+    await open(oneOnOne());
+    openMenu();
+    expect(await screen.findByRole("menuitem", { name: /discard/i })).toHaveClass(
+      "text-tone-danger-text"
+    );
+  });
+
   const discard = async (preview: object) => {
     const user = await open(oneOnOne());
     vi.spyOn(meetingsService, "discardPreview").mockResolvedValue(preview as never);

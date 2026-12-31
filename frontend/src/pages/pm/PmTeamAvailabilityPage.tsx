@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { useLocation } from "react-router-dom";
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -49,13 +50,18 @@ const useBusinessDay = () => {
   return [day, refresh] as const;
 };
 
+interface AvailabilityView {
+  period: AvailabilityPreset | { from: string; to: string };
+  filters: typeof NO_FILTERS;
+}
+
 export const PmTeamAvailabilityPage: React.FC = () => {
   const [today, refreshToday] = useBusinessDay();
   /** A preset follows the day; dates picked by hand stay. */
-  const [period, setPeriod] = useState<AvailabilityPreset | { from: string; to: string }>(
-    "next_14d"
-  );
-  const [chosen, setChosen] = useState(NO_FILTERS);
+  /** Handed back by a Line Manager's page, so a comparison goes on where it was. */
+  const returned = (useLocation().state as { view?: AvailabilityView } | null)?.view;
+  const [period, setPeriod] = useState<AvailabilityView["period"]>(returned?.period ?? "next_14d");
+  const [chosen, setChosen] = useState(returned?.filters ?? NO_FILTERS);
   const preset = typeof period === "string" ? period : null;
   const { from, to } =
     typeof period === "string" ? getAvailabilityPresetRange(period, today) : period;
@@ -171,7 +177,13 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             teams={teams}
             names={names}
             renderPerson={(row) => (
-              <PmLeaveRowPerson row={row} managerIds={managerIds} today={today} from={from} />
+              <PmLeaveRowPerson
+                row={row}
+                managerIds={managerIds}
+                today={today}
+                from={from}
+                view={{ period, filters: chosen }}
+              />
             )}
           />
         )}

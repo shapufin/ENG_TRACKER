@@ -138,7 +138,11 @@ const figureColumns = (rows: MeetingOverview["meetings"]): AppColumnDef<Meeting>
 
 const kpiItems = (totals: MeetingOverview["totals"]): KpiStripItem[] => [
   { id: "meetings", label: "Meetings held", value: String(totals.meetings) },
-  { id: "actions", label: "Unfinished tasks", value: String(totals.open_actions) },
+  {
+    id: "actions",
+    label: "Unfinished tasks",
+    value: String(totals.open_actions),
+  },
   { id: "shared", label: "Minutes shared", value: String(totals.shared) },
   {
     id: "escalations",
@@ -256,7 +260,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
               }}
             >
               <Play className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Start meeting
+              Start 1-on-1
             </Button>
             <Button
               type="button"
@@ -269,7 +273,7 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
               }}
             >
               <History className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Enter a past meeting
+              Enter a past 1-on-1
             </Button>
           </>
         )}
@@ -308,10 +312,13 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
         ))}
 
       {totals && <KpiStrip ariaLabel="Meeting figures" items={kpiItems(totals)} />}
+      {totals && (
+        <p className="text-muted-foreground text-xs">Task figures include squad meetings.</p>
+      )}
 
       <section aria-labelledby="all-meetings" className="space-y-3">
         <h2 id="all-meetings" className="text-base font-semibold tracking-tight">
-          All meetings
+          1-on-1s and Manager meetings
         </h2>
         {meetings.isError ? (
           <ErrorCard title="Could not load your meetings" onRetry={() => void meetings.refetch()} />

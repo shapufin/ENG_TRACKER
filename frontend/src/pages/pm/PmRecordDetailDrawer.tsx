@@ -226,7 +226,7 @@ export function PmRecordDetailDrawer({
                   ) : isSquadMeeting ? (
                     <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">
                       <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>The Line Manager has not shared the squad minutes with you.</span>
+                      <span>No squad report is available to you yet.</span>
                     </div>
                   ) : (
                     <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-lg border p-3 text-sm">

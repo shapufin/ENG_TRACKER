@@ -208,7 +208,7 @@ describe("MeetingsTab", () => {
   });
 
   const enterPast = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: "Enter a past meeting" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enter a past 1-on-1" }));
     const dialog = await screen.findByRole("dialog");
     // Start meeting is for a 1-on-1 only: squad meetings have their own tab.
     expect(within(dialog).queryByRole("group", { name: "Meeting type" })).toBeNull();
@@ -220,7 +220,7 @@ describe("MeetingsTab", () => {
   it("says per person how many unfinished tasks come along", async () => {
     vi.mocked(meetingsService.unfinishedTasks).mockResolvedValue({ people: { "5": 2 }, squad: 4 });
     show();
-    fireEvent.click(await screen.findByRole("button", { name: "Start meeting" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start 1-on-1" }));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(meetingsService.unfinishedTasks).toHaveBeenCalledWith(undefined));
     fireEvent.click(within(dialog).getByRole("combobox"));
@@ -315,7 +315,7 @@ describe("MeetingsTab", () => {
     vi.mocked(tlScorecardService.listMeetingPlans).mockClear();
     show(true, false);
     expect(await screen.findByRole("region", { name: "Due now and next" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start meeting" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start 1-on-1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log Manager meeting" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add meeting" })).toBeNull();
     expect(tlScorecardService.listMeetingPlans).not.toHaveBeenCalled();
@@ -350,7 +350,7 @@ describe("MeetingsTab", () => {
     expect(screen.queryByRole("region", { name: "Meeting figures" })).toBeNull();
   });
 
-  it.each(["Start meeting", "Enter a past meeting"])(
+  it.each(["Start 1-on-1", "Enter a past 1-on-1"])(
     "gives the keyboard back to '%s' when its dialog closes",
     async (name) => {
       show();

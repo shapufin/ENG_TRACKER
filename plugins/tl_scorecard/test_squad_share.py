@@ -56,7 +56,7 @@ class SquadShareTests(SquadBase):
         return newer
 
     def _alerts(self, user):
-        return Notification.objects.filter(user=user, link='/pm/meetings').count()
+        return Notification.objects.filter(user=user, link=f'/pm/meetings?meeting={self.meeting.pk}').count()
 
     def test_the_first_share_opens_the_minutes_for_the_squad_the_hbpr_and_the_pm(self):
         self._shared()

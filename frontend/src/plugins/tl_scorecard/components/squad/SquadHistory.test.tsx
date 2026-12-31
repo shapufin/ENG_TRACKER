@@ -1,10 +1,17 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
 import { meetingsService } from "../../services/meetingsService";
 import { SquadHistory } from "./SquadHistory";
 
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("react-router-dom", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-router-dom")>()),
+  useNavigate: () => navigate,
+}));
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: 1 } }) }));
 vi.mock("@/context/PermissionContext", () => ({
   usePermissions: () => ({ isAdmin: false, isSuperuser: false }),
@@ -89,5 +96,26 @@ describe("SquadHistory, delivery to the squad", () => {
       </QueryClientProvider>
     );
     expect(await screen.findAllByText("Not shared with your squad")).toHaveLength(1);
+  });
+});
+
+describe("SquadHistory, a reader's meeting", () => {
+  it("never opens the author's editor when the meeting cannot be looked up", async () => {
+    navigate.mockClear();
+    vi.mocked(meetingsService.squadMeetings).mockResolvedValue({
+      count: 1,
+      results: [row(77, 10, "Ana Lead", true)],
+    } as never);
+    vi.mocked(meetingsService.overview).mockResolvedValue({ meetings: {} } as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <SquadHistory leaderId={null} year={2026} evidence={[]} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /open squad meeting/i }));
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Could not open this meeting. Please try again.");
   });
 });

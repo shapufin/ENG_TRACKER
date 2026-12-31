@@ -47,14 +47,44 @@ const NextMeetingCell: React.FC<{ leader: HbprLeaderRow }> = ({ leader }) => {
   );
 };
 
+/** The gaps the attention cards count, so a card leads to exactly its Line Managers. */
+const GAPS = {
+  cadence_overdue: {
+    label: "Squad Meetings overdue",
+    has: (row: HbprLeaderRow) => row.cadence_status === "overdue",
+  },
+  cadence_due: {
+    label: "Squad Meetings due now",
+    has: (row: HbprLeaderRow) => row.cadence_status === "due",
+  },
+  cadence_missing: {
+    label: "Cadence not set",
+    has: (row: HbprLeaderRow) => row.cadence_missing,
+  },
+  epr_mid_year: {
+    label: "Mid-year EPR not logged",
+    has: (row: HbprLeaderRow) => !row.epr_mid_year,
+  },
+  epr_year_end: {
+    label: "Year-end EPR not logged",
+    has: (row: HbprLeaderRow) => !row.epr_year_end,
+  },
+};
+
 interface AssignedLeadersTableProps {
+  /** One of GAPS, from the address; anything else shows everyone. */
+  gap?: string | null;
   leaders: HbprLeaderRow[];
   /** Reporting year, for the per-leader records/evidence deep links. */
   year: number;
 }
 
 /** Assigned Line Managers: one DataTable (desktop table, phone cards below md). */
-export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ leaders, year }) => {
+export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({
+  leaders,
+  year,
+  gap = null,
+}) => {
   const columns = useMemo<AppColumnDef<HbprLeaderRow>[]>(
     () => [
       {
@@ -162,6 +192,9 @@ export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ lead
     [year]
   );
 
+  const filter = gap && Object.hasOwn(GAPS, gap) ? GAPS[gap as keyof typeof GAPS] : null;
+  const shown = filter ? leaders.filter(filter.has) : leaders;
+
   if (leaders.length === 0) {
     return (
       <GlassCard animateOnMount={false} className="p-0">
@@ -186,10 +219,22 @@ export const AssignedLeadersTable: React.FC<AssignedLeadersTableProps> = ({ lead
             </span>
           }
         />
+        {filter && (
+          <p className="border-border flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-sm">
+            {shown.length} of {plural(leaders.length, "Line Manager", "Line Managers")}:{" "}
+            {filter.label}
+            <Link
+              to={`/hbpr?view=leaders&year=${year}`}
+              className="text-primary inline-flex min-h-6 items-center text-xs font-medium underline-offset-4 hover:underline"
+            >
+              Show all
+            </Link>
+          </p>
+        )}
         <DataTable
           embedded
           columns={columns}
-          data={leaders}
+          data={shown}
           getRowId={(leader) => String(leader.assignment_id)}
           emptyMessage="No Line Managers assigned yet"
           mobileCard={{

@@ -438,17 +438,22 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
                     }`
                   : "Share the minutes first: each holds only what was shared."}
               </p>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-tone-danger-text focus:text-tone-danger-text"
-                onSelect={() => {
-                  focusAfterRef.current = menuButton.current;
-                  setDialog("discard");
-                }}
-              >
-                <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-                Discard meeting
-              </DropdownMenuItem>
+              {/* The server refuses to discard what was shared or released. */}
+              {!meeting.shared_at && !meeting.finalised_at && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-tone-danger-text focus:text-tone-danger-text"
+                    onSelect={() => {
+                      focusAfterRef.current = menuButton.current;
+                      setDialog("discard");
+                    }}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                    Discard meeting
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           {!isMobile && checkFirst}

@@ -11,17 +11,20 @@ export function PmLeaveRowPerson({
   managerIds,
   today,
   from,
+  view,
 }: {
   row: PmWorkspaceLeaveRow;
   managerIds: ReadonlySet<number>;
   today: string;
   from: string;
+  /** What the availability page was showing, to come back to. */
+  view?: unknown;
 }) {
   if (row.is_line_manager && managerIds.has(row.user_id)) {
     return (
       <Link
         to={`/pm/line-managers/${row.user_id}`}
-        state={{ from: "availability" }}
+        state={{ from: "availability", view }}
         className={LM_LINK}
       >
         {row.user_name}

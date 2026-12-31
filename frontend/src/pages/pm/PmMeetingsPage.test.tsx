@@ -189,3 +189,52 @@ describe("PmMeetingsPage", () => {
     expect(screen.getByRole("combobox", { name: "Filter by Line Manager" })).toBeInTheDocument();
   });
 });
+
+describe("PmMeetingsPage, what the list shows", () => {
+  beforeEach(() => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({ results: [] } as never);
+    vi.mocked(pmScorecardService.getRecords)
+      .mockReset()
+      .mockResolvedValue({
+        count: 1,
+        page: 1,
+        page_size: 10,
+        results: [row],
+      });
+    vi.mocked(pmScorecardService.getMeetingTotals).mockResolvedValue({
+      shared: 5,
+      notes: 2,
+      open_actions: 8,
+      escalations: 3,
+    });
+  });
+
+  it("does not show the previous filter's rows while the next ones load", async () => {
+    renderPage();
+    expect(await screen.findByText("Arben Krasniqi")).toBeInTheDocument();
+    vi.mocked(pmScorecardService.getRecords).mockReturnValue(new Promise(() => {}));
+    fireEvent.click(screen.getByRole("button", { name: "Squad" }));
+    await waitFor(() => expect(screen.queryByText("Arben Krasniqi")).toBeNull());
+    expect(screen.getByText("Loading meetings...")).toBeInTheDocument();
+    expect(screen.getByText("Figures count every meeting type.")).toBeInTheDocument();
+  });
+
+  it("opens the meeting an alert links to", async () => {
+    vi.mocked(pmScorecardService.getRecordDetail).mockResolvedValue({
+      ...row,
+      title: "Linked 1-on-1",
+      metadata: {},
+    } as never);
+    renderPage("/pm/meetings?meeting=1");
+    expect(await screen.findByRole("dialog", { name: "Linked 1-on-1" })).toBeInTheDocument();
+    expect(pmScorecardService.getRecordDetail).toHaveBeenCalledWith("meeting", 1);
+  });
+
+  it("says so when the linked meeting is no longer readable", async () => {
+    vi.mocked(pmScorecardService.getRecordDetail).mockRejectedValue({ response: { status: 404 } });
+    renderPage("/pm/meetings?meeting=9");
+    expect(
+      await screen.findByText("The meeting in that alert is not available to you.")
+    ).toBeInTheDocument();
+  });
+});

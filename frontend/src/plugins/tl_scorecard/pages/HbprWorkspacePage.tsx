@@ -145,7 +145,9 @@ export const HbprWorkspacePage: React.FC = () => {
         </>
       )}
 
-      {view === "leaders" && <AssignedLeadersTable leaders={leaders} year={year} />}
+      {view === "leaders" && (
+        <AssignedLeadersTable leaders={leaders} year={year} gap={params.get("gap")} />
+      )}
 
       {view === "records" && (
         <HbprRecordExplorer

@@ -42,7 +42,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       category: "Overdue",
       title: "Squad Meetings overdue",
       action: `Review ${plural(n.cadence_overdue, "Line Manager", "Line Managers")}`,
-      to: `/hbpr?view=leaders&year=${year}`,
+      to: `/hbpr?view=leaders&year=${year}&gap=cadence_overdue`,
     },
     {
       key: "cadence_due",
@@ -52,7 +52,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       category: "Meetings",
       title: "Squad Meetings due now",
       action: `Review ${plural(n.cadence_due, "Line Manager", "Line Managers")}`,
-      to: `/hbpr?view=leaders&year=${year}`,
+      to: `/hbpr?view=leaders&year=${year}&gap=cadence_due`,
     },
     {
       key: "cadence_missing",
@@ -62,7 +62,7 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       category: "Meetings",
       title: "Cadence not set",
       action: `Review ${plural(n.cadence_missing, "Line Manager", "Line Managers")}`,
-      to: `/hbpr?view=leaders&year=${year}`,
+      to: `/hbpr?view=leaders&year=${year}&gap=cadence_missing`,
     },
     {
       key: "missing_mid_year",
@@ -71,8 +71,8 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       count: n.missing_mid_year_evidence,
       category: "EPR",
       title: "Mid-year EPR not logged",
-      action: "Open log",
-      to: `/hbpr?view=evidence&year=${year}`,
+      action: `Review ${plural(n.missing_mid_year_evidence, "Line Manager", "Line Managers")}`,
+      to: `/hbpr?view=leaders&year=${year}&gap=epr_mid_year`,
     },
     {
       key: "missing_year_end",
@@ -81,8 +81,8 @@ const buildCards = (n: HbprNeedsAttention, year: number): Card[] => {
       count: n.missing_year_end_evidence,
       category: "EPR",
       title: "Year-end EPR not logged",
-      action: "Open log",
-      to: `/hbpr?view=evidence&year=${year}`,
+      action: `Review ${plural(n.missing_year_end_evidence, "Line Manager", "Line Managers")}`,
+      to: `/hbpr?view=leaders&year=${year}&gap=epr_year_end`,
     },
     {
       key: "recent_evidence",

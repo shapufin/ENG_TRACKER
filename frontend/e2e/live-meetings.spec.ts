@@ -124,7 +124,11 @@ for (const scheme of ["light", "dark"] as const) {
       const date = day.toISOString().slice(0, 10);
       // Squad meetings are entered on their own tab.
       await page.goto(`/tl-scorecard?tab=${family === "Squad" ? "evidence" : "meetings"}`);
-      await page.getByRole("button", { name: "Enter a past meeting" }).click();
+      await page
+        .getByRole("button", {
+          name: family === "Squad" ? "Enter a past meeting" : "Enter a past 1-on-1",
+        })
+        .click();
       const dialog = page.getByRole("dialog");
       if (family === "1-on-1") {
         await dialog.getByRole("combobox").click();
@@ -172,7 +176,9 @@ for (const scheme of ["light", "dark"] as const) {
       const lm = await signIn(browser, info, LM);
       const { page, look } = lm;
       await page.goto("/tl-scorecard?tab=meetings");
-      await expect(page.getByRole("heading", { name: "All meetings" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "1-on-1s and Manager meetings" })
+      ).toBeVisible();
       await look("meetings-tab");
       const { id } = await enterPast(page, "1-on-1");
       await expect(page.locator("fieldset [aria-pressed=true]")).toHaveCount(0);
@@ -289,13 +295,10 @@ for (const scheme of ["light", "dark"] as const) {
       await page.getByRole("dialog").getByRole("button", { name: "Share again" }).click();
       await expect(page.getByText(/^Changed since you shared it/)).toHaveCount(0);
 
-      // Shared, so it cannot be discarded: the dialog says why.
+      // Shared, so it cannot be discarded: it is not offered.
       await page.getByRole("button", { name: "More actions" }).click();
-      await page.getByRole("menuitem", { name: "Discard meeting" }).click();
-      await expect(page.getByRole("dialog").getByRole("alert")).toContainText("was shared");
-      await expect(
-        page.getByRole("dialog").getByRole("button", { name: "Discard meeting" })
-      ).toBeDisabled();
+      await expect(page.getByRole("menuitem", { name: "Copy minutes" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Discard meeting" })).toHaveCount(0);
       await page.keyboard.press("Escape");
 
       // From the table back to the page.
@@ -451,7 +454,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("textbox", { name: "Task 1" })).toBeVisible();
 
       await page.goto("/tl-scorecard?tab=meetings");
-      await page.getByRole("button", { name: "Start meeting" }).click();
+      await page.getByRole("button", { name: "Start 1-on-1", exact: true }).click();
       await page.getByRole("dialog").getByRole("combobox").click();
       await page.getByRole("option").first().click();
       await page.getByRole("dialog").getByRole("button", { name: "Start meeting" }).click();
@@ -491,7 +494,7 @@ for (const scheme of ["light", "dark"] as const) {
       const { page, look, context } = lm;
       // Today's: an action of an older day is also listed in the shared meetings after it.
       await page.goto("/tl-scorecard?tab=meetings");
-      await page.getByRole("button", { name: "Start meeting" }).click();
+      await page.getByRole("button", { name: "Start 1-on-1", exact: true }).click();
       await page.getByRole("dialog").getByRole("combobox").click();
       await page.getByRole("option").first().click();
       await page.getByRole("dialog").getByRole("button", { name: "Start meeting" }).click();
@@ -621,7 +624,9 @@ for (const scheme of ["light", "dark"] as const) {
       // N8: a sign-out in another tab clears the copy of this one.
       const other = await context.newPage();
       await other.goto("/tl-scorecard?tab=meetings");
-      await expect(other.getByRole("heading", { name: "All meetings" })).toBeVisible();
+      await expect(
+        other.getByRole("heading", { name: "1-on-1s and Manager meetings" })
+      ).toBeVisible();
       await page.route(door, (route) => route.abort());
       await growth.fill("Unsaved words");
       await expect.poll(() => drafts(page)).toHaveLength(1);
@@ -1101,7 +1106,7 @@ for (const scheme of ["light", "dark"] as const) {
         });
       });
       await page.goto("/tl-scorecard?tab=meetings");
-      await page.getByRole("button", { name: "Enter a past meeting" }).click();
+      await page.getByRole("button", { name: "Enter a past 1-on-1" }).click();
       const start = page.getByRole("dialog");
       await start.locator("#start-date").fill("2026-12-01");
       await expect(start.getByText(/is final/)).toHaveCount(0);
@@ -1368,7 +1373,7 @@ for (const scheme of ["light", "dark"] as const) {
       const shell = page.getByRole("dialog");
       await page.goto("/tl-scorecard?tab=meetings");
       // No squad or Manager schedule: only a Line Manager plans those.
-      await expect(page.getByRole("button", { name: "Start meeting" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Start 1-on-1", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Add meeting" })).toHaveCount(0);
       await look("manager-meetings");
       // The form is only for the Manager meeting.
@@ -1377,7 +1382,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(shell.locator("#meeting-type")).toHaveCount(0);
       await page.keyboard.press("Escape");
 
-      await page.getByRole("button", { name: "Start meeting" }).click();
+      await page.getByRole("button", { name: "Start 1-on-1", exact: true }).click();
       await shell.getByRole("combobox").click();
       // The Line Manager who reports to them is not somebody to hold a 1-on-1 with.
       await expect(page.getByRole("option")).toHaveCount(2);

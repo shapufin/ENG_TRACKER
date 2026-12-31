@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
 import { matrixService } from "@/plugins/skills/services/skillsService";
@@ -646,5 +646,28 @@ describe("PmLineManagerDetailPage", () => {
       "href",
       "/pm/scorecard?tab=records&page=2"
     );
+  });
+});
+
+describe("PmLineManagerDetailPage, back to availability", () => {
+  it("hands the period and filters back", async () => {
+    const Arrived = () => <p>{JSON.stringify(useLocation().state)}</p>;
+    const view = { period: "next_14d", filters: { search: "Arti" } };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            { pathname: "/pm/line-managers/3", state: { from: "availability", view } },
+          ]}
+        >
+          <Routes>
+            <Route path="/pm/line-managers/:managerId" element={<PmLineManagerDetailPage />} />
+            <Route path="/pm/team-availability" element={<Arrived />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByRole("link", { name: "Back to Team availability" }));
+    expect(screen.getByText(JSON.stringify({ view }))).toBeInTheDocument();
   });
 });
