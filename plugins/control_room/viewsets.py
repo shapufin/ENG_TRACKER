@@ -624,19 +624,20 @@ class ControlRoomAccessViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
         with transaction.atomic():
             for access in accesses:
                 try:
-                    if is_active is not None:
-                        access.is_active = is_active
-                    access.updated_by = actor
-                    access.save()
+                    with transaction.atomic():  # one failed user rolls back alone
+                        if is_active is not None:
+                            access.is_active = is_active
+                        access.updated_by = actor
+                        access.save()
 
-                    if team_ids is not None:
-                        access.team_scopes.all().delete()
-                        if team_ids:
-                            scopes = [
-                                ControlRoomTeamScope(access=access, team_id=tid, created_by=actor)
-                                for tid in team_ids
-                            ]
-                            ControlRoomTeamScope.objects.bulk_create(scopes)
+                        if team_ids is not None:
+                            access.team_scopes.all().delete()
+                            if team_ids:
+                                scopes = [
+                                    ControlRoomTeamScope(access=access, team_id=tid, created_by=actor)
+                                    for tid in team_ids
+                                ]
+                                ControlRoomTeamScope.objects.bulk_create(scopes)
                     updated_count += 1
                 except Exception:
                     logger.exception(

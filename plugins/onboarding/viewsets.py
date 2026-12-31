@@ -564,7 +564,8 @@ class DocumentViewSet(ClientScopedMixin, PluginPermissionMixin, viewsets.ModelVi
             return JsonResponse({'error': 0})
 
         document = Document.objects.filter(pk=pk).first()
-        if document is None:
+        if document is None or not document.client.is_active:
+            # An archived client's documents are read-only for everyone.
             return JsonResponse({'error': 1})
 
         # The signed `key` is minted per document ("<id>-<timestamp>"); a

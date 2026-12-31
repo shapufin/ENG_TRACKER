@@ -253,6 +253,9 @@ class Command(BaseCommand):
                 if row is None or row.end_time != new_end or row.hours != Decimal(item['new_hours']):
                     self.stdout.write(self.style.WARNING(f'SKIPPED row {item["pk"]}: missing or changed since repair'))
                     continue
+                if row.pk in self._paid_ids({row.pk}) or is_year_closed(row.date.year):
+                    self.stdout.write(self.style.WARNING(f'SKIPPED row {row.pk}: paid or in a closed year'))
+                    continue
                 if not options['apply']:
                     self.stdout.write(f'Would restore row {row.pk}')
                     continue

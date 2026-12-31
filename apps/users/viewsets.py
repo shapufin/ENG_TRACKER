@@ -223,7 +223,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        profile = request.user.profile
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
         profile.clients.set(client_ids)
         # Re-serialize for the response so the frontend can refresh auth state
         serializer = self.get_serializer(request.user)
@@ -1419,7 +1419,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
                 .order_by('user__first_name', 'user__last_name', 'user__username')
             )
 
-            serializer = UserProfileSerializer(members, many=True)
+            serializer = UserProfileSerializer(members, many=True, context=self.get_serializer_context())
             return Response(serializer.data)
         except (DatabaseError, OperationalError) as e:
             # Logged, never returned: the text can name tables and columns (audit 2026-11-17 L6).
@@ -1465,7 +1465,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
             .order_by('user__first_name', 'user__last_name', 'user__username')
         )
 
-        serializer = UserProfileSerializer(members, many=True)
+        serializer = UserProfileSerializer(members, many=True, context=self.get_serializer_context())
         return Response(serializer.data)
 
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated()])
@@ -2536,7 +2536,7 @@ class TeamViewSet(SuperuserPermissionMixin, viewsets.ModelViewSet):
             .order_by('user__first_name', 'user__last_name', 'user__username')
             .distinct()
         )
-        serializer = UserProfileSerializer(members, many=True)
+        serializer = UserProfileSerializer(members, many=True, context=self.get_serializer_context())
         return Response(serializer.data)
     
     @action(detail=False, methods=['get'])

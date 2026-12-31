@@ -163,3 +163,13 @@ class RepriceFinalizedPayrollTests(TestCase):
         with self.assertRaises(CommandError):
             call_command('reprice_finalized_payroll', '--rule-set', 'AL_2026_BOSHTI_REFERENCE',
                          stdout=StringIO())
+
+    def test_restore_leaves_a_run_in_a_year_closed_since(self):
+        self._apply()
+        backup = next(Path(self.tmp.name).glob('reprice_*.json'))
+        with patch('plugins.payroll.management.commands.reprice_finalized_payroll.is_year_closed',
+                   return_value=True):
+            call_command('reprice_finalized_payroll', '--restore', str(backup),
+                         '--apply', *CONFIRM, stdout=StringIO())
+        self.run.refresh_from_db()
+        self.assertEqual(self.run.rule_set_id, self.target.pk)

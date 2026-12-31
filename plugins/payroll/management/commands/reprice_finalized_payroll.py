@@ -339,6 +339,9 @@ class Command(BaseCommand):
             if run is None:
                 self.stdout.write(self.style.WARNING(f'SKIPPED run {item["run_id"]}: not finalized/missing'))
                 continue
+            if is_year_closed(run.year):
+                self.stdout.write(self.style.WARNING(f'SKIPPED run {run.pk}: year {run.year} is closed'))
+                continue
             if not options['apply']:
                 self.stdout.write(f'Would restore run {run.pk} {run.period_label} ({len(item["lines"])} lines)')
                 continue

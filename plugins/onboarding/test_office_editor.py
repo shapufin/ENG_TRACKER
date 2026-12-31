@@ -158,6 +158,15 @@ class OfficeEditorAPITests(TestCase):
         self.assertEqual(self.document.file.read(), b'PK\x03\x04 edited docx bytes')
 
     @patch('plugins.onboarding.viewsets.fetch_document_bytes')
+    def test_office_callback_does_not_write_to_an_archived_client(self, mock_fetch):
+        mock_fetch.return_value = b'PK\x03\x04 edited docx bytes'
+        Client.objects.filter(pk=self.client_a.pk).update(is_active=False)
+        body = {'status': 2, 'key': f'{self.document.id}-1.0', 'url': 'http://onlyoffice.test/saved.docx'}
+        token = self._callback_jwt(body)
+        resp = self._office_callback(self.document.id, body, auth_header=f'Bearer {token}')
+        self.assertEqual(json.loads(resp.content)['error'], 1)
+
+    @patch('plugins.onboarding.viewsets.fetch_document_bytes')
     def test_office_callback_rejects_saved_content_failing_validation(self, mock_fetch):
         mock_fetch.return_value = b'not a real docx'
         body = {'status': 2, 'key': f'{self.document.id}-1.0', 'url': 'http://onlyoffice.test/saved.docx', 'users': [str(self.user_a.id)]}

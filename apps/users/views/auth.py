@@ -277,6 +277,8 @@ class MFALoginSetupView(_MFAView):
             user = mfa_service.read_challenge(
                 str(request.data.get('mfa_token', '')), mfa_service.PURPOSE_SETUP
             )
+            if is_maintenance_active() and not is_user_exempt(user):
+                raise MaintenanceModeActive()
             return Response(mfa_service.begin_setup(user))
         except MFAError as exc:
             return _mfa_error(exc)
@@ -334,6 +336,8 @@ class PasskeyLoginSetupOptionsView(_MFAView):
             user = mfa_service.read_challenge(
                 str(request.data.get('mfa_token', '')), mfa_service.PURPOSE_SETUP
             )
+            if is_maintenance_active() and not is_user_exempt(user):
+                raise MaintenanceModeActive()
             return Response(webauthn_service.registration_options(user))
         except MFAError as exc:
             return _mfa_error(exc)

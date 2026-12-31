@@ -1,5 +1,7 @@
 """HTTP-level tests for the second-factor login handshake and management API."""
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
@@ -345,3 +347,14 @@ class AdminControlTests(MFATestBase):
         self.as_user(self.staff)
         response = self.client.patch('/api/leave-management/settings/1/', {'carry_over_enabled': False}, format='json')
         self.assertEqual(response.status_code, 200)
+
+
+class EnrolmentUnderMaintenanceTests(MFATestBase):
+    def test_setup_material_is_not_handed_out_during_maintenance(self):
+        self.user.profile.mfa_required = True
+        self.user.profile.save()
+        token = login(self.client).data['mfa_token']
+        with patch('apps.users.views.auth.is_maintenance_active', return_value=True):
+            for url in ('/api/auth/mfa/login/setup/', '/api/auth/mfa/login/passkey-options/'):
+                response = self.client.post(url, {'mfa_token': token})
+                self.assertEqual(response.status_code, 503, url)
