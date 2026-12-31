@@ -125,6 +125,10 @@ def generate_insights(start_date, end_date, leave_filters, overtime_filters,
         prev_ot_filters &= Q(status__in=statuses)
         prev_sb_filters &= Q(status__in=statuses)
         prev_leave_filters &= Q(status__in=statuses)
+    else:
+        # Same rule as the current period: rejected hours are not worked hours.
+        prev_ot_filters &= Q(status__in=['pending', 'approved'])
+        prev_sb_filters &= Q(status__in=['pending', 'approved'])
 
     # ── 1. Trend insights (period-over-period) ──────────────────────
     if include_ot:

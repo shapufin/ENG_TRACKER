@@ -605,11 +605,17 @@ class DocumentViewSet(ClientScopedMixin, PluginPermissionMixin, viewsets.ModelVi
         # Delete the previous physical file only after the new one is
         # committed — every autosave otherwise leaves the prior revision
         # orphaned on disk forever.
-        old_file_name = document.file.name
-        document.file.save(document.name, new_file, save=False)
-        document.size_bytes = len(content)
-        document.updated_by = acting_user
-        document.save()
+        with transaction.atomic():
+            # Another save may have landed during the download: lock and re-read
+            # so that revision's file is the one removed.
+            document = Document.objects.select_for_update().filter(pk=document.pk).first()
+            if document is None:
+                return JsonResponse({'error': 1})
+            old_file_name = document.file.name
+            document.file.save(document.name, new_file, save=False)
+            document.size_bytes = len(content)
+            document.updated_by = acting_user
+            document.save()
         if old_file_name and old_file_name != document.file.name:
             document.file.storage.delete(old_file_name)
         return JsonResponse({'error': 0})

@@ -439,7 +439,7 @@ class AnalyticsMetricViewSet(PluginPermissionMixin,
             leave_trend = []
         else:
             leave_trend = list(
-                leave_qs.annotate(period=trunc('start_date'))
+                leave_qs.annotate(period=trunc('created_at'))
                 .values('period')
                 .annotate(
                     count=Count('id'),
@@ -516,16 +516,14 @@ class AnalyticsMetricViewSet(PluginPermissionMixin,
         user_growth = ((current_period_users - prev_period_users) / prev_period_users * 100) if prev_period_users > 0 else 0
         
         # Hours metrics - filter by work date if available, otherwise created_at
-        overtime_logs = OvertimeLog.objects.filter(created_at__gte=start_date, is_deleted=False)
+        counted = OvertimeLog.objects.filter(is_deleted=False, status__in=['pending', 'approved'])
+        overtime_logs = counted.filter(created_at__gte=start_date)
         total_hours = safe_aggregate(overtime_logs, 'hours')
         overtime_hours = safe_aggregate(overtime_logs.filter(status='approved'), 'hours')
         
         # Previous period hours for trend
-        prev_overtime = safe_aggregate(OvertimeLog.objects.filter(
-            created_at__gte=prev_start,
-            created_at__lt=start_date,
-            is_deleted=False,
-        ), 'hours')
+        prev_overtime = safe_aggregate(
+            counted.filter(created_at__gte=prev_start, created_at__lt=start_date), 'hours')
         hours_trend = ((total_hours - prev_overtime) / prev_overtime * 100) if prev_overtime > 0 else 0
         
         # Calculate average hours

@@ -13,7 +13,7 @@ from apps.overtime.models.core import OvertimeLog
 from apps.standby.models import StandbyLog
 
 from .link_matching import match_imported_batch, match_saved_log
-from .models import TicketImportBatch
+from .models import KPIEvidence, TicketImportBatch
 
 
 @receiver(post_save, sender=TicketImportBatch)
@@ -97,6 +97,13 @@ def auto_match_links_on_standby_clients(sender, instance, action, reverse, pk_se
         transaction.on_commit(partial(match_saved_log, StandbyLog, instance.pk), using=using)
 
 
+def delete_evidence_file(sender, instance, **kwargs):
+    """Django never deletes a FileField's file, so remove it once the delete commits."""
+    name = instance.file.name
+    if name:
+        transaction.on_commit(partial(instance.file.storage.delete, name))
+
+
 _RECEIVERS = (
     (post_save, compute_kpi_on_import, TicketImportBatch),
     (post_delete, delete_kpi_on_batch_remove, TicketImportBatch),
@@ -104,6 +111,7 @@ _RECEIVERS = (
     (post_save, auto_match_links_on_log_save, OvertimeLog),
     (post_save, auto_match_links_on_log_save, StandbyLog),
     (m2m_changed, auto_match_links_on_standby_clients, StandbyLog.clients.through),
+    (post_delete, delete_evidence_file, KPIEvidence),
 )
 
 

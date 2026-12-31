@@ -14,6 +14,7 @@ from typing import Optional
 import json
 import logging
 import mimetypes
+from functools import partial
 
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
@@ -2651,9 +2652,21 @@ class KPIEvidenceViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Mod
                 current_ids=evidence.clients.values_list('pk', flat=True),
             )
 
+        old_name = evidence.file.name
         evidence = serializer.save()
         if client_ids is not None:
             evidence.clients.set(client_ids)
+
+        if file_obj:
+            storage = evidence.file.storage
+            if old_name and old_name != evidence.file.name:
+                transaction.on_commit(partial(storage.delete, old_name))
+        if file_obj or 'evidence_type' in serializer.validated_data:
+            # The cached preview describes the previous file or type.
+            is_email = (evidence.evidence_type == 'email_thread'
+                        or evidence.file.name.lower().endswith(('.eml', '.msg')))
+            evidence.parsed_email = parse_email_evidence(evidence) if is_email else {}
+            evidence.save(update_fields=['parsed_email'])
 
     def perform_destroy(self, instance):
         self._check_evidence_permission(instance)
