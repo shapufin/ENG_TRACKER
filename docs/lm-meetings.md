@@ -94,6 +94,10 @@ Final unless the owner changes them. A change needs a new dated line here and th
   pulse are in the Meeting Details table. Tests: `TS/test_meeting_{live,word,templates}.py`.
 - **Carried task, said up front (2026-12-31):** while a carried task is unchecked, the meeting page says so beside Share,
   Share goes to that check instead of asking the server, and the task hides its status switch. The rule is unchanged.
+- **Say who gets what (2026-12-31):** the screens name each reader's copy and when. A 1-on-1 share says the employee
+  gets the tasks only, and the hand share says what the Project Manager gets. A squad report with a release deadline
+  says the HBPR and PM get it at the deadline, not on Share; once released, Share is offered on phones too and the
+  author's history row reads "Not shared with your squad". Private notes are "left out of Word unless you tick" them.
 - **Management reviews to Ops/GM (2026-12-31):** not a Line Manager task after 2026; a Project Manager meeting for it
   may come later and is not built. `REVIEWS_LAST_YEAR` (`TS/services.py`) gives months from January 2027 a target of 0,
   and a 0 target hides the card, the log buttons, the guide section and the report rows and charts. 2026 months and

@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import { meetingsService } from "../../services/meetingsService";
+import { toneTextClass } from "@/components/ui/tone";
 import type { HbprEvidence, Meeting, SquadMeetingRow } from "../../types/tlScorecard";
 import { PageNav } from "../hbpr/PageNav";
 import { AttendedEmployees } from "../partnership/AttendedEmployees";
@@ -123,6 +124,12 @@ export const SquadHistory: React.FC<SquadHistoryProps> = ({ leaderId, year, evid
     return team ? `${leader} (${team})`.trim() : leader;
   };
 
+  /** The author's report was released, but the squad only gets it with Share. */
+  const owedToSquad = (id: number) => {
+    const meeting = own.find((row) => row.id === id);
+    return Boolean(meeting?.finalised_at && !meeting.shared_at && meeting.organizer === user?.id);
+  };
+
   const openMeeting = (id: number) => {
     const meeting = own.find((row) => row.id === id);
     if (meeting) view(CONFIG, meeting);
@@ -142,6 +149,11 @@ export const SquadHistory: React.FC<SquadHistoryProps> = ({ leaderId, year, evid
         >
           {who}
           <StateBadge {...state} />
+          {owedToSquad(row.id) && (
+            <span className={cn("text-xs font-medium", toneTextClass.warning)}>
+              Not shared with your squad
+            </span>
+          )}
           <span id={`${HEADING}-presence-${row.id}`} className="text-muted-foreground text-xs">
             {presence(row)}
           </span>

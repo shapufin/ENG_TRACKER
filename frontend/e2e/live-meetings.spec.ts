@@ -228,7 +228,7 @@ for (const scheme of ["light", "dark"] as const) {
       await workload.scrollIntoViewIfNeeded();
       await look("one-on-one-filled");
 
-      await page.getByRole("button", { name: /^Share with (?!Project|HBPR)/ }).click();
+      await page.getByRole("button", { name: /^Share tasks with / }).click();
       await look("one-on-one-share");
       await page
         .getByRole("dialog")
@@ -463,7 +463,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("group", { name: "Status of task 1" })).toHaveCount(0);
       await page
         // Not "Share with Project Manager", which comes first on a phone.
-        .getByRole("button", { name: /^Share with (?!Project)/ })
+        .getByRole("button", { name: /^Share tasks with / })
         .first()
         .click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -784,7 +784,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page).toHaveURL(here);
       await expect(add).toHaveValue(`${mark} action`);
 
-      await page.getByRole("button", { name: /^Share with (?!Project|HBPR)/ }).click();
+      await page.getByRole("button", { name: /^Share tasks with / }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: /^Share with/ }).click();
       await expect(dialog.getByRole("alert")).toContainText("nothing was shared");
@@ -793,7 +793,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(add).toHaveValue(`${mark} action`);
 
       await page.unroute("**/action-items/");
-      await page.getByRole("button", { name: /^Share with (?!Project|HBPR)/ }).click();
+      await page.getByRole("button", { name: /^Share tasks with / }).click();
       await dialog.getByRole("button", { name: /^Share with/ }).click();
       await isShared(lm);
       await expect(page.getByRole("textbox", { name: /^Task \d+$/ }).last()).toHaveValue(
@@ -840,7 +840,7 @@ for (const scheme of ["light", "dark"] as const) {
       await add.fill(`${mark} call the client`);
       await add.press("Enter");
       await saved(page);
-      await page.getByRole("button", { name: /^Share with (?!Project|HBPR)/ }).click();
+      await page.getByRole("button", { name: /^Share tasks with / }).click();
       await page
         .getByRole("dialog")
         .getByRole("button", { name: /^Share with/ })

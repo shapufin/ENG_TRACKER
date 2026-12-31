@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -44,6 +44,7 @@ import { cn } from "@/lib/utils";
 import { refreshAfterMeeting, refreshScorecard } from "../../hooks/refreshScorecard";
 import { useActionItems } from "../../hooks/useActionItems";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { useNow } from "../../hooks/useNow";
 import { meetingReadersKey, useMeetingReaders } from "../../hooks/useMeetingReaders";
 import {
   meetingFields,
@@ -95,8 +96,11 @@ const NOT_SAVED =
 const squadShareText = (
   projectManager: MeetingReader | null | undefined,
   hasHbpr: boolean,
-  byDeadline: boolean
+  byDeadline: boolean,
+  released: boolean
 ) => {
+  if (released)
+    return "Share the released report with your squad? Your PM note is sent separately.";
   if (byDeadline)
     return "Share these minutes with your squad? Your paired Project Manager and assigned HBPR get the report at its deadline, and it locks then. Your PM note is sent separately.";
   if (projectManager === undefined)
@@ -108,16 +112,6 @@ const squadShareText = (
   const last = others.pop();
   const list = last ? `${["your squad", ...others].join(", ")} and ${last}` : "your squad";
   return `Share these minutes with ${list}?${projectManager ? " Your PM note is sent separately." : ""}`;
-};
-
-/** The time, once a minute: the deadline passes while the page is open. */
-const useNow = () => {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 };
 
 const Deadline: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) => {
@@ -437,7 +431,11 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               )}
               <p id={copyNoteId} className="text-muted-foreground px-2 pb-1.5 text-xs text-pretty">
                 {meeting.shared_at
-                  ? `Each holds the version you shared with ${type.readers(name)}.`
+                  ? `Each holds the minutes as you last shared them.${
+                      type.hasPrivateNotes && withPrivate
+                        ? " The Word file also holds your private notes."
+                        : ""
+                    }`
                   : "Share the minutes first: each holds only what was shared."}
               </p>
               <DropdownMenuSeparator />
@@ -490,7 +488,11 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
             <InfoCallout
               tone="info"
               icon={<History className="h-4 w-4" />}
-              label="Changed since you shared it. Readers keep the earlier text until you share again. Marking a task done can cause this too."
+              label={`Changed since you shared it. ${
+                byDeadline
+                  ? "Your squad keeps the earlier text until you share again; any HBPR and Project Manager get the last complete report at the deadline."
+                  : "Readers keep the earlier text until you share again."
+              } Marking a task done can cause this too.`}
             />
           )}
           <ConflictNotice
@@ -556,7 +558,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
         </aside>
       </div>
 
-      {isMobile && !readOnly && !upToDate && (
+      {isMobile && (!readOnly || meeting.can_share) && !upToDate && (
         <div className="border-border bg-card sticky bottom-0 z-20 border-t px-4 py-2.5">
           {checkFirst}
           {primary}
@@ -575,11 +577,12 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
         }
         description={[
           type.heldWith === "squad"
-            ? squadShareText(projectManager, hasHbpr, byDeadline)
-            : `${name} can read the minutes at once${meeting.shared_at ? "." : " and gets an alert."}`,
+            ? squadShareText(projectManager, hasHbpr, byDeadline, meeting.finalised_at !== null)
+            : `${name} gets the tasks of this 1-on-1 only, at once${meeting.shared_at ? "." : ", with an alert."}`,
           meeting.shared_at
             ? meeting.edited_since_share && "The new text replaces the earlier one."
-            : "After that this meeting can no longer be deleted, but you can edit it and share again.",
+            : !readOnly &&
+              "After that this meeting can no longer be deleted, but you can edit it and share again.",
         ]
           .filter(Boolean)
           .join(" ")}

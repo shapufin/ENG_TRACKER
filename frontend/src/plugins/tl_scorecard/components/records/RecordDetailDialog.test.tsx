@@ -413,7 +413,7 @@ describe("RecordDetailDialog: sharing a 1-on-1", () => {
     renderDialog("meetings", ONE_ON_ONE);
     expect(await screen.findByText("They also read your note for them.")).toBeInTheDocument();
     expect(button("Share with Project Manager")).toHaveAccessibleDescription(
-      "Pia Manager cannot read it yet. They also read your note for them."
+      "Pia Manager cannot read it yet. Includes discussion notes, allocation, flags and task reasons. Not your private notes. They also read your note for them."
     );
   });
 

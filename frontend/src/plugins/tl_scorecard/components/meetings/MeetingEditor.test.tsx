@@ -177,7 +177,8 @@ const user = {
   },
 };
 const box = (name: RegExp) => screen.getByRole("textbox", { name });
-const shareButton = (name = /^share (with|minutes)/i) => screen.getAllByRole("button", { name })[0];
+const shareButton = (name = /^share (tasks with|with|minutes)/i) =>
+  screen.getAllByRole("button", { name })[0];
 
 /** Buttons that leave the way the command palette, the search, the menus and an alert do. */
 const Exits: React.FC = () => {
@@ -290,7 +291,7 @@ describe("one-on-one", () => {
     await user.type(box(/new task/i), "Call the client");
     await user.click(shareButton());
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: /^share with/i })
+      within(screen.getByRole("dialog")).getByRole("button", { name: /^share tasks with/i })
     );
     await waitFor(() => expect(spies().share).toHaveBeenCalledWith(7, 1));
     // The share button is disabled now, so the keyboard goes to the name of the meeting.
@@ -306,7 +307,7 @@ describe("one-on-one", () => {
     await user.type(box(/^workload/i), "Text");
     await user.click(shareButton());
     const dialog = screen.getByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /^share with/i }));
+    await user.click(within(dialog).getByRole("button", { name: /^share tasks with/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/not saved/i);
     expect(spies().share).not.toHaveBeenCalled();
   });
@@ -483,7 +484,7 @@ describe("one-on-one", () => {
       const user = await open(oneOnOne({ sections: { workload: ["Text"], blockers: [] } }));
       await user.click(shareButton());
       await user.click(
-        within(screen.getByRole("dialog")).getByRole("button", { name: /^share with/i })
+        within(screen.getByRole("dialog")).getByRole("button", { name: /^share tasks with/i })
       );
       await waitFor(() => expect(row.shared_at).not.toBeNull());
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -559,7 +560,7 @@ describe("copy and PDF", () => {
     const shared = vi.spyOn(meetingsService, "sharedMinutes").mockResolvedValue({} as never);
     vi.mocked(copyMinutes).mockImplementation(async (load) => void (await load()));
     const copy = await menuItem("Copy minutes");
-    expect(copy).toHaveAccessibleDescription(/version you shared/i);
+    expect(copy).toHaveAccessibleDescription(/as you last shared them/i);
     // A discard cannot be undone, so it does not look like the copy above it.
     expect(screen.getByRole("menuitem", { name: /discard/i })).toHaveClass("text-tone-danger-text");
     await user.click(copy);
@@ -1026,7 +1027,7 @@ describe("an action that is still being created", () => {
     await user.type(box(/new task/i), "Important");
     await user.click(shareButton()); // leaves the box, which starts the create
     const dialog = screen.getByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /^share with/i }));
+    await user.click(within(dialog).getByRole("button", { name: /^share tasks with/i }));
     expect(spies().share).not.toHaveBeenCalled();
     await act(async () => create.reject(new Error("offline")));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/not saved/i);
@@ -1429,7 +1430,7 @@ describe("a carried task that is not checked", () => {
     });
     await user.click(shareButton());
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: /^share with/i })
+      within(screen.getByRole("dialog")).getByRole("button", { name: /^share tasks with/i })
     );
     await waitFor(() => expect(spies().share).toHaveBeenCalled());
     expect(reviewItem).toHaveBeenCalled();
@@ -1441,5 +1442,79 @@ describe("a carried task that is not checked", () => {
     );
     expect(screen.queryByText(/to check before sharing/i)).toBeNull();
     expect(status()).not.toBeNull();
+  });
+});
+
+describe("who gets what from a share", () => {
+  const LATER = "2099-12-09T09:00:00Z";
+  const released = {
+    release_due_at: "2026-12-09T09:00:00Z",
+    finalised_at: "2026-12-09T09:00:00Z",
+    read_only: "This report is locked.",
+    can_share: true,
+  };
+  const phone = () =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 767px)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps Share on a phone for a released report the squad does not have", async () => {
+    phone();
+    const user = await open(squad(released as Partial<LiveMeeting>));
+    await user.click(shareButton(/^share minutes/i));
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText(/share the released report with your squad/i)
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/edit it and share again/i)).toBeNull();
+  });
+
+  it("offers no Share on a phone once the server refuses one", async () => {
+    phone();
+    await open(squad({ ...released, can_share: false } as Partial<LiveMeeting>));
+    expect(screen.queryByRole("button", { name: /^share minutes/i })).toBeNull();
+  });
+
+  it("tells the leader an employee gets the tasks only", async () => {
+    const user = await open(oneOnOne());
+    await user.click(shareButton(/^share tasks with/i));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/gets the tasks of this 1-on-1 only/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/discussion notes, the allocation/i)).toBeInTheDocument();
+  });
+
+  it("says what the Project Manager gets before the hand share", async () => {
+    await open(oneOnOne({ shared_at: "2026-12-08T10:00:00Z" }));
+    const share = await screen.findByRole("button", { name: "Share with Project Manager" });
+    expect(share).toHaveAccessibleDescription(/discussion notes, allocation, flags/i);
+    expect(share).toHaveAccessibleDescription(/not your private notes/i);
+  });
+
+  it("says HBPR and Project Manager wait for the deadline, before and after the share", async () => {
+    await open(squad({ release_due_at: LATER } as Partial<LiveMeeting>));
+    expect(
+      await screen.findByText(/your squad reads them once you share\. .*at its deadline/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/your project manager read the minutes once/i)).toBeNull();
+  });
+
+  it("does not say the HBPR can already read a shared report that is not released", async () => {
+    await open(
+      squad({ release_due_at: LATER, shared_at: "2026-12-08T10:00:00Z" } as Partial<LiveMeeting>)
+    );
+    expect(
+      await screen.findByText(/your squad can read them\. .*at its deadline/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Your squad and its HBPR can read the minutes.")).toBeNull();
+  });
+
+  it("says private notes reach Word only when chosen", async () => {
+    await open(oneOnOne());
+    expect(await screen.findByText(/left out of word unless you tick/i)).toBeInTheDocument();
+    expect(screen.queryByText(/never shared or exported/i)).toBeNull();
   });
 });
