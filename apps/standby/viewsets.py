@@ -237,7 +237,8 @@ class StandbyLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateMi
         # 2026-11-16 L5 fix that only reached overtime): no concurrent create can pass the
         # overlap check and no payroll finalize can slip in before the save.
         lock_person(obj.user_id)
-        StandbyLog.objects.select_for_update().get(pk=obj.pk)
+        # Work on the locked row: a decision may have landed since it was first read.
+        obj = serializer.instance = StandbyLog.objects.select_for_update().get(pk=obj.pk)
         self._ensure_not_in_finalized_payroll(obj)
         self._ensure_pattern_belongs_to(serializer.validated_data.get('pattern'), obj.user_id)
         date = serializer.validated_data.get('date', obj.date)

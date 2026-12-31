@@ -334,7 +334,8 @@ class OvertimeLogViewSet(HbprBlockedMixin, HrOnlyBlockedMixin, IdempotentCreateM
         # edit of the same person cannot pass the overlap check at the same time.
         lock_person(obj.user_id)
         # Same row lock as delete (audit L5): a payroll finalize cannot slip in between the check and the save.
-        OvertimeLog.objects.select_for_update().get(pk=obj.pk)
+        # Work on the locked row: a decision may have landed since it was first read.
+        obj = serializer.instance = OvertimeLog.objects.select_for_update().get(pk=obj.pk)
         self._ensure_not_in_finalized_payroll(obj)
         date = serializer.validated_data.get('date', obj.date)
         start_time = serializer.validated_data.get('start_time', obj.start_time)

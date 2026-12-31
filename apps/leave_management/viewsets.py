@@ -43,6 +43,7 @@ from .services.carry_over import (
     is_closed_year,
     move_request_days,
     plan_vacation_split,
+    rebind_vacation_split,
     reserve_vacation_days,
     spendable_balances_q,
 )
@@ -238,7 +239,7 @@ class LeaveBalanceViewSet(HbprBlockedMixin, CacheInvalidationMixin, SuperuserPer
         Returns carry-over, current year, used days, pending days, and accrual progress.
         """
         user = request.user
-        current_year = timezone.now().year
+        current_year = business_today().year
 
         # Ensure balance records exist (shared helper — not a method on this class)
         ensure_current_year_balance(user, current_year)
@@ -910,9 +911,16 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
     def perform_destroy(self, instance):
         with transaction.atomic():
-            if instance.request_type == 'vacation' and (instance.balance_id or instance.carry_balance_id):
-                self._release_balance(instance, detach=False)
-            super().perform_destroy(instance)
+            lock_person(instance.user_id)
+            # Release what the request holds now: an approval may have landed since it was read.
+            locked = LeaveRequest.objects.select_for_update().filter(pk=instance.pk).first()
+            if locked is None:
+                return
+            if self._is_own_taken_leave(self.request.user, locked):
+                raise PermissionDenied('Approved leave that has started cannot be deleted. Ask your leader to remove it.')
+            if locked.request_type == 'vacation' and (locked.balance_id or locked.carry_balance_id):
+                self._release_balance(locked, detach=False)
+            super().perform_destroy(locked)
         self.invalidate_related_cache()
 
     def _deduct_balance(self, request_obj):
@@ -1039,6 +1047,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
     def perform_approve(self, obj, user, *, expected_status=None):
         """Hook to perform the actual approval. Override for custom balance logic."""
         with transaction.atomic():
+            # Person lock first, as on create: a re-approval claims days and dates again.
+            lock_person(obj.user_id)
             locked = LeaveRequest.objects.select_for_update().get(pk=obj.pk)
             old_status = locked.status
             if getattr(obj, '_pending_only', False) and old_status != 'pending':
@@ -1066,6 +1076,9 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                     self._validate_vacation_request(
                         locked.user, locked.start_date, locked.end_date, locked.is_half_day,
                     )
+                    # A closed year keeps its stored rows: see move_request_days.
+                    if not is_closed_year(locked.start_date.year):
+                        rebind_vacation_split(locked)
             locked.status = 'approved'
             locked._skip_notifications = getattr(obj, '_skip_notifications', False)
             locked.approved_by = user
