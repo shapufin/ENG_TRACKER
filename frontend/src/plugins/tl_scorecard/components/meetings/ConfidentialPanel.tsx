@@ -179,7 +179,9 @@ export const ConfidentialPanel: React.FC<PanelProps> = (props) => {
           <h2 id={`${id}-title`} className="text-sm font-semibold">
             Private notes
           </h2>
-          <p className="text-xs">Only you can read this. Never shared or exported.</p>
+          <p className="text-xs">
+            Only you can read this. Left out of Word unless you tick “Include my private notes”.
+          </p>
         </div>
       </div>
       {query.data ? (

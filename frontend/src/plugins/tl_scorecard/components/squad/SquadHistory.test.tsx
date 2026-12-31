@@ -18,8 +18,8 @@ vi.mock("../records/recordKinds", () => ({
       key: "meetings",
       fetch: () =>
         Promise.resolve([
-          { id: 3, team_name: "Network" },
-          { id: 4, team_name: "Cloud" },
+          { id: 3, team_name: "Network", organizer: 1, finalised_at: "x", shared_at: null },
+          { id: 4, team_name: "Cloud", organizer: 1, finalised_at: "x", shared_at: "x" },
         ]),
     },
   ],
@@ -71,5 +71,23 @@ describe("SquadHistory", () => {
       await screen.findByRole("button", { name: `${open}Cara Lead (Network)` })
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `${open}Cara Lead (Cloud)` })).toBeInTheDocument();
+  });
+});
+
+describe("SquadHistory, delivery to the squad", () => {
+  it("marks the author's released report that the squad does not have", async () => {
+    vi.mocked(meetingsService.squadMeetings).mockResolvedValue({
+      count: 2,
+      results: [row(3, 1, "Me", true), row(4, 1, "Me", true)],
+    } as never);
+    vi.mocked(meetingsService.overview).mockResolvedValue({ meetings: {} } as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <SquadHistory leaderId={1} year={2026} evidence={[]} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findAllByText("Not shared with your squad")).toHaveLength(1);
   });
 });

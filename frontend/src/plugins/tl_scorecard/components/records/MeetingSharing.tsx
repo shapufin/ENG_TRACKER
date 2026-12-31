@@ -6,20 +6,22 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { useNow } from "../../hooks/useNow";
 import { meetingReadersKey, useMeetingReaders } from "../../hooks/useMeetingReaders";
 import { tlScorecardService } from "../../services/tlScorecardService";
 import type { Meeting, MeetingReaders, MeetingShareRole } from "../../types/tlScorecard";
-import { meetingType } from "../meetings/meetingTypes";
+import { meetingType, releaseReadersNote } from "../meetings/meetingTypes";
 import { errorMessage } from "./errorMessage";
 
 const SHARE_ROLES: { role: MeetingShareRole; label: string }[] = [
   { role: "project_manager", label: "Project Manager" },
 ];
 
-const squadStatus = ({ project_manager: reader }: MeetingReaders) => {
+const squadStatus = ({ project_manager: reader }: MeetingReaders, pending: boolean) => {
   if (!reader) return "No Project Manager paired.";
-  return reader.shared_at
-    ? `Shared with ${reader.name}.`
+  if (reader.shared_at) return `Shared with ${reader.name}.`;
+  return pending
+    ? `${reader.name} gets the report at its deadline.`
     : `${reader.name} cannot read these minutes.`;
 };
 
@@ -29,10 +31,22 @@ const squadStatus = ({ project_manager: reader }: MeetingReaders) => {
  * out. Squad minutes reach them with the one Share, so here it says whether they did and can only stop it.
  */
 export const MeetingSharing: React.FC<{
-  meeting: Pick<Meeting, "id" | "meeting_type" | "shared_at" | "pm_note">;
+  meeting: Pick<Meeting, "id" | "meeting_type" | "shared_at" | "pm_note" | "finalised_at"> & {
+    release_due_at?: string | null;
+  };
   className?: string;
 }> = ({ meeting, className }) => {
-  const { noun, heldWith, shareRoles, readersNote, hasPmNote } = meetingType(meeting.meeting_type);
+  const { noun, heldWith, shareRoles, readersNote, handShareNote, hasPmNote } = meetingType(
+    meeting.meeting_type
+  );
+  const { release_due_at: due, finalised_at, shared_at } = meeting;
+  const now = useNow();
+  const squadNote =
+    due && heldWith === "squad"
+      ? releaseReadersNote({ release_due_at: due, finalised_at, shared_at }, now)
+      : readersNote?.[shared_at ? "shared" : "notShared"];
+  /** The report has not been released yet, and will be. */
+  const pending = Boolean(due && !finalised_at && now.getTime() < Date.parse(due));
   const roles = SHARE_ROLES.filter((row) => shareRoles.includes(row.role));
   const queryClient = useQueryClient();
   const idPrefix = useId();
@@ -87,11 +101,7 @@ export const MeetingSharing: React.FC<{
         </h3>
       </div>
       <div className="space-y-3 px-3.5 py-3">
-        {readersNote && (
-          <p className="text-muted-foreground text-xs">
-            {meeting.shared_at ? readersNote.shared : readersNote.notShared}
-          </p>
-        )}
+        {squadNote && <p className="text-muted-foreground text-xs">{squadNote}</p>}
         {readers.isPending && (
           <p className="text-muted-foreground text-sm" aria-busy="true">
             Checking who can read it…
@@ -109,7 +119,7 @@ export const MeetingSharing: React.FC<{
         )}
         {readers.data && heldWith === "squad" && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm break-words">{squadStatus(readers.data)}</p>
+            <p className="text-sm break-words">{squadStatus(readers.data, pending)}</p>
             {pm?.shared_at && (
               <Button
                 type="button"
@@ -152,6 +162,11 @@ export const MeetingSharing: React.FC<{
                         ? "Sharing is suspended. You can stop this grant."
                         : (blocked ?? `${reader?.name} cannot read it yet.`)}
                   </p>
+                  {handShareNote && !hasGrant && !blocked && (
+                    <p id={`${statusId}-gets`} className="text-muted-foreground text-xs">
+                      {handShareNote}
+                    </p>
+                  )}
                   {noteId && (
                     <p id={noteId} className="text-muted-foreground text-xs">
                       They also read your note for them.
@@ -177,7 +192,13 @@ export const MeetingSharing: React.FC<{
                     size="sm"
                     className="min-h-11 sm:min-h-9"
                     disabled={Boolean(blocked) || share.isPending || readers.isFetching}
-                    aria-describedby={noteId ? `${statusId} ${noteId}` : statusId}
+                    aria-describedby={[
+                      statusId,
+                      handShareNote && !blocked && `${statusId}-gets`,
+                      noteId,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     onClick={() => reader && share.mutate({ role, id: reader.id })}
                   >
                     Share with {label}
@@ -197,7 +218,9 @@ export const MeetingSharing: React.FC<{
           open
           onOpenChange={(open) => !open && setStopping(null)}
           title={`Stop sharing with ${stopping.name}?`}
-          description={`Their access to these minutes ends immediately. A separate Project Manager note may still be available. Files already downloaded and alerts already sent cannot be recalled. The ${heldWith} keeps the minutes.`}
+          description={`Their access to these minutes ends immediately. A separate Project Manager note may still be available. Files already downloaded and alerts already sent cannot be recalled. The ${heldWith} keeps the minutes.${
+            due && heldWith === "squad" ? " You cannot share them with this person again." : ""
+          }`}
           variant="destructive"
           confirmLabel="Stop sharing"
           isConfirming={stop.isPending}

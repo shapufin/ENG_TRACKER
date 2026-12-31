@@ -20,6 +20,8 @@ interface MeetingTypeDefinition {
   shareRoles: MeetingShareRole[];
   /** Said above who reads: who gets the minutes with the share itself. */
   readersNote: { shared: string; notShared: string } | null;
+  /** Said at the hand share: what that reader gets. */
+  handShareNote: string | null;
   /** `target` is the employee of a 1-on-1; a squad meeting is with all direct reports. */
   startPayload: (target: number) => StartMeetingPayload;
   /** Who can own an action, beside the author. */
@@ -47,12 +49,14 @@ const MEETING_TYPES: Record<LiveMeetingType, MeetingTypeDefinition> = {
     hasPmNote: false,
     shareRoles: ["project_manager"], // never the HBPR
     readersNote: null,
+    handShareNote:
+      "Includes discussion notes, allocation, flags and task reasons. Not your private notes.",
     startPayload: (counterparty) => ({ meeting_type: "one_on_one", counterparty }),
     members: ({ counterparty }, name) => [{ user: counterparty, name }],
-    shareLabel: (name) => `Share with ${name.split(" ")[0]}`,
+    shareLabel: (name) => `Share tasks with ${name.split(" ")[0]}`,
     readers: (name) => name,
     notIncluded:
-      "Not included: your private notes, the allocation and which tasks are flagged. Your Project Manager reads it only when you share it by hand.",
+      "Not included: discussion notes, the allocation, which tasks are flagged and your private notes. Your Project Manager reads the minutes only when you share them yourself.",
     flagHint: "Your Project Manager sees the flag only if you share the minutes with them.",
   },
   team_meeting: {
@@ -69,6 +73,7 @@ const MEETING_TYPES: Record<LiveMeetingType, MeetingTypeDefinition> = {
       notShared:
         "Your squad, its HBPR and your Project Manager read the minutes once you share them.",
     },
+    handShareNote: null,
     startPayload: () => ({ meeting_type: "team_meeting" }),
     members: ({ attendees }) => attendees.filter((person) => person.role === "member"),
     shareLabel: () => "Share minutes",
@@ -79,6 +84,25 @@ const MEETING_TYPES: Record<LiveMeetingType, MeetingTypeDefinition> = {
       "Only your Project Manager sees the flag in shared minutes. Everyone who reads the minutes sees the task.",
   },
 };
+
+/**
+ * Who reads a squad report that has a release deadline: the squad on Share, the HBPR and the
+ * Project Manager at the deadline. Older squad meetings keep `readersNote`.
+ */
+export function releaseReadersNote(
+  meeting: { release_due_at: string; finalised_at?: string | null; shared_at: string | null },
+  now: Date
+): string {
+  const squad = meeting.shared_at
+    ? "Your squad can read them."
+    : "Your squad reads them once you share.";
+  if (meeting.finalised_at) {
+    return `${squad} The report was released to any assigned HBPR and eligible Project Manager.`;
+  }
+  return now.getTime() < Date.parse(meeting.release_due_at)
+    ? `${squad} Any assigned HBPR and paired Project Manager get the report at its deadline.`
+    : `${squad} The deadline has passed and no report has been released.`;
+}
 
 export const LIVE_MEETING_TYPES = Object.keys(MEETING_TYPES) as LiveMeetingType[];
 
