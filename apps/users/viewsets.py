@@ -84,6 +84,9 @@ class ProtectedRecordConflict(APIException):
     default_code = 'protected'
 
 
+STAFF_DELETE_DETAIL = 'Only a superuser can delete a staff or superuser account.'
+
+
 class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
     """
     ViewSet for User model.
@@ -440,7 +443,9 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
     def mfa_status(self, request, pk=None):
         """Second-factor state of one account, for the admin user panel."""
         from .services import mfa as mfa_service
-        return Response(mfa_service.status_for(self.get_object()))
+        target = self.get_object()
+        self._forbid_staff_on_staff(request, target, 'Only a superuser can read a staff or superuser second factor.')
+        return Response(mfa_service.status_for(target))
 
     @action(detail=True, methods=['post'], permission_classes=[IsAdminUser()])
     def reset_mfa(self, request, pk=None):
@@ -890,7 +895,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
         from .services.user_deletion import delete_blocked_detail, user_delete_blockers
 
         instance = self.get_object()
-        self._forbid_non_superuser_on_superuser(request, instance)
+        self._forbid_staff_on_staff(request, instance, STAFF_DELETE_DETAIL)
         blockers = user_delete_blockers(instance)
         if blockers:
             return Response(
@@ -901,7 +906,7 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def perform_destroy(self, instance):
-        self._forbid_non_superuser_on_superuser(self.request, instance)
+        self._forbid_staff_on_staff(self.request, instance, STAFF_DELETE_DETAIL)
         try:
             instance.delete()
         except models.ProtectedError:
@@ -963,6 +968,10 @@ class UserViewSet(HRReadOnlyMixin, StaffFilterMixin, viewsets.ModelViewSet):
             if user.is_superuser:
                 logger.warning(f"Skipping user {user.id} - is superuser")
                 failed_users.append({'id': user.id, 'reason': 'is_superuser'})
+                continue
+
+            if user.is_staff and not request.user.is_superuser and user.pk != request.user.pk:
+                failed_users.append({'id': user.id, 'reason': STAFF_DELETE_DETAIL})
                 continue
 
             try:

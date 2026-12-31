@@ -20,6 +20,7 @@ from typing import Optional, Sequence
 from django.contrib.auth.models import User
 from django.db.models import Q, Sum, Count
 
+from apps.leave_management.services.pm_privacy import leave_visibility
 from apps.standby.models.core import StandbyLog
 from apps.users.models.core import Team, TeamMembership
 from apps.users.services.tech_assignments import format_assignments
@@ -301,12 +302,19 @@ def build_roster(user: User, date_from: str, date_to: str,
     if queryset is None:
         return {'count': 0, 'page': page, 'page_size': page_size, 'total_pages': 0, 'results': []}
 
+    # Same rule as the calendar: a colleague's standby note is not a viewer's to read.
+    visibility = leave_visibility(user)
+    readers = None if visibility is None else visibility[0] - visibility[1]
+
     if search:
+        note_match = Q(description__icontains=search)
+        if readers is not None:
+            note_match &= Q(user_id__in=readers)
         queryset = queryset.filter(
             Q(user__username__icontains=search) |
             Q(user__first_name__icontains=search) |
             Q(user__last_name__icontains=search) |
-            Q(description__icontains=search)
+            note_match
         )
 
     total = queryset.count()
@@ -346,7 +354,7 @@ def build_roster(user: User, date_from: str, date_to: str,
             'is_overnight': is_overnight,
             'status': log.status,
             'status_display': log.get_status_display(),
-            'description': log.description,
+            'description': log.description if readers is None or log.user_id in readers else '',
         })
 
     return {
