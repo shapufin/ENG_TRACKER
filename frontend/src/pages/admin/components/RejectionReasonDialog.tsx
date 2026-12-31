@@ -74,7 +74,11 @@ export const RejectionReasonDialog: React.FC<RejectionReasonDialogProps> = ({
           <Button variant="outline" onClick={handleClose}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={handleConfirm} disabled={!reason.trim() || isPending}>
+          <Button
+            variant="destructive"
+            onClick={handleConfirm}
+            disabled={!reason.trim() || isPending}
+          >
             Confirm Rejection
           </Button>
         </DialogFooter>
