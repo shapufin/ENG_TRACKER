@@ -237,6 +237,13 @@ describe("HbprPartnershipSection", () => {
     expect(screen.queryByRole("button", { name: /change schedule/i })).not.toBeInTheDocument();
   });
 
+  it("lays last, next and EPR out as divided columns, without boxes inside the card", () => {
+    renderSection();
+    const columns = screen.getByTestId("hbpr-schedule-columns");
+    expect(columns.className).toContain("md:divide-x");
+    expect(columns.querySelector('[class*="rounded"][class*="border"]')).toBeNull();
+  });
+
   it("shows nothing without an HBPR", () => {
     const { container } = renderSection({
       partnership: { reporting_year: 2026, assignment: null },

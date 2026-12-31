@@ -10,6 +10,7 @@ import type { TeamMemberSummary } from "../../types/tlScorecard";
 import { SCORECARD_CARD_CLASS, SectionBand } from "../scorecard/primitives";
 import { TEAM_CARD, buildRosterColumns } from "./rosterColumns";
 import { inRosterScope, type RosterScope } from "./teamMeta";
+import { TeamSnapshot } from "./TeamSnapshot";
 
 const SCOPES: { id: RosterScope; label: string }[] = [
   { id: "all", label: "All" },
@@ -17,12 +18,8 @@ const SCOPES: { id: RosterScope; label: string }[] = [
   { id: "epr", label: "EPR pending" },
 ];
 
-const rowTint = (member: TeamMemberSummary): string => {
-  const status = member.meetings.plan?.status;
-  if (status === "overdue") return "bg-tone-danger-surface hover:bg-tone-danger-border/40";
-  if (status === "due") return "bg-tone-info-surface hover:bg-tone-info-border/40";
-  return "hover:bg-table-hover";
-};
+// Urgency lives in the Last 1-on-1 cell (status badge), never as a full-row wash.
+const rowTint = (): string => "hover:bg-table-hover";
 
 interface TeamRosterProps {
   members: TeamMemberSummary[];
@@ -63,7 +60,6 @@ export const TeamRoster: React.FC<TeamRosterProps> = ({
 
   return (
     <SectionBand
-      divider
       title="Direct Reports Roster"
       description="Click a row to inspect leave, EPR, 1-on-1 cadence, and compensation"
       actions={
@@ -88,7 +84,8 @@ export const TeamRoster: React.FC<TeamRosterProps> = ({
         </>
       }
     >
-      <div className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0")}>
+      <div data-testid="team-roster" className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0")}>
+        <TeamSnapshot members={members} />
         <DataTable
           embedded
           columns={columns}

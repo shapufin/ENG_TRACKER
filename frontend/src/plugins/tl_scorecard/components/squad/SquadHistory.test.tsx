@@ -119,3 +119,31 @@ describe("SquadHistory, a reader's meeting", () => {
     expect(toast.error).toHaveBeenCalledWith("Could not open this meeting. Please try again.");
   });
 });
+
+describe("SquadHistory, row states", () => {
+  it("keeps one badge per row and says the deadline and the owed share as text", async () => {
+    vi.mocked(meetingsService.squadMeetings).mockResolvedValue({
+      count: 1,
+      results: [row(3, 1, "Me", true)],
+    } as never);
+    vi.mocked(meetingsService.overview).mockResolvedValue({
+      meetings: {
+        "3": {
+          minutes_due_at: "2026-12-02T09:00:00Z",
+          first_shared_at: null,
+          finalised_at: "2026-12-02T08:00:00Z",
+        },
+      },
+    } as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <SquadHistory leaderId={1} year={2026} evidence={[]} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect((await screen.findByText("On time")).className).not.toContain("border");
+    expect(screen.getByText("Not shared with your squad").className).not.toContain("border");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+});

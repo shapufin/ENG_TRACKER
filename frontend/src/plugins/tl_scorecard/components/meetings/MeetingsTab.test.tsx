@@ -177,6 +177,10 @@ describe("MeetingsTab", () => {
     // A Manager meeting has no template yet, so it is logged with the old form.
     expect(within(rows[1]).queryByRole("button", { name: /^start/i })).toBeNull();
     expect(within(rows[1]).getByRole("button", { name: /^log/i })).toBeInTheDocument();
+    // Even a due row's Start stays secondary; the tab-level action stays primary.
+    const dueStart = within(rows[0]).getByRole("button", { name: /^start/i });
+    expect(dueStart.className).toContain("border-control-edge");
+    expect(dueStart.className).not.toContain("bg-primary");
   });
 
   it("starts a due meeting and opens it", async () => {
@@ -335,6 +339,9 @@ describe("MeetingsTab", () => {
     expect(strip).toHaveTextContent(
       /Meetings held9Unfinished tasks7Minutes shared3Flagged for PM2/
     );
+    const list = screen.getByTestId("meetings-list");
+    expect(list).toContainElement(strip);
+    expect(list).toContainElement(screen.getByRole("table"));
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     const ana = rows.find((row) => row.textContent?.includes("Ana Hoxha"))!;
     expect(ana).toHaveTextContent("W4");

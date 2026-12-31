@@ -12,13 +12,7 @@ import { cn } from "@/lib/utils";
 import { toDays } from "@/pages/admin/hooks/leaveBalanceFilters";
 import type { TeamMemberSummary } from "../../types/tlScorecard";
 import { EprStepper, GovernanceBadges, NextOneOnOne } from "./RosterCells";
-import {
-  SENIORITY_LABELS,
-  formatWage,
-  isOneOnOneDue,
-  recordsHref,
-  wageUnavailableReason,
-} from "./teamMeta";
+import { SENIORITY_LABELS, formatWage, recordsHref, wageUnavailableReason } from "./teamMeta";
 
 const WAGE_SHORT_REASON = {
   missing: "No wage",
@@ -148,7 +142,7 @@ export const buildRosterColumns = (
       <div className="flex items-center justify-end gap-1">
         <Button
           type="button"
-          variant={isOneOnOneDue(row.original) ? "default" : "outline"}
+          variant="outline"
           size="control-xs"
           className={cn("whitespace-nowrap", touchTarget)}
           aria-label={`${canHold ? "Start 1-on-1" : "Log meeting"} with ${row.original.full_name}`}

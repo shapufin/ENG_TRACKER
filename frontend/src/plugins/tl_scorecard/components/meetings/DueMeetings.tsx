@@ -208,7 +208,7 @@ export const DueMeetings: React.FC<DueMeetingsProps> = ({
                     ) : (
                       <Button
                         type="button"
-                        variant={due ? "default" : "outline"}
+                        variant="outline"
                         size="control-sm"
                         className={touchTarget}
                         aria-label={`Start ${label}`}

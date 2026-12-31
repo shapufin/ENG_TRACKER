@@ -194,8 +194,8 @@ export const PmLineManagersPage: React.FC = () => {
             </Button>
           </div>
         ) : (
-          <>
-            <div className="hidden overflow-x-auto md:block">
+          <div className="@container">
+            <div className="hidden overflow-x-auto @2xl:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className={TABLE_HEAD_ROW_CLASS}>
@@ -220,11 +220,11 @@ export const PmLineManagersPage: React.FC = () => {
                             <div className="min-w-0">
                               <Link
                                 to={`/pm/line-managers/${lm.id}`}
-                                className="text-foreground block truncate font-medium hover:underline"
+                                className="text-foreground block font-medium hover:underline"
                               >
                                 {lm.name}
                               </Link>
-                              <p className="text-muted-foreground truncate text-xs">
+                              <p className="text-muted-foreground text-xs">
                                 {lm.team_name ?? "No team"} · {lm.team_size} member
                                 {lm.team_size === 1 ? "" : "s"}
                               </p>
@@ -263,7 +263,7 @@ export const PmLineManagersPage: React.FC = () => {
                           {lm.clients.length === 0 ? (
                             <span className="text-muted-foreground text-xs">No clients</span>
                           ) : (
-                            <span className="text-muted-foreground text-xs whitespace-nowrap">
+                            <span className="text-muted-foreground text-xs">
                               {lm.clients.slice(0, 2).join(" · ")}
                               {lm.clients.length > 2 ? ` +${lm.clients.length - 2}` : ""}
                             </span>
@@ -279,7 +279,7 @@ export const PmLineManagersPage: React.FC = () => {
               </table>
             </div>
 
-            <div className="divide-line-subtle divide-y md:hidden">
+            <div className="divide-line-subtle divide-y @2xl:hidden">
               {filteredManagers.map((lm) => {
                 const status = pmSlaStateOf(slaById.get(lm.id));
                 return (
@@ -331,7 +331,7 @@ export const PmLineManagersPage: React.FC = () => {
                 );
               })}
             </div>
-          </>
+          </div>
         )}
       </Card>
     </PageShell>

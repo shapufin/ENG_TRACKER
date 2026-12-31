@@ -215,6 +215,29 @@ describe("PmLineManagersPage", () => {
     expect(screen.queryByText(/SLA %/i)).not.toBeInTheDocument();
   });
 
+  it("lets long team names and client lists wrap so the table fits its card", async () => {
+    renderPage();
+    const card = await screen.findByRole("region", { name: "Paired Line Managers" });
+    const table = await within(card).findByRole("table");
+    expect(within(table).getByText("Acme · Beta")).not.toHaveClass("whitespace-nowrap");
+    expect(within(table).getByText(/Alpha · 4 members/)).not.toHaveClass("truncate");
+    // Tablet with the sidebar open is too narrow for seven columns.
+    expect(table.parentElement).toHaveClass("@2xl:block");
+  });
+
+  it("shows the decision table only when its card is wide enough, and cards otherwise", async () => {
+    renderPage();
+    const queue = await screen.findByRole("region", { name: "Waiting for your decision" });
+    const table = await within(queue).findByRole("table");
+    const wrapper = table.parentElement as HTMLElement;
+    expect(wrapper).toHaveClass("@4xl:block");
+    expect(wrapper.parentElement).toHaveClass("@container");
+    const cards = wrapper.nextElementSibling as HTMLElement;
+    expect(cards).toHaveClass("@4xl:hidden");
+    // The stacked layout carries the same leave type and balance as the table.
+    expect(cards).toHaveTextContent(/annual.*13d left/i);
+  });
+
   it("expands overlap details showing request note, balance projection, overlaps, and clients", async () => {
     renderPage();
 
@@ -254,6 +277,16 @@ describe("PmLineManagersPage", () => {
     ).toBeInTheDocument();
     expect(within(table).queryByText(/projected .* after approval/i)).not.toBeInTheDocument();
     expect(within(table).queryByText("Trip #20")).not.toBeInTheDocument();
+  });
+
+  it("gives Approve and Reject equal, unfilled emphasis in every row", async () => {
+    renderPage();
+
+    const queue = await screen.findByRole("region", { name: "Waiting for your decision" });
+    await within(queue).findByRole("table");
+    const buttons = within(queue).getAllByRole("button", { name: /^(Approve|Reject) leave for/ });
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) expect(button.className).not.toContain("bg-primary");
   });
 
   it("approves with expected_status pending and validates inline reject reason", async () => {

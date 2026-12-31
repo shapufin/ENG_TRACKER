@@ -144,6 +144,17 @@ describe("TeamTab", () => {
       within(tiles).getByRole("img", { name: /EPR final review progress/i }).parentElement
     ).toHaveTextContent("0%");
     expect(tiles).toHaveTextContent("Open governance2");
+    // Part of the roster surface, and counted over everybody, whatever the search shows.
+    expect(screen.getByTestId("team-roster")).toContainElement(tiles);
+    fireEvent.change(screen.getByPlaceholderText(/search/i), { target: { value: "Ilir" } });
+    expect(tiles).toHaveTextContent("Direct reports2");
+  });
+
+  it("draws no divider above the roster, which now starts the tab", async () => {
+    renderTab();
+    await screen.findByText("Bora Zeta");
+    const heading = screen.getByRole("heading", { name: "Direct Reports Roster" });
+    expect(heading.closest("section")).not.toHaveClass("border-t");
   });
 
   it("narrows the roster by scope chip and search", async () => {
@@ -173,14 +184,18 @@ describe("TeamTab", () => {
     expect(screen.queryByText("Bora Zeta")).not.toBeInTheDocument();
   });
 
-  it("marks a due row", async () => {
+  it("marks a due row in its cell, without washing the row", async () => {
     (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: [{ ...MEMBER, meetings: { last_one_on_one_on: null, plan: DUE_PLAN } }, OTHER],
     });
     renderTab();
     const row = (await screen.findByText("Bora Zeta")).closest("tr") as HTMLElement;
-    expect(row.className).toContain("bg-tone-danger-surface");
-    expect(row.className).toContain("hover:");
+    expect(row.className).not.toContain("bg-tone-danger-surface");
+    expect(row.className).not.toContain("bg-tone-info-surface");
+    expect(within(row).getByText("Overdue")).toBeInTheDocument();
+    const start = within(row).getByRole("button", { name: /start 1-on-1 with bora zeta/i });
+    expect(start.className).toContain("border-control-edge");
+    expect(start.className).not.toContain("bg-primary");
     const other = screen.getByText("Ilir Gjoka").closest("tr") as HTMLElement;
     expect(other.className).not.toContain("bg-tone");
   });

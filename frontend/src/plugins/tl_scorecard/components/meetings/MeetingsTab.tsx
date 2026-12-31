@@ -311,11 +311,6 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
           <LoadingBlock label="Loading what is due…" className="h-32" />
         ))}
 
-      {totals && <KpiStrip ariaLabel="Meeting figures" items={kpiItems(totals)} />}
-      {totals && (
-        <p className="text-muted-foreground text-xs">Task figures include squad meetings.</p>
-      )}
-
       <section aria-labelledby="all-meetings" className="space-y-3">
         <h2 id="all-meetings" className="text-base font-semibold tracking-tight">
           1-on-1s and Manager meetings
@@ -323,7 +318,18 @@ export const MeetingsTab: React.FC<MeetingsTabProps> = ({ canHold, canPlan, onLo
         {meetings.isError ? (
           <ErrorCard title="Could not load your meetings" onRetry={() => void meetings.refetch()} />
         ) : meetings.data ? (
-          <div className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0")}>
+          <div
+            data-testid="meetings-list"
+            className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0")}
+          >
+            {totals && (
+              <div className="border-line-subtle border-b">
+                <KpiStrip embedded ariaLabel="Meeting figures" items={kpiItems(totals)} />
+                <p className="text-muted-foreground px-5 pb-2 text-xs">
+                  Task figures include squad meetings.
+                </p>
+              </div>
+            )}
             <DataTable
               embedded
               columns={columns}

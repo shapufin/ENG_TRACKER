@@ -167,7 +167,7 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
           <MetricTile
             label="Manager meetings"
             value={notStarted ? "—" : meetings.tl_sync_count}
-            badge={notStarted ? undefined : "this month"}
+            period={notStarted ? undefined : "this month"}
             tone="info"
             icon={<PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />}
             subtext={
@@ -193,7 +193,7 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
           <MetricTile
             label="Squad meetings with HBPR"
             value={`${meetings.team_meetings_with_hrbp}/${meetings.team_meetings_held}`}
-            badge="this month"
+            period="this month"
             tone="accent"
             icon={<UsersRound className="h-3.5 w-3.5" aria-hidden="true" />}
             subtext={`Minutes within 24 working-day hours: ${meetings.team_meeting_notes_within_24h}`}

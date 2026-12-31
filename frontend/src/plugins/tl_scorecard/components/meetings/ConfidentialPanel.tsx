@@ -7,7 +7,6 @@ import { ErrorCard } from "@/components/ui/ErrorCard";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { toneSurfaceClass } from "@/components/ui/tone";
 import { cn } from "@/lib/utils";
 import {
   confidentialFields,
@@ -168,12 +167,7 @@ export const ConfidentialPanel: React.FC<PanelProps> = (props) => {
       aria-labelledby={`${id}-title`}
       className={cn(SCORECARD_CARD_CLASS, "overflow-hidden p-0")}
     >
-      <div
-        className={cn(
-          "flex items-start gap-2.5 border-b px-4 py-3 sm:px-6",
-          toneSurfaceClass.warning
-        )}
-      >
+      <div className="bg-muted/50 flex items-start gap-2.5 border-b px-4 py-3 sm:px-6">
         <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div>
           <h2 id={`${id}-title`} className="text-sm font-semibold">

@@ -18,7 +18,6 @@ import { OneOnOnePlanDialog } from "./OneOnOnePlanDialog";
 import { SkipOneOnOneDialog } from "./SkipOneOnOneDialog";
 import { TeamMemberDetailPanel } from "./TeamMemberDetailPanel";
 import { TeamRoster } from "./TeamRoster";
-import { TeamSnapshot } from "./TeamSnapshot";
 
 /**
  * The TL's team: one row per scoreable member, with a read-only detail panel.
@@ -107,8 +106,6 @@ export const TeamTab: React.FC<TeamTabProps> = ({ canHold }) => {
 
   return (
     <div className="space-y-6">
-      <TeamSnapshot members={members} />
-
       <TeamRoster
         members={members}
         canHold={canHold}

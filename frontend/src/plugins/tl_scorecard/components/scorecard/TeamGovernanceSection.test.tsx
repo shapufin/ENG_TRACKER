@@ -95,7 +95,9 @@ describe("TeamGovernanceSection (Manager syncs footer & pace)", () => {
     renderSection(BASE_SCORECARD);
     expect(screen.getByText("Meetings and reviews")).toBeInTheDocument();
     expect(screen.getByText("Manager meetings")).toBeInTheDocument();
-    expect(screen.getAllByText("this month")).toHaveLength(2);
+    const periods = screen.getAllByText("this month");
+    expect(periods).toHaveLength(2);
+    for (const period of periods) expect(period.className).not.toContain("rounded-full");
     expect(screen.getByText("Squad meetings with HBPR")).toBeInTheDocument();
   });
 

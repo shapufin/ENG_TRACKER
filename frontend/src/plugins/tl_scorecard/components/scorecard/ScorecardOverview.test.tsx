@@ -112,6 +112,15 @@ describe("ScorecardOverview (Overtime SLA card)", () => {
   });
 });
 
+describe("ScorecardOverview (one surface)", () => {
+  it("holds the four figures and the engagement card in one surface", () => {
+    renderOverview(BASE_SCORECARD);
+    const surface = screen.getByTestId("approvals-surface");
+    expect(surface).toHaveTextContent("Direct reports");
+    expect(surface).toHaveTextContent("Approval engagement");
+  });
+});
+
 describe("ScorecardOverview (seniority mix removed)", () => {
   // UserProfile.seniority_level has no writer anywhere in the product, so the
   // card always rendered 0/0/0 plus "N unset". A permanently-zero metric in

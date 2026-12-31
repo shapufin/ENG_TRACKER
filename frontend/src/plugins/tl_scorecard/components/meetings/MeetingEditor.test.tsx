@@ -495,7 +495,7 @@ describe("one-on-one", () => {
 
 describe("Word download", () => {
   const openMenu = () =>
-    fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /export & more/i }), { key: "Enter" });
   const shared = { shared_at: "2026-12-08T10:00:00Z" };
   const url = "/plugins/tl_scorecard/meeting-word/7/";
 
@@ -535,11 +535,25 @@ describe("Word download", () => {
     expect(await screen.findByRole("menuitem", { name: "Download Word" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitemcheckbox")).not.toBeInTheDocument();
   });
+
+  it("names the trigger Export & more as a visible outline button", async () => {
+    await open(oneOnOne(shared));
+    const trigger = screen.getByRole("button", { name: /export & more/i });
+    expect(trigger.className).toContain("border-control-edge");
+  });
+
+  it("offers no discard and no downloads on a released-only meeting", async () => {
+    await open(squad({ finalised_at: "2026-12-09T09:00:00Z" } as Partial<LiveMeeting>));
+    openMenu();
+    const word = await screen.findByRole("menuitem", { name: "Download Word" });
+    expect(word).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("menuitem", { name: /discard/i })).toBeNull();
+  });
 });
 
 describe("copy and PDF", () => {
   const menuItem = async (name: string) => {
-    fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /export & more/i }), { key: "Enter" });
     return screen.findByRole("menuitem", { name });
   };
 
@@ -875,7 +889,7 @@ describe("squad meeting", () => {
 
 describe("discard", () => {
   const openMenu = () =>
-    fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /export & more/i }), { key: "Enter" });
 
   it("is not offered once the meeting was shared", async () => {
     await open(squad({ shared_at: "2026-12-08T10:00:00Z" }));
@@ -896,7 +910,7 @@ describe("discard", () => {
   const discard = async (preview: object) => {
     const user = await open(oneOnOne());
     vi.spyOn(meetingsService, "discardPreview").mockResolvedValue(preview as never);
-    fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /export & more/i }), { key: "Enter" });
     await user.click(await screen.findByRole("menuitem", { name: /discard/i }));
     return { user, dialog: await screen.findByRole("dialog") };
   };
@@ -1012,7 +1026,7 @@ describe("leaving the page", () => {
       kept: [],
       reopened: [],
     } as never);
-    fireEvent.keyDown(screen.getByRole("button", { name: /more actions/i }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /export & more/i }), { key: "Enter" });
     await user.click(await screen.findByRole("menuitem", { name: /discard/i }));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() =>
@@ -1535,5 +1549,10 @@ describe("who gets what from a share", () => {
     await open(oneOnOne());
     expect(await screen.findByText(/left out of word unless you tick/i)).toBeInTheDocument();
     expect(screen.queryByText(/never shared or exported/i)).toBeNull();
+    // Calm vault, not a warning: neutral surface, no warning tone wash.
+    const header = screen.getByRole("heading", { name: "Private notes" }).parentElement
+      ?.parentElement;
+    expect(header?.className).toContain("bg-muted");
+    expect(header?.className).not.toContain("tone-warning");
   });
 });
