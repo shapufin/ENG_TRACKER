@@ -379,6 +379,21 @@ class DashboardRosterTests(DashboardBase):
         overnight = [r for r in rows if r['is_overnight']]
         self.assertTrue(len(overnight) >= 1)
 
+    def test_a_scoped_viewer_does_not_read_or_search_colleagues_notes(self):
+        viewer = _make_user('crnotes')
+        TeamMembership.objects.create(user_profile=viewer.profile, team=self.team_a)
+        access = ControlRoomAccess.objects.create(user=viewer)
+        ControlRoomTeamScope.objects.create(access=access, team=self.team_a)
+        _make_standby(viewer, date.today() + timedelta(days=2))
+        StandbyLog.objects.filter(user__in=[viewer, self.u1]).update(description='private-note')
+        window = {'date_from': self.day1, 'date_to': self.day_end}
+        rows = self._roster(viewer, **window).data['results']
+        self.assertEqual({r['user_id'] for r in rows if r['description']}, {viewer.id})
+        found = self._roster(viewer, search='private-note', **window).data['results']
+        self.assertEqual({r['user_id'] for r in found}, {viewer.id})
+        staff_rows = self._roster(self.admin, search='private-note', **window).data['results']
+        self.assertIn(self.u1.id, {r['user_id'] for r in staff_rows})
+
     def test_roster_search(self):
         resp = self._roster(
             self.admin, date_from=self.day1, date_to=self.day_end, search='u1',
