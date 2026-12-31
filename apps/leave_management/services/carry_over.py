@@ -180,6 +180,29 @@ def plan_vacation_split(user_id: int, start_date, end_date, is_half_day: bool = 
     }
 
 
+def rebind_vacation_split(request_obj):
+    """Point a request that holds nothing at the rows it would draw from today.
+
+    Rejecting released its days, so the stored carry/current split may since have
+    been spent by another request. Call before moving it back to approved, inside
+    a transaction.
+    """
+    carry_lock = find_carry_balance(request_obj.user_id, request_obj.start_date)
+    if carry_lock is not None:
+        LeaveBalance.objects.select_for_update().filter(pk=carry_lock.pk).first()
+    plan = plan_vacation_split(
+        request_obj.user_id, request_obj.start_date, request_obj.end_date, request_obj.is_half_day
+    )
+    carry_days = min(plan['carry_days'], Decimal(request_obj.days_counted or 0))
+    request_obj.carry_balance = plan['carry_balance'] if carry_days > ZERO else None
+    request_obj.carry_days = carry_days
+    request_obj.balance = LeaveBalance.objects.filter(
+        user_id=request_obj.user_id, leave_type='vacation', is_carry_over=False,
+        year=request_obj.start_date.year,
+    ).first()
+    request_obj.save(update_fields=['carry_balance', 'carry_days', 'balance'])
+
+
 def reserve_vacation_days(request_obj):
     """Reserve a vacation request's days as pending: carry-over first, then the current year.
 

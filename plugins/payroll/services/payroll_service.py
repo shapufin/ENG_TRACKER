@@ -316,6 +316,53 @@ def _refuse_unmarked_holidays(days: set[date], marked: set[date]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Calendar inputs: what a line was priced on, so a later holiday is noticed
+# ---------------------------------------------------------------------------
+
+def _marked_holidays(config: PayrollConfiguration, dates) -> set[date]:
+    """The ``dates`` the work calendar of their year marks as holidays."""
+    marked: set[date] = set()
+    for year in {day.year for day in dates}:
+        calendar = _resolve_work_calendar(config, year)
+        if calendar:
+            marked.update(calendar.workdays.filter(date__in=dates, is_holiday=True).values_list('date', flat=True))
+    return marked
+
+
+def _trace_with_calendar(trace: dict, config: PayrollConfiguration, inp: PayrollCalculationInput) -> dict:
+    dates = {entry.date for entry in (*inp.overtime_entries, *inp.standby_entries)}
+    dates |= {
+        entry.date + timedelta(days=1) for entry in inp.overtime_entries
+        if _runs_past_midnight(entry.start_time, entry.end_time)
+    }
+    return {**trace, 'settings': _calculation_settings(config), 'calendar': {
+        'dates': sorted(day.isoformat() for day in dates),
+        'holidays': sorted(day.isoformat() for day in _marked_holidays(config, dates)),
+    }}
+
+
+def _ensure_calendar_unchanged(run: PayrollRun, config: PayrollConfiguration, lines) -> None:
+    """Refuse to finalize a draft whose working days or holidays changed after it was priced."""
+    ensure_calendar_covers_holidays(config, run.year, run.month)
+    month = _get_month_workdays(config, run.year, run.month)
+    recorded = [(line.calculation_trace or {}).get('calendar') or {} for line in lines]
+    dates = {date.fromisoformat(day) for item in recorded for day in item.get('dates', ())}
+    holidays = {day.isoformat() for day in _marked_holidays(config, dates)}
+    for line, item in zip(lines, recorded):
+        # Drafts generated before the calendar was recorded have no ``dates``.
+        holidays_changed = item and set(item['holidays']) != holidays.intersection(item['dates'])
+        if (
+            holidays_changed
+            or line.monthly_working_days != month['working_days']
+            or line.monthly_standard_hours != month['standard_hours']
+        ):
+            raise ValidationError(
+                'The work calendar changed since this draft was generated. '
+                'Regenerate the payroll run before finalizing.'
+            )
+
+
+# ---------------------------------------------------------------------------
 # Configuration snapshot
 # ---------------------------------------------------------------------------
 
@@ -350,24 +397,32 @@ _NON_CALCULATION_SNAPSHOT_KEYS = frozenset({
 })
 
 
+def _calculation_settings(config: PayrollConfiguration) -> dict:
+    return {
+        key: value for key, value in _snapshot_config(config).items()
+        if key not in _NON_CALCULATION_SNAPSHOT_KEYS
+    }
+
+
 def _ensure_draft_inputs_current(run: PayrollRun, config: PayrollConfiguration) -> None:
-    """Refuse to finalize a draft whose wage or calculation config changed
-    after it was generated (finalizing would freeze outdated numbers)."""
+    """Refuse to finalize a draft whose wage, calculation config or work calendar
+    changed after it was generated (finalizing would freeze outdated numbers)."""
     stale_message = (
         'Wage or payroll configuration changed since this draft was generated. '
         'Regenerate the payroll run before finalizing.'
     )
     snapshot = run.configuration_snapshot or {}
-    current = _snapshot_config(config)
+    current = _calculation_settings(config)
     for key, value in current.items():
-        if key in _NON_CALCULATION_SNAPSHOT_KEYS or key not in snapshot:
-            continue
-        if snapshot[key] != value:
+        if key in snapshot and snapshot[key] != value:
             raise ValidationError(stale_message)
     # One query for every line's applicable wage (same window as
     # ``WageAssignment.resolve_for_month``), not one query per line.
     month_start, month_end = _get_month_range(run.year, run.month)
-    lines = list(run.lines.only('user_id', 'wage_assignment_id', 'gross_monthly_wage'))
+    lines = list(run.lines.only(
+        'user_id', 'wage_assignment_id', 'gross_monthly_wage',
+        'monthly_working_days', 'monthly_standard_hours', 'calculation_trace',
+    ))
     applicable: dict[int, list] = {}
     for wage in WageAssignment.objects.filter(
         user_id__in=[line.user_id for line in lines],
@@ -382,6 +437,11 @@ def _ensure_draft_inputs_current(run: PayrollRun, config: PayrollConfiguration) 
         wage = wages[0]
         if wage.pk != line.wage_assignment_id or wage.gross_monthly_wage != line.gross_monthly_wage:
             raise ValidationError(stale_message)
+    for line in lines:
+        priced_on = (line.calculation_trace or {}).get('settings', {})
+        if any(current.get(key, value) != value for key, value in priced_on.items()):
+            raise ValidationError(stale_message)
+    _ensure_calendar_unchanged(run, config, lines)
 
 
 # ---------------------------------------------------------------------------
@@ -622,7 +682,7 @@ def generate_draft_run(run: PayrollRun, users, replace_user_ids=None) -> list[Pa
                     ],
                 },
                 carryover_breakdown=result.carryover_breakdown,
-                calculation_trace=result.calculation_trace,
+                calculation_trace=_trace_with_calendar(result.calculation_trace, config, inp),
                 warnings=result.warnings,
                 rule_set_version=result.rule_set_version,
             )
@@ -916,6 +976,7 @@ def regenerate_single_line(run: PayrollRun, user) -> PayrollLine:
     and creates a new line. Updates run totals.
     """
     config = PayrollConfiguration.get_singleton()
+    ensure_calendar_covers_holidays(config, run.year, run.month)
 
     with transaction.atomic():
         locked_run = PayrollRun.objects.select_for_update().select_related('rule_set').get(pk=run.pk)
@@ -968,7 +1029,7 @@ def regenerate_single_line(run: PayrollRun, user) -> PayrollLine:
                 ],
             },
             carryover_breakdown=result.carryover_breakdown,
-            calculation_trace=result.calculation_trace,
+            calculation_trace=_trace_with_calendar(result.calculation_trace, config, inp),
             warnings=result.warnings,
             rule_set_version=result.rule_set_version,
         )
@@ -1050,6 +1111,19 @@ def auto_finalize_run(run: PayrollRun, reason: str) -> bool:
         users, _skipped = partition_payable_users(
             [user for user in _payable_wage_users() if user.pk in in_draft], run.year, run.month,
         )
+        from django.contrib.auth import get_user_model
+
+        dropped = in_draft - {user.pk for user in users}
+        if dropped:
+            # A refresh that rebuilt only the others would delete these people's lines.
+            names = ', '.join(sorted(
+                user.get_full_name() or user.username
+                for user in get_user_model().objects.filter(pk__in=dropped)
+            ))
+            raise ValidationError(
+                f'These people in the draft can no longer be paid from it: {names}. '
+                'Check their wage and account, then regenerate the run.'
+            )
         if users:
             generate_draft_run(run, users)
         run = finalize_run(run, None)

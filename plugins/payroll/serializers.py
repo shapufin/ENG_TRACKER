@@ -65,8 +65,10 @@ class WageAssignmentCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 'user': 'Managers are not payroll subjects.',
             })
-        effective_from = data.get('effective_from')
-        effective_to = data.get('effective_to')
+        # A PATCH is judged on the stored value of what it leaves out; an explicit
+        # null end date means open-ended, not "keep the old one".
+        effective_from = data.get('effective_from', getattr(self.instance, 'effective_from', None))
+        effective_to = data.get('effective_to', getattr(self.instance, 'effective_to', None))
         if effective_to and effective_from and effective_to < effective_from:
             raise serializers.ValidationError({
                 'effective_to': 'Effective to must be on or after effective from.',
@@ -79,8 +81,7 @@ class WageAssignmentCreateSerializer(serializers.ModelSerializer):
 
         if data.get('is_active', getattr(self.instance, 'is_active', True)):
             user = data.get('user', getattr(self.instance, 'user', None))
-            start = effective_from or getattr(self.instance, 'effective_from', None)
-            end = effective_to or getattr(self.instance, 'effective_to', None)
+            start, end = effective_from, effective_to
             if user and start:
                 overlap = WageAssignment.objects.filter(
                     user=user,

@@ -634,7 +634,7 @@ def auto_create_leave_balance(sender, instance, created, **kwargs):
         return
     if not instance.hire_date:
         return
-    year = timezone.now().year
+    year = business_today().year
     user = instance.user
     existing = LeaveBalance.objects.filter(
         user=user, leave_type='vacation', year=year, is_carry_over=False

@@ -1322,6 +1322,12 @@ class PayrollRunViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
                 {'detail': 'Superuser accounts are not payroll subjects.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        from apps.users.services.team_leaders import italian_tl_user_ids
+        if user.id in italian_tl_user_ids():
+            return Response(
+                {'detail': 'Managers are not payroll subjects.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         from .services.payroll_service import regenerate_single_line
         try:
