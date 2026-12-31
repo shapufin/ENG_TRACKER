@@ -203,8 +203,8 @@ export function PmMeetingsPage() {
             {exporting ? "Exporting…" : "Export Excel"}
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link to="/pm/scorecard?tab=records">
-              Open scorecard records
+            <Link to="/pm/scorecard">
+              Open PM Scorecard
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </Button>

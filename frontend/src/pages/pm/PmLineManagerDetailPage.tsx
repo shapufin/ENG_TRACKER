@@ -390,9 +390,7 @@ export function PmLineManagerDetailPage() {
                   }
                   className="text-primary inline-flex shrink-0 items-center gap-1 text-xs font-medium hover:underline"
                 >
-                  {latestSharedNote.kind === "meeting"
-                    ? "See all meetings"
-                    : "See all records in PM Scorecard"}
+                  {latestSharedNote.kind === "meeting" ? "See all meetings" : "See all records"}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </Card>

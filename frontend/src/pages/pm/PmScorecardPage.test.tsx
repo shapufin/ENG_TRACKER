@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { PmScorecardPage } from "./PmScorecardPage";
 import {
   buildScorecardOverviewCsv,
@@ -211,6 +211,11 @@ const ticketsFixture: PmTicketsResponse = {
   employees: [],
 };
 
+const BrowserBack = () => {
+  const navigate = useNavigate();
+  return <button onClick={() => void navigate(-1)}>browser back</button>;
+};
+
 const renderPage = (entry = "/pm/scorecard") => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -219,6 +224,7 @@ const renderPage = (entry = "/pm/scorecard") => {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <PmScorecardPage />
+        <BrowserBack />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -551,7 +557,7 @@ describe("PmScorecardPage", () => {
     expect(vi.mocked(triggerCsvDownload).mock.calls[0][1]).toContain("Bledi Kola");
   });
 
-  it("routes Overview signal tile straight to Records tab with visible PIP filters", async () => {
+  it("routes Overview signal tile straight to the list with visible PIP filters", async () => {
     renderPage();
 
     await screen.findByText("PIPs awaiting decision");
@@ -576,6 +582,45 @@ describe("PmScorecardPage", () => {
     expect(screen.getByLabelText("Status filter")).toBeInTheDocument();
   });
 
+  it("is one page of signals: no tabs and no record list", async () => {
+    renderPage();
+    expect((await screen.findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(pmScorecardService.getRecords).not.toHaveBeenCalled();
+  });
+
+  it("opens a signal as a list named after it, with a way back", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /PIPs awaiting decision/i }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "PIPs · Awaiting approval" })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to PM Scorecard" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "PM Scorecard" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Records" })).not.toBeInTheDocument();
+  });
+
+  it("returns from a list to the signals on the browser's Back", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /PIPs awaiting decision/i }));
+    await screen.findByRole("region", { name: "Records" });
+
+    fireEvent.click(screen.getByRole("button", { name: "browser back" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Records" })).not.toBeInTheDocument()
+    );
+  });
+
+  it("names a Line Manager's unfiltered list", async () => {
+    renderPage("/pm/scorecard?tab=records&manager=9");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "All records" })
+    ).toBeInTheDocument();
+  });
+
   it("opens RecordDetailDrawer showing neutral restricted notice when shared_summary is null", async () => {
     renderPage();
 
@@ -597,7 +642,7 @@ describe("PmScorecardPage", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
   });
 
-  it("calls the tab Records and sends meetings and their notes to Meetings", async () => {
+  it("sends meetings and their notes to Meetings", async () => {
     renderPage();
     expect((await screen.findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /records for / }));
