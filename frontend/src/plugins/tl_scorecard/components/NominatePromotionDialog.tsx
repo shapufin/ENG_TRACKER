@@ -1,3 +1,4 @@
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import React, { useState } from "react";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { FormDialog } from "@/components/ui/FormDialog";
@@ -16,7 +17,7 @@ interface NominatePromotionDialogProps {
   initial?: PromotionFlag;
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => currentBusinessDateISO();
 
 export const NominatePromotionDialog: React.FC<NominatePromotionDialogProps> = ({
   open,

@@ -82,4 +82,18 @@ describe("FlagAbsenceDialog", () => {
       })
     );
   });
+
+  it("defaults to today in the business time zone, not UTC", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T23:30:00Z"));
+    try {
+      (tlScorecardService.getTeamMembers as ReturnType<typeof vi.fn>).mockResolvedValue({
+        data: [],
+      });
+      render(<FlagAbsenceDialog open onOpenChange={() => {}} onCreate={vi.fn()} />);
+      expect(screen.getByDisplayValue("2027-01-01")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

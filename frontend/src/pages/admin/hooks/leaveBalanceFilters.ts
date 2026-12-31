@@ -1,3 +1,4 @@
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import type { LeaveBalance } from "@/types";
 
 /** Mirrors CARRYOVER_WARNING_DAYS in apps/dashboard/admin_overview.py so the dashboard card and this filter agree. */
@@ -15,7 +16,7 @@ export const isExpiringSoon = (
   if (!b.is_carry_over || !b.expires_at || !(b.available_days > 0)) return false;
   const expires = dayNumber(b.expires_at);
   if (Number.isNaN(expires)) return false;
-  const now = dayNumber(today.toISOString());
+  const now = dayNumber(currentBusinessDateISO(today));
   return expires >= now && expires <= now + windowDays;
 };
 

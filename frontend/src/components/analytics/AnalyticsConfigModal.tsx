@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import api from "@/lib/api";
+import { handleApiError } from "@/lib/error-handler";
 
 interface AnalyticsConfig {
   id?: number;
@@ -102,7 +103,7 @@ export const AnalyticsConfigModal: React.FC<AnalyticsConfigModalProps> = ({
       onSuccess?.();
       onOpenChange(false);
     } catch (error) {
-      console.error("Failed to save configuration:", error);
+      handleApiError(error);
     } finally {
       setSaving(false);
     }
