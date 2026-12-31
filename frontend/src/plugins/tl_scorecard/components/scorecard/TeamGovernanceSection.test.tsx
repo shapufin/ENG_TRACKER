@@ -193,3 +193,13 @@ describe("TeamGovernanceSection (Onboarding 1-on-1s card)", () => {
     expect(screen.queryByText("No joiners due this month")).not.toBeInTheDocument();
   });
 });
+
+describe("TeamGovernanceSection (management reviews retired)", () => {
+  it("has no review button or card once there is no target", () => {
+    renderSection({
+      ...BASE_SCORECARD,
+      targets: { ...BASE_SCORECARD.targets!, reviews_per_year: 0 },
+    });
+    expect(screen.queryByText(/management review/i)).not.toBeInTheDocument();
+  });
+});

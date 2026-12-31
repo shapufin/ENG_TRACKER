@@ -801,3 +801,16 @@ describe("RecordsTab meeting filters", () => {
     await waitFor(() => expect(screen.getByTestId("where")).not.toHaveTextContent("type="));
   });
 });
+
+describe("RecordsTab retired management reviews", () => {
+  it("keeps the past reviews but offers no new one", async () => {
+    renderTab("?tab=records&kind=reviews", {
+      onCreateRecord: vi.fn(),
+      reviewsRetired: true,
+    });
+    expect(await screen.findAllByText("2026-08")).not.toHaveLength(0);
+    expect(
+      screen.queryByRole("button", { name: "Log monthly management review" })
+    ).not.toBeInTheDocument();
+  });
+});

@@ -40,7 +40,7 @@ export const TaskReview: React.FC<TaskReviewProps> = ({
   const reason = draft?.reason ?? saved.reason;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-task-check={item.id}>
       {!!item.history?.length && (
         <ul className="text-muted-foreground space-y-0.5 text-xs">
           {item.history.map((entry) => (

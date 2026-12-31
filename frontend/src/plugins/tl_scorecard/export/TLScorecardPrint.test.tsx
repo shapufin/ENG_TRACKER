@@ -245,3 +245,10 @@ it("titles the report's partnership section as squad meetings and shows skipped 
   const table = screen.getByRole("table", { name: "Squad Meetings and EPR participation" });
   expect(within(table).getByText("Skipped")).toBeVisible();
 });
+
+it("prints no management reviews once there is no target", () => {
+  const retired = { ...scorecard, targets: { reviews_per_year: 0 } };
+  render(<TLScorecardVisualPrint payload={{ ...data, scorecard: retired }} />);
+  expect(screen.queryByText("Management reviews")).not.toBeInTheDocument();
+  expect(screen.queryByText("Review deliveries vs target")).not.toBeInTheDocument();
+});

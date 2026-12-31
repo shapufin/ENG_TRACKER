@@ -116,6 +116,27 @@ describe("TLScorecardVisualizationPage", () => {
     expect(screen.getByRole("link", { name: /back to scorecard/i })).toBeInTheDocument();
   });
 
+  it("charts no management reviews once there is no target", async () => {
+    const targets = { reviews_per_year: 0 } as Scorecard["targets"];
+    mockTrend([
+      { ...point("2027-01-01", 4), targets },
+      { ...point("2027-02-01", 4), targets },
+    ]);
+    (tlScorecardService.getEprProgress as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: eprProgress,
+    });
+
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "This month at a glance" })).toBeInTheDocument()
+    );
+    expect(screen.queryByText("Reviews delivered YTD")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Review deliveries vs target" })
+    ).not.toBeInTheDocument();
+  });
+
   it("keeps rendering when the API returns a null seniority block", async () => {
     // The seniority key is deprecated and becomes nullable after the API
     // cutover; the page must not dereference it.

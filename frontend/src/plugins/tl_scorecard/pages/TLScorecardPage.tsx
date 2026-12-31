@@ -428,7 +428,10 @@ const TLScorecardAuthoring: React.FC<TLScorecardPageProps> = ({
     if (tab === "records") {
       return (
         <>
-          <RecordsTab onCreateRecord={openCreateDialog} />
+          <RecordsTab
+            onCreateRecord={openCreateDialog}
+            reviewsRetired={scorecard?.targets?.reviews_per_year === 0}
+          />
           {createDialogs}
         </>
       );

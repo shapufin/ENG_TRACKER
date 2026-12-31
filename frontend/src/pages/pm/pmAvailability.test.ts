@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { countPeople, rangeProblem, selectLeave, type LeaveFilters } from "./pmAvailability";
+import {
+  countPeople,
+  groupByTeam,
+  rangeProblem,
+  selectLeave,
+  type LeaveFilters,
+} from "./pmAvailability";
 import type { PmWorkspaceLeaveRow } from "@/services/pmWorkspaceService";
 
 const row = (id: number, over: Partial<PmWorkspaceLeaveRow> = {}) =>
@@ -21,7 +27,7 @@ const NAMES = new Map([
   [10, "Bledi Kola"],
   [11, "Arben Duka"],
 ]);
-const ALL: LeaveFilters = { managerId: null, client: null, status: "all", search: "" };
+const ALL: LeaveFilters = { managerId: null, status: "all", search: "" };
 const ids = (rows: PmWorkspaceLeaveRow[], filters: Partial<LeaveFilters> = {}) =>
   selectLeave(rows, { ...ALL, ...filters }, NAMES).map((item) => item.id);
 
@@ -41,34 +47,23 @@ describe("selectLeave", () => {
     expect(ids(rows, { managerId: 11 })).toEqual([2]);
   });
 
-  it("matches a whole client name, and people without a client as Unassigned", () => {
-    const rows = [
-      row(1, { clients: ["Acme Group"] }),
-      row(2, { clients: ["Beta", "Acme"] }),
-      row(3, { clients: [] }),
-    ];
-    expect(ids(rows, { client: "Acme" })).toEqual([2]);
-    expect(ids(rows, { client: "Unassigned" })).toEqual([3]);
-  });
-
   it("splits approved from pending", () => {
     const rows = [row(1), row(2, { status: "pending" })];
     expect(ids(rows, { status: "approved" })).toEqual([1]);
     expect(ids(rows, { status: "pending" })).toEqual([2]);
   });
 
-  it("searches person, Line Manager, team and client, and combines every filter", () => {
+  it("searches person, Line Manager and team, never a client, and combines every filter", () => {
     const rows = [
       row(1, { user_name: "Arti Hoxha" }),
       row(2, { line_manager_ids: [11] }),
-      row(3, { team_name: "Gamma" }),
-      row(4, { clients: ["Delta"], status: "pending" }),
+      row(3, { team_name: "Gamma", status: "pending" }),
     ];
     expect(ids(rows, { search: " arti " })).toEqual([1]);
     expect(ids(rows, { search: "duka" })).toEqual([2]);
-    expect(ids(rows, { search: "gamma" })).toEqual([3]);
-    expect(ids(rows, { search: "delta", managerId: 10, status: "pending" })).toEqual([4]);
-    expect(ids(rows, { search: "delta", status: "approved" })).toEqual([]);
+    expect(ids(rows, { search: "gamma", managerId: 10, status: "pending" })).toEqual([3]);
+    expect(ids(rows, { search: "gamma", status: "approved" })).toEqual([]);
+    expect(ids(rows, { search: "acme" })).toEqual([]);
   });
 
   it("does not find a leave type, a half day or a reason", () => {
@@ -82,6 +77,23 @@ describe("selectLeave", () => {
 describe("countPeople", () => {
   it("counts a person with two requests once", () => {
     expect(countPeople([row(1, { user_id: 7 }), row(2, { user_id: 7 }), row(3)])).toBe(2);
+  });
+});
+
+describe("groupByTeam", () => {
+  it("orders teams and people, the Line Manager first, and keeps a person's requests together", () => {
+    const groups = groupByTeam(
+      [
+        row(1, { team_name: null }),
+        row(2, { user_id: 7 }),
+        row(3, { user_id: 10, is_line_manager: true }),
+        row(4, { user_id: 7 }),
+      ],
+      NAMES
+    );
+    expect(groups.map((group) => group.team)).toEqual(["Alpha", "No team"]);
+    expect(groups[0].people.map((rows) => rows.map((item) => item.id))).toEqual([[3], [2, 4]]);
+    expect(groups[0].managers).toEqual(["Bledi Kola"]);
   });
 });
 

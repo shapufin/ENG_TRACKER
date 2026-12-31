@@ -107,10 +107,15 @@ export const ScorecardGuideDialog: React.FC<ScorecardGuideDialogProps> = ({
             </p>
           </section>
 
-          <section className="space-y-2">
-            <Heading>Management reviews</Heading>
-            <p className="text-muted-foreground">{reviewsPerYear} a year, one a month.</p>
-          </section>
+          {targets.reviews_per_year !== 0 && (
+            <section className="space-y-2">
+              <Heading>Management reviews</Heading>
+              <p className="text-muted-foreground">
+                The monthly report you deliver to Ops/GM. It is not a meeting. Log it once a month;
+                the target is {reviewsPerYear} a year.
+              </p>
+            </section>
+          )}
 
           <section className="space-y-2">
             <Heading>Promotion rate</Heading>

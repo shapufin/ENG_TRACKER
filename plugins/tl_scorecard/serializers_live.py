@@ -58,7 +58,7 @@ class OneOnOneDetailSerializer(serializers.ModelSerializer):
 class TeamMeetingDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = TeamMeetingDetail
-        fields = ['topic_type', 'topic_title', 'team_pulse', 'next_topic_type', 'next_presenter', 'next_topic']
+        fields = ['topic_type', 'topic_title', 'team_pulse', 'next_presenter', 'next_topic']
 
 
 # What the page may save, by type of meeting.

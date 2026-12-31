@@ -125,9 +125,11 @@ test.describe("Squad Meeting follow-ups", () => {
       const count = page.getByText(/^\d+ requests? · \d+ (person|people)$/);
       await expect(count).toBeVisible();
       const total = await count.innerText();
-      const rows = page
+      // One row or line per request; a person's own list item holds a list of them.
+      const lines = page
         .getByRole(width < 768 ? "listitem" : "row")
         .filter({ hasText: /\d{2}\/\d{2}\/\d{4}/ });
+      const rows = width < 768 ? lines.filter({ hasNot: page.getByRole("list") }) : lines;
       const shown = await rows.count();
       expect(total).toMatch(new RegExp(`^${shown} request`));
 
@@ -152,7 +154,8 @@ test.describe("Squad Meeting follow-ups", () => {
       await expect(page.getByRole("button", { name: "Reset" })).toHaveCount(0);
 
       await page.getByRole("button", { name: "This month" }).click();
-      await rows.getByRole("button").first().click();
+      // The first button of a row or a person's item is the person.
+      await lines.getByRole("button").first().click();
       await expect(page.getByRole("dialog").getByRole("tab", { name: /leave/i })).toHaveAttribute(
         "aria-selected",
         "true"

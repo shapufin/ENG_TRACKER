@@ -41,7 +41,9 @@ export function ScorecardPrintHeader({
         items={[
           { label: "Team size", value: score.team_size },
           { label: "Squad meetings held", value: score.meetings.team_meetings_held },
-          { label: "Management reviews", value: score.review_deliveries_ytd },
+          ...(score.targets?.reviews_per_year === 0
+            ? []
+            : [{ label: "Management reviews", value: score.review_deliveries_ytd }]),
           {
             label: "Escalation risks",
             value: score.escalation_count,
@@ -103,18 +105,20 @@ export function ScorecardPrintCharts({ data }: { data: ScorecardPrintData }) {
           { key: "tl_sync_count", label: "Manager meetings", color: 5, bar: true },
         ]}
       />
-      <PrintSeriesFigure
-        title="Review deliveries vs target"
-        subtitle={`${pace >= 0 ? "+" : ""}${pace} vs pro-rata target at the end of the trend`}
-        data={monthly}
-        category="month"
-        formatCategory={formatMonthTick}
-        integer
-        series={[
-          { key: "review_deliveries_ytd", label: "Reviews delivered (YTD)", color: 1, bar: true },
-          { key: "review_target", label: "Pro-rata target", color: 5, dashed: true },
-        ]}
-      />
+      {score.targets?.reviews_per_year !== 0 && (
+        <PrintSeriesFigure
+          title="Review deliveries vs target"
+          subtitle={`${pace >= 0 ? "+" : ""}${pace} vs pro-rata target at the end of the trend`}
+          data={monthly}
+          category="month"
+          formatCategory={formatMonthTick}
+          integer
+          series={[
+            { key: "review_deliveries_ytd", label: "Reviews delivered (YTD)", color: 1, bar: true },
+            { key: "review_target", label: "Pro-rata target", color: 5, dashed: true },
+          ]}
+        />
+      )}
       {(hasCompliance || hasOnboarding) && (
         <PrintSeriesFigure
           title="1-on-1 compliance"

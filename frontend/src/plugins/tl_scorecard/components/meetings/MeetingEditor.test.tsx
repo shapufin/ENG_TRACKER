@@ -686,21 +686,40 @@ describe("action items", () => {
 });
 
 describe("squad meeting", () => {
-  it("keeps the text of both topics", async () => {
+  it("has no topic to choose, and keeps the team score", async () => {
+    await open(squad({ sections: { priorities: [] } } as Partial<LiveMeeting>));
+    expect(
+      screen.queryByRole("textbox", { name: /topic and presenter|rotating topic/i })
+    ).toBeNull();
+    expect(screen.queryByRole("group", { name: "Format" })).toBeNull();
+    expect(screen.queryByText(/planned topic/i)).toBeNull();
+    expect(screen.getByText(/how is the team feeling today/i)).toBeInTheDocument();
+  });
+
+  it("shows the planned topic on one line, and removing it clears it", async () => {
+    const base = squad();
+    const user = await open(
+      squad({ details: { ...base.details, topic_title: "Ana: Backups" } } as Partial<LiveMeeting>)
+    );
+    expect(screen.getByText("Ana: Backups")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove planned topic" }));
+    // The button goes with the line, so the keyboard stays in the section.
+    expect(screen.getByRole("region", { name: "Meeting details" })).toHaveFocus();
+    await waitFor(() => expect(row.details).toMatchObject({ topic_title: "" }));
+    expect(screen.queryByText("Ana: Backups")).toBeNull();
+  });
+
+  it("never hides topic text that an older meeting already has", async () => {
     const user = await open(squad());
     expect(box(/^rotating topic/i)).toHaveValue("Lesson");
-    await user.click(
-      within(
-        within(screen.getByRole("region", { name: "Topic of this meeting" })).getByRole("group", {
-          name: "Format",
-        })
-      ).getByRole("button", {
-        name: "Improvement",
-      })
+    // Cleared to be written again: the box stays, also once that is saved.
+    await act(
+      async () => void fireEvent.change(box(/^rotating topic/i), { target: { value: "" } })
     );
-    expect(box(/^rotating topic/i)).toHaveValue("Runbook");
-    await waitFor(() => expect(row.details).toMatchObject({ topic_type: "improvement" }));
-    expect(row.sections.topic_knowledge).toEqual(["Lesson"]);
+    await user.tab();
+    await waitFor(() => expect(row.sections.topic_knowledge).toEqual([]));
+    await act(async () => new Promise((done) => setTimeout(done, 50))); // the answer is drawn
+    expect(box(/^rotating topic/i)).toHaveValue("");
   });
 
   it("names a squad without a team, and offers a new report as a member", async () => {
@@ -1186,16 +1205,6 @@ describe("next squad meeting", () => {
     expect(screen.queryByRole("button", { name: "Add presenter" })).toBeNull();
   });
 
-  it("has two clear formats that can be emptied", async () => {
-    const user = await open(squad());
-    const format = within(region()).getByRole("group", { name: "Format" });
-    const button = () => within(format).getByRole("button", { name: "Knowledge sharing" });
-    await user.click(button());
-    await waitFor(() => expect(row.details).toMatchObject({ next_topic_type: "knowledge" }));
-    await user.click(button());
-    await waitFor(() => expect(row.details).toMatchObject({ next_topic_type: "" }));
-  });
-
   it("warns only when the two together do not fit the next meeting", async () => {
     await open(withNext({ next_topic: "x".repeat(250), next_presenter: "Ana" }));
     expect(screen.queryByText(/first 255 characters/i)).toBeNull();
@@ -1364,5 +1373,73 @@ describe("one Share for the squad minutes", () => {
     await open(oneOnOne({ shared_at: SHARED_AT }));
     expect(await screen.findByRole("button", { name: "Share with Project Manager" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Shared" })).toBeDisabled();
+  });
+});
+
+describe("a carried task that is not checked", () => {
+  const carried = (extra: Partial<ActionItem> = {}) =>
+    actionItem({
+      id: 3,
+      opened_in: 3,
+      opened_on: "2026-12-01",
+      review: { outcome: "pending", reason: "" },
+      history: [],
+      ...extra,
+    });
+  const status = () => screen.queryByRole("group", { name: /status of task 1/i });
+  const check = (name: string) => screen.getByRole("button", { name });
+
+  it("says so before Share is pressed, and Share goes to the check instead of failing", async () => {
+    const user = await open(oneOnOne({ action_items: [carried()] }));
+    expect(screen.getByText(/1 carried task to check before sharing/i)).toBeInTheDocument();
+    await user.click(shareButton());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(check("Done")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Go to task" }));
+    expect(check("Done")).toHaveFocus();
+    expect(spies().share).not.toHaveBeenCalled();
+  });
+
+  it("offers one way to say how the task went", async () => {
+    await open(oneOnOne({ action_items: [carried()] }));
+    expect(status()).toBeNull();
+  });
+
+  it("warns a squad leader that the report is not released until then", async () => {
+    await open(
+      squad({
+        action_items: [carried({ employee: null })],
+        release_due_at: "2099-12-09T09:00:00Z",
+        guests: [{ user: 9, name: "Piro", role: "project_manager" }],
+      } as Partial<LiveMeeting>)
+    );
+    expect(await screen.findByText(/will not go to the Project Manager and HBPR/i)).toBeTruthy();
+  });
+
+  it("shares once the reason is typed, saving it first", async () => {
+    const user = await open(oneOnOne({ action_items: [carried()] }));
+    await user.click(check("Still open"));
+    await user.type(box(/why is task 1/i), "Supplier");
+    const reviewItem = vi.spyOn(meetingsService, "reviewItem").mockImplementation(async () => {
+      row = {
+        ...row,
+        action_items: [carried({ review: { outcome: "still_open", reason: "Supplier" } })],
+      };
+      return row;
+    });
+    await user.click(shareButton());
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: /^share with/i })
+    );
+    await waitFor(() => expect(spies().share).toHaveBeenCalled());
+    expect(reviewItem).toHaveBeenCalled();
+  });
+
+  it("is silent once every task is checked", async () => {
+    await open(
+      oneOnOne({ action_items: [carried({ review: { outcome: "still_open", reason: "x" } })] })
+    );
+    expect(screen.queryByText(/to check before sharing/i)).toBeNull();
+    expect(status()).not.toBeNull();
   });
 });

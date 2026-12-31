@@ -1,10 +1,18 @@
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import type { SharedMinutes } from "@/types/meetingMinutes";
 
+const MAX_CLIENTS = 3;
+
+/** A squad serves many clients, so the header names a few and counts the rest. */
+const shortList = (names: string[]) =>
+  names.length > MAX_CLIENTS
+    ? `${names.slice(0, MAX_CLIENTS).join(", ")} +${names.length - MAX_CLIENTS} more`
+    : names.join(", ");
+
 /** The people and clients of a meeting, labelled; what is missing is left out. */
 export const headerRows = (header: SharedMinutes["header"]) =>
   [
-    { label: "Client", value: header.clients?.join(", ") },
+    { label: "Client", value: header.clients && shortList(header.clients) },
     { label: "Manager", value: header.manager },
     { label: "Line Manager", value: header.line_manager },
     { label: "HBPR", value: header.hbpr },

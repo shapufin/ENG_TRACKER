@@ -6,7 +6,6 @@ import type {
   LiveMeeting,
   MeetingFrequency,
   OneOnOneDetails,
-  TopicType,
 } from "../../types/meetings";
 import type { MeetingKind } from "../../types/tlScorecard";
 import { errorMessage } from "../records/errorMessage";
@@ -52,10 +51,6 @@ const FREQUENCIES: Options<MeetingFrequency> = [
   { value: "biweekly", label: "Biweekly" },
   { value: "monthly", label: "Monthly" },
 ];
-export const TOPICS: Options<TopicType> = [
-  { value: "knowledge", label: "Knowledge sharing" },
-  { value: "improvement", label: "Improvement" },
-];
 /** General on purpose: the squad reads them, so never which kind of leave. */
 export const ABSENCE_REASONS: Options<AbsenceReason> = [
   { value: "leave", label: "Leave" },
@@ -71,7 +66,7 @@ export const ROLE_LABELS: Record<AttendeeRole, string | null> = {
 };
 
 const WORDS: Record<string, string> = Object.fromEntries(
-  [ALLOCATIONS, LOADS, RISKS, FREQUENCIES, TOPICS, ABSENCE_REASONS]
+  [ALLOCATIONS, LOADS, RISKS, FREQUENCIES, ABSENCE_REASONS]
     .flat()
     .map(({ value, label }) => [value, label])
 );
@@ -99,10 +94,8 @@ const DETAIL_LABELS: Record<string, string> = {
   pulse_autonomy: "Autonomy",
   pulse_motivation: "Motivation",
   standby_load: "Standby and overtime load",
-  topic_type: "Format",
-  topic_title: "Topic and presenter",
+  topic_title: "Planned topic",
   team_pulse: "How is the team feeling today?",
-  next_topic_type: "Next squad meeting: format",
   next_presenter: "Next squad meeting: presenter",
   next_topic: "Next squad meeting: topic",
 };

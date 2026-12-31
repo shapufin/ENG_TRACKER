@@ -350,7 +350,7 @@ describe("PmScorecardPage", () => {
     );
     renderPage("/pm/scorecard?tab=records");
     const [view] = await screen.findAllByRole("button", { name: /^View /i });
-    fireEvent.change(screen.getByLabelText("Search governance records"), {
+    fireEvent.change(screen.getByLabelText("Search records"), {
       target: { value: "different records" },
     });
     await waitFor(() => expect(view).not.toBeInTheDocument());
@@ -361,7 +361,7 @@ describe("PmScorecardPage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /PIPs awaiting decision/i }));
     const exportButton = await screen.findByRole("button", { name: /Export records \(/i });
-    fireEvent.change(screen.getByLabelText("Search governance records"), {
+    fireEvent.change(screen.getByLabelText("Search records"), {
       target: { value: "narrow search" },
     });
     expect(exportButton).toBeDisabled();
@@ -582,7 +582,7 @@ describe("PmScorecardPage", () => {
     expect((await screen.findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /records for / }));
 
-    const recordsSection = await screen.findByRole("region", { name: "Governance records" });
+    const recordsSection = await screen.findByRole("region", { name: "Records" });
     const table = await within(recordsSection).findByRole("table");
     // Scoped to single LM simplifies column header to "Person".
     expect(within(table).getByRole("columnheader", { name: "Person" })).toBeInTheDocument();
@@ -595,6 +595,18 @@ describe("PmScorecardPage", () => {
     );
 
     fireEvent.keyDown(dialog, { key: "Escape" });
+  });
+
+  it("calls the tab Records and sends meetings and their notes to Meetings", async () => {
+    renderPage();
+    expect((await screen.findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /records for / }));
+
+    const records = await screen.findByRole("region", { name: "Records" });
+    expect(screen.queryByText(/shared notes/i)).not.toBeInTheDocument();
+    expect(within(records).getByRole("link", { name: "Meetings" }).getAttribute("href")).toMatch(
+      /^\/pm\/meetings\?manager=\d+$/
+    );
   });
 
   it("shows explicit error state when overview fails", async () => {
@@ -709,7 +721,7 @@ describe("PmScorecardPage", () => {
     await screen.findByText(/Scoped to/i);
 
     // Type a search filter while scoped to Bledi Kola, then clear filters.
-    fireEvent.change(screen.getByLabelText("Search governance records"), {
+    fireEvent.change(screen.getByLabelText("Search records"), {
       target: { value: "goals" },
     });
     expect(await screen.findByText(/Active filters: Search: "goals"/i)).toBeInTheDocument();
@@ -729,7 +741,7 @@ describe("PmScorecardPage", () => {
 
     expect((await screen.findAllByText("Bledi Kola")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /records for / }));
-    const recordsSection = await screen.findByRole("region", { name: "Governance records" });
+    const recordsSection = await screen.findByRole("region", { name: "Records" });
     const table = await within(recordsSection).findByRole("table");
     fireEvent.click(within(table).getByRole("button", { name: "View 1-on-1" }));
 
@@ -1111,7 +1123,7 @@ describe("PmScorecardPage", () => {
       .closest("select") as HTMLSelectElement;
     fireEvent.change(periodSelect, { target: { value: "last_30d" } });
 
-    fireEvent.change(screen.getByLabelText("Search governance records"), {
+    fireEvent.change(screen.getByLabelText("Search records"), {
       target: { value: "goals" },
     });
     await screen.findByText(/Active filters:.*Search: "goals"/i);
@@ -1224,6 +1236,6 @@ describe("PmScorecardPage", () => {
       to: "2026-03-31",
       search: "goals",
     });
-    expect(screen.getByLabelText("Search governance records")).toHaveValue("goals");
+    expect(screen.getByLabelText("Search records")).toHaveValue("goals");
   });
 });

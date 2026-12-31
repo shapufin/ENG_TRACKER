@@ -1,5 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import {
   CalendarX2,
   ChevronLeft,
@@ -174,7 +175,7 @@ export function PmScorecardRecords({
       <Card role="region" aria-label="Records filters" className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <SearchField
-            aria-label="Search governance records"
+            aria-label="Search records"
             placeholder="Search title, person, team, summary..."
             value={search}
             onChange={onSearchChange}
@@ -300,10 +301,24 @@ export function PmScorecardRecords({
         )}
       </Card>
 
-      <Card role="region" aria-label="Governance records" className="overflow-hidden">
+      <Card role="region" aria-label="Records" className="overflow-hidden">
         <CardHeaderBand
-          title="Governance records & shared notes"
-          description="Read-only records from your paired Line Managers, and their notes for you."
+          title="Records"
+          description={
+            <>
+              Idle flags, absences, management reviews, PIPs and promotions. Meetings and their
+              notes are on{" "}
+              <Link
+                to={
+                  managerFilter === "all" ? "/pm/meetings" : `/pm/meetings?manager=${managerFilter}`
+                }
+                className="text-primary underline underline-offset-2"
+              >
+                Meetings
+              </Link>
+              .
+            </>
+          }
           actions={
             <Button
               type="button"
@@ -326,15 +341,15 @@ export function PmScorecardRecords({
         ) : isError ? (
           <div className="p-4">
             <ErrorCard
-              title="Could not load governance records"
-              message="Please retry to fetch shared governance records."
+              title="Could not load records"
+              message="Please retry to fetch the records."
               onRetry={onRetry}
             />
           </div>
         ) : records.length === 0 ? (
           <div className="space-y-2 px-5 py-10 text-center">
             <p className="text-foreground text-sm font-medium">
-              No governance records match the active filters.
+              No records match the active filters.
             </p>
             {activeFilterParts.length > 0 && (
               <Button type="button" size="sm" variant="outline" onClick={onClearFilters}>

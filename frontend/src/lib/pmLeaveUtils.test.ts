@@ -385,7 +385,10 @@ describe("pmLeaveUtils", () => {
         to: "2026-12-28",
       }
     );
-    expect(csv.split("\r\n")[0]).toContain("Line Manager,Date range");
+    expect(csv.split("\r\n")[0]).toBe(
+      "Group,Person,Role,Team,Leave Type,Start Date,End Date,Working days in range,Status,Line Manager,Date range"
+    );
+    expect(csv.split("\r\n")[1]).toContain(",Alpha,Annual leave,");
     expect(csv).toContain("Bledi Kola; Arta Lekaj");
     expect(csv).toContain("2026-12-15 to 2026-12-28");
   });

@@ -400,7 +400,7 @@ export function PmScorecardPage() {
         );
       }
     } catch {
-      toast.error("Could not export governance records. Please retry.");
+      toast.error("Could not export records. Please retry.");
     } finally {
       setIsExporting(false);
     }
@@ -412,7 +412,7 @@ export function PmScorecardPage() {
       const { blob, filename } = await pmScorecardService.exportRecords(recordFilterParams);
       triggerBlobDownload(filename, blob);
     } catch (error) {
-      toast.error(exportErrorMessage(error, "Could not export governance records. Please retry."));
+      toast.error(exportErrorMessage(error, "Could not export records. Please retry."));
     } finally {
       setIsExporting(false);
     }
@@ -450,7 +450,7 @@ export function PmScorecardPage() {
               </Badge>
             </div>
             <p className="text-muted-foreground mt-0.5 text-xs">
-              Governance signals and shared records for your paired Line Managers.
+              Signals and records for your paired Line Managers.
             </p>
           </div>
           {activeTab === "overview" ? (
@@ -481,7 +481,7 @@ export function PmScorecardPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
-                  Records &amp; shared notes
+                  Records
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void handleRecordsWorkbookExport()}>
@@ -516,7 +516,7 @@ export function PmScorecardPage() {
           </TabsTrigger>
           <TabsTrigger value="records" className="gap-1.5">
             <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Records &amp; shared notes</span>
+            <span>Records</span>
             {totalCount > 0 && (
               <Badge variant="secondary" className="font-mono text-xs tabular-nums">
                 {totalCount}

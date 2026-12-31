@@ -69,7 +69,7 @@ describe("ScorecardGuideDialog", () => {
     ).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { name: "Management reviews" })).toBeInTheDocument();
-    expect(screen.getByText("12 a year, one a month.")).toBeInTheDocument();
+    expect(screen.getByText(/It is not a meeting.*the target is 12 a year/)).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { name: "Promotion rate" })).toBeInTheDocument();
     expect(screen.getByText("target 3%.")).toBeInTheDocument();
@@ -143,4 +143,10 @@ describe("ScorecardGuideDialog", () => {
     expect(screen.getByText("target 3%.")).toBeInTheDocument();
     expect(screen.queryByText("target 3.0%.")).toBeNull();
   });
+});
+
+it("leaves out management reviews once there is no target", () => {
+  const targets = { ...TARGETS, reviews_per_year: 0 };
+  render(<ScorecardGuideDialog open={true} onOpenChange={vi.fn()} targets={targets} />);
+  expect(screen.queryByRole("heading", { name: "Management reviews" })).not.toBeInTheDocument();
 });

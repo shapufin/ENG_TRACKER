@@ -147,6 +147,7 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
   }
 
   const latest: Scorecard = trend[trend.length - 1];
+  const reviewsShown = latest.targets?.reviews_per_year !== 0;
   const cadenceData = trend.map((p) => ({
     month: p.month,
     team_meetings_held: p.meetings.team_meetings_held,
@@ -256,23 +257,25 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
               icon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
               subtext={`${latest.meetings.team_meetings_with_hrbp} with HBPR`}
             />
-            <MetricTile
-              label="Reviews delivered YTD"
-              value={`${latest.review_deliveries_ytd} / ${REVIEW_TARGET_YEAR}`}
-              tone="success"
-              icon={<ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />}
-              trailing={
-                <ProgressRing
-                  percent={Math.min(
-                    100,
-                    Math.round((latest.review_deliveries_ytd / REVIEW_TARGET_YEAR) * 100)
-                  )}
-                  tone="success"
-                  label={`${latest.review_deliveries_ytd}`}
-                  ariaLabel="Reviews delivered YTD"
-                />
-              }
-            />
+            {reviewsShown && (
+              <MetricTile
+                label="Reviews delivered YTD"
+                value={`${latest.review_deliveries_ytd} / ${REVIEW_TARGET_YEAR}`}
+                tone="success"
+                icon={<ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                trailing={
+                  <ProgressRing
+                    percent={Math.min(
+                      100,
+                      Math.round((latest.review_deliveries_ytd / REVIEW_TARGET_YEAR) * 100)
+                    )}
+                    tone="success"
+                    label={`${latest.review_deliveries_ytd}`}
+                    ariaLabel="Reviews delivered YTD"
+                  />
+                }
+              />
+            )}
             <MetricTile
               label="Promotion rate"
               value={percentOrDash(latest.promotion.promoted_pct)}
@@ -399,42 +402,44 @@ export const VisualizationReport: React.FC<{ exportError?: string | null }> = ({
         </ChartContainer>
       </ChartSection>
 
-      <ChartSection
-        id="viz-reviews"
-        title="Review deliveries vs target"
-        description="Cumulative reviews delivered this year against the pro-rata target"
-        pdfSpan={eprStages || eprQuery.isError ? "half" : "full"}
-      >
-        <ChartContainer config={reviewsConfig} className={CHART_CLASS}>
-          <LineChart data={reviewsData} margin={CHART_MARGIN}>
-            <CartesianGrid vertical={false} strokeDasharray="3 6" opacity={0.4} />
-            <XAxis
-              dataKey="month"
-              tickFormatter={formatMonthTick}
-              tickLine={false}
-              axisLine={false}
-            />
-            <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-            {monthTooltip}
-            <ChartLegend content={<ChartLegendContent />} />
-            <Line
-              type="linear"
-              dataKey="review_deliveries_ytd"
-              stroke="var(--color-review_deliveries_ytd)"
-              strokeWidth={3}
-              dot={{ r: 3 }}
-            />
-            <Line
-              type="linear"
-              dataKey="review_target"
-              stroke="var(--color-review_target)"
-              strokeDasharray="4 4"
-              strokeWidth={2}
-              dot={false}
-            />
-          </LineChart>
-        </ChartContainer>
-      </ChartSection>
+      {reviewsShown && (
+        <ChartSection
+          id="viz-reviews"
+          title="Review deliveries vs target"
+          description="Cumulative reviews delivered this year against the pro-rata target"
+          pdfSpan={eprStages || eprQuery.isError ? "half" : "full"}
+        >
+          <ChartContainer config={reviewsConfig} className={CHART_CLASS}>
+            <LineChart data={reviewsData} margin={CHART_MARGIN}>
+              <CartesianGrid vertical={false} strokeDasharray="3 6" opacity={0.4} />
+              <XAxis
+                dataKey="month"
+                tickFormatter={formatMonthTick}
+                tickLine={false}
+                axisLine={false}
+              />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+              {monthTooltip}
+              <ChartLegend content={<ChartLegendContent />} />
+              <Line
+                type="linear"
+                dataKey="review_deliveries_ytd"
+                stroke="var(--color-review_deliveries_ytd)"
+                strokeWidth={3}
+                dot={{ r: 3 }}
+              />
+              <Line
+                type="linear"
+                dataKey="review_target"
+                stroke="var(--color-review_target)"
+                strokeDasharray="4 4"
+                strokeWidth={2}
+                dot={false}
+              />
+            </LineChart>
+          </ChartContainer>
+        </ChartSection>
+      )}
 
       {eprQuery.isError && (
         <ChartSection

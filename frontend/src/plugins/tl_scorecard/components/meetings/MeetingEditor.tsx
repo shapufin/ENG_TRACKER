@@ -24,7 +24,7 @@ import { useMinutesWord } from "@/components/meetings/useMinutesWord";
 import { UserAvatar } from "@/components/calendar/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { touchTargetIcon } from "@/components/ui/controlSurface";
+import { touchTargetIcon, touchTarget } from "@/components/ui/controlSurface";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -58,6 +58,7 @@ import { errorMessage } from "../records/errorMessage";
 import { MeetingSharing } from "../records/MeetingSharing";
 import { SCORECARD_CARD_CLASS } from "../scorecard/primitives";
 import { ActionItems } from "./ActionItems";
+import { goToCheck, unchecked } from "./taskCheck";
 import { ConfidentialPanel, type ConfidentialHandle } from "./ConfidentialPanel";
 import { ConflictNotice } from "./ConflictNotice";
 import { copyMinutes } from "./copyMinutes";
@@ -268,6 +269,8 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
   const waiting =
     type.heldWith === "squad" && !byDeadline && projectManager && !projectManager.shared_at;
   const upToDate = meeting.shared_at !== null && !meeting.edited_since_share && !waiting;
+  // The server refuses a share until every carried task is checked; say so before it is pressed.
+  const pending = readOnly || upToDate ? [] : meeting.action_items.filter(unchecked);
   const primary = (
     <Button
       type="button"
@@ -276,6 +279,9 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
       variant={upToDate ? "outline" : "default"}
       disabled={!meeting.can_share || upToDate || share.isPending}
       onClick={(event) => {
+        // A reason typed and not yet saved is saved by the share itself.
+        const open = pending.find(({ id }) => !items.reviews[id]?.reason.trim());
+        if (open) return goToCheck(open.id);
         focusAfterRef.current = event.currentTarget;
         share.reset();
         setDialog("share");
@@ -308,6 +314,22 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
   }, [user, type, attendees, counterparty, name]);
   // The guests are the HBPR and Project Manager of today, whoever sat in the meeting.
   const hasHbpr = meeting.guests.some((person) => person.role === "hrbp");
+  const notReleased = byDeadline && !meeting.shared_at && (projectManager || hasHbpr);
+  const checkFirst = pending.length > 0 && (
+    <p className="text-tone-warning-text basis-full text-xs text-pretty">
+      {pending.length} carried {pending.length === 1 ? "task" : "tasks"} to check before sharing.
+      {notReleased && " Until then the report will not go to the Project Manager and HBPR."}{" "}
+      <Button
+        type="button"
+        variant="link"
+        size="xs"
+        className={cn("h-auto px-0", touchTarget)}
+        onClick={() => goToCheck(pending[0].id)}
+      >
+        Go to task
+      </Button>
+    </p>
+  );
 
   return (
     <div className="min-h-full">
@@ -431,6 +453,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {!isMobile && checkFirst}
         </div>
       </header>
 
@@ -535,6 +558,7 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
 
       {isMobile && !readOnly && !upToDate && (
         <div className="border-border bg-card sticky bottom-0 z-20 border-t px-4 py-2.5">
+          {checkFirst}
           {primary}
         </div>
       )}

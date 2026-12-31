@@ -12,7 +12,7 @@ import { SegmentedSwitch } from "@/components/ui/SegmentedSwitch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import { cn } from "@/lib/utils";
-import { MEETING_NOUN, TOPICS } from "../components/meetings/meetingMeta";
+import { MEETING_NOUN } from "../components/meetings/meetingMeta";
 import { LIVE_MEETING_TYPES, meetingType } from "../components/meetings/meetingTypes";
 import { useLeaveGuard } from "../components/meetings/useLeaveGuard";
 import { errorMessage } from "../components/records/errorMessage";
@@ -81,11 +81,8 @@ const hasError = ({ sections, guide }: Draft) =>
   sections.some(({ heading, hint }) => headingError(heading) || hintError(hint)) ||
   Object.values(guide ?? {}).some(questionsError);
 
-/** What the section is for. The heading below it can change; this cannot. */
-const sectionName = (key: string, index: number) => {
-  const topic = TOPICS.find(({ value }) => key === `topic_${value}`);
-  return topic ? `Topic ${topic.label}` : `Section ${index + 1}`;
-};
+/** The rotating topic left the squad form; its wording stays stored for the meetings that have one. */
+const retired = (key: string) => key.startsWith("topic_");
 
 const TextField: React.FC<{
   label: string;
@@ -138,21 +135,20 @@ const Preview: React.FC<{ draft: Draft }> = ({ draft }) => {
       <h2 id={titleId} className="bg-muted/40 px-4 py-2.5 text-sm font-semibold">
         Preview
       </h2>
-      {sections.map(({ key, heading, hint }, index) => (
-        <div key={key} className="space-y-1 px-4 py-4">
-          {key.startsWith("topic_") && (
-            <p className="text-muted-foreground text-xs">{sectionName(key, index)}</p>
-          )}
-          <h3 className="text-base font-semibold break-words">{heading || "…"}</h3>
-          <p className="text-muted-foreground text-xs break-words">{hint}</p>
-          <p
-            aria-hidden="true"
-            className="border-line-subtle text-muted-foreground mt-2 rounded-lg border border-dashed px-3 py-3 text-sm"
-          >
-            One point per line
-          </p>
-        </div>
-      ))}
+      {sections.map(({ key, heading, hint }) =>
+        retired(key) ? null : (
+          <div key={key} className="space-y-1 px-4 py-4">
+            <h3 className="text-base font-semibold break-words">{heading || "…"}</h3>
+            <p className="text-muted-foreground text-xs break-words">{hint}</p>
+            <p
+              aria-hidden="true"
+              className="border-line-subtle text-muted-foreground mt-2 rounded-lg border border-dashed px-3 py-3 text-sm"
+            >
+              One point per line
+            </p>
+          </div>
+        )
+      )}
       {guide && (
         <div className="space-y-4 px-4 py-4">
           <h3 className="text-sm font-semibold">Question guide</h3>
@@ -250,26 +246,28 @@ const TemplatesEditor: React.FC<{ rows: MeetingTemplateVersion[] }> = ({ rows })
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className={cn(SCORECARD_CARD_CLASS, "divide-line-subtle min-w-0 divide-y p-0")}>
-          {draft.sections.map(({ key, heading, hint }, index) => (
-            <fieldset key={key} className="min-w-0 space-y-3 px-4 py-4 sm:px-6">
-              <legend className="text-muted-foreground float-left mb-3 w-full text-xs font-medium">
-                {sectionName(key, index)}
-              </legend>
-              <TextField
-                label="Heading"
-                value={heading}
-                error={headingError(heading)}
-                onChange={(value) => setSection(index, { heading: value })}
-              />
-              <TextField
-                label="Hint"
-                value={hint}
-                error={hintError(hint)}
-                onChange={(value) => setSection(index, { hint: value })}
-                multiline
-              />
-            </fieldset>
-          ))}
+          {draft.sections.map(({ key, heading, hint }, index) =>
+            retired(key) ? null : (
+              <fieldset key={key} className="min-w-0 space-y-3 px-4 py-4 sm:px-6">
+                <legend className="text-muted-foreground float-left mb-3 w-full text-xs font-medium">
+                  Section {index + 1}
+                </legend>
+                <TextField
+                  label="Heading"
+                  value={heading}
+                  error={headingError(heading)}
+                  onChange={(value) => setSection(index, { heading: value })}
+                />
+                <TextField
+                  label="Hint"
+                  value={hint}
+                  error={hintError(hint)}
+                  onChange={(value) => setSection(index, { hint: value })}
+                  multiline
+                />
+              </fieldset>
+            )
+          )}
           {draft.guide && (
             <fieldset className="min-w-0 space-y-3 px-4 py-4 sm:px-6">
               <legend className="text-muted-foreground float-left mb-3 w-full text-xs font-medium">

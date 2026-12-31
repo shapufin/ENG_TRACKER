@@ -156,19 +156,15 @@ def _squad(meeting, minutes, texts) -> list:
     facts = {row['label']: row['value'] for row in minutes['summary']}
     bullets = {section['key']: section['bullets'] for section in minutes['sections']}
     topic_type = next((key for key, label in TeamMeetingDetail.TOPIC_CHOICES if label == facts.get('Topic type')), None)
-    topics = [section for section in texts if section['key'].startswith('topic_')]
-    chosen = [section for section in topics if section['key'] == f'topic_{topic_type}']
-    agenda = [section for section in texts if section not in topics] + (chosen or topics[:1])
+    # Meetings started before 2026-12-31 have a rotating topic; its row prints for the type that was chosen.
+    agenda = [section for section in texts
+              if not section['key'].startswith('topic_') or section['key'] == f'topic_{topic_type}']
     rows = []
     for number, section in enumerate(agenda, 1):
         hint, time = _split_minutes(section['hint'])
         words = []
-        if section in topics:
-            if not chosen:
-                hint = ' / '.join(_split_minutes(topic['hint'])[0] for topic in topics)
-            if topic_type:
-                words.append(_paragraph(f'Selected: {dict(TeamMeetingDetail.TOPIC_CHOICES).get(topic_type)}'))
-            words += [_paragraph(f'{label}: {facts[label]}') for label in ('Topic', 'Team pulse') if label in facts]
+        if section['key'].startswith('topic_'):
+            words.append(_paragraph(f'Selected: {dict(TeamMeetingDetail.TOPIC_CHOICES).get(topic_type)}'))
         rows.append([
             [_paragraph(f"{number}. {section['heading']}{time}", bold=True)], hint,
             words + _bullets(bullets.get(section['key'], []))])
@@ -183,11 +179,12 @@ def _squad(meeting, minutes, texts) -> list:
             [[_paragraph(label, bold=True)], value] for label, value in (
                 ('Date & Frequency', f"{_day(minutes['date'])} | {frequency}"),
                 ('Attendees / Absences', _attendees(minutes['attendance'])),
-                ('24-Hour Action Points Deadline', due or '—'))
+                ('24-Hour Action Points Deadline', due or '—'),
+                *((label, facts[label]) for label in ('Topic', 'Team pulse') if label in facts))
         ]),
         _paragraph(
             '2. Operational Agenda (30 min — No individual "what I did yesterday" round-robins)', 'Heading1'),
-        _paragraph('Note: Cover only changes, blockers, standby backup needs, and 1 rotating topic.', small=True),
+        _paragraph('Note: Cover only changes, blockers, and standby backup needs.', small=True),
         _table((2400, 3000, 3960), ['Block & Time', 'Focus (Key Question)', 'Summary & Decisions'], rows),
         _paragraph('3. Action Points & Follow-up (5 min)', 'Heading1'),
         _table(
@@ -195,9 +192,7 @@ def _squad(meeting, minutes, texts) -> list:
             ['Action Item (include open items from last meeting)', 'Owner', 'Due Date', 'Status',
              'Escalate to PM/HR?'],
             _action_rows(minutes['action_items'], escalation=True)),
-        _paragraph('Next Rotation Note (optional, 1 line)', 'Heading1'),
-        '<w:p>' + _run('Next meeting: ', '<w:b/>') + _run(f"{facts.get('Next topic type', '—')} | ")
-        + _run('Presenter / Topic (if Type A): ', '<w:b/>') + _run(presenter or '—') + '</w:p>',
+        *(['<w:p>' + _run('Next squad meeting: ', '<w:b/>') + _run(presenter) + '</w:p>'] if presenter else []),
     ]
 
 

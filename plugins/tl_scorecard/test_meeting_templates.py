@@ -187,7 +187,10 @@ class MeetingTemplateTextTests(LiveBase):
 
     def test_a_squad_meeting_uses_the_wording_of_its_own_type(self):
         self._publish()
-        self.assertEqual(self._start_squad().data['template'], template_texts('team_meeting'))
+        built_in = template_texts('team_meeting')
+        # A new squad meeting has no rotating topic (owner ruling 2026-12-31).
+        built_in['sections'] = [row for row in built_in['sections'] if not row['key'].startswith('topic_')]
+        self.assertEqual(self._start_squad().data['template'], built_in)
         self._publish(meeting_type='team_meeting')
         started = self._start_squad(started_at='2026-12-10T09:00:00Z').data
         self.assertEqual(self._headings(started)[0], 'New heading')

@@ -8,11 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useMeetingPlans } from "../../hooks/useMeetingPlans";
-import type { TopicType } from "../../types/meetings";
 import { AttendanceField } from "./AttendanceField";
 import type { FieldsProps } from "./MeetingEditor";
-import { Choices, ChoiceField, ErrorText, ScoreField, TemplateSectionField } from "./fields";
-import { refusedText, TOPICS } from "./meetingMeta";
+import { Choices, ErrorText, ScoreField, TemplateSectionField } from "./fields";
+import { refusedText } from "./meetingMeta";
 import { meetingType } from "./meetingTypes";
 
 const TextField: React.FC<{
@@ -50,9 +49,6 @@ const TextField: React.FC<{
   );
 };
 
-/** The two labels need more than a phone at 400% zoom has in one line. */
-const WRAP = "[&_button]:whitespace-normal";
-
 /** How often the squad meets, from its schedule. Changing it here would move no due date. */
 const Frequency: React.FC<{ readOnly: boolean }> = ({ readOnly }) => {
   const plans = useMeetingPlans();
@@ -87,7 +83,7 @@ const tooLongTogether = (presenter: string, topic: string) =>
 
 /** A plan for the next squad meeting. Most have no presenter yet, so that box waits for a click. */
 const NextMeeting: React.FC<{ props: FieldsProps }> = ({ props }) => {
-  const { meeting, value, set, refused, readOnly } = props;
+  const { meeting, value, refused, readOnly } = props;
   const id = useId();
   const presenter = (value("details.next_presenter") as string | null) ?? "";
   const topic = (value("details.next_topic") as string | null) ?? "";
@@ -142,59 +138,66 @@ const NextMeeting: React.FC<{ props: FieldsProps }> = ({ props }) => {
             </p>
           )}
         </div>
-        <Choices readOnly={readOnly}>
-          <ChoiceField
-            label="Format"
-            options={TOPICS}
-            value={value("details.next_topic_type") as TopicType | ""}
-            onChange={(next) => set("details.next_topic_type", next)}
-            className={WRAP}
-          />
-        </Choices>
       </div>
     </section>
   );
 };
 
-/** The minutes of a squad meeting. Both topics keep their own text when the type is switched. */
+/** What the last squad meeting planned for this one; nothing planned, no line. */
+const PlannedTopic: React.FC<{ props: FieldsProps }> = ({ props }) => {
+  const { value, set, readOnly } = props;
+  const topic = value("details.topic_title") as string | null;
+  if (!topic) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <p className="min-w-0 break-words">
+        <span className="font-medium">Planned topic:</span> <span>{topic}</span>
+      </p>
+      {!readOnly && (
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          className={cn("h-auto px-0", touchTarget)}
+          aria-label="Remove planned topic"
+          onClick={(event) => {
+            event.currentTarget.closest("section")?.focus(); // the button goes with the line
+            set("details.topic_title", "");
+          }}
+        >
+          Remove
+        </Button>
+      )}
+    </div>
+  );
+};
+
+/** The minutes of a squad meeting. */
 export const TeamFields: React.FC<FieldsProps> = (props) => {
   const { meeting, value, set, readOnly } = props;
-  const topic = value("details.topic_type") as TopicType | "";
   const shown = meeting.template.sections.filter(({ key }) => !key.startsWith("topic_"));
-  const topicSection = meeting.template.sections.find(({ key }) => key === `topic_${topic}`);
+  // Meetings started before 2026-12-31 had a rotating topic: written text is never hidden. Decided
+  // on opening, so the box stays while its text is cleared and written again.
+  const [oldKey] = useState(() => {
+    const key = `topic_${value("details.topic_type") as string}`;
+    return (meeting.sections[key]?.length ?? 0) > 0 ? key : null;
+  });
+  const oldTopic = meeting.template.sections.find(({ key }) => key === oldKey);
   const editor = (section: (typeof shown)[number]) => (
     <TemplateSectionField key={section.key} {...props} section={section} />
   );
   return (
     <>
-      <section aria-label="Meeting details" className="space-y-5 px-4 py-5 sm:px-6">
+      <section
+        aria-label="Meeting details"
+        tabIndex={-1}
+        className="space-y-5 px-4 py-5 outline-hidden sm:px-6"
+      >
         {/* Only a Line Manager has squad schedules; a Manager's meeting names no Line Manager. */}
         <Frequency readOnly={readOnly || !meeting.header.line_manager} />
         <Choices readOnly={readOnly}>
           <AttendanceField {...props} />
         </Choices>
-      </section>
-      <div className="grid gap-6 px-4 py-5 sm:px-6 lg:grid-cols-2">{shown.map(editor)}</div>
-      <section aria-label="Topic of this meeting" className="space-y-4 px-4 py-5 sm:px-6">
-        <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
-          <Choices readOnly={readOnly} className="contents">
-            <ChoiceField
-              label="Format"
-              options={TOPICS}
-              value={topic}
-              onChange={(next) => set("details.topic_type", next)}
-              className={WRAP}
-            />
-          </Choices>
-          <TextField label="Topic and presenter" field="details.topic_title" props={props} />
-        </div>
-        {topicSection ? (
-          editor(topicSection)
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            {readOnly ? "No format was chosen." : "Choose a format to write the summary."}
-          </p>
-        )}
         <Choices readOnly={readOnly}>
           <ScoreField
             label="How is the team feeling today? (optional)"
@@ -205,7 +208,10 @@ export const TeamFields: React.FC<FieldsProps> = (props) => {
             className="sm:max-w-md"
           />
         </Choices>
+        <PlannedTopic props={props} />
       </section>
+      <div className="grid gap-6 px-4 py-5 sm:px-6 lg:grid-cols-2">{shown.map(editor)}</div>
+      {oldTopic && <div className="px-4 py-5 sm:px-6">{editor(oldTopic)}</div>}
       <NextMeeting props={props} />
     </>
   );

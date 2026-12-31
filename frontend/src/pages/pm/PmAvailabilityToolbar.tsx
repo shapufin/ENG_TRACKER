@@ -58,7 +58,6 @@ export function PmAvailabilityToolbar({
   filters,
   onFilters,
   managers,
-  clients,
   onReset,
 }: {
   preset: AvailabilityPreset | null;
@@ -69,15 +68,13 @@ export function PmAvailabilityToolbar({
   filters: LeaveFilters;
   onFilters: (change: Partial<LeaveFilters>) => void;
   managers: ReadonlyMap<number, string>;
-  clients: string[];
   /** Absent while everything is at its default. */
   onReset?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { managerId, client, status, search } = filters;
+  const { managerId, status, search } = filters;
   const active = [
     managerId !== null && managers.get(managerId),
-    client,
     status !== "all" && STATUS_LABELS[status],
   ].filter(Boolean);
 
@@ -106,7 +103,7 @@ export function PmAvailabilityToolbar({
         <SearchField
           value={search}
           onChange={(next) => onFilters({ search: next })}
-          placeholder="Search person, team, client…"
+          placeholder="Search person, team, Line Manager…"
           aria-label="Search team availability"
           className="w-auto min-w-0 flex-1 sm:max-w-72"
         />
@@ -139,15 +136,6 @@ export function PmAvailabilityToolbar({
                 ...[...managers].map(([id, name]) => ({ value: String(id), label: name })),
               ]}
               onChange={(value) => onFilters({ managerId: value === ALL ? null : Number(value) })}
-            />
-            <FilterSelect
-              label="Client"
-              value={client ?? ALL}
-              options={[
-                { value: ALL, label: "All clients" },
-                ...clients.map((name) => ({ value: name, label: name })),
-              ]}
-              onChange={(value) => onFilters({ client: value === ALL ? null : value })}
             />
             <FilterSelect
               label="Status"

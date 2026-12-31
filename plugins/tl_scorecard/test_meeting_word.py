@@ -8,8 +8,10 @@ from django.test import SimpleTestCase
 
 from apps.plugins.models import Plugin
 from apps.reports.models import AuditLog
+from django.utils import timezone
 from plugins.tl_scorecard import meeting_docx
-from plugins.tl_scorecard.models import Meeting, MeetingConfidential
+from plugins.tl_scorecard.meeting_minutes import build_minutes
+from plugins.tl_scorecard.models import Meeting, MeetingConfidential, TeamMeetingDetail
 from plugins.tl_scorecard.test_meeting_minutes_doors import MinutesDoorsBase
 from plugins.tl_scorecard.test_meeting_visibility import API, User
 
@@ -99,9 +101,9 @@ class LayoutTests(WordBase):
         headings = [
             'Team Meeting (30 min)', '1. Meeting Details',
             '2. Operational Agenda (30 min — No individual "what I did yesterday" round-robins)',
-            '3. Action Points & Follow-up (5 min)', 'Next Rotation Note (optional, 1 line)']
+            '3. Action Points & Follow-up (5 min)']
         self.assertEqual([p for p in paragraphs if p in headings], headings)
-        self.assertTrue(paragraphs[-1].startswith('Next meeting:'), paragraphs[-1])
+        self.assertNotIn('Next squad meeting:', text)  # nothing was planned
         details, agenda, actions = tables
         self.assertEqual([row[0] for row in details], [
             'Field', 'Date & Frequency', 'Attendees / Absences', '24-Hour Action Points Deadline'])
@@ -109,8 +111,8 @@ class LayoutTests(WordBase):
         self.assertIn(' | Absent: mv_employee – Shift or standby', details[2][1])
         self.assertEqual(agenda[0], ['Block & Time', 'Focus (Key Question)', 'Summary & Decisions'])
         self.assertEqual([row[0] for row in agenda[1:]], [
-            '1. Priorities & Allocations (5 min)', '2. Standby, Blockers & Backup (10 min)',
-            '3. Rotating Topic (10 min)'])
+            '1. Priorities & Allocations (5 min)', '2. Standby, Blockers & Backup (10 min)'])
+        self.assertNotIn('rotating', text.lower())
         self.assertIn('Company/PM updates', agenda[1][1])
         self.assertEqual(agenda[1][2], '• Migration')
         self.assertEqual(actions[0], [
@@ -121,14 +123,41 @@ class LayoutTests(WordBase):
         for absent in ('PMNOTE-MARK', 'send to Team'):
             self.assertNotIn(absent, text)
 
+    def test_a_squad_meeting_prints_the_topic_the_pulse_and_the_plan(self):
+        meeting = self._held('team_meeting', release=False)
+        TeamMeetingDetail.objects.filter(meeting=meeting).update(
+            topic_title='Ana: Restore drill', team_pulse=4, next_presenter='Guest', next_topic='Backups')
+        Meeting.objects.filter(pk=meeting.pk).update(published_minutes=build_minutes(Meeting.objects.get(pk=meeting.pk)))
+        content = self._word(self.employee, meeting).content
+        paragraphs, tables, _ = read(content)
+        with ZipFile(BytesIO(content)) as archive:
+            document = ElementTree.fromstring(archive.read('word/document.xml'))
+        self.assertIn('Next squad meeting: ', [
+            ''.join(t.text or '' for t in run.iter(f'{W}t')) for run in document.iter(f'{W}r')
+            if run.find(f'{W}rPr/{W}b') is not None])
+        details = {row[0]: row[1] for row in tables[0]}
+        self.assertEqual((details['Topic'], details['Team pulse']), ('Ana: Restore drill', '4/5'))
+        self.assertIn('Next squad meeting: Guest – Backups', paragraphs)
+
+    def test_a_meeting_with_an_old_topic_text_still_prints_it(self):
+        meeting = self._on(8, 'team_meeting')
+        Meeting.objects.filter(pk=meeting.pk).update(
+            sections={'priorities': [], 'standby': [], 'topic_knowledge': ['Old text'], 'topic_improvement': []})
+        TeamMeetingDetail.objects.filter(meeting=meeting).update(topic_type='knowledge')
+        meeting = Meeting.objects.get(pk=meeting.pk)
+        Meeting.objects.filter(pk=meeting.pk).update(
+            published_minutes=build_minutes(meeting), shared_at=timezone.now())
+        _, tables, text = self._document(self.lm, meeting)
+        self.assertEqual(tables[1][3][0].split('\n')[0], '3. Rotating Topic (10 min)')
+        self.assertIn('Old text', text)
+
     def test_the_labels_the_template_prints_bold_are_bold(self):
         content = self._word(self.employee, self._held('team_meeting')).content
         with ZipFile(BytesIO(content)) as archive:
             document = ElementTree.fromstring(archive.read('word/document.xml'))
         bold = [''.join(t.text or '' for t in run.iter(f'{W}t')) for run in document.iter(f'{W}r')
                 if run.find(f'{W}rPr/{W}b') is not None]
-        for label in ('Date & Frequency', 'Attendees / Absences', '24-Hour Action Points Deadline',
-                      'Next meeting: ', 'Presenter / Topic (if Type A): '):
+        for label in ('Date & Frequency', 'Attendees / Absences', '24-Hour Action Points Deadline'):
             self.assertIn(label, bold)
 
     def test_a_person_with_attendance_not_recorded_is_not_listed_as_present(self):

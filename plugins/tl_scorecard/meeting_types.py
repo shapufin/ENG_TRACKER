@@ -140,7 +140,6 @@ MEETING_TYPES = {definition.code: definition for definition in (
             DetailField('team_pulse', 'Team pulse', _pulse, public=True),
             DetailField('topic_type', 'Topic type', _TOPIC, public=True),
             DetailField('topic_title', 'Topic', public=True),
-            DetailField('next_topic_type', 'Next topic type', _TOPIC, public=True),
             DetailField('next_presenter', 'Next presenter', public=True),
             DetailField('next_topic', 'Next topic', public=True),
         ),

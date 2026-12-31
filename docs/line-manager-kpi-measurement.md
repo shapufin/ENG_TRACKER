@@ -42,7 +42,7 @@ Code: `plugins/tl_scorecard/services.py` (`build_scorecard`, `SCORECARD_TARGETS_
 | Onboarding 1-on-1s within 14 days (`meetings.onboarding_pct`) | See below | 100% |
 | Squad meetings with HBPR (`meetings.team_meetings_with_hrbp`) | Counting squad meetings with an HBPR attendee (template rows: marked present) | None |
 | Minutes within 24 working-day hours (`meetings.team_meeting_notes_within_24h`) | Squad meetings on time (`docs/lm-meetings.md`) | None |
-| Management reviews YTD (`review_deliveries_ytd`) | Reviews delivered up to the month's end | 12 a year, pro rata |
+| Management reviews YTD (`review_deliveries_ytd`) | Reviews delivered up to the month's end | 12 a year, pro rata; none from January 2027 |
 | Open idle flags (`idle.open_count`) | Current | None |
 | Absences unaddressed over 5 working days (`absences.breached_5_day_sla`) | Current | 0 |
 | PIPs pending HR approval (`pip.pending_approval_count`) | Current | 0 (a breach reads Watch) |
