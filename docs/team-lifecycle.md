@@ -1,8 +1,7 @@
 # Team lifecycle and metric durability
 
 Source of truth for how a team is retired, what survives it, and when a month's metrics stop
-changing. Rules also summarised in `docs/workflow-invariants.md` item 36. Plan and decision log:
-`.devin/plans/plan-9588553cf8e6c2e9.md` (local). Written 2026-10-27.
+changing. Rules also summarised in `docs/workflow-invariants.md` item 36. Written 2026-10-27.
 
 ## 1. Retire by archive, delete only when nothing depends on it
 

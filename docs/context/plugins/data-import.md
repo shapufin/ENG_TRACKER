@@ -114,6 +114,9 @@ help — it overwrites the same record once per row. Widening the keys with
 `start_time` is the fix if this matters; it would also change how a corrected
 re-upload behaves (edited time creates a second log instead of updating one).
 
+With *Update existing*, a row without `start_time`/`end_time` prefers the
+hours-only entry of that day; if several entries still match, the row is refused.
+
 Related: creating a user also creates their default vacation balance, so
 `leave_balances` rows all skip as "already exists" unless *Update existing* is on,
 even against an empty database.

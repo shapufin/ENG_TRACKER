@@ -58,6 +58,9 @@ Signals MUST be connected in `plugin.py ready()`, NOT in `apps.py ready()`.
 - `KPIEvidence.file` is a required `FileField` (no `null=True`). Code that
   accesses `evidence.file.name` after `serializer.save()` is safe — the file
   is always present at that point.
+- Evidence files are removed from storage after the commit when the record is
+  deleted or its file is replaced (`signals.delete_evidence_file`, the update
+  path in `viewsets.py`). This is permanent.
 - The `Client` model (`apps.overtime.models.core`) is shared: KPI references
   it via M2M on `ExportProfile.assigned_clients`, `TicketImportBatch.clients`,
   and `KPIEvidence.clients`. Disabling KPI does not affect the `Client` model.

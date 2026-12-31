@@ -61,7 +61,7 @@ type up with `definition_of()` or `meetingType()`: both raise on an unknown one.
 | Holding: `_is_line_manager`, `_is_manager_with_reports`, `_header`, `_TARGET_CHECKS` in `TS/meeting_live.py`; `set_plan` in `TS/meeting_plans.py` | Who may start and schedule, with whom, and the name in the header |
 | Attending: `MeetingAttendee.ROLE_CHOICES`, `current_partner_ids`, `squad_members` | Guest or member. The code of the HBPR here is `hrbp` |
 | Reading: `hand_share_roles` in `TS/meeting_types.py`, `MeetingShare` roles, `covers_meeting`, `minutes_audience`, `for_reader` | Which version. The partner version has allocation and escalations |
-| Other doors to the same text | `TS/viewsets_my_records.py`, `TS/viewsets_pm.py`, `TS/viewsets_shared.py`, `TS/viewsets/records.py`, `TS/export_kinds.py`, year archive (`plugins/year_close/services/archive_sets.py`) |
+| Other doors to the same text | `TS/viewsets_my_records.py`, `TS/viewsets_pm.py`, `TS/viewsets/records.py`, `TS/export_kinds.py`, year archive (`plugins/year_close/services/archive_sets.py`) |
 | `TS/notification_types.py`, `TS/signals.py`, `plugins/notifications/viewsets.py` | Who is told, without name or text |
 | `SCORECARD_TARGETS_BY_ROLE` in `TS/services.py` | A role without an entry gets the LM's targets |
 | Names on screen | `ROLE_DISPLAY_NAMES` in `apps/permissions/display_names.py`; `docs/workflow-invariants.md` item 52 |

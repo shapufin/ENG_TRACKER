@@ -56,8 +56,12 @@ Approved leave is **informational only** — it does not prorate payroll.
 5. As soon as every run user is closed → early finalize; from the cutoff
    (00:00 on day 5 of M+1, moved to the next working day) the system closes
    whoever is left (`auto_finalize_approval_periods`) and finalizes anyway.
-6. `finalize_run` re-locks everything: refuses stale drafts (changed config or
-   wage), refuses non-approved or modified source entries (hours, date, or
+   An automatic finalize first rebuilds the draft for the people already in it.
+   If any of them can no longer be paid (wage or account), it stops, names them
+   and notifies HR, so nobody's line is dropped.
+6. `finalize_run` re-locks everything: refuses stale drafts (changed wage,
+   calculation settings, or work-calendar days and holidays the run was priced
+   on; regenerate), refuses non-approved or modified source entries (hours, date, or
    overtime start/end time), stamps
    `resolved_settlement_period` on each source entry, and flips
    `PayrollRunEntry.status='finalized'` — after which lines, entries, the run
