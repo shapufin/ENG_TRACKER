@@ -30,6 +30,7 @@ export const StandbyLogsPage: React.FC = () => {
     deleteMutation,
     rejectionDialogOpen,
     setRejectionDialogOpen,
+    isRejecting,
     handleSingleReject,
     handleRejectionConfirm,
   } = useStandbyLogsPage();
@@ -69,6 +70,7 @@ export const StandbyLogsPage: React.FC = () => {
       storageKey="table-visibility-standby-logs"
     >
       <RejectionReasonDialog
+        isPending={isRejecting}
         open={rejectionDialogOpen}
         onOpenChange={setRejectionDialogOpen}
         onConfirm={handleRejectionConfirm}

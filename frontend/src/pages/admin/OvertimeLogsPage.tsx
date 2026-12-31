@@ -22,6 +22,7 @@ export const OvertimeLogsPage: React.FC = () => {
     setSearchQuery,
     rejectionDialogOpen,
     setRejectionDialogOpen,
+    isRejecting,
     filteredLogs,
     total,
     page,
@@ -70,6 +71,7 @@ export const OvertimeLogsPage: React.FC = () => {
       storageKey="table-visibility-overtime-logs"
     >
       <RejectionReasonDialog
+        isPending={isRejecting}
         open={rejectionDialogOpen}
         onOpenChange={setRejectionDialogOpen}
         onConfirm={handleRejectionConfirm}

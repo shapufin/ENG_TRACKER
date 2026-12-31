@@ -16,19 +16,27 @@ interface RejectionReasonDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (reason: string) => void;
+  /** Blocks a second confirm while the caller's request is running. */
+  isPending?: boolean;
 }
 
 export const RejectionReasonDialog: React.FC<RejectionReasonDialogProps> = ({
   open,
   onOpenChange,
   onConfirm,
+  isPending = false,
 }) => {
   const [reason, setReason] = useState("");
+  // Cleared however the dialog closes, including a caller closing it itself.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) setReason("");
+  }
 
   const handleConfirm = () => {
     if (reason.trim()) {
       onConfirm(reason.trim());
-      setReason("");
     }
   };
 
@@ -66,7 +74,11 @@ export const RejectionReasonDialog: React.FC<RejectionReasonDialogProps> = ({
           <Button variant="outline" onClick={handleClose}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={handleConfirm} disabled={!reason.trim()}>
+          <Button
+            variant="destructive"
+            onClick={handleConfirm}
+            disabled={!reason.trim() || isPending}
+          >
             Confirm Rejection
           </Button>
         </DialogFooter>

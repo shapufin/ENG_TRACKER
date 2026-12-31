@@ -106,6 +106,27 @@ class OnboardingAPITests(TestCase):
         force_authenticate(request, user=user)
         return FolderViewSet.as_view({'get': 'search'})(request)
 
+    def test_update_cannot_move_a_record_to_another_client(self):
+        folder = Folder.objects.create(client=self.client_a, name='A folder')
+        document = Document.objects.create(
+            client=self.client_a, name='a.pdf', file=_pdf_file(), size_bytes=13,
+        )
+        for response in (
+            self._folders_update(self.staff, folder.pk, {'client': self.client_b.pk}),
+            self._documents_update(self.staff, document.pk, {'client': self.client_b.pk}),
+        ):
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn('client', response.data)
+        folder.refresh_from_db()
+        document.refresh_from_db()
+        self.assertEqual(folder.client_id, self.client_a.pk)
+        self.assertEqual(document.client_id, self.client_a.pk)
+
+    def test_update_accepts_the_unchanged_client(self):
+        folder = Folder.objects.create(client=self.client_a, name='A folder')
+        response = self._folders_update(self.staff, folder.pk, {'client': self.client_a.pk, 'name': 'Renamed'})
+        self.assertEqual(response.status_code, 200, response.data)
+
     # -- client scoping --------------------------------------------------
 
     def test_zero_assigned_client_gets_empty_client_list(self):

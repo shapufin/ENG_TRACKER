@@ -78,8 +78,17 @@ export const useOvertimeLogsPage = () => {
   };
 
   const handleRejectionConfirm = (reason: string) => {
-    if (pendingRejectId !== null) rejectMutation.mutate({ id: pendingRejectId, reason });
-    setPendingRejectId(null);
+    if (pendingRejectId === null) return;
+    rejectMutation.mutate(
+      { id: pendingRejectId, reason },
+      {
+        // A failure keeps the dialog, its reason and its target for a retry.
+        onSuccess: () => {
+          setRejectionDialogOpen(false);
+          setPendingRejectId(null);
+        },
+      }
+    );
   };
 
   return {
@@ -95,6 +104,7 @@ export const useOvertimeLogsPage = () => {
     setSearchQuery,
     rejectionDialogOpen,
     setRejectionDialogOpen,
+    isRejecting: rejectMutation.isPending,
     pendingRejectId,
     filteredLogs,
     total,

@@ -23,7 +23,20 @@ class OnboardingClientSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'code']
 
 
-class FolderSerializer(serializers.ModelSerializer):
+class _ClientIsFixedMixin:
+    """A record keeps the client it was created under.
+
+    The viewsets check access against the stored client, so a changed one would
+    move the record somewhere the caller was never checked for.
+    """
+
+    def validate_client(self, value):
+        if self.instance is not None and value.pk != self.instance.client_id:
+            raise serializers.ValidationError('The client of an existing record cannot be changed.')
+        return value
+
+
+class FolderSerializer(_ClientIsFixedMixin, serializers.ModelSerializer):
     created_by_name = serializers.SerializerMethodField()
     updated_by_name = serializers.SerializerMethodField()
     child_count = serializers.IntegerField(read_only=True, default=0)
@@ -52,7 +65,7 @@ class FolderSerializer(serializers.ModelSerializer):
         return obj.updated_by.get_full_name() or obj.updated_by.username if obj.updated_by else None
 
 
-class DocumentSerializer(serializers.ModelSerializer):
+class DocumentSerializer(_ClientIsFixedMixin, serializers.ModelSerializer):
     # Optional on input — the client may omit it and let perform_create
     # default it from the uploaded file's own name.
     name = serializers.CharField(required=False, allow_blank=True)
