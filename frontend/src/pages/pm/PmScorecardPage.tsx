@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { exportErrorMessage } from "@/lib/download";
-import { ArrowLeft, Download, FileText, Lock, Users } from "lucide-react";
+import { ArrowLeft, Download, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
@@ -101,14 +100,29 @@ function readUrlState(params: URLSearchParams) {
   };
 }
 
+const LIST_TITLES: Record<"all" | PmGovernanceKind, string> = {
+  all: "All records",
+  idle: "Idle flags",
+  absence: "Absences",
+  review: "Management reviews",
+  pip: "PIPs",
+  promotion: "Promotions",
+  meeting: "Meetings",
+};
+
+/** The signals, or (`?tab=records`) one list behind them. Moving between the two reads the address
+ * again, so the browser's Back works. */
 export function PmScorecardPage() {
-  // Tab, filters, sort and page are kept in the address, so a link can open a
-  // scoped view and Back from a Line Manager returns to it.
+  const [searchParams] = useSearchParams();
+  return <PmScorecardView key={searchParams.get("tab") ?? "overview"} />;
+}
+
+function PmScorecardView() {
+  // Filters, sort and page are kept in the address, so a link can open a scoped
+  // list and Back from a Line Manager returns to it.
   const [searchParams, setSearchParams] = useSearchParams();
   const [initial] = useState(() => new URLSearchParams(searchParams));
-  const [activeTab, setActiveTab] = useState<ScorecardTab>(
-    initial.get("tab") === "records" ? "records" : "overview"
-  );
+  const activeTab: ScorecardTab = initial.get("tab") === "records" ? "records" : "overview";
   const [fromUrl] = useState(() => readUrlState(initial));
   const [managerFilter, setManagerFilter] = useState<string>(fromUrl.manager);
   const [typeFilter, setTypeFilter] = useState<"all" | PmGovernanceKind>(fromUrl.type);
@@ -325,28 +339,29 @@ export function PmScorecardPage() {
     setPage(1);
   };
 
-  const openSignalRecords = (
-    nextType: PmGovernanceKind,
-    nextStatus: string,
-    nextPeriod: PeriodPreset
-  ) => {
-    setTypeFilter(nextType);
-    setStatusFilter(nextStatus);
-    setPeriodPreset(nextPeriod);
-    setCustomFrom("");
-    setCustomTo("");
-    setSearch("");
-    setDebouncedSearch("");
-    setManagerFilter("all");
-    setPage(1);
-    setActiveTab("records");
+  /** Opens a list as its own history entry; the sort of the signals table comes along. */
+  const openList = (filters: Record<string, string>) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", "records");
+    Object.entries(filters).forEach(([key, value]) => next.set(key, value));
+    setSearchParams(next);
   };
 
-  const viewManagerRecords = (lineManagerId: number) => {
-    setManagerFilter(String(lineManagerId));
-    setPage(1);
-    setActiveTab("records");
-  };
+  const openSignalRecords = (type: PmGovernanceKind, status: string, period: PeriodPreset) =>
+    openList({
+      type,
+      ...(status !== "all" ? { status } : {}),
+      ...(period !== "all_time" ? { period } : {}),
+    });
+
+  const viewManagerRecords = (lineManagerId: number) =>
+    openList({ manager: String(lineManagerId) });
+
+  const backSearch = new URLSearchParams(
+    [...searchParams].filter(([key]) => key === "sort" || key === "dir")
+  ).toString();
+  const statusLabel = statusOptions?.find((o) => o.value === statusFilter && o.value !== "all");
+  const listTitle = [LIST_TITLES[typeFilter], statusLabel?.label].filter(Boolean).join(" · ");
 
   const activeFilterParts: string[] = [];
   if (typeFilter !== "all") {
@@ -432,17 +447,21 @@ export function PmScorecardPage() {
     <div className="space-y-5">
       <header className="space-y-2">
         <Link
-          to="/pm/line-managers"
+          to={
+            activeTab === "overview"
+              ? "/pm/line-managers"
+              : { pathname: "/pm/scorecard", search: backSearch }
+          }
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to Line Managers
+          {activeTab === "overview" ? "Back to Line Managers" : "Back to PM Scorecard"}
         </Link>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-foreground text-page-title font-bold tracking-tight">
-                PM Scorecard
+                {activeTab === "overview" ? "PM Scorecard" : listTitle}
               </h1>
               <Badge variant="outline" className="gap-1 text-xs font-normal">
                 <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -450,7 +469,9 @@ export function PmScorecardPage() {
               </Badge>
             </div>
             <p className="text-muted-foreground mt-0.5 text-xs">
-              Signals and records for your paired Line Managers.
+              {activeTab === "overview"
+                ? "What needs attention across your paired Line Managers."
+                : "From your paired Line Managers."}
             </p>
           </div>
           {activeTab === "overview" ? (
@@ -498,93 +519,63 @@ export function PmScorecardPage() {
         </div>
       </header>
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(v) => setActiveTab(v as ScorecardTab)}
-        variant="underline"
-        layoutId="pm-scorecard-tabs"
-      >
-        <TabsList className="w-full">
-          <TabsTrigger value="overview" className="gap-1.5">
-            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Overview</span>
-            {managers.length > 0 && (
-              <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-                {managers.length}
-              </Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="records" className="gap-1.5">
-            <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Records</span>
-            {totalCount > 0 && (
-              <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-                {totalCount}
-              </Badge>
-            )}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="overview" className="mt-4">
-          <PmScorecardOverview
-            overview={overviewQuery.data}
-            isLoading={overviewQuery.isLoading}
-            isError={overviewQuery.isError}
-            onRetry={() => void overviewQuery.refetch()}
-            onViewRecords={viewManagerRecords}
-            onOpenSignalRecords={openSignalRecords}
-            queueQuery={queueQuery}
-            slaQuery={slaQuery}
-            ticketsQuery={ticketsQuery}
-            sortedManagers={visibleManagers}
-            queueOnly={queueOnly}
-            onToggleQueueOnly={() => setQueueOnly((current) => !current)}
-            sort={overviewSort}
-            onSortChange={setOverviewSort}
-          />
-        </TabsContent>
-
-        <TabsContent value="records" className="mt-4">
-          <PmScorecardRecords
-            selectedManager={selectedManager}
-            managers={managers}
-            currentYear={currentYear}
-            search={search}
-            onSearchChange={handleSearchChange}
-            managerFilter={managerFilter}
-            onManagerFilterChange={handleManagerFilterChange}
-            typeFilter={typeFilter}
-            onTypeChange={handleTypeChange}
-            statusFilter={statusFilter}
-            onStatusChange={handleStatusChange}
-            periodPreset={periodPreset}
-            onPeriodChange={handlePeriodChange}
-            customFrom={customFrom}
-            customTo={customTo}
-            onCustomFromChange={handleCustomFromChange}
-            onCustomToChange={handleCustomToChange}
-            activeFilterParts={activeFilterParts}
-            onClearFilters={handleClearFilters}
-            records={records}
-            totalCount={totalCount}
-            page={page}
-            totalPages={totalPages}
-            startRow={startRow}
-            endRow={endRow}
-            isLoading={recordsQuery.isLoading || recordsQuery.isPlaceholderData}
-            isError={recordsQuery.isError}
-            onRetry={() => void recordsQuery.refetch()}
-            onPageChange={setPage}
-            selectedRecord={selectedRecord}
-            onSelectRecord={(record, trigger) => {
-              drawerFocusRef.current =
-                trigger ??
-                (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-              setSelectedRecord(record);
-            }}
-          />
-        </TabsContent>
-      </Tabs>
+      {activeTab === "overview" ? (
+        <PmScorecardOverview
+          overview={overviewQuery.data}
+          isLoading={overviewQuery.isLoading}
+          isError={overviewQuery.isError}
+          onRetry={() => void overviewQuery.refetch()}
+          onViewRecords={viewManagerRecords}
+          onOpenSignalRecords={openSignalRecords}
+          queueQuery={queueQuery}
+          slaQuery={slaQuery}
+          ticketsQuery={ticketsQuery}
+          sortedManagers={visibleManagers}
+          queueOnly={queueOnly}
+          onToggleQueueOnly={() => setQueueOnly((current) => !current)}
+          sort={overviewSort}
+          onSortChange={setOverviewSort}
+        />
+      ) : (
+        <PmScorecardRecords
+          selectedManager={selectedManager}
+          managers={managers}
+          currentYear={currentYear}
+          search={search}
+          onSearchChange={handleSearchChange}
+          managerFilter={managerFilter}
+          onManagerFilterChange={handleManagerFilterChange}
+          typeFilter={typeFilter}
+          onTypeChange={handleTypeChange}
+          statusFilter={statusFilter}
+          onStatusChange={handleStatusChange}
+          periodPreset={periodPreset}
+          onPeriodChange={handlePeriodChange}
+          customFrom={customFrom}
+          customTo={customTo}
+          onCustomFromChange={handleCustomFromChange}
+          onCustomToChange={handleCustomToChange}
+          activeFilterParts={activeFilterParts}
+          onClearFilters={handleClearFilters}
+          records={records}
+          totalCount={totalCount}
+          page={page}
+          totalPages={totalPages}
+          startRow={startRow}
+          endRow={endRow}
+          isLoading={recordsQuery.isLoading || recordsQuery.isPlaceholderData}
+          isError={recordsQuery.isError}
+          onRetry={() => void recordsQuery.refetch()}
+          onPageChange={setPage}
+          selectedRecord={selectedRecord}
+          onSelectRecord={(record, trigger) => {
+            drawerFocusRef.current =
+              trigger ??
+              (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+            setSelectedRecord(record);
+          }}
+        />
+      )}
 
       <PmRecordDetailDrawer
         record={selectedRecord}

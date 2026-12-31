@@ -603,9 +603,10 @@ describe("PmLineManagerDetailPage", () => {
       recorded_date: "2026-12-10",
     } as never);
     renderAt("/pm/line-managers/3");
-    expect(
-      await screen.findByRole("link", { name: /See all records in PM Scorecard/ })
-    ).toHaveAttribute("href", "/pm/scorecard?tab=records&manager=3");
+    expect(await screen.findByRole("link", { name: /See all records/ })).toHaveAttribute(
+      "href",
+      "/pm/scorecard?tab=records&manager=3"
+    );
     vi.mocked(pmScorecardService.getLatestNote).mockRestore();
   });
 
