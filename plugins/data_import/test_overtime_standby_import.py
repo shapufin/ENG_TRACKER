@@ -547,3 +547,51 @@ class ClientValueTransformTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["summary"]["valid"], 1)
         self.assertEqual(response.data["rows"][0]["preview"]["client_code"], "ACME")
+
+
+class HoursOnlyRowWithSeveralShiftsTests(TestCase):
+    def setUp(self):
+        self.importer = OvertimeLogImporter()
+        self.actor = make_actor()
+        self.user = User.objects.create_user(username="mrossi")
+        self.client_obj = Client.objects.create(code="ACME", name="Acme")
+
+    def _import(self, options):
+        return self.importer.commit_row(
+            row(username="mrossi", client_code="ACME", date=date(2026, 1, 5), hours=Decimal("5"),
+                description="from file"),
+            options, context={"actor": self.actor},
+        )
+
+    def test_it_is_refused_rather_than_applied_to_one_of_two_shifts(self):
+        for hour in (8, 18):
+            OvertimeLog.objects.create(
+                user=self.user, client=self.client_obj, date=date(2026, 1, 5),
+                start_time=time(hour, 0), end_time=time(hour + 1, 0), status="approved",
+            )
+        result = self._import(UPDATE)
+        self.assertEqual(result.status, "error")
+        self.assertFalse(OvertimeLog.objects.filter(description="from file").exists())
+        self.assertEqual(self._import(NO_UPDATE).status, "skipped")
+
+    def test_it_updates_the_untimed_row_beside_a_timed_shift(self):
+        OvertimeLog.objects.create(
+            user=self.user, client=self.client_obj, date=date(2026, 1, 5),
+            start_time=time(18, 0), end_time=time(19, 0), status="approved",
+        )
+        untimed = OvertimeLog.objects.create(
+            user=self.user, client=self.client_obj, date=date(2026, 1, 5),
+            hours=Decimal("2"), status="approved",
+        )
+        self.assertEqual(self._import(UPDATE).status, "updated")
+        untimed.refresh_from_db()
+        self.assertEqual(untimed.hours, Decimal("5"))
+
+
+class WholeNumberCellTests(TestCase):
+    def test_a_fraction_or_infinity_is_not_read_as_a_whole_number(self):
+        from plugins.data_import.parsing import _parse_value
+
+        self.assertEqual(_parse_value("4.0", "integer"), 4)
+        self.assertIsNone(_parse_value("4.9", "integer"))
+        self.assertIsNone(_parse_value("inf", "integer"))

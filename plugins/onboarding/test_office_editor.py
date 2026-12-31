@@ -158,6 +158,23 @@ class OfficeEditorAPITests(TestCase):
         self.assertEqual(self.document.file.read(), b'PK\x03\x04 edited docx bytes')
 
     @patch('plugins.onboarding.viewsets.fetch_document_bytes')
+    def test_office_callback_removes_the_revision_another_save_wrote_meanwhile(self, mock_fetch):
+        written = []
+
+        def another_save_lands_first(*args):
+            other = Document.objects.get(pk=self.document.pk)
+            other.file.save('report.docx', _docx_file(), save=True)
+            written.append(other.file.name)
+            return b'PK\x03\x04 edited docx bytes'
+
+        mock_fetch.side_effect = another_save_lands_first
+        body = {'status': 2, 'key': f'{self.document.id}-1.0', 'url': 'http://onlyoffice.test/saved.docx'}
+        token = self._callback_jwt(body)
+        resp = self._office_callback(self.document.id, body, auth_header=f'Bearer {token}')
+        self.assertEqual(json.loads(resp.content)['error'], 0)
+        self.assertFalse(self.document.file.storage.exists(written[0]))
+
+    @patch('plugins.onboarding.viewsets.fetch_document_bytes')
     def test_office_callback_rejects_saved_content_failing_validation(self, mock_fetch):
         mock_fetch.return_value = b'not a real docx'
         body = {'status': 2, 'key': f'{self.document.id}-1.0', 'url': 'http://onlyoffice.test/saved.docx', 'users': [str(self.user_a.id)]}

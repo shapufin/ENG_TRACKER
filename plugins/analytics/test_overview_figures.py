@@ -62,3 +62,26 @@ class OverviewFigureTests(TestCase):
         self.assertEqual(self.metric(data, 'Standby Hours')['value'], 4.0)
         rejected = self.api.get(URL, {'status': 'rejected'}).json()
         self.assertEqual(self.metric(rejected, 'Overtime Hours')['value'], 5.0)
+
+    def test_rejected_hours_do_not_distort_the_trend_insight(self):
+        self.log(self.alice, 5, 10)
+        self.log(self.alice, 40, 10)
+        OvertimeLog.objects.create(user=self.alice, client=self.client_row, hours=20,
+                                   date=self.today - timedelta(days=41), status='rejected')
+        data = self.api.get(URL + 'insights/').json()
+        self.assertEqual([i for i in data if i['metric'] == 'Overtime Hours'], [])
+
+    def test_leave_trend_points_stay_inside_the_chosen_window(self):
+        from apps.leave_management.models import LeaveRequest
+
+        start = self.today + timedelta(days=90)
+        LeaveRequest.objects.create(user=self.alice, start_date=start, end_date=start)
+        rows = self.api.get(URL.replace('metrics/', 'metrics/trends/')).json()['leave']
+        self.assertEqual([r['date'][:10] for r in rows], [self.today.isoformat()])
+
+    def test_the_summary_widget_leaves_out_rejected_hours(self):
+        self.log(self.alice, 3, 2)
+        OvertimeLog.objects.create(user=self.alice, client=self.client_row, hours=5,
+                                   date=self.today - timedelta(days=4), status='rejected')
+        data = self.api.get(URL.replace('metrics/', 'metrics/summary/')).json()
+        self.assertEqual(data['total_hours'], 2.0)

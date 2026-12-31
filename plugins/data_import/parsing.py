@@ -44,7 +44,8 @@ def _parse_value(value: Any, field_type: str) -> Any:
 
     if field_type == 'integer':
         try:
-            return int(float(value))
+            number = float(value)
+            return int(number) if number.is_integer() else None
         except (ValueError, TypeError):
             return None
 

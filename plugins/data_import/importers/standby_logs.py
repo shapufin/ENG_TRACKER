@@ -263,6 +263,11 @@ class StandbyLogImporter(StaffOnlyAuthority, BaseImporter):
             if start_time and end_time:
                 # Several shifts on one day are distinct entries: match on the time range too.
                 matches = matches.filter(start_time=start_time, end_time=end_time)
+            else:
+                # An hours-only row belongs to the hours-only entry when there is one.
+                untimed = matches.filter(start_time__isnull=True)
+                if untimed.exists():
+                    matches = untimed
             existing_log = matches.first()
             update_existing = bool(options.get("update_existing", False))
             is_update = existing_log is not None
@@ -276,6 +281,12 @@ class StandbyLogImporter(StaffOnlyAuthority, BaseImporter):
                 return ImportRowResult(
                     row_index=row_index, status="skipped",
                     warnings=["A standby log already exists for this user/date."],
+                )
+
+            if is_update and not (start_time and end_time) and matches.count() > 1:
+                return ImportRowResult(
+                    row_index=row_index, status="error",
+                    errors=["Several entries exist on this day. Add start_time and end_time to pick one."],
                 )
 
             if is_update and is_referenced_by_finalized_payroll("standby", existing_log.pk):
