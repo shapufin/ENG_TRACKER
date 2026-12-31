@@ -14,7 +14,7 @@ interface SidebarNavProps {
   onItemClick: () => void;
   children?: React.ReactNode;
   /** Pending-count badges keyed by item path (e.g. { "/team/approvals": 3 }). */
-  badgeMap?: Record<string, number>;
+  badgeMap?: Record<string, number | "!">;
 }
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({

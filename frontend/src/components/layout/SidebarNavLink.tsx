@@ -18,7 +18,8 @@ interface SidebarNavLinkProps {
   collapsed?: boolean;
   /** Pending-count badge (e.g. open approvals). Rendered as a crisp mono pill;
    * shows a corner dot indicator when the sidebar is collapsed. */
-  badge?: number;
+  /** "!" means the count could not be loaded. */
+  badge?: number | "!";
   badgeLabel?: string;
   badgeTone?: "primary" | "neutral" | "warning";
 }
@@ -50,8 +51,10 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
   const contextCollapsed = useSidebarCollapsed();
   const collapsed = collapsedProp ?? contextCollapsed;
   const countLabel = badgeLabel ?? (badge === 1 ? "pending approval" : "pending approvals");
-  const collapsedLabel =
-    badge !== undefined && badge > 0 ? `${label}, ${badge} ${countLabel}` : label;
+  const showBadge = badge === "!" || (badge ?? 0) > 0;
+  const badgeName =
+    badge === "!" ? "Pending approvals could not be loaded" : `${badge} ${countLabel}`;
+  const collapsedLabel = showBadge ? `${label}, ${badgeName}` : label;
   const activePillTransition = useMotionTransition({ type: "spring", stiffness: 460, damping: 34 });
 
   const badgeToneClass =
@@ -82,16 +85,16 @@ export const SidebarNavLink: React.FC<SidebarNavLinkProps> = ({
         className={`relative z-10 h-4 w-4 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
       />
       {!collapsed && <span className="relative z-10 truncate md:inline">{label}</span>}
-      {!collapsed && badge !== undefined && badge > 0 && (
+      {!collapsed && showBadge && (
         <span
           role="status"
-          aria-label={`${badge} ${countLabel}`}
+          aria-label={badgeName}
           className={`relative z-10 ml-auto rounded-md px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums ${badgeToneClass}`}
         >
           {badge}
         </span>
       )}
-      {collapsed && badge !== undefined && badge > 0 && (
+      {collapsed && showBadge && (
         <span
           aria-hidden="true"
           className={`absolute top-1.5 right-1.5 z-10 h-2 w-2 rounded-full ${badgeTone === "neutral" ? "bg-muted-foreground" : badgeTone === "warning" ? "bg-tone-warning-text" : "bg-primary"}`}
