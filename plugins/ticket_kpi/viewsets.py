@@ -8,7 +8,7 @@ Endpoints:
 - Reports: /api/ticket_kpi/reports/ (yearly export)
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 import json
@@ -1614,39 +1614,31 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
         from django.db.models import Sum, Avg
         from .models import MonthlyKPI
 
-        team_data = []
-        for i in range(months - 1, -1, -1):
-            # Subtract i months from the anchor using correct arithmetic.
-            # (anchor.month - 1 - i) handles the 0-based month index, then
-            # modulo 12 gives the correct month, and the year adjusts for
-            # any underflow. This works for any i, not just i <= 12.
-            total_months = anchor.year * 12 + (anchor.month - 1) - i
-            month_date = datetime(total_months // 12, total_months % 12 + 1, 1)
-
-            kpis = MonthlyKPI.objects.filter(
-                user__in=team_members,
-                month=month_date
+        # Oldest first. Counting months from year 0 handles any year boundary.
+        last = anchor.year * 12 + anchor.month - 1
+        window = [date((last - i) // 12, (last - i) % 12 + 1, 1) for i in range(months - 1, -1, -1)]
+        by_month = {
+            row['month']: row
+            for row in MonthlyKPI.objects.filter(user__in=team_members, month__in=window)
+            .values('month')
+            .annotate(
+                total=Sum('total_tickets'),
+                avg_res=Avg('avg_resolution_hours'),
+                avg_sla=Avg('sla_compliance_pct'),
             )
+            .order_by()
+        }
 
-            if kpis.exists():
-                totals = kpis.aggregate(
-                    total=Sum('total_tickets'),
-                    avg_res=Avg('avg_resolution_hours'),
-                    avg_sla=Avg('sla_compliance_pct'),
-                )
-                team_data.append({
-                    'month': month_date.strftime('%Y-%m'),
-                    'total_tickets': totals['total'] or 0,
-                    'avg_resolution_hours': round(totals['avg_res'], 2) if totals['avg_res'] else None,
-                    'sla_compliance_pct': round(totals['avg_sla'], 1) if totals['avg_sla'] else None,
-                })
-            else:
-                team_data.append({
-                    'month': month_date.strftime('%Y-%m'),
-                    'total_tickets': 0,
-                    'avg_resolution_hours': None,
-                    'sla_compliance_pct': None,
-                })
+        team_data = []
+        for month_date in window:
+            totals = by_month.get(month_date, {})
+            avg_res, avg_sla = totals.get('avg_res'), totals.get('avg_sla')
+            team_data.append({
+                'month': month_date.strftime('%Y-%m'),
+                'total_tickets': totals.get('total') or 0,
+                'avg_resolution_hours': round(avg_res, 2) if avg_res else None,
+                'sla_compliance_pct': round(avg_sla, 1) if avg_sla else None,
+            })
 
         return Response(team_data)
 
@@ -1844,13 +1836,18 @@ class TicketKPIDashboardViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, views
                     return err
             owners = [target]
 
-        rows = []
+        querysets = []
         for owner in owners:
             qs, err = _filter_tickets(request, active_tickets(owner, **time_filter))
             if err:
                 return err
-            name = owner.get_full_name() or owner.username
-            rows.extend((name, *row) for row in qs.values_list(*TICKET_EXPORT_COLUMNS).iterator())
+            querysets.append((owner.get_full_name() or owner.username, qs))
+        # A generator: the rows are read while the whole response is built, never listed first.
+        rows = (
+            (name, *row)
+            for name, qs in querysets
+            for row in qs.values_list(*TICKET_EXPORT_COLUMNS).iterator()
+        )
         return csv_response('tickets.csv', ('name', *TICKET_EXPORT_COLUMNS), rows, stream=False)
 
 

@@ -48,4 +48,12 @@ describe("usePendingApprovalCount", () => {
     expect(standbyService.getTeamPendingMonths).not.toHaveBeenCalled();
     expect(leaveService.getTeamPendingMonths).not.toHaveBeenCalled();
   });
+
+  it("reports a failed load instead of passing for nothing pending", async () => {
+    vi.mocked(overtimeService.getTeamPendingMonths).mockRejectedValue(new Error("down"));
+    vi.mocked(standbyService.getTeamPendingMonths).mockResolvedValue([] as any);
+    vi.mocked(leaveService.getTeamPendingMonths).mockResolvedValue([] as any);
+    const { result } = renderHook(() => usePendingApprovalCount(true), { wrapper });
+    await waitFor(() => expect(result.current.failed).toBe(true));
+  });
 });

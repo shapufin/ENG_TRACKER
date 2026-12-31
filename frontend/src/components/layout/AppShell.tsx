@@ -137,11 +137,13 @@ export const AppShell = React.memo(() => {
   }, [isCalendar]);
   // Pending-approvals nav badge (mockup: amber count pill). Reuses the
   // approval dashboard's pending-months cache; 0 renders no badge.
-  const { total: pendingApprovalTotal } = usePendingApprovalCount(isTeamLeader);
+  const { total: pendingApprovalTotal, failed: pendingApprovalFailed } =
+    usePendingApprovalCount(isTeamLeader);
   const pmBadges = usePmSidebarBadges(isProjectManager);
   const badgeMap = useMemo(() => {
-    const map: Record<string, number> = {};
-    if (pendingApprovalTotal > 0) map["/team/approvals"] = pendingApprovalTotal;
+    const map: Record<string, number | "!"> = {};
+    if (pendingApprovalFailed) map["/team/approvals"] = "!";
+    else if (pendingApprovalTotal > 0) map["/team/approvals"] = pendingApprovalTotal;
     if (pmBadges.pendingDecisionsCount > 0) {
       map["/pm/line-managers"] = pmBadges.pendingDecisionsCount;
     }
@@ -149,7 +151,12 @@ export const AppShell = React.memo(() => {
       map["/pm/team-availability"] = pmBadges.awayTodayCount;
     }
     return map;
-  }, [pendingApprovalTotal, pmBadges.awayTodayCount, pmBadges.pendingDecisionsCount]);
+  }, [
+    pendingApprovalFailed,
+    pendingApprovalTotal,
+    pmBadges.awayTodayCount,
+    pmBadges.pendingDecisionsCount,
+  ]);
 
   return (
     <div className="bg-background text-foreground flex h-dvh overflow-hidden">

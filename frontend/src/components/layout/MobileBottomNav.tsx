@@ -14,7 +14,7 @@ interface MobileBottomNavProps {
   /** Pages to pin, in order (the user's choice); defaults to the role-based daily pages. */
   pinnedPaths?: string[];
   /** Pending counts keyed by nav path. */
-  badgeMap?: Record<string, number>;
+  badgeMap?: Record<string, number | "!">;
   onOpenMore: () => void;
   moreOpen?: boolean;
 }
@@ -83,7 +83,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 {badge ? (
                   <span
                     role="status"
-                    aria-label={`${badge} ${path === "/pm/team-availability" ? "away today" : badge === 1 ? "pending approval" : "pending approvals"}`}
+                    aria-label={
+                      badge === "!"
+                        ? "Pending approvals could not be loaded"
+                        : `${badge} ${path === "/pm/team-availability" ? "away today" : badge === 1 ? "pending approval" : "pending approvals"}`
+                    }
                     className="bg-tone-warning-surface text-tone-warning-text ring-card absolute -top-2 -right-4 min-w-5 rounded-full px-1 text-center text-xs leading-5 font-semibold ring-2"
                   >
                     {badge}

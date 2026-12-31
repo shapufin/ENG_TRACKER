@@ -46,6 +46,8 @@ export const usePendingMonths = ({ canManageTeam }: UsePendingMonthsProps) => {
     overtime: (overtime.data as PendingMonthEntry[] | undefined) ?? [],
     standby: (standby.data as PendingMonthEntry[] | undefined) ?? [],
     leave: (leave.data as PendingMonthEntry[] | undefined) ?? [],
+    /** A first load that failed: its empty list does not mean nothing is pending. */
+    failed: [overtime, standby, leave].some((query) => query.isError && !query.data),
     isLoading: {
       overtime: overtime.isLoading,
       standby: standby.isLoading,

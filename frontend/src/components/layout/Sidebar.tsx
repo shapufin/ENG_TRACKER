@@ -28,7 +28,7 @@ interface SidebarProps {
    * when collapsed. Computed in AppShell from the permission flags. */
   roleSubtitle?: string;
   /** Pending-count badges keyed by nav item path. */
-  badgeMap?: Record<string, number>;
+  badgeMap?: Record<string, number | "!">;
   onLogout: () => void;
 }
 
