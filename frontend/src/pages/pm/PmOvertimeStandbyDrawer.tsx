@@ -40,7 +40,6 @@ interface PmOvertimeStandbyDrawerProps {
   month: string;
   today: string;
   entries: PmOvertimeStandbyEntry[];
-  isOpenMonth: boolean;
   open: boolean;
   onCloseAutoFocus: (event: Event) => void;
   onOpenChange: (open: boolean) => void;
@@ -52,7 +51,6 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
   month,
   today,
   entries,
-  isOpenMonth,
   open,
   onCloseAutoFocus,
   onOpenChange,
@@ -107,10 +105,11 @@ export const PmOvertimeStandbyDrawer: React.FC<PmOvertimeStandbyDrawerProps> = (
   };
 
   const exportEmployeeCsv = () => {
+    const isOpen = member?.period_status !== "closed";
     if (!member || filtered.length === 0) return;
     triggerCsvDownload(
-      `pm-ot-standby-employee-${member.user_id}-${month}${isOpenMonth ? "-provisional" : ""}.csv`,
-      buildPmHoursCsv(filtered, isOpenMonth)
+      `pm-ot-standby-employee-${member.user_id}-${month}${isOpen ? "-provisional" : ""}.csv`,
+      buildPmHoursCsv(filtered, isOpen)
     );
   };
 

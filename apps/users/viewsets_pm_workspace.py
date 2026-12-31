@@ -450,6 +450,11 @@ class PmWorkspaceViewSet(viewsets.ViewSet):
             }
 
         closed_at, closed_by_name = _team_period_close(period_start, member_ids)
+        closed_ids = set(ApprovalPeriodCloseMember.objects.filter(
+            close__boundary__period=period_start, user_id__in=member_ids,
+        ).values_list('user_id', flat=True))
+        for user_id, row in member_meta.items():
+            row['period_status'] = 'closed' if user_id in closed_ids else 'open'
 
         entries: list[dict] = []
         summary = {

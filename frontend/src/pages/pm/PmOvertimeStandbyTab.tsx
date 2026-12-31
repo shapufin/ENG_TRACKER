@@ -680,7 +680,6 @@ export const PmOvertimeStandbyTab: React.FC<PmOvertimeStandbyTabProps> = ({
             month={monthKey}
             today={data.business_today}
             entries={data.entries}
-            isOpenMonth={isOpenMonth}
             open={selectedMember !== null}
             onCloseAutoFocus={(event) => {
               event.preventDefault();

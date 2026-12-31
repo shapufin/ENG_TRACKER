@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { pmMetricsService } from "@/services/pmMetricsService";
 import { pmWorkspaceService, type PmOvertimeStandbyEntry } from "@/services/pmWorkspaceService";
+import { triggerCsvDownload } from "@/lib/pmLeaveUtils";
 import { PmOvertimeStandbyDrawer } from "./PmOvertimeStandbyDrawer";
 
+vi.mock("@/lib/pmLeaveUtils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pmLeaveUtils")>()),
+  triggerCsvDownload: vi.fn(),
+}));
 vi.mock("@/services/pmWorkspaceService", () => ({
   pmWorkspaceService: {
     getLineManagerTeam: vi.fn(),
@@ -50,7 +55,7 @@ const entry: PmOvertimeStandbyEntry = {
   decided_at: null,
 };
 
-const renderDrawer = () =>
+const renderDrawer = (periodStatus: "open" | "closed" = "closed") =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -58,11 +63,10 @@ const renderDrawer = () =>
       <MemoryRouter>
         <PmOvertimeStandbyDrawer
           managerId={9}
-          member={member}
+          member={{ ...member, period_status: periodStatus }}
           month="2026-12"
           today="2026-12-27"
           entries={[entry]}
-          isOpenMonth={false}
           open
           onCloseAutoFocus={vi.fn()}
           onOpenChange={vi.fn()}
@@ -87,6 +91,15 @@ describe("PmOvertimeStandbyDrawer scroll contract", () => {
       total: null,
       members: [],
     } as never);
+  });
+
+  it.each([
+    ["open", "pm-ot-standby-employee-21-2026-12-provisional.csv"],
+    ["closed", "pm-ot-standby-employee-21-2026-12.csv"],
+  ] as const)("names the CSV from this person's own month (%s)", (status, filename) => {
+    renderDrawer(status);
+    fireEvent.click(screen.getByRole("button", { name: "Export employee CSV" }));
+    expect(triggerCsvDownload).toHaveBeenCalledWith(filename, expect.any(String));
   });
 
   it("puts the last entry inside the scroll body and keeps the title and actions outside it", () => {

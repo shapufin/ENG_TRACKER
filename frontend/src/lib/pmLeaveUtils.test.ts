@@ -171,6 +171,7 @@ describe("pmLeaveUtils", () => {
       standby_shifts: 1,
       carried_count: 1,
       pending_count: 0,
+      period_status: "open",
     } satisfies import("@/services/pmWorkspaceService").PmOvertimeStandbyMemberRollup;
     const csv = buildPmHoursSummaryCsv([{ member, totals: member }], true);
     expect(csv).toContain(

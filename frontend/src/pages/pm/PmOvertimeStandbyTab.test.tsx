@@ -179,6 +179,7 @@ describe("PmOvertimeStandbyTab export", () => {
         standby_shifts: 0,
         carried_count: 1,
         pending_count: 0,
+        period_status: "open" as const,
         approved_count: 1,
         rejected_count: 1,
       },
@@ -225,6 +226,7 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
     standby_shifts: 1,
     carried_count: 1,
     pending_count: 0,
+    period_status: "closed" as const,
   };
   const entry = {
     id: 1,
@@ -337,7 +339,7 @@ describe("PmOvertimeStandbyTab team breakdown", () => {
 
   it("exports only the selected employee workbook from the ledger drawer", async () => {
     const workbook = new Blob(["employee workbook"]);
-    // This person's month is still open although the team's is closed: the server's name wins.
+    // The server's file name is used as it is.
     const filename = "pm-ot-standby-employee-1-2026-12-provisional.xlsx";
     vi.mocked(pmWorkspaceService.downloadLineManagerOvertimeStandbyWorkbook).mockResolvedValue({
       blob: workbook,
@@ -512,6 +514,7 @@ describe("PmOvertimeStandbyTab approved overtime split", () => {
     standby_shifts: 0,
     carried_count: 0,
     pending_count: 0,
+    period_status: "closed" as const,
   };
   const entry = {
     id: 1,
@@ -603,6 +606,7 @@ describe("PmOvertimeStandbyDrawer exports", () => {
     standby_shifts: 0,
     carried_count: 0,
     pending_count: 0,
+    period_status: "closed" as const,
   };
   const entry = {
     id: 1,
