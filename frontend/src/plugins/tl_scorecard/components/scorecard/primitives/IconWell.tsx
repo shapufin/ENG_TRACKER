@@ -9,9 +9,6 @@ export const SCORECARD_CARD_CLASS = `${surface.card} ${surface.cardRaised} text-
 /** Scoped exception (D2): tinted header strip inside a card. */
 export const SCORECARD_TINTED_HEADER_CLASS = "border-b border-border bg-muted/50 px-4 py-2.5";
 
-/** Scoped exception (D2): recessed sub-panel well inside a card. */
-export const SCORECARD_WELL_CLASS = "rounded-lg border border-border bg-muted/50 p-3";
-
 export interface IconWellProps {
   tone?: Tone;
   children: ReactNode;
