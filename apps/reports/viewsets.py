@@ -28,6 +28,7 @@ from core.mixins.permissions import (
     is_cr_admin,
 )
 from core.utils.csv_safe import xlsx_safe_row
+from core.pagination import LargeResultsPagination
 from core.utils.sheet_titles import safe_sheet_title
 from .filters import (
     UnifiedReportFilter,
@@ -1150,6 +1151,7 @@ class AuditLogViewSet(HbprBlockedMixin, TeamLeaderFilterMixin, viewsets.ReadOnly
     queryset = AuditLog.objects.all().select_related('user')
     serializer_class = AuditLogSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = LargeResultsPagination
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
     search_fields = ['user__username', 'object_repr', 'changes_summary']
     filterset_fields = ['action', 'model_name', 'user']

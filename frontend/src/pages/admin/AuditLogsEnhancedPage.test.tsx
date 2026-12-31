@@ -137,4 +137,25 @@ describe("AuditLogsEnhancedPage", () => {
       expect(auditService.downloadArchive).toHaveBeenCalledWith("audit_logs_2026_09.json.gz");
     });
   });
+
+  it("says when older entries are not in the table", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    vi.mocked(auditService.getLogs).mockResolvedValue({
+      results: [{ id: 1, action: "CREATE", model_name: "x", timestamp: "2026-09-01T00:00:00Z" }],
+      count: 250,
+    } as any);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuditLogsEnhancedPage />
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText(/Showing the latest 1 of 250 entries/)).toBeInTheDocument();
+  });
 });

@@ -14,13 +14,21 @@ export const AutoMatchReview: React.FC = () => {
   const { canManage } = usePluginPermissions();
   const canReview = canManage("ticket_kpi") && (isTeamLeader || isAdmin || isSuperuser);
 
-  const { data: overtime = [] } = useQuery({
+  const {
+    data: overtime = [],
+    isError: overtimeFailed,
+    refetch: refetchOvertime,
+  } = useQuery({
     queryKey: ["ticket_kpi", "links", "pending"],
     queryFn: () => ticketKPIService.getLinks({ review_status: "pending" }),
     enabled: canReview,
   });
 
-  const { data: standby = [] } = useQuery({
+  const {
+    data: standby = [],
+    isError: standbyFailed,
+    refetch: refetchStandby,
+  } = useQuery({
     queryKey: ["ticket_kpi", "standby-links", "pending"],
     queryFn: () => ticketKPIService.listStandbyLinks({ review_status: "pending" }),
     enabled: canReview,
@@ -49,11 +57,28 @@ export const AutoMatchReview: React.FC = () => {
   });
 
   const links = [...overtime, ...standby];
-  if (!canReview || links.length === 0) return null;
+  const failed = overtimeFailed || standbyFailed;
+  if (!canReview || (links.length === 0 && !failed)) return null;
 
   return (
     <section className="space-y-2 rounded-md border p-4">
       <h2 className="text-sm font-semibold">Pending KPI ticket matches</h2>
+      {failed && (
+        <div role="alert" className="flex items-center justify-between gap-3 text-sm">
+          <span>Could not load pending ticket matches.</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void refetchOvertime();
+              void refetchStandby();
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
       <ul className="space-y-2">
         {links.map((link) => {
           const record =

@@ -1,10 +1,9 @@
+import { listAllPages } from "@/lib/list-all-pages";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
-import { extractResponseResults } from "@/lib/api-utils";
 import { buildAnalyticsParams } from "@/lib/analytics-params";
 import { toLocalISODate } from "@/lib/date-format-utils";
-import type { PaginatedResponse } from "@/types";
 import type {
   AnalyticsData,
   TeamOption,
@@ -58,18 +57,12 @@ export const useAnalyticsPage = () => {
 
   const { data: teams } = useQuery({
     queryKey: ["teams-list"],
-    queryFn: async () => {
-      const response = await api.get<TeamOption[] | PaginatedResponse<TeamOption>>("/users/teams/");
-      return extractResponseResults(response);
-    },
+    queryFn: () => listAllPages<TeamOption>("/users/teams/"),
   });
 
   const { data: usersList } = useQuery({
     queryKey: ["users-list"],
-    queryFn: async () => {
-      const response = await api.get<UserOption[] | PaginatedResponse<UserOption>>("/users/users/");
-      return extractResponseResults(response);
-    },
+    queryFn: () => listAllPages<UserOption>("/users/users/"),
   });
 
   const {

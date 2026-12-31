@@ -1,4 +1,5 @@
 /** API service for the Skills plugin. */
+import { listAllPages } from "@/lib/list-all-pages";
 import api from "@/lib/api";
 import { normalizeList } from "@/lib/api-utils";
 import type { PaginatedResponse } from "@/types";
@@ -39,8 +40,7 @@ export const skillCategoryService = {
   list: async (activeOnly?: boolean): Promise<SkillCategory[]> => {
     const params: Record<string, string> = {};
     if (activeOnly) addDefinedParam(params, "active", "true");
-    const resp = await api.get(`${BASE}/categories/`, { params });
-    return normalizeList<SkillCategory>(resp.data);
+    return listAllPages<SkillCategory>(`${BASE}/categories/`, params);
   },
   get: async (id: number): Promise<SkillCategory> => {
     const resp = await api.get(`${BASE}/categories/${id}/`);
@@ -71,8 +71,7 @@ export const skillService = {
       addDefinedParam(params, "search", filters.search);
       if (filters.active !== undefined) addDefinedParam(params, "active", filters.active);
     }
-    const resp = await api.get(`${BASE}/skills/`, { params });
-    return normalizeList<Skill>(resp.data);
+    return listAllPages<Skill>(`${BASE}/skills/`, params);
   },
   get: async (id: number): Promise<Skill> => {
     const resp = await api.get(`${BASE}/skills/${id}/`);

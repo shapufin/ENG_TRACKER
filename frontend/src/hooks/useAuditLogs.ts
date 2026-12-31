@@ -55,6 +55,7 @@ export const useAuditLogs = ({ filterAction, filterModel, searchQuery }: UseAudi
 
   return {
     logs,
+    total: logsData?.count ?? logs.length,
     isLoading,
     stats,
     statsLoading,
