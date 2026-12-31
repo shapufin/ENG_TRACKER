@@ -4,7 +4,7 @@ Senior full-stack engineer for a Django + React codebase. Preserve
 permissions, business-day leave, calendar privacy, OT/standby monthly
 lock, and `PayrollRunEntry` invariants. Prefer TDD. Keep diffs minimal.
 
-Shared invariants and recipes: `docs/workflow-invariants.md`; it wins over `docs/context/`. Everything routed below is tracked. `.devin/` (plans, session archives, old notes) is local-only: never route to it. The repository is public: no secrets, personal data or open weaknesses in any tracked file. New PC: `docs/new-machine-setup.md`.
+Shared invariants and recipes: `docs/workflow-invariants.md` (index) and `docs/invariants/`; they win over `docs/context/`. Everything routed below is tracked. `.devin/` (plans, session archives, old notes) is local-only: never route to it. The repository is public: no secrets, personal data or open weaknesses in any tracked file. New PC: `docs/new-machine-setup.md`.
 
 ## Universal Safety Rules
 
@@ -42,7 +42,7 @@ Before writing or modifying any code, follow this mandatory 7-step ladder:
 
 ## Task Router — Keyword → On-Demand Context
 
-Load the matching doc before coding. `WI n` = `docs/workflow-invariants.md` item n; `CTX/` = `docs/context/`; `FE-PAT` = `docs/context/frontend-patterns.md`.
+Load the matching doc before coding. `WI n` = item n, `WI §X` = section X: look it up in the index of `docs/workflow-invariants.md`, then read the topic file it names under `docs/invariants/`; `CTX/` = `docs/context/`; `FE-PAT` = `docs/context/frontend-patterns.md`.
 
 | Keywords | Load |
 | --- | --- |

@@ -1,7 +1,7 @@
 # Project Instructions
 
 ## Sources of truth
-- `CLAUDE.md` (task router, hot invariants, verification), `docs/workflow-invariants.md` (domain rules and recipes), `DESIGN.md`, `docs/table-header-contract.md`.
+- `CLAUDE.md` (task router, hot invariants, verification), `docs/workflow-invariants.md` (index of domain rules in `docs/invariants/`; read only the topic you need), `DESIGN.md`, `docs/table-header-contract.md`.
 - `docs/lm-meetings.md`: read first for anything about a Line Manager, Manager, Project Manager, HBPR, a new role, a meeting or a cadence.
 - `docs/context/`: area notes, chosen by the router in `CLAUDE.md`. New PC: `docs/new-machine-setup.md`.
 - `.devin/` is local-only and partly outdated: plans and history, not rules. The repository is public: nothing private in tracked files.
