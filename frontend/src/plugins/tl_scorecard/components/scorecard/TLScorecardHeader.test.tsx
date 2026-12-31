@@ -94,6 +94,8 @@ describe("TLScorecardHeader (mockup button hierarchy)", () => {
     expect(pair!.contains(guide)).toBe(false);
     const row = pair!.parentElement!;
     expect(row.className).not.toMatch(/(^|\s)sm:flex-nowrap(\s|$)/);
+    // An unconditional shrink-0 stopped the row wrapping on a 390px phone.
+    expect(row).not.toHaveClass("shrink-0");
   });
 
   it("uses the shared page header, not its own full-width band", async () => {

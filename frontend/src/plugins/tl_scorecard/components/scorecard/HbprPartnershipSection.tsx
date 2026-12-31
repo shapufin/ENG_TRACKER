@@ -20,11 +20,7 @@ import {
 import { EvidencePackDialog } from "./EvidencePackDialog";
 import { HbprCadenceDialog } from "./HbprCadenceDialog";
 import { HbprCadenceMissingBanner } from "./HbprCadenceMissingBanner";
-import {
-  SCORECARD_CARD_CLASS,
-  SCORECARD_TINTED_HEADER_CLASS,
-  SCORECARD_WELL_CLASS,
-} from "./primitives";
+import { SCORECARD_CARD_CLASS, SCORECARD_TINTED_HEADER_CLASS } from "./primitives";
 
 interface HbprPartnershipSectionProps {
   partnership: HbprPartnership | undefined;
@@ -160,9 +156,12 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 p-4 md:grid-cols-3">
-                {/* Well 1: Last meeting held */}
-                <div className={SCORECARD_WELL_CLASS}>
+              <div
+                data-testid="hbpr-schedule-columns"
+                className="divide-line-subtle grid grid-cols-1 divide-y md:grid-cols-3 md:divide-x md:divide-y-0"
+              >
+                {/* Last meeting held */}
+                <div className="p-4">
                   <div className="text-muted-foreground text-xs font-semibold">
                     Last meeting held
                   </div>
@@ -173,8 +172,8 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Well 2: Next meeting slot */}
-                <div className={cn(SCORECARD_WELL_CLASS, "flex flex-col justify-between gap-2")}>
+                {/* Next meeting slot */}
+                <div className="p-4">
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground text-xs font-semibold">
@@ -211,11 +210,11 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Well 3: EPR milestones */}
-                <div className={cn(SCORECARD_WELL_CLASS, "flex flex-col justify-between gap-2")}>
+                {/* EPR milestones */}
+                <div className="space-y-2 p-4">
                   <div className="text-muted-foreground text-xs font-semibold">EPR milestones</div>
                   <div className="space-y-1.5 text-xs">
-                    <div className="border-line-subtle bg-card flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-2">
                         {assignment.epr_mid_year ? (
                           <CheckCircle2
@@ -239,7 +238,7 @@ export const HbprPartnershipSection: React.FC<HbprPartnershipSectionProps> = ({
                         {assignment.epr_mid_year ? "Logged" : "Not logged"}
                       </span>
                     </div>
-                    <div className="border-line-subtle bg-card flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-2">
                         {assignment.epr_year_end ? (
                           <CheckCircle2

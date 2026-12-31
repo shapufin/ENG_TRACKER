@@ -1,8 +1,6 @@
 import React from "react";
-import { Badge } from "@/components/ui/badge";
-import { toneSurfaceClass } from "@/components/ui/tone";
+import { toneTextClass } from "@/components/ui/tone";
 import { currentBusinessDateISO, formatDateDDMMYYYY } from "@/lib/date-format-utils";
-import { cn } from "@/lib/utils";
 import type { MeetingOverview } from "../../types/meetings";
 import { deadlineOf } from "./meetingMeta";
 
@@ -29,8 +27,6 @@ export const MinutesDeadline: React.FC<{ row: OverviewRow }> = ({ row }) => {
         ? "Overdue"
         : `Due ${formatDateDDMMYYYY(due)}`;
   return (
-    <Badge variant="outline" className={cn("whitespace-nowrap", toneSurfaceClass[tone])}>
-      {label}
-    </Badge>
+    <span className={`text-xs font-medium whitespace-nowrap ${toneTextClass[tone]}`}>{label}</span>
   );
 };

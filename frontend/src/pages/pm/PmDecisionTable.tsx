@@ -569,8 +569,9 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
           <p>No pending Line Manager leave requests require your decision.</p>
         </div>
       ) : (
-        <>
-          <div className={cn("hidden overflow-x-auto", !compact && "md:block")}>
+        <div className="@container">
+          {/* The card's width decides, not the screen's: the sidebar takes a varying share. */}
+          <div className={cn("hidden overflow-x-auto", !compact && "@4xl:block")}>
             <table className="w-full text-sm">
               <thead>
                 <tr className={TABLE_HEAD_ROW_CLASS}>
@@ -599,8 +600,8 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                           <div className="flex items-center gap-2.5">
                             <InitialsAvatar name={displayName} />
                             <div className="min-w-0">
-                              <p className="text-foreground truncate font-medium">{displayName}</p>
-                              <p className="text-muted-foreground truncate text-xs">
+                              <p className="text-foreground font-medium">{displayName}</p>
+                              <p className="text-muted-foreground text-xs">
                                 {row.team_name ?? lm?.team_name ?? "No team assigned"}
                               </p>
                             </div>
@@ -647,7 +648,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                             <Button
                               type="button"
                               size="xs"
-                              variant="default"
+                              variant="outline"
                               disabled={isBusy}
                               aria-label={`Approve leave for ${rowLabel}`}
                               onClick={() => approveMutate(row.id)}
@@ -691,7 +692,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             </table>
           </div>
 
-          <div className={cn("divide-line-subtle divide-y", !compact && "md:hidden")}>
+          <div className={cn("divide-line-subtle divide-y", !compact && "@4xl:hidden")}>
             {visibleRows.map((row) => {
               const lm = lmMap.get(row.user);
               const displayName = requestName(row, lmMap);
@@ -715,7 +716,8 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-foreground font-mono font-medium tabular-nums">
                       {formatShortDateRange(row.start_date, row.end_date)} ·{" "}
-                      {formatDays(row.days_requested)}
+                      {formatDays(row.days_requested)} {formatLeaveTypeLabel(row.request_type)}
+                      {lm?.balance ? ` · ${lm.balance.remaining}d left` : ""}
                     </span>
                     <span className="text-muted-foreground font-mono tabular-nums">
                       {renderDueStatus(row)}
@@ -739,7 +741,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
                     <Button
                       type="button"
                       size="sm"
-                      variant="default"
+                      variant="outline"
                       className="gap-1"
                       disabled={isBusy}
                       aria-label={`Approve leave for ${rowLabel}`}
@@ -775,7 +777,7 @@ export const PmDecisionTable: React.FC<PmDecisionTableProps> = ({
             </span>
             <span>Click overlap or details to inspect reason &amp; team leave</span>
           </div>
-        </>
+        </div>
       )}
     </Card>
   );

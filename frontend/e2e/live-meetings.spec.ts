@@ -296,7 +296,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByText(/^Changed since you shared it/)).toHaveCount(0);
 
       // Shared, so it cannot be discarded: it is not offered.
-      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("button", { name: "Export & more" }).click();
       await expect(page.getByRole("menuitem", { name: "Copy minutes" })).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "Discard meeting" })).toHaveCount(0);
       await page.keyboard.press("Escape");
@@ -576,7 +576,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(add).toBeFocused();
       await expect(item).toHaveValue("Goes with the meeting");
 
-      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("button", { name: "Export & more" }).click();
       await page.getByRole("menuitem", { name: "Discard meeting" }).click();
       const dialog = page.getByRole("dialog", { name: "Discard this meeting?" });
       await expect(dialog.getByText("Goes with the meeting").first()).toBeVisible();
@@ -817,7 +817,7 @@ for (const scheme of ["light", "dark"] as const) {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       const { id } = await enterPast(page, "1-on-1");
       const menu = async (item: string) => {
-        await page.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("button", { name: "Export & more" }).click();
         return page.getByRole("menuitem", { name: item });
       };
       await expect(await menu("Copy minutes")).toBeDisabled();
@@ -1173,7 +1173,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(shareIt).toBeFocused();
-      const more = page.getByRole("button", { name: "More actions" });
+      const more = page.getByRole("button", { name: "Export & more" });
       await more.focus();
       await page.keyboard.press("Enter");
       await look("menu");

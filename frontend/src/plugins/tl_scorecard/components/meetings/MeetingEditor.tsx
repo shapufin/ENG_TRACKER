@@ -5,13 +5,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   Download,
   FileText,
   History,
   Lock,
-  MoreHorizontal,
   Share2,
   Trash2,
   Users,
@@ -386,12 +386,12 @@ export const MeetingEditor: React.FC<{ meeting: LiveMeeting }> = ({ meeting }) =
               <Button
                 ref={menuButton}
                 type="button"
-                variant="ghost"
-                size="control-icon-sm"
-                className={cn("shrink-0", touchTargetIcon)}
-                aria-label="More actions"
+                variant="outline"
+                size="control"
+                className={cn("shrink-0 max-sm:px-2.5", touchTarget)}
               >
-                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                Export &amp; more
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">

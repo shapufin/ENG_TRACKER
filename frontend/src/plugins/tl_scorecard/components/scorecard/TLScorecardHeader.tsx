@@ -185,7 +185,7 @@ export const TLScorecardHeader: React.FC<TLScorecardHeaderProps> = ({
         ) : undefined
       }
       actions={
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0 xl:flex-nowrap">
           {year != null && onYearChange && (
             <div className="border-border bg-muted/50 flex items-center gap-1 rounded-lg border p-0.5">
               {month != null && onMonthChange && (

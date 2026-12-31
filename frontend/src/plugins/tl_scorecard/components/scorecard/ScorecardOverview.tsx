@@ -103,98 +103,105 @@ export const ScorecardOverview: React.FC<ScorecardOverviewProps> = ({
       title="Approvals & Engagement"
       description="Monthly decision SLAs, 1-on-1 coverage, and the automated engagement index"
     >
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricTile
-          label="Leave decided ≤ 2d"
-          value={leave.pct_within_2_days !== null ? `${leave.pct_within_2_days}%` : "—"}
-          tone={leaveTone}
-          icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
-          subtext={
-            leave.decided_count === 0
-              ? "No decisions yet this month"
-              : leave.within_2_days != null
-                ? `${leave.within_2_days} of ${leave.decided_count} submitted this month, decided in time`
-                : `${leave.decided_count} requests submitted this month`
-          }
-          secondaryLine={`${leave.pending_at_month_end} pending at month-end`}
-          trailing={
-            leave.pct_within_2_days !== null ? (
-              <ProgressRing
-                percent={leave.pct_within_2_days}
-                tone={leaveTone}
-                label={
-                  leave.within_2_days != null
-                    ? `${leave.within_2_days}/${leave.decided_count}`
-                    : `${leave.pct_within_2_days}%`
-                }
-                ariaLabel="Leave decided within 2 business days"
-              />
-            ) : undefined
-          }
-        />
+      <div
+        data-testid="approvals-surface"
+        className={cn(SCORECARD_CARD_CLASS, "flex flex-col overflow-hidden")}
+      >
+        <div className="bg-border grid grid-cols-1 gap-px border-b sm:grid-cols-2 lg:grid-cols-4">
+          <MetricTile
+            flat
+            label="Leave decided ≤ 2d"
+            value={leave.pct_within_2_days !== null ? `${leave.pct_within_2_days}%` : "—"}
+            tone={leaveTone}
+            icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={
+              leave.decided_count === 0
+                ? "No decisions yet this month"
+                : leave.within_2_days != null
+                  ? `${leave.within_2_days} of ${leave.decided_count} submitted this month, decided in time`
+                  : `${leave.decided_count} requests submitted this month`
+            }
+            secondaryLine={`${leave.pending_at_month_end} pending at month-end`}
+            trailing={
+              leave.pct_within_2_days !== null ? (
+                <ProgressRing
+                  percent={leave.pct_within_2_days}
+                  tone={leaveTone}
+                  label={
+                    leave.within_2_days != null
+                      ? `${leave.within_2_days}/${leave.decided_count}`
+                      : `${leave.pct_within_2_days}%`
+                  }
+                  ariaLabel="Leave decided within 2 business days"
+                />
+              ) : undefined
+            }
+          />
 
-        <MetricTile
-          label="Overtime decided within 2 working days"
-          value={overtime.pct_within_sla != null ? `${overtime.pct_within_sla}%` : "—"}
-          tone={otTone}
-          icon={<CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />}
-          subtext={
-            overtime.decided_count === 0
-              ? "No decisions yet this month"
-              : overtime.within_sla != null
-                ? `${overtime.within_sla} of ${overtime.decided_count} decided in time · average ${overtime.avg_turnaround_days}d`
-                : `${overtime.decided_count} requests submitted this month · average ${overtime.avg_turnaround_days}d`
-          }
-          trailing={
-            overtime.pct_within_sla != null ? (
-              <ProgressRing
-                percent={overtime.pct_within_sla}
-                tone={otTone}
-                label={`${overtime.avg_turnaround_days}d`}
-                ariaLabel="Overtime turnaround SLA"
-              />
-            ) : undefined
-          }
-        />
+          <MetricTile
+            flat
+            label="Overtime decided within 2 working days"
+            value={overtime.pct_within_sla != null ? `${overtime.pct_within_sla}%` : "—"}
+            tone={otTone}
+            icon={<CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={
+              overtime.decided_count === 0
+                ? "No decisions yet this month"
+                : overtime.within_sla != null
+                  ? `${overtime.within_sla} of ${overtime.decided_count} decided in time · average ${overtime.avg_turnaround_days}d`
+                  : `${overtime.decided_count} requests submitted this month · average ${overtime.avg_turnaround_days}d`
+            }
+            trailing={
+              overtime.pct_within_sla != null ? (
+                <ProgressRing
+                  percent={overtime.pct_within_sla}
+                  tone={otTone}
+                  label={`${overtime.avg_turnaround_days}d`}
+                  ariaLabel="Overtime turnaround SLA"
+                />
+              ) : undefined
+            }
+          />
 
-        <MetricTile
-          label="1-on-1 compliance (individual meetings)"
-          value={oneOnOnePct !== null ? `${oneOnOnePct}%` : "—"}
-          tone={oneOnOneTone}
-          icon={<Handshake className="h-3.5 w-3.5" aria-hidden="true" />}
-          subtext={
-            notStarted
-              ? "Month has not started"
-              : [oneOnOneFraction, oneOnOneTarget].filter(Boolean).join(" · ") || undefined
-          }
-          trailing={
-            oneOnOnePct !== null ? (
-              <ProgressRing
-                percent={oneOnOnePct}
-                tone={oneOnOneTone}
-                label={
-                  meetings.one_on_one_compliant != null && meetings.one_on_one_eligible != null
-                    ? `${meetings.one_on_one_compliant}/${meetings.one_on_one_eligible}`
-                    : `${oneOnOnePct}%`
-                }
-                ariaLabel="1-on-1 compliance"
-              />
-            ) : undefined
-          }
-        />
+          <MetricTile
+            flat
+            label="1-on-1 compliance (individual meetings)"
+            value={oneOnOnePct !== null ? `${oneOnOnePct}%` : "—"}
+            tone={oneOnOneTone}
+            icon={<Handshake className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext={
+              notStarted
+                ? "Month has not started"
+                : [oneOnOneFraction, oneOnOneTarget].filter(Boolean).join(" · ") || undefined
+            }
+            trailing={
+              oneOnOnePct !== null ? (
+                <ProgressRing
+                  percent={oneOnOnePct}
+                  tone={oneOnOneTone}
+                  label={
+                    meetings.one_on_one_compliant != null && meetings.one_on_one_eligible != null
+                      ? `${meetings.one_on_one_compliant}/${meetings.one_on_one_eligible}`
+                      : `${oneOnOnePct}%`
+                  }
+                  ariaLabel="1-on-1 compliance"
+                />
+              ) : undefined
+            }
+          />
 
-        <MetricTile
-          label="Direct reports"
-          value={team_size}
-          tone="info"
-          icon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
-          subtext="Active direct reports"
-          secondaryLine="View Roster →"
-          onClick={onOpenTeam ?? (() => navigate("/tl-scorecard?tab=team"))}
-        />
-      </div>
+          <MetricTile
+            flat
+            label="Direct reports"
+            value={team_size}
+            tone="info"
+            icon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
+            subtext="Active direct reports"
+            secondaryLine="View Roster →"
+            onClick={onOpenTeam ?? (() => navigate("/tl-scorecard?tab=team"))}
+          />
+        </div>
 
-      <div className={cn(SCORECARD_CARD_CLASS, "flex flex-col overflow-hidden")}>
         <div
           className={cn(SCORECARD_TINTED_HEADER_CLASS, "flex items-center justify-between gap-3")}
         >
