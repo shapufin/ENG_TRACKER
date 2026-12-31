@@ -1206,6 +1206,21 @@ class PayrollSettlementColumnTests(TestCase):
 
 
 
+class ExportExcelCombinedColumnsTests(TestCase):
+    """The Reports page sends ``report_type=combined`` without ``group_by_tl``."""
+
+    def test_the_ungrouped_combined_sheet_has_every_figure_column(self):
+        admin = User.objects.create_superuser('combined_admin', 'c@example.com', 'pw')
+        self.client.force_login(admin)
+        response = self.client.get('/api/reports/export-excel/', {'report_type': 'combined'})
+        self.assertEqual(response.status_code, 200)
+        sheet = openpyxl.load_workbook(io.BytesIO(response.content))['Combined']
+        headers = [cell.value for cell in sheet[1]]
+        for expected in ('OT Total Hours', 'SB Total Hours', 'Leave Total Days'):
+            self.assertIn(expected, headers)
+        self.assertEqual(len(headers), len([cell.value for cell in sheet[2]]))
+
+
 class ExportExcelFilterValidationTests(TestCase):
     """SEC-15: a malformed filter is a 400 for the client, not a 500."""
 

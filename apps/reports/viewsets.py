@@ -577,11 +577,11 @@ class ExportExcelView(HbprBlockedMixin, APIView):
                 ws = wb.active
                 ws.title = report_type.capitalize()
                 headers = ['User ID', 'Username', 'Full Name', 'Team', 'Manager', 'Line Manager']
-                if report_type == 'overtime':
+                if report_type in ('overtime', 'combined'):
                     headers.extend(['OT Total Hours', 'OT Approved', 'OT Entries'])
-                elif report_type == 'standby':
+                if report_type in ('standby', 'combined'):
                     headers.extend(['SB Total Hours', 'SB Approved', 'SB Entries'])
-                elif report_type == 'leave':
+                if report_type in ('leave', 'combined'):
                     headers.extend(['Leave Total Days', 'Leave Approved', 'Leave Entries'])
                 ws.append(headers)
                 for cell in ws[1]:
@@ -596,13 +596,13 @@ class ExportExcelView(HbprBlockedMixin, APIView):
                     row = [u.id, u.username, f"{u.first_name} {u.last_name}".strip() or u.username,
                            u.profile.get_primary_team().name if u.profile.get_primary_team() else '', ital_name, alb_name]
 
-                    if report_type == 'overtime':
+                    if report_type in ('overtime', 'combined'):
                         ot = ot_total.get(u.id, {'total_hours': 0, 'entries': 0})
                         row.extend([ot['total_hours'] or 0, ot_approved.get(u.id, 0) or 0, ot['entries']])
-                    elif report_type == 'standby':
+                    if report_type in ('standby', 'combined'):
                         sb = sb_total.get(u.id, {'total_hours': 0, 'entries': 0})
                         row.extend([sb['total_hours'] or 0, sb_approved.get(u.id, 0) or 0, sb['entries']])
-                    elif report_type == 'leave':
+                    if report_type in ('leave', 'combined'):
                         leave = leave_total.get(u.id, {'total_days': 0, 'entries': 0})
                         row.extend([leave['total_days'] or 0, leave_approved.get(u.id, 0) or 0, leave['entries']])
                     ws.append(xlsx_safe_row(row))
