@@ -50,7 +50,7 @@ const useBusinessDay = () => {
   return [day, refresh] as const;
 };
 
-export interface AvailabilityView {
+interface AvailabilityView {
   period: AvailabilityPreset | { from: string; to: string };
   filters: typeof NO_FILTERS;
 }

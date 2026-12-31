@@ -454,7 +454,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("textbox", { name: "Task 1" })).toBeVisible();
 
       await page.goto("/tl-scorecard?tab=meetings");
-      await page.getByRole("button", { name: "Start 1-on-1" }).click();
+      await page.getByRole("button", { name: "Start 1-on-1", exact: true }).click();
       await page.getByRole("dialog").getByRole("combobox").click();
       await page.getByRole("option").first().click();
       await page.getByRole("dialog").getByRole("button", { name: "Start meeting" }).click();
@@ -494,7 +494,7 @@ for (const scheme of ["light", "dark"] as const) {
       const { page, look, context } = lm;
       // Today's: an action of an older day is also listed in the shared meetings after it.
       await page.goto("/tl-scorecard?tab=meetings");
-      await page.getByRole("button", { name: "Start 1-on-1" }).click();
+      await page.getByRole("button", { name: "Start 1-on-1", exact: true }).click();
       await page.getByRole("dialog").getByRole("combobox").click();
       await page.getByRole("option").first().click();
       await page.getByRole("dialog").getByRole("button", { name: "Start meeting" }).click();
@@ -1373,7 +1373,7 @@ for (const scheme of ["light", "dark"] as const) {
       const shell = page.getByRole("dialog");
       await page.goto("/tl-scorecard?tab=meetings");
       // No squad or Manager schedule: only a Line Manager plans those.
-      await expect(page.getByRole("button", { name: "Start 1-on-1" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Start 1-on-1", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Add meeting" })).toHaveCount(0);
       await look("manager-meetings");
       // The form is only for the Manager meeting.
@@ -1382,7 +1382,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(shell.locator("#meeting-type")).toHaveCount(0);
       await page.keyboard.press("Escape");
 
-      await page.getByRole("button", { name: "Start 1-on-1" }).click();
+      await page.getByRole("button", { name: "Start 1-on-1", exact: true }).click();
       await shell.getByRole("combobox").click();
       // The Line Manager who reports to them is not somebody to hold a 1-on-1 with.
       await expect(page.getByRole("option")).toHaveCount(2);
