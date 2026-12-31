@@ -366,10 +366,11 @@ class UserSkillViewSet(PluginPermissionMixin, viewsets.ModelViewSet):
             qs = qs.filter(skill_id=skill_id)
         if category:
             qs = qs.filter(skill__category__code=category)
-        if min_level:
-            qs = qs.filter(level__gte=int(min_level))
-        if max_level:
-            qs = qs.filter(level__lte=int(max_level))
+        for lookup, raw in (('level__gte', min_level), ('level__lte', max_level)):
+            if raw:
+                if not raw.isdigit():
+                    raise ValidationError({'error': 'min_level and max_level must be whole numbers.'})
+                qs = qs.filter(**{lookup: int(raw)})
         return qs
 
     def perform_create(self, serializer):

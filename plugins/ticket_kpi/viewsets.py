@@ -1271,6 +1271,12 @@ class TicketUploadViewSet(HrOnlyBlockedMixin, PluginPermissionMixin, viewsets.Ge
                 {'error': 'batch_ids must be a non-empty list of batch IDs.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if len(batch_ids) > 500 or not all(str(b).isdigit() for b in batch_ids):
+            return Response(
+                {'error': 'batch_ids must be at most 500 numeric IDs.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        batch_ids = [int(b) for b in batch_ids]
 
         batches = {
             b.id: b for b in

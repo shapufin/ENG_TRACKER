@@ -193,8 +193,8 @@ def _preview_media(archive) -> dict:
         if not name.startswith('media/') or name.endswith('/'):
             continue
         total += 1
-        rel_path = name[len('media/'):]
-        if os.path.exists(os.path.join(media_root, rel_path)):
+        target = _safe_media_target(os.path.normpath(media_root), name[len('media/'):])
+        if os.path.exists(target):
             overwritten += 1
         else:
             new += 1

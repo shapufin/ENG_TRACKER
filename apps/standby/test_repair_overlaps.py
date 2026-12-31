@@ -1,6 +1,7 @@
 """repair_standby_overlaps: trims the 'tail covered' pairs of the old weekly generator (Batch C)."""
 import json
 import tempfile
+from unittest.mock import patch
 from datetime import date, time
 from io import StringIO
 from pathlib import Path
@@ -166,3 +167,21 @@ class RepairStandbyOverlapsTests(TestCase):
 
     def _finalize(self, pk):
         self._entry(pk, 'finalized')
+
+    def _restore_after_apply(self):
+        out = StringIO()
+        backup = next(Path(self.backups).iterdir())
+        call_command('repair_standby_overlaps', '--restore', str(backup), '--apply', '--confirm', CONFIRM, stdout=out)
+        return out.getvalue()
+
+    def test_restore_leaves_a_row_that_has_since_been_paid(self):
+        self.apply()
+        self._finalize(self.a)
+        self.assertIn('SKIPPED', self._restore_after_apply())
+        self.assertEqual(reload(self.a).hours, 6)
+
+    def test_restore_leaves_a_row_in_a_year_closed_since(self):
+        self.apply()
+        with patch('apps.standby.management.commands.repair_standby_overlaps.is_year_closed', return_value=True):
+            self.assertIn('SKIPPED', self._restore_after_apply())
+        self.assertEqual(reload(self.a).hours, 6)

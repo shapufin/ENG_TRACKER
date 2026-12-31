@@ -13,6 +13,9 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import api from "@/lib/api";
+import { handleApiError } from "@/lib/error-handler";
+
+vi.mock("@/lib/error-handler", () => ({ handleApiError: vi.fn() }));
 
 const mockApi = api as unknown as {
   get: ReturnType<typeof vi.fn>;
@@ -96,5 +99,15 @@ describe("AnalyticsConfigModal", () => {
         expect.objectContaining({ trend_threshold: 0.25 })
       );
     });
+  });
+
+  it("says when saving fails and stays open", async () => {
+    mockApi.get.mockResolvedValue({ data: { id: 1, enabled_metrics: [] } });
+    mockApi.patch.mockRejectedValue(new Error("nope"));
+    const onOpenChange = vi.fn();
+    renderWithProviders(<AnalyticsConfigModal open={true} onOpenChange={onOpenChange} />);
+    fireEvent.click(await screen.findByRole("button", { name: /save/i }));
+    await waitFor(() => expect(handleApiError).toHaveBeenCalled());
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 });

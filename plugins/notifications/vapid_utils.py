@@ -67,7 +67,11 @@ def generate_vapid_keys():
         ),
     }
     try:
-        VAPID_KEYS_FILE.write_text(json.dumps(keys))
+        # Owner-only from the first byte: this file holds the private key.
+        fd = os.open(VAPID_KEYS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(json.dumps(keys))
         logger.info("Generated and saved VAPID keys to %s", VAPID_KEYS_FILE)
     except Exception as e:
         logger.warning("Could not save VAPID keys to file: %s", e)

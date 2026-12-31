@@ -1,3 +1,4 @@
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import React, { useState } from "react";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { FormDialog } from "@/components/ui/FormDialog";
@@ -18,9 +19,8 @@ interface LogIdleStatusUpdateDialogProps {
 
 /** Monday of the current week — `week_of` is the Monday of the reported week. */
 const currentMonday = () => {
-  const now = new Date();
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const monday = new Date(`${currentBusinessDateISO()}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
   return monday.toISOString().slice(0, 10);
 };
 

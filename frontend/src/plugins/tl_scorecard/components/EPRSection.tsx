@@ -1,3 +1,4 @@
+import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import React, { useState } from "react";
 import { ChevronRight, ClipboardCheck, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -322,7 +323,7 @@ const StageTracker: React.FC<{
   dueDates?: Partial<Record<EPRStage, string>>;
 }> = ({ cycles, teamSize, dueDates }) => {
   const total = Math.max(teamSize, cycles.length);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = currentBusinessDateISO();
   return (
     <div role="group" aria-label="EPR stage tracker" className="mt-3 space-y-2">
       <div className="grid gap-3 sm:grid-cols-3">
