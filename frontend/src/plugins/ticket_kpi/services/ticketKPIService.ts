@@ -1,3 +1,4 @@
+import { listAllPages } from "@/lib/list-all-pages";
 import api from "@/lib/api";
 import { normalizeList } from "@/lib/api-utils";
 import type { PaginatedResponse } from "@/types";
@@ -200,11 +201,8 @@ export const ticketKPIService = {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
-  async getMyBatches(): Promise<TicketImportBatch[]> {
-    const { data } = await api.get<TicketImportBatch[] | PaginatedResponse<TicketImportBatch>>(
-      "/plugins/ticket_kpi/upload/my_batches/"
-    );
-    return normalizeList(data);
+  getMyBatches(): Promise<TicketImportBatch[]> {
+    return listAllPages<TicketImportBatch>("/plugins/ticket_kpi/upload/my_batches/");
   },
   async getTeamBatches(month?: string): Promise<TicketImportBatch[]> {
     const batches: TicketImportBatch[] = [];
@@ -471,14 +469,10 @@ export const ticketKPIService = {
     );
     return data;
   },
-  async getLinks(params?: {
+  getLinks(params?: {
     review_status?: "pending" | "confirmed" | "rejected";
   }): Promise<TicketOvertimeLink[]> {
-    const { data } = await api.get<TicketOvertimeLink[] | PaginatedResponse<TicketOvertimeLink>>(
-      "/plugins/ticket_kpi/links/",
-      { params }
-    );
-    return normalizeList(data);
+    return listAllPages<TicketOvertimeLink>("/plugins/ticket_kpi/links/", params);
   },
   async createLink(
     overtimeLogId: number,
@@ -513,12 +507,8 @@ export const ticketKPIService = {
     );
     return data;
   },
-  async listStandbyLinks(params?: { review_status?: TicketStandbyLink["review_status"] }) {
-    const { data } = await api.get<TicketStandbyLink[] | PaginatedResponse<TicketStandbyLink>>(
-      "/plugins/ticket_kpi/standby-links/",
-      { params }
-    );
-    return normalizeList(data);
+  listStandbyLinks(params?: { review_status?: TicketStandbyLink["review_status"] }) {
+    return listAllPages<TicketStandbyLink>("/plugins/ticket_kpi/standby-links/", params);
   },
   async createStandbyLink(standbyLogId: number, normalizedTicketId: number, note = "") {
     const { data } = await api.post<TicketStandbyLink>("/plugins/ticket_kpi/standby-links/", {

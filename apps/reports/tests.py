@@ -238,6 +238,18 @@ class LeaveExportTests(TestCase):
         self.assertEqual(result[:2], b'PK')
 
 
+class AuditLogPageSizeTests(TestCase):
+    def test_the_requested_page_size_is_honoured(self):
+        staff = User.objects.create_user(username='audit-page', password='testpass', is_staff=True)
+        AuditLog.objects.bulk_create(
+            [AuditLog(user=staff, action='CREATE', model_name='overtimelog') for _ in range(60)]
+        )
+        client = APIClient()
+        client.force_authenticate(staff)
+        response = client.get('/api/reports/audit-logs/', {'page_size': 100})
+        self.assertGreaterEqual(len(response.data['results']), 60)
+
+
 class AuditLogExportTests(TestCase):
     """The /reports/audit-logs/export/ endpoint must return CSV.
 

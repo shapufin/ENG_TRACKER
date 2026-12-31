@@ -1,3 +1,4 @@
+import { listAllPages } from "@/lib/list-all-pages";
 import api from "@/lib/api";
 import { normalizeList } from "@/lib/api-utils";
 import type { PaginatedResponse } from "@/types";
@@ -21,18 +22,18 @@ export const onboardingService = {
     return normalizeList(data);
   },
 
-  async getFolders(clientId: number, parentId: number | null): Promise<Folder[]> {
-    const { data } = await api.get<Folder[] | PaginatedResponse<Folder>>(`${BASE}/folders/`, {
-      params: { client_id: clientId, parent_id: parentId ?? "" },
+  getFolders(clientId: number, parentId: number | null): Promise<Folder[]> {
+    return listAllPages<Folder>(`${BASE}/folders/`, {
+      client_id: clientId,
+      parent_id: parentId ?? "",
     });
-    return normalizeList(data);
   },
 
-  async getDocuments(clientId: number, folderId: number | null): Promise<Document[]> {
-    const { data } = await api.get<Document[] | PaginatedResponse<Document>>(`${BASE}/documents/`, {
-      params: { client_id: clientId, folder_id: folderId ?? "" },
+  getDocuments(clientId: number, folderId: number | null): Promise<Document[]> {
+    return listAllPages<Document>(`${BASE}/documents/`, {
+      client_id: clientId,
+      folder_id: folderId ?? "",
     });
-    return normalizeList(data);
   },
 
   createFolder: (data: { client: number; parent: number | null; name: string }) =>

@@ -38,7 +38,7 @@ export const AuditLogsEnhancedPage: React.FC = () => {
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
   const [isArchiving, setIsArchiving] = useState(false);
 
-  const { logs, isLoading, stats, statsLoading } = useAuditLogs({
+  const { logs, total, isLoading, stats, statsLoading } = useAuditLogs({
     filterAction,
     filterModel,
     searchQuery,
@@ -164,7 +164,15 @@ export const AuditLogsEnhancedPage: React.FC = () => {
                 <EmptyState icon={Clock} title="No audit logs found" />
               </div>
             ) : (
-              <DataTable embedded columns={columns} data={logs} mobileCard={AUDIT_LOG_CARD} />
+              <>
+                <DataTable embedded columns={columns} data={logs} mobileCard={AUDIT_LOG_CARD} />
+                {total > logs.length && (
+                  <p className="text-muted-foreground border-line-subtle border-t px-4 py-2 text-xs">
+                    Showing the latest {logs.length} of {total} entries. Narrow the filters to see
+                    older ones.
+                  </p>
+                )}
+              </>
             )}
           </div>
         </GlassCard>

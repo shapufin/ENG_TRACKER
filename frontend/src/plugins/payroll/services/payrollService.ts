@@ -1,6 +1,7 @@
 /**
  * Payroll plugin API service.
  */
+import { listAllPages } from "@/lib/list-all-pages";
 import api, { getErrorStatus } from "@/lib/api";
 import { normalizeList } from "@/lib/api-utils";
 import { downloadBlobResponse, parseFilenameFromDisposition } from "@/lib/download";
@@ -74,12 +75,8 @@ export const payrollService = {
   },
 
   // --- Wages ---
-  async getWages(params?: Record<string, unknown>): Promise<WageAssignment[]> {
-    const { data } = await api.get<WageAssignment[] | PaginatedResponse<WageAssignment>>(
-      `${BASE}/wages/`,
-      { params }
-    );
-    return normalizeList(data);
+  getWages(params?: Record<string, unknown>): Promise<WageAssignment[]> {
+    return listAllPages<WageAssignment>(`${BASE}/wages/`, params);
   },
 
   async createWage(payload: Partial<WageAssignment>): Promise<WageAssignment> {
@@ -117,12 +114,8 @@ export const payrollService = {
   },
 
   // --- Rule sets ---
-  async getRuleSets(params?: Record<string, unknown>): Promise<PayrollRuleSet[]> {
-    const { data } = await api.get<PayrollRuleSet[] | PaginatedResponse<PayrollRuleSet>>(
-      `${BASE}/rule-sets/`,
-      { params }
-    );
-    return normalizeList(data);
+  getRuleSets(params?: Record<string, unknown>): Promise<PayrollRuleSet[]> {
+    return listAllPages<PayrollRuleSet>(`${BASE}/rule-sets/`, params);
   },
 
   async cloneRuleSet(
@@ -273,11 +266,8 @@ export const payrollService = {
   },
 
   // --- Runs ---
-  async getRuns(params?: Record<string, unknown>): Promise<PayrollRun[]> {
-    const { data } = await api.get<PayrollRun[] | PaginatedResponse<PayrollRun>>(`${BASE}/runs/`, {
-      params,
-    });
-    return normalizeList(data);
+  getRuns(params?: Record<string, unknown>): Promise<PayrollRun[]> {
+    return listAllPages<PayrollRun>(`${BASE}/runs/`, params);
   },
 
   /**

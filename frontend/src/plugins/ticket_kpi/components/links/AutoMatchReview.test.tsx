@@ -69,4 +69,13 @@ describe("AutoMatchReview", () => {
       decision: "rejected",
     });
   });
+
+  it("says when the pending matches could not be loaded", () => {
+    const refetch = vi.fn();
+    queryHook.mockReturnValue({ data: undefined, isError: true, refetch });
+    render(<AutoMatchReview />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load pending ticket matches");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
 });
