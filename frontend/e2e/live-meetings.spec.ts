@@ -232,7 +232,7 @@ for (const scheme of ["light", "dark"] as const) {
       await look("one-on-one-share");
       await page
         .getByRole("dialog")
-        .getByRole("button", { name: /^Share with/ })
+        .getByRole("button", { name: /^Share tasks with / })
         .click();
       await isShared(lm);
 
@@ -786,7 +786,7 @@ for (const scheme of ["light", "dark"] as const) {
 
       await page.getByRole("button", { name: /^Share tasks with / }).click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByRole("button", { name: /^Share with/ }).click();
+      await dialog.getByRole("button", { name: /^Share tasks with / }).click();
       await expect(dialog.getByRole("alert")).toContainText("nothing was shared");
       expect(shared).toEqual([]);
       await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -794,7 +794,7 @@ for (const scheme of ["light", "dark"] as const) {
 
       await page.unroute("**/action-items/");
       await page.getByRole("button", { name: /^Share tasks with / }).click();
-      await dialog.getByRole("button", { name: /^Share with/ }).click();
+      await dialog.getByRole("button", { name: /^Share tasks with / }).click();
       await isShared(lm);
       await expect(page.getByRole("textbox", { name: /^Task \d+$/ }).last()).toHaveValue(
         `${mark} action`
@@ -843,7 +843,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: /^Share tasks with / }).click();
       await page
         .getByRole("dialog")
-        .getByRole("button", { name: /^Share with/ })
+        .getByRole("button", { name: /^Share tasks with / })
         .click();
       await isShared(lm);
       const growth = page.getByRole("textbox", { name: /^Two-Way/ });
@@ -1401,7 +1401,7 @@ for (const scheme of ["light", "dark"] as const) {
       );
       await expect(page.getByText(/^Saved/).first()).toBeVisible();
       await look("manager-one-on-one");
-      await page.getByRole("button", { name: /^Share (again|with (?!Project|HBPR))/ }).click();
+      await page.getByRole("button", { name: /^Share (again|tasks with )/ }).click();
       await shell.getByRole("button", { name: /^Share/ }).click();
       await isShared(manager);
       await page.reload();
