@@ -18,7 +18,10 @@ const ORIGINAL = {
   guide: { core: ["Core one?", "Core two?"], odd: ["Odd?"], even: ["Even?"] },
 };
 const SQUAD = {
-  sections: [{ key: "topic_knowledge", heading: "Rotating Topic", hint: "Share" }],
+  sections: [
+    { key: "priorities", heading: "Priorities", hint: "Now" },
+    { key: "topic_knowledge", heading: "Rotating Topic", hint: "Share" },
+  ],
   guide: null,
 };
 let rows: MeetingTemplateVersion[];
@@ -172,7 +175,9 @@ describe("MeetingTemplatesPage", () => {
     await open();
     type(heading(), "Half done");
     fireEvent.click(button("Squad meeting"));
-    expect(heading()).toHaveValue("Rotating Topic");
+    expect(heading()).toHaveValue("Priorities");
+    // Retired from the form, so there is nothing to word; it is still sent with a publish.
+    expect(screen.queryByDisplayValue("Rotating Topic")).toBeNull();
     expect(screen.queryByLabelText("Every month")).not.toBeInTheDocument();
     fireEvent.click(button("1-on-1"));
     expect(heading()).toHaveValue("Half done");

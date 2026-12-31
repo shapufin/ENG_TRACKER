@@ -108,8 +108,9 @@ def kpi_rows(scorecard, *, include_restricted=True, extra_rows=()) -> list[dict]
             TARGETS['onboarding_pct'] if onboarding_pct is not None else None),
         row('Meetings', 'Manager meetings', meetings['tl_sync_count'], 'count'),
         row('Meetings', 'Squad meetings with HBPR', meetings['team_meetings_with_hrbp'], 'count'),
-        row('Reviews', f'Management reviews (YTD, pro-rata of {targets["reviews_per_year"]}/year)',
-            reviews, 'count', reviews_goal),
+        # No target from the year the review stopped being a KPI, so no row.
+        *([row('Reviews', f'Management reviews (YTD, pro-rata of {targets["reviews_per_year"]}/year)',
+               reviews, 'count', reviews_goal)] if targets['reviews_per_year'] else []),
         row('Governance', 'Open idle flags', scorecard['idle']['open_count'], 'count'),
         row('Governance', 'Absences unaddressed over 5 days', breached, 'count',
             TARGETS['absences_breached']),

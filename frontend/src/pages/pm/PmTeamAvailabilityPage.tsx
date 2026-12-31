@@ -15,20 +15,19 @@ import { PmLeaveRowPerson } from "./PmAvailabilityPerson";
 import { PmAvailabilityResults } from "./PmAvailabilityResults";
 import { PmAvailabilityToolbar } from "./PmAvailabilityToolbar";
 import {
-  clientsOf,
+  count,
   countPeople,
+  groupByTeam,
   managerNames,
   rangeProblem,
   selectLeave,
   type LeaveFilters,
 } from "./pmAvailability";
 
-const NO_FILTERS: LeaveFilters = { managerId: null, client: null, status: "all", search: "" };
+const NO_FILTERS: LeaveFilters = { managerId: null, status: "all", search: "" };
 
 const isRefused = (error: unknown) =>
   (error as { response?: { status?: number } } | null)?.response?.status === 403;
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function Notice({ text, children }: { text: string; children?: React.ReactNode }) {
   return (
@@ -99,10 +98,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
     row.line_manager_ids.some((id) => names.has(id))
   );
   const rows = selectLeave(allRows, filters, names);
-  const clients = [
-    ...new Set([...allRows.flatMap(clientsOf), ...(filters.client ? [filters.client] : [])]),
-  ].sort((a, b) => a.localeCompare(b));
-
+  const teams = groupByTeam(rows, names);
   const applyPreset = (next: AvailabilityPreset) => {
     refreshToday();
     setPeriod(next);
@@ -110,7 +106,6 @@ export const PmTeamAvailabilityPage: React.FC = () => {
   const isDefault =
     preset === "next_14d" &&
     filters.managerId === null &&
-    filters.client === null &&
     filters.status === "all" &&
     filters.search === "";
   const reset = () => {
@@ -119,7 +114,9 @@ export const PmTeamAvailabilityPage: React.FC = () => {
   };
   const exportCsv = () => {
     const csv = buildTeamAvailabilityCsv(
-      rows.map((row) => ({ groupLabel: managerNames(row, names).join("; "), row })),
+      teams
+        .flatMap((team) => team.people.flat())
+        .map((row) => ({ groupLabel: managerNames(row, names).join("; "), row })),
       { lineManagerNamesById: names, from, to }
     );
     triggerCsvDownload(`team-availability-${from}-to-${to}.csv`, csv);
@@ -171,7 +168,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
           </Notice>
         ) : (
           <PmAvailabilityResults
-            rows={rows}
+            teams={teams}
             names={names}
             renderPerson={(row) => (
               <PmLeaveRowPerson row={row} managerIds={managerIds} today={today} from={from} />
@@ -220,7 +217,6 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             filters={filters}
             onFilters={(change) => setChosen({ ...filters, ...change })}
             managers={names}
-            clients={clients}
             onReset={isDefault ? undefined : reset}
           />
           {body()}

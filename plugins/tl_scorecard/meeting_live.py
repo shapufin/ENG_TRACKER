@@ -194,7 +194,7 @@ def _planned_topic(meeting) -> dict:
         return {}
     title = ': '.join(part for part in (last.next_presenter, last.next_topic) if part)
     limit = TeamMeetingDetail._meta.get_field('topic_title').max_length
-    return {'topic_type': last.next_topic_type, 'topic_title': title[:limit]}
+    return {'topic_title': title[:limit]}
 
 
 def _create(draft, members) -> None:
@@ -258,7 +258,8 @@ def start(leader, *, meeting_type, employee=None, team=None, started_at=None, fr
             draft.minutes_due_at if draft.minutes_due_at > now else minutes_due_at(now))
     draft.frequency = frequency or _planned_frequency(leader, employee)
     draft.header = _header(leader, employee, team, members)
-    draft.sections = {key: [] for key in section_keys(meeting_type)}
+    # The rotating topic left the squad form (owner ruling 2026-12-31): a new meeting has no box for it.
+    draft.sections = {key: [] for key in section_keys(meeting_type) if not key.startswith('topic_')}
     draft.template_text = newest(meeting_type)
     try:
         with transaction.atomic():

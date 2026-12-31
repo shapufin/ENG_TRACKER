@@ -395,6 +395,8 @@ ESCALATION_PIP_PENDING_DAYS = 14
 ESCALATION_ABSENCE_SLA_DAYS = 5
 
 PROMOTION_TARGET_PCT = 3.0
+# The monthly Ops/GM review stopped being a Line Manager KPI with 2026; its records stay.
+REVIEWS_LAST_YEAR = 2026
 OT_SLA_WORKING_DAYS = 2  # must equal plugins/engagement/sla.py SLA_WORKING_DAYS['overtime']
 # Scorecard targets per role code. The first role the viewer holds wins, in this order.
 # Line Manager (albanian_tl) is the KPI owner's set (Enri). A new role such as PM gets its
@@ -1055,6 +1057,8 @@ def build_scorecard(
         month_part = month_blocks(user, month, team_member_ids, window)
     # Live, never frozen: the year-to-date pace and the targets change without a month closing.
     targets = scorecard_targets(user)
+    if month.year > REVIEWS_LAST_YEAR:
+        targets['reviews_per_year'] = 0
     month_end = _month_bounds(month)[1]
     return {
         'month': month.isoformat(),

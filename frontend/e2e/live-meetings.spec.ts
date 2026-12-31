@@ -336,22 +336,9 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(people.getByRole("button", { name: /\(HBPR\): present/ })).toBeVisible();
 
       await page.getByRole("textbox", { name: /^Priorities/ }).fill(`${mark} migration`);
-      const topics = page.getByRole("group", { name: "Format" }).first();
-      const summary = page.getByRole("textbox", { name: "Rotating Topic" });
-      if (await topics.locator("[aria-pressed=true]").count())
-        await topics.locator("[aria-pressed=true]").click();
-      await topics.getByRole("button", { name: "Knowledge sharing" }).click();
-      await summary.fill("Lesson A");
-      await topics.getByRole("button", { name: "Improvement" }).click();
-      await expect(summary).toHaveValue("");
-      await summary.fill("Runbook B");
-      await topics.getByRole("button", { name: "Knowledge sharing" }).click();
-      await expect(summary).toHaveValue("Lesson A");
-      await page
-        .getByRole("region", { name: "Next squad meeting (optional)" })
-        .getByRole("group", { name: "Format" })
-        .getByRole("button", { name: "Improvement" })
-        .click();
+      // The rotating topic left the form: only the plan for the next meeting remains.
+      await expect(page.getByRole("group", { name: "Format" })).toHaveCount(0);
+      await expect(page.getByRole("textbox", { name: "Rotating Topic" })).toHaveCount(0);
       await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Backups");
       // On a meeting that carried a presenter the box is already open.
       const presenter = page.getByRole("textbox", { name: "Presenter (optional)" });
@@ -431,8 +418,8 @@ for (const scheme of ["light", "dark"] as const) {
       const minutes = employee.page
         .locator("li:has(time)")
         .filter({ hasText: `${mark} migration` });
-      await expect(minutes).toContainText("Lesson A");
-      await expect(minutes).not.toContainText(/Runbook B|Flagged for|note/);
+      await expect(minutes).toContainText("Backups");
+      await expect(minutes).not.toContainText(/Flagged for|note/);
       await employee.look("employee-squad");
 
       // The Project Manager's part can be stopped alone, and for a released report that is final.
@@ -445,7 +432,7 @@ for (const scheme of ["light", "dark"] as const) {
       expect((await pmRows())[0].shared_summary).toBeNull();
       await employee.page.reload();
       await employee.page.getByRole("tab", { name: "Squad meetings" }).click();
-      await expect(minutes).toContainText("Lesson A");
+      await expect(minutes).toContainText("Backups");
       await look("squad-stopped");
       for (const { errors } of [lm, employee, pm]) expect(errors).toEqual([]);
       for (const { context } of [lm, employee, pm]) await context.close();
@@ -471,6 +458,17 @@ for (const scheme of ["light", "dark"] as const) {
       await page.waitForURL(/\/tl-scorecard\/meetings\/\d+$/);
       const check = page.getByRole("group", { name: "Check of task 1" });
       await expect(check).toContainText("Check before sharing:");
+      // Said before Share is pressed, and Share goes to the check instead of failing.
+      await expect(page.getByText("1 carried task to check before sharing.")).toBeVisible();
+      await expect(page.getByRole("group", { name: "Status of task 1" })).toHaveCount(0);
+      await page
+        // Not "Share with Project Manager", which comes first on a phone.
+        .getByRole("button", { name: /^Share with (?!Project)/ })
+        .first()
+        .click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(check.getByRole("button", { name: "Done" })).toBeFocused();
+      await look("task-to-check");
       await check.getByRole("button", { name: "Still open" }).click();
       const why = page.getByRole("textbox", { name: "Why is task 1 not done?" });
       await why.fill(`${mark} waiting for the supplier`);
@@ -994,7 +992,8 @@ for (const scheme of ["light", "dark"] as const) {
         await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
         await expect(page.getByRole("button", { name: "Restore the original" })).toBeDisabled();
         await page.getByRole("button", { name: "Squad meeting" }).click();
-        await expect(page.getByRole("textbox", { name: "Heading" })).toHaveCount(4);
+        // The retired rotating topic has no wording to edit.
+        await expect(page.getByRole("textbox", { name: "Heading" })).toHaveCount(2);
         await look("templates-squad");
       } finally {
         // The other tests look for the original headings.
@@ -1202,13 +1201,13 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(priorities).not.toHaveAttribute("aria-invalid", "true");
       await saved(page);
 
-      // The two topic buttons at 400% zoom.
+      // The team score buttons at 400% zoom.
       const size = page.viewportSize()!;
       await page.setViewportSize({ width: 320, height: 700 });
-      const topics = page.getByRole("group", { name: "Format" }).first();
-      await topics.scrollIntoViewIfNeeded();
-      expect(await topics.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-      await look("topics-320");
+      const score = page.getByRole("group", { name: /How is the team feeling/ });
+      await score.scrollIntoViewIfNeeded();
+      expect(await score.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await look("score-320");
       await page.setViewportSize(size);
 
       // A closed year is a page to read.
@@ -1228,7 +1227,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(priorities).toHaveValue("Allowed");
       await expect(priorities).toHaveJSProperty("readOnly", true);
       expect(await priorities.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
-      const choice = topics.getByRole("button").first();
+      const choice = score.getByRole("button").first();
       await expect(choice).toBeDisabled();
       expect(await choice.evaluate((el) => getComputedStyle(el).opacity)).toBe("0.5");
       await expect(add).toHaveCount(0);

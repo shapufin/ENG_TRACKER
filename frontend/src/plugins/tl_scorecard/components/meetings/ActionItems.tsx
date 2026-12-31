@@ -22,6 +22,7 @@ import { useDialogFocus } from "../../hooks/useDialogFocus";
 import type { ActionItem, LiveMeeting } from "../../types/meetings";
 import { ErrorText, OptionalDate } from "./fields";
 import { TaskReview } from "./TaskReview";
+import { unchecked } from "./taskCheck";
 
 interface ActionItemsProps {
   meeting: LiveMeeting;
@@ -153,12 +154,15 @@ const ItemRow = memo(function ItemRow({
                   onChange={(due_date) => void actions.update(item.id, { due_date })}
                 />
               </div>
-              <SegmentedSwitch
-                ariaLabel={`Status of task ${number}`}
-                options={STATUSES}
-                value={item.status as "open" | "ongoing"}
-                onChange={(status) => void actions.update(item.id, { status })}
-              />
+              {/* Until a carried task is checked, the check is the only question about it. */}
+              {(!unchecked(item) || draft?.outcome === "still_open") && (
+                <SegmentedSwitch
+                  ariaLabel={`Status of task ${number}`}
+                  options={STATUSES}
+                  value={item.status as "open" | "ongoing"}
+                  onChange={(status) => void actions.update(item.id, { status })}
+                />
+              )}
               <Chip
                 pressed={item.escalate}
                 className={cn("h-[var(--control-h)]", touchTarget)}

@@ -275,8 +275,12 @@ def _build_trend_sheet(wb, fmt, trend, include_restricted=True):
                        "border": {"color": colour}},
             "smooth": False,
         })
-    columns.combine(reviews)
-    columns.set_title({"name": "Meetings and reviews by month"})
+    if any(reviews_target(point["month"], point.get("targets")) for point in trend):
+        columns.combine(reviews)
+        columns.set_title({"name": "Meetings and reviews by month"})
+    else:
+        ws.set_column(5, 6, None, None, {"hidden": True})
+        columns.set_title({"name": "Meetings by month"})
     columns.set_y_axis({"name": "Count", "min": 0})
     columns.set_x_axis({"name": "Month"})
     columns.set_legend({"position": "bottom"})

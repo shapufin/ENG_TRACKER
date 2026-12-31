@@ -86,10 +86,26 @@ Final unless the owner changes them. A change needs a new dated line here and th
 - **Absence reasons (2026-12-29):** squad colleagues read present or absent, not why. This replaces the general reasons
   of 2026-12-24 for them only; the author and the HBPR still read them.
 
+- **No rotating topic (2026-12-31):** the squad form lost "Format", "Topic and presenter" and the "Rotating Topic" box;
+  "Next squad meeting (optional)" (topic, presenter) stays and shows in the next meeting as one "Planned topic" line with
+  "Remove". The next meeting's format (`next_topic_type`) is retired; the column stays. A meeting started before keeps
+  its topic text, shown only where something was written, on screen, PDF and Word. The stored keys `topic_*` stay in
+  `meeting_types.py` for those meetings and the templates page sends their wording unchanged. In Word, Topic and Team
+  pulse are in the Meeting Details table. Tests: `TS/test_meeting_{live,word,templates}.py`.
+- **Carried task, said up front (2026-12-31):** while a carried task is unchecked, the meeting page says so beside Share,
+  Share goes to that check instead of asking the server, and the task hides its status switch. The rule is unchanged.
+- **Management reviews to Ops/GM (2026-12-31):** not a Line Manager task after 2026; a Project Manager meeting for it
+  may come later and is not built. `REVIEWS_LAST_YEAR` (`TS/services.py`) gives months from January 2027 a target of 0,
+  and a 0 target hides the card, the log buttons, the guide section and the report rows and charts. 2026 months and
+  every stored review stay readable. Test: `TS/test_reviews_retired.py`.
+- **Clients in the meeting header (2026-12-31):** the page and PDF name three and count the rest; the stored header
+  and the Word file are unchanged.
+- **Team availability (2026-12-31):** the PM page and its CSV group people by team and name no clients.
+
 ### The Project Manager's two pages (2026-12-29)
 
 Meetings are on the PM Meetings page only (`/pm/meetings`, `?manager=<id>` opens it on one Line Manager). The PM
-Scorecard's **Records & shared notes** tab keeps idle flags, absences, reviews, PIPs and promotions, its workbook and CSV
+Scorecard's **Records** tab keeps idle flags, absences, reviews, PIPs and promotions, its workbook and CSV
 the same, and the overview's record counts leave meetings out. The tab asks `pm/records/` with `meetings=false`; without
 it the endpoint still serves every kind, which the Meetings page uses. The latest shared note asks
 `pm/records/latest-note/`, which serves one record through the same rules. Meeting alerts to the PM open `/pm/meetings`;
@@ -111,7 +127,7 @@ it. `release_due_at` is what marks the new ones.
   the PM; "Stop sharing" is final. Whoever reads or changes first releases it; the hourly job is the catch-up, and the
   year close releases what is due before it archives. The author of a released report reads that copy on the meeting
   page ("Report as released", `released` in the live answer), beside the tasks as they stand today. A closed year releases nothing and the report stays due until it
-  is reopened. A report never shared and released after its first deadline reads "Released late", not overdue. `finalised_at` is the scheduled release time, also when the job runs later. The PM can download a released report before the squad has it; the author and the squad download only what was shared. A line typed under a rotating topic that is no longer chosen does not make a report complete. The
+  is reopened. A report never shared and released after its first deadline reads "Released late", not overdue. `finalised_at` is the scheduled release time, also when the job runs later. The PM can download a released report before the squad has it; the author and the squad download only what was shared. In a meeting started before 2026-12-31, a line under a topic that is not chosen does not make a report complete. The
   HBPR history and the year archive read the released copy.
 - **Carried tasks** (`MeetingActionReview`): every new template meeting lists the tasks still open and each is checked
   there: Done, Still open (reason required) or Dropped (reason required). Sharing waits for all of them. A later
@@ -309,7 +325,7 @@ Four separate questions. Do not use one predicate for another.
 | `MeetingShare` | Minutes the PM was given: a 1-on-1 by hand, a squad meeting at its deadline (older: at Share) | `meeting_access.py` decides |
 | `MeetingActionReview` | What one meeting found about a carried task: outcome and reason | The LM who wrote it; reasons also the PM |
 | `Meeting` release fields | `release_due_at`, `release_minutes`, `release_processed_at`, `finalised_at`, `final_summary`, `final_partner_summary`: the released copy, apart from the published one (`published_minutes`, `shared_summary`, `partner_summary`) | As the minutes |
-| `OneOnOneDetail`, `TeamMeetingDetail` | Typed fields: allocation, pulses, load; topic, team pulse, next rotation | The author; readers through the minutes |
+| `OneOnOneDetail`, `TeamMeetingDetail` | Typed fields: allocation, pulses, load; planned topic, team pulse, next topic and presenter | The author; readers through the minutes |
 | `MeetingConfidential` | Attrition risk, key signals, escalation | **Only the LM who wrote it**: not staff, HBPR, PM, Manager or a new LM |
 | `MeetingActionItem` | One row per item, however many meetings list it; `for_squad` marks squad items | The LM who wrote it; readers through the minutes |
 | `MeetingTemplateText` | One published wording per row | Admins; LMs through their meeting |
@@ -463,7 +479,7 @@ HBPRs can open the full published summary of a squad or Manager meeting for an a
 - **Task rows** are memoized (`ItemRow`): give them `state.rowActions` and kept `owners`, never a new function or
   array per render, or every key in the minutes draws them all. The text has its
   own line at every width.
-- **Next squad meeting:** a topic; "Add presenter" opens the optional presenter.
+- **Next squad meeting:** a topic; "Add presenter" opens the optional presenter. The next meeting shows it as "Planned topic".
 - **Share again** is also on when the PM of today has no access to shared squad minutes (`useMeetingReaders`); older
   squad meetings only, without `release_due_at`.
 - **Who to pick** in a dialog about a team member comes from `team-members/` (`useTeamMemberOptions`), as the API checks.
@@ -560,7 +576,7 @@ Then the Test and Frontend gates of `docs/workflow-invariants.md`: a UI change i
 
 **In the two Word templates, not on the screen** (the owner decides if they are missed): the total length (15 and 30
 minutes) and the time for the action points; "pick 2-3 questions per cycle"; "cover only changes, blockers, standby
-backup and one rotating topic", no round of "what I did yesterday".
+backup and one rotating topic" (the topic was dropped on 2026-12-31), no round of "what I did yesterday".
 
 **Deferred from the reviews** (`progress.md` and `review-p4b.md` in the audit folder):
 

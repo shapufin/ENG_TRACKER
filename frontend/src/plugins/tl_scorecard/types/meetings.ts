@@ -53,7 +53,6 @@ export interface TeamMeetingDetails {
   topic_type: TopicType | "";
   topic_title: string;
   team_pulse: number | null;
-  next_topic_type: TopicType | "";
   next_presenter: string;
   next_topic: string;
 }

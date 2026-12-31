@@ -89,7 +89,6 @@ export const squad = (extra: Partial<LiveMeeting> = {}) =>
       topic_type: "knowledge",
       topic_title: "",
       team_pulse: null,
-      next_topic_type: "",
       next_presenter: "",
       next_topic: "",
     },

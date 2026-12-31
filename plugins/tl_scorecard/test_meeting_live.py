@@ -415,7 +415,9 @@ class LiveStartTests(LiveBase):
         self.assertNotIn('sick', str(response.data).lower())
         self.assertEqual((response.data['header']['team'], response.data['header']['employee']), (None, None))
         self.assertEqual(set(response.data['details']), {
-            'topic_type', 'topic_title', 'team_pulse', 'next_topic_type', 'next_presenter', 'next_topic'})
+            'topic_type', 'topic_title', 'team_pulse', 'next_presenter', 'next_topic'})
+        # The squad form has no rotating topic any more: only what was planned, read from the title.
+        self.assertEqual(set(response.data['sections']), {'priorities', 'standby'})
 
     def _planned(self, day, **planned):
         """A squad meeting on that December day that plans the next one."""
@@ -429,7 +431,7 @@ class LiveStartTests(LiveBase):
         plan = {'next_topic_type': 'knowledge', 'next_presenter': 'Ana', 'next_topic': 'Backups'}
         self.assertEqual(self._planned(8, **plan), ('', ''))  # the first meeting
         self.assertEqual(self._planned(2, next_topic='Older plan'), ('', ''))  # entered later: nothing newer
-        self.assertEqual(self._planned(9, next_presenter='Ana'), ('knowledge', 'Ana: Backups'))
+        self.assertEqual(self._planned(9, next_presenter='Ana'), ('', 'Ana: Backups'))
         self.assertEqual(self._planned(10, next_topic='Backups'), ('', 'Ana'))
         self.assertEqual(self._planned(11, next_presenter='A' * 255, next_topic='Backups'), ('', 'Backups'))
         self.assertEqual(self._planned(14), ('', 'A' * 255))
@@ -463,7 +465,10 @@ class LiveStartTests(LiveBase):
         for start in (self._start, self._start_squad):
             started = start().data
             page = self._call(self.lm, 'get', f"{self.LIVE}{started['id']}/").data
-            self.assertEqual(page['template'], template_texts(page['meeting_type']))
+            built_in = template_texts(page['meeting_type'])
+            # A new squad meeting has no rotating topic (owner ruling 2026-12-31).
+            built_in['sections'] = [row for row in built_in['sections'] if not row['key'].startswith('topic_')]
+            self.assertEqual(page['template'], built_in)
             refused = self._call(self.lm, 'patch', f"{self.LIVE}{started['id']}/", {'revision': 0, 'template': {}})
             self.assertEqual(refused.status_code, 400)
 
@@ -744,7 +749,7 @@ class LivePatchTests(LiveEditBase):
         meeting = self._begin('team_meeting')
         response = self._patch({
             'revision': 0, 'pm_note': ' For the PM ', 'sections': {'topic_knowledge': ['Demo']},
-            'details': {'topic_type': 'knowledge', 'team_pulse': 5, 'next_topic_type': 'improvement',
+            'details': {'topic_type': 'knowledge', 'team_pulse': 5,
                         'next_presenter': 'Guest', 'next_topic': 'Backups'}})
         self.assertEqual(response.status_code, 200, response.data)
         meeting.refresh_from_db()

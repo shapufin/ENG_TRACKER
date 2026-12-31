@@ -119,22 +119,28 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
       <SectionBand
         divider
         title="Meetings and reviews"
-        description="Onboarding 1-on-1s, Manager meetings, squad meetings and monthly reviews to Ops/GM"
+        description={
+          reviewTarget === 0
+            ? "Meetings with your squad and your Manager"
+            : "Meetings, and the monthly management review you report to Ops/GM"
+        }
         actions={
           <>
             <Button variant="outline" size="control-xs" onClick={onLogMeeting}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Log meeting
             </Button>
-            <Button
-              variant="outline"
-              size="control-xs"
-              onClick={onLogReview}
-              title="Record a monthly management review you delivered to Ops/GM. It only logs that it happened and counts toward the 12-per-year target."
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Log monthly management review
-            </Button>
+            {reviewTarget !== 0 && (
+              <Button
+                variant="outline"
+                size="control-xs"
+                onClick={onLogReview}
+                title="Record a monthly management review you delivered to Ops/GM. It only logs that it happened and counts toward the 12-per-year target."
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Log monthly management review
+              </Button>
+            )}
           </>
         }
       >
@@ -207,13 +213,19 @@ export const TeamGovernanceSection: React.FC<TeamGovernanceSectionProps> = ({
             }
           />
 
-          <MetricTile
-            label="Management reviews (YTD)"
-            value={scorecard.review_deliveries_ytd}
-            tone="info"
-            icon={<ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />}
-            subtext={reviewTarget != null ? `Target: ≥${reviewTarget}/year` : undefined}
-          />
+          {reviewTarget !== 0 && (
+            <MetricTile
+              label="Management reviews (YTD)"
+              value={scorecard.review_deliveries_ytd}
+              tone="info"
+              icon={<ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />}
+              subtext={
+                reviewTarget != null
+                  ? `Report to Ops/GM, not a meeting · target ${reviewTarget}/year`
+                  : "Report to Ops/GM, not a meeting"
+              }
+            />
+          )}
         </div>
       </SectionBand>
 

@@ -68,9 +68,11 @@ const toneForState = (tone: string): boolean => tone === "warning" || tone === "
  * already-loaded rows — the mockup's durations, sync rates and targets have no
  * backend and are deliberately not shown.
  */
-export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void }> = ({
-  onCreateRecord,
-}) => {
+export const RecordsTab: React.FC<{
+  onCreateRecord?: (kind: RecordKind) => void;
+  /** The Ops/GM review is no longer recorded; past ones stay listed. */
+  reviewsRetired?: boolean;
+}> = ({ onCreateRecord, reviewsRetired }) => {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const { isAdmin, isSuperuser } = usePermissions();
@@ -302,7 +304,7 @@ export const RecordsTab: React.FC<{ onCreateRecord?: (kind: RecordKind) => void 
               <FileSpreadsheet className="mr-1.5 h-4 w-4" aria-hidden="true" />
               Export CSV
             </Button>
-            {onCreateRecord && (
+            {onCreateRecord && !(reviewsRetired && kind === "reviews") && (
               <Button size="control-sm" onClick={() => onCreateRecord(kind)} className="shrink-0">
                 <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 {CREATE_LABELS[kind]}
