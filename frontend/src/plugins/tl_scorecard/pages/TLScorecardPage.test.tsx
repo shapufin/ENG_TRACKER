@@ -519,7 +519,7 @@ describe("TLScorecardPage", () => {
     perms.value = { isAdmin: false, isTeamLeader: true, isAlbanianTL: true };
     const { unmount } = renderPage("/tl-scorecard?tab=records&kind=meetings");
     fireEvent.click(await screen.findByRole("button", { name: "Log meeting" }));
-    expect(await screen.findByRole("button", { name: "Start meeting" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start 1-on-1" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     unmount();
     perms.value = { isAdmin: false, isTeamLeader: true, isItalianTL: true };
@@ -534,7 +534,7 @@ describe("TLScorecardPage", () => {
     perms.value = { isAdmin: false, isTeamLeader: true, isItalianTL: true };
     vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({ data: [REPORT] } as never);
     const { unmount } = renderPage("/tl-scorecard?tab=meetings");
-    expect(await screen.findByRole("button", { name: "Start meeting" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start 1-on-1" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add meeting" })).not.toBeInTheDocument();
     // The form was mounted before the reports were known; it must ask for a Manager all the same.
     fireEvent.click(screen.getByRole("button", { name: "Log Manager meeting" }));
@@ -557,7 +557,7 @@ describe("TLScorecardPage", () => {
       .spyOn(meetingsService, "startOptions")
       .mockResolvedValue({ has_squad_members: true, final_months: [] });
     renderPage("/tl-scorecard?tab=meetings");
-    expect(await screen.findByRole("button", { name: "Start meeting" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start 1-on-1" })).toBeInTheDocument();
     // Squad meetings have their own tab.
     expect(
       screen.getByText("What is due, and every 1-on-1 and Manager meeting you held.")
@@ -593,7 +593,7 @@ describe("TLScorecardPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Log meeting" }));
     const form = await screen.findByRole("dialog", { name: "Log a meeting" });
     expect(form.querySelector("#meeting-type")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Start meeting" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start 1-on-1" })).toBeNull();
     vi.mocked(tlScorecardService.getTeamMembers).mockResolvedValue({ data: [] } as never);
     perms.value = { isAdmin: false };
   });
@@ -639,7 +639,7 @@ describe("TLScorecardPage", () => {
     mockDefaults();
     perms.value = { isAdmin: false, isTeamLeader: true, isAlbanianTL: true };
     renderPage("/tl-scorecard?tab=meetings");
-    expect(await screen.findByRole("button", { name: "Start meeting" })).toHaveClass("bg-primary");
+    expect(await screen.findByRole("button", { name: "Start 1-on-1" })).toHaveClass("bg-primary");
     expect(screen.getByRole("link", { name: /visualize/i })).not.toHaveClass("bg-primary");
     perms.value = { isAdmin: false };
   });

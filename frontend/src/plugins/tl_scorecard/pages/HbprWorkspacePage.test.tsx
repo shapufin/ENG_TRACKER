@@ -365,8 +365,8 @@ describe("HbprWorkspacePage", () => {
       await screen.findByRole("link", { name: /squad meetings overdue.*review 1 line manager/i })
     ).toHaveAttribute("href", expect.stringContaining("view=leaders"));
     expect(
-      screen.getByRole("link", { name: /mid-year epr not logged.*open log/i })
-    ).toHaveAttribute("href", expect.stringContaining("view=evidence"));
+      screen.getByRole("link", { name: /mid-year epr not logged.*review 1 line manager/i })
+    ).toHaveAttribute("href", expect.stringContaining("gap=epr_mid_year"));
   });
 
   it("does not surface 1-on-1 or approval-decision alerts", async () => {

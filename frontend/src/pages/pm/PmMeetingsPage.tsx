@@ -115,7 +115,7 @@ const columns: AppColumnDef<PmGovernanceRecord>[] = [
 
 export function PmMeetingsPage() {
   const [subtype, setSubtype] = useState<Subtype>("all");
-  const [address] = useSearchParams();
+  const [address, setAddress] = useSearchParams();
   const [manager, setManager] = useState(() => address.get("manager") ?? "all");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -154,6 +154,29 @@ export function PmMeetingsPage() {
     queryFn: () => pmScorecardService.getRecords(params),
     placeholderData: keepPreviousData,
   });
+
+  /** The meeting an alert links to; it is read again, so a lost right shows as one. */
+  const linkedId = Number(address.get("meeting")) || null;
+  const linked = useQuery({
+    queryKey: ["pm", "linked-meeting", linkedId],
+    queryFn: () => pmScorecardService.getRecordDetail("meeting", linkedId!),
+    enabled: linkedId !== null,
+    retry: false,
+    meta: { silentError: true },
+  });
+  const opened = selected ?? (linkedId !== null ? (linked.data ?? null) : null);
+  const close = () => {
+    setSelected(null);
+    if (linkedId === null) return;
+    setAddress(
+      (old) => {
+        const next = new URLSearchParams(old);
+        next.delete("meeting");
+        return next;
+      },
+      { replace: true }
+    );
+  };
 
   const [exporting, setExporting] = useState(false);
   const exportWorkbook = async () => {
@@ -217,6 +240,12 @@ export function PmMeetingsPage() {
         you.
       </p>
 
+      {linked.isError && (
+        <p role="alert" className="text-tone-danger-text text-sm">
+          The meeting in that alert is not available to you.
+        </p>
+      )}
+
       <GlassCard className="overflow-hidden p-0">
         <KpiStrip
           embedded
@@ -239,6 +268,11 @@ export function PmMeetingsPage() {
             { id: "notes", label: "Notes for you", value: figure(totals.data?.notes) },
           ]}
         />
+        {(subtype !== "all" || debounced) && (
+          <p className="text-muted-foreground px-4 pt-2 text-xs">
+            Figures count every meeting type.
+          </p>
+        )}
         {records.isError && (
           <ErrorCard
             title="Meetings could not be loaded"
@@ -249,7 +283,8 @@ export function PmMeetingsPage() {
         <DataTable
           embedded
           columns={columns}
-          data={records.data?.results ?? []}
+          // The rows of the previous filter are not shown as this one's.
+          data={records.isPlaceholderData ? [] : (records.data?.results ?? [])}
           getRowId={(record) => record.id}
           pageSize={PAGE_SIZE}
           enableSorting={false}
@@ -266,7 +301,7 @@ export function PmMeetingsPage() {
           emptyMessage={
             records.isError
               ? "No meetings to show"
-              : records.isPending
+              : records.isPending || records.isPlaceholderData
                 ? "Loading meetings..."
                 : debounced || subtype !== "all" || manager !== "all"
                   ? "No meetings match these filters"
@@ -306,10 +341,10 @@ export function PmMeetingsPage() {
       </GlassCard>
 
       <PmRecordDetailDrawer
-        record={selected}
+        record={opened}
         returnFocusRef={focusRef}
         onOpenChange={(open) => {
-          if (!open) setSelected(null);
+          if (!open) close();
         }}
       />
     </div>

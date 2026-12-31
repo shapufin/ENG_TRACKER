@@ -589,6 +589,9 @@ class OneOnOneSharedWithPm(_OneOnOneShared):
     category = 'pm'
     link = '/pm/meetings'
 
+    def link_for(self, context, user):
+        return f'{self.link}?meeting={context["instance"].meeting_id}'
+
 
 class OneOnOneDue(NotificationType):
     """One or more of a Line Manager's recurring 1-on-1s are due or overdue."""

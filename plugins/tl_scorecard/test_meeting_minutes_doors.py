@@ -223,7 +223,8 @@ class MinutesPdfTests(MinutesDoorsBase):
         self.assertTrue(Notification.objects.filter(user=self.employee).exists())
         # Their one alert is the Project Manager's.
         self.assertEqual(
-            list(Notification.objects.filter(user=self.pm).values_list('link', flat=True)), ['/pm/meetings'])
+            list(Notification.objects.filter(user=self.pm).values_list('link', flat=True)),
+            [f'/pm/meetings?meeting={Meeting.objects.get().pk}'])
 
     def test_access_ends_with_the_pairing_the_role_the_team_and_the_grant(self):
         meeting, squad = self._held(), self._held('team_meeting')

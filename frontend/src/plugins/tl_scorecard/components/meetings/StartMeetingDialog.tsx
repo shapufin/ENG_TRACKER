@@ -77,7 +77,7 @@ export const StartMeetingDialog: React.FC<{
             ? "Enter a past squad meeting"
             : "Start a squad meeting"
           : past
-            ? "Enter a past meeting"
+            ? "Enter a past 1-on-1"
             : "Start a meeting"
       }
       description={

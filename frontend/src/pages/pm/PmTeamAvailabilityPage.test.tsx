@@ -571,3 +571,33 @@ describe("PmTeamAvailabilityPage", () => {
     }
   );
 });
+
+describe("PmTeamAvailabilityPage, on the way back", () => {
+  it("restores the search that was in use", async () => {
+    vi.mocked(pmWorkspaceService.getLineManagers).mockResolvedValue({
+      business_today: "2026-12-15",
+      results: lineManagers,
+    });
+    mockLeave(leaveRows);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            {
+              pathname: "/pm/team-availability",
+              state: {
+                view: {
+                  period: "next_14d",
+                  filters: { managerId: null, status: "all", search: "Arti" },
+                },
+              },
+            },
+          ]}
+        >
+          <PmTeamAvailabilityPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByLabelText("Search team availability")).toHaveValue("Arti");
+  });
+});

@@ -46,7 +46,7 @@ export const DiscardDialog: React.FC<DiscardDialogProps> = ({
       open
       onOpenChange={onOpenChange}
       title="Discard this meeting?"
-      description="The meeting, its text and your private notes are deleted. It no longer counts as held. This cannot be undone."
+      description="The meeting, its text and your private notes are deleted. This cannot be undone."
       confirmLabel="Discard meeting"
       variant="destructive"
       isConfirming={discard.isPending}

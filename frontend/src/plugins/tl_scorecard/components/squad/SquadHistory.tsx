@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Ban, CheckCircle2, ChevronRight, ExternalLink, SkipForward, Users } from "lucide-react";
+import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
@@ -130,10 +131,15 @@ export const SquadHistory: React.FC<SquadHistoryProps> = ({ leaderId, year, evid
     return Boolean(meeting?.finalised_at && !meeting.shared_at && meeting.organizer === user?.id);
   };
 
-  const openMeeting = (id: number) => {
+  const openMeeting = (id: number, leader: number) => {
     const meeting = own.find((row) => row.id === id);
     if (meeting) view(CONFIG, meeting);
-    else void navigate(meetingPath(id));
+    // Only its author has a page to fall back to.
+    else if (leader === user?.id) void navigate(meetingPath(id));
+    else {
+      void meetings.refetch();
+      toast.error("Could not open this meeting. Please try again.");
+    }
   };
 
   const renderRow = (row: SquadMeetingRow) => {
@@ -145,7 +151,7 @@ export const SquadHistory: React.FC<SquadHistoryProps> = ({ leaderId, year, evid
           date={row.date}
           who={nameOf(row)}
           describedBy={`${HEADING}-presence-${row.id}`}
-          onOpen={() => openMeeting(row.id)}
+          onOpen={() => openMeeting(row.id, row.leader)}
         >
           {who}
           <StateBadge {...state} />

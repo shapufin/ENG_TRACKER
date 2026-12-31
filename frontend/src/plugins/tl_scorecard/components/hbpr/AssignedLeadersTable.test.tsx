@@ -149,3 +149,27 @@ describe("AssignedLeadersTable", () => {
     expect(ths[7].className).toContain("text-right");
   });
 });
+
+describe("AssignedLeadersTable gap filter", () => {
+  it("lists only the Line Managers with the gap, and offers to show all", () => {
+    render(
+      <MemoryRouter>
+        <AssignedLeadersTable
+          leaders={[
+            LEADER,
+            { ...LEADER, id: 9, assignment_id: 12, name: "Done Leader", epr_mid_year: true },
+          ]}
+          year={2026}
+          gap="epr_mid_year"
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Alba Leader")).toBeInTheDocument();
+    expect(screen.queryByText("Done Leader")).toBeNull();
+    expect(screen.getByText("1 of 2 Line Managers: Mid-year EPR not logged")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Show all" })).toHaveAttribute(
+      "href",
+      "/hbpr?view=leaders&year=2026"
+    );
+  });
+});
