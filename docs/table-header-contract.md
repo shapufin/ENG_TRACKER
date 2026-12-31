@@ -88,7 +88,6 @@ also counts `<thead`.
 | `pages/admin/components/ResourceAccessMemberList.tsx`           | 4   | contract, bare                                                                            |
 | `pages/settings/components/ClientAssignmentSection.tsx`         | 3   | contract, composes `px-0 py-0 pb-2 pr-2`                                                  |
 | `plugins/ticket_kpi/components/MemberTicketRecordsTable.tsx`    | 2   | contract, bare                                                                            |
-| `pages/hr/components/HRTableShell.tsx`                          | 1   | contract, bare                                                                            |
 | `pages/admin/components/HolidayTable.tsx`                       | 1   | **migrated onto `DataTable`** (pilot)                                                     |
 | `pages/admin/components/ReportUserTable.tsx`                    | 1   | contract, composes `px-6 py-4`                                                            |
 | `plugins/payroll/components/PayrollRunLinesTable.tsx`           | 1   | row class only                                                                            |

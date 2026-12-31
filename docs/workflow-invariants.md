@@ -3,6 +3,8 @@
 This file is the tracked home for project rules that agents must keep when
 they change payroll, overtime, standby, leave, notifications, or the e2e
 environment. Area notes are in `docs/context/`; this file wins over them.
+**Large file (about 70k tokens): do not read it whole.** Find item `n` with
+`grep -n '^n\. ' docs/workflow-invariants.md`, and a section with `grep -n '^## '`.
 `.devin/` is local-only (`.gitignore`): nothing anybody needs may live only there. Keep this file short and
 update it in the same PR as the behaviour change.
 The full text before the 2026-12-29 compression (incidents, measurements, verification records) is in
@@ -231,6 +233,9 @@ From the 2026-10-18 `ticket_kpi` audit; each line is a defect class found there.
 ## Business calendar day
 
 15. **"What day is it" comes from `business_today()`, never the server clock.** `TIME_ZONE` is UTC, so `date.today()`, naive `datetime.now()`, `timezone.localdate()` and `timezone.now().date()` return the previous day for the first 1-2 hours of each business day. Use `core.utils.timezone_local.business_today()` / `business_tz()` (zone = `GlobalSettings.business_timezone`, default `Europe/Tirane`, cached and cleared on save). Do not call `timezone.activate` (it would silently change `TruncDate`/`__date` grouping). `core/test_business_today_guard.py` fails on a new offender; an exemption needs a reason in its `ALLOWED` map. Tests pin the day with `core.utils.clock_testing.freeze_business_today`, and a test that changes the zone must `addCleanup(clear_business_tz_cache)` (rollback fires no signals).
+
+## Numbered items (`WI n`)
+
 16. **A retention setting needs an enforcer, and deletion is opt-in.** `audit_log` `retention_days` is enforced by `purge_audit_logs --if-configured` (runs at boot, no-op unless an admin set the value); `AnalyticsConfiguration.data_retention_days` by `purge_analytics_data` (manual or cron; daily buckets are never purged because live trends read them). Never add a boot-time delete that runs on defaults.
 17. **Retention commands are the only deleters, and each is bounded.** `prune_notifications` (read notifications older than 180 days, batched, unread kept, runs at boot), `purge_audit_logs --if-configured`, `purge_analytics_data` and `purge_hbpr_archive` delete in bulk; their query counts do not grow with row count (`plugins/notifications/test_pagination_prune.py`, `plugins/audit_log/test_purge_query_budget.py`, `plugins/analytics/test_purge_analytics_data.py`, `apps/users/tests_app/test_hbpr_assignments.py`). Boot runs the first three. `purge_analytics_data` is not on the boot path and still needs the host cron in `docs/deploy/production-runbook.md` section 5.4. A `scheduler` service exists since 2026-10-26 (`manage.py run_scheduler`, jobs declared by `BasePlugin.get_scheduled_jobs`), but it only runs the jobs a plugin registers (onboarding exports today, year close later); it does not take over these retention commands, so do not assume a purge is scheduled just because the scheduler is running.
 18. **A plugin disabled at runtime refuses its API for everyone, staff included.** `PluginEnabledMixin` (inherited by `PluginPermissionMixin`) raises `PermissionDenied` when the `Plugin` row says `is_enabled=False` (`plugins/payroll/tests/test_disabled_plugin_gate.py`); `apps/plugins/test_plugin_view_guard.py` fails on a plugin view without the mixin. Code that reaches another plugin's data must treat "disabled" like "absent" (`payroll_plugin_disabled()`, `except ImportError` only).

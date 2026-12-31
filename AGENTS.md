@@ -16,8 +16,8 @@
 - Backend: `py -3.14 manage.py check`, `py -3.14 manage.py makemigrations --check`, targeted `py -3.14 manage.py test apps.<app>`, Ruff on changed `.py` files.
 - Frontend: targeted Vitest, `npx tsc -b`, ESLint & Prettier on touched files, `npm run build`; UI changes pass the Frontend gate in `docs/workflow-invariants.md`.
 
-## Windows & process hygiene
-- PowerShell syntax only: no `&&` (use `;`), double quotes for variable expansion, backslashes for native paths.
+## Shell & process hygiene
+- On Windows use PowerShell syntax: no `&&` (use `;`), double quotes for variable expansion, backslashes for native paths. On Linux use bash; `py -3.14` means `venv/bin/python`.
 - Close browsers and kill servers you started (try/finally); report orphaned `node` counts instead of killing processes you did not spawn.
 
 ## Graphify & context
