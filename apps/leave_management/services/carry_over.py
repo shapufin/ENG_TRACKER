@@ -63,7 +63,7 @@ def _entitled_at_year_end(balance: LeaveBalance) -> Decimal:
     return Decimal(balance.get_yearly_entitlement())
 
 
-def apply_year_end_carry_over(today=None) -> dict:
+def apply_year_end_carry_over(today=None, *, for_write=False) -> dict:
     """Roll over the year before ``today.year``, once per year. Safe to call often.
 
     Locks the settings row so two first reads of a new year cannot both roll
@@ -72,8 +72,13 @@ def apply_year_end_carry_over(today=None) -> dict:
     """
     today = today or business_today()
     counts = {'created': 0, 'skipped': 0}
+    # Balance creation during a vacation request retains the lock until its transaction
+    # commits. A read can skip locking once the marker is current.
+    applied = _settings().carry_over_applied_year
+    if not for_write and applied is not None and applied >= today.year:
+        return counts
+    # A concurrent worker may finish between the fast path and acquiring the lock.
     with transaction.atomic():
-        _settings()
         settings_obj = GlobalSettings.objects.select_for_update().get(pk=1)
         applied = settings_obj.carry_over_applied_year
         if applied is not None and applied >= today.year:
@@ -116,9 +121,9 @@ def apply_year_end_carry_over(today=None) -> dict:
     return counts
 
 
-def ensure_year_end_rollover():
+def ensure_year_end_rollover(*, for_write=False):
     """Called before any leave read or write so the first read of a year rolls it over."""
-    apply_year_end_carry_over(business_today())
+    apply_year_end_carry_over(business_today(), for_write=for_write)
 
 
 def restore_closed_year_days(user_id: int, year: int, days: Decimal, settings_obj=None):

@@ -61,3 +61,10 @@ class EvidenceFileTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.doc.delete()
         self.assertFalse(KPIEvidence._meta.get_field('file').storage.exists(self.old_name))
+
+    def test_restore_reusing_deleted_filename_keeps_file_at_commit(self):
+        name = self.doc.file.name
+        with self.captureOnCommitCallbacks(execute=True):
+            self.doc.delete()
+            self.doc.save(force_insert=True)
+        self.assertTrue(self.doc.file.storage.exists(name))

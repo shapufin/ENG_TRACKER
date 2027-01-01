@@ -1,6 +1,7 @@
 """Filter utilities for reports module."""
 
 from django.db.models import Q
+from django.forms import IntegerField
 from django_filters import rest_framework as filters
 from apps.overtime.models import OvertimeLog
 from apps.standby.models import StandbyLog
@@ -101,6 +102,10 @@ def apply_line_manager_filter(queryset, leader_ids):
     return queryset.filter(Q(user__profile__albanian_tl_id__in=leader_ids) | Q(user_id__in=leader_ids))
 
 
+class LeaderFilter(filters.Filter):
+    field_class = IntegerField
+
+
 class UnifiedReportFilter(filters.FilterSet):
     """Single entry point for validating and applying report query filters.
 
@@ -114,8 +119,8 @@ class UnifiedReportFilter(filters.FilterSet):
     start_date = filters.DateFilter(required=False)
     end_date = filters.DateFilter(required=False)
     report_type = filters.ChoiceFilter(choices=REPORT_TYPE_CHOICES, required=False)
-    italian_tl_id = filters.NumberFilter(required=False)
-    albanian_tl_id = filters.NumberFilter(required=False)
+    italian_tl_id = LeaderFilter(required=False)
+    albanian_tl_id = LeaderFilter(required=False)
     workspace_ids = filters.CharFilter(required=False)
     team_ids = filters.CharFilter(required=False)
 

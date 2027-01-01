@@ -103,7 +103,7 @@ export const useDashboardData = ({
   // .results silently undercounts anyone with more entries than that page
   // size. These hit the same server-side Sum('hours') the logs pages use,
   // unpaginated.
-  const { data: overtimeSummary } = useQuery({
+  const overtimeSummaryQuery = useQuery({
     queryKey: ["overtime", userId ?? "anonymous", "dashboard", "summary"],
     queryFn: () => overtimeService.getSummary({ user: userId }),
     refetchOnMount: true,
@@ -112,7 +112,7 @@ export const useDashboardData = ({
     enabled: canLoadHours,
   });
 
-  const { data: standbySummary } = useQuery({
+  const standbySummaryQuery = useQuery({
     queryKey: ["standby", userId ?? "anonymous", "dashboard", "summary"],
     queryFn: () => standbyService.getSummary({ user: userId }),
     refetchOnMount: true,
@@ -136,7 +136,7 @@ export const useDashboardData = ({
   // balance (total_available), not a sum of approved requests from the
   // capped dashboardPageSize page above — same undercount class of bug
   // already fixed for overtime/standby.
-  const { data: leaveBalanceSummary } = useQuery({
+  const leaveBalanceSummaryQuery = useQuery({
     queryKey: ["leaves", userId ?? "anonymous", "balance-summary"],
     queryFn: () => leaveService.getUserBalanceSummary(),
     refetchOnMount: true,
@@ -248,6 +248,10 @@ export const useDashboardData = ({
     [hrOverview]
   );
 
+  const totals = [overtimeSummaryQuery, standbySummaryQuery, leaveBalanceSummaryQuery];
+  const leaveBalanceSummary = leaveBalanceSummaryQuery.isError
+    ? undefined
+    : leaveBalanceSummaryQuery.data;
   const vacationBreakdown = deriveVacationBalanceFromSummary(leaveBalanceSummary?.vacation);
   const liveVacationDays =
     vacationBreakdown?.liveAccruedBalance ?? leaveBalanceSummary?.vacation?.total_available;
@@ -279,11 +283,18 @@ export const useDashboardData = ({
     hrOverviewLoading,
     hrOverviewError,
     refetchHrOverview,
-    personalOvertimeHours: overtimeSummary?.total_hours ?? calculations.personalOvertimeHours,
-    personalStandbyHours: standbySummary?.total_hours ?? calculations.personalStandbyHours,
-    vacationBalanceDays: liveVacationDays ?? calculations.approvedLeaveDays,
-    leaveUsedDays: leaveBalanceSummary?.vacation?.total_used ?? 0,
-    leaveAvailableDays: liveVacationDays ?? 0,
+    totalsLoading: totals.some((q) => q.isLoading),
+    totalsError: totals.some((q) => q.isError),
+    retryTotals: () => Promise.all(totals.filter((q) => q.isError).map((q) => q.refetch())),
+    personalOvertimeHours: overtimeSummaryQuery.isError
+      ? null
+      : (overtimeSummaryQuery.data?.total_hours ?? null),
+    personalStandbyHours: standbySummaryQuery.isError
+      ? null
+      : (standbySummaryQuery.data?.total_hours ?? null),
+    vacationBalanceDays: liveVacationDays ?? null,
+    leaveUsedDays: leaveBalanceSummary?.vacation?.total_used ?? null,
+    leaveAvailableDays: liveVacationDays ?? null,
     weekOvertimeLogs: withoutRejected(weeklyOvertimeData?.results),
     weekStandbyLogs: withoutRejected(weeklyStandbyData?.results),
     /** ISO end date of the selected rolling window; the chart buckets from it. */

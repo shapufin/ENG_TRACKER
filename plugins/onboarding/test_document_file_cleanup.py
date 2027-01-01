@@ -68,3 +68,10 @@ class DocumentFileCleanupTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.doc.delete()
         self.assertFalse(Document.objects.filter(pk=self.doc.pk).exists())
+
+    def test_restore_reusing_deleted_filename_keeps_file_at_commit(self):
+        name = self.doc.file.name
+        with self.captureOnCommitCallbacks(execute=True):
+            self.doc.delete()
+            self.doc.save(force_insert=True)
+        self.assertTrue(self.doc.file.storage.exists(name))

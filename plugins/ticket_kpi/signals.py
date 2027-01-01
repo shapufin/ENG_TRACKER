@@ -100,8 +100,16 @@ def auto_match_links_on_standby_clients(sender, instance, action, reverse, pk_se
 def delete_evidence_file(sender, instance, **kwargs):
     """Django never deletes a FileField's file, so remove it once the delete commits."""
     name = instance.file.name
-    if name:
-        transaction.on_commit(partial(instance.file.storage.delete, name))
+    if not name:
+        return
+    storage = instance.file.storage
+
+    def remove_if_unused():
+        # A restore can reuse this path for another row before commit.
+        if not sender._base_manager.using(kwargs.get('using')).filter(file=name).exists():
+            storage.delete(name)
+
+    transaction.on_commit(remove_if_unused, using=kwargs.get('using'))
 
 
 _RECEIVERS = (

@@ -47,6 +47,7 @@ interface InsightsData {
 
 interface HRReportResultsProps {
   isLoading: boolean;
+  detailedError?: boolean;
   insightsData?: InsightsData | null;
   topTeamLeadersData?: LeaderItem[] | null;
   trendData: TrendItem[];
@@ -56,6 +57,8 @@ interface HRReportResultsProps {
     leave?: any[];
     users?: DetailedUserReport[];
   } | null;
+  leaveListLoading?: boolean;
+  leaveListError?: boolean;
   leaveList?: { results?: LeaveItem[] } | null;
   searchQuery: string;
   onSearchQueryChange: (v: string) => void;
@@ -67,11 +70,14 @@ interface HRReportResultsProps {
 
 export const HRReportResults: React.FC<HRReportResultsProps> = ({
   isLoading,
+  detailedError,
   insightsData,
   topTeamLeadersData,
   trendData,
   detailedData,
   leaveList,
+  leaveListLoading,
+  leaveListError,
   searchQuery,
   onSearchQueryChange,
   selectedLeaderId,
@@ -133,7 +139,7 @@ export const HRReportResults: React.FC<HRReportResultsProps> = ({
 
   return (
     <div className="space-y-6">
-      {insightsData && (
+      {!detailedError && insightsData && (
         <HRInsightsCard
           insightsData={insightsData}
           activeSort={sortPreset}
@@ -163,16 +169,26 @@ export const HRReportResults: React.FC<HRReportResultsProps> = ({
           )}
         </div>
       )}
-      <HRPersonnelTable
-        users={users}
-        sortPreset={sortPreset}
-        onSortPresetChange={setSortPreset}
-        onlyWithPending={onlyWithPending}
-        onOnlyWithPendingChange={setOnlyWithPending}
-      />
+      {detailedError ? (
+        <p role="alert">Could not load personnel and related totals. Select Generate to retry.</p>
+      ) : (
+        <HRPersonnelTable
+          users={users}
+          sortPreset={sortPreset}
+          onSortPresetChange={setSortPreset}
+          onlyWithPending={onlyWithPending}
+          onOnlyWithPendingChange={setOnlyWithPending}
+        />
+      )}
       <div className="space-y-4">
         <HRSearchControls searchQuery={searchQuery} onSearchQueryChange={onSearchQueryChange} />
-        <HRLeaveTable leaves={filteredLeaveList} />
+        {leaveListLoading ? (
+          <p role="status">Loading leave requests…</p>
+        ) : leaveListError ? (
+          <p role="alert">Leave requests could not be loaded. Refresh the report to retry.</p>
+        ) : (
+          <HRLeaveTable leaves={filteredLeaveList} />
+        )}
       </div>
     </div>
   );

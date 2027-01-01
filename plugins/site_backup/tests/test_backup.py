@@ -80,3 +80,13 @@ class CreateBackupTests(TestCase):
         labels = backup_service.dumpable_model_labels()
         self.assertNotIn('users.pairedphone', labels)
         self.assertNotIn('users.phoneloginrequest', labels)
+
+    def test_media_skips_restore_recovery_files(self):
+        from pathlib import Path
+        from unittest.mock import Mock
+
+        with tempfile.TemporaryDirectory() as root, override_settings(MEDIA_ROOT=root):
+            recovery = Path(root) / '.restore-staging-interrupted'
+            recovery.mkdir()
+            (recovery / 'original').write_text('old')
+            self.assertEqual(backup_service._write_media(Mock()), 0)

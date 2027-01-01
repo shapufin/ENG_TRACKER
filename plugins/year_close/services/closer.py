@@ -30,7 +30,8 @@ def latest_snapshot(year: int) -> YearSnapshot | None:
 
 def _lock_snapshot(year: int, retry: bool) -> tuple[YearSnapshot, bool]:
     """Return ``(snapshot, should_build)``, serialising concurrent closers."""
-    latest = latest_snapshot(year)
+    # A competing worker may have claimed or finished this version while we waited.
+    latest = YearSnapshot.objects.select_for_update().filter(year=year).order_by('-version').first()
     if latest is not None and latest.status == 'ready' and not retry:
         return latest, False
     # With --retry the build still runs: it drops file rows whose bundle no
@@ -43,7 +44,6 @@ def _lock_snapshot(year: int, retry: bool) -> tuple[YearSnapshot, bool]:
             return latest, False  # another worker is on it
 
     if latest is not None and latest.status != 'superseded':
-        latest = YearSnapshot.objects.select_for_update().get(pk=latest.pk)
         return latest, True
 
     version = (latest.version + 1) if latest is not None else 1

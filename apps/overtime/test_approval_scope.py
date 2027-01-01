@@ -81,8 +81,11 @@ class TeamLeaderApprovalScopeTests(APITestCase):
             for verb in ('bulk_approve', 'bulk_reject'):
                 obj = make(self.foreign)
                 with self.subTest(kind=label, verb=verb):
-                    resp = self.client.post(f'{url}{verb}/', {'ids': [obj.id]}, format='json')
-                    self.assertLess(resp.status_code, 500)
+                    ids = [obj.id, 999999]
+                    resp = self.client.post(f'{url}{verb}/', {'ids': ids}, format='json')
+                    self.assertEqual(resp.status_code, 200)
+                    self.assertEqual(resp.data['failed_ids'], ids)
+                    self.assertEqual(resp.data['total_requested'], len(ids))
                     self._assert_pending(obj)
 
     def test_team_leader_can_still_approve_a_managed_members_row(self):

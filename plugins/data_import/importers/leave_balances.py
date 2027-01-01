@@ -6,7 +6,11 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
 
 
+from django.db import transaction
+
 from apps.leave_management.models import LeaveBalance
+from apps.leave_management.services.balance_edits import balance_conflict
+from core.utils.row_lock import lock_person
 from .base import row_error_from_exception, BaseImporter, ImportField, ImportRowResult
 from .helpers import resolve_user, parse_bool
 from .authority import StaffOnlyAuthority
@@ -156,14 +160,14 @@ class LeaveBalanceImporter(StaffOnlyAuthority, BaseImporter):
                 label="Used Days",
                 required=False,
                 field_type="decimal",
-                help_text="Defaults to 0.",
+                help_text="Blank keeps the existing amount or defaults to 0 for a new balance.",
             ),
             ImportField(
                 key="pending_days",
                 label="Pending Days",
                 required=False,
                 field_type="decimal",
-                help_text="Defaults to 0.",
+                help_text="Blank keeps the existing amount or defaults to 0 for a new balance.",
             ),
             ImportField(
                 key="is_carry_over",
@@ -245,6 +249,7 @@ class LeaveBalanceImporter(StaffOnlyAuthority, BaseImporter):
             return f"{field_name} cannot be negative."
         return None
 
+    @transaction.atomic
     def commit_row(
         self,
         mapped_row: Dict[str, Any],
@@ -285,21 +290,31 @@ class LeaveBalanceImporter(StaffOnlyAuthority, BaseImporter):
             if err:
                 return ImportRowResult(row_index=row_index, status="error", errors=[err])
 
-            if used_days + pending_days > total_days:
-                warnings.append(
-                    f"used_days + pending_days ({used_days + pending_days}) exceeds total_days ({total_days})."
-                )
-
             if not accrual_start_date and user.profile and user.profile.hire_date:
                 accrual_start_date = user.profile.hire_date
                 warnings.append("Accrual start date defaulted to user's hire_date.")
 
-            existing_balance = LeaveBalance.objects.filter(
+            balances = LeaveBalance.objects
+            if not dry_run:
+                lock_person(user.pk)
+                balances = balances.select_for_update()
+            existing_balance = balances.filter(
                 user=user,
                 leave_type=leave_type,
                 year=year,
                 is_carry_over=is_carry_over,
             ).first()
+
+            if existing_balance:
+                if mapped_row.get('used_days') in (None, ''):
+                    used_days = existing_balance.used_days
+                if mapped_row.get('pending_days') in (None, ''):
+                    pending_days = existing_balance.pending_days
+
+            if used_days + pending_days > total_days:
+                warnings.append(
+                    f"used_days + pending_days ({used_days + pending_days}) exceeds total_days ({total_days})."
+                )
 
             update_existing = bool(options.get("update_existing", False))
 
@@ -311,6 +326,9 @@ class LeaveBalanceImporter(StaffOnlyAuthority, BaseImporter):
                         warnings=["Leave balance already exists for this user/type/year/carry-over."],
                     )
 
+                changes = dict(used_days=used_days, pending_days=pending_days)
+                if conflict := balance_conflict(existing_balance, changes):
+                    return ImportRowResult(row_index=row_index, status="error", errors=[conflict])
                 if not dry_run:
                     existing_balance.total_days = total_days
                     existing_balance.used_days = used_days

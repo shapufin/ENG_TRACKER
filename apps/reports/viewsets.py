@@ -290,8 +290,11 @@ class DetailedReportView(HbprBlockedMixin, APIView):
     permission_classes = [CanViewReports]
     
     def get(self, request):
+        filterset = UnifiedReportFilter(request.query_params, user=request.user)
+        if not filterset.is_valid():
+            return Response(filterset.errors, status=status.HTTP_400_BAD_REQUEST)
         params = self._get_params(request)
-        querysets = self._get_querysets(params, request.user)
+        querysets = filterset.get_filtered_querysets()
         
         if params['group_by'] == 'user':
             data = self._build_user_report(querysets, params, request.user)
@@ -315,11 +318,6 @@ class DetailedReportView(HbprBlockedMixin, APIView):
             'workspace_ids': request.query_params.get('workspace_ids'),
             'team_only': request.query_params.get('team_only'),
         }
-
-    def _get_querysets(self, params, user):
-        from .filters import UnifiedReportFilter
-        filterset = UnifiedReportFilter(params, user=user)
-        return filterset.get_filtered_querysets()
 
     def _build_user_report(self, querysets, params, viewer):
         from django.contrib.auth.models import User

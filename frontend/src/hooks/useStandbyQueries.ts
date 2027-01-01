@@ -88,14 +88,18 @@ export const useStandbyQueries = (options: UseStandbyQueriesOptions) => {
       };
       if (!date || !start || !end) return standbyService.createLog(payload);
       const segments = splitAtMidnight(date, start, end);
+      const rows = segments.map((segment) => ({
+        ...payload,
+        date: segment.date,
+        start_time: segment.start,
+        end_time: segment.end,
+      }));
       let created;
-      for (const segment of segments) {
-        created = await standbyService.createLog({
-          ...payload,
-          date: segment.date,
-          start_time: segment.start,
-          end_time: segment.end,
-        });
+      for (const [index, row] of rows.entries()) {
+        created =
+          index + 1 < rows.length
+            ? await standbyService.createLog(row, rows.slice(index + 1))
+            : await standbyService.createLog(row);
       }
       return created!;
     },

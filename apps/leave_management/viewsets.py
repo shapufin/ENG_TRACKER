@@ -36,6 +36,7 @@ from core.mixins.permissions import (
 )
 from .models import LeaveBalance, LeaveRequest, GlobalSettings, count_leave_days
 from core.utils.row_lock import lock_person
+from .services.balance_edits import balance_conflict, locked_balance
 from .models.core import counted_days, global_holiday_dates, leave_days_in_window, plain_days
 from .services.carry_over import (
     carry_over_expiry_for,
@@ -104,14 +105,14 @@ class AlreadyDecided(APIException):
         super().__init__({'error': self.default_detail})
 
 
-def ensure_current_year_balance(user, year):
+def ensure_current_year_balance(user, year, *, for_write=True):
     """Ensure a current-year vacation balance exists and hire_date is set.
 
     Shared by LeaveBalanceViewSet (summary) and LeaveRequestViewSet (create).
     Previously only existed as a method on LeaveRequestViewSet while
     LeaveBalanceViewSet.user_balance_summary called ``self._ensure…`` → 500.
     """
-    ensure_year_end_rollover()
+    ensure_year_end_rollover(for_write=for_write)
     profile = getattr(user, 'profile', None)
     today = business_today()
     hire_date = None
@@ -148,9 +149,9 @@ class LeaveBalanceViewSet(HbprBlockedMixin, CacheInvalidationMixin, SuperuserPer
     """ViewSet for LeaveBalance model. Admin/HR can update; regular users read-only."""
     allow_staff_global_view = False
     staff_global_view_actions = {'team_balances'}
-    # The admin balances page loads the whole roster in one request.
+    # The admin balances page loads the whole roster in large pages.
     pagination_class = LargeResultsPagination
-    queryset = LeaveBalance.objects.all().select_related('user')
+    queryset = LeaveBalance.objects.select_related('user').order_by('user', '-year', 'leave_type', 'pk')
     serializer_class = LeaveBalanceSerializer
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
     search_fields = ['user__username', 'user__first_name', 'user__last_name']
@@ -193,13 +194,19 @@ class LeaveBalanceViewSet(HbprBlockedMixin, CacheInvalidationMixin, SuperuserPer
         serializer.save()
         self.invalidate_related_cache()
 
+    @transaction.atomic
     def perform_update(self, serializer):
-        """Override to add cache invalidation."""
+        serializer.instance = locked_balance(serializer.instance, serializer.validated_data.get('user'))
+        if conflict := balance_conflict(serializer.instance, serializer.validated_data):
+            raise ValidationError(conflict)
         serializer.save()
         self.invalidate_related_cache()
 
+    @transaction.atomic
     def perform_destroy(self, instance):
-        """Override to add cache invalidation."""
+        instance = locked_balance(instance)
+        if conflict := balance_conflict(instance):
+            raise ValidationError(conflict)
         instance.delete()
         self.invalidate_related_cache()
 
@@ -242,7 +249,7 @@ class LeaveBalanceViewSet(HbprBlockedMixin, CacheInvalidationMixin, SuperuserPer
         current_year = business_today().year
 
         # Ensure balance records exist (shared helper — not a method on this class)
-        ensure_current_year_balance(user, current_year)
+        ensure_current_year_balance(user, current_year, for_write=False)
 
         # Get all balances for the user
         balances = LeaveBalance.objects.filter(user=user).select_related('user')
@@ -781,7 +788,16 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        base, queryset, window = self._admin_request_querysets(request.query_params)
+        if request.query_params.get('report') == 'true':
+            from apps.reports.filters import UnifiedReportFilter
+
+            report = UnifiedReportFilter(request.query_params, user=request.user)
+            if not report.is_valid():
+                raise ValidationError(report.errors)
+            base = queryset = report.get_filtered_querysets()['leave']
+            window = report.leave_window()
+        else:
+            base, queryset, window = self._admin_request_querysets(request.query_params)
         counts = base.aggregate(
             total=Count('id'),
             pending=Count('id', filter=Q(status='pending')),

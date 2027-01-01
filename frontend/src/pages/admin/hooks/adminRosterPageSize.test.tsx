@@ -8,7 +8,7 @@ import { leaveService } from "@/services/leaveService";
 import { userService } from "@/services/userService";
 
 vi.mock("@/services/leaveService", () => ({
-  leaveService: { getBalances: vi.fn().mockResolvedValue([]), createBalance: vi.fn() },
+  leaveService: { getAllBalances: vi.fn().mockResolvedValue([]), createBalance: vi.fn() },
 }));
 vi.mock("@/services/userService", () => ({
   userService: {
@@ -29,7 +29,7 @@ describe("admin roster pages load the whole list", () => {
 
   it("balances page requests a full page", async () => {
     renderHook(() => useLeaveBalances(), { wrapper });
-    await waitFor(() => expect(leaveService.getBalances).toHaveBeenCalledWith({ page_size: 1000 }));
+    await waitFor(() => expect(leaveService.getAllBalances).toHaveBeenCalled());
   });
 
   it("teams page requests a full page", async () => {

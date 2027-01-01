@@ -6,8 +6,8 @@ interface DashboardData {
   overtimeData?: { results?: OvertimeLog[] };
   standbyData?: { results?: StandbyLog[] };
   leaveData?: { results?: LeaveRequest[] };
-  leaveUsedDays: number;
-  leaveAvailableDays: number;
+  leaveUsedDays: number | null;
+  leaveAvailableDays: number | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   recentActivity: any[];
 }
@@ -20,8 +20,12 @@ export const usePersonalDashboardItems = ({
   leaveAvailableDays,
   recentActivity,
 }: DashboardData) => {
-  const allowance = leaveUsedDays + leaveAvailableDays;
-  const leaveGoalProgress = allowance > 0 ? (leaveUsedDays / allowance) * 100 : 0;
+  const leaveGoalProgress =
+    leaveUsedDays == null || leaveAvailableDays == null
+      ? null
+      : leaveUsedDays + leaveAvailableDays > 0
+        ? (leaveUsedDays / (leaveUsedDays + leaveAvailableDays)) * 100
+        : 0;
 
   const personalTimelineItems = useMemo(() => recentActivity.slice(0, 5), [recentActivity]);
 

@@ -35,11 +35,15 @@ export const HRReportsPage: React.FC = () => {
     albanianTLs,
     teams,
     workspaces,
-    summaryLoading,
+    pendingSections,
+    failedSections,
     detailedData,
     detailedLoading,
+    detailedError,
     trendReport,
     leaveList,
+    leaveListError,
+    leaveListLoading,
     insightsData,
     topTeamLeadersData,
     handleGenerate,
@@ -75,7 +79,14 @@ export const HRReportsPage: React.FC = () => {
 
   const trendData = buildTrendData(trendReport);
 
-  const isLoading = summaryLoading || detailedLoading;
+  const isLoading = detailedLoading;
+  const emptySections = [
+    trendReport && !trendData.length && "Trend",
+    topTeamLeadersData?.length === 0 && "Rankings",
+  ].filter(
+    (name): name is string =>
+      !!name && !pendingSections.includes(name) && !failedSections.includes(name)
+  );
 
   return (
     <PageShell
@@ -142,13 +153,23 @@ export const HRReportsPage: React.FC = () => {
           }}
         />
 
+        {pendingSections.length > 0 && <p role="status">Loading {pendingSections.join(", ")}…</p>}
+        {failedSections.length > 0 && (
+          <p role="alert">Could not load {failedSections.join(", ")}. Select Generate to retry.</p>
+        )}
+        {emptySections.length > 0 && (
+          <p>No data for {emptySections.join(", ")} with these filters.</p>
+        )}
         <HRReportResults
           isLoading={isLoading}
+          detailedError={detailedError}
           insightsData={insightsData}
           topTeamLeadersData={topTeamLeadersData}
           trendData={trendData}
           detailedData={detailedData}
           leaveList={leaveList}
+          leaveListLoading={leaveListLoading}
+          leaveListError={leaveListError}
           selectedLeaderId={
             selectedItalianTL === "all" || selectedItalianTL === "none"
               ? null

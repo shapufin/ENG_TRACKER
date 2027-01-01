@@ -89,16 +89,19 @@ export const standbyService = {
     return data;
   },
 
-  async createLog(payload: {
-    user?: number;
-    pattern?: number | null;
-    date: string;
-    start_time?: string;
-    end_time?: string;
-    hours?: number;
-    description?: string;
-    evidence?: string;
-  }): Promise<StandbyLog> {
+  async createLog(
+    payload: {
+      user?: number;
+      pattern?: number | null;
+      date: string;
+      start_time?: string;
+      end_time?: string;
+      hours?: number;
+      description?: string;
+      evidence?: string;
+    },
+    remaining: Partial<StandbyLog>[] = []
+  ): Promise<StandbyLog> {
     return requestWithOfflineQueue(
       async (key) => {
         const { data } = await api.post<StandbyLog>("/standby/logs/", payload, {
@@ -112,7 +115,8 @@ export const standbyService = {
         body: payload,
         headers: {},
         description: "Standby submission",
-      }
+      },
+      remaining
     );
   },
 

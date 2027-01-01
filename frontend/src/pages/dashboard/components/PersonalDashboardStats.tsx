@@ -6,9 +6,9 @@ import type { User } from "@/types";
 
 interface PersonalDashboardStatsProps {
   user: User | null;
-  personalOvertimeHours: number;
-  personalStandbyHours: number;
-  vacationBalanceDays: number;
+  personalOvertimeHours: number | null;
+  personalStandbyHours: number | null;
+  vacationBalanceDays: number | null;
 }
 
 export const PersonalDashboardStats: React.FC<PersonalDashboardStatsProps> = ({
@@ -20,14 +20,20 @@ export const PersonalDashboardStats: React.FC<PersonalDashboardStatsProps> = ({
   <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
     <StatCard
       label="Overtime Hours"
-      value={<AnimatedNumber value={personalOvertimeHours} suffix="h" />}
+      value={
+        personalOvertimeHours == null ? (
+          "—"
+        ) : (
+          <AnimatedNumber value={personalOvertimeHours} suffix="h" />
+        )
+      }
       icon={Clock}
       glow="primary"
       delay={0}
       footer={
         <>
           <span className="text-muted-foreground font-medium tabular-nums">
-            {personalOvertimeHours}h tracked
+            {personalOvertimeHours == null ? "Unavailable" : `${personalOvertimeHours}h tracked`}
           </span>
           <span className="text-muted-foreground">This period</span>
         </>
@@ -35,7 +41,13 @@ export const PersonalDashboardStats: React.FC<PersonalDashboardStatsProps> = ({
     />
     <StatCard
       label="Standby Hours"
-      value={<AnimatedNumber value={personalStandbyHours} suffix="h" />}
+      value={
+        personalStandbyHours == null ? (
+          "—"
+        ) : (
+          <AnimatedNumber value={personalStandbyHours} suffix="h" />
+        )
+      }
       icon={Activity}
       glow="success"
       iconColorClass="text-success"
@@ -43,7 +55,7 @@ export const PersonalDashboardStats: React.FC<PersonalDashboardStatsProps> = ({
       footer={
         <>
           <span className="text-muted-foreground font-medium tabular-nums">
-            {personalStandbyHours}h tracked
+            {personalStandbyHours == null ? "Unavailable" : `${personalStandbyHours}h tracked`}
           </span>
           <span className="text-muted-foreground">This period</span>
         </>
@@ -52,11 +64,15 @@ export const PersonalDashboardStats: React.FC<PersonalDashboardStatsProps> = ({
     <StatCard
       label="Vacation Days Remaining"
       value={
-        <AnimatedNumber
-          value={vacationBalanceDays}
-          suffix="d"
-          decimals={Number.isInteger(vacationBalanceDays) ? 0 : 1}
-        />
+        vacationBalanceDays == null ? (
+          "—"
+        ) : (
+          <AnimatedNumber
+            value={vacationBalanceDays}
+            suffix="d"
+            decimals={Number.isInteger(vacationBalanceDays) ? 0 : 1}
+          />
+        )
       }
       icon={Plane}
       glow="warning"
@@ -66,7 +82,7 @@ export const PersonalDashboardStats: React.FC<PersonalDashboardStatsProps> = ({
       footer={
         <>
           <span className="text-muted-foreground font-medium tabular-nums">
-            {vacationBalanceDays}d left
+            {vacationBalanceDays == null ? "Unavailable" : `${vacationBalanceDays}d left`}
           </span>
           <span className="text-muted-foreground">See Calendar</span>
         </>

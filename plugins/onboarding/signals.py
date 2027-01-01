@@ -8,4 +8,10 @@ def delete_document_file(sender, instance, **kwargs):
     if not name:
         return
     storage = instance.file.storage
-    transaction.on_commit(lambda: storage.delete(name))
+
+    def remove_if_unused():
+        # A restore can reuse this path for another row before commit.
+        if not sender._base_manager.using(kwargs.get('using')).filter(file=name).exists():
+            storage.delete(name)
+
+    transaction.on_commit(remove_if_unused, using=kwargs.get('using'))

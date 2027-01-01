@@ -83,10 +83,10 @@ class ScorecardExportKindTests(HbprScorecardBase):
         manager = make_user('manager_export')
         assign_role(manager, 'italian_tl')
         self.assertEqual(self._post(manager, 'tl_scorecard.report', leader_id=self.tl.pk).status_code, 403)
-        self.assertEqual(self._post(manager, 'tl_scorecard.report', scope='year').status_code, 200)
+        self.assertEqual(self._post(manager, 'tl_scorecard.report', scope='year', month='2026-12-01').status_code, 200)
         client = APIClient()
         client.force_authenticate(manager)
-        response = client.get('/api/plugins/tl_scorecard/export/', {'scope': 'year'})
+        response = client.get('/api/plugins/tl_scorecard/export/', {'scope': 'year', 'month': '2026-12-01'})
         self.assertEqual(response.status_code, 200)
         workbook = load_workbook(BytesIO(response.content), read_only=True)
         try:

@@ -12,7 +12,7 @@ vi.mock("@/services/userService", () => ({
 }));
 vi.mock("@/services/leaveService", () => ({
   leaveService: {
-    getBalances: vi.fn().mockResolvedValue([]),
+    getAllBalances: vi.fn().mockResolvedValue([]),
     createBalance: vi.fn().mockResolvedValue({}),
     updateBalance: vi.fn().mockResolvedValue({}),
     deleteBalance: vi.fn().mockResolvedValue({}),

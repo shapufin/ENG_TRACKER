@@ -1,10 +1,13 @@
 """
 Restore preview (read-only) and commit (destructive, transactional).
 """
+import json
+import logging
 import os
 import shutil
 import tempfile
 from collections import defaultdict
+from contextlib import contextmanager
 from datetime import timedelta
 
 from django.apps import apps as django_apps
@@ -282,6 +285,8 @@ def _stage_media(archive):
         _safe_media_target(media_root, info.filename[len('media/'):])
         for info in members
     ]
+    if len(set(targets)) != len(targets):
+        raise RestoreError('Backup contains duplicate media destinations.')
     if sum(info.file_size for info in members) > MAX_MEDIA_UNCOMPRESSED_BYTES:
         raise RestoreError('Backup media exceeds the maximum allowed size.')
 
@@ -306,19 +311,84 @@ def _stage_media(archive):
     return staging, pairs
 
 
+@contextmanager
+def _media_installation(pairs):
+    """Keep originals until the enclosing database commit has succeeded."""
+    undo = []
+    recovery = None
+    committed = False
+
+    def mark_committed():
+        nonlocal committed
+        committed = True
+
+    def install():
+        nonlocal recovery
+        for staged, target in pairs:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            original = None
+            if os.path.lexists(target):
+                if not recovery:
+                    recovery = tempfile.mkdtemp(prefix='.restore-undo-', dir=os.path.dirname(staged))
+                original = os.path.join(recovery, str(len(undo)))
+                shutil.copy2(target, original, follow_symlinks=False)
+            os.replace(staged, target)
+            undo.append((target, original))
+        return len(undo)
+
+    try:
+        for _, target in pairs:
+            if os.path.isdir(target):
+                raise IsADirectoryError(target)
+        yield install, mark_committed
+    except BaseException as error:
+        if committed:
+            raise
+        failures = []
+        for target, original in reversed(undo):
+            try:
+                if original is None:
+                    os.unlink(target)
+                else:
+                    os.replace(original, target)
+            except OSError:
+                failures.append((str(target), original))
+        if failures:
+            staging = os.path.dirname(pairs[0][0])
+            logger = logging.getLogger(__name__)
+            logger.error('Incomplete media rollback. Recovery directory: %s', staging)
+            try:
+                with open(os.path.join(staging, 'recovery.json'), 'w', encoding='utf-8') as manifest:
+                    json.dump([{'target': target, 'original': old} for target, old in failures], manifest)
+            except OSError:
+                logger.exception('Could not write media recovery map: %r', failures)
+            raise MediaRecoveryError(
+                'Media rollback incomplete. Preserve the staging directory identified in the server log.'
+            ) from error
+        if isinstance(error, OSError):
+            raise RestoreError('Media installation failed. Restore rolled back.') from error
+        raise
+
+
+class MediaRecoveryError(RestoreError):
+    """Recovery files must survive staging cleanup."""
+
+
 def _install_media(pairs) -> int:
-    for staged, target_path in pairs:
-        os.makedirs(os.path.dirname(target_path), exist_ok=True)
-        os.replace(staged, target_path)
-    return len(pairs)
+    with _media_installation(pairs) as (install, _):
+        return install()
 
 
 def _extract_media(archive) -> int:
     staging, pairs = _stage_media(archive)
     try:
         return _install_media(pairs)
+    except MediaRecoveryError:
+        staging = None
+        raise
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        if staging:
+            shutil.rmtree(staging, ignore_errors=True)
 
 
 def commit(
@@ -382,15 +452,18 @@ def commit(
     }
 
     staging = None
+    media_pairs = []
     try:
-        with transaction.atomic():
-            _commit_rows(expanded, graph, delete_missing, by_model, result)
-            if restore_media:
-                # Staged inside the transaction: a media error rolls the DB
-                # back and leaves every existing file untouched.
-                staging, media_pairs = _stage_media(archive)
         if restore_media:
-            result['media_extracted'] = _install_media(media_pairs)
+            staging, media_pairs = _stage_media(archive)
+        with _media_installation(media_pairs) as (install, mark_committed):
+            with transaction.atomic(durable=restore_media):
+                transaction.on_commit(mark_committed)
+                _commit_rows(expanded, graph, delete_missing, by_model, result)
+                result['media_extracted'] = install()
+    except MediaRecoveryError:
+        staging = None
+        raise
     finally:
         if staging:
             shutil.rmtree(staging, ignore_errors=True)

@@ -16,11 +16,13 @@ vi.mock("@/services/reportService", () => ({
 }));
 
 vi.mock("@/services/leaveService", () => ({
-  leaveService: { getRequests: vi.fn() },
+  leaveService: { getReportRequests: vi.fn() },
 }));
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    {children}
+  </QueryClientProvider>
 );
 
 describe("useHRReportQueries", () => {
@@ -29,7 +31,7 @@ describe("useHRReportQueries", () => {
     vi.mocked(reportService.reportService.getDetailed).mockResolvedValue({} as any);
     vi.mocked(reportService.reportService.getInsights).mockResolvedValue({} as any);
     vi.mocked(reportService.reportService.getTopTeamLeaders).mockResolvedValue({} as any);
-    vi.mocked(leaveService.leaveService.getRequests).mockResolvedValue({} as any);
+    vi.mocked(leaveService.leaveService.getReportRequests).mockResolvedValue({} as any);
 
     const { result } = renderHook(
       () =>
@@ -37,19 +39,26 @@ describe("useHRReportQueries", () => {
           start: "2024-01-01",
           end: "2024-01-31",
           selectedItalianTL: "1",
-          selectedAlbanianTL: "all",
+          selectedAlbanianTL: "none",
           selectedTeam: "2",
-          selectedWorkspace: "all",
+          selectedWorkspace: "3",
         }),
       { wrapper }
     );
 
-    expect(result.current.refetchAll).toBeDefined();
-    await waitFor(() => expect(result.current.refetchAll).toBeDefined());
+    vi.mocked(reportService.reportService.getDetailed).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(reportService.reportService.getInsights).mockRejectedValueOnce(new Error("offline"));
     await result.current.refetchAll();
-    expect(reportService.reportService.getSummary).toHaveBeenCalled();
+    await waitFor(() => expect(result.current.failedSections).toEqual(["Insights"]));
+    expect(result.current.detailedError).toBe(true);
+    await result.current.refetchAll();
+    await waitFor(() => expect(result.current.failedSections).toEqual([]));
+    expect(result.current.detailedError).toBe(false);
+    expect(reportService.reportService.getSummary).not.toHaveBeenCalled();
     expect(reportService.reportService.getDetailed).toHaveBeenCalled();
-    expect(leaveService.leaveService.getRequests).toHaveBeenCalled();
+    expect(leaveService.leaveService.getReportRequests).toHaveBeenCalledWith(
+      expect.objectContaining({ team_ids: "2", workspace_ids: "3", albanian_tl_id: undefined })
+    );
   });
 
   it("uses all filter values as undefined when all selected", async () => {
@@ -65,7 +74,7 @@ describe("useHRReportQueries", () => {
         }),
       { wrapper }
     );
-    expect(result.current.summaryData).toBeUndefined();
+    expect(result.current.detailedData).toBeUndefined();
     await result.current.refetchAll();
     expect(reportService.reportService.getInsights).toHaveBeenCalledWith({
       start_date: "2024-01-01",
@@ -83,7 +92,9 @@ describe("useHRReportQueries", () => {
     vi.mocked(reportService.reportService.getDetailed).mockResolvedValue({ ok: 1 } as any);
     vi.mocked(reportService.reportService.getInsights).mockResolvedValue({ ok: 1 } as any);
     vi.mocked(reportService.reportService.getTopTeamLeaders).mockResolvedValue([] as any);
-    vi.mocked(leaveService.leaveService.getRequests).mockResolvedValue({ results: [] } as any);
+    vi.mocked(leaveService.leaveService.getReportRequests).mockResolvedValue({
+      results: [],
+    } as any);
 
     const { result } = renderHook(
       () =>
@@ -100,19 +111,19 @@ describe("useHRReportQueries", () => {
 
     // First load with force: false still fetches because data is undefined.
     await result.current.refetchAll({ force: false });
-    await waitFor(() => expect(result.current.summaryData).toEqual({ ok: 1 }));
+    await waitFor(() => expect(result.current.detailedData).toEqual({ ok: 1 }));
     await waitFor(() => expect(result.current.insightsData).toEqual({ ok: 1 }));
-    expect(reportService.reportService.getSummary).toHaveBeenCalledTimes(1);
+    expect(reportService.reportService.getDetailed).toHaveBeenCalledTimes(2);
     expect(reportService.reportService.getInsights).toHaveBeenCalledTimes(1);
 
     // Revisiting within staleTime with force: false serves cache with zero API calls.
     await result.current.refetchAll({ force: false });
-    expect(reportService.reportService.getSummary).toHaveBeenCalledTimes(1);
+    expect(reportService.reportService.getDetailed).toHaveBeenCalledTimes(2);
     expect(reportService.reportService.getInsights).toHaveBeenCalledTimes(1);
 
     // Explicit Generate (default force: true) refetches even while fresh.
     await result.current.refetchAll();
-    expect(reportService.reportService.getSummary).toHaveBeenCalledTimes(2);
+    expect(reportService.reportService.getDetailed).toHaveBeenCalledTimes(4);
     expect(reportService.reportService.getInsights).toHaveBeenCalledTimes(2);
   });
 });
