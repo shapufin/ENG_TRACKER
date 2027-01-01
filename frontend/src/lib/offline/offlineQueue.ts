@@ -109,23 +109,26 @@ function newIdempotencyKey(): string {
  * Add a mutation to the offline queue.
  * Returns the queued item, or null if the queue is full.
  */
-export function enqueue(mutation: Omit<QueuedMutation, "id" | "timestamp">): QueuedMutation | null {
-  const userId = getUserScope();
-  if (userId === "anonymous") return null;
-  const queue = getQueue(userId);
-  if (queue.length >= MAX_QUEUE_SIZE) return null;
+type PendingMutation = Omit<QueuedMutation, "id" | "timestamp">;
 
-  const item: QueuedMutation = {
+export function enqueue(mutation: PendingMutation): QueuedMutation | null {
+  return enqueueBatch([mutation], getUserScope());
+}
+
+// Write all remaining segments together so a full queue cannot save half a shift.
+function enqueueBatch(mutations: PendingMutation[], userId: string): QueuedMutation | null {
+  if (userId === "anonymous" || userId !== getUserScope()) return null;
+  const queue = getQueue(userId);
+  if (queue.length + mutations.length > MAX_QUEUE_SIZE) return null;
+  const items = mutations.map((mutation) => ({
     ...mutation,
     userId,
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    id: newIdempotencyKey(),
     idempotencyKey: mutation.idempotencyKey ?? newIdempotencyKey(),
     timestamp: Date.now(),
-  };
-
-  queue.push(item);
-  writeQueue(queue, userId);
-  return item;
+  }));
+  writeQueue([...queue, ...items], userId);
+  return items[0];
 }
 
 /**
@@ -163,8 +166,18 @@ export function clearOfflineUserData(): void {
   }
 }
 
-function queueMutationOrThrow(mutation: Omit<QueuedMutation, "id" | "timestamp">): never {
-  const queued = enqueue(mutation);
+function queueMutationOrThrow(
+  mutation: PendingMutation,
+  remaining: unknown[],
+  userId: string
+): never {
+  const queued = enqueueBatch(
+    [
+      mutation,
+      ...remaining.map((body) => ({ ...mutation, body, idempotencyKey: newIdempotencyKey() })),
+    ],
+    userId
+  );
   if (!queued) {
     throw new Error("Offline queue is full. Reconnect before submitting more changes.");
   }
@@ -177,14 +190,16 @@ function queueMutationOrThrow(mutation: Omit<QueuedMutation, "id" | "timestamp">
  */
 export async function requestWithOfflineQueue<T>(
   request: (idempotencyKey: string) => Promise<T>,
-  mutation: Omit<QueuedMutation, "id" | "timestamp" | "idempotencyKey">
+  mutation: Omit<QueuedMutation, "id" | "timestamp" | "idempotencyKey">,
+  remaining: unknown[] = []
 ): Promise<T> {
+  const userId = getUserScope();
   const idempotencyKey = newIdempotencyKey();
   const queued = { ...mutation, idempotencyKey };
   // Browser offline state is authoritative. Avoid waiting on an Axios
   // request that may hang while the network stack transitions offline.
   if (typeof navigator !== "undefined" && !navigator.onLine) {
-    queueMutationOrThrow(queued);
+    queueMutationOrThrow(queued, remaining, userId);
   }
 
   try {
@@ -196,7 +211,7 @@ export async function requestWithOfflineQueue<T>(
       isNetworkFailure(error) ||
       (typeof error === "object" && error !== null && !(error as { response?: unknown }).response)
     ) {
-      queueMutationOrThrow(queued);
+      queueMutationOrThrow(queued, remaining, userId);
     }
     throw error;
   }

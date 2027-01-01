@@ -4,8 +4,8 @@ import type { User } from "@/types";
 
 interface PhoneDashboardHeroProps {
   user: User | null;
-  personalOvertimeHours: number;
-  personalStandbyHours: number;
+  personalOvertimeHours: number | null;
+  personalStandbyHours: number | null;
   pendingCount: number;
 }
 
@@ -27,7 +27,8 @@ export const PhoneDashboardHero: React.FC<PhoneDashboardHeroProps> = ({
         <p className="text-xs font-medium opacity-80">Welcome back</p>
         <h2 className="mt-1 text-2xl font-bold">Hello, {name}!</h2>
         <p className="mt-2 text-sm opacity-90">
-          {personalOvertimeHours}h overtime · {personalStandbyHours}h standby this period
+          {personalOvertimeHours == null ? "—" : `${personalOvertimeHours}h`} overtime ·{" "}
+          {personalStandbyHours == null ? "—" : `${personalStandbyHours}h`} standby this period
         </p>
       </section>
       {pendingCount > 0 && (

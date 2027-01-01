@@ -35,6 +35,33 @@ class RestorePreviewAndCommitTests(TestCase):
     def _group_entry(self, groups):
         return next(g for g in groups if g['model'] == 'auth.group')
 
+    def test_media_install_error_rolls_back_rows_and_files(self):
+        import os
+        from pathlib import Path
+
+        root = Path(self.media_root_cm.name)
+        real_replace = os.replace
+        for fail_at in range(3):
+            with self.subTest(fail_at=fail_at), tempfile.TemporaryDirectory(dir=root) as stage:
+                pairs = [(Path(stage) / str(i), root / f'target-{i}') for i in range(3)]
+                for source, target in pairs:
+                    source.write_text('new')
+                pairs[0][1].write_text('old')
+
+                def replace(source, target):
+                    if source == pairs[fail_at][0]:
+                        raise OSError('install failed')
+                    return real_replace(source, target)
+
+                with self.record.file.open('rb') as fh, patch.object(
+                    restore_service, '_stage_media', return_value=(stage, pairs)
+                ), patch.object(os, 'replace', replace), self.assertRaises(restore_service.RestoreError):
+                    restore_service.commit(fh, ['auth.group'], confirmed=True, restore_media=True, user=self.user)
+                self.assertFalse(Group.objects.filter(pk=self.g2_pk).exists())
+                self.assertEqual(pairs[0][1].read_text(), 'old')
+                self.assertFalse(pairs[1][1].exists())
+                self.assertFalse(pairs[2][1].exists())
+
     def test_preview_classifies_new_overwritten_db_only(self):
         with self.record.file.open('rb') as fh:
             result = restore_service.preview(fh)

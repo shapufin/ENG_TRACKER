@@ -279,6 +279,17 @@ describe("RecordsTab mockup layout", () => {
     expect(await screen.findByText("No match")).toBeInTheDocument();
   });
 
+  it.each(["1.5", "Infinity", "-1", "abc"])(
+    "starts at the first page for invalid page %s",
+    async (page) => {
+      svc.listMeetings.mockResolvedValue(
+        Array.from({ length: 9 }, (_, i) => ({ ...MEETING, id: 100 + i }))
+      );
+      renderTab(`?tab=records&kind=meetings&page=${page}`);
+      expect(await screen.findByText("Showing 8 of 9 records")).toBeInTheDocument();
+    }
+  );
+
   it("pages long lists eight at a time", async () => {
     const meetings = Array.from({ length: 9 }, (_, i) => ({
       ...MEETING,

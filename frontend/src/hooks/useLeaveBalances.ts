@@ -23,7 +23,7 @@ export const useLeaveBalances = (options?: UseLeaveBalancesOptions) => {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["admin", "balances"],
-    queryFn: () => leaveService.getBalances({ page_size: 1000 }),
+    queryFn: () => leaveService.getAllBalances(),
   });
 
   const { data: usersData } = useQuery({
@@ -31,7 +31,6 @@ export const useLeaveBalances = (options?: UseLeaveBalancesOptions) => {
     queryFn: () => userService.getUsers({ page_size: 1000 }),
   });
 
-  // leaveService.getBalances already unwraps the paginated response.
   const balances: LeaveBalance[] = data ?? [];
   const users = usersData?.results ?? [];
 

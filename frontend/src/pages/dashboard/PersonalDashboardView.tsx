@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import React from "react";
 import { ActivityTimeline } from "@/components/dashboard/ActivityTimeline";
 import type { LeaveRequest, OvertimeLog, StandbyLog, User } from "@/types";
@@ -9,6 +10,9 @@ import { PersonalDashboardProgressCard } from "./components/PersonalDashboardPro
 import { PersonalDashboardPendingCard } from "./components/PersonalDashboardPendingCard";
 
 interface PersonalDashboardViewProps {
+  totalsLoading?: boolean;
+  totalsError?: boolean;
+  retryTotals?: () => void;
   user: User | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   overtimeData: any;
@@ -16,11 +20,11 @@ interface PersonalDashboardViewProps {
   standbyData: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   leaveData: any;
-  personalOvertimeHours: number;
-  personalStandbyHours: number;
-  vacationBalanceDays: number;
+  personalOvertimeHours: number | null;
+  personalStandbyHours: number | null;
+  vacationBalanceDays: number | null;
   pendingLeaveDays: number;
-  leaveProgress: number;
+  leaveProgress: number | null;
   upcomingLeaves: LeaveRequest[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   personalPendingItems: any[];
@@ -30,14 +34,17 @@ interface PersonalDashboardViewProps {
   weekStandbyLogs?: Pick<StandbyLog, "date" | "hours">[];
   /** ISO end date of the selected rolling week window (chart buckets from it). */
   weekReferenceDate?: string;
-  leaveUsedDays?: number;
-  leaveAvailableDays?: number;
+  leaveUsedDays?: number | null;
+  leaveAvailableDays?: number | null;
   /** 0 = this week, 1 = last week. Selector hidden when handler is absent. */
   weekOffset?: 0 | 1;
   onWeekOffsetChange?: (offset: 0 | 1) => void;
 }
 
 export const PersonalDashboardView: React.FC<PersonalDashboardViewProps> = ({
+  totalsLoading,
+  totalsError,
+  retryTotals,
   user,
   personalOvertimeHours,
   personalStandbyHours,
@@ -65,6 +72,16 @@ export const PersonalDashboardView: React.FC<PersonalDashboardViewProps> = ({
 
     <DashboardQuickActions />
 
+    {totalsLoading ? (
+      <p role="status">Loading totals…</p>
+    ) : totalsError ? (
+      <div role="alert">
+        Some totals are unavailable.{" "}
+        <Button variant="outline" size="sm" onClick={retryTotals}>
+          Retry totals
+        </Button>
+      </div>
+    ) : null}
     <PersonalDashboardStats
       user={user}
       personalOvertimeHours={personalOvertimeHours}

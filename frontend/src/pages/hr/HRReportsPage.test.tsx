@@ -54,7 +54,8 @@ describe("HRReportsPage", () => {
       albanianTLs: [],
       teams: [],
       workspaces: [],
-      summaryLoading: false,
+      pendingSections: [],
+      failedSections: [],
       detailedData: undefined,
       detailedLoading: false,
       trendReport: undefined,
@@ -67,6 +68,41 @@ describe("HRReportsPage", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("names pending and failed report sections and lets the user retry", () => {
+    useHRReportManagementMock.mockReturnValue({
+      italianTLs: [],
+      albanianTLs: [],
+      teams: [],
+      workspaces: [],
+      handleGenerate,
+      pendingSections: ["Trend"],
+      failedSections: ["Insights", "Rankings"],
+    });
+    render(<HRReportsPage />);
+    expect(screen.getByText("Loading Trend…")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Insights, Rankings");
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    expect(handleGenerate).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not label unavailable personnel as an empty workforce", () => {
+    useHRReportManagementMock.mockReturnValue({
+      italianTLs: [],
+      albanianTLs: [],
+      teams: [],
+      workspaces: [],
+      handleGenerate,
+      pendingSections: [],
+      failedSections: [],
+      detailedError: true,
+      insightsData: { standby_hours: 0, leave_utilization: null, overtime_increase: null },
+    });
+    render(<HRReportsPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("personnel");
+    expect(screen.queryByText(/No users found/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Identity Breakdown/i)).not.toBeInTheDocument();
   });
 
   it("defaults to the current business month", () => {
@@ -92,7 +128,8 @@ describe("HRReportsPage", () => {
       albanianTLs: [],
       teams: [],
       workspaces: [],
-      summaryLoading: false,
+      pendingSections: [],
+      failedSections: [],
       detailedData: undefined,
       detailedLoading: false,
       trendReport: undefined,

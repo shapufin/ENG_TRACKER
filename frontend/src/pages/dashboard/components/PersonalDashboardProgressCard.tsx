@@ -12,13 +12,13 @@ import { buildWeeklyHoursChartData, type WeeklyHoursPoint } from "../weeklyHours
 import type { OvertimeLog, StandbyLog } from "@/types";
 
 interface PersonalDashboardProgressCardProps {
-  personalOvertimeHours: number;
-  leaveProgress: number;
-  personalStandbyHours: number;
+  personalOvertimeHours: number | null;
+  leaveProgress: number | null;
+  personalStandbyHours: number | null;
   pendingLeaveDays: number;
   /** Real utilized/available day counts; the days footer is omitted without them. */
-  leaveUsedDays?: number;
-  leaveAvailableDays?: number;
+  leaveUsedDays?: number | null;
+  leaveAvailableDays?: number | null;
   weekOvertimeLogs?: Pick<OvertimeLog, "date" | "hours">[];
   weekStandbyLogs?: Pick<StandbyLog, "date" | "hours">[];
   /** ISO end date of the selected rolling window; the chart buckets from it. */
@@ -145,7 +145,7 @@ export const PersonalDashboardProgressCard: React.FC<PersonalDashboardProgressCa
   const maxTileValue = Math.max(overtimeHours, standbyHours, 1);
 
   const allowanceTotal =
-    leaveUsedDays !== undefined && leaveAvailableDays !== undefined
+    leaveUsedDays != null && leaveAvailableDays != null
       ? leaveUsedDays + leaveAvailableDays
       : undefined;
 
@@ -164,7 +164,7 @@ export const PersonalDashboardProgressCard: React.FC<PersonalDashboardProgressCa
       title="Leave goal & hours"
       subtitle="My Progress & Weekly Allocation Overview"
       badge={
-        pendingLeaveDays > 0 ? (
+        leaveProgress == null ? null : pendingLeaveDays > 0 ? (
           <Badge variant="warning">{`${pendingLeaveDays}d pending approval`}</Badge>
         ) : (
           <Badge variant="success" className="gap-1.5">
@@ -197,7 +197,7 @@ export const PersonalDashboardProgressCard: React.FC<PersonalDashboardProgressCa
             <span className="text-muted-foreground text-xs font-bold">Leave Utilization</span>
             <Badge variant="warning">Target: 100%</Badge>
           </div>
-          <LeaveGauge progress={leaveProgress} />
+          {leaveProgress != null && <LeaveGauge progress={leaveProgress} />}
           <div className="border-border flex items-center justify-between border-t pt-2 text-xs">
             {allowanceTotal !== undefined && allowanceTotal > 0 ? (
               <>
@@ -208,7 +208,9 @@ export const PersonalDashboardProgressCard: React.FC<PersonalDashboardProgressCa
                 </span>
               </>
             ) : (
-              <span className="text-muted-foreground font-medium">No leave allowance set</span>
+              <span className="text-muted-foreground font-medium">
+                {leaveProgress == null ? "Leave balance unavailable" : "No leave allowance set"}
+              </span>
             )}
           </div>
         </div>
@@ -219,26 +221,30 @@ export const PersonalDashboardProgressCard: React.FC<PersonalDashboardProgressCa
               tile treatment as standby, not a completion bar. */}
           <MetricTile
             label="Overtime Hours"
-            value={`${formatHours(overtimeHours)}h`}
+            value={personalOvertimeHours == null ? "—" : `${formatHours(overtimeHours)}h`}
             icon={<Clock className="h-4 w-4" />}
             tone="warning"
             footer={
-              <MagnitudeBar
-                percent={(overtimeHours / maxTileValue) * 100}
-                caption={`${weekOvertimeSum}h ${weekLabel}`}
-              />
+              personalOvertimeHours != null && (
+                <MagnitudeBar
+                  percent={(overtimeHours / maxTileValue) * 100}
+                  caption={`${weekOvertimeSum}h ${weekLabel}`}
+                />
+              )
             }
           />
           <MetricTile
             label="Standby Hours"
-            value={`${formatHours(standbyHours)}h`}
+            value={personalStandbyHours == null ? "—" : `${formatHours(standbyHours)}h`}
             icon={<Activity className="h-4 w-4" />}
             tone="info"
             footer={
-              <MagnitudeBar
-                percent={(standbyHours / maxTileValue) * 100}
-                caption={`${weekStandbySum}h ${weekLabel}`}
-              />
+              personalStandbyHours != null && (
+                <MagnitudeBar
+                  percent={(standbyHours / maxTileValue) * 100}
+                  caption={`${weekStandbySum}h ${weekLabel}`}
+                />
+              )
             }
           />
           <MetricTile

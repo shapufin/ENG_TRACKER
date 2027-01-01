@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { reportService, type SummaryReport, type DetailedReport } from "@/services/reportService";
+import { reportService, type DetailedReport } from "@/services/reportService";
 import { leaveService } from "@/services/leaveService";
 import { REPORT_QUERY_OPTIONS } from "@/lib/queryOptions";
 
@@ -30,39 +30,20 @@ export const useHRReportQueries = ({
   selectedTeam,
   selectedWorkspace,
 }: UseHRReportQueriesOptions) => {
+  const selected = (value: string) => (value === "all" || value === "none" ? undefined : value);
   const filterParams = {
     start_date: start,
     end_date: end,
-    italian_tl_id: selectedItalianTL === "all" ? undefined : selectedItalianTL,
-    albanian_tl_id: selectedAlbanianTL === "all" ? undefined : selectedAlbanianTL,
-    team_ids: selectedTeam === "all" ? undefined : selectedTeam,
-    workspace_ids: selectedWorkspace === "all" ? undefined : selectedWorkspace,
+    italian_tl_id: selected(selectedItalianTL),
+    albanian_tl_id: selected(selectedAlbanianTL),
+    team_ids: selected(selectedTeam),
+    workspace_ids: selected(selectedWorkspace),
   };
-
-  const {
-    data: summaryData,
-    isLoading: summaryLoading,
-    isStale: summaryStale,
-    refetch: refetchSummary,
-  } = useQuery<SummaryReport>({
-    queryKey: [
-      "reports",
-      "summary",
-      start,
-      end,
-      selectedItalianTL,
-      selectedAlbanianTL,
-      selectedTeam,
-      selectedWorkspace,
-    ],
-    queryFn: () => reportService.getSummary({ ...filterParams, report_type: "combined" }),
-    ...REPORT_QUERY_OPTIONS,
-    enabled: false,
-  });
 
   const {
     data: detailedData,
     isLoading: detailedLoading,
+    isError: detailedError,
     isStale: detailedStale,
     refetch: refetchDetailed,
   } = useQuery<DetailedReport>({
@@ -84,6 +65,8 @@ export const useHRReportQueries = ({
 
   const {
     data: trendReport,
+    isFetching: trendFetching,
+    isError: trendError,
     isStale: trendStale,
     refetch: refetchTrend,
   } = useQuery<DetailedReport>({
@@ -110,6 +93,8 @@ export const useHRReportQueries = ({
 
   const {
     data: leaveList,
+    isFetching: leaveListLoading,
+    isError: leaveListError,
     isStale: leaveListStale,
     refetch: refetchLeaveList,
   } = useQuery({
@@ -123,15 +108,7 @@ export const useHRReportQueries = ({
       selectedTeam,
       selectedWorkspace,
     ],
-    queryFn: () =>
-      leaveService.getRequests({
-        start_date: start,
-        end_date: end,
-        user__profile__italian_tl: selectedItalianTL === "all" ? undefined : selectedItalianTL,
-        user__profile__albanian_tl: selectedAlbanianTL === "all" ? undefined : selectedAlbanianTL,
-        user__profile__teams: selectedTeam === "all" ? undefined : selectedTeam,
-        page_size: 1000,
-      } as Record<string, unknown>),
+    queryFn: () => leaveService.getReportRequests(filterParams),
     refetchOnMount: true,
     staleTime: 300000,
     refetchOnWindowFocus: false,
@@ -140,6 +117,8 @@ export const useHRReportQueries = ({
 
   const {
     data: insightsData,
+    isFetching: insightsFetching,
+    isError: insightsError,
     isStale: insightsStale,
     refetch: refetchInsights,
   } = useQuery({
@@ -160,6 +139,8 @@ export const useHRReportQueries = ({
 
   const {
     data: topTeamLeadersData,
+    isFetching: topTeamLeadersFetching,
+    isError: topTeamLeadersError,
     isStale: topTeamLeadersStale,
     refetch: refetchTopTeamLeaders,
   } = useQuery({
@@ -184,7 +165,6 @@ export const useHRReportQueries = ({
       force || data === undefined || isStale ? refetch() : Promise.resolve();
 
     return Promise.all([
-      runIfNeeded(summaryData, summaryStale, refetchSummary),
       runIfNeeded(detailedData, detailedStale, refetchDetailed),
       runIfNeeded(trendReport, trendStale, refetchTrend),
       runIfNeeded(leaveList, leaveListStale, refetchLeaveList),
@@ -193,13 +173,21 @@ export const useHRReportQueries = ({
     ]);
   };
 
+  const sections = [
+    { name: "Insights", fetching: insightsFetching, failed: insightsError },
+    { name: "Trend", fetching: trendFetching, failed: trendError },
+    { name: "Rankings", fetching: topTeamLeadersFetching, failed: topTeamLeadersError },
+  ];
   return {
-    summaryData,
-    summaryLoading,
+    pendingSections: sections.filter((s) => s.fetching).map((s) => s.name),
+    failedSections: sections.filter((s) => s.failed && !s.fetching).map((s) => s.name),
     detailedData,
     detailedLoading,
+    detailedError,
     trendReport,
     leaveList,
+    leaveListError,
+    leaveListLoading,
     insightsData,
     topTeamLeadersData,
     refetchAll,

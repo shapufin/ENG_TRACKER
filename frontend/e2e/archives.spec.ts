@@ -13,7 +13,8 @@ import { expect, test } from "@playwright/test";
 import { E2E_CREDENTIALS, loginAsUser } from "./helpers";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const YEAR = new Date().getFullYear() - 1;
+// Last year cannot close until February and can contain pending December fixtures.
+const YEAR = new Date().getFullYear() - 2;
 
 const runsHere = () => test.info().project.name === "chromium";
 
@@ -66,7 +67,9 @@ test.afterAll(() => {
   resetFixture();
 });
 
-test("a superuser lists the closed year, sees retention dates and downloads a file", async ({ page }) => {
+test("a superuser lists the closed year, sees retention dates and downloads a file", async ({
+  page,
+}) => {
   test.skip(!runsHere(), "closing a year is global state: one project only");
 
   await loginAsUser(page, E2E_CREDENTIALS.superuser);

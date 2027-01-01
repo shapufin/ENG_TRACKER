@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import calendar
 import logging
+from copy import deepcopy
 from datetime import timedelta
 
 from django.conf import settings
@@ -81,6 +82,8 @@ def run_due_reports(now=None) -> int:
                 continue
             # Rendered outside the claim below: the renderer fetches a PDF's data over a second
             # connection, which cannot see a ticket written inside an open transaction.
+            revision = deepcopy({field.attname: getattr(report, field.attname)
+                                 for field in report._meta.concrete_fields})
             rendered = _render(report)
             if rendered is None:
                 logger.warning('Scheduled report %s produced no file; nothing sent.', report.pk)
@@ -91,6 +94,9 @@ def run_due_reports(now=None) -> int:
                     _due(now), pk=report_id
                 ).first()
                 if report is None or not report.recipients:  # another run sent it while this one rendered
+                    continue
+                if any(getattr(report, key) != value for key, value in revision.items()):
+                    logger.info('Scheduled report %s changed during rendering. Retrying next tick.', report_id)
                     continue
                 email = EmailMessage(
                     f'Scheduled Analytics Report: {report.name}',

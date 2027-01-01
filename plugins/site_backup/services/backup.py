@@ -145,6 +145,8 @@ def _write_media(archive: zipfile.ZipFile) -> int:
     if not os.path.isdir(media_root):
         return 0
     for root, dirs, files in os.walk(media_root):
+        if root == media_root:
+            dirs[:] = [name for name in dirs if not name.startswith('.restore-staging-')]
         if os.path.commonpath([root, excluded_dir]) == excluded_dir:
             dirs[:] = []
             continue

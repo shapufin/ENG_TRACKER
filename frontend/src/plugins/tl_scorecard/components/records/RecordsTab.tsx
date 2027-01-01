@@ -85,7 +85,8 @@ export const RecordsTab: React.FC<{
   const member = params.get("member");
   const stateFilter = parseStateFilter(params.get("state"));
   const type = params.get("type");
-  const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
+  const requestedPage = Number(params.get("page"));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
   const resolvedFrom = dateFrom || (month ? `${month.slice(0, 7)}-01` : "");
   const resolvedTo =

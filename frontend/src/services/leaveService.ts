@@ -1,3 +1,4 @@
+import { paginatedFetchAll } from "@/lib/download";
 import api from "@/lib/api";
 import type {
   AdminLeaveRequestsPage,
@@ -27,6 +28,20 @@ interface AdminLeaveRequestParams {
 }
 
 export const leaveService = {
+  async getReportRequests(params: Record<string, string | undefined>) {
+    const results = await paginatedFetchAll<LeaveRequest>(({ page, page_size }) =>
+      api.get<PaginatedResponse<LeaveRequest>>("/leave-management/requests/admin_requests/", {
+        params: { ...params, report: "true", page, page_size },
+      })
+    );
+    return {
+      results: results.map((row) => ({
+        ...row,
+        days_requested: row.days_in_window ?? row.days_requested,
+      })),
+    };
+  },
+
   async getAdminRequests(params?: AdminLeaveRequestParams): Promise<AdminLeaveRequestsPage> {
     const { data } = await api.get<AdminLeaveRequestsPage>(
       "/leave-management/requests/admin_requests/",
@@ -196,6 +211,16 @@ export const leaveService = {
       rejection_reason: rejectionReason,
     });
     return data;
+  },
+
+  async getAllBalances(): Promise<LeaveBalance[]> {
+    return paginatedFetchAll<LeaveBalance>(
+      ({ page, page_size }) =>
+        api.get<PaginatedResponse<LeaveBalance>>("/leave-management/balances/", {
+          params: { page, page_size },
+        }),
+      1000
+    );
   },
 
   async getBalances(params?: Record<string, unknown>): Promise<LeaveBalance[]> {

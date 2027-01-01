@@ -421,17 +421,20 @@ def parse_bulk_ids(raw_ids) -> list[int]:
         raise ValidationError({'error': 'No IDs provided.'})
     parsed = []
     for item in raw_ids:
-        if isinstance(item, bool):
+        if isinstance(item, bool) or not isinstance(item, (int, str)):
             raise ValidationError({'error': 'IDs must be integers.'})
         try:
-            parsed.append(int(item))
+            value = int(item)
+            if not -(2**63) <= value < 2**63:
+                raise ValueError
+            parsed.append(value)
         except (TypeError, ValueError) as exc:
             raise ValidationError({'error': 'IDs must be integers.'}) from exc
-    return parsed
+    return list(dict.fromkeys(parsed))
 
 
 class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePermissionMixin):
-    """Mixin to provide common bulk actions: approve, reject, delete."""
+    """Count each submitted ID once. Missing, hidden and stale IDs fail identically."""
 
     def _prepare_bulk_decisions(self, actor, queryset):
         """Acquire any domain-specific locks before locking decision rows."""
@@ -441,8 +444,7 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
         """Approve multiple entries at once."""
         ids = parse_bulk_ids(request.data.get('ids'))
 
-        approved_count = 0
-        failed_ids = []
+        completed = set()
 
         with transaction.atomic(), actor_team_scope_cached(request.user):
             queryset = self.get_queryset().filter(id__in=ids, status='pending')
@@ -451,19 +453,17 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
 
             for obj in queryset:
                 if _frozen_year_of(obj) is not None:
-                    failed_ids.append(obj.id)
-                elif self._can_approve(request.user, obj):
+                    continue
+                if self._can_approve(request.user, obj):
                     obj._skip_notifications = True
                     self.perform_approve(obj, request.user)
-                    approved_count += 1
-                else:
-                    failed_ids.append(obj.id)
+                    completed.add(obj.pk)
 
         self.invalidate_related_cache()
 
         return Response({
-            'approved_count': approved_count,
-            'failed_ids': failed_ids,
+            'approved_count': len(completed),
+            'failed_ids': [pk for pk in ids if pk not in completed],
             'total_requested': len(ids)
         })
 
@@ -473,8 +473,7 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
         ids = parse_bulk_ids(request.data.get('ids'))
         rejection_reason = request.data.get('rejection_reason', '')
 
-        rejected_count = 0
-        failed_ids = []
+        completed = set()
 
         with transaction.atomic(), actor_team_scope_cached(request.user):
             queryset = self.get_queryset().filter(id__in=ids, status='pending')
@@ -483,19 +482,17 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
 
             for obj in queryset:
                 if _frozen_year_of(obj) is not None:
-                    failed_ids.append(obj.id)
-                elif self._can_approve(request.user, obj):
+                    continue
+                if self._can_approve(request.user, obj):
                     obj._skip_notifications = True
                     self.perform_reject(obj, request.user, rejection_reason)
-                    rejected_count += 1
-                else:
-                    failed_ids.append(obj.id)
+                    completed.add(obj.pk)
 
         self.invalidate_related_cache()
 
         return Response({
-            'rejected_count': rejected_count,
-            'failed_ids': failed_ids,
+            'rejected_count': len(completed),
+            'failed_ids': [pk for pk in ids if pk not in completed],
             'total_requested': len(ids)
         })
 
@@ -512,8 +509,7 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
         """
         ids = parse_bulk_ids(request.data.get('ids'))
 
-        deleted_count = 0
-        failed_ids = []
+        completed = set()
 
         with transaction.atomic(), actor_team_scope_cached(request.user):
             queryset = self.get_queryset().filter(id__in=ids).select_for_update(of=('self',))
@@ -521,19 +517,18 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
             for obj in queryset:
                 if self._can_delete(request.user, obj):
                     obj._skip_notifications = True
+                    pk = obj.pk
                     try:
                         self.perform_destroy(obj)
-                        deleted_count += 1
+                        completed.add(pk)
                     except (ValidationError, IntegrityError):
-                        failed_ids.append(obj.id)
-                else:
-                    failed_ids.append(obj.id)
+                        continue
 
         self.invalidate_related_cache()
 
         return Response({
-            'deleted_count': deleted_count,
-            'failed_ids': failed_ids,
+            'deleted_count': len(completed),
+            'failed_ids': [pk for pk in ids if pk not in completed],
             'total_requested': len(ids)
         })
 
