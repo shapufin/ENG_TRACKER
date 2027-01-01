@@ -45,7 +45,10 @@ Year-end carry-over (`apps/leave_management/services/carry_over.py`,
 `apply_year_end_carry_over`): a closed year's unused vacation becomes a carry row that
 expires on the settings date (default 31 March of the next year); pending days count as
 reserved and are not carried twice; days released later in a closed year flow back into that
-year's carry row. Pinned by `test_carry_over.py` and, for cost, `test_carry_over_query_budget.py`.
+year's carry row. For vacation creates, edits and re-approvals of rejected requests, lock
+the person and any existing request first, then lock the rollover settings before checking
+the year or changing balances. Hold the lock through commit even when the balance exists.
+See `test_rollover_reservation.py`, `test_carry_over.py` and `test_carry_over_query_budget.py`.
 
 Balance left (2026-12-29): "what this person can still spend" is this year's allowance plus the carry
 row stored on the year before, an expired carry counting 0. `spendable_balances_q(year)`
