@@ -6,6 +6,7 @@ import {
   buildPmHoursSummaryCsv,
   filterPmHoursExportEntries,
   buildTeamAvailabilityCsv,
+  summarizeTeamAvailability,
   buildTeamVacationsCsv,
   pmLeaveStatusLabel,
   computeRequestOverlaps,
@@ -323,14 +324,11 @@ describe("pmLeaveUtils", () => {
     expect(pendingCsv).toContain("'=cmd|' /C calc'!A0");
     expect(pendingCsv).toContain(",'+1+1,");
 
-    const availCsv = buildTeamAvailabilityCsv([
-      {
-        groupLabel: "-1+2",
-        row: makeWindowRow({ user_name: "@SUM(A1:A2)", team_name: "=1,2" }),
-      },
-    ]);
-    expect(availCsv).toContain("'-1+2,");
-    expect(availCsv).toContain(",'@SUM(A1:A2),");
+    const availCsv = buildTeamAvailabilityCsv(
+      summarizeTeamAvailability([makeWindowRow({ user_name: "@SUM(A1:A2)", team_name: "=1,2" })])
+    );
+    expect(availCsv).not.toContain("-1+2");
+    expect(availCsv).not.toContain("@SUM(A1:A2)");
     expect(availCsv).toContain('"\'=1,2"');
   });
 
@@ -368,29 +366,19 @@ describe("pmLeaveUtils", () => {
     expect(past).toContain(",Not shown,");
   });
 
-  it("names every Line Manager and the date range in availability exports", () => {
+  it("exports team totals and date range without people or managers", () => {
     const csv = buildTeamAvailabilityCsv(
-      [
-        {
-          groupLabel: "Acme",
-          row: makeWindowRow({ line_manager_ids: [2, 3] }),
-        },
-      ],
-      {
-        lineManagerNamesById: new Map([
-          [2, "Bledi Kola"],
-          [3, "Arta Lekaj"],
-        ]),
-        from: "2026-12-15",
-        to: "2026-12-28",
-      }
+      summarizeTeamAvailability([
+        makeWindowRow({ id: 1, user_id: 2, user_name: "Private" }),
+        makeWindowRow({ id: 1, user_id: 2, user_name: "Private" }),
+        makeWindowRow({ id: 2, user_id: 2, user_name: "Private", status: "pending" }),
+      ]),
+      { from: "2026-12-15", to: "2026-12-28" }
     );
-    expect(csv.split("\r\n")[0]).toBe(
-      "Group,Person,Role,Team,Leave Type,Start Date,End Date,Working days in range,Status,Line Manager,Date range"
+    expect(csv).toBe(
+      "Team,People with leave,Approved requests,Pending requests,Date range\r\nAlpha,1,1,1,2026-12-15 to 2026-12-28"
     );
-    expect(csv.split("\r\n")[1]).toContain(",Alpha,Annual leave,");
-    expect(csv).toContain("Bledi Kola; Arta Lekaj");
-    expect(csv).toContain("2026-12-15 to 2026-12-28");
+    expect(csv).not.toMatch(/Private|Manager/);
   });
 
   it("exports team vacations with total days, balances and Unavailable fallbacks", () => {

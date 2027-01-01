@@ -28,6 +28,9 @@ describe("ErrorBoundary", () => {
         <ThrowOnRender />
       </ErrorBoundary>
     );
+    expect(
+      screen.getByText("This section couldn’t load. Try again or return to the dashboard.")
+    ).toBeInTheDocument();
     expect(screen.getByText("Something went wrong")).toBeInTheDocument();
     expect(screen.getByText("Retry")).toBeInTheDocument();
     expect(screen.getByText("Go Home")).toBeInTheDocument();

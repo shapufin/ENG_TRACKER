@@ -98,17 +98,11 @@ export function PmLineManagerDetailPage() {
   const { managerId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const origin = location.state as { from?: string; search?: string; view?: unknown } | null;
+  const origin = location.state as { from?: string; search?: string } | null;
   const back =
-    origin?.from === "availability"
-      ? {
-          to: "/pm/team-availability",
-          label: "Back to Team availability",
-          state: { view: origin.view },
-        }
-      : origin?.from === "scorecard"
-        ? { to: `/pm/scorecard${origin.search ?? ""}`, label: "Back to PM Scorecard" }
-        : { to: "/pm/line-managers", label: "All Line Managers" };
+    origin?.from === "scorecard"
+      ? { to: `/pm/scorecard${origin.search ?? ""}`, label: "Back to PM Scorecard" }
+      : { to: "/pm/line-managers", label: "All Line Managers" };
   const id = Number(managerId);
   const validId = Number.isSafeInteger(id) && id > 0;
   const [tab, setTab] = useState("team");
@@ -252,7 +246,6 @@ export function PmLineManagerDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 to={back.to}
-                state={"state" in back ? back.state : undefined}
                 className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

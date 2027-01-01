@@ -4,6 +4,12 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { ClosureStatus } from "../types";
 import { PayrollCalculationInfoDialog } from "./PayrollCalculationInfoDialog";
@@ -103,24 +109,20 @@ export const PayrollRunActions: React.FC<PayrollRunActionsProps> = ({
           </Badge>
         )}
         {canExport && (
-          <Button
-            variant="outline"
-            onClick={onExport}
-            disabled={exportLoading || lineCount === 0}
-            title="Export all employees as Excel (finalized runs only)"
-          >
-            {exportLoading ? "Exporting..." : "Export Excel"}
-          </Button>
-        )}
-        {canExport && (
-          <Button
-            variant="outline"
-            onClick={onExportPdf}
-            disabled={exportPdfLoading || lineCount === 0}
-            title="Export a consolidated PDF: summary + every employee's payslip (finalized runs only)"
-          >
-            {exportPdfLoading ? "Exporting..." : "Export PDF"}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                disabled={lineCount === 0 || exportLoading || exportPdfLoading}
+              >
+                {exportLoading || exportPdfLoading ? "Exporting..." : "Export"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onExport}>Export Excel</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onExportPdf}>Export PDF</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
 

@@ -412,56 +412,55 @@ export function buildPendingDecisionsCsv(
   return lines.join("\r\n");
 }
 
+export interface TeamAvailabilitySummary {
+  team: string;
+  people: number;
+  approved: number;
+  pending: number;
+}
+
+/** Requests are counted once, even if the input repeats an id. */
+export function summarizeTeamAvailability(rows: PmWorkspaceLeaveRow[]): TeamAvailabilitySummary[] {
+  const teams = new Map<string, { people: Set<number>; approved: number; pending: number }>();
+  const seen = new Set<number>();
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    const team = row.team_name || "No team";
+    const summary = teams.get(team) ?? { people: new Set<number>(), approved: 0, pending: 0 };
+    summary.people.add(row.user_id);
+    if (row.status === "approved") summary.approved++;
+    if (row.status === "pending") summary.pending++;
+    teams.set(team, summary);
+  }
+  return [...teams]
+    .sort(([a], [b]) => Number(a === "No team") - Number(b === "No team") || a.localeCompare(b))
+    .map(([team, summary]) => ({
+      team,
+      people: summary.people.size,
+      approved: summary.approved,
+      pending: summary.pending,
+    }));
+}
+
 export function buildTeamAvailabilityCsv(
-  rows: Array<{ groupLabel: string; row: PmWorkspaceLeaveRow }>,
-  options: {
-    lineManagerNamesById?: ReadonlyMap<number, string>;
-    from?: string;
-    to?: string;
-  } = {}
+  teams: TeamAvailabilitySummary[],
+  options: { from?: string; to?: string } = {}
 ): string {
-  const header = [
-    "Group",
-    "Person",
-    "Role",
-    "Team",
-    "Leave Type",
-    "Start Date",
-    "End Date",
-    "Working days in range",
-    "Status",
-    "Line Manager",
-    "Date range",
-  ];
   const dateRange =
     options.from && options.to
       ? options.from === options.to
         ? options.from
         : `${options.from} to ${options.to}`
       : "";
-  const lines = [header.map(csvCell).join(",")];
-  for (const entry of rows) {
-    const { groupLabel, row } = entry;
-    const lineManagerNames = row.line_manager_ids
-      .map((id) => options.lineManagerNamesById?.get(id))
-      .filter((name): name is string => Boolean(name))
-      .join("; ");
+  const lines = [
+    ["Team", "People with leave", "Approved requests", "Pending requests", "Date range"]
+      .map(csvCell)
+      .join(","),
+  ];
+  for (const team of teams) {
     lines.push(
-      [
-        groupLabel,
-        row.user_name,
-        row.is_line_manager ? "Line Manager" : "Employee",
-        row.team_name ?? "",
-        formatLeaveTypeLabel(row.request_type),
-        row.start_date,
-        row.end_date,
-        row.days_in_window,
-        pmLeaveStatusLabel(row),
-        lineManagerNames,
-        dateRange,
-      ]
-        .map(csvCell)
-        .join(",")
+      [team.team, team.people, team.approved, team.pending, dateRange].map(csvCell).join(",")
     );
   }
   return lines.join("\r\n");

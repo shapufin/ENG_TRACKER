@@ -149,3 +149,19 @@ describe("TLApprovalStats", () => {
     expect(strip.firstElementChild).toHaveClass("grid-cols-3", "lg:grid-cols-3");
   });
 });
+
+it("offers a scoped retry instead of presenting a failed source as zero", () => {
+  const retry = vi.fn();
+  render(
+    <TLApprovalStats
+      overtimeCount={3}
+      standbyCount={0}
+      leaveCount={2}
+      isLoading={{ overtime: false, standby: false, leave: false }}
+      issues={{ standby: { label: "Unavailable", retry } }}
+    />
+  );
+  expect(screen.queryByText("0")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /standby.*unavailable.*retry/i }));
+  expect(retry).toHaveBeenCalledOnce();
+});

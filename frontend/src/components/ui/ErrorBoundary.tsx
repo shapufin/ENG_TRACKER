@@ -50,8 +50,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
             <h2 className="mb-2 text-xl font-bold tracking-tight">Something went wrong</h2>
             <p className="text-muted-foreground mb-6 text-sm">
-              An unexpected error occurred in this component. We've been notified and are looking
-              into it.
+              This section couldn’t load. Try again or return to the dashboard.
             </p>
             {isDev && this.state.error && (
               <pre className="bg-muted text-muted-foreground mb-6 max-h-40 overflow-auto rounded p-3 text-left font-mono text-xs">

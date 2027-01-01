@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PayrollRunDetailPage } from "./PayrollRunDetailPage";
@@ -152,6 +152,125 @@ beforeEach(() => {
 });
 
 describe("PayrollRunDetailPage", () => {
+  it("retries a failed lines request without regenerating payroll", async () => {
+    vi.spyOn(payrollService.payrollService, "getRun").mockResolvedValue(mockRun);
+    const getLines = vi
+      .spyOn(payrollService.payrollService, "getRunLines")
+      .mockRejectedValueOnce({ response: { status: 500 } })
+      .mockResolvedValue(mockLines);
+    const generate = vi.spyOn(payrollService.payrollService, "generateRun");
+    render(
+      <MemoryRouter>
+        <PayrollRunDetailPage />
+      </MemoryRouter>,
+      { wrapper }
+    );
+    expect(await screen.findByText("Failed to load payroll lines")).toBeInTheDocument();
+    expect(screen.queryByText(/No payroll lines/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("article", { name: "John Doe" })).toBeInTheDocument();
+    expect(getLines).toHaveBeenCalledTimes(2);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("does not offer retry for forbidden payroll lines", async () => {
+    vi.spyOn(payrollService.payrollService, "getRun").mockResolvedValue(mockRun);
+    vi.spyOn(payrollService.payrollService, "getRunLines").mockRejectedValue({
+      response: { status: 403 },
+    });
+    render(
+      <MemoryRouter>
+        <PayrollRunDetailPage />
+      </MemoryRouter>,
+      { wrapper }
+    );
+    expect(await screen.findByText("You do not have access to payroll lines.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("hides cached lines after a forbidden refresh", async () => {
+    vi.spyOn(payrollService.payrollService, "getRun").mockResolvedValue(mockRun);
+    vi.spyOn(payrollService.payrollService, "getRunLines").mockRejectedValue({
+      response: { status: 403 },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["payroll-run-lines", 1], mockLines);
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PayrollRunDetailPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText("You do not have access to payroll lines.")).toBeInTheDocument();
+    expect(screen.queryByText("John Doe")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    vi.mocked(payrollService.payrollService.getRunLines).mockRejectedValue(new Error("offline"));
+    await client.refetchQueries({ queryKey: ["payroll-run-lines", 1] });
+    await waitFor(() => expect(screen.queryByText("John Doe")).not.toBeInTheDocument());
+    expect(client.getQueryData(["payroll-run-lines", 1])).toBeNull();
+  });
+
+  it("provides a compact employee card with named actions and pay details", async () => {
+    vi.spyOn(payrollService.payrollService, "getRun").mockResolvedValue(mockRun);
+    vi.spyOn(payrollService.payrollService, "getRunLines").mockResolvedValue(mockLines);
+    render(
+      <MemoryRouter>
+        <PayrollRunDetailPage />
+      </MemoryRouter>,
+      { wrapper }
+    );
+    expect(await screen.findByRole("article", { name: "John Doe" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Employee breakdown" })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("article", { name: "John Doe" })).getByRole("button", {
+        name: "Generate payroll for John Doe",
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("hides the regenerate hint from viewers without run management", async () => {
+    vi.mocked(usePluginPermissions.usePluginPermissions).mockReturnValue({
+      canManage: () => false,
+      canView: () => true,
+      canConfigure: () => false,
+      canExport: () => false,
+      permissions: [],
+      hasPermission: () => false,
+      error: null,
+      isLoading: false,
+    });
+    vi.spyOn(payrollService.payrollService, "getRun").mockResolvedValue(mockRun);
+    vi.spyOn(payrollService.payrollService, "getRunLines").mockResolvedValue([]);
+    render(
+      <MemoryRouter>
+        <PayrollRunDetailPage />
+      </MemoryRouter>,
+      { wrapper }
+    );
+    expect(await screen.findByText(/No payroll lines/)).toBeInTheDocument();
+    expect(screen.queryByText(/Click Regenerate/)).not.toBeInTheDocument();
+  });
+
+  it("offers both export formats in the export menu", async () => {
+    vi.spyOn(payrollService.payrollService, "getRun").mockResolvedValue(mockFinalizedRun);
+    vi.spyOn(payrollService.payrollService, "getRunLines").mockResolvedValue(mockLines);
+    const excel = vi
+      .spyOn(payrollService.payrollService, "exportRunExcel")
+      .mockResolvedValue(undefined as never);
+    render(
+      <MemoryRouter>
+        <PayrollRunDetailPage />
+      </MemoryRouter>,
+      { wrapper }
+    );
+    const button = await screen.findByRole("button", { name: "Export" });
+    fireEvent.keyDown(button, { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Export PDF" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Export Excel" }));
+    await waitFor(() => expect(excel).toHaveBeenCalledWith(1));
+  });
+
   it("renders loading state", () => {
     vi.spyOn(payrollService.payrollService, "getRun").mockReturnValue(new Promise(() => {}) as any);
     vi.spyOn(payrollService.payrollService, "getRunLines").mockReturnValue(
@@ -461,8 +580,12 @@ describe("PayrollRunDetailPage", () => {
       { wrapper }
     );
     await waitFor(() => {
-      expect(screen.getByText("John Doe")).toBeInTheDocument();
-      expect(screen.getByText("81,156")).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("table", { name: "Employee breakdown" })).getByText("John Doe")
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("table", { name: "Employee breakdown" })).getByText("81,156")
+      ).toBeInTheDocument();
     });
   });
 
@@ -476,7 +599,7 @@ describe("PayrollRunDetailPage", () => {
       { wrapper }
     );
     await waitFor(() => {
-      expect(screen.getByText("Export Excel")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
     });
   });
 
@@ -499,8 +622,9 @@ describe("PayrollRunDetailPage", () => {
       </MemoryRouter>,
       { wrapper }
     );
+    await screen.findByRole("button", { name: "Back" });
     await waitFor(() => {
-      expect(screen.queryByText("Export Excel")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     });
   });
 
@@ -573,7 +697,7 @@ describe("PayrollRunDetailPage", () => {
     expect(screen.queryByText("Regenerate")).not.toBeInTheDocument();
     expect(screen.queryByText("Delete draft")).not.toBeInTheDocument();
     expect(screen.queryByText("Finalize")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Generate" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Generate payroll for/ })).not.toBeInTheDocument();
   });
 
   it("shows per-line Generate only for lines the team viewer may regenerate", async () => {
@@ -597,10 +721,14 @@ describe("PayrollRunDetailPage", () => {
     expect(screen.queryByText("Regenerate")).not.toBeInTheDocument();
     expect(screen.queryByText("Delete draft")).not.toBeInTheDocument();
     expect(screen.queryByText("Finalize")).not.toBeInTheDocument();
-    expect(screen.queryByText("Export Excel")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(screen.queryByText("Export PDF")).not.toBeInTheDocument();
     // One Generate for the in-team line; none for the line outside the team.
-    expect(screen.getAllByRole("button", { name: "Generate" })).toHaveLength(1);
+    expect(
+      within(screen.getByRole("table", { name: "Employee breakdown" })).getAllByRole("button", {
+        name: /Generate payroll for/,
+      })
+    ).toHaveLength(1);
   });
 
   it("hides per-line Generate for a line the server marks not regenerable, even for company scope", async () => {
@@ -616,7 +744,11 @@ describe("PayrollRunDetailPage", () => {
       { wrapper }
     );
     await waitFor(() => expect(screen.getByText("Regenerate")).toBeInTheDocument());
-    expect(screen.getAllByRole("button", { name: "Generate" })).toHaveLength(1);
+    expect(
+      within(screen.getByRole("table", { name: "Employee breakdown" })).getAllByRole("button", {
+        name: /Generate payroll for/,
+      })
+    ).toHaveLength(1);
   });
 
   it("shows whole-run actions to a company-scoped (HR) viewer", async () => {
@@ -630,6 +762,10 @@ describe("PayrollRunDetailPage", () => {
     );
     await waitFor(() => expect(screen.getByText("Regenerate")).toBeInTheDocument());
     expect(screen.getByText("Finalize")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Generate" })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table", { name: "Employee breakdown" })).getByRole("button", {
+        name: /Generate payroll for/,
+      })
+    ).toBeInTheDocument();
   });
 });

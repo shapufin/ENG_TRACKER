@@ -2,6 +2,7 @@
  * Squad Meeting follow-ups, clicked against the real stack: removing the squad
  * schedule with an HBPR assigned, the Records member filter and the PM availability page.
  */
+import { readFile } from "node:fs/promises";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { E2E_CREDENTIALS, fetchApiToken, loginAsUser } from "./helpers";
 
@@ -113,10 +114,7 @@ test.describe("Squad Meeting follow-ups", () => {
   };
 
   for (const width of [1440, 390]) {
-    test(`a PM filters, opens and exports team availability at ${width} px`, async ({
-      page,
-      request,
-    }) => {
+    test(`a PM filters and exports team summaries at ${width} px`, async ({ page, request }) => {
       await seedLeave(request);
       await page.setViewportSize({ width, height: 900 });
       await loginAsUser(page, PM);
@@ -125,14 +123,17 @@ test.describe("Squad Meeting follow-ups", () => {
       const count = page.getByText(/^\d+ requests? · \d+ (person|people)$/);
       await expect(count).toBeVisible();
       const total = await count.innerText();
-      // One row or line per request; a person's own list item holds a list of them.
-      const lines = page
-        .getByRole(width < 768 ? "listitem" : "row")
-        .filter({ hasText: /\d{2}\/\d{2}\/\d{4}/ });
-      const rows = width < 768 ? lines.filter({ hasNot: page.getByRole("list") }) : lines;
-      const shown = await rows.count();
-      expect(total).toMatch(new RegExp(`^${shown} request`));
-
+      const rows =
+        width < 768
+          ? page.getByRole("region", { name: "Recorded leave" }).locator("article")
+          : page.getByRole("table", { name: "Recorded leave" }).locator("tbody tr");
+      await expect(rows.first()).toBeVisible();
+      const teamCount = await rows.count();
+      await expect(
+        page.getByRole("button", { name: "Export CSV (" + teamCount + ")" })
+      ).toBeEnabled();
+      await expect(rows.getByRole("button")).toHaveCount(0);
+      await expect(rows.getByRole("link")).toHaveCount(0);
       const search = page.getByRole("searchbox", { name: "Search team availability" });
       await search.fill("nobody-of-this-name");
       await expect(page.getByText("No leave matches your filters.")).toBeVisible();
@@ -143,24 +144,27 @@ test.describe("Squad Meeting follow-ups", () => {
       await page.getByRole("button", { name: "Filters" }).click();
       await page.getByRole("combobox", { name: "Status" }).click();
       await page.getByRole("option", { name: "Approved" }).click();
-      await expect(rows.filter({ hasText: "Pending" })).toHaveCount(0);
+      await expect(rows.first()).toBeVisible();
+      if (width < 768)
+        await expect(rows.filter({ hasText: /Pending requests: [1-9]/ })).toHaveCount(0);
+      else await expect(rows.locator("td:last-child").filter({ hasText: /[1-9]/ })).toHaveCount(0);
 
       const [download] = await Promise.all([
         page.waitForEvent("download"),
         page.getByRole("button", { name: /^Export CSV \([1-9]\d*\)$/ }).click(),
       ]);
       expect(download.suggestedFilename()).toMatch(/^team-availability-.*\.csv$/);
+      const csv = (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
+      expect(csv[0]).toBe("Team,People with leave,Approved requests,Pending requests,Date range");
+      expect(csv.length).toBe(1 + (await rows.count()));
+      for (const line of csv.slice(1))
+        expect(line).toMatch(/,[1-9]\d*,[1-9]\d*,0,\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}$/);
       await page.getByRole("button", { name: "Reset" }).click();
       await expect(page.getByRole("button", { name: "Reset" })).toHaveCount(0);
 
       await page.getByRole("button", { name: "This month" }).click();
-      // The first button of a row or a person's item is the person.
-      await lines.getByRole("button").first().click();
-      await expect(page.getByRole("dialog").getByRole("tab", { name: /leave/i })).toHaveAttribute(
-        "aria-selected",
-        "true"
-      );
-      await page.keyboard.press("Escape");
+      await expect(count).toHaveText(total);
+      await expect(rows).toHaveCount(teamCount);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth

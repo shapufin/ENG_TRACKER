@@ -1,6 +1,6 @@
 /** Tests for OrganigramaPage component. */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -117,7 +117,7 @@ describe("OrganigramaPage", () => {
     vi.mocked(organigramaService.getTree).mockResolvedValue(mockTree);
     renderPage();
     expect(await screen.findByText("Organigrama")).toBeInTheDocument();
-    expect(screen.getByText(/4 nodes/)).toBeInTheDocument();
+    expect(await screen.findByText(/4 nodes/)).toBeInTheDocument();
   });
 
   it("shows scope indicator", async () => {
@@ -142,5 +142,29 @@ describe("OrganigramaPage", () => {
     expect(title.className).toContain("font-bold");
     expect(title.className).toContain("tracking-tight");
     expect(title.closest(".border-b")).toBeNull();
+  });
+  it("keeps the live tree while retrying only the failed chart list", async () => {
+    vi.mocked(organigramaService.getTree).mockClear().mockResolvedValue(mockTree);
+    vi.mocked(organigramaService.getVisibleCharts)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue([mockVisibleChart]);
+    renderPage();
+    const retry = await screen.findByRole("button", { name: /retry.*chart list/i });
+    await waitFor(() => expect(screen.getByTestId("org-chart-desktop")).toBeVisible());
+    fireEvent.click(retry);
+    expect(await screen.findByRole("combobox", { name: "Select chart source" })).toBeVisible();
+    expect(organigramaService.getTree).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps published charts usable when the live tree is refused", async () => {
+    vi.mocked(organigramaService.getTree).mockRejectedValue({ response: { status: 403 } });
+    vi.mocked(organigramaService.getVisibleCharts).mockResolvedValue([mockVisibleChart]);
+    vi.mocked(organigramaService.getPublishedChart).mockResolvedValue({
+      nodes: [],
+      edges: [],
+    } as unknown as DraftPayload);
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId("custom-chart-viewer")).toBeVisible());
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
   });
 });

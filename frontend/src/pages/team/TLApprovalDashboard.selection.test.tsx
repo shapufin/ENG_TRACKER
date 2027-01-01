@@ -27,7 +27,12 @@ vi.mock("@/services/leaveService", () => ({
   leaveService: { getTeamPending: vi.fn().mockResolvedValue([]) },
 }));
 vi.mock("@/hooks/usePendingMonths", () => ({
-  usePendingMonths: () => ({ overtime: [], standby: [], leave: [] }),
+  usePendingMonths: () => ({
+    overtime: [],
+    standby: [],
+    leave: [],
+    isLoading: { overtime: false, standby: false, leave: false },
+  }),
 }));
 
 const people = ["Ann", "Ben", "Cid", "Dee"];

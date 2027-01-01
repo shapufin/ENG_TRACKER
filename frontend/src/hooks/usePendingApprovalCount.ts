@@ -12,11 +12,14 @@ import { usePendingMonths } from "./usePendingMonths";
  * count that could not be loaded.
  */
 export const usePendingApprovalCount = (canManageTeam: boolean) => {
-  const { overtime, standby, leave, failed } = usePendingMonths({ canManageTeam });
+  const { overtime, standby, leave, failed, isLoading } = usePendingMonths({ canManageTeam });
   const total = useMemo(() => {
     if (!canManageTeam) return 0;
     const sum = (rows: { count: number }[]) => rows.reduce((acc, r) => acc + r.count, 0);
     return sum(overtime) + sum(standby) + sum(leave);
   }, [canManageTeam, overtime, standby, leave]);
-  return { total, failed: canManageTeam && failed };
+  return {
+    total: failed || Object.values(isLoading).some(Boolean) ? 0 : total,
+    failed: canManageTeam && failed,
+  };
 };

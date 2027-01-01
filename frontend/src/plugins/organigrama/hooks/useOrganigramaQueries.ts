@@ -10,6 +10,7 @@ export const useOrganigramaTree = () => {
   return useQuery({
     queryKey: TREE_KEY,
     queryFn: () => organigramaService.getTree(),
+    meta: { silentForbidden: true },
     staleTime: 60_000,
   });
 };
@@ -31,6 +32,7 @@ export const useOrganigramaVisibleCharts = () => {
   return useQuery({
     queryKey: VISIBLE_KEY,
     queryFn: () => organigramaService.getVisibleCharts(),
+    meta: { silentForbidden: true },
     staleTime: 60_000,
   });
 };
@@ -39,6 +41,7 @@ export const useOrganigramaPublished = (chartId: number | null) => {
   return useQuery({
     queryKey: [...PUBLISHED_KEY, chartId],
     queryFn: () => organigramaService.getPublishedChart(chartId!),
+    meta: { silentForbidden: true },
     enabled: chartId !== null,
     staleTime: 60_000,
   });

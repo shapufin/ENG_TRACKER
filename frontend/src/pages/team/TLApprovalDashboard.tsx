@@ -148,26 +148,11 @@ export const TLApprovalDashboard: React.FC = () => {
       )}
 
       <TLApprovalStats
-        overtimeCount={
-          pendingMonths.overtime.length > 0
-            ? pendingMonths.overtime.reduce((sum, m) => sum + m.count, 0)
-            : queries.overtime.data?.length || 0
-        }
-        standbyCount={
-          pendingMonths.standby.length > 0
-            ? pendingMonths.standby.reduce((sum, m) => sum + m.count, 0)
-            : queries.standby.data?.length || 0
-        }
-        leaveCount={
-          pendingMonths.leave.length > 0
-            ? pendingMonths.leave.reduce((sum, m) => sum + m.count, 0)
-            : queries.leave.data?.length || 0
-        }
-        isLoading={{
-          overtime: queries.overtime.isLoading,
-          standby: queries.standby.isLoading,
-          leave: queries.leave.isLoading,
-        }}
+        overtimeCount={pendingMonths.overtime.reduce((sum, m) => sum + m.count, 0)}
+        standbyCount={pendingMonths.standby.reduce((sum, m) => sum + m.count, 0)}
+        leaveCount={pendingMonths.leave.reduce((sum, m) => sum + m.count, 0)}
+        isLoading={pendingMonths.isLoading}
+        issues={pendingMonths.issues}
         pendingMonths={pendingMonths}
         onCardClick={handleCardClick}
       />

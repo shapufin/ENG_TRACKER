@@ -46,7 +46,7 @@ describe("Sidebar", () => {
         onLogout={vi.fn()}
       />
     );
-    expect(screen.getByText("Time Tracker")).toBeInTheDocument();
+    expect(screen.getByText("Engineering Tracker")).toBeInTheDocument();
     expect(screen.getByText("Profile row")).toBeInTheDocument();
     expect(screen.queryByText("a@b.com")).not.toBeInTheDocument();
   });
@@ -63,8 +63,8 @@ describe("Sidebar", () => {
         onLogout={vi.fn()}
       />
     );
-    expect(screen.queryByText("Time Tracker")).not.toBeInTheDocument();
-    expect(screen.queryByText("Time Tracker")).not.toBeInTheDocument();
+    expect(screen.queryByText("Engineering Tracker")).not.toBeInTheDocument();
+    expect(screen.queryByText("Engineering Tracker")).not.toBeInTheDocument();
   });
 
   it("stacks header vertically when collapsed (prevents button overflow)", () => {
@@ -148,7 +148,7 @@ describe("Sidebar", () => {
     );
 
     await waitFor(() => expect(screen.getByText("Acme Tracker")).toBeInTheDocument());
-    expect(screen.queryByText("Time Tracker")).not.toBeInTheDocument();
+    expect(screen.queryByText("Engineering Tracker")).not.toBeInTheDocument();
     expect(document.querySelector('img[src="/media/branding/logo.png"]')).toBeTruthy();
     await waitFor(() => expect(document.title).toBe("Acme Tracker"));
   });

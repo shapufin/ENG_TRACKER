@@ -1,5 +1,7 @@
 /** Organigrama page — route entry, source selector, mobile/desktop switch. */
 import React, { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { getErrorStatus } from "@/lib/api";
 import { Network, Loader2, AlertCircle } from "lucide-react";
 import {
   Select,
@@ -26,6 +28,8 @@ type SourceOption = { id: "live" | number; label: string };
 export const OrganigramaPage: React.FC = () => {
   const tree = useOrganigramaTree();
   const visible = useOrganigramaVisibleCharts();
+  const liveTree = tree.isError ? undefined : tree.data;
+  const charts = visible.isError ? undefined : visible.data;
   const isSmallScreen = useMediaQuery("(max-width: 767px)");
   const isLandscape = useMediaQuery("(orientation: landscape) and (max-height: 550px)");
   const [liveModeOverride, setLiveModeOverride] = useState<"graph" | "list">("graph");
@@ -42,26 +46,26 @@ export const OrganigramaPage: React.FC = () => {
 
   const sources = useMemo<SourceOption[]>(() => {
     const list: SourceOption[] = [];
-    if (tree.data) {
+    if (liveTree) {
       list.push({ id: "live", label: "Live company chart" });
     }
-    if (visible.data) {
-      for (const chart of visible.data) {
+    if (charts) {
+      for (const chart of charts) {
         list.push({ id: chart.id, label: chart.name });
       }
     }
     return list;
-  }, [tree.data, visible.data]);
+  }, [liveTree, charts]);
 
   const [userSelection, setUserSelection] = useState<"live" | number | null>(null);
 
   const selectedId = useMemo<"live" | number>(() => {
     const current = sources.find((s) => s.id === userSelection);
     if (current) return userSelection as "live" | number;
-    if (tree.data && tree.data.roots.length > 0) return "live";
-    if (visible.data && visible.data.length > 0) return visible.data[0].id;
+    if (liveTree && liveTree.roots.length > 0) return "live";
+    if (charts && charts.length > 0) return charts[0].id;
     return "live";
-  }, [userSelection, sources, tree.data, visible.data]);
+  }, [userSelection, sources, liveTree, charts]);
 
   const selectedSource = useMemo(
     () => sources.find((s) => s.id === selectedId) ?? sources[0],
@@ -71,46 +75,45 @@ export const OrganigramaPage: React.FC = () => {
   const chartId = selectedId !== "live" ? selectedId : null;
   const selectedChart = useMemo<OrgChart | undefined>(() => {
     if (chartId === null) return undefined;
-    return visible.data?.find((c) => c.id === chartId);
-  }, [chartId, visible.data]);
+    return charts?.find((c) => c.id === chartId);
+  }, [chartId, charts]);
 
   const [tlFilter, setTlFilter] = useState<number | null>(null);
-  const albanianTls = useMemo(() => collectAlbanianTls(tree.data?.roots ?? []), [tree.data]);
+  const albanianTls = useMemo(() => collectAlbanianTls(liveTree?.roots ?? []), [liveTree]);
   // A stale choice (the TL left the tree) falls back to everyone.
   const activeTl = albanianTls.some((tl) => tl.id === tlFilter) ? tlFilter : null;
   const liveRoots = useMemo(
     () =>
       activeTl === null
-        ? (tree.data?.roots ?? [])
-        : filterByAlbanianTl(tree.data?.roots ?? [], activeTl),
-    [tree.data, activeTl]
+        ? (liveTree?.roots ?? [])
+        : filterByAlbanianTl(liveTree?.roots ?? [], activeTl),
+    [liveTree, activeTl]
   );
 
   const published = useOrganigramaPublished(chartId);
 
-  const isLoading = tree.isLoading || visible.isLoading || published.isLoading;
-  const isError = tree.isError || visible.isError || published.isError;
-
-  if (isLoading) {
-    return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-        <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center gap-2">
-        <AlertCircle className="text-destructive h-8 w-8" />
-        <p className="text-muted-foreground text-sm">Failed to load organizational chart.</p>
-      </div>
-    );
-  }
+  const failures = [
+    { label: "live chart", query: tree, message: "Failed to load organizational chart." },
+    { label: "chart list", query: visible, message: "The published chart list couldn’t load." },
+    { label: "selected chart", query: published, message: "The selected chart couldn’t load." },
+  ].filter(({ query }) => query.isError);
 
   const renderContent = () => {
+    if (
+      (selectedId === "live" &&
+        (tree.isLoading || (!liveTree?.roots.length && visible.isLoading))) ||
+      published.isLoading
+    ) {
+      return (
+        <div role="status" className="flex items-center justify-center gap-2 py-12">
+          <Loader2 className="h-6 w-6 animate-spin" /> Loading chart…
+        </div>
+      );
+    }
+    if (selectedId === "live" ? tree.isError : published.isError || visible.isError) return null;
+    if (visible.isError && !liveTree?.roots.length) return null;
     if (selectedId === "live") {
-      if (!tree.data || tree.data.roots.length === 0) {
+      if (!liveTree || liveTree.roots.length === 0) {
         return (
           <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center gap-2">
             <Network className="text-muted-foreground h-8 w-8" />
@@ -145,8 +148,8 @@ export const OrganigramaPage: React.FC = () => {
   const headerLabel =
     selectedId === "live" ? "Organigrama" : (selectedSource?.label ?? "Organigrama");
   const headerSubtitle =
-    selectedId === "live" && tree.data
-      ? `${tree.data.total_nodes} nodes · scope: ${tree.data.scope}`
+    selectedId === "live" && liveTree
+      ? `${liveTree.total_nodes} nodes · scope: ${liveTree.scope}`
       : selectedChart
         ? `${selectedChart.node_count} nodes · published`
         : "";
@@ -202,6 +205,25 @@ export const OrganigramaPage: React.FC = () => {
         </>
       }
     >
+      {failures.map(({ label, query, message }) => {
+        const denied = getErrorStatus(query.error) === 403;
+        return (
+          <div key={label} role="alert" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            <AlertCircle className="text-destructive size-4" />
+            <span>{denied ? "You don’t have access to the " + label + "." : message}</span>
+            {!denied && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void query.refetch()}
+                aria-label={"Retry " + label}
+              >
+                Retry
+              </Button>
+            )}
+          </div>
+        );
+      })}
       {renderContent()}
     </PageShell>
   );

@@ -15,7 +15,6 @@ import { formatDateDDMMYYYY } from "@/lib/date-format-utils";
 import type { AvailabilityPreset } from "@/lib/pmLeaveUtils";
 import type { LeaveFilters, StatusFilter } from "./pmAvailability";
 
-const ALL = "__all__";
 const STATUS_LABELS: Record<StatusFilter, string> = {
   all: "All statuses",
   approved: "Approved",
@@ -57,7 +56,6 @@ export function PmAvailabilityToolbar({
   onRange,
   filters,
   onFilters,
-  managers,
   onReset,
 }: {
   preset: AvailabilityPreset | null;
@@ -67,16 +65,12 @@ export function PmAvailabilityToolbar({
   onRange: (range: DateRange) => void;
   filters: LeaveFilters;
   onFilters: (change: Partial<LeaveFilters>) => void;
-  managers: ReadonlyMap<number, string>;
   /** Absent while everything is at its default. */
   onReset?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { managerId, status, search } = filters;
-  const active = [
-    managerId !== null && managers.get(managerId),
-    status !== "all" && STATUS_LABELS[status],
-  ].filter(Boolean);
+  const { status, search } = filters;
+  const active = [status !== "all" && STATUS_LABELS[status]].filter(Boolean);
 
   return (
     <section aria-label="Team availability filters" className="space-y-2">
@@ -103,7 +97,7 @@ export function PmAvailabilityToolbar({
         <SearchField
           value={search}
           onChange={(next) => onFilters({ search: next })}
-          placeholder="Search person, team, Line Manager…"
+          placeholder="Search teams…"
           aria-label="Search team availability"
           className="w-auto min-w-0 flex-1 sm:max-w-72"
         />
@@ -128,15 +122,6 @@ export function PmAvailabilityToolbar({
       <div id="availability-filters">
         {open ? (
           <div className="flex flex-wrap gap-2">
-            <FilterSelect
-              label="Line Manager"
-              value={managerId === null ? ALL : String(managerId)}
-              options={[
-                { value: ALL, label: "All Line Managers" },
-                ...[...managers].map(([id, name]) => ({ value: String(id), label: name })),
-              ]}
-              onChange={(value) => onFilters({ managerId: value === ALL ? null : Number(value) })}
-            />
             <FilterSelect
               label="Status"
               value={status}

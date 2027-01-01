@@ -23,7 +23,7 @@ import { useVisibleNavItems } from "./hooks/useVisibleNavItems";
 import { usePmSidebarBadges } from "./hooks/usePmSidebarBadges";
 import { MaintenanceBanner } from "./MaintenanceBanner";
 import { usePendingApprovalCount } from "@/hooks/usePendingApprovalCount";
-import { useSiteBranding } from "@/hooks/useSiteBranding";
+import { DEFAULT_SITE_NAME, useSiteBranding } from "@/hooks/useSiteBranding";
 
 export const AppShell = React.memo(() => {
   const { user } = useAuth();
@@ -190,7 +190,7 @@ export const AppShell = React.memo(() => {
               <Menu className="h-5 w-5" />
             </button>
             <span className="truncate font-semibold">
-              {branding?.site_name || "Engineering Tracker"}
+              {branding?.site_name || DEFAULT_SITE_NAME}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
