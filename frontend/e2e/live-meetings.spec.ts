@@ -744,7 +744,8 @@ for (const scheme of ["light", "dark"] as const) {
       for (const [name, exit] of Object.entries(exits)) {
         await test.step(`action, ${name}`, async () => {
           if (!here.test(page.url())) {
-            await page.goto("/tl-scorecard?tab=evidence");
+            // Yesterday can be in the previous reporting year.
+            await page.goto(`/tl-scorecard?tab=evidence&year=${date.slice(0, 4)}`);
             const day = date.split("-").reverse().join("/");
             await page.getByRole("button", { name: `Open squad meeting of ${day}` }).click();
           }
