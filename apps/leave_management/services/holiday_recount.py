@@ -13,10 +13,12 @@ from django.db import transaction
 
 from apps.leave_management.models.core import LeaveRequest, count_request_days
 from apps.leave_management.services.carry_over import (
+    ensure_year_end_rollover,
     is_closed_year,
     move_request_days,
     reserve_vacation_days,
 )
+from core.utils.row_lock import lock_person
 from core.utils.timezone_local import business_today
 
 OPEN_STATUSES = ('pending', 'approved')
@@ -51,18 +53,25 @@ def _count(leave) -> Decimal:
     ))
 
 
-def _apply(request_id):
+def _apply(request_id, user_id):
     """Release, recount, reserve again. Returns the stored count, or ``None`` if nothing changed.
 
     The count is taken from the LOCKED row: an edit between the scan and the lock would
     otherwise store a count of dates the request no longer has (audit 2026-11-17 M10).
     """
     with transaction.atomic():
-        leave = LeaveRequest.objects.select_for_update().get(pk=request_id)
-        if leave.status not in OPEN_STATUSES:
+        lock_person(user_id)
+        leave = LeaveRequest.objects.select_for_update().filter(
+            pk=request_id, user_id=user_id, is_deleted=False, request_type='vacation', status__in=OPEN_STATUSES,
+        ).first()
+        if leave is None:
             return None
         new_days = _count(leave)
         if leave.days_counted is not None and Decimal(leave.days_counted) == new_days:
+            return None
+        # The scan can predate a concurrent rollover. Never reopen a closed snapshot.
+        ensure_year_end_rollover(for_write=True)
+        if is_closed_year(leave.start_date.year):
             return None
         status = leave.status
         has_balance = bool(leave.balance_id or leave.carry_balance_id)
@@ -95,7 +104,7 @@ def recount_leave_days(date_from=None, date_to=None, today=None, apply=False):
         if new_days == old_days:
             continue
         if apply:
-            new_days = _apply(leave.pk)
+            new_days = _apply(leave.pk, leave.user_id)
             if new_days is None:
                 continue
         changes.append(RecountChange(

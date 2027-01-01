@@ -942,6 +942,7 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             if self._is_own_taken_leave(self.request.user, locked):
                 raise PermissionDenied('Approved leave that has started cannot be deleted. Ask your leader to remove it.')
             if locked.request_type == 'vacation' and (locked.balance_id or locked.carry_balance_id):
+                ensure_year_end_rollover(for_write=True)
                 self._release_balance(locked, detach=False)
             super().perform_destroy(locked)
         self.invalidate_related_cache()
@@ -999,12 +1000,18 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
 
     def _prepare_bulk_decisions(self, actor, queryset):
         from apps.users.services.pm_scope import pm_line_manager_ids
-        from core.utils.row_lock import lock_person
 
-        candidates = set(queryset.values_list('user_id', flat=True)) & pm_line_manager_ids(actor)
-        if candidates:
-            for user_id in sorted(candidates | {actor.pk}):
+        # Lock everyone before the first request or rollover lock, including in
+        # bulk approve, which otherwise takes the same locks in reverse order.
+        owners = set(queryset.values_list('user_id', flat=True))
+        if self.action == 'bulk_delete':
+            for user_id in sorted(owners):
                 lock_person(user_id)
+            return
+        candidates = owners & pm_line_manager_ids(actor)
+        for user_id in sorted(owners | ({actor.pk} if candidates else set())):
+            lock_person(user_id)
+        if candidates:
             candidates &= pm_line_manager_ids(actor)
         actor._bulk_pm_line_manager_ids = candidates
 
@@ -1125,6 +1132,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             if expected_status is not None and old_status != expected_status:
                 raise LeaveStatusConflict()
             self._ensure_not_own_taken_leave(user, locked)
+            if locked.request_type == 'vacation' and old_status in ('pending', 'approved'):
+                ensure_year_end_rollover(for_write=True)
             locked.status = 'rejected'
             locked._skip_notifications = getattr(obj, '_skip_notifications', False)
             locked.approved_by = user
