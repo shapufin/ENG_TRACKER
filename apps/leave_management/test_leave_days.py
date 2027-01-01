@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from apps.dashboard.models.calendar import CalendarWorkspace, PublicHoliday
 from apps.leave_management.models import LeaveBalance, LeaveRequest, count_leave_days
+from core.utils.clock_testing import pin_clock
 
 WEEK_START = date(2026, 3, 9)  # Monday
 WEEK_END = date(2026, 3, 13)  # Friday
@@ -17,6 +18,7 @@ HOLIDAY = date(2026, 3, 11)  # Wednesday inside the week
 
 class LeaveHolidayCountTests(TestCase):
     def setUp(self):
+        self.addCleanup(pin_clock(WEEK_END))
         self.client = APIClient()
         self.user = User.objects.create_user(username='holi_user', password='pw')
         self.staff = User.objects.create_user(username='holi_staff', password='pw', is_staff=True)

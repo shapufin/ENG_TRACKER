@@ -112,6 +112,9 @@ class EditLockOrderTests(LockOrderTests):
 
 @skipUnless(connection.vendor == 'postgresql', 'row locks are only real on PostgreSQL')
 class ConcurrentCreateTests(TransactionTestCase):
+    def setUp(self):
+        self.addCleanup(pin_clock(CLOCK_TODAY))
+
     def test_two_simultaneous_identical_leave_requests_create_one(self):
         emp = User.objects.create_user(username='cc_emp', password='x')
         LeaveBalance.objects.create(

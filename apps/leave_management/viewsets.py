@@ -483,6 +483,9 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 target_user, start_date, end_date, exclude_request_id=instance.id,
                 is_half_day=is_half_day, half_day_period=half_day_period,
             )
+            # Take the rollover lock before releasing any existing reservation.
+            if 'vacation' in (instance.request_type, request_type):
+                ensure_year_end_rollover(for_write=True)
             self._ensure_year_open(instance.start_date, start_date)
             if instance.status == 'cancelled':
                 # Its days were released; saving an edit would reserve them for a request that is not live.
@@ -725,6 +728,10 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
                 target_user, start_date, end_date,
                 is_half_day=is_half_day, half_day_period=serializer.validated_data.get('half_day_period'),
             )
+            # Even an existing balance must serialize with the year-end snapshot.
+            # Recheck closure after acquiring the lock and hold it through reservation.
+            if request_type == 'vacation':
+                ensure_year_end_rollover(for_write=True)
             if not self._may_record_in_closed_year(self.request.user, request_type):
                 self._ensure_year_open(start_date)
             if request_type == 'vacation':
@@ -1078,6 +1085,8 @@ class LeaveRequestViewSet(HbprBlockedMixin, SuperuserPermissionMixin, HRReadOnly
             if old_status == 'rejected':
                 # A rejected request released its dates and days; taking them back is a
                 # new claim, so it faces the same rules as creating the request (H3).
+                if locked.request_type == 'vacation':
+                    ensure_year_end_rollover(for_write=True)
                 if is_closed_year(locked.start_date.year) and not self._may_record_in_closed_year(
                     user, locked.request_type,
                 ):
