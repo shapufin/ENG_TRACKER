@@ -48,6 +48,11 @@ reserved and are not carried twice; days released later in a closed year flow ba
 year's carry row. For vacation creates, edits and re-approvals of rejected requests, lock
 the person and any existing request first, then lock the rollover settings before checking
 the year or changing balances. Hold the lock through commit even when the balance exists.
+Rejection and deletion take the same settings lock before releasing days, even for
+closed years. Holiday recounts lock the person and request, then check closure again
+under the settings lock and skip closed years. Bulk leave actions lock all affected
+people in ID order before locking requests so they never wait for another employee
+while holding the rollover lock.
 See `test_rollover_reservation.py`, `test_carry_over.py` and `test_carry_over_query_budget.py`.
 
 Balance left (2026-12-29): "what this person can still spend" is this year's allowance plus the carry

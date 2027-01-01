@@ -512,7 +512,9 @@ class BulkActionMixin(CacheInvalidationMixin, ApprovalPermissionMixin, DeletePer
         completed = set()
 
         with transaction.atomic(), actor_team_scope_cached(request.user):
-            queryset = self.get_queryset().filter(id__in=ids).select_for_update(of=('self',))
+            queryset = self.get_queryset().filter(id__in=ids)
+            self._prepare_bulk_decisions(request.user, queryset)
+            queryset = queryset.select_for_update(of=('self',))
 
             for obj in queryset:
                 if self._can_delete(request.user, obj):
