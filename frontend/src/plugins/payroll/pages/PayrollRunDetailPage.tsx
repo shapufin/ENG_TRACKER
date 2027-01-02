@@ -17,6 +17,7 @@ import { AutomatedLifecycleNotice } from "../components/AutomatedLifecycleNotice
 import { toast } from "sonner";
 import { exportErrorMessage } from "@/lib/download";
 import { handleApiError } from "@/lib/error-handler";
+import { replaceForbiddenData } from "@/lib/replaceForbiddenData";
 import { PayrollRunSummary } from "../components/PayrollRunSummary";
 import { PayrollRunLinesTable } from "../components/PayrollRunLinesTable";
 import { PayrollRunActions } from "../components/PayrollRunActions";
@@ -62,9 +63,16 @@ export const PayrollRunDetailPage: React.FC = () => {
     enabled: !!runId,
   });
 
-  const { data: lines, isLoading: linesLoading } = useQuery({
+  const {
+    data: lines,
+    isLoading: linesLoading,
+    error: linesError,
+    refetch: refetchLines,
+  } = useQuery({
     queryKey: ["payroll-run-lines", runId],
-    queryFn: () => payrollService.getRunLines(runId),
+    queryFn: () => payrollService.getRunLines(runId).catch(replaceForbiddenData),
+    meta: { silentForbidden: true },
+    retry: false,
     enabled: !!runId,
   });
 
@@ -311,6 +319,9 @@ export const PayrollRunDetailPage: React.FC = () => {
       <PayrollRunLinesTable
         lines={lines}
         isLoading={linesLoading}
+        error={linesError}
+        onRetry={() => void refetchLines()}
+        canRegenerateRun={canManagePayroll}
         isDraft={isDraft}
         canExport={canExportPayroll}
         canManage={canManage("payroll") && canMutateRuns}

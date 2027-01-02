@@ -104,7 +104,7 @@ Final unless the owner changes them. A change needs a new dated line here and th
   every stored review stay readable. Test: `TS/test_reviews_retired.py`.
 - **Clients in the meeting header (2026-12-31):** the page and PDF name three and count the rest; the stored header
   and the Word file are unchanged.
-- **Team availability (2026-12-31):** the PM page and its CSV group people by team and name no clients.
+- **Team availability:** the PM page and CSV summarize recorded leave by team within the existing Line Manager pairings. They show no individual names or clients.
 
 ### The Project Manager's two pages (2026-12-29)
 

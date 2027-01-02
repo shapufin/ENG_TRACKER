@@ -7,7 +7,7 @@ import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { SidebarCollapsedContext } from "./SidebarContext";
 import { useMotionTransition } from "@/lib/motion";
 import { useMobileSidebarFocus } from "./useMobileSidebarFocus";
-import { useSiteBranding } from "@/hooks/useSiteBranding";
+import { DEFAULT_SITE_NAME, useSiteBranding } from "@/hooks/useSiteBranding";
 import type { NavItem } from "./hooks/useVisibleNavItems";
 
 interface SidebarProps {
@@ -89,7 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
           {!collapsed && (
             <div className="leading-tight">
-              <span className="md:inline">{branding?.site_name || "Time Tracker"}</span>
+              <span className="md:inline">{branding?.site_name || DEFAULT_SITE_NAME}</span>
               {roleSubtitle && (
                 <div className="text-foreground text-xs font-semibold">{roleSubtitle}</div>
               )}

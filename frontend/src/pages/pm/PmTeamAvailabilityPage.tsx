@@ -1,5 +1,4 @@
 import { Card } from "@/components/ui/card";
-import { useLocation } from "react-router-dom";
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -8,24 +7,16 @@ import { currentBusinessDateISO } from "@/lib/date-format-utils";
 import {
   buildTeamAvailabilityCsv,
   getAvailabilityPresetRange,
+  summarizeTeamAvailability,
   triggerCsvDownload,
   type AvailabilityPreset,
 } from "@/lib/pmLeaveUtils";
 import { pmWorkspaceService } from "@/services/pmWorkspaceService";
-import { PmLeaveRowPerson } from "./PmAvailabilityPerson";
 import { PmAvailabilityResults } from "./PmAvailabilityResults";
 import { PmAvailabilityToolbar } from "./PmAvailabilityToolbar";
-import {
-  count,
-  countPeople,
-  groupByTeam,
-  managerNames,
-  rangeProblem,
-  selectLeave,
-  type LeaveFilters,
-} from "./pmAvailability";
+import { count, countPeople, rangeProblem, selectLeave, type LeaveFilters } from "./pmAvailability";
 
-const NO_FILTERS: LeaveFilters = { managerId: null, status: "all", search: "" };
+const NO_FILTERS: LeaveFilters = { status: "all", search: "" };
 
 const isRefused = (error: unknown) =>
   (error as { response?: { status?: number } } | null)?.response?.status === 403;
@@ -50,18 +41,13 @@ const useBusinessDay = () => {
   return [day, refresh] as const;
 };
 
-interface AvailabilityView {
-  period: AvailabilityPreset | { from: string; to: string };
-  filters: typeof NO_FILTERS;
-}
-
 export const PmTeamAvailabilityPage: React.FC = () => {
   const [today, refreshToday] = useBusinessDay();
   /** A preset follows the day; dates picked by hand stay. */
-  /** Handed back by a Line Manager's page, so a comparison goes on where it was. */
-  const returned = (useLocation().state as { view?: AvailabilityView } | null)?.view;
-  const [period, setPeriod] = useState<AvailabilityView["period"]>(returned?.period ?? "next_14d");
-  const [chosen, setChosen] = useState(returned?.filters ?? NO_FILTERS);
+  const [period, setPeriod] = useState<AvailabilityPreset | { from: string; to: string }>(
+    "next_14d"
+  );
+  const [filters, setFilters] = useState<LeaveFilters>(NO_FILTERS);
   const preset = typeof period === "string" ? period : null;
   const { from, to } =
     typeof period === "string" ? getAvailabilityPresetRange(period, today) : period;
@@ -71,12 +57,11 @@ export const PmTeamAvailabilityPage: React.FC = () => {
     queryKey: ["pm", "workspace", "line-managers"],
     queryFn: () => pmWorkspaceService.getLineManagers(),
   });
-  const names = useMemo(
-    () => new Map((managersQuery.data?.results ?? []).map((lm) => [lm.id, lm.name])),
+  const managerIds = useMemo(
+    () => new Set((managersQuery.data?.results ?? []).map((lm) => lm.id)),
     [managersQuery.data]
   );
-  const managerIds = useMemo(() => new Set(names.keys()), [names]);
-  const canAsk = rangeError === null && names.size > 0;
+  const canAsk = rangeError === null && managerIds.size > 0;
   const leaveQuery = useQuery({
     // With the pairings in the key, a list of earlier ones is never shown for today's.
     queryKey: [
@@ -94,37 +79,23 @@ export const PmTeamAvailabilityPage: React.FC = () => {
   const loading = managersQuery.isLoading || leaveQuery.isLoading;
   const ready = !failed && !loading && rangeError === null;
 
-  // A Line Manager no longer paired cannot stay on as a criterion nobody sees.
-  const filters =
-    chosen.managerId !== null && !names.has(chosen.managerId)
-      ? { ...chosen, managerId: null }
-      : chosen;
   // A failed refresh keeps its old data in the cache; it is not shown.
   const allRows = ((ready && leaveQuery.data?.results) || []).filter((row) =>
-    row.line_manager_ids.some((id) => names.has(id))
+    row.line_manager_ids.some((id) => managerIds.has(id))
   );
-  const rows = selectLeave(allRows, filters, names);
-  const teams = groupByTeam(rows, names);
+  const rows = selectLeave(allRows, filters);
+  const teams = summarizeTeamAvailability(rows);
   const applyPreset = (next: AvailabilityPreset) => {
     refreshToday();
     setPeriod(next);
   };
-  const isDefault =
-    preset === "next_14d" &&
-    filters.managerId === null &&
-    filters.status === "all" &&
-    filters.search === "";
+  const isDefault = preset === "next_14d" && filters.status === "all" && filters.search === "";
   const reset = () => {
     applyPreset("next_14d");
-    setChosen(NO_FILTERS);
+    setFilters(NO_FILTERS);
   };
   const exportCsv = () => {
-    const csv = buildTeamAvailabilityCsv(
-      teams
-        .flatMap((team) => team.people.flat())
-        .map((row) => ({ groupLabel: managerNames(row, names).join("; "), row })),
-      { lineManagerNamesById: names, from, to }
-    );
+    const csv = buildTeamAvailabilityCsv(teams, { from, to });
     triggerCsvDownload(`team-availability-${from}-to-${to}.csv`, csv);
   };
 
@@ -158,7 +129,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
           <div aria-hidden="true" className="bg-muted h-40 animate-pulse rounded-xl" />
         </div>
       );
-    if (names.size === 0) return <Notice text="No Line Managers are paired with you." />;
+    if (managerIds.size === 0) return <Notice text="No Line Managers are paired with you." />;
     if (allRows.length === 0) return <Notice text="No leave recorded for these dates." />;
     return (
       <>
@@ -173,19 +144,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             </Button>
           </Notice>
         ) : (
-          <PmAvailabilityResults
-            teams={teams}
-            names={names}
-            renderPerson={(row) => (
-              <PmLeaveRowPerson
-                row={row}
-                managerIds={managerIds}
-                today={today}
-                from={from}
-                view={{ period, filters: chosen }}
-              />
-            )}
-          />
+          <PmAvailabilityResults teams={teams} />
         )}
       </>
     );
@@ -212,7 +171,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             onClick={exportCsv}
           >
             <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-            {ready ? `Export CSV (${rows.length})` : "Export CSV"}
+            {ready ? `Export CSV (${teams.length})` : "Export CSV"}
           </Button>
         )}
       </header>
@@ -227,8 +186,7 @@ export const PmTeamAvailabilityPage: React.FC = () => {
             to={to}
             onRange={setPeriod}
             filters={filters}
-            onFilters={(change) => setChosen({ ...filters, ...change })}
-            managers={names}
+            onFilters={(change) => setFilters({ ...filters, ...change })}
             onReset={isDefault ? undefined : reset}
           />
           {body()}

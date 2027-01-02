@@ -399,6 +399,12 @@ assert content only through the pure helpers.
   (`PayrollRuleSetEditorDialog` — every rule field, atomic
   `rule-sets/{id}/atomic-save/` contract, clone child-count check),
   config form, assign-wage dialog, automated-lifecycle notice.
+- Run detail shows an employee comparison table at `xl` and employee cards
+  below it. Both layouts use the same values and action permissions.
+  When available, **Export** offers **Export Excel** and **Export PDF**.
+- **Retry** in Employee Breakdown reloads only the lines. It never regenerates
+  payroll. A failed refresh can leave previously loaded lines visible with a
+  warning. A 403 clears the cached lines and offers no Retry.
 - Navigation: **hardcoded** nav items in `useAdminNavItems.ts` (group
   "Payroll", `pluginName: "payroll"`, `fullAdminOnly: true`) — THIS plugin
   does not use `admin-sidebar-nav` injection. HR reaches runs/wages through
