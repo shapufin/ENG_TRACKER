@@ -40,7 +40,9 @@ Meetings and meeting alerts: `docs/lm-meetings.md`, which wins on meeting access
 
 ### Leave pages
 
-- Team availability (2026-12-28) is one read-only list, one row per leave request by start date: Today / Next 14 days / This month or a range of up to 400 days, search, and Line Manager, client and status filters. It shows dates, days in range and who still decides; the CSV holds the same rows in the same order. No figures, groups or day grid (the timeline is on the Line Manager's Leave tab). Day counts are working days. It loads no roster until a person is opened. A failed or refused request hides rows, counts and export, never shows zero; a 403 has no Retry.
+- Team availability summarizes recorded leave within the PM’s Line Manager pairings. Choose Today, Next 14 days, This month or a custom range of up to 400 days. Search by team name and filter by approval status.
+- Each team row or mobile card counts distinct people with leave, approved requests and pending requests. A request counts once even when several managers are paired. Teams appear alphabetically with “No team” last. The totals above the results count requests and people. The Export CSV button counts teams.
+- The CSV follows the filtered team order and includes the date range. Neither view includes individual names, client details or links to personal records. A failed load hides results and totals and disables export. A 403 hides the filters and export control and offers no Retry.
 - The balance in the detail header opens the Line Manager's leave drawer and names the balance year.
 
 ## Plugin endpoints

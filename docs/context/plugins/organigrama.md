@@ -6,8 +6,13 @@ People-centric, read-only; hierarchy from `italian_tl`/`albanian_tl`, Techs
 provide secondary grouping. Team membership is only a TL-scope source. Who sees
 what: "Scope by reader" below. Employees without Tech remain under their
 Line Manager; only shared active Techs render. Plugin view permission is public. Frontend entry:
-`frontend/src/plugins/organigrama/`; React Flow/Dagre for desktop graphs,
-semantic mobile list <768px.
+`frontend/src/plugins/organigrama/`; React Flow/Dagre graphs open by default.
+Below 768px readers can switch the live chart to a list.
+
+The live tree and published chart list load independently. If one fails,
+the other remains usable. If a selected published chart fails, readers
+can switch sources when another is available. Retry reloads only the
+failed source. A 403 offers no Retry for that source.
 
 ### Scope by reader (2026-12-29)
 

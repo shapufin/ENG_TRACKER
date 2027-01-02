@@ -275,6 +275,13 @@ y:-8/-10, height:0}}`), never an instant pop-in. A page-specific bulk bar
 duplicated bar that renders without motion is the exact regression fixed
 2026-09-09.
 
+Pending approvals use all pending months for overtime, standby and leave.
+The navigation badge withholds partial totals while queries load and shows
+`!` if any source fails. The dashboard labels a failed category **Unavailable**
+or marks its cached count **Outdated**. Retry reloads that category alone.
+A 403 shows **No access** and removes that category’s cached months from
+the picker. Never substitute the currently selected month’s row count.
+
 ## 15. Tone scale: status or identity
 
 Status colours come from `components/ui/tone.ts` (`toneSurfaceClass`, `toneTextClass`).
